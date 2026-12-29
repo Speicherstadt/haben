@@ -33,6 +33,15 @@ Haben liest diese Formate:
 
 Lässt sich eine hochgeladene XML-Datei nicht als E-Rechnung lesen, steht der Fehler am Beleg. Bei einem PDF, dessen eingebettetes XML nicht lesbar ist, geht Haben weiter zur KI-Auslesung. Eine E-Rechnung bringt keine Kategorie mit; Kategorie und Bezahlung kommen aus den [Vorschlägen aus früheren Belegen](belege-ki.md#vorschläge-aus-früheren-belegen).
 
+## E-Rechnung ansehen
+
+Statt der Vorschau zeigt Haben bei einer E-Rechnung die Angaben aus ihrem XML. Maßgeblich ist das XML, nicht das sichtbare PDF (BMF-Schreiben vom 15.10.2024, III C 2 - S 7287-a/23/10001 :007, Rn. 31).
+
+- **Inhalt:** Rechnung, Verkäufer und Käufer, Positionen, Summen mit Umsatzsteuer, Zahlung, Lieferung, Anhänge. Verkäufer, Käufer, Zahlungsempfänger, Steuervertreter, Lieferung, Anhänge und Prozess klappst du bei Bedarf auf.
+- **Codes:** Etwa für Einheit, Steuerfall oder Zahlungsart liest du die Bezeichnung; den Code zeigt der Tooltip. Codes ohne hinterlegte Bezeichnung stehen wie in der Rechnung.
+- **ZUGFeRD:** Über der Vorschau schaltest du zwischen **E-Rechnung** und **PDF** um; Wort übernehmen und Fundstellen arbeiten im PDF. Bei den Profilen MINIMUM und BASIC-WL, die keine E-Rechnung im Sinne des [§ 14 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html) sind (dasselbe Schreiben, Rn. 30), steht zuerst das PDF. Für ZUGFeRD 1.0 gibt es die Ansicht nicht.
+- **Anhänge** aus der Rechnung lädst du einzeln herunter; Adressen darin ruft Haben nicht ab.
+
 ## Bestell- und Lieferscheinnummer
 
 - **Aus dem Kopf der Rechnung:** Nennt sie mehrere Lieferscheine, steht der erste da; Lieferscheine je Position liest Haben nicht.
@@ -86,6 +95,6 @@ Unter **Vorschlag aus dem GiroCode** siehst du Empfänger und IBAN, dazu Betrag 
 
 - Bei Eurobelegen füllt ein Betrag bis 100 Millionen Euro das leere **Gesamt laut Beleg**. Höhere Beträge siehst du nur im Vorschlag. Der Code legt keine Positionen an.
 - Liest die KI einen anderen Betrag oder eine andere IBAN, bleiben die KI-Werte stehen. Der Beleg zeigt die Abweichung.
-- Nennt der Code die IBAN aus den [Firmendaten](einrichtung.md#firmendaten) und dazu den Firmennamen oder den dort eingetragenen Kontoinhaber, entfällt der Vorschlag.
+- Nennt der Code die IBAN aus den [Firmendaten](einrichtung-firmendaten.md#firmendaten) und dazu den Firmennamen oder den dort eingetragenen Kontoinhaber, entfällt der Vorschlag.
 
 Bei Dateien über 16 MiB entfällt die Suche. Bei unscharfen Fotos, mehreren Codes oder hoher Auslastung kann der Vorschlag fehlen. Andere QR-Codes wie Zahlungslinks füllen keine Felder.

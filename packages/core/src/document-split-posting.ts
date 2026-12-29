@@ -28,37 +28,58 @@ type Kostenstellen = Pick<PostingLine, "kost1" | "kost2">;
 /** Aufwand gleicher Kontierung, je Kostenstellen ein Teil */
 interface Aufwandsgruppe {
   account: string;
+  /** Gruppen mit demselben Schlüssel rundet die EÜR zusammen (rundungskonto) */
+  rundung: string;
   code: TaxCode | null;
   teile: Map<string, { amount: Cents; kostenstellen: Kostenstellen }>;
 }
 
-/** Die EÜR behält die bisherige finanzielle Zeile als Rundungsgruppe, auch wenn das Journal sie auf Kostenstellen aufteilt. */
+/**
+ * Konto, unter dem die EÜR eine Zeile rundet: Ein eigenes Konto (#270) zählt dort wie das seiner Kategorie (#4371). Bewirtung
+ * behält ihr gebuchtes Konto, denn die 70-%-Grenze rundet je Journalzeile (#1975); Anlagen stehen je Art auf eigenen Konten.
+ */
+const rundungskonto = (category: AllocatedSplitLine["category"], account: string, kontenrahmen: Kontenrahmen) =>
+  category === "bewirtung" || category === "anlage" ? account : EXPENSE_CATEGORIES[category][kontenrahmen];
+
+/**
+ * Die EÜR behält die bisherige finanzielle Zeile als Rundungsgruppe, auch wenn das Journal sie auf Kostenstellen oder eigene
+ * Konten aufteilt.
+ */
 function sammleAufwandszeilen(jeSatz: boolean) {
   const gruppen = new Map<string, Aufwandsgruppe>();
   const add = (
     account: string,
     code: TaxCode | null,
     amount: Cents,
-    { kostenstellen = {}, nichtAbziehbar = false, satz }: { kostenstellen?: Kostenstellen; nichtAbziehbar?: boolean; satz: BasisPoints },
+    {
+      kostenstellen = {},
+      nichtAbziehbar = false,
+      satz,
+      rundung = account,
+    }: { kostenstellen?: Kostenstellen; nichtAbziehbar?: boolean; satz: BasisPoints; rundung?: string },
   ) => {
     // Nicht abziehbare Vorsteuer und reguläre Beträge ohne Vorsteuer teilen sich einen Steuerschlüssel, nicht die Zeile.
-    const key = JSON.stringify([account, code, nichtAbziehbar, jeSatz ? satz : null]);
-    const gruppe: Aufwandsgruppe = gruppen.get(key) ?? { account, code, teile: new Map() };
+    const schluessel = (konto: string) => JSON.stringify([konto, code, nichtAbziehbar, jeSatz ? satz : null]);
+    const key = schluessel(account);
+    const gruppe: Aufwandsgruppe = gruppen.get(key) ?? { account, rundung: schluessel(rundung), code, teile: new Map() };
     gruppen.set(key, gruppe);
     const kostKey = JSON.stringify([kostenstellen.kost1 ?? null, kostenstellen.kost2 ?? null]);
     const teil = gruppe.teile.get(kostKey);
     if (teil) teil.amount += amount;
     else gruppe.teile.set(kostKey, { amount, kostenstellen });
   };
-  const zeilen = (): PostingLine[] =>
-    [...gruppen.values()].flatMap(({ account, code, teile }, index) => {
-      const nichtLeer = [...teile.values()].filter((teil) => teil.amount !== 0);
+  const zeilen = (): PostingLine[] => {
+    const alle = [...gruppen.values()].map((gruppe) => ({ ...gruppe, nichtLeer: [...gruppe.teile.values()].filter((teil) => teil.amount !== 0) }));
+    return alle.flatMap(({ account, rundung, code, nichtLeer }) => {
+      const gemeinsam = alle.filter((gruppe) => gruppe.rundung === rundung);
+      const geteilt = sum(gemeinsam.map((gruppe) => gruppe.nichtLeer.length)) > 1;
       return nichtLeer.map(({ amount, kostenstellen }) => ({
         ...side(account, amount, true, code),
         ...kostenstellen,
-        ...(nichtLeer.length > 1 ? { euerGruppierung: index } : {}),
+        ...(geteilt ? { euerGruppierung: alle.indexOf(gemeinsam[0]!) } : {}),
       }));
     });
+  };
   return { add, zeilen };
 }
 
@@ -202,7 +223,7 @@ function aufwandszeilen(o: {
       ...(line.kost1 != null ? { kost1: line.kost1 } : {}),
       ...(line.kost2 != null ? { kost2: line.kost2 } : {}),
     };
-    const zuordnung = { kostenstellen, satz: line.taxRate };
+    const zuordnung = { kostenstellen, satz: line.taxRate, rundung: rundungskonto(line.category, account, kontenrahmen) };
     if (anteil > 0) {
       add(account, rcCode ? zeilenCode : inputTaxCode(line.taxRate), line.net, zuordnung);
       add(account, "keineVSt", line.tax - tax, { ...zuordnung, nichtAbziehbar: true });

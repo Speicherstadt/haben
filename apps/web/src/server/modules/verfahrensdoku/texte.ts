@@ -42,7 +42,9 @@ export function allgemein(s: InstanzStand, angaben: ProcedureDetails): Verfahren
       c ? `Rechtsform: ${RECHTSFORMEN[c.rechtsform]}` : "",
       anschrift ? `Anschrift: ${anschrift}` : "",
       c ? `Kontenrahmen: ${c.kontenrahmen} (DATEV). ${VERSTEUERUNG[c.versteuerung]}.` : "",
-      c?.kleinunternehmer ? "Der Betrieb ist Kleinunternehmer nach § 19 UStG: Rechnungen ohne Umsatzsteuer, keine Voranmeldung." : "",
+      c?.kleinunternehmer
+        ? "Der Betrieb ist Kleinunternehmer nach § 19 UStG: Rechnungen ohne Umsatzsteuer, Voranmeldungen nur für Zeiträume, in denen er selbst Umsatzsteuer schuldet (§ 18 Abs. 4a UStG)."
+        : "",
       ...betrieb.absaetze,
     ],
     luecken: [...fehlendeAngaben({ firma: c?.name ?? "", anschrift }, ["firma", "anschrift"]).map((l) => `${l} (Einstellungen › Firma)`), ...betrieb.luecken],
@@ -134,10 +136,12 @@ function kasse(s: InstanzStand, angaben: ProcedureDetails): { absaetze: string[]
 
 function elster(s: InstanzStand): string {
   const gesendet = s.voranmeldungenGesendet ? ` Bisher sind ${s.voranmeldungenGesendet} Voranmeldungen gesendet oder als außerhalb abgegeben vermerkt.` : "";
-  if (s.company?.kleinunternehmer) return `Als Kleinunternehmer gibt der Betrieb keine Voranmeldung ab.${gesendet}`;
+  const klein = s.company?.kleinunternehmer
+    ? "Als Kleinunternehmer gibt der Betrieb Voranmeldungen nur für Zeiträume ab, in denen er selbst Umsatzsteuer schuldet (§ 18 Abs. 4a UStG). "
+    : "";
   return s.elster
-    ? `Voranmeldungen übermittelt Haben mit ERiC, der Bibliothek der Finanzverwaltung, in einem eigenen Prozess an ELSTER; Protokoll und gesendetes XML bleiben gespeichert, eine gesendete Voranmeldung ist gesperrt. Ein ELSTER-Zertifikat ist hinterlegt${s.elster.validUntil ? `, gültig bis ${tag(s.elster.validUntil)}` : ""}.${gesendet}`
-    : `Es ist kein ELSTER-Zertifikat hinterlegt; Voranmeldungen gibt der Betrieb außerhalb von Haben ab und vermerkt sie mit dem Übermittlungsprotokoll.${gesendet}`;
+    ? `${klein}Voranmeldungen übermittelt Haben mit ERiC, der Bibliothek der Finanzverwaltung, in einem eigenen Prozess an ELSTER; Protokoll und gesendetes XML bleiben gespeichert, eine gesendete Voranmeldung ist gesperrt. Ein ELSTER-Zertifikat ist hinterlegt${s.elster.validUntil ? `, gültig bis ${tag(s.elster.validUntil)}` : ""}.${gesendet}`
+    : `${klein}Es ist kein ELSTER-Zertifikat hinterlegt; Voranmeldungen gibt der Betrieb außerhalb von Haben ab und vermerkt sie mit dem Übermittlungsprotokoll.${gesendet}`;
 }
 
 /** Bewirtungsbeleg (#4055): Der Ablauf gehört in die Verfahrensdokumentation (BMF vom 19.11.2025, BStBl I S. 1938, Rn. 22) */

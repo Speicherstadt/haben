@@ -13,6 +13,8 @@ export interface DeferredInvoice {
   issueDate: string;
   dueDate: string;
   performanceDate: string;
+  /** Tag, ab dem Storno oder Korrektur den Bestand mindert, wenn nicht ab `issueDate`: der vertippte Leistungstag früherer Versionen */
+  effectiveDate?: string;
   gross: Cents;
 }
 
@@ -154,7 +156,7 @@ export function advanceReceivables(
     const paid = payments.filter((s) => origins.get(s.invoiceId) === original.id);
     const settled = paid.reduce((sum, s) => sum + s.amount, 0);
     const paper = paperAt(members, cutoff, byId);
-    const dated = members.filter((i) => i.id !== original.id && i.issueDate <= cutoff);
+    const dated = members.filter((i) => i.id !== original.id && (i.effectiveDate ?? i.issueDate) <= cutoff);
     // Ein festgeschriebener Ersatz belegt, dass der Anspruch auch zwischen Storno und Ersatz bestehen blieb (#1454).
     // Nur Nummer und Fälligkeit richten sich weiter nach dem Beleg am Stichtag.
     const replaced = new Set(members.map((i) => i.replacesInvoiceId).filter((id) => id !== null));

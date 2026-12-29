@@ -18,7 +18,7 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 > Abgerufene und importierte Umsätze lassen sich nicht löschen. Bevor du für dasselbe Konto Datei und Abruf nutzt, lies [Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen).
 
 1. **Konto verbinden oder anlegen:** [Bank verbinden](bank-verbinden.md) oder ein Konto ohne Abruf anlegen.
-2. **Umsätze holen:** [automatisch abrufen](bank-abruf.md) über Enable Banking oder FinTS, als [Datei importieren](bank-import.md) oder [von Hand eintragen](bank-von-hand.md).
+2. **Umsätze holen:** [automatisch abrufen](bank-abruf.md) über Enable Banking, FinTS oder Vivid, als [Datei importieren](bank-import.md) oder [von Hand eintragen](bank-von-hand.md).
 3. **Zuordnen:** Die offenen Umsätze durchgehen und [zuordnen](bank-zuordnen.md) oder [direkt buchen](bank-direkt-buchen.md).
     Eindeutige Zahlungseingänge, Rücklastschriften und Umbuchungen zwischen deinen Konten bucht Haben auf Wunsch [automatisch](bank-automatik.md).
 4. **Kontoauszug ablegen:** Den Auszug, etwa als PDF, zu seinen Umsätzen [hochladen und festschreiben](bank-kontoauszuege.md).
@@ -81,7 +81,7 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 
 Gebucht wird mit dem Buchungsdatum des Bankumsatzes. Die Buchungssätze für Zahlungseingang (bei Ist-Versteuerung mit der Umbuchung der Steuer), Zahlung eines Belegs und direkte Buchungen stehen unter [Buchungssätze](buchhaltung-buchungssaetze.md#zahlungseingang-auf-eine-rechnung).
 
-Statt der Bank steht dort ein eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto), beim Zahlungsdienstleister sein Verrechnungskonto, auf einem privaten Konto Entnahme bzw. Einlage. Bezahlt der Kunde bar, erfasst du das im [Kassenbuch](kasse.md#rechnung-bar-bezahlt); der Bankabgleich sieht danach nur noch den offenen Rest.
+Statt der Bank steht dort ein eigenes [Sachkonto](bank-konto-einstellungen.md#sachkonto), beim Zahlungsdienstleister sein Verrechnungskonto, auf einem privaten Konto Entnahme bzw. Einlage. Bezahlt der Kunde bar, erfasst du das im [Kassenbuch](kasse-rechnung.md#rechnung-bar-bezahlt); der Bankabgleich sieht danach nur noch den offenen Rest.
 
 > [!IMPORTANT]
 > Gleiche die Konten vor dem Echtbetrieb mit deiner Steuerberatung ab.
@@ -91,7 +91,7 @@ Statt der Bank steht dort ein eigenes [Sachkonto](bank-konto-einstellungen.md#sa
 - **FinTS:** ohne chipTAN optisch (Flickercode; wähle dafür chipTAN manuell).
 - **Kreditkarten** ruft Haben nicht ab. Ohne Abruf kommen die Umsätze per Datei oder [von Hand](bank-von-hand.md).
 - **Nur Euro:** Bankkonten, Zahlungsdienstleister und Kursdifferenzen nur in Euro; Zeilen in anderen Währungen übernimmt Haben nicht und meldet sie.
-    - Ausnahmen sind der App Store ([Google Play und App Store](bank-zahlungsdienstleister.md#google-play-und-app-store)) und Amazon.co.uk, .pl und .se.
-    - Haben rechnet sie mit dem Umsatzsteuer-Umrechnungskurs in Euro um (Abschnitt „Amazon-Abrechnung“ in [Zahlungsdienstleister](bank-zahlungsdienstleister.md)).
+    - Ausnahmen sind der App Store ([Google Play und App Store](bank-app-stores.md)) und Amazon.co.uk, .pl und .se.
+    - Haben rechnet sie mit dem Umsatzsteuer-Umrechnungskurs in Euro um ([Amazon.co.uk, .pl und .se](bank-amazon.md#amazoncouk-pl-und-se)).
 - **SumUp und andere Zahlungsdienstleister** lassen sich anlegen, aber noch nicht importieren.
 - **Sachkonto:** Umbuchen kann Haben es nicht, wenn das Konto schon gebucht hat.

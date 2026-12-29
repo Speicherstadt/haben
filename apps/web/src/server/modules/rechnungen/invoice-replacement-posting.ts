@@ -12,9 +12,11 @@ import { and, eq } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { datevKostenstellenProblem, type openBooks, post, type Posting, reverseLinesIn } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
+import { buchungstagAmAlttag, istAlttag } from "./altbuchung.ts";
 import { invoiceBookings } from "./invoice-booking-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
+import { paymentsReportVat } from "./invoice-tax.ts";
 import type { Invoice } from "./invoices.ts";
 
 /** Die Rechnung dokumentiert dieselbe Leistung. Nur die bereits gebuchten Zeilen ihres Papierstornos ausgleichen. */
@@ -82,13 +84,19 @@ export async function rechnungsBuchungen(
 ): Promise<Posting[]> {
   const assetDisposal = await alsAnlagenverkauf(tx, invoice, corrects);
   const bookings = await invoiceBookings(tx, invoice, totals, company.kontenrahmen, assetDisposal, corrects, positionen, waehrung);
-  return bookings.flatMap((booking) => {
-    const lines = invoice.igAdvanceOnDelivery ? booking.lines.map((line) => ({ ...line, taxCode: null })) : booking.lines;
-    const problem = datevKostenstellenProblem(company, { ...booking, lines, description });
-    if (problem) throw new InvoiceError(problem);
+  const postings: Posting[] = [];
+  for (const booking of bookings) {
+    if (!booking.lines.length) continue;
+    // Storno und Korrektur einer Rechnung mit vertipptem Jahr; ist ihr eigenes Datum vertippt, lehnt das Hauptbuch sie ab
+    const alttag = corrects && booking.date !== invoice.issueDate && istAlttag(booking.date);
+    const date = alttag ? await buchungstagAmAlttag(tx, company, invoice, booking.date, await paymentsReportVat(invoice, tx)) : booking.date;
     // Die Forderung der EÜR bleibt gebucht. Kz 41 erhält ihre Basis aus dem Plan zur Schlusslieferung.
-    return booking.lines.length ? [{ date: booking.date, description, sourceType: "invoice" as const, sourceId: invoice.id, lines }] : [];
-  });
+    const lines = invoice.igAdvanceOnDelivery ? booking.lines.map((line) => ({ ...line, taxCode: null })) : booking.lines;
+    const problem = datevKostenstellenProblem(company, { ...booking, date, lines, description });
+    if (problem) throw new InvoiceError(problem);
+    postings.push({ date, description, sourceType: "invoice", sourceId: invoice.id, lines, ...(alttag && { zurAltbuchung: true }) });
+  }
+  return postings;
 }
 
 /**

@@ -127,6 +127,17 @@ describe.skipIf(!testDatabaseUrl)("Belege per E-Mail: Mail unverändert lassen (
     expect([await anzahl("documents"), await anzahl("inbox_outgoing"), await anzahl("inbox_messages")]).toEqual([2, 1, 3]);
   });
 
+  it("legt Anhänge ohne Richtungszeichen im Namen ab und mit der Endung ihres Inhalts", async () => {
+    await einstellen();
+    await liefern("Belege", "Eingang", { datei: "Rechnung\u202efdp.hta" });
+    await liefern("Ausgang", "Ausgang", { datei: "RE-1\u202efdp.hta" });
+    expect(await abrufen()).toMatchObject({ documents: 1, outgoing: 1 });
+    expect(await sql`select filename from documents union all select filename from inbox_outgoing`).toEqual([
+      { filename: "Rechnungfdp.hta.pdf" },
+      { filename: "RE-1fdp.hta.pdf" },
+    ]);
+  });
+
   it("holt dieselbe Mail aus dem Ausgangsordner, auch wenn sie im Eingang schon abgelegt ist", async () => {
     await einstellen();
     await liefern("Belege", "Kopie");

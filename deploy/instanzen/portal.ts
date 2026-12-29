@@ -1,6 +1,6 @@
 /**
  * portal [<domain> --oidc-…]: richtet beim ersten Aufruf das Firmenportal unter <basis>/firmenportal ein, hinter dem
- * gemeinsamen Caddy, und gleicht es bei jedem Aufruf mit den Instanzen ab (portal-abgleich.ts; docs/installation.md,
+ * gemeinsamen Caddy, und gleicht es bei jedem Aufruf mit den Instanzen ab (portal-abgleich.ts; docs/installation-firmenportal.md,
  * „Mit dem Werkzeug“, `portal`). Eine Sperrdatei hält zwei Läufe auseinander, etwa cron und einen von Hand.
  */
 import { exklusiv } from "./betriebszustand.ts";
@@ -77,7 +77,7 @@ async function einrichten(k: Kontext, dir: string, domain: string, sso: SsoAngab
   // Ports 80 und 443 mit dem eigenen Proxy stritte
   if (alle.length > 0 && !existsSync(join(proxyDir(k), "compose.yml")))
     abbrechen(
-      "Die Instanzen laufen ohne den gemeinsamen Caddy (--eigener-proxy); das Firmenportal dann von Hand einrichten (docs/installation.md, „Firmenportal“). Nichts angelegt.",
+      "Die Instanzen laufen ohne den gemeinsamen Caddy (--eigener-proxy); das Firmenportal dann von Hand einrichten (docs/installation-firmenportal.md). Nichts angelegt.",
     );
   const andere = alle.find((i) => i.env.get("DOMAIN") === domain);
   if (andere) abbrechen(`Die Domain ${domain} gehört schon zur Instanz ${andere.name}; nichts angelegt.`);
@@ -108,7 +108,7 @@ async function einrichten(k: Kontext, dir: string, domain: string, sso: SsoAngab
   await proxyStarten(k, PORTAL);
   k.aus(`Angelegt: ${dir}`);
   k.aus(`Im Anmeldedienst: Client ${sso.clientId} mit redirect_uris: [https://${domain}/callback], als Rückweg nach dem Abmelden`);
-  k.aus(`https://${domain}/?abgemeldet=dienst (docs/installation.md, „Firmenportal“).`);
+  k.aus(`https://${domain}/?abgemeldet=dienst (docs/installation-firmenportal.md).`);
 }
 
 /** Nur ein Lauf zur Zeit; bleibt die Datei nach einem Absturz liegen, sagt die Meldung, was zu tun ist */

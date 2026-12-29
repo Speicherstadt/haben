@@ -144,6 +144,12 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   );
   await bestaetigen(page, "Abbrechen");
   await expect(page.getByRole("dialog")).toBeHidden();
+
+  // Auch aus dem Angebot fragt eine geänderte Menge vor dem Verlassen nach
+  await page.getByLabel(/^Diese Bestätigung Position 1 /).fill("8");
+  await page.getByRole("link", { name: "Kontakte", exact: true }).first().click();
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/kontakte$/);
 });
 
 test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => {

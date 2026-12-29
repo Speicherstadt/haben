@@ -32,7 +32,9 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   });
 
   async function firma(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer = false) {
-    await leeren(sql)`truncate document_cancellations, vat_returns, journal_lines, journal_entries, document_splits, document_amounts, documents,
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, document_cancellations, vat_returns, journal_lines, journal_entries, document_splits, document_amounts, documents,
       year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen}, ${kleinunternehmer})`;
@@ -175,5 +177,14 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       { account: "3300", debit: 0, credit: 11_900 },
       { account: "5200", debit: 10_000, credit: 0 },
     ]);
+  }, 60_000);
+
+  it("Beleg aus der Zeit als Kleinunternehmer, heute regelbesteuert: kein Rat zum Haken; gebucht wird ohne ihn", async () => {
+    await firma("SKR03", "ist", true);
+    await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-10-01'`;
+    const { id, document } = await ausgelesen([["7.8", "100.00", "7.80"]], "107.80");
+    expect(document.extractionError).toMatch(/^7,8\u00a0%: Vorsteuer gibt es nur/);
+    expect(document.extractionError).not.toContain("Haken");
+    await belege.bookDocument(actor, id);
   }, 60_000);
 });

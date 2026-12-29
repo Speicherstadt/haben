@@ -74,21 +74,28 @@ const ADRESSFELDER = {
   ustId: schema.contacts.ustId,
   isCustomer: schema.contacts.isCustomer,
   isSupplier: schema.contacts.isSupplier,
+  archivedAt: schema.contacts.archivedAt,
 };
 
 export type ContactAddress = Pick<typeof schema.contacts.$inferSelect, keyof typeof ADRESSFELDER>;
 
 /**
- * Kontakte für den KI-Assistenten (#1517), ohne archivierte: Suche über Name, Kunden- und Lieferantennummer und USt-IdNr.
+ * Kontakte für den KI-Assistenten (#1517), archivierte nur auf Wunsch: Suche allein über Name, Kunden- und Lieferantennummer
+ * und USt-IdNr. Über andere Felder suchte er sonst Angaben heraus, die er nicht zu sehen bekommt.
  * Bei gleichem Namen ordnet die ID, damit beim Blättern keiner fehlt oder doppelt kommt.
  */
-export async function searchContactAddresses(query: string): Promise<ContactAddress[]> {
+export async function searchContactAddresses(query: string, { mitArchivierten = false } = {}): Promise<ContactAddress[]> {
   const { contacts } = schema;
   const text = feldsuche(query);
   return db
     .select(ADRESSFELDER)
     .from(contacts)
-    .where(and(isNull(contacts.archivedAt), or(text(contacts.name), text(contacts.kundennummer), text(contacts.lieferantennummer), text(contacts.ustId))))
+    .where(
+      and(
+        mitArchivierten ? undefined : isNull(contacts.archivedAt),
+        or(text(contacts.name), text(contacts.kundennummer), text(contacts.lieferantennummer), text(contacts.ustId)),
+      ),
+    )
     .orderBy(asc(contacts.name), asc(contacts.id));
 }
 

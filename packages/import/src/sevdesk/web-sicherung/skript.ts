@@ -10,7 +10,7 @@ import { teilBauen, teileFuerHaben } from "./teile.ts";
 
 /*
  * Einstieg des Sicherungsskripts für sevDesk (#3629). Der Build von apps/web bündelt diese Datei mit dem SevdeskClient
- * zu /sevdesk-sicherung.js (festeSkripte in apps/web/vite.config.ts); die Anleitung steht dort und in docs/sevdesk.md.
+ * zu /sevdesk-sicherung.js (festeSkripte in apps/web/vite.config.ts); die Anleitung steht dort und in docs/sevdesk-ohne-api.md.
  *
  * Ablauf: Der Plan ruft über den Client alles ab, was der Umzug braucht. Jede Antwort landet in IndexedDB der Seite
  * my.sevdesk.de. Läuft die Sitzung ab (401), hält das Skript an; nach dem Neuladen setzt es mit demselben Speicher fort

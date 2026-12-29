@@ -39,7 +39,7 @@ export interface EuKunde {
 
 /**
  * Land, für das Haben nach Privatkunde und Art der Leistung fragt; null = keine Frage. Umsatzsteuerliche Sondergebiete wie
- * die Kanaren gehören nicht zum Gemeinschaftsgebiet. Kleinunternehmer fragt Haben nicht (docs/rechnungen-umsatzsteuer.md).
+ * die Kanaren gehören nicht zum Gemeinschaftsgebiet. Kleinunternehmer fragt Haben nicht (docs/rechnungen-kleinunternehmer.md).
  */
 export function euKundenland(
   treatment: TaxTreatment,

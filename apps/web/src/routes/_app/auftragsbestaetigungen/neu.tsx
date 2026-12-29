@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { savedAsChoice } from "../../../components/ContactCombobox.tsx";
 import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
+import { VerlassenNachfragen } from "../../../components/VerlassenNachfragen.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { getNewOrderConfirmation } from "../../../server/functions/order-confirmations.ts";
@@ -56,6 +57,7 @@ function ConfirmationForm({ data }: { data: NewConfirmation }) {
         </div>
       </div>
       <NoticeBanner notice={notice} />
+      <VerlassenNachfragen geaendert={form.geaendert} />
       <form ref={check.form} id={CONFIRMATION_FORM_ID} className="stack" onSubmit={form.submit} noValidate>
         <fieldset className="stack fieldset-plain" disabled={busy}>
           <ConfirmationDetails form={form} />

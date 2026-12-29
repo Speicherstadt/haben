@@ -9,7 +9,7 @@ description: >-
 
 Die KI-Auslesung ist optional. Sie liest PDFs und Fotos (JPEG, PNG, WebP) mit Claude, OpenAI, OpenRouter oder einem eigenen Modell. Ohne Anbieter funktioniert alles andere weiter, auch das Lesen von E-Rechnungen.
 
-Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung.md#ki-auslesung-von-belegen).
+Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von Belegen](einrichtung-vorgaben.md#ki-auslesung-von-belegen).
 
 ## Was an den Dienst geht
 
@@ -17,7 +17,7 @@ Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von 
 - **OpenAI-kompatibel:** standardmäßig die ersten vier Seiten als Bilder und der auslesbare Text aller Seiten in Reihenfolge, insgesamt bis zu 40.000 Zeichen. So kann etwa der Endbetrag auf Seite 6 mitkommen.
 - **Scan ohne Textschicht:** Dann fehlt eine Seite wie diese, wenn sie außerhalb der [Bildgrenze](installation-konfiguration.md#umgebungsvariablen) (`EXTRACTION_MAX_PAGES`) liegt.
 - **Hinweise:** Haben weist am Beleg auf fehlende Seiten und auf gekürzten oder nicht rechtzeitig gelesenen Text hin.
-- **OCR-Text:** Hat ein Dokumentenarchiv zum Scan oder Foto seinen [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken), geht auch der mit.
+- **OCR-Text:** Hat ein Dokumentenarchiv zum Scan oder Foto seinen [OCR-Text mitgeschickt](api-belege.md#ocr-text-mitschicken), geht auch der mit.
 
 Mit dem Beleg gehen eine feste Anweisung und die Liste der Ausgabenkategorien an den Dienst, sonst nichts aus deiner Buchhaltung. HEIC-Fotos und XML-Dateien gehen nicht an die KI.
 
@@ -97,7 +97,7 @@ Diese Fälle weichen ab:
 
 - **Nur eine Kategorie:** Bei [Fremdwährung](belege-fremdwaehrung.md), [innergemeinschaftlichem Erwerb](belege-erwerb.md) und einer [Abrechnung über einen Zeitraum](belege-abrechnung.md) schlägt Haben eine Kategorie für den ganzen Beleg vor, denn mehrere lassen sich dort nicht buchen. Wählst du den Erwerb erst danach, gib allen Positionen dieselbe Kategorie.
 - **Anlagegüter:** War eine Position bisher ein Anlagegut, bleibt sie im Vorschlag eines. Stehen andere Positionen daneben, erfasst du sie als eigenen Beleg.
-- **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung.md#eigene-konten) wählst du selbst.
+- **Eigene Konten:** Haben schlägt nur die Kategorie vor. Das [eigene Konto](buchhaltung-eigene-konten.md) wählst du selbst.
 - **Privatentnahme** schlägt Haben nie vor. Eine private Position stellst du jedes Mal selbst um.
 
 Die Begründung nennt, wie oft und wann zuletzt so gebucht wurde:

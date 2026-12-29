@@ -3,6 +3,7 @@ import { advanceReceivables, gewinnermittlungAmTag, type DeferredSettlement, wir
 import { and, asc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
+import { belegeAmAlttag } from "./altbuchung-plan.ts";
 
 /** Nur der Nettoanteil der Zahlung erhöht vor Leistung die erhaltenen Anzahlungen. */
 async function settlementsAt(ids: string[], cutoff: string, q: Db | Tx): Promise<DeferredSettlement[]> {
@@ -57,14 +58,18 @@ export async function advanceReceivablesAt(cutoff: string, q: Db | Tx = db, incl
     .leftJoin(schema.contacts, eq(schema.contacts.id, i.contactId))
     .where(inArray(i.id, scope))
     .orderBy(asc(i.createdAt), asc(i.id));
-  const alle = rows.map(({ serviceDate, serviceTo, serviceFrom, ...invoice }) => ({
-    ...invoice,
-    performanceDate: serviceDate ?? serviceTo ?? serviceFrom ?? invoice.issueDate,
-  }));
   const deductions = await q
     .select({ invoiceId: schema.invoiceLines.invoiceId, advanceId: schema.invoiceLines.deductionOf })
     .from(schema.invoiceLines)
     .where(and(inArray(schema.invoiceLines.invoiceId, scope), isNotNull(schema.invoiceLines.deductionOf)));
+  const alle = await belegeAmAlttag(
+    q,
+    rows.map(({ serviceDate, serviceTo, serviceFrom, ...invoice }) => ({
+      ...invoice,
+      performanceDate: serviceDate ?? serviceTo ?? serviceFrom ?? invoice.issueDate,
+    })),
+    deductions,
+  );
   const { invoices, finalMembers, legacyFinals } = advanceScope(alle, company, legacyBefore, deductions);
   const ids = invoices.map((i) => i.id);
   if (!ids.length) return advanceReceivables([], [], [], cutoff);

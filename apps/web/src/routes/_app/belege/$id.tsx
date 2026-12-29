@@ -52,6 +52,8 @@ function DocumentPage() {
   const rolle = Route.useRouteContext().user.role;
   const inhaber = rolle === "inhaber";
   const { document: doc, navigation } = data;
+  // Nach „Neu erfassen“ oder neuer Auslesung weiß nur der Server, dass die Datei eine E-Rechnung ist (#3902)
+  const vorschau = { ...doc, eRechnung: data.eRechnung };
   // Wie im Formular: Die Steuerberatung und gebuchte Belege sehen die Vorschau nur, ohne Wort-Eintragen (#2289)
   const editierbar = inhaber && doc.status !== "gebucht";
   const running = doc.extractionStatus === "laeuft" || doc.extractionStatus === "wartet";
@@ -114,7 +116,7 @@ function DocumentPage() {
           file
           label="Beleg"
           caption={doc.filename}
-          sheet={editierbar ? <BelegWortVorschau key={doc.id} beleg={doc} saetze={saetze} api={api} /> : <BelegVorschau beleg={doc} />}
+          sheet={editierbar ? <BelegWortVorschau key={doc.id} beleg={vorschau} saetze={saetze} api={api} /> : <BelegVorschau beleg={vorschau} />}
         >
           <FundFormular className="stack">
             {/* Offener Beleg über die Bank: GiroCode zum Überweisen, oben, damit er auf dem Handy ohne Scrollen erreichbar ist (#1967) */}

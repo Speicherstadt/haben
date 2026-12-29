@@ -115,7 +115,7 @@ export interface LetterheadDesign extends LetterheadOptions {
   footerCustom: boolean;
   footerAlignValues: boolean;
   layouts: LayoutAssignment;
-  /** Gewählte Optionen je eingebautem Layout, etwa { atelier: { fuss: "rechts" } }; aufgelöst mit layoutOptionen */
+  /** Gewählte Optionen je Layout (Name im Katalog oder ID eines eigenen), etwa { atelier: { fuss: "rechts" } }; aufgelöst mit layoutOptionen */
   layoutOptions: Record<string, Record<string, string>>;
   /** #RRGGBB */
   accent: string;

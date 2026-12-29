@@ -267,6 +267,19 @@ describe.skipIf(!testDatabaseUrl)("Je Bankverbindung ein Abruf zur selben Zeit (
     await expect(bank.fintsFortsetzen("andere-person", alt.vorgang, {})).rejects.toThrow(/abgelaufen oder unbekannt/);
   });
 
+  it("FinTS: Wer die Verbindung trennt, beendet damit einen Abruf, der noch auf die Freigabe wartet", async () => {
+    const id = await mitFints();
+    fintsBank.zustand.scaBeiUmsaetzen = true;
+    const alt = await bank.fintsAbrufen(ACTOR, id);
+    if (alt.art !== "tan") throw new Error("TAN erwartet");
+    await bank.removeFintsConnection(ACTOR, id.toUpperCase());
+    expect(abrufLaeuft(id)).toBe(false);
+    fintsBank.zustand.freigegeben = true;
+    const bisher = fintsBank.zustand.anfragen.length;
+    await expect(bank.fintsFortsetzen(ACTOR, alt.vorgang, {})).rejects.toThrow(/abgelaufen oder unbekannt/);
+    expect(fintsBank.zustand.anfragen).toHaveLength(bisher);
+  });
+
   it("FinTS: Lehnt die Bank die PIN bei „Jetzt abrufen“ ab, schickt der tägliche Abruf sie nicht noch einmal", async () => {
     await mitFints();
     await sql`insert into fints_connections (bank_name, bank_code, url, login, ciphertext, tan_method, accounts, last_sync_at)

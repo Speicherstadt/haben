@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
 
 const ACCOUNT_IBAN = "DE89370400440532013000";
 const SUPPLIER_IBAN = "DE02120300000000202051";
@@ -173,15 +174,20 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Überweisungen (Postgres)", () => {
     // Fehlende IBAN verhindert die Datei, mit Name des Lieferanten in der Meldung
     const { id: accountId } = await account();
     await expect(
-      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [{ documentId: withoutIban, skonto: false }] }, now),
+      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [await sepaPosten(withoutIban)] }, now),
     ).rejects.toThrow("Ohne Konto KG: IBAN fehlt");
     await expect(
-      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-15", items: [{ documentId: withContact, skonto: false }] }, now),
+      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-15", items: [await sepaPosten(withContact)] }, now),
     ).rejects.toThrow("Das Ausführungsdatum liegt in der Vergangenheit.");
     // Skonto, das der Beleg nicht anbietet, gibt es nicht
     await expect(
-      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [{ documentId: withContact, skonto: true }] }, now),
+      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [await sepaPosten(withContact, true)] }, now),
     ).rejects.toThrow("Skonto ist zum Ausführungsdatum nicht mehr möglich");
+    // Zeigt die Seite eine andere IBAN, als inzwischen gilt, entsteht keine Datei
+    const veraltet = { ...(await sepaPosten(withContact)), iban: "DE02120300000000202051" };
+    await expect(bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [veraltet] }, now)).rejects.toThrow(
+      "Die Bankverbindung hat sich geändert, seit du die Liste geöffnet hast.",
+    );
     expect(await sql`select 1 from sepa_transfers`).toHaveLength(0);
   }, 60_000);
 
@@ -197,10 +203,7 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Überweisungen (Postgres)", () => {
       {
         bankAccountId: accountId,
         executionDate: "2026-09-17",
-        items: [
-          { documentId: withContact, skonto: false },
-          { documentId: eRechnung, skonto: true },
-        ],
+        items: [await sepaPosten(withContact), await sepaPosten(eRechnung, true)],
       },
       now,
     );
@@ -246,7 +249,7 @@ describe.skipIf(!testDatabaseUrl)("SEPA-Überweisungen (Postgres)", () => {
       // Ein zweiter offener Beleg desselben Lieferanten, damit Name und IBAN allein nicht entscheiden
       const other = await bookedDocument({ supplierName: "Netzwerk Hosting GmbH", invoiceNumber: "RE-2026/0900", net: 17_758 });
       const { id: accountId } = await account();
-      await bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [{ documentId: eRechnung, skonto: true }] }, now);
+      await bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [await sepaPosten(eRechnung, true)] }, now);
       const [vermerk] = await bank.documentSepaTransfers(eRechnung);
 
       // Der Bank-Export kürzt den Verwendungszweck und nennt den Empfänger anders

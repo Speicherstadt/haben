@@ -1,7 +1,7 @@
 import type { FbArticle } from "./types.ts";
 
 /*
- * Artikel aus FastBill (article.get) als CSV für den Artikel-Import von Haben (docs/csv-import.md#artikel). Die Spalten
+ * Artikel aus FastBill (article.get) als CSV für den Artikel-Import von Haben (docs/csv-import-artikel.md). Die Spalten
  * heißen wie die Felder des Imports, damit er sie von selbst zuordnet; Prüfung, Vorschau und Dubletten bleiben dort.
  *
  * UNIT_PRICE ist in FastBill immer netto, auch wenn der Preis brutto eingegeben wurde (IS_GROSS 1; beobachtet an einem

@@ -14,7 +14,7 @@ Hier steht, was Haben ohne Klick bucht, wenn du den Haken am Konto einschaltest.
 Den Haken setzt du unter [**Name und Zweck …**](bank-konto-einstellungen.md#name-und-zweck). Ohne ihn bucht Haben so nichts von selbst.
 
 - **Bankkonto:** **Eindeutige Zahlungseingänge und Rücklastschriften automatisch zuordnen**
-- **[Zahlungsdienstleister](bank-zahlungsdienstleister.md#zahlungen-automatisch-zuordnen):** **Eindeutige Zahlungseingänge automatisch zuordnen**
+- **[Zahlungsdienstleister](bank-gebuehren.md#zahlungen-automatisch-zuordnen):** **Eindeutige Zahlungseingänge automatisch zuordnen**
 - Am Privatkonto und an der Kreditkarte gibt es ihn nicht, auf einem [stillgelegten Konto](bank-konto-entfernen.md#konto-stilllegen) wirkt er nicht mehr.
 
 Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vorschläge, bei denen nichts zu entscheiden ist, auf demselben Weg wie [**… bestätigen**](bank-umsatzliste.md#vorschläge-bestätigen), mit derselben Buchung und denselben Sperren. Dafür muss alles zutreffen:
@@ -39,21 +39,21 @@ Haben bestätigt dann nach jedem Abruf oder Import und einmal je Stunde die Vors
 - das Konto hat ihn nicht schon zurückgebucht: kein Abgang über denselben Betrag am selben Tag oder später, bei einer Rückgabe durch die Bank auch über mehr (Entgelt), der die Rechnung nennt oder sich laut Abruf auf diese Zahlung bezieht.
 
     - Ein Abgang an denselben Zahler zählt auch, solange er nicht zugeordnet ist und keine andere Rechnung nennt;
-- sein Buchungstag liegt in keinem schon gemeldeten Zeitraum: keine gesendete oder [vermerkte](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken) Voranmeldung für den Monat oder das Quartal, keine gesendete oder [vermerkte](jahreserklaerung.md#abgabe-außerhalb-von-haben-vermerken) Jahreserklärung, kein abgeschlossenes Jahr.
+- sein Buchungstag liegt in keinem schon gemeldeten Zeitraum: keine gesendete oder [vermerkte](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken) Voranmeldung für den Monat oder das Quartal, keine gesendete oder [vermerkte](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken) Jahreserklärung, kein abgeschlossenes Jahr.
 
-    - Von Hand kannst du dorthin buchen, außer in ein abgeschlossenes Jahr, brauchst dann aber eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung); ohne Klick bleibt der Umsatz ein Vorschlag, und die [Überwachung](installation-ueberwachung.md) meldet ihn einmal.
+    - Von Hand kannst du dorthin buchen, außer in ein abgeschlossenes Jahr, brauchst dann aber eine [berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung); ohne Klick bleibt der Umsatz ein Vorschlag, und die [Überwachung](installation-ueberwachung.md) meldet ihn einmal.
 
 Von zwei offenen Zahlungen derselben Rechnung zählt die ältere, auch auf einem anderen Konto; darf nur eine Person sie zuordnen, etwa weil dort der Haken fehlt, bleiben beide Vorschläge. Ging eine der beiden als Erstattung zurück, zählt die erste, nach einer Rücklastschrift keine.
 
 An einem Bankkonto bucht derselbe Haken auch eindeutige [Rücklastschriften](bank-lastschriften.md#rücklastschrift-automatisch-zuordnen).
 
-Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](bank-dauerbelege.md) und Buchungen ohne Rechnung. Eigene Haken gibt es für [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) und [PayPal-Gebühren](bank-zahlungsdienstleister.md#paypal-gebühren-automatisch-buchen).
+Alles andere bleibt ein Vorschlag für dich, auch Belege, [Dauerbelege](bank-dauerbelege.md) und Buchungen ohne Rechnung. Eigene Haken gibt es für [Umbuchungen zwischen deinen Konten](#umbuchungen-automatisch-zuordnen) und [PayPal-Gebühren](bank-paypal.md#paypal-gebühren-automatisch-buchen).
 
 Die IBAN des Zahlers hinterlegt Haben dabei nicht am Kontakt: Sonst änderte jeder, der Nummer und Betrag einer Rechnung kennt, die Stammdaten des Kunden.
 
 ## Was du danach siehst
 
-In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat.
+In der Liste steht unter dem Verwendungszweck **automatisch zugeordnet**, ebenso an der Zuordnung in den Details; im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll) trägt sie den Akteur `system:bank-zuordnung`, das Ein- und Ausschalten den Namen dessen, der es getan hat.
 
 [Aufheben](bank-aufheben.md) geht wie bei jeder Zuordnung; einen aufgehobenen Umsatz ordnet Haben nicht noch einmal von selbst zu. Ist die Rechnung damit bezahlt, meldet Haben [`rechnung.bezahlt`](webhooks.md) wie nach einer Zuordnung von Hand.
 

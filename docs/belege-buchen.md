@@ -11,7 +11,7 @@ Vor dem Buchen prüft Haben den Beleg. Danach ist er festgeschrieben.
 
 ## Was du zum Buchen brauchst
 
-- **Lieferant und Belegdatum.**
+- **Lieferant und Belegdatum.** Belegdatum und Leistungszeitraum müssen zwischen dem 01.01.2000 und dem 31.12.2100 liegen.
 - **Kategorie** in jeder Position und mindestens ein eingetragener **Betrag**.
 - **Gesamt:** Steht ein Gesamt laut Beleg da, müssen die Positionen es ergeben ([Trinkgeld](belege-bewirtung.md#trinkgeld) ausgenommen).
 - **Abrechnung über einen Zeitraum:** Haben prüft stattdessen die Positionen gegen die Kosten des Zeitraums und den Betrag gegen den Saldo ([Abrechnung](belege-abrechnung.md)).
@@ -32,7 +32,7 @@ Gibt es schon einen nicht stornierten Beleg desselben Lieferanten mit derselben 
 
 ## Die Buchung
 
-Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, schreibt ihn fest und sperrt den Beleg. Bei § 13b und innergemeinschaftlichem Erwerb bucht Haben im Monat, in dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer.md#innergemeinschaftlicher-erwerb)).
+Beim Buchen legt Haben einen Buchungssatz mit dem Belegdatum an, schreibt ihn fest und sperrt den Beleg. Bei § 13b und innergemeinschaftlichem Erwerb bucht Haben im Monat, in dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer-vorsteuer.md#innergemeinschaftlicher-erwerb)).
 
 Beispiel: Softwarelizenz über 100,00 € netto zu 19 %, über das Geschäftskonto bezahlt:
 
@@ -46,9 +46,9 @@ Bei privater Zahlung steht statt Verbindlichkeiten das Konto Privateinlagen (SKR
 
 Wie ein abweichendes **Bezahlt am** bei „Privat bezahlt (Privateinlage)“ gebucht wird, steht unter [Belege bezahlen](belege-bezahlen.md#bezahlung).
 
-Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66). 
+Die Vorsteuer zählt in der Voranmeldung im Monat des **Belegdatums**, auch bei Ist-Versteuerung; Ausnahmen stehen unter [Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66). 
 
-- **Ungebuchte Belege** zählen nicht; die [Vorprüfung](umsatzsteuer.md#vorprüfung) weist darauf hin.
+- **Ungebuchte Belege** zählen nicht; die [Vorprüfung](umsatzsteuer-abgeben.md#vorprüfung) weist darauf hin.
 - **Abgelegte und in eine Vorlage übernommene Belege** (Vorlagegrundlagen) sind nie buchbar und zählen nicht zu den offenen Vorgängen.
 
 ## So wird gebucht
@@ -68,11 +68,29 @@ Ohne Vorsteuerabzug bucht Haben den Bruttobetrag auf das Aufwandskonto, ohne Vor
 
 Bei § 13b (Kz 46/47 bzw. 84/85) und, als Kleinunternehmer, beim [Erwerb aus der EU](belege-erwerb.md#als-kleinunternehmer) (Kz 89/93) bleibt die geschuldete Steuer. Sie wird Teil der Ausgabe statt Vorsteuer (Kz 67 bzw. 61).
 
-- Als Kleinunternehmer nach § 19 UStG buchst du immer so.
+- Für Leistungen, die du als Kleinunternehmer nach § 19 UStG bekommen hast, buchst du immer so, auch [nach einem Wechsel](#nach-einem-wechsel-beim-kleinunternehmer).
 - Mit dem Haken **Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG)** in den Firmendaten gilt es als Vorgabe, etwa bei Heilbehandlung oder Unterricht.
 - Am einzelnen Beleg gibst du unter **Abziehbare Vorsteuer in %** den Wert 0 ein; das geht der Firmenvorgabe vor.
 - Mit der Kategorie **Geschenke an Geschäftspartner (über 50 € je Empfänger und Jahr, nicht abziehbar)** gilt es für deren Steuersatz, auch gegen Firmenvorgabe und Angabe am Beleg ([Kategorien](belege-kategorien.md)).
 - Unterschreitest du bei einem Gegenstand die [Mindestnutzung](belege-privatanteil.md#mindestnutzung-für-den-vorsteuerabzug), entfällt der Abzug für seinen Steuersatz ebenfalls unabhängig von deiner Angabe.
+
+## Nach einem Wechsel beim Kleinunternehmer
+
+Bist du Kleinunternehmer geworden oder zur Regelbesteuerung gewechselt (du berechnest Umsatzsteuer), entscheidet der **Tag der Leistung** über die Vorsteuer, nicht der Eingang der Rechnung und nicht der Tag, an dem du buchst ([UStAE 15.1 Abs. 5 und 6](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-15/ae-15-1.html)). Das gilt auch bei § 13b, beim Erwerb (Tag der Lieferung) und bei der Einfuhrumsatzsteuer (Tag der Einfuhr).
+
+| Wechsel | Leistung davor | Leistung danach |
+| --- | --- | --- |
+| [zum Kleinunternehmer](einrichtung-kleinunternehmer.md#wechsel-zum-kleinunternehmer), ab 1. Januar des Jahres, in dem du in den Firmendaten den Haken **Kleinunternehmer nach § 19 UStG** setzt | mit Vorsteuer | ohne |
+| zur Regelbesteuerung, ab dem Tag unter [Regelbesteuerung ab](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) | ohne | mit Vorsteuer |
+
+- **Tag der Leistung** ist das Ende von **Leistung von/bis**, auch wenn der Zeitraum über den Wechsel reicht ([UStAE 13.1 Abs. 3 Satz 2](https://usth.bundesfinanzministerium.de/usth/2024/A-Umsatzsteuergesetz/IV-Steuer-und-Vorsteuer/Paragraf-13/ae-13-1.html)), ohne Angabe das Belegdatum. Trag ihn ein, wenn Leistung und Rechnung auf verschiedenen Seiten des Wechsels liegen, ebenso bei einer Gutschrift für eine Leistung davor (UStAE 19.7 Abs. 8 Satz 2).
+- **Monat des Abzugs** ist der übliche ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)): Eine Rechnung vom Januar über eine Leistung im Dezember zählt im Januar, auch wenn du dann schon Kleinunternehmer bist. Wie diese Vorsteuer zum Finanzamt kommt, klärst du mit der Steuerberatung.
+- **Mehrere Lieferungen oder Teilleistungen**, etwa Miete je Monat, zählen jede für sich (UStAE 15.2 Abs. 2 Satz 11, 13.1 Abs. 2 Satz 3). Liegen sie vor und nach dem Wechsel, erfasse sie als zwei Belege; bei [Teilleistungen je Monat](belege-ausland.md#wann-gemeldet-wird) nach § 13b verlangt Haben das.
+- **Vor dem Wechsel bezahlt, danach geleistet:** Für das Gezahlte gilt [UStAE 15.3 Abs. 2](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/Umsatzsteuer-Anwendungserlass-aktuell.pdf?__blob=publicationFile&v=44#page=615). Haben beachtet das nicht; kläre den Beleg mit der Steuerberatung.
+    - Zur Regelbesteuerung gibt es keinen Abzug, über der Bagatellgrenze aber eine mögliche [Berichtigung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) zu deinen Gunsten.
+    - Zum Kleinunternehmer bleibt ein schon vorgenommener Abzug; über der Bagatellgrenze ist er zu [berichtigen](einrichtung-versteuerung.md#wann-sich-die-einstellungen-ändern-lassen).
+- **Haken erst später gesetzt:** Warst du schon vorher Kleinunternehmer und hast den Haken **Kleinunternehmer nach § 19 UStG** beim Einrichten nur vergessen, hält Haben die Jahre davor für regelbesteuert. Trag an Belegen aus dieser Zeit bei **Abziehbare Vorsteuer in %** 0 ein.
+- **Schon gebuchte Belege** ändern sich nicht. Ist einer falsch gebucht, [storniere ihn und erfasse ihn neu](belege-stornieren.md); fehlte die Vorsteuer, leere dabei **Abziehbare Vorsteuer in %**. Anlagegüter und beim Umzug übernommene Belege lassen sich nicht stornieren; kläre sie mit der Steuerberatung.
 
 ## Anteiliger Vorsteuerabzug
 
@@ -83,15 +101,15 @@ Verwendest du einen Einkauf auch für Umsätze ohne Vorsteuerberechtigung, erfas
 
 Beispiel: 100,00 € netto und 19,00 € Steuer bei 50 % Abzug ergeben 9,50 € Vorsteuer, 109,50 € Aufwand und weiterhin 119,00 € Verbindlichkeit.
 
-Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
+Nicht abziehbare Steuer auf Anlagegüter gehört zu deren Anschaffungskosten ([§ 9b EStG](https://www.gesetze-im-internet.de/estg/__9b.html)). Für Leistungen an dich als Kleinunternehmer ist der Vorsteuerabzug auch mit einer eigenen Angabe ausgeschlossen. Bei § 13b und Erwerb mindert der Anteil nur die Vorsteuer, nicht die geschuldete Umsatzsteuer.
 
-**Mit eingeschalteten [Betrieben](buchhaltung.md#mehrere-betriebe):** Vor der Firmenvorgabe gilt der Vorsteuerabzug des Betriebs der Position.
+**Mit eingeschalteten [Betrieben](buchhaltung-betriebe.md#vorsteuerabzug-je-betrieb):** Vor der Firmenvorgabe gilt der Vorsteuerabzug des Betriebs der Position.
 
 - **Gemischt:** Liegen Positionen desselben Steuersatzes in Betrieben mit und ohne Abzug, zieht Haben die Vorsteuer je Position ab; die nicht abziehbare Steuer bleibt Aufwand des Betriebs ohne Abzug.
 - **Kein Prozentsatz:** Liegen die Positionen in mehreren Betrieben, gibt es keinen abweichenden Prozentsatz am Beleg oder Steuersatz.
 - **Aufteilen:** Einen Beleg mit gemischtem Satz teilst du bei § 13b oder Erwerb, erstattetem Bezahltem, noch nicht ausgeführter Leistung und Abrechnungen auf.
 
-Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Vorgabe in den Firmendaten oder am Betrieb rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG rechnet Haben nicht; die Beträge der Steuerberatung trägst du [von Hand](jahreserklaerung.md#berichtigung-nach--15a) ein.
+Beim Buchen hält Haben den angewandten Anteil fest; eine spätere Vorgabe in den Firmendaten oder am Betrieb rechnet ihn nicht neu. Eine Vorsteuerberichtigung nach § 15a UStG rechnet Haben nicht; die Beträge der Steuerberatung trägst du [von Hand](jahreserklaerung-umsatzsteuer.md#berichtigung-nach--15a) ein.
 
 ## Gutschrift für schon Bezahltes
 
@@ -122,7 +140,7 @@ Kz 66 mindert sich im Zeitraum der Erstattung oder Verrechnung, bei einer Teiler
 
 Was das Zwischenkonto für die Auswertungen heißt:
 
-- **Voranmeldung:** Die Zeile auf 1548/1434 trägt keine Kennzahl; Kz 66 sieht die Minderung erst mit der Umbuchung. Der [Abgleich](buchhaltung.md#abgleich-im-journal) lässt beide Buchungen aus.
+- **Voranmeldung:** Die Zeile auf 1548/1434 trägt keine Kennzahl; Kz 66 sieht die Minderung erst mit der Umbuchung. Der [Abgleich](buchhaltung-abgleich.md) lässt beide Buchungen aus.
 - **EÜR:** 1548/1434 ist ein Bestandskonto und ändert weder Einnahmen noch Ausgaben; der Saldo läuft ins nächste Jahr.
 - **E-Bilanz:** unter den sonstigen Vermögensgegenständen aus Umsatzsteuer, mit Haben-Saldo unter den Verbindlichkeiten aus Umsatzsteuer.
 - **DATEV:** Die Zeile geht ohne BU-Schlüssel raus, denn 1548/1434 ist kein Automatikkonto; mit Schlüssel rechnete DATEV die Steuer ein zweites Mal heraus.

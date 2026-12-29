@@ -133,7 +133,7 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
     const knopf = event.currentTarget.querySelector('button[type="submit"]');
     const created: { file?: { id: string; filename: string } } = {};
     const ok = await run(async () => {
-      created.file = await create({ data: { bankAccountId, executionDate, payslipIds: chosen.map((z) => z.payslipId) } });
+      created.file = await create({ data: { bankAccountId, executionDate, abrechnungen: chosen.map(({ payslipId, iban }) => ({ payslipId, iban })) } });
     });
     if (!ok || !created.file) return;
     const { id, filename } = created.file;

@@ -5,7 +5,7 @@ import { axeVerstoesse, INVOICES, type Kontakt, kontaktAnlegen } from "./einrich
 import { gehe } from "./warten.ts";
 
 /*
- * Übersicht offener Rechnungen am Kunden (#4060, docs/rechnungen-zahlung.md#offene-rechnungen-senden) mit dem Kunden aus dem
+ * Übersicht offener Rechnungen am Kunden (#4060, docs/rechnungen-raten.md#offene-rechnungen-senden) mit dem Kunden aus dem
  * Grundbestand; nur lesend. Den Versand spielt rechnungen-abrechnung.spec.ts durch, Beträge und Protokoll prüfen die
  * Postgres-Tests (rechnungen/offene-rechnungen.test.ts).
  */

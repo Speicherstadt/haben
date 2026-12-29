@@ -1,5 +1,5 @@
 {
-  "id": "cd5b9477-8532-4d30-ba18-2ca44988c515",
+  "id": "e31d9162-ea4a-40d0-95b4-84617bfe7189",
   "prevId": "2396b24b-cadc-4821-85cc-3793ff5d3410",
   "version": "7",
   "dialect": "postgresql",
@@ -12491,12 +12491,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "dienstwagen": {
-          "name": "dienstwagen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "krankenversicherung": {
           "name": "krankenversicherung",
           "type": "text",
@@ -21538,6 +21532,137 @@
         "liquidity_snapshots_week_of_date": {
           "name": "liquidity_snapshots_week_of_date",
           "value": "\"liquidity_snapshots\".\"week\" = \"liquidity_snapshots\".\"date\" - (extract(isodow from \"liquidity_snapshots\".\"date\")::int - 1)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.loan_files": {
+      "name": "loan_files",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "loan_id": {
+          "name": "loan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "filename": {
+          "name": "filename",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "size": {
+          "name": "size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "loan_files_loan_sha256": {
+          "name": "loan_files_loan_sha256",
+          "columns": [
+            {
+              "expression": "loan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "loan_files_sha256": {
+          "name": "loan_files_sha256",
+          "columns": [
+            {
+              "expression": "sha256",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "loan_files_loan_id_loans_id_fk": {
+          "name": "loan_files_loan_id_loans_id_fk",
+          "tableFrom": "loan_files",
+          "tableTo": "loans",
+          "columnsFrom": [
+            "loan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "loan_files_label": {
+          "name": "loan_files_label",
+          "value": "length(btrim(\"loan_files\".\"label\")) > 0"
         }
       },
       "isRLSEnabled": false

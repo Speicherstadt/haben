@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { DEFAULT_THEME } from "../src/lib/theme.ts";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
-import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
+import { abgearbeitet, gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Mehrere Firmen (#504): Unter „Haben“ steht der Name aus den Firmendaten, damit man sieht, in welcher Instanz man
@@ -401,6 +401,10 @@ async function ersterBeleg(page: Page): Promise<string> {
   await expect(zeile).toBeVisible();
   await zeile.click();
   await expect(page).toHaveURL(/\/belege\/[^/?]+$/);
+  // Die Adresse steht, bevor der Beleg geladen ist. Danach setzt das Layout den Fokus auf den Inhalt; käme das erst nach dem
+  // Fokus auf „Haben“, klappte der Name gleich wieder zu
+  await warteAufSeite(page);
+  await expect(page.locator("main.main")).toBeFocused();
   return new URL(page.url()).pathname;
 }
 

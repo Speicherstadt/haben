@@ -77,6 +77,20 @@ describe.skipIf(!testDatabaseUrl)("Eigene Seiten (Postgres)", () => {
       /nicht gefunden/,
     );
     await expect(pages.deleteCustomPage(actor, "00000000-0000-0000-0000-000000000000")).rejects.toThrow(/nicht gefunden/);
+    await expect(pages.createCustomPage(actor, { name: "Nachbar", url: "http://localhost:5678/" })).rejects.toThrow(/anderer Port reicht nicht/);
     expect(await pages.listCustomPages()).toEqual([]);
+  });
+
+  it("behält Seiten, die von früher auf demselben Hostnamen liegen, und gibt sie nur gesperrt ins Menü", async () => {
+    await sql`insert into custom_pages (name, url, open_mode) values ('Alt', 'http://localhost:5678/form', 'new_tab'), ('Neu', 'https://n8n.example.de/', 'frame')`;
+    const menue = await pages.customPagesForNavigation();
+    expect(menue.map(({ name, blocked }) => [name, blocked])).toEqual([
+      ["Alt", true],
+      ["Neu", undefined],
+    ]);
+    const alt = menue[0]!;
+    await expect(pages.updateCustomPage(actor, alt.id, { name: "Umbenannt", url: alt.url })).rejects.toThrow(/anderer Port reicht nicht/);
+    await pages.updateCustomPage(actor, alt.id, { name: "Alt", url: "https://form.example.de/" });
+    expect((await pages.customPagesForNavigation()).every((page) => !page.blocked)).toBe(true);
   });
 });

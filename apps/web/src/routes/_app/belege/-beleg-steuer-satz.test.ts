@@ -72,6 +72,7 @@ function beleg(betrag: { amounts: Detail["amounts"]; positionen: Detail["positio
     document: { vorsteuerAbzug: true, currency: "EUR", reverseCharge: null, extractedBy: "ki", status: "offen", statedGross: -17_885 },
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
     lautBeleg: { steuer: {}, zeilen: true },
     gesamt,

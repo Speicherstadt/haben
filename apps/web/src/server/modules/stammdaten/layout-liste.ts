@@ -1,4 +1,4 @@
-import { LAYOUT_DOCUMENT_TYPES } from "@haben/core";
+import { LAYOUT_DOCUMENT_TYPES, layoutLogo, type LayoutAngabe, layoutOptionen, type LetterheadDesign } from "@haben/core";
 import { gestaltungsHinweise, type LayoutJeBeleg, ungenutzteGestaltung } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -13,6 +13,7 @@ const columns = {
   art: schema.belegLayouts.art,
   schemaVersion: schema.belegLayouts.schemaVersion,
   packages: schema.belegLayouts.packages,
+  selfDescription: schema.belegLayouts.selfDescription,
   sha256: schema.belegLayouts.sha256,
   updatedAt: schema.belegLayouts.updatedAt,
 };
@@ -33,6 +34,10 @@ export async function listLayouts() {
   );
 }
 
+/** Stellen des Logos, die ein Layout bei den gespeicherten Optionen kennt; ohne eigene Angabe undefined, dann zählt nur der Quelltext */
+const logoStellen = ({ id, selfDescription: angabe }: { id: string; selfDescription: LayoutAngabe | null }, design: LetterheadDesign) =>
+  angabe ? layoutLogo(angabe, layoutOptionen(angabe, design.layoutOptions[id])) : undefined;
+
 /** Eigene Layouts samt den Hinweisen für die Einstellungen der Gestaltung eines Markenprofils, die eines davon nicht verwendet */
 export async function layoutOverview(profil?: string | null) {
   const [layouts, design] = await Promise.all([listLayouts(), loadDesign(db, profil)]);
@@ -42,10 +47,17 @@ export async function layoutOverview(profil?: string | null) {
       const ref = design.layouts[type];
       // Ein gelöschtes Layout setzt gar nicht; dazu meldet das Erzeugen selbst einen Fehler
       const layout = ref.kind === "eigen" ? byId.get(ref.id) : undefined;
-      return [type, layout ? { name: layout.name, ungenutzt: layout.ungenutzt } : null];
+      return [type, layout ? { name: layout.name, ungenutzt: layout.ungenutzt, logo: logoStellen(layout, design) } : null];
     }),
   ) as LayoutJeBeleg;
   return { layouts, hints: gestaltungsHinweise(assigned) };
+}
+
+/** Name und Angabe eines eigenen Layouts für die Gestaltung neben der Vorschau (#1472) */
+export async function layoutChoice(id: string) {
+  const { name, selfDescription } = schema.belegLayouts;
+  const [row] = await db.select({ name, selfDescription }).from(schema.belegLayouts).where(eq(schema.belegLayouts.id, id));
+  return row ?? null;
 }
 
 export async function layoutSource(id: string): Promise<{ name: string; source: string } | null> {

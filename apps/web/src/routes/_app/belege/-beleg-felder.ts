@@ -89,8 +89,8 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
   const [exchangeRateGeladen] = useState(istTabellenkurs(doc.exchangeRateSource) ? doc.exchangeRate : null);
   // „Steuer und Währung“ steht offen, wo der Abschnitt gebraucht wird: bei Fremdwährung (Kurs) und wenn ein Hinweis „Vor dem
   // Buchen“ an einem Feld darin liegt, etwa an der USt-IdNr. beim Erwerb
-  // Dazu bei anteiligem Vorsteuerabzug: Gilt laut Firmendaten keiner (ohne Vorsteuerabzug) oder steht am Beleg ein eigener
-  // Anteil, steht das Feld offen; sonst braucht es fast niemand (#433)
+  // Dazu bei anteiligem Vorsteuerabzug: Gilt laut Firmendaten keiner (ohne Vorsteuerabzug), steht am Beleg ein eigener
+  // Anteil oder war die Firma am Tag der Leistung anders besteuert, steht das Feld offen; sonst braucht es fast niemand (#433)
   const [steuerOffen, setSteuerOffen] = useState(
     () => doc.currency !== "EUR" || issues.some((issue) => abschnittVon(issue.feld) === "steuer") || anteilWeichtAb,
   );

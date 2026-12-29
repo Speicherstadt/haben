@@ -52,7 +52,7 @@ export function statusOhneKonto(status: string): KartenStatus | null {
 
 /**
  * Knopf zum Status, null ohne Status. Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei
- * FinTS und den Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store, Etsy oder Amazon
+ * FinTS, Vivid und den Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store, Etsy oder Amazon
  * (#2900, #3138) führt der Knopf zu dessen Verbindung, einen Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur,
  * wo Haben eine Datei annimmt; sonst führt der Knopf zur Einrichtung des Stores oder zum Eintragen von Hand. Liefert eine
  * externe Quelle die Umsätze, gibt es am Konto nichts zu tun (#3940)
@@ -107,7 +107,7 @@ export function hinweisText(karte: Karte): string {
   const pruefen = zugang?.art === "store" && verbindungsAnker(zugang.verbindungId) === "stores" ? "Prüfe die Store-Verbindung." : "Prüfe die Verbindung.";
   switch (status.text) {
     case "Fehlgeschlagen":
-      // FinTS, die Zahlungsdienstleister und die Stores schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
+      // FinTS, Vivid, die Zahlungsdienstleister und die Stores schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
       if (store) {
         const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
         return `Der letzte Abruf${mitStore(karte, store, "bei")} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."} ${pruefen}`;

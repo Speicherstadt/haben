@@ -12,7 +12,7 @@ import { NewTabLink } from "../NewTabLink.tsx";
 
 type Row = Awaited<ReturnType<typeof getLegacyVatReports>>["rows"][number];
 
-/** Übermittelte Voranmeldungen aus sevDesk: nur Nachweis, ohne Wirkung auf die Voranmeldungen in Haben (docs/sevdesk.md) */
+/** Übermittelte Voranmeldungen aus sevDesk: nur Nachweis, ohne Wirkung auf die Voranmeldungen in Haben (docs/sevdesk-vorlagen.md) */
 export function LegacyVatReports({ rows, year, years, search }: { rows: Row[]; year: number; years: number[]; search: ArchiveSearch }) {
   return (
     <section className="card stack" aria-label="Voranmeldungen">

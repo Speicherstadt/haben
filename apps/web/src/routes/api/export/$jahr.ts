@@ -7,13 +7,13 @@ import { exportFilename, exportYear, toReadableStream } from "../../../server/mo
 export const Route = createFileRoute("/api/export/$jahr")({
   server: {
     handlers: {
-      GET: lesend<"jahr">(async ({ params }) => {
+      GET: lesend<"jahr">(async ({ params }, user) => {
         if (!/^\d{4}$/.test(params.jahr)) return new Response("Nicht gefunden", { status: 404 });
         const year = Number(params.jahr);
         if (year < ERSTES_JAHR || year > LETZTES_JAHR) return new Response("Nicht gefunden", { status: 404 });
 
         const now = new Date();
-        return new Response(toReadableStream(exportYear(year, now)), {
+        return new Response(toReadableStream(exportYear(year, now, [], user.role === "steuerberatung" ? "steuerberatung" : "inhaber")), {
           headers: {
             "Content-Type": "application/zip",
             "Content-Disposition": `attachment; filename="${exportFilename(year, now)}"`,

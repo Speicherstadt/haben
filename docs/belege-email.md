@@ -18,7 +18,7 @@ Haben holt Rechnungen aus einem Postfach und legt die Anhänge als Belege ab. Am
 Ist der [IMAP-Zugang in der Instanz vorgegeben](installation-konfiguration.md#e-mail-zugang-der-instanz), hat er Vorrang vor dem gespeicherten Zugang. Du kannst direkt **Jetzt abrufen** und die Abrufregeln ändern. Den Eingangsordner wählst du selbst, sofern der Betreiber ihn nicht festgelegt hat.
 
 - **Anbieter:** Für Gmail, GMX, web.de, Posteo und mailbox.org sind Server und Port vorbelegt; Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.
-- **Sicherheit:** Ein hier eingegebenes Passwort speichert Haben verschlüsselt. Bei einem vorgegebenen Zugang liest Haben das Passwort aus der Umgebung oder einer Datei. Die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
+- **Sicherheit:** Ein hier eingegebenes Passwort speichert Haben verschlüsselt; mit neuem Server, Port, neuer Verschlüsselung oder neuem Benutzernamen gibst du es neu ein. Bei einem vorgegebenen Zugang liest Haben das Passwort aus der Umgebung oder einer Datei. Die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
 
 ## Was mit abgeholten Mails passiert
 
@@ -47,7 +47,7 @@ Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit *
     - So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
     - Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fremdes fern, schützt aber nicht vor gefälschten Absendern.
 - **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389) eines Fremdsystems wie eines Shops.
-    - Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen.md#rechnungen-aus-einem-fremdsystem)).
+    - Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen-fremdsystem.md#rechnungen-aus-einem-fremdsystem)).
 
 ## Hauptpostfach anbinden
 
@@ -80,13 +80,13 @@ Wählst du später etwas anderes, gilt das auch für die Mails, die noch ungeles
 
 Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an ([Microsoft](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online)). Haben holt die Mails dort über Microsoft Graph ab.
 
-1. Richte zuerst den [Versand über Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365) ein. Haben meldet sich für den Abruf mit derselben App an.
+1. Richte zuerst den [Versand über Microsoft 365](einrichtung-email-microsoft.md#e-mail-über-microsoft-365) ein. Haben meldet sich für den Abruf mit derselben App an.
 2. Wähle unter **Zugang** **Microsoft 365 (Graph)** und trage die Adresse des Postfachs ein.
 
 Für das Postfach gilt:
 
 - **Freigegebenes Postfach:** Am besten ein eigenes wie `rechnungen@…` ohne Lizenz. Wer nicht Mitglied ist, sieht es nicht in Outlook; Haben braucht keine Mitgliedschaft.
-- **Berechtigung:** Die App braucht `Mail.ReadWrite` für dieses Postfach, damit sie Mails lesen, als gelesen markieren, verschieben und löschen kann ([Einrichtung](einrichtung-email.md#belege-aus-microsoft-365-abholen)).
+- **Berechtigung:** Die App braucht `Mail.ReadWrite` für dieses Postfach, damit sie Mails lesen, als gelesen markieren, verschieben und löschen kann ([Einrichtung](einrichtung-email-microsoft.md#belege-aus-microsoft-365-abholen)).
 - **Ordner:** „INBOX“ oder „Posteingang“ ist der Posteingang, Unterordner trennst du mit „/“, etwa „Posteingang/Rechnungen“. Ein anderer Name oben ist ein Ordner neben dem Posteingang.
 - **Löschen** legt die Mail in „Gelöschte Elemente“.
 - **Mails ohne möglichen Beleg:** Haben prüft die Typen der Anhänge wie bei IMAP. Ein PDF, das nur „inline“ an der Mail hängt (manche Mailprogramme schicken es so), zählt Microsoft 365 nicht als Anhang; solche Mails bleiben ungelesen liegen.

@@ -1,6 +1,6 @@
 /**
  * firmen [<name> …]: dieselbe Liste HABEN_FIRMEN in jeder gewählten Instanz, damit die Navigation zwischen ihnen
- * wechselt (#909, docs/installation-instanzen.md, „Firma wechseln“). Ohne Namen alle Instanzen der Basis.
+ * wechselt (#909, docs/installation-instanzen-von-hand.md, „Firma wechseln“). Ohne Namen alle Instanzen der Basis.
  *
  * Erst alles prüfen, dann schreiben: Eine Liste, die die App ablehnt, ließe nach dem Neustart keine der Apps mehr
  * starten (apps/web/src/server/env.ts). Die Regeln der App (parseFirmen in apps/web/src/lib/firmen.ts) stehen hier

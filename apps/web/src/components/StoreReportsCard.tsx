@@ -40,7 +40,7 @@ export function StoreReportsCard({ connections, contacts }: { connections: Conne
       <p className="small muted" style={{ margin: 0 }}>
         Haben holt die monatlichen Finanzberichte der Stores selbst, legt sie unverändert ins Archiv und übernimmt je Monat den Auszahlungsanspruch in das
         Zahlungsdienstleister-Konto des Stores (unter Bank anlegen, Anbieter Google Play bzw. App Store).{" "}
-        <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/bank-zahlungsdienstleister.md#google-play-und-app-store">Anleitung</NewTabLink>
+        <NewTabLink href="https://github.com/Speicherstadt/haben/blob/main/docs/bank-app-stores.md">Anleitung</NewTabLink>
       </p>
       <StoreForm store="googleplay" connection={connections.find((c) => c.store === "googleplay") ?? null} contacts={contacts} />
       <StoreForm store="appstore" connection={connections.find((c) => c.store === "appstore") ?? null} contacts={contacts} />

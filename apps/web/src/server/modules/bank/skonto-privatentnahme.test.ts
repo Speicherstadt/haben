@@ -3,6 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
 
 /*
  * Skonto und eine Entnahmezeile in der Aufteilung (#1975): Die Überweisungsliste bietet sonst ein Skonto an, das
@@ -94,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Skonto und Privatentnahme (Postgres)", () => 
     // Auch die Datei entsteht nicht: Der Beleg bietet das Skonto nicht an
     const { id: accountId } = await bank.createAccount(actor, { name: "Geschäftskonto", iban: ACCOUNT_IBAN });
     await expect(
-      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [{ documentId: mitEntnahme, skonto: true }] }, now),
+      bank.createSepaTransfer(actor, { bankAccountId: accountId, executionDate: "2026-09-17", items: [await sepaPosten(mitEntnahme, true)] }, now),
     ).rejects.toThrow("Skonto ist zum Ausführungsdatum nicht mehr möglich");
     expect(await sql`select 1 from sepa_transfers`).toHaveLength(0);
   }, 60_000);

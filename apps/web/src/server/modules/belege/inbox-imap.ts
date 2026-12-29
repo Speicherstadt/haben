@@ -1,8 +1,10 @@
 import { imapOptions as buildImapOptions, supportsTargeted } from "@speicherstadt/mail/imap";
+import { setImmediate as naechsterDurchlauf } from "node:timers/promises";
 import { type FetchMessageObject, ImapFlow, type MessageStructureObject } from "imapflow";
 import type { schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
+import { geprueftesLookup, verbindungsfehler } from "../../ziel.ts";
 import { errorCause } from "../mail/index.ts";
 
 /** Der IMAP-Teil des Postfachs für Belege: Verbindung, Umschlag und Quelltext einer Mail */
@@ -133,22 +135,33 @@ function requestedRows(rows: FetchMessageObject[], uids: number[]): FetchMessage
 }
 
 /**
- * Umschlag und Struktur eines Blocks in einem FETCH. Scheitert er, etwa weil der Server die Struktur einer kaputten Mail nicht
- * liefert, fragt der Abruf jede Mail einzeln; eine Mail ohne lesbare Struktur gilt wie bisher nur nach ihrem Umschlag, damit sie
- * nicht jeden weiteren Abruf aufhält. `cause` macht aus dem Fehler, was davon ins Server-Log darf.
+ * Umschlag und Struktur eines Blocks in einem FETCH. Scheitert er, fragt der Abruf jede Mail einzeln, bei Bedarf über eine neue
+ * Verbindung: imapflow schließt sie, wenn eine Antwort zu groß ist. Eine Mail ohne lesbare Struktur gilt nur nach ihrem Umschlag,
+ * eine ohne lesbaren Umschlag bleibt ungelesen liegen; keine der beiden hält die übrigen auf. `cause` macht aus dem Fehler, was
+ * davon ins Server-Log darf.
  */
-async function envelopeBatch(client: ImapFlow, uids: number[], cause: (error: unknown) => unknown): Promise<MailHead[]> {
+async function envelopeBatch(postfach: Postfach, uids: number[], cause: (error: unknown) => unknown): Promise<MailHead[]> {
   try {
+    const client = await postfach.client();
     return requestedRows(await client.fetchAll(uids, { envelope: true, bodyStructure: true }, { uid: true }), uids).map(toHead);
   } catch (error) {
+    postfach.pruefeFrist();
     console.warn("Postfach für Belege: Struktur im Block nicht lesbar, jede Mail einzeln", cause(error));
   }
+  /** Eine Mail; `null`, wenn der Server sie nicht lesbar liefert. Ist die Verbindung nicht wiederherzustellen, endet der Lauf */
+  const einzeln = async (uid: number, bodyStructure: boolean, meldung: string) => {
+    const client = await postfach.client();
+    return client.fetchOne(String(uid), { envelope: true, ...(bodyStructure ? { bodyStructure } : {}) }, { uid: true }).catch((error: unknown) => {
+      postfach.pruefeFrist();
+      console.warn(`Postfach für Belege: ${meldung}`, cause(error));
+      return null;
+    });
+  };
   const heads: MailHead[] = [];
   for (const uid of uids) {
-    const message = await client.fetchOne(String(uid), { envelope: true, bodyStructure: true }, { uid: true }).catch((error: unknown) => {
-      console.warn(`Postfach für Belege: Struktur von Mail ${uid} nicht lesbar, sie wird geladen`, cause(error));
-      return client.fetchOne(String(uid), { envelope: true }, { uid: true });
-    });
+    const message =
+      (await einzeln(uid, true, `Struktur von Mail ${uid} nicht lesbar, sie wird geladen`)) ??
+      (await einzeln(uid, false, `Umschlag von Mail ${uid} nicht lesbar, sie bleibt ungelesen im Postfach`));
     if (message) heads.push(toHead(message));
   }
   return heads;
@@ -181,64 +194,159 @@ export function imapOptions(settings: { host: string; port: number; secure: bool
   return buildImapOptions({ host: settings.host, port: settings.port, security, user: settings.username, password });
 }
 
-export async function imapConnect(settings: InboxSettings, password: string, folder: string): Promise<InboxConnection> {
+/** So lange darf ein Abruf eines Ordners höchstens dauern. Die Frist für Untätigkeit beginnt mit jeder Zeile des Servers neu */
+const GESAMTFRIST_MS = 15 * 60_000;
+
+/** Der geöffnete Ordner, auch über eine neue Verbindung hinweg */
+interface Postfach {
+  /** Die Verbindung; ist sie abgerissen, eine neue */
+  client(): Promise<ImapFlow>;
+  /** Wirft, sobald die Gesamtfrist abgelaufen ist */
+  pruefeFrist(): void;
+  schliessen(): Promise<void>;
+}
+
+interface Verbindung {
+  client: ImapFlow;
+  lock: Awaited<ReturnType<ImapFlow["getMailboxLock"]>>;
+}
+
+/** Öffnet den Ordner. `angelegt` bekommt den Client schon vor dem Verbinden, damit die Gesamtfrist auch dieses beendet */
+async function ordnerOeffnen(
+  settings: InboxSettings,
+  options: ConstructorParameters<typeof ImapFlow>[0],
+  folder: string,
+  angelegt: (client: ImapFlow) => void,
+) {
+  const client = new ImapFlow(options);
+  // Reißt die Verbindung ab, meldet es der laufende Befehl; ohne Empfänger beendete das Ereignis den Prozess
+  client.on("error", () => {});
+  angelegt(client);
+  await client.connect().catch((error: unknown) => Promise.reject(verbindungsfehler(error)));
+  try {
+    unterstuetzt(client.capabilities, settings.afterFetch);
+    return { client, lock: await client.getMailboxLock(folder) };
+  } catch (error) {
+    // Vor der ersten Mail abbrechen, z. B. weil es den Ordner nicht gibt, und die Verbindung nicht offen lassen
+    await client.logout().catch(() => {});
+    throw error;
+  }
+}
+
+async function postfachOeffnen(
+  settings: InboxSettings,
+  options: ConstructorParameters<typeof ImapFlow>[0],
+  folder: string,
+  gesamtfrist: number,
+): Promise<Postfach> {
+  const stand: { client?: ImapFlow; offen?: Verbindung; abgelaufen: boolean } = { abgelaufen: false };
+  const frist = setTimeout(() => {
+    stand.abgelaufen = true;
+    stand.client?.close();
+  }, gesamtfrist);
+  const pruefeFrist = () => {
+    if (stand.abgelaufen) throw new InboxError("Der Abruf des Postfachs hat zu lange gedauert und wurde abgebrochen.");
+  };
+  const verbinden = async () => {
+    try {
+      stand.offen = await ordnerOeffnen(settings, options, folder, (client) => {
+        stand.client = client;
+      });
+    } catch (error) {
+      pruefeFrist();
+      throw error;
+    }
+    pruefeFrist();
+    return stand.offen;
+  };
+  // Die Frist gilt auch für das Abmelden. Scheitert es, ist schon alles erledigt; ein Abbruch steht am Befehl davor
+  const schliessen = async () => {
+    stand.offen?.lock.release();
+    if (stand.client?.usable) await stand.client.logout().catch(() => {});
+    clearTimeout(frist);
+  };
+  try {
+    const { client } = await verbinden();
+    const gueltig = kennung(client);
+    return {
+      client: async () => {
+        // Nach einem Fehler schließt imapflow die Verbindung erst im nächsten Durchlauf
+        await naechsterDurchlauf();
+        pruefeFrist();
+        if (stand.offen?.client.usable) return stand.offen.client;
+        const neu = await verbinden();
+        // Hat der Server die Nummern neu vergeben, stehen sie für andere Mails (RFC 9051, 2.3.1.1)
+        if (kennung(neu.client) !== gueltig) throw new InboxError("Der Mailserver hat die Mails des Ordners neu nummeriert. Der nächste Abruf holt sie.");
+        return neu.client;
+      },
+      pruefeFrist,
+      schliessen,
+    };
+  } catch (error) {
+    clearTimeout(frist);
+    throw error;
+  }
+}
+
+const kennung = (client: ImapFlow) => (client.mailbox ? client.mailbox.uidValidity : undefined);
+
+export async function imapConnect(
+  settings: InboxSettings,
+  password: string,
+  folder: string,
+  ca?: string,
+  gesamtfrist = GESAMTFRIST_MS,
+): Promise<InboxConnection> {
   const { host, port, secure, username } = settings;
   // Die Tabelle erzwingt das für `imap` (CHECK inbox_settings_transport); die Prüfung ist für die Typen
   if (host === null || port === null || secure === null) throw new InboxError("Der IMAP-Zugang ist unvollständig.");
-  const client = new ImapFlow(imapOptions({ host, port, secure, username }, password));
-  await client.connect();
-  try {
-    unterstuetzt(client.capabilities, settings.afterFetch);
-  } catch (error) {
-    // Vor der ersten Mail abbrechen und die Verbindung nicht offen lassen
-    await client.logout().catch(() => {});
-    throw error;
-  }
-  let lock: Awaited<ReturnType<typeof client.getMailboxLock>>;
-  try {
-    lock = await client.getMailboxLock(folder);
-  } catch (error) {
-    // z. B. Ordner gibt es nicht: Verbindung nicht offen lassen
-    await client.logout().catch(() => {});
-    throw error;
-  }
+  const options = {
+    ...imapOptions({ host, port, secure, username }, password),
+    tls: { lookup: await geprueftesLookup(host), ...(ca ? { ca } : {}) },
+  };
+  const postfach = await postfachOeffnen(settings, options, folder, gesamtfrist);
+  /** Ein Befehl an den Server; endet er, weil die Gesamtfrist abgelaufen ist, sagt der Fehler das */
+  const befehl = async <T>(ausfuehren: (client: ImapFlow) => Promise<T>): Promise<T> => {
+    const client = await postfach.client();
+    return ausfuehren(client).catch((error: unknown) => {
+      postfach.pruefeFrist();
+      throw error;
+    });
+  };
   // Beim Zugang der Instanz nur Kennungen, wie bei jedem anderen Fehler des Abrufs
   const cause = (error: unknown) => (settings.transport === "instance" ? errorCause(error) : error);
   return {
     unseen: async () => {
-      const found = await client.search({ seen: false }, { uid: true });
+      const found = await befehl((client) => client.search({ seen: false }, { uid: true }));
       return (found || []).sort((a, b) => a - b);
     },
     envelopes: async function* (uids) {
       for (let start = 0; start < uids.length; start += ENVELOPE_BATCH) {
         // Erst der ganze Block, dann die Mails: Solange ein FETCH läuft, nimmt imapflow keinen anderen Befehl an
-        yield* await envelopeBatch(client, uids.slice(start, start + ENVELOPE_BATCH), cause);
+        yield* await envelopeBatch(postfach, uids.slice(start, start + ENVELOPE_BATCH), cause);
       }
     },
     source: async (uid) => {
       // Erst die Größe, damit eine riesige Mail gar nicht erst in den Speicher kommt
-      const head = await client.fetchOne(String(uid), { size: true, headers: true }, { uid: true });
+      const head = await befehl((client) => client.fetchOne(String(uid), { size: true, headers: true }, { uid: true }));
       if (head && head.size !== undefined && head.size > MAX_MAIL_SIZE && head.headers) {
         return { bytes: Buffer.concat([head.headers, Buffer.from("\r\n")]), tooLarge: true };
       }
-      const message = await client.fetchOne(String(uid), { source: true }, { uid: true });
+      const message = await befehl((client) => client.fetchOne(String(uid), { source: true }, { uid: true }));
       // biome-ignore lint/complexity/useOptionalChain: fetchOne liefert auch false, ?. prüft nur auf null und undefined
       if (!message || !message.source) throw new InboxError(`Mail ${uid} ließ sich nicht laden.`);
       return { bytes: message.source, tooLarge: false };
     },
     markSeen: async (uid) => {
-      await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
+      await befehl((client) => client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true }));
     },
     move: async (uid, destination) => {
-      const moved = await client.messageMove(String(uid), destination, { uid: true });
+      const moved = await befehl((client) => client.messageMove(String(uid), destination, { uid: true }));
       if (!moved) throw new InboxError(`Mail ${uid} ließ sich nicht nach „${destination}“ verschieben; der Ordner muss im Postfach bestehen.`);
     },
     remove: async (uid) => {
-      if (!(await client.messageDelete(String(uid), { uid: true }))) throw new InboxError(`Mail ${uid} ließ sich nicht löschen.`);
+      if (!(await befehl((client) => client.messageDelete(String(uid), { uid: true })))) throw new InboxError(`Mail ${uid} ließ sich nicht löschen.`);
     },
-    close: async () => {
-      lock.release();
-      await client.logout();
-    },
+    close: postfach.schliessen,
   };
 }

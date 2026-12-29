@@ -15,10 +15,10 @@ the change before starting.
 
 | Topic | Section in `docs/` | Skill |
 | --- | --- | --- |
-| Setup, commands, tests and what they skip | `entwicklung.md`: Lokale Umgebung, Mit Docker Compose, Befehle, Tests | `checks` |
+| Setup, commands, tests and what they skip | `entwicklung-umgebung.md`, `entwicklung-befehle.md`, `entwicklung-tests.md`, `entwicklung-e2e.md` | `checks` |
 | Cents, GoBD, audit, secrets, modules, ERiC, code style, sources | `entwicklung.md`: Konventionen | |
 | UI, buttons, dialogs, themes | `DESIGN.md` (repo root) | |
-| Schema and migrations | `entwicklung.md`: Migrationen | |
+| Schema and migrations | `entwicklung-migrationen.md` | |
 | What a pull request contains, branch, title, commits, agent marker | `mitwirken.md` | `beitrag` |
 | Screenshots of a change to the look | `mitwirken.md` | `pr-screenshots` |
 | Audit of the interface or review of a UI pull request (design critique, accessibility, Web Interface Guidelines) | `DESIGN.md`, `barrierefreiheit.md` | `design-pruefen` |
@@ -28,18 +28,18 @@ the change before starting.
 | Pushing to someone else's fork (fixes, additions), above all from a cloud session | `mitwirken.md`: Review | `fork-pushen` |
 | Issues and labels | `mitwirken.md`: Issues schreiben | `issue-schreiben` |
 | Roadmap board (GitHub Project) | `mitwirken.md`: Etwas übernehmen, Vom Issue zum Release | `board-pflegen` |
-| Releasing a version | `entwicklung.md`: Veröffentlichen, Release Candidates | `release` |
-| Yearly official values (PAP, social insurance, ERiC, taxonomy, laws) | `entwicklung.md`: Jahreswerte | `jahreswerte` |
-| New bank or payment provider (API adapter, file format) | `entwicklung.md`: Neues Bankformat, Neuer Zahlungsdienstleister | `anbindung-hinzufuegen` |
-| Quick search (command palette): new group, field or action | `architektur.md`: Schnellsuche, `suche.md` | `schnellsuche-erweitern` |
+| Releasing a version | `entwicklung-veroeffentlichen.md` | `release` |
+| Yearly official values (PAP, social insurance, ERiC, taxonomy, laws) | `entwicklung-jahreswerte.md` | `jahreswerte` |
+| New bank or payment provider (API adapter, file format) | `entwicklung-erweitern.md`: Neues Bankformat, Neuer Zahlungsdienstleister | `anbindung-hinzufuegen` |
+| Quick search (command palette): new group, field or action | `architektur-suche.md`: Schnellsuche, `suche.md` | `schnellsuche-erweitern` |
 | New or changed keyboard shortcut | `DESIGN.md`: Tastenkürzel, `barrierefreiheit.md` | `tastenkuerzel-hinzufuegen` |
 | Bug whose cause is unclear: a check that fails on it first, then hypotheses, then the fix | | `fehler-eingrenzen` |
 | Question the person about a plan or larger issue before building | | `vorhaben-klaeren` |
-| Writing or changing a skill (description, `references/`) | `entwicklung.md`: Befehle, „Skills“ | |
+| Writing or changing a skill (description, `references/`) | `entwicklung-befehle.md`: „Skills“ | |
 | Who may merge what | `mitwirken.md`: Wer mergt was | |
 | Rules a script checks | `regeln-skripte.md`; `mitwirken.md`: Automatische Prüfungen der Regeln | |
 
-Modules, the audit hash chain and seals: `docs/architektur.md`, tables: `docs/architektur-datenmodell.md`; the user page of the area
+Modules: `docs/architektur-module.md`, the audit hash chain and seals: `docs/architektur-sicherheit.md`, tables: `docs/architektur-datenmodell.md`; the user page of the area
 (`rechnungen.md`, `bank.md`, `umsatzsteuer.md`, …) for behaviour. README links point to the site
 (<https://haben.app/>), not to `docs/*.md`.
 
@@ -62,11 +62,11 @@ Modules, the audit hash chain and seals: `docs/architektur.md`, tables: `docs/ar
 - Tests for what changed: Vitest, Postgres tests next to the module, Playwright for what a user clicks; a bug
   fix starts with a failing test; SKR03 and SKR04, Ist and Soll for bookings and tax, each covered, not every
   combination against Postgres (`mitwirken.md`).
-- Docs in `docs/` in the same pull request, short and for people: steps for agents go into a skill, internals of a script into its comments, no sentences that only repeat, announce or sum up (`entwicklung.md`: Befehle, "Kurz halten"); the README only when a feature area or its one-line summary changes.
+- Docs in `docs/` in the same pull request, short and for people: steps for agents go into a skill, internals of a script into its comments, no sentences that only repeat, announce or sum up (`entwicklung-befehle.md`: "Kurz halten"); the README only when a feature area or its one-line summary changes.
 - Reference issues with `Umgesetzt #…` (done) or `Refs #…` (part), never `Closes`/`Fixes`: the release closes them, not the merge (`mitwirken.md`).
 - A change to the look: take the "before" screenshots before touching the UI (`pr-screenshots`).
 - A design rule changes: `DESIGN.md` changes in the same pull request.
-- New data for the document templates: describe each field in the field contract (`packages/dokumente/src/layout-schema.ts`), then `bun scripts/feldvertrag/schreiben.ts` rewrites the `belegvorlage` skill and `docs/belegvorlagen.md`. Never remove, rename or retype a field of a released contract version; custom layouts depend on it (`docs/belegvorlagen.md`).
+- New data for the document templates: describe each field in the field contract (`packages/dokumente/src/layout-schema.ts`), then `bun scripts/feldvertrag/schreiben.ts` rewrites the `belegvorlage` skill and `docs/belegvorlagen-felder.md`. Never remove, rename or retype a field of a released contract version; custom layouts depend on it (`docs/belegvorlagen.md`: Abwärtskompatibilität).
 - Checks green before every push, skipped tests reported (`checks`); then check CI. Full Vitest suite once before the first push of a pull request, after that (fixes, review, rebase) only what the new commits touch; all E2E tests only in CI, locally just new and touched specs; fixes of a round go out in one push, also from a review (`mitwirken.md`).
 - Before a push: is the branch's pull request still open? If merged, start again from `origin/main`.
 - The pull request description becomes the squash commit message on `main`: update it with every push that changes what the PR does or how it was checked, also after review fixes and rebases.

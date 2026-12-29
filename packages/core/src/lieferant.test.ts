@@ -19,6 +19,7 @@ const gruppen = (eintraege: LieferantMerkmale[]) => {
 describe("USt-IdNr. vergleichbar", () => {
   it("wie updateDocument sie speichert: ohne Leerzeichen und groß", () => {
     expect(ustIdVergleichbar(" de 123 456 789 ")).toBe("DE123456789");
+    expect(ustIdVergleichbar("DE123\u200b456789")).toBe("DE123456789");
   });
 });
 
@@ -32,6 +33,10 @@ describe("Gruppen derselben Lieferanten", () => {
         m({ kontaktId: "k2", namen: ["Papierladen"] }),
       ]),
     ).toEqual([[0, 1, 2], [3]]);
+  });
+
+  it("liest über unsichtbare Zeichen im Namen hinweg", () => {
+    expect(gruppen([m({ namen: ["Papier\u00adladen"] }), m({ namen: ["Papierladen"] })])).toEqual([[0, 1]]);
   });
 
   it("verbindet über mehrere Schritte: Kontakt, gleiche USt-IdNr., dann gleicher Name", () => {

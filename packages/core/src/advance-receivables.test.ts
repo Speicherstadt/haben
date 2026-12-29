@@ -51,6 +51,22 @@ describe("Anforderungen und realisierte Ansprüche zum Stichtag", () => {
     expect(stand.positions).toMatchObject([{ id: "a", kind: "request", open: 35_700 }]);
   });
 
+  it("ein Storno mindert ab effectiveDate, bleibt aber eines nach der Leistung: Zahlungen sind keine Anzahlung", () => {
+    const rechnung: DeferredInvoice = { ...advance, variant: null, advanceType: null, issueDate: "1026-11-12", performanceDate: "1026-11-12" };
+    const storno: DeferredInvoice = {
+      ...rechnung,
+      id: "s",
+      correctsId: "a",
+      kind: "storno",
+      issueDate: "2026-12-20",
+      effectiveDate: "1026-11-12",
+      gross: -35_700,
+    };
+    const stand = (cutoff: string) => summary(advanceReceivables([rechnung, storno], [part], [], cutoff));
+    expect(stand("1026-12-31")).toEqual({ receivables: 0, requests: 0, unbilled: 0, netAdvances: 0 });
+    expect(stand("2026-12-12")).toEqual({ receivables: -11_900, requests: 0, unbilled: 0, netAdvances: 0 });
+  });
+
   it("Teilzahlung erzeugt nur den gespeicherten Netto-Anzahlungsbestand; spätere Zahlung ändert den alten Stichtag nicht", () => {
     const later: DeferredSettlement = { ...part, date: "2027-02-12", amount: 23_800, net: 20_000 };
     expect(summary(advanceReceivables([advance], [part, later], [], "2026-12-31"))).toEqual({

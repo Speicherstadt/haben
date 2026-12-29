@@ -19,7 +19,7 @@ import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen mit eigenem Server und eigener Datenbank (e2e/durchlaeufe.ts): Rückfrage „Ohne Speichern
- * verlassen?“ im Rechnungs- und Angebotseditor und im Kontaktformular (#2550), dazu das Festschreiben nach einer Änderung in
+ * verlassen?“ im Rechnungs- und Angebotseditor, im Kontaktformular (#2550) und in der Auftragsbestätigung, dazu das Festschreiben nach einer Änderung in
  * einem zweiten Tab. Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden (e2e/abzug.ts).
  */
 
@@ -316,6 +316,29 @@ test("Festschreiben nach Änderung in einem zweiten Tab: der Entwurf bleibt, mit
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("Auftragsbestätigung: ohne Eingaben keine Rückfrage, mit Eingaben Abbrechen und Bestätigen, Festschreiben ohne", async () => {
+  await go("/auftragsbestaetigungen/neu");
+  await ohneRueckfrageNach("Kontakte", /\/kontakte$/);
+
+  await verlassenMitEingabe("/auftragsbestaetigungen/neu", () => bezeichnungFeld(page, 1).fill("Bestätigung Verlassen"), "Kontakte");
+  await rueckfrage().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(page).toHaveURL(/\/auftragsbestaetigungen\/neu$/);
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Bestätigung Verlassen");
+  expect(await haeltAuf()).toBe(true);
+  await navigation("Kontakte").click();
+  await bestaetigen(page, "Ohne Speichern verlassen");
+  await page.waitForURL(/\/kontakte$/);
+
+  await go("/auftragsbestaetigungen/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Festschreiben ohne Rückfrage");
+  await page.getByLabel(/Einzelpreis (netto|brutto) Position 1/).fill("80");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await expect(rueckfrage()).toHaveCount(0);
 });
 
 test("Keine Fehler im Browser", async () => {
