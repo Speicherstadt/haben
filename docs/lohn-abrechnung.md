@@ -23,11 +23,11 @@ Frühere Entwürfe sozialversicherungspflichtig Beschäftigter und festgeschrieb
 | nicht unterstützt | Ein Fall, den Haben [nicht unterstützt](lohn.md#was-haben-abrechnet), etwa ein Teilmonat |
 | ungültig | Eine Angabe passt nicht, etwa ein Minijob über der Verdienstgrenze des jeweiligen Jahres oder ein Monat außerhalb der Beschäftigung |
 
-Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**.
+Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**. Mit [Dienstwagen](lohn-dienstwagen.md) ist das Entgelt der Barlohn; den Sachbezug rechnet Haben hinzu.
 
 ## Prüfen und festschreiben
 
-Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
+Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt; mit [Dienstwagen](lohn-dienstwagen.md) steht der Sachbezug zwischen Netto und Auszahlung als Abzug. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf).
 
 Ändern sich danach die Stammdaten, rechnest du den Entwurf neu; ein Entwurf lässt sich nach einer Rückfrage auch löschen.
 
@@ -58,6 +58,7 @@ Das PDF ist die Abrechnung in Textform nach § 108 Abs. 1 GewO und als Bescheini
 - Arbeitgeber, Beschäftigter mit Anschrift und Geburtsdatum, Versicherungsnummer, Beginn und im letzten Monat Ende der Beschäftigung, Abrechnungszeitraum mit Steuer- und SV-Tagen;
 - Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal und Steuer-ID; Beitragsgruppenschlüssel, Einzugsstelle, Kennziffer der Pflegeversicherung;
 - jeden Bezug mit Art und Wirkung auf Steuer-, SV- und Gesamtbrutto, die Bruttoentgelte, die gesetzlichen Abzüge, Netto und Auszahlungsbetrag;
+- mit [Dienstwagen](lohn-dienstwagen.md) den Sachbezug als Bezug und, weil er nicht ausgezahlt wird, als Abzug zwischen Netto und Auszahlungsbetrag (§ 1 Abs. 2 Nr. 6 und 7 EntgBV);
 - zur Information, was der Arbeitgeber zusätzlich trägt.
 
 Das Kirchensteuermerkmal darf der Beschäftigte schwärzen (§ 2 Abs. 2 EntgBV).
@@ -70,7 +71,8 @@ Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 E
 
 - Name, Geburtstag, Wohnung;
 - die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung.
+- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung;
+- den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md) als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV); der Rest ist Barlohn. PDF und CSV vermerken dazu, dass er laufend je Lohnzahlungszeitraum und ohne Nutzungsentgelt erfasst ist. Einen Abgabeort nennt das Lohnkonto nicht.
 
 Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
 

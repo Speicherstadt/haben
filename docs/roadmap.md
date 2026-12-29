@@ -28,7 +28,7 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 
 ## Offen beim Lohn
 
-Der Dienstwagen als Sachbezug für den Gesellschafter-Geschäftsführer ([#2293](https://github.com/Speicherstadt/haben/issues/2293)) und die Werte für 2027, für die Lohnsteuer ([#2327](https://github.com/Speicherstadt/haben/issues/2327)) und die Minijob-Abgaben ([#2328](https://github.com/Speicherstadt/haben/issues/2328)).
+Beim [Dienstwagen](lohn-dienstwagen.md) als Sachbezug für den Gesellschafter-Geschäftsführer ([#2293](https://github.com/Speicherstadt/haben/issues/2293)) fehlen Elektro- und Hybridfahrzeuge, Nutzungsentgelt, die Pauschalierung der Fahrten und das Fahrtenbuch. Offen sind außerdem die Werte für 2027, für die Lohnsteuer ([#2327](https://github.com/Speicherstadt/haben/issues/2327)) und die Minijob-Abgaben ([#2328](https://github.com/Speicherstadt/haben/issues/2328)).
 
 ## Bewusst nicht
 
