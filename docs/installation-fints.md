@@ -25,7 +25,7 @@ Was die API nicht hergibt:
 
 Nach dem Verbinden steht jedes Konto unter **Einstellungen › Bank** mit eigener Zeile. **Jetzt abrufen** holt alle Konten desselben Schlüssels; scheitert eins, stehen Status und Grund nur an seiner Zeile.
 
-Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, stehen seine Konten auf **Fehlgeschlagen**, und Haben ruft nicht mehr ab. Trage dann mit **Zugang ändern** einen neuen ein; Haben macht dort weiter, wo es aufgehört hat. Gibt der neue ein Konto nicht frei, behält es den alten; weitere Konten in Euro kommen dazu. **⋯ › Trennen** beendet den Abruf aller Konten des Schlüssels und löscht ihn in Haben; in Vivid gilt er, bis du ihn dort löschst.
+Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, stehen seine Konten auf **Fehlgeschlagen**, und Haben ruft nicht mehr von selbst ab. Trage dann mit **Zugang ändern** einen neuen ein; Haben macht dort weiter, wo es aufgehört hat. Gibt der neue ein Konto nicht frei, behält es den alten; weitere Konten in Euro kommen dazu. **⋯ › Trennen** beendet den Abruf aller Konten des Schlüssels und löscht ihn in Haben; in Vivid gilt er, bis du ihn dort löschst.
 
 ## Kontoabruf über FinTS
 

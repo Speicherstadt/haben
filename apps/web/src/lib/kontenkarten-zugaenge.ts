@@ -59,12 +59,19 @@ type Bankverbindung = {
 type Konflikt = { bankAccountId: string };
 
 /**
- * Je Konto einer Verbindung ein Zugang. Der Fehler ist der am Konto: Der an der Verbindung fasst alle Konten zusammen und
- * enthält auch Konflikte. Nur ein abgelehnter Zugang aus der Zeit davor steht noch allein an der Verbindung.
+ * Fehler für die Karte eines Kontos. Er steht am Konto: Der an der Verbindung fasst alle Konten zusammen und enthält auch
+ * Konflikte. Nur wenn die Bank den Zugang abgelehnt hat, bevor Haben den Fehler am Konto speicherte, steht er allein dort.
  *
- * Lehnt die Bank den Zugang ab (Status „fehler“), ruft Haben bis zu einem neuen kein Konto mehr ab; das geht einem offenen
- * Konflikt vor. Einen Ausfall versucht Haben von selbst wieder: Dann geht der Konflikt vor, denn „Klären“ steht nur an ihm.
+ * Einen abgelehnten Zugang (Status „fehler“) ruft Haben bis zu einem neuen nicht mehr von selbst ab; das geht einem offenen
+ * Konflikt vor. Einen Ausfall versucht Haben wieder: Dann geht der Konflikt vor, denn „Klären“ steht nur an ihm.
  */
+function kartenFehler(v: Bankverbindung, kontoFehler: string | undefined, imKonflikt: boolean): string | null {
+  if (v.status === "fehler") return kontoFehler ?? v.lastError ?? "Fehler";
+  if (v.status === "tan" || imKonflikt) return null;
+  return kontoFehler ?? null;
+}
+
+/** Je Konto einer Verbindung ein Zugang */
 function bankZugaenge(weg: Pick<KontoZugang, "art" | "weg">, verbindungen: readonly Bankverbindung[], konflikte: readonly Konflikt[]): KontoZugang[] {
   const imKonflikt = new Set(konflikte.map((k) => k.bankAccountId));
   return verbindungen.flatMap((v) => {
@@ -75,8 +82,7 @@ function bankZugaenge(weg: Pick<KontoZugang, "art" | "weg">, verbindungen: reado
       verbindungId: v.id,
       // Ein gescheiterter planmäßiger Lauf setzt den Zeitpunkt auch; dann zählt der letzte Import
       lastSyncAt: versuchtWieder && !a.lastError ? v.lastSyncAt : null,
-      fehler:
-        v.status === "fehler" ? (a.lastError ?? v.lastError ?? "Fehler") : versuchtWieder && !imKonflikt.has(a.bankAccountId) ? (a.lastError ?? null) : null,
+      fehler: kartenFehler(v, a.lastError, imKonflikt.has(a.bankAccountId)),
       freigabe: v.status === "tan",
       versuchtWieder,
     }));
