@@ -259,6 +259,8 @@ describe("BWA als CSV", () => {
 
     const ohnePlan = { ...beispiel, planHerkunft };
     expect(bwaToCsv(ohnePlan)).toBe(bwaToCsv(beispiel));
+    expect(bwaToCsv(ohnePlan)).not.toContain("Planherkunft");
+    expect(bwaToCsv(beispiel)).not.toContain("Planherkunft");
   });
 
   it("Planherkunft folgt den exportierten BWA-Zeilen, mit Sichtbarkeit und Nullbeträgen", () => {
