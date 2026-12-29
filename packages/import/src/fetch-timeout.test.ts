@@ -187,3 +187,19 @@ describe("Zeitgrenze der API-Clients", () => {
     expect(new Set(grenzen)).toEqual(new Set([fall.grenze]));
   });
 });
+
+/** Bun nennt bei solchen Fehlern die ganze Adresse; sie trägt Kennungen des Kontos und, was die Gegenstelle für die nächste Seite vorgibt */
+describe("Netzwerkfehler ohne die abgerufene Adresse", () => {
+  it.concurrent.each(ALLE)("$name: nennt bei einer beschädigten Antwort nur den Grund", async (fall) => {
+    const { ergebnis } = await gegenServer(fall, (antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"));
+    expect(ergebnis).toMatchObject({ status: 0, message: `${fall.anbieter} nicht erreichbar: ZlibError` });
+  });
+
+  it("Enable Banking: nennt bei einer Weiterleitung auch den continuation_key nicht, den die Gegenstelle wählt", async () => {
+    const seiten = (antwort: ServerResponse, _url: string, versuch: number) =>
+      void (versuch === 1 ? antwort.end('{"transactions":[],"continuation_key":"MARKE"}') : antwort.writeHead(302, { location: "/anderswo" }).end());
+    const { ergebnis, versuche } = await gegenServer(LESEND[0]!, seiten);
+    expect(ergebnis).toMatchObject({ status: 0, message: "Enable Banking nicht erreichbar: UnexpectedRedirect" });
+    expect(versuche).toBeGreaterThan(1);
+  });
+});

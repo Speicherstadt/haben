@@ -26,11 +26,18 @@ function errorCode(error: unknown, depth = 0): string | null {
   return errorCode(cause, depth + 1);
 }
 
+/**
+ * Meldung ohne die abgerufene Adresse. Bun hängt sie an manche Fehler von fetch, etwa bei einer Weiterleitung oder einer beschädigten
+ * Antwort: „UnexpectedRedirect fetching "https://…". For more information, …“. In ihr stehen Kennungen von Konten, Signaturen und was
+ * die Gegenstelle für die nächste Seite vorgibt.
+ */
+export const ohneAdresse = (meldung: string): string => meldung.replace(/ fetching "[\s\S]*$/, "");
+
 /** Lesbarer Grund für einen gescheiterten fetch-Aufruf, z. B. „Name nicht auflösbar, DNS antwortet nicht (EAI_AGAIN)“ */
 export function networkErrorText(error: unknown): string {
   const code = errorCode(error);
-  const message = error instanceof Error ? error.message : String(error);
-  if (!code) return message;
+  const message = ohneAdresse(error instanceof Error ? error.message : String(error));
+  if (!code || message === code) return message;
   const reason = REASONS[code] ?? (CERTIFICATE.test(code) ? "Zertifikat nicht vertrauenswürdig, TLS-Proxy oder CA prüfen" : message);
   return `${reason} (${code})`;
 }

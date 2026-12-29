@@ -25,6 +25,19 @@ describe("networkErrorText", () => {
     );
   });
 
+  it("lässt die abgerufene Adresse weg, die Bun an manche Fehler hängt, und nennt den Grund nur einmal", () => {
+    const mitAdresse = (name: string) =>
+      Object.assign(
+        new TypeError(
+          `${name} fetching "https://api.example/konten/uid-1?key=a%22b&sig=geheim". For more information, pass \`verbose: true\` in the second argument to fetch()`,
+        ),
+        { code: name },
+      );
+    expect(networkErrorText(mitAdresse("UnexpectedRedirect"))).toBe("UnexpectedRedirect");
+    expect(networkErrorText(mitAdresse("ZlibError"))).toBe("ZlibError");
+    expect(networkErrorText(mitAdresse("ZlibError").message)).toBe("ZlibError");
+  });
+
   it("nimmt sonst die Meldung", () => {
     expect(networkErrorText(fetchFailed(new Error("kaputt")))).toBe("fetch failed");
     expect(networkErrorText(fetchFailed(withCode("EWEIRD")))).toBe("fetch failed (EWEIRD)");
