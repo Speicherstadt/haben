@@ -144,6 +144,14 @@ describe("Hinterlegung des Jahresabschlusses (#4378)", () => {
     ]);
   });
 
+  it("nach einem Umzug mit erster Jahreserklärung aus Haben 2026: Der Abschluss 2025 fehlt, auch wenn es die Firma schon gab", () => {
+    const c = { ...firma({ foundedOn: "2020-05-01", ersteJahreserklaerung: 2026 }, "2023-01"), today: "2027-03-01" };
+    expect(termine(c)).toEqual([
+      ["hinterlegung-2026", "2027-12-31", "offen"],
+      ["hinterlegung-2027", "2028-12-31", "offen"],
+    ]);
+  });
+
   it("beginnt mit dem Jahr, in dem das erste Wirtschaftsjahr endet, oder mit der ersten Jahreserklärung aus Haben", () => {
     const erste = (company: Partial<Kontext["company"]>, start = "2025-10") =>
       hinterlegungFristen({ ...firma(company, start), today: "2027-03-01" }, [])[0]?.id;
