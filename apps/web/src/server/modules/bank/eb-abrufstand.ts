@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
+import { bereinigeMeldung } from "../abrufprotokoll/index.ts";
 import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 
 /* Ablauf einer Zustimmung bei Enable Banking und Stand des Abrufs je Konto (#2168) */
@@ -9,24 +10,29 @@ import { verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 export const ABGELAUFEN = "Die Zustimmung ist abgelaufen. Bitte bei der Bank erneuern.";
 export const abgelaufen = (validUntil: Date | null) => validUntil !== null && validUntil.getTime() <= Date.now();
 
+type Abrufstand = Map<string, Partial<BankConnectionAccount>>;
+
+/** Fehler am Konto, wie im Abrufprotokoll ohne Zugangsdaten und gekürzt. Dass der Abruf fehlschlug, sagt dort schon der Status */
+export const kontoFehler = (text: string) => ({ lastError: bereinigeMeldung(text.replace(/^Abruf fehlgeschlagen:\s*/, "")) ?? "Unbekannter Fehler" });
+
+/** Ein Fehler, der den Abruf der Verbindung beendet, steht an jedem Konto, zu dem der Lauf noch nichts ergeben hat */
+export function uebrigeScheitern(stand: Abrufstand, accounts: readonly BankConnectionAccount[], text: string) {
+  for (const { uid } of accounts) if (!stand.has(uid)) stand.set(uid, kontoFehler(text));
+}
+
 /**
  * Schreibt den Stand des Abrufs je Konto in die Liste, wie sie jetzt gespeichert ist: Wählt die Person während des Abrufs
- * die Konten (#2168) oder übernimmt ein anderer Zugang eins, bleibt das erhalten. Läuft die Zustimmung dabei ab, gehen auch
- * ihre Vormerkungen (#1394).
+ * die Konten (#2168) oder übernimmt ein anderer Zugang eins, bleibt das erhalten. Der Fehler des vorigen Abrufs entfällt. Läuft
+ * die Zustimmung dabei ab, gehen auch ihre Vormerkungen (#1394).
  */
-export async function abrufstandSchreiben(
-  actor: string,
-  id: string,
-  stand: Map<string, Partial<BankConnectionAccount>>,
-  values: Partial<typeof schema.bankConnections.$inferInsert>,
-) {
+export async function abrufstandSchreiben(actor: string, id: string, stand: Abrufstand, values: Partial<typeof schema.bankConnections.$inferInsert>) {
   await withActor(actor, async (tx) => {
     const where = eq(schema.bankConnections.id, id);
     const [jetzt] = await tx.select({ accounts: schema.bankConnections.accounts }).from(schema.bankConnections).where(where).for("update");
     if (!jetzt) return;
     await tx
       .update(schema.bankConnections)
-      .set({ ...values, accounts: jetzt.accounts.map((a) => ({ ...a, ...stand.get(a.uid) })) })
+      .set({ ...values, accounts: jetzt.accounts.map(({ lastError: _voriger, ...a }) => ({ ...a, ...stand.get(a.uid) })) })
       .where(where);
     await verwaisteVormerkungenLoeschen(tx);
   });

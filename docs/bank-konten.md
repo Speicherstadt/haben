@@ -27,7 +27,7 @@ Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun ka
 
 | Status | Wann |
 | --- | --- |
-| Fehlgeschlagen | Der letzte Abruf über FinTS, Enable Banking, Vivid, Stripe, PayPal, Google Play, den App Store, Etsy oder Amazon ist fehlgeschlagen. |
+| Fehlgeschlagen | Der letzte Abruf über FinTS, Enable Banking, Vivid, Stripe, PayPal, Google Play, den App Store, Etsy oder Amazon ist fehlgeschlagen. Über Enable Banking versucht es der nächste planmäßige Abruf wieder ([Wenn etwas schiefgeht](bank-abruf.md#wenn-etwas-schiefgeht)). |
 | Abgelaufen, Läuft ab | Die Zustimmung bei der Bank ist abgelaufen oder läuft in den nächsten 14 Tagen ab, ab 7 Tagen vorher hervorgehoben. |
 | Freigabe nötig | Die Bank wartet bei FinTS auf eine TAN oder Freigabe in der App. |
 | Konflikt | Der Abruf hat [Konflikte](bank-abruf.md#konflikt-klären), die auf deine Entscheidung warten. |

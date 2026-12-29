@@ -34,7 +34,7 @@ type Konto = KontoEingabe & { provider: string | null; createdAt: Date | string 
 
 /** Zugänge der Banken: Enable Banking und FinTS, je Konto der Verbindung einer */
 function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, fints: Awaited<ReturnType<typeof listFintsConnections>>): KontoZugang[] {
-  // Enable Banking schreibt auch Konflikte in lastError; ein Fehlschlag ist nur der Status „fehler“
+  // Der Fehler am Konto, wie bei Vivid: Der an der Verbindung fasst alle Konten zusammen und enthält auch Konflikte
   const abruf = connections.flatMap((c) =>
     c.accounts.map((a) => ({
       bankAccountId: a.bankAccountId,
@@ -42,7 +42,8 @@ function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, 
       verbindungId: c.id,
       weg: "Abruf",
       lastSyncAt: c.lastSyncAt,
-      fehler: c.status === "fehler" ? (c.lastError ?? "Fehler") : null,
+      // Nach abgelehnter Zustimmung zählt „Abgelaufen“, auch wenn vorher ein Konto scheiterte
+      fehler: c.status === "aktiv" ? (a.lastError ?? null) : null,
       abgelaufen: c.status === "abgelaufen",
       laeuftAbAm: c.renewSoon ? c.validUntil : null,
     })),

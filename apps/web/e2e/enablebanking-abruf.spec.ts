@@ -13,9 +13,9 @@ import { gehe, mitServerAufrufen } from "./warten.ts";
  * Kontoabruf über Enable Banking (#2099) in eigener, leerer Datenbank (Projekt „enablebanking-abruf“, e2e/durchlaeufe.ts):
  * Zugang speichern, bei der Bank ablehnen und freigeben, danach „Jetzt abrufen“ an der Zeile unter Verbindungen und im
  * Seitenkopf der Bankseite sowie „Alle abrufen“ an beiden Orten, ohne dass etwas doppelt ankommt (den Knopf am Status
- * „Veraltet“ prüfen die Tests nicht); ein Konto mit Umsätzen aus einer Datei, eine widerrufene Zustimmung, Trennen und eine
- * gelungene Freigabe nach abgelehnten (#3964). Die API baut enablebanking-attrappe.ts nach. Die Wahl unter mehreren Konten
- * prüft eb-kontenwahl.spec.ts.
+ * „Veraltet“ prüfen die Tests nicht); ein Konto mit Umsätzen aus einer Datei, ein Ausfall der Bank, eine widerrufene Zustimmung,
+ * Trennen und eine gelungene Freigabe nach abgelehnten (#3964). Die API baut enablebanking-attrappe.ts nach. Die Wahl unter
+ * mehreren Konten prüft eb-kontenwahl.spec.ts.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -322,6 +322,25 @@ for (const { ort, oeffnen, knopf } of [
     expect([await umsaetzeInHaben(GIRO), await umsaetzeInHaben(ZWEITKONTO)]).toEqual(vorher);
   });
 }
+
+test("Ausfall der Bank: „Fehlgeschlagen“ mit dem Grund an Kachel, Hinweis und Zeile, bis „Jetzt abrufen“ am Status gelingt", async () => {
+  const konto = "Testbank Girokonto …9890";
+  const grund = "HTTP 500: Bank nicht erreichbar";
+  api.stoeren("Testbank", true);
+  await bankseite(konto);
+  const abrufen = () => kopf().getByRole("button", { name: "Jetzt abrufen" }).click();
+  expect(await gefragt(abrufen, `Abruf fehlgeschlagen: ${grund}`)).toEqual(["transactions giro gestört"]);
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: new RegExp(`^${konto}`) })).toContainText("Fehlgeschlagen");
+  await expect(page.locator(".konto-hinweis")).toContainText(`Der letzte Abruf ist fehlgeschlagen: ${grund}`);
+  await zuVerbindungen();
+  await expect(zeile(konto).locator(".spalte-status")).toContainText("Fehlgeschlagen");
+  await expect(zeile(konto).locator(".spalte-status")).toContainText(grund);
+
+  api.stoeren("Testbank", false);
+  const amStatus = () => zeile(konto).getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  expect(await gefragt(amStatus, "Testbank: 0 neue Umsätze.")).toEqual(abrufVon("giro", tag(-7), 2));
+  await expect(zeile(konto).locator(".spalte-status")).toHaveText("Aktiv");
+});
 
 test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach geht der Abruf weiter, ohne etwas doppelt anzulegen", async () => {
   const bisherige = api.sitzungen().find((s) => s.bank === "Testbank")!;

@@ -51,11 +51,12 @@ export function statusOhneKonto(status: string): KartenStatus | null {
 }
 
 /**
- * Knopf zum Status, null ohne Status. Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei
- * FinTS, Vivid und den Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store, Etsy oder Amazon
- * (#2900, #3138) führt der Knopf zu dessen Verbindung, einen Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur,
- * wo Haben eine Datei annimmt; sonst führt der Knopf zur Einrichtung des Stores oder zum Eintragen von Hand. Liefert eine
- * externe Quelle die Umsätze, gibt es am Konto nichts zu tun (#3940)
+ * Knopf zum Status, null ohne Status. Bei Enable Banking hilft nach einem Fehlschlag ein neuer Abruf, die Zustimmung gilt ja
+ * weiter; eine neue Anmeldung bei der Bank erneuert sie. Bei FinTS, Vivid und den Zahlungsdienstleistern steht der Zugang in
+ * Haben und wird dort geändert; bei einem Store, Etsy oder Amazon (#2900, #3138) führt der Knopf zu dessen Verbindung, einen
+ * Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur, wo Haben eine Datei annimmt; sonst führt der Knopf zur
+ * Einrichtung des Stores oder zum Eintragen von Hand. Liefert eine externe Quelle die Umsätze, gibt es am Konto nichts zu tun
+ * (#3940)
  */
 export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei" | "einrichten" | "externeQuelle">): Loesung | null {
   const { status, zugang } = karte;
@@ -67,6 +68,8 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
       return { art: "klaeren", label: "Klären" };
     case "Freigabe nötig":
       return ABRUFEN;
+    case "Fehlgeschlagen":
+      return store ?? (bank ? ABRUFEN : ZUGANG);
     case WAHL_OFFEN:
       return WAEHLEN;
     case "Veraltet":
@@ -76,7 +79,7 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
       if (karte.einrichten) return EINRICHTEN;
       return karte.ohneDatei ? VON_HAND : DATEI;
     default:
-      // Fehlgeschlagen, Abgelaufen, Läuft ab
+      // Abgelaufen, Läuft ab
       return store ?? (bank ? ERNEUERN : ZUGANG);
   }
 }

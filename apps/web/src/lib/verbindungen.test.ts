@@ -20,9 +20,9 @@ describe("loesungFuer", () => {
     expect(loesungFuer({ status: status("Freigabe nötig"), zugang: fints })).toEqual({ art: "abrufen", label: "Jetzt abrufen" });
   });
 
-  it("Enable Banking meldet man neu an, bei FinTS, Vivid und Zahlungsdienstleistern ändert man den Zugang", () => {
+  it("Enable Banking ruft man nach einem Fehlschlag neu ab und meldet es vor und nach dem Ablauf neu an, sonst ändert man den Zugang", () => {
     for (const text of ["Fehlgeschlagen", "Abgelaufen", "Läuft ab"]) {
-      expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
+      expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe(text === "Fehlgeschlagen" ? "Jetzt abrufen" : "Neu anmelden");
       expect(loesungFuer({ status: status(text), zugang: fints })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: psp })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: vivid })?.label).toBe("Zugang ändern");

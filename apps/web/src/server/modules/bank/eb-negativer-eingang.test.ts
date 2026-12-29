@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
     (
       await sql`select t.amount::int as betrag from bank_transactions t join bank_accounts a on a.id = t.bank_account_id where a.iban = ${iban} order by t.booking_date`
     ).map((r) => r.betrag);
-  /** Kontostand, Importe, Vormerkungen und Abrufstand von Konto A: nichts davon darf ein abgelehnter Abruf ändern */
+  /** Kontostand, Importe, Vormerkungen und Abrufstand von Konto A: Ein abgelehnter Abruf ändert davon nichts außer `lastError` */
   const standA = async () => ({
     konto: (await bank.listAccounts()).find((a) => a.iban === IBAN_A),
     vorgemerkt: (await bank.listVormerkungen([kontoA], "offen", "")).map((v) => [v.bookingDate, v.amount]),
@@ -112,7 +112,9 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
     api.saldo = "86.00";
 
     expect(await abrufen("2026-10-21")).toMatchObject({ added: 1, error: meldung, konflikt: true });
-    expect(await standA()).toEqual(vorher);
+    // Dazu kommt nur der Grund am Konto, den Kachel und Zeile als „Fehlgeschlagen“ zeigen
+    const lastError = meldung.replace("Geschäftskonto: ", "");
+    expect(await standA()).toEqual({ ...vorher, abrufstand: { ...vorher.abrufstand, lastError } });
     expect(await betraege(IBAN_A)).toEqual([10000]);
     expect(await betraege(IBAN_B)).toEqual([700, -500]);
     const lauf = await meldungen();
