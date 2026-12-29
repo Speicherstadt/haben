@@ -5,6 +5,7 @@ import { SESSION } from "./daten.ts";
 import { neuenKontaktOeffnen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { gehe } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /**
  * Die aufgeklappte Liste (components/OptionList.tsx) liegt als Popover in der obersten Ebene, am Feld per CSS Anchor
@@ -51,40 +52,42 @@ async function feldMittig(feld: Locator) {
 /** Trifft der Punkt das Ziel oder ist es abgeschnitten oder verdeckt? */
 const trifft = (ziel: Locator, x: number, y: number) => ziel.evaluate((element, [px, py]) => element.contains(document.elementFromPoint(px!, py!)), [x, y]);
 
-for (const modus of ["hell", "dunkel"] as const) {
-  for (const geraet of ["desktop", "handy"] as const) {
-    test(`Land im rollenden Dialog (${modus}, ${geraet}): Liste ganz zu sehen, auch über den Rand des Formulars, axe ohne Befund`, async ({ page }) => {
-      await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
-      await page.setViewportSize(NIEDRIG[geraet]);
-      const { dialog, feld, formular } = await landImDialog(page);
-      await feldMittig(feld);
-      await feld.click();
-      const { listbox, popover } = liste(feld);
-      await expect(listbox).toBeVisible();
-      expect(await popover.evaluate((element) => element.matches(":popover-open"))).toBe(true);
+// Im Pull Request über Kreuz (hell am Desktop, dunkel schmal), nachts alle vier
+for (const { modus, geraet } of kombinationen(
+  (["hell", "dunkel"] as const).flatMap((modus) => (["desktop", "handy"] as const).map((geraet) => ({ modus, geraet }))),
+  ({ modus, geraet }) => (modus === "hell") === (geraet === "desktop"),
+)) {
+  test(`Land im rollenden Dialog (${modus}, ${geraet}): Liste ganz zu sehen, auch über den Rand des Formulars, axe ohne Befund`, async ({ page }) => {
+    await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
+    await page.setViewportSize(NIEDRIG[geraet]);
+    const { dialog, feld, formular } = await landImDialog(page);
+    await feldMittig(feld);
+    await feld.click();
+    const { listbox, popover } = liste(feld);
+    await expect(listbox).toBeVisible();
+    expect(await popover.evaluate((element) => element.matches(":popover-open"))).toBe(true);
 
-      const p = await rahmen(popover);
-      const f = await rahmen(formular);
-      // Im Fenster, ganz zu sehen bis an die Kanten, und über den Rand des rollenden Formulars hinaus
-      expect(p.y).toBeGreaterThanOrEqual(0);
-      expect(p.y + p.height).toBeLessThanOrEqual(NIEDRIG[geraet].height);
-      expect(p.y < f.y || p.y + p.height > f.y + f.height).toBe(true);
-      expect(await trifft(popover, p.x + p.width / 2, p.y + 3)).toBe(true);
-      expect(await trifft(popover, p.x + p.width / 2, p.y + p.height - 3)).toBe(true);
-      // So hoch wie die Liste darf (min(320px, 50dvh)) oder bis kurz vor den Fensterrand (4px Rand, 2px Luft)
-      const hoehe = NIEDRIG[geraet].height;
-      expect(p.height >= Math.min(320, hoehe / 2) - 1 || p.y + p.height >= hoehe - 7 || p.y <= 7).toBe(true);
+    const p = await rahmen(popover);
+    const f = await rahmen(formular);
+    // Im Fenster, ganz zu sehen bis an die Kanten, und über den Rand des rollenden Formulars hinaus
+    expect(p.y).toBeGreaterThanOrEqual(0);
+    expect(p.y + p.height).toBeLessThanOrEqual(NIEDRIG[geraet].height);
+    expect(p.y < f.y || p.y + p.height > f.y + f.height).toBe(true);
+    expect(await trifft(popover, p.x + p.width / 2, p.y + 3)).toBe(true);
+    expect(await trifft(popover, p.x + p.width / 2, p.y + p.height - 3)).toBe(true);
+    // So hoch wie die Liste darf (min(320px, 50dvh)) oder bis kurz vor den Fensterrand (4px Rand, 2px Luft)
+    const hoehe = NIEDRIG[geraet].height;
+    expect(p.height >= Math.min(320, hoehe / 2) - 1 || p.y + p.height >= hoehe - 7 || p.y <= 7).toBe(true);
 
-      // Die Lage im Top-Layer ändert das DOM nicht: aria-controls und aria-activedescendant zeigen in die Liste
-      const controls = (await feld.getAttribute("aria-controls"))!;
-      const aktiv = (await feld.getAttribute("aria-activedescendant"))!;
-      expect(await page.locator(`[id="${controls}"]`).locator(`[id="${aktiv}"]`).count()).toBe(1);
-      expect(await dialog.locator(".combobox-popup").count()).toBe(1);
+    // Die Lage im Top-Layer ändert das DOM nicht: aria-controls und aria-activedescendant zeigen in die Liste
+    const controls = (await feld.getAttribute("aria-controls"))!;
+    const aktiv = (await feld.getAttribute("aria-activedescendant"))!;
+    expect(await page.locator(`[id="${controls}"]`).locator(`[id="${aktiv}"]`).count()).toBe(1);
+    expect(await dialog.locator(".combobox-popup").count()).toBe(1);
 
-      const { violations } = await new AxeBuilder({ page }).include("dialog").withTags(WCAG).analyze();
-      expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help} → ${n.target.join(" ")}`))).toEqual([]);
-    });
-  }
+    const { violations } = await new AxeBuilder({ page }).include("dialog").withTags(WCAG).analyze();
+    expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${v.help} → ${n.target.join(" ")}`))).toEqual([]);
+  });
 }
 
 test("Rollen bei offener Liste: Sie folgt dem Feld und schließt, wenn es hinter der Knopfzeile verschwindet; Tab übernimmt dann nichts", async ({ page }) => {
@@ -309,11 +312,15 @@ test("Esc schließt erst die Liste, dann den Dialog; Klick daneben schließt die
   await expect(zweiter.dialog).toBeVisible();
 });
 
-for (const [geraet, viewport] of [
-  ["desktop", { width: 1280, height: 800 }],
-  // Schmal, aber über 640px; darunter wäre es ein Blatt (auswahl-blatt.spec.ts)
-  ["handy", { width: 700, height: 812 }],
-] as const) {
+// Im Pull Request nur schmal: dort kommt die stehende Aktionsleiste dazu
+for (const [geraet, viewport] of kombinationen(
+  [
+    ["desktop", { width: 1280, height: 800 }],
+    // Schmal, aber über 640px; darunter wäre es ein Blatt (auswahl-blatt.spec.ts)
+    ["handy", { width: 700, height: 812 }],
+  ] as const,
+  ([geraet]) => geraet === "handy",
+)) {
   test(`Auswahl am unteren Fensterrand (${geraet}): Die Liste geht nach oben auf und bleibt ganz im Fenster`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await gehe(page, "/rechnungen/neu");

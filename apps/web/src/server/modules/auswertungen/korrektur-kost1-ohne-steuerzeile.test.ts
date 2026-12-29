@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -28,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     return Object.fromEntries([...summen].filter(([, betrag]) => betrag !== 0));
   }
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Die Korrektur mindert nur die Position ohne Kostenstelle",
     async (fall) => {
       await firma(fall);
@@ -41,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Die erste Zahlung hat die 50,00 € von „LEHRE“ schon gemeldet, die zweite meldet nur noch 50,00 € ohne Kostenstelle
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Teilzahlung vor der Verrechnung, die Korrektur mindert „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -54,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Erst die Korrektur berechnet bei „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -66,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: steuerfrei, erst die Korrektur berechnet bei „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -80,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Die Erlösschmälerung selbst trägt nie eine Kostenstelle: Sie teilt sich weiter nach den Erlösen, die die Korrektur lässt
-  it.each(FAELLE.flatMap((fall) => (["skonto", "forderungsausfall"] as const).map((kind) => ({ ...fall, kind }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => (["skonto", "forderungsausfall"] as const).map((kind) => ({ ...fall, kind })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: $kind im Monat der Korrektur steht ganz bei „LEHRE“",
     async ({ kind, ...fall }) => {
       await firma(fall);
@@ -94,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   );
 
   // Von Hand: bezahlt sind 90 %, also 90,00 € zu 0 %; die übrigen 10,00 € kommen im Oktober nach der Aufhebung des Ausfalls
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Der aufgehobene Forderungsausfall steht im Folgemonat wieder bei „LEHRE“",
     async (fall) => {
       await firma(fall);
@@ -127,10 +128,12 @@ describe.skipIf(!testDatabaseUrl)("Umsatzsteuer je Betrieb nach einer Korrektur,
   }
 
   it.each(
-    FAELLE.flatMap((fall) => [
-      { ...fall, position: OHNE_0, gruppe: "Ohne KOST1" },
-      { ...fall, position: LEHRE_0, gruppe: "LEHRE" },
-    ]),
+    paarweise(
+      FAELLE.flatMap((fall) => [
+        { ...fall, position: OHNE_0, gruppe: "Ohne KOST1" },
+        { ...fall, position: LEHRE_0, gruppe: "LEHRE" },
+      ]),
+    ),
   )(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto, dann mindert eine erstattete Korrektur nur „$gruppe“",
     async ({ position, gruppe, ...fall }) => {

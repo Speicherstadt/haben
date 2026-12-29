@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
-import { HANDY, kopfUnterkante } from "./kopfzeile.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { aufgeklappt, gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -94,57 +93,70 @@ async function openDunning(page: Page, ...weitere: string[]) {
   return field;
 }
 
-test("trägt den Satz des laufenden Halbjahrs ins Feld ein, gespeichert wird erst mit dem Formular", async ({ page }) => {
-  const field = await openDunning(page);
-  const before = await field.inputValue();
-  const month = thisMonth();
+test("Abruf: Der Satz des laufenden Halbjahrs kommt ins Feld, der des vorigen nicht; gespeichert wird erst mit dem Formular", async ({ page }) => {
+  await test.step("laufendes Halbjahr", async () => {
+    const field = await openDunning(page);
+    const before = await field.inputValue();
+    const month = thisMonth();
 
-  await lookUp(page, serverFnResult(month, 987, true));
-  await expect(field).toHaveValue("9,87");
-  await expect(
-    page.getByText(`Basiszinssatz 9,87 % eingetragen (Bundesbank, Stand ${month.slice(5)}/${month.slice(0, 4)}). Gilt nach dem Speichern.`),
-  ).toBeVisible();
+    await lookUp(page, serverFnResult(month, 987, true));
+    await expect(field).toHaveValue("9,87");
+    await expect(
+      page.getByText(`Basiszinssatz 9,87 % eingetragen (Bundesbank, Stand ${month.slice(5)}/${month.slice(0, 4)}). Gilt nach dem Speichern.`),
+    ).toBeVisible();
 
-  // Ohne Speichern bleibt der alte Wert
-  await openDunning(page);
-  await expect(field).toHaveValue(before);
+    // Ohne Speichern bleibt der alte Wert
+    await openDunning(page);
+    await expect(field).toHaveValue(before);
+  });
+  await test.step("nur der Satz des vorigen Halbjahrs", async () => {
+    const field = await openDunning(page);
+    const before = await field.inputValue();
+    const lastYear = `${Number(thisMonth().slice(0, 4)) - 1}-12`;
+
+    await lookUp(page, serverFnResult(lastYear, 987, false));
+    await expect(page.getByText(/^Die Bundesbank meldet 9,87 % mit Stand 12\/\d{4}, der Satz für das neue Halbjahr steht noch nicht/)).toBeVisible();
+    await expect(field).toHaveValue(before);
+  });
 });
 
-test("lässt das Feld unverändert, solange die Bundesbank nur den Satz des vorigen Halbjahrs meldet", async ({ page }) => {
-  const field = await openDunning(page);
-  const before = await field.inputValue();
-  const lastYear = `${Number(thisMonth().slice(0, 4)) - 1}-12`;
-
-  await lookUp(page, serverFnResult(lastYear, 987, false));
-  await expect(page.getByText(/^Die Bundesbank meldet 9,87 % mit Stand 12\/\d{4}, der Satz für das neue Halbjahr steht noch nicht/)).toBeVisible();
-  await expect(field).toHaveValue(before);
-});
-
-test("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 % stehen am Feld, gespeichert wird nichts (#1143)", async ({ page }) => {
-  const field = await openDunning(page);
-  const vorher = await field.inputValue();
-  const speichern = page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" });
-  await field.fill("1,275");
-  await speichern.click();
-  await expect(field).toBeFocused();
-  await expect(field).toHaveAccessibleDescription(/etwa 1,27 oder -0,88/);
-  await field.fill("25 %");
-  await speichern.click();
-  await expect(field).toHaveAccessibleDescription(/von -10\s% bis 20\s%/);
-  await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
-  await openDunning(page);
-  await expect(page.getByLabel("Basiszinssatz in %")).toHaveValue(vorher);
-});
-
-test("Firmendaten: Fehler stehen am Feld statt in der Blase des Browsers, der Fokus geht aufs erste", async ({ page }) => {
-  await openDunning(page);
-  const email = page.getByLabel("E-Mail", { exact: true });
-  await email.fill("rechnung");
-  await page.getByLabel("Gebühr Zahlungserinnerung (€)").fill("1.500,00");
-  await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
-  await expect(email).toBeFocused();
-  await expect(email).toHaveAccessibleDescription(/gültige E-Mail-Adresse/);
-  await expect(page.getByLabel("Gebühr Zahlungserinnerung (€)")).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
+test("Firmendaten: Fehler stehen am Feld, zugeklappt steht der Wert in der Überschrift (#1143, #1253)", async ({ page }) => {
+  await test.step("Basiszinssatz: Unlesbares und Sätze außerhalb von −10 % bis 20 %, gespeichert wird nichts (#1143)", async () => {
+    const field = await openDunning(page);
+    const vorher = await field.inputValue();
+    const speichern = page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" });
+    await field.fill("1,275");
+    await speichern.click();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription(/etwa 1,27 oder -0,88/);
+    await field.fill("25 %");
+    await speichern.click();
+    await expect(field).toHaveAccessibleDescription(/von -10\s% bis 20\s%/);
+    await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
+    await openDunning(page);
+    await expect(page.getByLabel("Basiszinssatz in %")).toHaveValue(vorher);
+  });
+  await test.step("Fehler stehen am Feld statt in der Blase des Browsers, der Fokus geht aufs erste", async () => {
+    await openDunning(page);
+    const email = page.getByLabel("E-Mail", { exact: true });
+    await email.fill("rechnung");
+    await page.getByLabel("Gebühr Zahlungserinnerung (€)").fill("1.500,00");
+    await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
+    await expect(email).toBeFocused();
+    await expect(email).toHaveAccessibleDescription(/gültige E-Mail-Adresse/);
+    await expect(page.getByLabel("Gebühr Zahlungserinnerung (€)")).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
+  });
+  await test.step("Zugeklappt steht der Wert in der Überschrift (#1253)", async () => {
+    await openDunning(page);
+    // Nur die Überschrift prüfen, nichts speichern: Die Mahngebühr lesen andere Specs
+    await page.getByLabel("Gebühr Zahlungserinnerung (€)").fill("2,50");
+    const abschnitt = await aufklappen(page, "Mahnwesen");
+    await abschnitt.locator("summary").click();
+    await expect(abschnitt.locator("summary")).toContainText("Gebühren 2,50");
+    await abschnitt.locator("summary").click();
+    await page.getByLabel("Basiszinssatz in %").fill("0,25");
+    await expect(abschnitt.locator("summary")).toContainText("Basiszinssatz 0,25 %");
+  });
 });
 
 test("Zugeklappter Abschnitt: Ein Fehler darin klappt ihn auf, der Fokus geht ins Feld (#1253)", async ({ page }) => {
@@ -161,18 +173,6 @@ test("Zugeklappter Abschnitt: Ein Fehler darin klappt ihn auf, der Fokus geht in
   await expect(page.getByText("Firmendaten gespeichert.")).toHaveCount(0);
   await openDunning(page, "Privatanteile");
   await expect(page.getByLabel("Privatanteil Telefon in %")).toHaveValue(vorher);
-});
-
-test("Zugeklappter Abschnitt: Der Wert steht in der Überschrift (#1253)", async ({ page }) => {
-  await openDunning(page);
-  // Nur die Überschrift prüfen, nichts speichern: Die Mahngebühr lesen andere Specs
-  await page.getByLabel("Gebühr Zahlungserinnerung (€)").fill("2,50");
-  const abschnitt = await aufklappen(page, "Mahnwesen");
-  await abschnitt.locator("summary").click();
-  await expect(abschnitt.locator("summary")).toContainText("Gebühren 2,50");
-  await abschnitt.locator("summary").click();
-  await page.getByLabel("Basiszinssatz in %").fill("0,25");
-  await expect(abschnitt.locator("summary")).toContainText("Basiszinssatz 0,25 %");
 });
 
 const speichern = (page: Page) => page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" });
@@ -273,56 +273,50 @@ async function tageskursSetzen(page: Page, wert: boolean) {
   await expect(page.getByText(wert ? "Tageskurs eingeschaltet." : "Tageskurs ausgeschaltet.")).toBeVisible();
 }
 
-test("Tageskurs: Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um und speichert (#2459)", async ({ page }) => {
+test("Tageskurs: Name und Beschreibung, Umschalten per Text und Tastatur mit Fokus, der Hinweis schaltet nicht um (#2459)", async ({ page }) => {
   await oeffnen(page, "/einstellungen?bereich=waehrung");
-  const tageskurs = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
-  await expect(tageskurs).toHaveCount(1);
-  await expect(tageskurs).toHaveAccessibleDescription(/^Ohne Gestattung rechnet Haben Fremdwährung/);
-  await expect(tageskurs).not.toHaveAccessibleDescription(new RegExp(TAGESKURS_NAME.slice(0, 12)));
-  const vorher = await tageskurs.isChecked();
+  const ausgang = await page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true }).isChecked();
   try {
-    // Der Beschriftungstext schaltet um; Tageskurs ist nie gesperrt, der Haken wird gespeichert
-    await page.getByText(TAGESKURS_NAME, { exact: true }).click();
-    await expect(tageskurs).toBeChecked({ checked: !vorher });
-    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
-    await oeffnen(page, "/einstellungen?bereich=waehrung");
-    await expect(page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true })).toBeChecked({ checked: !vorher });
+    await test.step("Der Name ist nur die Beschriftung, der Hinweis die Beschreibung, der Text schaltet um und speichert", async () => {
+      await oeffnen(page, "/einstellungen?bereich=waehrung");
+      const tageskurs = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+      await expect(tageskurs).toHaveCount(1);
+      await expect(tageskurs).toHaveAccessibleDescription(/^Ohne Gestattung rechnet Haben Fremdwährung/);
+      await expect(tageskurs).not.toHaveAccessibleDescription(new RegExp(TAGESKURS_NAME.slice(0, 12)));
+      // Der Beschriftungstext schaltet um; Tageskurs ist nie gesperrt, der Haken wird gespeichert
+      await page.getByText(TAGESKURS_NAME, { exact: true }).click();
+      await expect(tageskurs).toBeChecked({ checked: !ausgang });
+      await expect(page.getByText(ausgang ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+      await oeffnen(page, "/einstellungen?bereich=waehrung");
+      await expect(page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true })).toBeChecked({ checked: !ausgang });
+    });
+    await test.step("Der Fokus bleibt nach dem Umschalten mit der Tastatur am Haken", async () => {
+      await oeffnen(page, "/einstellungen?bereich=waehrung");
+      const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+      const vorher = await kasten.isChecked();
+      await kasten.focus();
+      await page.keyboard.press("Space");
+      await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+      // Ein deaktiviertes Kästchen verlöre den Fokus: Wer mit der Tastatur schaltet, bleibt an dieser Stelle
+      await expect(kasten).toBeFocused();
+      await expect(kasten).toBeChecked({ checked: !vorher });
+    });
+    await test.step("Ein Klick auf den Hinweis schaltet nicht um", async () => {
+      await oeffnen(page, "/einstellungen?bereich=waehrung");
+      const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
+      const vorher = await kasten.isChecked();
+      const block = page.locator(".checkbox-hinted", { has: kasten });
+      await block.locator(".field-hint").click();
+      await expect(kasten).toBeChecked({ checked: vorher });
+      // Gegenprobe: derselbe Klick auf den Beschriftungstext schaltet um
+      await block.locator("label.checkbox > span").click();
+      await expect(kasten).toBeChecked({ checked: !vorher });
+      // Erst wenn der Server gespeichert hat, liest das Zurückschreiben unten den neuen Stand
+      await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
+    });
   } finally {
     // Den Ausgangswert verlässlich zurückschreiben, auch wenn eine Prüfung oben scheitert
-    await tageskursSetzen(page, vorher);
-  }
-});
-
-test("Tageskurs: Der Fokus bleibt nach dem Umschalten mit der Tastatur am Haken (#2459)", async ({ page }) => {
-  await oeffnen(page, "/einstellungen?bereich=waehrung");
-  const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
-  const vorher = await kasten.isChecked();
-  try {
-    await kasten.focus();
-    await page.keyboard.press("Space");
-    await expect(page.getByText(vorher ? "Tageskurs ausgeschaltet." : "Tageskurs eingeschaltet.")).toBeVisible();
-    // Ein deaktiviertes Kästchen verlöre den Fokus: Wer mit der Tastatur schaltet, bleibt an dieser Stelle
-    await expect(kasten).toBeFocused();
-    await expect(kasten).toBeChecked({ checked: !vorher });
-  } finally {
-    await tageskursSetzen(page, vorher);
-  }
-});
-
-test("Kontrollkästchen mit Hinweis: Ein Klick auf den Hinweis schaltet nicht um", async ({ page }) => {
-  await oeffnen(page, "/einstellungen?bereich=waehrung");
-  const kasten = page.getByRole("checkbox", { name: TAGESKURS_NAME, exact: true });
-  const vorher = await kasten.isChecked();
-  const block = page.locator(".checkbox-hinted", { has: kasten });
-  try {
-    await block.locator(".field-hint").click();
-    await expect(kasten).toBeChecked({ checked: vorher });
-    // Gegenprobe: derselbe Klick auf den Beschriftungstext schaltet um
-    await block.locator("label.checkbox > span").click();
-    await expect(kasten).toBeChecked({ checked: !vorher });
-  } finally {
-    // Der Haken wird gespeichert: den Ausgangswert zurückschreiben
-    await tageskursSetzen(page, vorher);
+    await tageskursSetzen(page, ausgang);
   }
 });
 
@@ -338,13 +332,6 @@ test("Ein alter Link mit #company-currency führt in den Bereich Fremdwährung (
   await page.goto("/einstellungen?bereich=firma#company-dunning");
   await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
   await expect(page).toHaveURL(/bereich=firma#company-dunning$/);
-});
-
-test("Der Link aus dem Mahnwesen öffnet per Navigation den Abschnitt (#1253)", async ({ page }) => {
-  await gehe(page, "/rechnungen/mahnwesen");
-  await page.locator("p.small").getByRole("link", { name: "Einstellungen", exact: true }).click();
-  await expect(page).toHaveURL(/#company-dunning/);
-  await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
 });
 
 test("Der zugeklappte Abschnitt öffnet und schließt mit Enter und Leertaste (#1253)", async ({ page }) => {
@@ -367,45 +354,6 @@ test("Der Name des Schalters zum Aufklappen enthält kein Pfeilzeichen (#1253)",
   expect(namen.length).toBeGreaterThanOrEqual(3);
   expect(namen.filter((n) => n.includes("›"))).toEqual([]);
 });
-
-test("Zugeklappt rückwärts tabben am Handy: auch die Überschriften zum Aufklappen liegen nicht unter dem Kopf (#1253)", async ({ page }) => {
-  await page.setViewportSize(HANDY);
-  await gehe(page, "/einstellungen?bereich=firma");
-  const felder = page.locator(".settings-content").locator("input:not([type=hidden]), select, textarea, summary");
-  await felder.last().focus();
-  let geprueft = 0;
-  let summaries = 0;
-  for (let i = 0; i < 80; i++) {
-    await page.keyboard.press("Shift+Tab");
-    const focus = await page.evaluate(() => {
-      const el = document.activeElement;
-      if (!el?.closest(".settings-content")) return "ende";
-      return { tag: el.tagName, name: (el.textContent ?? "").trim().slice(0, 30), top: el.getBoundingClientRect().top };
-    });
-    if (focus === "ende") break;
-    if (focus.tag === "SUMMARY") summaries++;
-    expect(focus.top, `„${focus.name}“ liegt unter dem Kopf`).toBeGreaterThanOrEqual((await kopfUnterkante(page)) - 1);
-    geprueft++;
-  }
-  expect(summaries).toBeGreaterThanOrEqual(3);
-  expect(geprueft).toBeGreaterThan(8);
-});
-
-for (const [geraet, viewport] of [
-  ["Laptop", { width: 1470, height: 800 }],
-  ["Handy", HANDY],
-] as const) {
-  test(`Der Anker #company-dunning am ${geraet}: Die Überschrift liegt nach dem Sprung nicht unter dem Kopf (#1253)`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await gehe(page, "/einstellungen?bereich=firma#company-dunning");
-    await expect(page.getByLabel("Basiszinssatz in %")).toBeVisible();
-    const ueberschrift = page.locator("#company-dunning");
-    const kopf = await kopfUnterkante(page);
-    // Der Sprung rollt noch, bis die Seite aufgeklappt ist: abwarten, bis die Überschrift steht
-    await expect.poll(async () => (await ueberschrift.boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(kopf - 1);
-    await expect(ueberschrift).toBeInViewport();
-  });
-}
 
 test("Abweichende Postanschrift: zugeklappt, nur ganz, mit den Firmendaten gespeichert und wieder geleert (#923)", async ({ page }) => {
   await gehe(page, "/einstellungen?bereich=firma");

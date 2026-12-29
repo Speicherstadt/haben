@@ -2,6 +2,7 @@ import { ACCOUNTS } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -27,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     return u.sql<{ id: string; gross: number }[]>`select id, gross::int from invoices where kind = 'storno' order by number`;
   }
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: ohne Zahlung, danach das Storno",
     async (fall) => {
       await firma(fall);
@@ -46,7 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
   );
 
   // 1.000,00 € mit 10 % Gesamtrabatt: Die Steuer folgt dem Erlös nach Rabatt, 900,00 €
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: mit Gesamtrabatt umgehängt, danach bezahlt",
     async (fall) => {
       await firma(fall);
@@ -79,7 +80,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
   );
 
   // Bis zur Rückzahlung bleiben die 3,50 € zu 7 % stehen (§ 17 Abs. 1 Satz 1 UStG); zu 19 % gibt es nichts zurückzuzahlen
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: voll bezahlt, dann die Korrektur erstattet",
     async (fall) => {
       await firma(fall);
@@ -101,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     { name: "10,03 € Nachlass", ohne: { netto: 500_000, satz: 1900 }, neu: { netto: 498_997, satz: 1900, kost1: "PV" }, nachlass: 1_194, steuerNeu: 94_809 },
     { name: "0,01 € Nachlass", ohne: { netto: 500_000, satz: 1900 }, neu: { netto: 499_999, satz: 1900, kost1: "PV" }, nachlass: 1, steuerNeu: 95_000 },
   ];
-  it.each(FAELLE.flatMap((fall) => FAST.map((fast) => ({ ...fall, ...fast }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => FAST.map((fast) => ({ ...fall, ...fast })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Kostenstelle nachgetragen mit $name",
     async (fall) => {
       await firma(fall);
@@ -119,7 +120,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
   );
 
   // Nur die 1,91 € auf den Nachlass bleiben bis zur Rückzahlung bei der alten KOST1, nicht die Steuer auf den umgehängten Umsatz
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Kostenstelle mit Nachlass nachgetragen, voll bezahlt, dann erstattet",
     async (fall) => {
       const { ohne, neu, nachlass, steuerNeu } = FAST[0]!;
@@ -158,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     return { PV: summe("PV"), LEHRE: summe("LEHRE") };
   }
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Umsatz zu 0 % umgehängt",
     async (fall) => {
       await firma(fall);
@@ -221,7 +222,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
   );
 
   // Nach einer Verrechnung kommt der Stand davor aus dem Journal (nochZuBuchen, #3820); dort heben sich umgehängte Anteile je Satz auf
-  it.each(FAELLE.flatMap((fall) => [false, true].map((bezahlt) => ({ ...fall, bezahlt }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => [false, true].map((bezahlt) => ({ ...fall, bezahlt })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, vorher bezahlt $bezahlt: umgehängt, nachdem eine andere Korrektur verrechnet ist",
     async (fall) => {
       await firma(fall);
@@ -246,7 +247,9 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
 
   // 1.000,00 €, davon 300,00 € angezahlt: Es bleiben 420,00 € ohne Kostenstelle und 280,00 € PV. Statt 300,00 € ohne Kostenstelle
   // berechnet die Korrektur 290,01 € bei LEHRE (55,10 €); ohne bleiben 79,80 € plus 57,00 € der Anzahlung minus 57,00 €
-  it.each(FAELLE.filter((f) => f.leistung).flatMap((fall) => (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform }))))(
+  it.each(
+    paarweise(FAELLE.filter((f) => f.leistung).flatMap((fall) => (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform })))),
+  )(
     "$kontenrahmen/$versteuerung, $rechtsform: Korrektur einer Schlussrechnung nach Anzahlung",
     async (fall) => {
       await firma(fall);
@@ -296,7 +299,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
     { name: "nur umgehängt", alt: OHNE, neu: NACHGETRAGEN, teile: {} },
     { name: "mit Nachlass", alt: FAST[0]!.ohne, neu: [minus(FAST[0]!.ohne), FAST[0]!.neu], teile: { PV: 95_023, ohne: -95_214 } },
   ];
-  it.each(FAELLE.flatMap((fall) => FRUEHER.map((frueher) => ({ ...fall, ...frueher }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => FRUEHER.map((frueher) => ({ ...fall, ...frueher })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Storno einer Korrektur aus v0.19, $name",
     async (fall) => {
       await firma(fall);
@@ -338,7 +341,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur hängt Umsatz auf eine andere KOST1
   );
 
   // Mehr erstattet, als auf LEHRE bezahlt war: Zu 19 % ist nichts mehr bezahlt, also ist bei keiner Kostenstelle etwas fällig
-  it.each(FAELLE.filter((f) => f.leistung || f.versteuerung === "soll"))(
+  it.each(paarweise(FAELLE.filter((f) => f.leistung || f.versteuerung === "soll")))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: LEHRE zurückgenommen und alles Bezahlte erstattet, dann der Rest bezahlt",
     async (fall) => {
       await firma(fall);

@@ -62,16 +62,18 @@ Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die eine
 
 `E2E_TEIL=<k>/<n> bun run e2e` startet nur die Projekte und Server des k-ten von n Teilen, `E2E_TEIL=<name>` einen Teil aus `NACHTLAUF_TEILE` (`barrierefreiheit-voll`, `handy-webkit`); ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
-`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release.
+`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft ebenso auf `main`, dazu jede Nacht und im Release.
 
 Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit`, `search-messung.test.ts` und alle Teile samt SSO gegen den [vorab übersetzten Server](#vorab-übersetzter-server) (`e2e-aot`) prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
+Prüft ein Test dasselbe je Gerät, in hell und dunkel oder in mehreren Formularen, läuft im Pull Request nur eine Auswahl: `kombinationen()` aus `e2e/nacht.ts` lässt mit `E2E_NACHT=1` (`ci-voll.yml`) alle laufen. Jedes Gerät kommt auch im Pull Request vor, hell und dunkel überall dort, wo die Farben etwas ändern können. Rechenregeln, Texte und Sperrgründe prüft Vitest, der Browser nur Bedienung, Darstellung und Zusammenspiel.
+
 - **Neue Dateien, Durchläufe und Teile:** Eine neue Datei für `mit-daten` kommt in `MIT_DATEN_DATEIEN`, ein neuer Durchlauf in `DURCHLAEUFE`; verteilt werden sie von selbst.
 
-    Liegt die Schätzung eines Teils mehr als 5 % über 5 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` und von `e2e-aot` in `ci-voll.yml` (dort auch die Gesamtzahl in `E2E_TEIL`) oder das längste Projekt teilen.
-- **Ziel:** jeder E2E-Job in `ci.yml` unter 5 Minuten; ab 4:30 warnt der Lauf. Ein Teil ist nie kürzer als sein längstes Projekt (ein Abschnitt samt seinem Durchlauf), denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker.
+    Liegt die Schätzung eines Teils mehr als 5 % über 6:30 Minuten oder, wenn die länger ist, über der längsten Einheit allein, schlägt `e2e-teile.test.ts` fehl: dann eine Zahl mehr in die Matrix von `e2e-teil` in `ci.yml` und von `e2e-aot` in `ci-voll.yml` (dort auch die Gesamtzahl in `E2E_TEIL`) oder das längste Projekt teilen.
+- **Ziel:** jeder E2E-Job in `ci.yml` unter 6:30 Minuten; ab 6 Minuten warnt der Lauf. Mehr Teile kosten Runner, die sich die ganze Organisation teilt, und machen den Lauf kaum schneller. Ein Teil ist nie kürzer als sein längstes Projekt (ein Abschnitt samt seinem Durchlauf), denn ein Durchlauf oder Abschnitt läuft seriell auf einem Worker.
 
-    Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Darüber wird der Job rot; Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`). Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
+    Jedes Projekt hat deshalb eine Grenze: 4 Minuten, für heute schon längere Projekte der Wert in `DAUER_AUSNAHMEN` (`e2e/dauern.ts`). Für die Gruppen von „mit-daten“ gilt das Budget des Teils, weil ihre Tests auf allen Workern nebeneinander laufen. Darüber warnt der Job; rot wird er erst, wenn ein Projekt allein länger braucht als das Budget des Teils. Dauern und Grenzen stehen in der Zusammenfassung des Jobs. Abhilfe: eine serielle Spec in Abschnitte teilen, die vom Abzug beginnen (wie `belege-steuern`, `ABZUG_AUS`). Eine Ausnahme wird nur kleiner, eine neue ist keine Abhilfe.
 - **Bericht und Traces** hängen als Artefakt `e2e-bericht-teil-<teil>` (`ci.yml`) bzw. `e2e-bericht-barrierefreiheit-voll`, `e2e-bericht-aot-<teil>` und `e2e-bericht-handy-webkit` (`ci-voll.yml`) am Lauf.
 
 ## Vorab übersetzter Server
@@ -91,7 +93,7 @@ Die CI verteilt Vitest-Dateien und E2E-Projekte nach ihrer Dauer in grünen Läu
 
 - `bun scripts/ci/laufzeiten.ts` liest sie mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu, `bun scripts/ci/laufzeiten.ts <run-id> …` aus bestimmten. Je Test zählt der langsamste Lauf, weil die Dauer je nach Runner schwankt.
 - Neu messen lohnt, wenn Teile auseinanderlaufen (die Zusammenfassung des Jobs zeigt die Dauer jedes Teils) oder viele Tests dazugekommen sind; eine Datei oder ein Projekt ohne Messung bekommt bis dahin eine Schätzung.
-- Vitest-Teil 1 bekommt weniger Dateien, weil er vorher noch die PDF-Funktionen ohne Poppler prüft.
+- Reicht das nicht, bekommt die Matrix von `test-teil` in `ci.yml` eine Zahl mehr. Ein Teil ist nie kürzer als seine längste Datei, denn eine Datei läuft auf einem Worker.
 
 Die E2E-Jobs der CI mit Chromium laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/ci-image/Containerfile`: Ubuntu mit Chromium samt Systembibliotheken, Bun und `psql`); die mit WebKit laufen ohne Container. Der Tag besteht aus der Playwright-Version und einem Hash über Containerfile und Bun-Version (`.github/ci-image/tag.sh`).
 

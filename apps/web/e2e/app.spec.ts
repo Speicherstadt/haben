@@ -615,22 +615,53 @@ test("Mahnung: Im Seitenkopf steht die Hauptaktion zuletzt, ⋯ mit dem Entwurf 
   await expect(mehr).toBeFocused();
 });
 
-test("Mahnung: Die Pauschale steht über der Summe und zählt mit, ohne Basiszinssatz bleiben Zinsen gesperrt (#355)", async () => {
+test("Mahnung: Pauschale steht über der Summe, ohne Basiszinssatz keine Zinsen (#355); falsche Gebühr und leere Frist stehen am Feld (#1242)", async () => {
   await go("/rechnungen/mahnwesen");
   await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
   await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
-  const forderung = page.getByRole("region", { name: "Forderung" });
-  const pauschale = forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
-  await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toHaveCount(0);
-  await expect(forderung.getByRole("combobox", { name: "Verzugszinsen" })).toBeDisabled();
-  await expect(forderung.getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", /#company-dunning$/);
-  // Erst alles, was dazukommt, dann die Summe
-  const [feld, summe] = [await pauschale.boundingBox(), await forderung.getByRole("table").boundingBox()];
-  expect(feld!.y + feld!.height).toBeLessThanOrEqual(summe!.y);
-  await pauschale.press("Space");
-  await expect(forderung.getByRole("row", { name: /^Verzugspauschale 40,00\s€$/ })).toBeVisible();
-  await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toBeVisible();
+  await test.step("Die Pauschale steht über der Summe und zählt mit (#355)", async () => {
+    const forderung = page.getByRole("region", { name: "Forderung" });
+    const pauschale = forderung.getByRole("checkbox", { name: "Verzugspauschale 40 €" });
+    await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toHaveCount(0);
+    await expect(forderung.getByRole("combobox", { name: "Verzugszinsen" })).toBeDisabled();
+    await expect(forderung.getByRole("link", { name: "Einstellungen" })).toHaveAttribute("href", /#company-dunning$/);
+    // Erst alles, was dazukommt, dann die Summe
+    const [feld, summe] = [await pauschale.boundingBox(), await forderung.getByRole("table").boundingBox()];
+    expect(feld!.y + feld!.height).toBeLessThanOrEqual(summe!.y);
+    await pauschale.press("Space");
+    await expect(forderung.getByRole("row", { name: /^Verzugspauschale 40,00\s€$/ })).toBeVisible();
+    await expect(forderung.getByText(/Gebühren und Zinsen sind keine Rechnung/)).toBeVisible();
+    // Wieder abgewählt: Die folgenden Schritte sehen das Formular wie frisch geladen
+    await pauschale.press("Space");
+  });
+  await test.step("„5€00“ als Gebühr steht am Feld, statt still 500,00 € zu werden (#1242)", async () => {
+    await page.getByLabel("Mahngebühr (€)").fill("5€00");
+    await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+    await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
+    await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription("Trag die Mahngebühr ein, etwa 5,00, oder lass das Feld leer.");
+    await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
+  });
+  await test.step("Eine Gebühr über der Grenze steht am Feld und zählt weder in Forderung noch Vorschau", async () => {
+    const blatt = page.getByLabel("Vorschau der Mahnung");
+    await page.getByLabel("Mahngebühr (€)").fill("1.500,00");
+    await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+    await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
+    await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
+    await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
+    await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
+    await expect(blatt.locator('[data-teil="summen"]')).not.toContainText("Mahngebühr");
+
+    // Eine geleerte Frist steht ebenso am Feld, die Seite bleibt stehen und fragt nicht nach
+    await page.getByLabel("Mahngebühr (€)").fill("");
+    const frist = page.getByLabel("Neue Zahlungsfrist", { exact: true });
+    await frist.fill("");
+    await frist.press("Tab");
+    await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
+    await expect(frist).toBeFocused();
+    await expect(frist).toHaveAccessibleDescription(/^Wähle einen Tag nach dem /);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 });
 
 // #2465: Eine Nummer mit 36 Zeichen bricht in der Spalte des Mahnwesens um. Hier statt in seiten.spec.ts: Nach „ablauf“
@@ -703,43 +734,6 @@ test("Mahnung am Handy: Die Aktionen stehen in der Leiste unten, der Kopf zeigt 
   } finally {
     if (vorher) await page.setViewportSize(vorher);
   }
-});
-
-test("Mahnung: Eine Gebühr über der Grenze steht am Feld und zählt weder in Forderung noch Vorschau", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  const blatt = page.getByLabel("Vorschau der Mahnung");
-  await page.getByLabel("Mahngebühr (€)").fill("1.500,00");
-  await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
-  await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
-  await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription(/höchstens 1\.000,00\s€/);
-  await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
-  await expect(blatt.getByRole("img", { name: "Seite 1 von 1" })).toBeVisible();
-  await expect(blatt.locator('[data-teil="summen"]')).not.toContainText("Mahngebühr");
-
-  // Eine geleerte Frist steht ebenso am Feld, die Seite bleibt stehen und fragt nicht nach
-  await page.getByLabel("Mahngebühr (€)").fill("");
-  const frist = page.getByLabel("Neue Zahlungsfrist", { exact: true });
-  await frist.fill("");
-  await frist.press("Tab");
-  await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
-  await expect(frist).toBeFocused();
-  await expect(frist).toHaveAccessibleDescription(/^Wähle einen Tag nach dem /);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-});
-
-test("Mahnung: „5€00“ als Gebühr steht am Feld, statt still 500,00 € zu werden (#1242)", async () => {
-  await go("/rechnungen/mahnwesen");
-  await page.getByRole("link", { name: "Zahlungserinnerung", exact: true }).first().click();
-  await page.waitForURL(/mahnwesen\/[0-9a-f-]{36}$/);
-  await warteAufSeite(page);
-  await page.getByLabel("Mahngebühr (€)").fill("5€00");
-  await page.getByRole("button", { name: "Zahlungserinnerung erstellen" }).click();
-  await expect(page.getByLabel("Mahngebühr (€)")).toBeFocused();
-  await expect(page.getByLabel("Mahngebühr (€)")).toHaveAccessibleDescription("Trag die Mahngebühr ein, etwa 5,00, oder lass das Feld leer.");
-  await expect(page.getByRole("region", { name: "Forderung" }).getByText("Mahngebühr", { exact: true })).toHaveCount(0);
 });
 
 test("Mahnung: Das Zahnrad zeigt nur Schalter, die auf das Blatt wirken", async () => {

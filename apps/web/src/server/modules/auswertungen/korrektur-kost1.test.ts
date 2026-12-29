@@ -1,6 +1,7 @@
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -27,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     expect(await genannt()).toEqual([]);
   }
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Teilzahlung vor der Verrechnung (Beispiel aus dem Issue)",
     async (fall) => {
       await firma(fall);
@@ -40,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: voll bezahlt, dann die Korrektur erstattet",
     async (fall) => {
       await firma(fall);
@@ -55,7 +56,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Rest bezahlt, solange die Korrektur noch offen ist",
     async (fall) => {
       await firma(fall);
@@ -70,7 +71,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
   );
 
   // 1.250,00 € bezahlt, offen sind 59,00 €: So viel wird verrechnet, die übrigen 60,00 € bekommt der Kunde zurück
-  it.each(FAELLE.flatMap((fall) => [true, false].map((erstVerrechnet) => ({ ...fall, erstVerrechnet }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => [true, false].map((erstVerrechnet) => ({ ...fall, erstVerrechnet })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Korrektur teils verrechnet, teils erstattet (erst verrechnet: $erstVerrechnet)",
     async ({ erstVerrechnet, ...fall }) => {
       await firma(fall);
@@ -149,7 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
   );
 
   // Nur die Korrektur hat eine Position ohne KOST1: Ihr Betrag ist kein Altbestand
-  it.each(FAELLE.flatMap((fall) => [true, false].map((verrechnet) => ({ ...fall, verrechnet }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => [true, false].map((verrechnet) => ({ ...fall, verrechnet })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, verrechnet $verrechnet: Korrektur gibt einen Teil ohne KOST1 zurück",
     async ({ verrechnet, ...fall }) => {
       await firma(fall);
@@ -164,7 +165,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Rest bezahlt, solange die Korrektur mit einem Teil ohne KOST1 offen ist",
     async (fall) => {
       await firma(fall);
@@ -180,8 +181,10 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
 
   // Rechnung über 1.000,00 € ganz ohne KOST1; die Korrektur setzt 900,00 € davon bei „PV“ neu an (−119,00 €)
   it.each(
-    FAELLE.filter((f) => f.kontenrahmen === "SKR04").flatMap((fall) =>
-      (["erst verrechnet", "erst bezahlt", "angezahlt", "erstattet"] as const).map((art) => ({ ...fall, art })),
+    paarweise(
+      FAELLE.filter((f) => f.kontenrahmen === "SKR04").flatMap((fall) =>
+        (["erst verrechnet", "erst bezahlt", "angezahlt", "erstattet"] as const).map((art) => ({ ...fall, art })),
+      ),
     ),
   )(
     "$versteuerung, Leistung $leistung, $art: erst die Korrektur trägt eine KOST1",
@@ -219,7 +222,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Zahlung und Ers
   );
 
   // Zu 19 % hebt sich die Korrektur auf; die Zahlung folgt trotzdem der neuen Kostenstelle
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Kostenstelle zu 19 % nachgetragen, zu 7 % gemindert",
     async (fall) => {
       await firma(fall);

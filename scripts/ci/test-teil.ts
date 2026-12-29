@@ -6,7 +6,9 @@
  * direkt aus `vitest list --filesOnly`, damit immer genau die Konfiguration aus `vitest.config.ts` gilt.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
 
 export interface GewichteteDatei {
   pfad: string;
@@ -43,21 +45,27 @@ export function gewichtFuer(inhalt: string, pfad = ""): number {
   return Math.max(1, Math.floor(tests / 10));
 }
 
-/**
- * Vorlast von Teil 1 in Millisekunden der Messung: der Schritt „PDF-Funktionen ohne Poppler“ in ci.yml läuft nur dort,
- * rund 70 s; in 70 s schaffen die vier Worker etwa 250 s gemessene Dateidauer (Lauf 50455369663)
- */
-export const VORLAST_TEIL_1 = 250_000;
+const MIGRATIONSTEST = /(?:^|\/)apps\/web\/src\/server\/db\/migrate-[^/]+\.test\.ts$/;
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bvi\.importActual(?:<[^(]*>)?\(\s*)["'`]([^"'`]+)["'`]/g;
 
 /**
- * Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile;
- * `vorlast[i]` steht schon vorher in Teil i+1
+ * Prüft eine festgeschriebene Migration und sonst nichts: Der Test liegt in server/db und nimmt aus dem Repository nur
+ * die Datenbank (server/db) und die Hilfen server/test-*.ts. Sein Ergebnis kann sich nur ändern, wenn sich dort, in
+ * packages/core oder in drizzle/ etwas ändert; das meldet in ci.yml die Ausgabe `migrationen` des Jobs changes.
  */
-export function verteileDateien(dateien: readonly GewichteteDatei[], gesamt: number, vorlast: readonly number[] = []): string[][] {
+export function istReinerMigrationstest(inhalt: string, pfad: string): boolean {
+  if (!MIGRATIONSTEST.test(pfad)) return false;
+  return [...inhalt.matchAll(IMPORT)].every(
+    ([, ziel]) => !/^(?:\.|@\/|~\/|@haben\/)/.test(ziel!) || /^\.\/[^/]+$|^\.\.\/test-[^/]+\.ts$|^@haben\/core$/.test(ziel!),
+  );
+}
+
+/** Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile */
+export function verteileDateien(dateien: readonly GewichteteDatei[], gesamt: number): string[][] {
   if (!Number.isInteger(gesamt) || gesamt < 1) throw new Error(`Ungültige Anzahl Teile: ${gesamt}`);
   const sortiert = [...dateien].sort((a, b) => b.gewicht - a.gewicht || a.pfad.localeCompare(b.pfad));
   const teile: string[][] = Array.from({ length: gesamt }, () => []);
-  const summen = Array.from({ length: gesamt }, (_, i) => vorlast[i] ?? 0);
+  const summen = Array.from({ length: gesamt }, () => 0);
   for (const { pfad, gewicht } of sortiert) {
     let ziel = 0;
     for (let i = 1; i < gesamt; i++) if (summen[i]! < summen[ziel]!) ziel = i;
@@ -89,9 +97,35 @@ export function parseTeilAngabe(angabe: string): { teil: number; gesamt: number 
   return { teil, gesamt };
 }
 
-function starteVitest(optionen: readonly string[], dateien: readonly string[]): number {
+/** Ab so vielen Sekunden auf dem Runner warnt die CI bei einer neuen Testdatei */
+export const NEUE_DATEI_GRENZE = 30;
+
+/** Eine Testdatei im JSON-Bericht von Vitest; Zeiten in Millisekunden, der Name ist der ganze Pfad */
+export interface BerichtDatei {
+  name: string;
+  startTime: number;
+  endTime: number;
+}
+
+/**
+ * Warnungen für GitHub zu langsamen Testdateien, die vitest-laufzeiten.json noch nicht kennt. Mitte Dezember 2026 wuchs die
+ * Testzeit binnen zwei Wochen auf fast das Vierfache, fast nur durch neue Dateien, ohne dass es im Pull Request auffiel.
+ */
+export function warnungenNeueDateien(bericht: readonly BerichtDatei[], gemessen: Readonly<Record<string, number>>, wurzel: string): string[] {
+  return bericht
+    .map(({ name, startTime, endTime }) => ({ pfad: relative(wurzel, name), sekunden: Math.round((endTime - startTime) / 1000) }))
+    .filter(({ pfad, sekunden }) => sekunden > NEUE_DATEI_GRENZE && gemessen[pfad] === undefined)
+    .map(
+      ({ pfad, sekunden }) =>
+        `::warning file=${pfad}::Neue Testdatei braucht ${sekunden} s (Richtwert ${NEUE_DATEI_GRENZE} s): Abläufe zusammenlegen oder weniger Kombinationen prüfen (docs/entwicklung-tests.md, Tests)`,
+    );
+}
+
+/** In der CI schreibt Vitest zusätzlich einen JSON-Bericht nach `bericht`; ohne --reporter nähme es dort `default` und `github-actions` */
+function starteVitest(optionen: readonly string[], dateien: readonly string[], bericht?: string): number {
   if (dateien.length === 0) return 0;
-  const res = spawnSync("bun", ["--bun", "vitest", "run", ...optionen, ...dateien], { stdio: "inherit" });
+  const berichte = bericht ? ["--reporter=default", "--reporter=github-actions", "--reporter=json", `--outputFile.json=${bericht}`] : [];
+  const res = spawnSync("bun", ["--bun", "vitest", "run", ...berichte, ...optionen, ...dateien], { stdio: "inherit" });
   return res.status ?? 1;
 }
 
@@ -102,23 +136,32 @@ if (import.meta.main) {
     process.exit(2);
   }
   const { teil, gesamt } = parseTeilAngabe(angabe);
-  const liste = execFileSync("bun", ["--bun", "vitest", "list", "--filesOnly"], { encoding: "utf8" })
+  const alle = execFileSync("bun", ["--bun", "vitest", "list", "--filesOnly"], { encoding: "utf8" })
     .split("\n")
     .map((zeile) => zeile.trim())
     .filter((zeile) => zeile.endsWith(".test.ts"));
-  const inhalte = new Map(liste.map((pfad) => [pfad, readFileSync(pfad, "utf8")]));
+  const inhalte = new Map(alle.map((pfad) => [pfad, readFileSync(pfad, "utf8")]));
+  const liste = process.env.OHNE_MIGRATIONSTESTS === "1" ? alle.filter((pfad) => !istReinerMigrationstest(inhalte.get(pfad)!, pfad)) : alle;
+  if (liste.length < alle.length) console.log(`Ohne ${alle.length - liste.length} Tests festgeschriebener Migrationen (OHNE_MIGRATIONSTESTS)`);
   const gemessen = (JSON.parse(readFileSync(new URL("./vitest-laufzeiten.json", import.meta.url), "utf8")) as { dateien: Record<string, number> }).dateien;
   const dateien = gewichteNachMessung(
     liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(inhalte.get(pfad)!, pfad) })),
     gemessen,
   );
-  const gewaehlt = verteileDateien(dateien, gesamt, [VORLAST_TEIL_1])[teil - 1] ?? [];
+  const gewaehlt = verteileDateien(dateien, gesamt)[teil - 1] ?? [];
   const ohneIsolation = gewaehlt.filter((pfad) => !brauchtIsolation(inhalte.get(pfad)!));
   const mitIsolation = gewaehlt.filter((pfad) => brauchtIsolation(inhalte.get(pfad)!));
   console.log(
     `Vitest-Teil ${teil}/${gesamt}: ${gewaehlt.length} von ${dateien.length} Dateien (${ohneIsolation.length} geteilt, ${mitIsolation.length} isoliert)`,
   );
-  const s1 = starteVitest(["--no-isolate", ...rest], ohneIsolation);
-  const s2 = starteVitest(rest, mitIsolation);
+  const ordner = process.env.GITHUB_ACTIONS ? mkdtempSync(join(tmpdir(), "vitest-bericht-")) : undefined;
+  const berichte = ordner ? [join(ordner, "geteilt.json"), join(ordner, "isoliert.json")] : [];
+  const s1 = starteVitest(["--no-isolate", ...rest], ohneIsolation, berichte[0]);
+  const s2 = starteVitest(rest, mitIsolation, berichte[1]);
+  for (const bericht of berichte.filter((pfad) => existsSync(pfad))) {
+    const { testResults } = JSON.parse(readFileSync(bericht, "utf8")) as { testResults: BerichtDatei[] };
+    for (const warnung of warnungenNeueDateien(testResults, gemessen, process.cwd())) console.log(warnung);
+  }
+  if (ordner) rmSync(ordner, { recursive: true, force: true });
   process.exit(s1 || s2);
 }

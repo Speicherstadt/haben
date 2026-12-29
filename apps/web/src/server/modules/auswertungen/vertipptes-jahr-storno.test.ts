@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 const grenze = vi.hoisted(() => ({ aus: false }));
@@ -161,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
     );
 
   describe("Leistung im Jahr 1026", () => {
-    it.each(FAELLE)(
+    it.each(paarweise(FAELLE))(
       "unbezahlt storniert: 2026 bleibt unberührt, die neue Rechnung zählt ganz (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -178,7 +179,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       60_000,
     );
 
-    it.each(FAELLE)(
+    it.each(paarweise(FAELLE))(
       "Korrektur über die Hälfte und danach Storno: 2026 bleibt unberührt (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -195,7 +196,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       60_000,
     );
 
-    it.each(FAELLE)(
+    it.each(paarweise(FAELLE))(
       "bezahlt, storniert, erstattet (%s, %s, %s): bei Ist an den Tagen des Geldes, bei Soll nie in 2026",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -216,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
   });
 
   describe("Leistung im Jahr 2206, Rechnung von 2026", () => {
-    it.each(FAELLE)(
+    it.each(paarweise(FAELLE))(
       "lässt sich stornieren (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -229,7 +230,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       60_000,
     );
 
-    it.each(FAELLE)(
+    it.each(paarweise(FAELLE))(
       "nimmt Zahlung und Storno danach an, die Steuer steht am Tag des Geldes (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -247,7 +248,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
     );
   });
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "Leistung 2206, Zahlung wieder gelöst: Die Steuer verlässt 2026 (%s, %s, %s)",
     async (kontenrahmen, versteuerung, rechtsform) => {
       await firma(kontenrahmen, versteuerung, rechtsform);

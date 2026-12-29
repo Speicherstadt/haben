@@ -22,6 +22,7 @@ import {
   ohneAxeVerstoesse,
   belegLoeschen,
 } from "./einrichtung.ts";
+import { kombinationen } from "./nacht.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { ustIdBestaetigungPruefen, zmBestaetigungPruefen } from "./ustid-bestaetigung.ts";
@@ -556,10 +557,11 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.getByLabel("Stufe 1: Frist in Tagen").fill("7");
 
   // Editor mit Skontostufe für axe, am Desktop und am Handy (WCAG 2.2 AA wie barrierefreiheit.spec.ts)
-  async function axe(path: string, ready: (p: Page) => Promise<void>) {
+  async function axe(path: string, breiteImPr: number, ready: (p: Page) => Promise<void>) {
     const context = await browser.newContext({ storageState: await page.context().storageState() });
     const axePage = await context.newPage();
-    for (const width of [1440, 390]) {
+    // Im Pull Request je Seite eine Breite, nachts beide (nacht.ts)
+    for (const width of kombinationen([1440, 390], (w) => w === breiteImPr)) {
       await axePage.setViewportSize({ width, height: 900 });
       await gehe(axePage, new URL(path, page.url()).toString());
       await ready(axePage);
@@ -578,7 +580,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const invoicePath = new URL(page.url()).pathname;
-  await axe(invoicePath, async (p) => {
+  await axe(invoicePath, 390, async (p) => {
     await editorAbschnittOeffnen(p, "Zahlung");
     await expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
   });
@@ -623,7 +625,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(panel.getByRole("heading", { name: "Kontor Lindner KG" })).toBeVisible();
   await erwarteErklaerung(panel, "Betrag stimmt mit 3 % Skonto (35,70 €), in der Frist");
-  await axe(new URL(page.url()).pathname + new URL(page.url()).search, (p) =>
+  await axe(new URL(page.url()).pathname + new URL(page.url()).search, 1440, (p) =>
     expect(p.getByRole("button", { name: "Zuordnen, Rest 35,70 € als Skonto" })).toBeVisible(),
   );
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Zuordnen, Rest 35,70 € als Skonto" }).click());

@@ -1,6 +1,7 @@
 import { ACCOUNTS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, alteAusbuchung, firma, gebuchteAnteile, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz, NICHTS, type Angaben } from "./test-neuer-satz.ts";
 
@@ -65,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
   const SKONTO = 2_487;
   const NACH_SKONTO = { kz81: 98_000, tax81: 18_620, kz86: 4_900, tax86: 343 };
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Skonto mindert nur seinen Anteil",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -81,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: ohne Teilzahlung bleibt es bei denselben Beträgen",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -96,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Teilzahlung erst nach der Korrektur, Skonto mindert ebenso nur seinen Anteil",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -112,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Der Kunde zieht die Korrektur selbst ab, verrechnet wird nichts",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -179,11 +180,13 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
   }, 60_000);
 
   it.each(
-    IST.flatMap((art) =>
-      [
-        { netto: 5_000, brutto: 5_350 },
-        { netto: 10_000, brutto: 10_700 },
-      ].map((korrektur) => ({ ...art, ...korrektur })),
+    paarweise(
+      IST.flatMap((art) =>
+        [
+          { netto: 5_000, brutto: 5_350 },
+          { netto: 10_000, brutto: 10_700 },
+        ].map((korrektur) => ({ ...art, ...korrektur })),
+      ),
     ),
   )(
     "$kontenrahmen/ist, $leistungsdatum, Korrektur über $netto ct: Die Ausbuchung des ganzen Rests räumt „Umsatzsteuer nicht fällig“",
@@ -298,7 +301,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
   // Wie bis #3906 gebucht: Nahm die offene Korrektur 7 % ganz zurück, nennt der Anteil nur 19 %, ohne Zeile zu 7 %
   const NUR_19 = [{ rate: 1900, base: 2_000, tax: 380 }];
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Ein zweites Skonto nach einem von früher ohne den zurückgenommenen Satz mindert nur 19 %",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -314,7 +317,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Der Ausfall des Rests nach einem Skonto von früher ohne den zurückgenommenen Satz lässt nichts übrig",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -329,7 +332,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung bei offener Korrektur (Postgres, #
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Ein Skonto von früher und die Zahlung danach aufheben und neu buchen berichtigt",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });

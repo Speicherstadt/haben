@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, type Zeile } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz, NICHTS } from "./test-neuer-satz.ts";
 
@@ -65,14 +66,16 @@ describe.skipIf(!testDatabaseUrl)("Storno nach Korrektur und Skonto (Postgres, #
   }
 
   it.each(
-    FAELLE.flatMap((fall) =>
-      STAENDE.flatMap((stand) =>
-        [
-          { kontenrahmen: "SKR03", versteuerung: "ist", leistungsdatum: "ohne Leistungsdatum", angaben: undefined } as const,
-          { kontenrahmen: "SKR04", versteuerung: "ist", leistungsdatum: "mit Leistungsdatum", angaben: LEISTUNG } as const,
-          { kontenrahmen: "SKR03", versteuerung: "soll", leistungsdatum: "ohne Leistungsdatum", angaben: undefined } as const,
-          { kontenrahmen: "SKR04", versteuerung: "soll", leistungsdatum: "mit Leistungsdatum", angaben: LEISTUNG } as const,
-        ].map((art) => ({ ...fall, stand, ...art })),
+    paarweise(
+      FAELLE.flatMap((fall) =>
+        STAENDE.flatMap((stand) =>
+          [
+            { kontenrahmen: "SKR03", versteuerung: "ist", leistungsdatum: "ohne Leistungsdatum", angaben: undefined } as const,
+            { kontenrahmen: "SKR04", versteuerung: "ist", leistungsdatum: "mit Leistungsdatum", angaben: LEISTUNG } as const,
+            { kontenrahmen: "SKR03", versteuerung: "soll", leistungsdatum: "ohne Leistungsdatum", angaben: undefined } as const,
+            { kontenrahmen: "SKR04", versteuerung: "soll", leistungsdatum: "mit Leistungsdatum", angaben: LEISTUNG } as const,
+          ].map((art) => ({ ...fall, stand, ...art })),
+        ),
       ),
     ),
   )(

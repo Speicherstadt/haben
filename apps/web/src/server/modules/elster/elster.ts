@@ -4,7 +4,6 @@ import { eq } from "drizzle-orm";
 import {
   createElsterClient,
   DEFAULT_ERIC_VERSION,
-  EricInstallError,
   hatJahresPlugin,
   installedEricVersion,
   ericHomeIn,
@@ -19,6 +18,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
 import { env } from "../../env.ts";
+import { fehlertext } from "../../fehlertext.ts";
 
 let client: { home: string | undefined; client: ElsterClient } | undefined;
 
@@ -139,8 +139,7 @@ export function startEricInstall(version: string): void {
       console.log(`ERiC ${version} installiert unter ${resolve(env().ERIC_DIR)} (SHA-256 des Pakets ${result.sha256})`);
     },
     (error: unknown) => {
-      const message = error instanceof EricInstallError || error instanceof Error ? error.message : String(error);
-      installState = { status: "fehler", version, message, finishedAt: new Date().toISOString() };
+      installState = { status: "fehler", version, message: fehlertext(error), finishedAt: new Date().toISOString() };
       console.error("ERiC-Download", error);
     },
   );

@@ -4,6 +4,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, FINTS_BANK_PORT, FINTS_PRODUKT_E2E } from "./durchlaeufe.ts";
 import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
 import { pruefeFintsFormular } from "./fints-formular.ts";
+import { kombinationen, NACHT } from "./nacht.ts";
 import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /**
@@ -623,6 +624,24 @@ test("zweite Verbindung über FinTS zu einer anderen Bank", async () => {
   // Beide Verbindungen stehen in der Tabelle, jede an ihren Konten
   await expect(zeile("Testbank")).toBeVisible();
   await expect(zeile("Zweitbank")).toBeVisible();
+
+  await test.step("Formular oben offen bei zwei Verbindungen: jede Zeile nennt den Grund einmal", async () => {
+    const grund = "„Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald das Verbinden über FinTS oben fertig oder abgebrochen ist.";
+    const form = page.getByRole("form", { name: "Über FinTS verbinden" });
+    await fintsVerbinden();
+    await expect(form).toBeVisible();
+    const zeilen = await fintsZeilen().count();
+    expect(zeilen).toBeGreaterThan(1);
+    for (let i = 0; i < zeilen; i++) {
+      const z = fintsZeilen().nth(i);
+      await expect(z.getByText(/wieder, sobald/)).toHaveText(grund);
+      await knoepfeStand(z, true, grund, ["Zugang ändern", "Jetzt abrufen"]);
+    }
+    // Die IDs der Gründe sind je Zeile eigen, auch bei zwei Konten derselben Verbindung
+    expect(await axeVerstoesse(page), "Gründe an mehreren Zeilen").toEqual([]);
+    await form.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(banken().getByText(/wieder, sobald/)).toHaveCount(0);
+  });
 });
 
 test("„Alle abrufen“ bei „Alle Konten“ auf der Bankseite fragt beide Banken und legt nichts doppelt an (#2099)", async () => {
@@ -647,7 +666,7 @@ const nochNicht = () => abruf().getByText(/noch nicht abgerufen/);
 const kachel = (name: RegExp) => page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name });
 
 // Die zuletzt verbundene „Zweitbank“ kommt zuerst dran. Ihre TAN-Abfrage bleibt stehen, die Testbank wartet (#3815)
-for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
+const orteAlleAbrufen = [
   {
     ort: "auf der Bankseite",
     pfad: "/bank?konto=alle&filter=alle",
@@ -663,7 +682,10 @@ for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
     alleAbrufen: () => page.getByRole("button", { name: "Alle abrufen" }),
     testbankAbrufen: () => abrufKnopf(zeile("Testbank")).click(),
   },
-]) {
+];
+
+// Beide Prüfungen gelten an beiden Orten: im Pull Request je eine an einem Ort, nachts beide an beiden (nacht.ts)
+for (const { ort, pfad, alleAbrufen, testbankAbrufen } of kombinationen(orteAlleAbrufen, (o) => o.ort === "auf der Bankseite")) {
   test(`„Alle abrufen“ ${ort} hält an der TAN-Abfrage der ersten Bank an (#3815)`, async () => {
     await gehe(page, pfad);
     zweit!.zustand.scaBeiUmsaetzen = true;
@@ -686,7 +708,9 @@ for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
       zweit!.zustand.scaBeiUmsaetzen = false;
     }
   });
+}
 
+for (const { ort, pfad, alleAbrufen, testbankAbrufen } of kombinationen(orteAlleAbrufen, (o) => o.ort === "unter Einstellungen › Bank")) {
   test(`„Alle abrufen“ ${ort}: nach „Abbrechen“ stehen die Banken da, die noch fehlen (#3863)`, async () => {
     await gehe(page, pfad);
     zweit!.zustand.scaBeiUmsaetzen = true;
@@ -769,6 +793,8 @@ test("Solange „Alle abrufen“ läuft, startet unter Einstellungen › Bank ke
 });
 
 test("Solange „Alle abrufen“ läuft, startet auf der Bankseite keine Aktion für FinTS (#3863)", async () => {
+  // Unter Einstellungen › Bank prüft es der Test davor auch im Pull Request
+  test.skip(!NACHT, "nur nachts (nacht.ts)");
   const grund = "„Trennen“, „Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald „Alle abrufen“ fertig ist.";
   await alleHaengtVorFints("/bank?konto=alle&filter=alle", async () => {
     await kachel(/Testbank Girokonto …2051/).click();
@@ -785,6 +811,8 @@ test("Solange „Alle abrufen“ läuft, startet auf der Bankseite keine Aktion 
 });
 
 test("Solange „Über FinTS verbinden“ offen ist, wartet „Alle abrufen“ an beiden Stellen (#3863)", async () => {
+  // Die Sperre selbst prüft -bank-abruf.test.ts
+  test.skip(!NACHT, "nur nachts (nacht.ts)");
   // Hielte der Abruf an einer TAN-Abfrage, ersetzte sie den Schritt, auf den die Bank beim Verbinden wartet
   const grund = "„Alle abrufen“ geht wieder, sobald das Verbinden über FinTS fertig oder abgebrochen ist.";
   const form = page.getByRole("form", { name: "Über FinTS verbinden" });
@@ -811,24 +839,6 @@ test("Solange „Über FinTS verbinden“ offen ist, wartet „Alle abrufen“ a
   await gesperrtBisAbbrechen();
 });
 
-test("Formular oben offen bei zwei Verbindungen: jede Zeile nennt den Grund einmal", async () => {
-  const grund = "„Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald das Verbinden über FinTS oben fertig oder abgebrochen ist.";
-  const form = page.getByRole("form", { name: "Über FinTS verbinden" });
-  await fintsVerbinden();
-  await expect(form).toBeVisible();
-  const zeilen = await fintsZeilen().count();
-  expect(zeilen).toBeGreaterThan(1);
-  for (let i = 0; i < zeilen; i++) {
-    const z = fintsZeilen().nth(i);
-    await expect(z.getByText(/wieder, sobald/)).toHaveText(grund);
-    await knoepfeStand(z, true, grund, ["Zugang ändern", "Jetzt abrufen"]);
-  }
-  // Die IDs der Gründe sind je Zeile eigen, auch bei zwei Konten derselben Verbindung
-  expect(await axeVerstoesse(page), "Gründe an mehreren Zeilen").toEqual([]);
-  await form.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(banken().getByText(/wieder, sobald/)).toHaveCount(0);
-});
-
 test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Grund ihrer gesperrten Knöpfe", async () => {
   // Ein zweiter Schritt ersetzte den offenen, ohne dass Haben den Vorgang bei der Bank verwirft (#1662). Der Schritt steht
   // im Bereich über der Tabelle und nennt seine Bank
@@ -850,6 +860,7 @@ test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Gru
     await knoepfeStand(oben, false, "");
   };
 
+  await gehe(page, "/einstellungen?bereich=bank");
   bank.zustand.scaBeiUmsaetzen = true;
   await abrufKnopf(unten).click();
   await expect(tan).toBeVisible();
@@ -870,6 +881,8 @@ test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Gru
 test("Zeigt eine Zeile „Rufe ab …“, nennen die übrigen den Grund ihrer gesperrten Knöpfe", async () => {
   // Die Bank kann auf den Abruf mit einem Schritt antworten, der sonst einen anderen ersetzte (#1662); mit „Zugang ändern“
   // an einer Verbindung mit Fehler
+  // Den offenen Schritt statt „Rufe ab …“ prüft der Test davor auch im Pull Request
+  test.skip(!NACHT, "nur nachts (nacht.ts)");
   const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   const oben = zeile("Zweitbank");
   const unten = zeile("Testbank");

@@ -73,8 +73,11 @@ const filterFuer = (aenderung: Aenderung, umgebung: Record<string, string> = {})
   git(cwd, "switch", "-q", "main");
   git(cwd, "merge", "-q", "--no-ff", "-m", "Merge", "pr");
 
+  // Ein Push auf main vergleicht mit dem Stand davor; das eigene Repository steht hier für origin
+  git(cwd, "remote", "add", "origin", cwd);
+  const vorher = git(cwd, "rev-parse", "HEAD^1").toString().trim();
   const ausgabe = join(cwd, ".git", "github-output");
-  execFileSync("bash", ["-c", filterSkript()], { cwd, env: { ...process.env, ...umgebung, GITHUB_OUTPUT: ausgabe }, stdio: "pipe" });
+  execFileSync("bash", ["-c", filterSkript()], { cwd, env: { ...process.env, VORHER: vorher, ...umgebung, GITHUB_OUTPUT: ausgabe }, stdio: "pipe" });
   return Object.fromEntries(
     readFileSync(ausgabe, "utf8")
       .trim()
@@ -154,6 +157,7 @@ describe("Filter des Jobs changes in ci.yml", () => {
     ["apps/web/src/server/db/auth-schema.ts", "true"],
     ["apps/web/src/server/db/trigger-inventory.json", "true"],
     ["scripts/migrationen/kette.ts", "true"],
+    ["apps/web/src/server/test-db.ts", "true"],
     [".github/workflows/ci.yml", "true"],
     ["src/a.ts", "false"],
     ["docs/seite.md", "false"],
@@ -161,7 +165,20 @@ describe("Filter des Jobs changes in ci.yml", () => {
     expect(filterFuer({ schreiben: { [pfad]: "neu" } }).migrationen).toBe(erwartet);
   });
 
-  // container und dev-compose im Pull Request nur bei Image, Compose-Datei oder Abhängigkeiten
+  it("prüft das Synology-Paket nur bei Änderungen in deploy/ und Abhängigkeiten, nicht bei jeder Migration", () => {
+    expect(filterFuer({ schreiben: { "apps/web/drizzle/0002_neu.sql": "neu\n" } }).synology).toBe("false");
+    expect(filterFuer({ schreiben: { "deploy/synology/start.sh": "neu\n" } }).synology).toBe("true");
+    expect(filterFuer({ schreiben: { "bun.lock": "neu\n" } }).synology).toBe("true");
+  });
+
+  it("wählt container, dev-compose und e2e-sso auf main nach denselben Regeln wie im Pull Request", () => {
+    const push = { EREIGNIS: "push" };
+    expect(filterFuer({ schreiben: { "src/a.ts": "neu\n" } }, push)).toMatchObject({ code: "true", bild: "false", sso: "false", deploy: "false" });
+    expect(filterFuer({ schreiben: { Containerfile: "neu\n" } }, push)).toMatchObject({ bild: "true", sso: "false" });
+    expect(filterFuer({ schreiben: { "apps/firmenportal/src/server.ts": "neu\n" } }, push)).toMatchObject({ bild: "false", sso: "true" });
+  });
+
+  // container und dev-compose nur bei Image, Compose-Datei oder Abhängigkeiten
   it.each([
     ["Code in apps/web", { schreiben: { "src/a.ts": "neu\n" } }, "false"],
     ["Containerfile", { schreiben: { Containerfile: "neu\n" } }, "true"],

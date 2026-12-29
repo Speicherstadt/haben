@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, type Zeile } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -112,13 +113,15 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
   ];
 
   it.each(
-    LEISTUNGEN.flatMap((leistung) =>
-      Object.keys(POSITIONEN).flatMap((name) => [
-        ...FAELLE.flatMap(({ zu7Ist, ...fall }) => [
-          { ...leistung, name, ...fall, versteuerung: "soll" as const, zu7: 0 },
-          { ...leistung, name, ...fall, versteuerung: "ist" as const, zu7: zu7Ist },
+    paarweise(
+      LEISTUNGEN.flatMap((leistung) =>
+        Object.keys(POSITIONEN).flatMap((name) => [
+          ...FAELLE.flatMap(({ zu7Ist, ...fall }) => [
+            { ...leistung, name, ...fall, versteuerung: "soll" as const, zu7: 0 },
+            { ...leistung, name, ...fall, versteuerung: "ist" as const, zu7: zu7Ist },
+          ]),
         ]),
-      ]),
+      ),
     ),
   )("$kontenrahmen/$versteuerung $leistung, $name: $fall", async ({ kontenrahmen, ab, name, ablauf, versteuerung, brutto, zu7 }) => {
     await firma(u, { kontenrahmen, versteuerung });
@@ -171,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     }
 
     const ALLE = LEISTUNGEN.flatMap((leistung) => (["soll", "ist"] as const).map((versteuerung) => ({ ...leistung, versteuerung })));
-    it.each(ALLE)(
+    it.each(paarweise(ALLE))(
       "$kontenrahmen/$versteuerung $leistung: Nach Skonto und Restzahlung bleibt dort nichts stehen",
       async ({ kontenrahmen, versteuerung, ab }) => {
         await firma(u, { kontenrahmen, versteuerung });
@@ -182,12 +185,15 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       },
     );
 
-    it.each(ALLE)("$kontenrahmen/$versteuerung $leistung: ebenso, wenn die Rechnung nur diesen Satz hat", async ({ kontenrahmen, versteuerung, ab }) => {
-      await firma(u, { kontenrahmen, versteuerung });
-      leistungAb = ab;
-      await zahle(await bisZurAusbuchung([A, B], "skonto", 3_570), 8_330, "2026-10-06");
-      expect(await jeKost1()).toEqual({ A: 67_830 });
-    });
+    it.each(paarweise(ALLE))(
+      "$kontenrahmen/$versteuerung $leistung: ebenso, wenn die Rechnung nur diesen Satz hat",
+      async ({ kontenrahmen, versteuerung, ab }) => {
+        await firma(u, { kontenrahmen, versteuerung });
+        leistungAb = ab;
+        await zahle(await bisZurAusbuchung([A, B], "skonto", 3_570), 8_330, "2026-10-06");
+        expect(await jeKost1()).toEqual({ A: 67_830 });
+      },
+    );
 
     it.each(LEISTUNGEN)("$kontenrahmen/Soll $leistung: ebenso, wenn der ganze Rest ausfällt", async ({ kontenrahmen, ab }) => {
       await firma(u, { kontenrahmen, versteuerung: "soll" });
@@ -206,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 60_000, vereinnahmteUst: 11_400 });
     }
 
-    it.each(ALLE)(
+    it.each(paarweise(ALLE))(
       "$kontenrahmen/$versteuerung $leistung: Ohne Ausbuchung berichtigt bei Soll schon die Verrechnung",
       async ({ kontenrahmen, versteuerung, ab }) => {
         await firma(u, { kontenrahmen, versteuerung });
@@ -216,7 +222,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       },
     );
 
-    it.each(ALLE)("$kontenrahmen/$versteuerung $leistung: ebenso die Restzahlung danach", async ({ kontenrahmen, versteuerung, ab }) => {
+    it.each(paarweise(ALLE))("$kontenrahmen/$versteuerung $leistung: ebenso die Restzahlung danach", async ({ kontenrahmen, versteuerung, ab }) => {
       await firma(u, { kontenrahmen, versteuerung });
       leistungAb = ab;
       await ohneAusbuchung(59_500);

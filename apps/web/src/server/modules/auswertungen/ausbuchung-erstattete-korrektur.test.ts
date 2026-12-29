@@ -1,6 +1,7 @@
 import { ACCOUNTS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, gebuchteAnteile, ohneAbweichung, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz, NICHTS, type Angaben } from "./test-neuer-satz.ts";
 
@@ -93,7 +94,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer erstatteten Korrektur (
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Nimmt die Korrektur den Satz ganz zurück, mindert das Skonto nur den anderen",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -108,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer erstatteten Korrektur (
     60_000,
   );
 
-  it.each(ARTEN.flatMap((art) => (["Bank", "Kasse"] as const).map((weg) => ({ ...art, weg }))))(
+  it.each(paarweise(ARTEN.flatMap((art) => (["Bank", "Kasse"] as const).map((weg) => ({ ...art, weg })))))(
     "$kontenrahmen/$versteuerung, $leistungsdatum, $weg: Zahlung und Rest als Skonto in einem Schritt",
     async ({ kontenrahmen, versteuerung, angaben, weg }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -161,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchung nach einer erstatteten Korrektur (
 
   // Hat der Kunde mehr zurückbekommen als bezahlt, übersteigt der ganze Rest das Entgelt nach der Korrektur. Übrig bleibt genau
   // die Erstattung zu 7 %, nicht ein Teil davon zu 19 %
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Fällt ohne Zahlung alles aus, bleibt die Erstattung mit ihrem Satz",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });

@@ -1,3 +1,5 @@
+import { networkErrorText, withoutUrl } from "@haben/core";
+
 /*
  * Drizzle hängt an die Meldung einer gescheiterten Abfrage deren Werte: „Failed query: … \nparams: …“
  * (DrizzleQueryError, drizzle-orm/errors.js), also Beträge, Namen, IBANs und Verwendungszwecke. Sie stehen mit
@@ -10,5 +12,12 @@ const SQL_PARAMETER = /\n?^params: [\s\S]*/m;
 /** Meldung ohne die Werte einer gescheiterten Abfrage */
 export const ohneSqlParameter = (meldung: string): string => meldung.replace(SQL_PARAMETER, "");
 
-/** Meldung eines Fehlers zum Speichern und Anzeigen, ohne die Werte einer gescheiterten Abfrage */
-export const fehlertext = (error: unknown): string => ohneSqlParameter(error instanceof Error ? error.message : String(error));
+/** So wirft Bun die Fehler von fetch, auch die beim Lesen der Antwort */
+const vonFetch = (error: unknown): boolean => error instanceof TypeError && "code" in error && typeof error.code === "string";
+
+/**
+ * Meldung eines Fehlers zum Speichern und Anzeigen, ohne die Werte einer gescheiterten Abfrage und ohne die Adresse eines gescheiterten
+ * Abrufs. Für einen Fehler, den ein Client unverändert von fetch weiterreicht, der deutsche Grund.
+ */
+export const fehlertext = (error: unknown): string =>
+  vonFetch(error) ? networkErrorText(error) : withoutUrl(ohneSqlParameter(error instanceof Error ? error.message : String(error)));

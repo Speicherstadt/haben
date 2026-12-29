@@ -1,6 +1,7 @@
 import { ACCOUNTS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, saldo, umgebung } from "../auswertungen/test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "../auswertungen/test-neuer-satz.ts";
 import { FAELLE, offeneKorrektur, REST, ZAHLUNG } from "../auswertungen/test-zahlung-korrektur.ts";
@@ -9,7 +10,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlung bei offener Korrektur (Postgres, #396
   const u = umgebung();
   const { beleg, zahle, verrechne, nichtFaellig, kennzahlen, einnahmen, genannt } = neuerSatz(u);
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, $weg: erst zahlen, dann verrechnen und Skonto buchen",
     async ({ kontenrahmen, versteuerung, weg, leistung }) => {
       await firma(u, { kontenrahmen, versteuerung });

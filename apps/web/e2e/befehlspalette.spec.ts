@@ -273,7 +273,8 @@ test("Einstellungen: Liste der Bereiche mit „Erweitert“ als eigener Gruppe, 
   }
 });
 
-test("Einstellungen: Jeder Bereich ist über die Schnellsuche als Seite zu finden, auch der Tageskurs unter Fremdwährung (#2459)", async ({ page }) => {
+// Dass jeder Bereich eine Seite der Suche ist, prüft src/lib/befehlspalette.test.ts; hier der Weg per Klick
+test("Einstellungen: Ein Bereich und der Tageskurs unter Fremdwährung sind über die Schnellsuche zu erreichen (#2459)", async ({ page }) => {
   await gehe(page, "/");
   const dialog = page.getByRole("dialog", { name: "Befehlspalette" });
   const suchen = async (text: string) => {
@@ -282,15 +283,14 @@ test("Einstellungen: Jeder Bereich ist über die Schnellsuche als Seite zu finde
     await dialog.getByRole("combobox").fill(text);
     return dialog.getByRole("group", { name: "Seiten" }).getByRole("option");
   };
-  for (const { id, label } of SETTINGS_AREAS) {
-    const treffer = (await suchen(label))
-      .filter({ has: page.locator(".cmd-option-title", { hasText: new RegExp(`^${label}$`) }) })
-      .filter({ hasText: "Einstellungen" });
-    await expect(treffer.first(), label).toBeVisible();
-    await treffer.first().click();
-    await expect(page).toHaveURL(new RegExp(`/einstellungen\\?bereich=${id}$`));
-    await expect(dialog).toBeHidden();
-  }
+  const { id, label } = SETTINGS_AREAS.find((bereich) => bereich.gruppe === "erweitert")!;
+  const treffer = (await suchen(label))
+    .filter({ has: page.locator(".cmd-option-title", { hasText: new RegExp(`^${label}$`) }) })
+    .filter({ hasText: "Einstellungen" });
+  await expect(treffer.first(), label).toBeVisible();
+  await treffer.first().click();
+  await expect(page).toHaveURL(new RegExp(`/einstellungen\\?bereich=${id}$`));
+  await expect(dialog).toBeHidden();
   await gehe(page, "/");
   const tageskurs = await suchen("Tageskurs");
   await expect(tageskurs).toHaveCount(1);

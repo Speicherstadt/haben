@@ -1,6 +1,7 @@
 import type { TaxShare } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { alteAusbuchungen, ARTEN, TEILZAHLUNG } from "./test-alte-ausbuchung.ts";
 import { actor, alteAusbuchung, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz, type Angaben } from "./test-neuer-satz.ts";
@@ -41,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     await u.bank.reverseAllocation(actor, zahlung!.id, datum);
   }
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Ein Skonto vor der Zahlung bleibt genannt, bis es neu gebucht ist",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -62,7 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Rest als Skonto im Bankabgleich bleibt genannt, bis er neu gebucht ist",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -86,7 +87,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Richtig gebuchte Ausbuchungen nennt der Abgleich nicht",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });

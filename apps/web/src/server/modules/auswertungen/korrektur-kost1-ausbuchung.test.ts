@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, type Fall, kost1Korrektur, minus, NACHGETRAGEN, OHNE, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
@@ -40,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     return { id, verrechnung };
   }
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach der Verrechnung mindert nur, was bleibt",
     async (fall) => {
       const { id } = await angezahlt(fall);
@@ -56,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
 
   // Das Skonto minderte noch beide Positionen, „LEHRE“ um 1,73 €; dort nimmt die Korrektur die vollen 19,00 € zurück. Das
   // Entgelt eines Skontos teilt der Bericht nach dessen Steuer (bemessungNachSteuerteilen), daher 9,11 € statt 9,09 €
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto vor der Korrektur, danach der Rest bezahlt",
     async (fall) => {
       await firma(fall);
@@ -70,7 +71,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto vor der Korrektur, danach fällt der Rest aus",
     async (fall) => {
       await firma(fall);
@@ -99,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach einer erstatteten Korrektur mindert nur, was bleibt",
     async (fall) => {
       await firma(fall);
@@ -114,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Die offene Korrektur nimmt 7 % und „LEHRE“ ganz zurück (#3906): 23,80 € Skonto sind 20,00 € und 3,80 € Umsatzsteuer bei „PV“
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach Teilzahlung bei offener Korrektur eines ganzen Steuersatzes",
     async (fall) => {
       await firma(fall);
@@ -134,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
 
   // Die offene Korrektur hängt 100,00 € zu 19 % auf „LEHRE“ um und nimmt 50,00 € zu 7 % zurück. 27,25 € Skonto sind 2 % vom Rest:
   // zu 19 % 3,80 € Umsatzsteuer bei „PV“ und 0,38 € bei „LEHRE“, zu 7 % 0,07 € bei „PV“
-  it.each(FAELLE.flatMap((fall) => [0, 59_500].map((angezahlt) => ({ ...fall, angezahlt }))))(
+  it.each(paarweise(FAELLE.flatMap((fall) => [0, 59_500].map((angezahlt) => ({ ...fall, angezahlt })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, angezahlt $angezahlt: Skonto, während die umhängende Korrektur offen ist (#3963)",
     async ({ angezahlt, ...fall }) => {
       await firma(fall);
@@ -167,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Forderungsausfall des Rests nach einer Teilzahlung",
     async (fall) => {
       const { id } = await angezahlt(fall);
@@ -179,7 +180,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Forderungsausfall, während die Korrektur noch offen ist",
     async (fall) => {
       await firma(fall);
@@ -303,7 +304,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Die Erstattung der Korrektur gleicht beide Kostenstellen aus; die Erstattung auf das Storno nimmt auch das zurück
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst }))))(
+  it.each(paarweise(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst })))))(
     "$versteuerung, Leistung $leistung, Rechnung zuerst $rechnungZuerst: Storno einer Rechnung, deren Korrektur erstattet ist",
     async ({ rechnungZuerst, ...fall }) => {
       await firma(fall);
@@ -320,7 +321,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst }))))(
+  it.each(paarweise(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst })))))(
     "$versteuerung, Leistung $leistung, Rechnung zuerst $rechnungZuerst: Storno nach teils verrechneter, teils erstatteter Korrektur",
     async ({ rechnungZuerst, ...fall }) => {
       await firma(fall);
