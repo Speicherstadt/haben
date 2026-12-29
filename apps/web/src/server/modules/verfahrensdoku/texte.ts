@@ -158,6 +158,16 @@ function postfach(s: InstanzStand, fuerSteuerberatung: boolean): string {
   return `Belege kommen außerdem aus dem Postfach ${username} auf ${host} (Ordner ${folder}); jede abgerufene Mail wird nur einmal übernommen.${ausgang}`;
 }
 
+function ablage(s: InstanzStand, fuerSteuerberatung: boolean): string {
+  if (!s.ablage) return "";
+  const { since, origin, eingangSeit } = s.ablage;
+  const wohin = fuerSteuerberatung ? "ein Dokumentenarchiv" : `das Dokumentenarchiv unter ${origin}`;
+  const eingang = eingangSeit
+    ? ` Seit ${tag(eingangSeit)} gehen auch Eingangsdokumente (Belege, Bescheide, Verträge und Anhänge) als Kopie dorthin; ein Löschen in Haben löscht dort nichts.`
+    : "";
+  return `Festgeschriebene Rechnungen schickt Haben seit ${tag(since)} zusätzlich als Kopie an ${wohin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.${eingang}`;
+}
+
 export function anwender(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   const c = s.company;
   const papier = angabenAbsaetze(angaben, ["papierbelege"]);
@@ -167,9 +177,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerb
       "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Eine Gutschrift an einen Lieferanten (§ 14 Abs. 2 Satz 5 UStG) schreibt Haben selbst: Beim Festschreiben bekommt sie ihre Nummer und wird mit PDF und E-Rechnung als Beleg gespeichert und gebucht. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
       BEWIRTUNG,
       postfach(s, fuerSteuerberatung),
-      s.ablage
-        ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.${s.ablage.eingangSeit ? ` Seit ${tag(s.ablage.eingangSeit)} gehen auch Eingangsdokumente (Belege, Bescheide, Verträge und Anhänge) als Kopie dorthin; ein Löschen in Haben löscht dort nichts.` : ""}`
-        : "",
+      ablage(s, fuerSteuerberatung),
       ...papier.absaetze,
       ...bank(s),
       ...kassenfuehrung.absaetze,
@@ -296,22 +304,24 @@ export function zugaenge(s: InstanzStand, fuerSteuerberatung: boolean): Verfahre
   });
 }
 
-function sicherung(s: InstanzStand): string[] {
+/** Ziel und Meldungen des Backup-Containers nennen Hosts und Pfade; die Steuerberatung liest nur, wann was lief */
+function sicherung(s: InstanzStand, fuerSteuerberatung: boolean): string[] {
   const b = s.backup;
   if (b.state === "keins") return ["Haben kennt keinen Lauf des Backup-Containers; wie gesichert wird, steht in den Angaben oben."];
   return [
-    `Der Backup-Container sichert Datenbank und Belege täglich, verschlüsselt mit restic${b.target ? ` nach ${b.target.repository}` : ""}, und spielt regelmäßig die letzte Sicherung probeweise in eine Wegwerf-Datenbank ein; dabei werden Hash-Kette und Siegel geprüft, die Prüfwerte älterer Sicherungen mit der laufenden Datenbank und einige Belege mit ihrer Prüfsumme verglichen. ${b.lastBackup ? `Letzte Sicherung: ${zeit(b.lastBackup.at)}${b.lastBackup.snapshot ? ` (Snapshot ${b.lastBackup.snapshot})` : ""}.` : "Noch keine Sicherung lief erfolgreich."}`,
+    `Der Backup-Container sichert Datenbank und Belege täglich, verschlüsselt mit restic${b.target && !fuerSteuerberatung ? ` nach ${b.target.repository}` : ""}, und spielt regelmäßig die letzte Sicherung probeweise in eine Wegwerf-Datenbank ein; dabei werden Hash-Kette und Siegel geprüft, die Prüfwerte älterer Sicherungen mit der laufenden Datenbank und einige Belege mit ihrer Prüfsumme verglichen. ${b.lastBackup ? `Letzte Sicherung: ${zeit(b.lastBackup.at)}${b.lastBackup.snapshot ? ` (Snapshot ${b.lastBackup.snapshot})` : ""}.` : "Noch keine Sicherung lief erfolgreich."}`,
     b.lastCheck
-      ? `Letzter bestandener Test-Restore: ${zeit(b.lastCheck.at)}${b.lastCheck.message ? `, ${b.lastCheck.message}` : ""}.`
+      ? `Letzter bestandener Test-Restore: ${zeit(b.lastCheck.at)}${b.lastCheck.message && !fuerSteuerberatung ? `, ${b.lastCheck.message}` : ""}.`
       : "Ein Test-Restore ist noch nicht bestanden.",
-    ...b.failed.map(
-      (f) => `${f.kind === "backup" ? "Die letzte Sicherung" : "Der letzte Test-Restore"} am ${zeit(f.run.at)} schlug fehl: ${f.run.message || "ohne Meldung"}`,
-    ),
+    ...b.failed.map((f) => {
+      const lauf = f.kind === "backup" ? "Die letzte Sicherung" : "Der letzte Test-Restore";
+      return `${lauf} am ${zeit(f.run.at)} schlug fehl${fuerSteuerberatung ? "." : `: ${f.run.message || "ohne Meldung"}`}`;
+    }),
     b.overdue ? "Seit mehr als zwei Tagen lief keine Sicherung erfolgreich durch." : "",
   ];
 }
 
-export function betrieb(s: InstanzStand, angaben: ProcedureDetails): VerfahrensdokuAbschnitt {
+export function betrieb(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   const server = angabenAbsaetze(angaben, ["serverbetrieb"]);
   const daten = angabenAbsaetze(angaben, ["datensicherung"]);
   const schluessel = angabenAbsaetze(angaben, ["schluesselablage"]);
@@ -320,7 +330,7 @@ export function betrieb(s: InstanzStand, angaben: ProcedureDetails): Verfahrensd
       "Haben läuft als Server mit einer PostgreSQL-Datenbank und einem Verzeichnis für die Dateien; ERiC läuft für jeden Aufruf in einem eigenen, kurzlebigen Prozess. Bei jedem Start mit einer neuen Version hält Haben Programm- und Datenbankversion fest (Abschnitt 4).",
       ...server.absaetze,
       ...daten.absaetze,
-      ...sicherung(s),
+      ...sicherung(s, fuerSteuerberatung),
       ...schluessel.absaetze,
     ],
     luecken: [...server.luecken, ...daten.luecken, ...schluessel.luecken],
