@@ -25,7 +25,7 @@ Den Sachbezug bucht Haben beim [Festschreiben](lohn-buchung.md#buchung) als eige
 - **Voranmeldung:** Der Erlös zählt in Kz 81 des abgerechneten Monats, bei Ist- wie bei Soll-Versteuerung: Das Entgelt ist die Arbeitsleistung des Monats (tauschähnlicher Umsatz, Abschnitt 15.23 Abs. 9 und 10 UStAE), eine spätere Zahlung gibt es nicht. Ein Storno nimmt Buchung und Steuer in diesem Monat zurück. Ist die Voranmeldung des Monats beim Festschreiben oder beim Storno schon gesendet, zeigt der [Abgleich im Journal](buchhaltung-abgleich.md#voranmeldungen) sie als abweichend. Dann ist eine [berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) fällig.
 - **Gesellschaftsrechtlich veranlasst:** Beruht die Überlassung nicht auf dem Anstellungsvertrag, sondern auf dem Gesellschaftsverhältnis (verdeckte Gewinnausschüttung), ist sie keine Gegenleistung für Arbeit. Dann gilt § 3 Abs. 9a Nr. 1 UStG mit den Ausgaben als Bemessung (§ 10 Abs. 4 Satz 1 Nr. 2 UStG). Das rechnet Haben nicht, kläre den Fall mit deiner Steuerberatung.
 - **Gehaltsumwandlung:** Überlässt die Gesellschaft den Wagen gegen einen Teil des Barlohns, kann die Bemessung vom lohnsteuerlichen Wert abweichen ([#3084](https://github.com/Speicherstadt/haben/issues/3084)). Haben bucht immer den Sachbezug der Abrechnung, kläre auch das mit deiner Steuerberatung.
-- **Gesamtumsatz nach § 19 UStG:** Der Sachbezug zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz ([Gesamtumsatz](auswertungen-gesamtumsatz.md)).
+- **Gesamtumsatz nach § 19 UStG:** Der Erlös zählt mit ([Gesamtumsatz](auswertungen-gesamtumsatz.md)).
 
 ### Eigene Konten auf den Nummern
 
