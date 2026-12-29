@@ -4,9 +4,9 @@
  */
 
 /** Kleinstes PDF mit eingebetteter Rechnungs-XML (unkomprimiert, mit Querverweistabelle) */
-export function pdfWithXml(xml: string): Uint8Array {
+export function pdfWithXml(xml: string | Uint8Array): Uint8Array {
   const enc = new TextEncoder();
-  const data = enc.encode(xml);
+  const data = typeof xml === "string" ? enc.encode(xml) : xml;
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 4 0 R] >> >> >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
