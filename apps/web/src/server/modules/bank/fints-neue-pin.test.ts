@@ -180,11 +180,32 @@ describe.skipIf(!testDatabaseUrl)("FinTS: Zugang während eines Abrufs ändern (
     expect((await zugang()).konten).toEqual([[IBAN_A, "2026-10-22"]]);
   });
 
-  it("legt eine getrennte Verbindung nicht wieder an", async () => {
+  it("legt eine getrennte Verbindung nicht wieder an und speichert nichts mehr von ihr", async () => {
     const weiterlaufen = await laufenderAbruf();
     await fints.removeFintsConnection(ACTOR, (await verbindung()).id);
-    expect(await weiterlaufen()).toMatchObject({ art: "fertig", ok: true });
+    umsaetze[IBAN_A]!.push({ tag: "2026-10-22", betrag: "250,00", name: "Kunde AG", zweck: "RE-2026-0050", ref: "A2" });
+    const vorher = await sql`select id from bank_transactions`;
+    expect(await weiterlaufen()).toMatchObject({ art: "fertig", ok: false, neu: 0, meldung: expect.stringContaining("inzwischen getrennt") });
+    umsaetze[IBAN_A]!.pop();
     expect(await sql`select id from fints_connections`).toHaveLength(0);
+    expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
+  });
+
+  it("speichert auch nichts, wenn das Trennen beim Speichern gerade noch läuft", async () => {
+    const vorher = await sql`select id from bank_transactions`;
+    umsaetze[IBAN_A]!.push({ tag: "2026-10-22", betrag: "250,00", name: "Kunde AG", zweck: "RE-2026-0050", ref: "A2" });
+    const weiterlaufen = await laufenderAbruf();
+    // let: der Abruf wartet in der Transaktion und endet erst nach ihr
+    let ende: Promise<unknown> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`delete from fints_connections`;
+      ende = weiterlaufen().catch((error: unknown) => error);
+      const wartet = () => tx`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), { timeout: 10_000 });
+    });
+    await ende;
+    umsaetze[IBAN_A]!.pop();
+    expect(await sql`select id from bank_transactions`).toHaveLength(vorher.length);
   });
 
   it("schreibt ohne geänderten Zugang alles wie bisher, auch wenn er dazwischen neu verschlüsselt wurde", async () => {

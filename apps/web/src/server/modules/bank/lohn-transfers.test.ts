@@ -75,7 +75,9 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
   }
 
   const zahlungen = () => bank.lohnZahlungen(2026, 10);
-  const ids = async () => (await zahlungen()).abrechnungen.filter((a) => !a.problem).map((a) => a.payslipId);
+  /** Was die Seite für die gewählten Abrechnungen schickt */
+  const auswahl = (...abrechnungen: { payslipId: string; iban: string }[]) => abrechnungen.map(({ payslipId, iban }) => ({ payslipId, iban }));
+  const alle = async () => auswahl(...(await zahlungen()).abrechnungen.filter((a) => !a.problem));
 
   it("bietet nur festgeschriebene, nicht stornierte Abrechnungen an und nennt, wo die IBAN fehlt", async () => {
     const kontoId = await firma();
@@ -92,16 +94,16 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     ]);
 
     await expect(
-      bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [abrechnungen[1]!.payslipId] }, now),
+      bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: auswahl(abrechnungen[1]!) }, now),
     ).rejects.toThrow("IBAN fehlt");
     await expect(
-      bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-27", payslipIds: [abrechnungen[0]!.payslipId] }, now),
+      bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-27", abrechnungen: auswahl(abrechnungen[0]!) }, now),
     ).rejects.toThrow("Vergangenheit");
 
     await lohn.stornieren(actor, { id: abrechnungen[0]!.payslipId, grund: "Test" }, "2026-10-28");
     expect((await zahlungen()).abrechnungen.map((a) => a.name)).toEqual(["Ben Ohnekonto"]);
     await expect(
-      bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [abrechnungen[0]!.payslipId] }, now),
+      bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: auswahl(abrechnungen[0]!) }, now),
     ).rejects.toThrow("nicht mehr");
   });
 
@@ -112,7 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await festschreiben();
     const [{ n: vorher }] = (await sql`select count(*)::int as n from journal_entries`) as unknown as [{ n: number }];
 
-    const datei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: await ids() }, now);
+    const datei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: await alle() }, now);
 
     const xml = (await bank.sepaTransferFile(datei.id))!.xml;
     expect(xml).toContain("<NbOfTxs>2</NbOfTxs>");
@@ -136,17 +138,17 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     const kontoId = await firma("SKR04");
     const employeeId = await mitarbeiter(MINIJOB);
     await festschreiben();
-    const [alt] = await ids();
-    const datei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [alt!] }, now);
+    const [alt] = await alle();
+    const datei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: [alt!] }, now);
     expect((await zahlungen()).abrechnungen[0]).toMatchObject({
       ueberweisungen: [{ transferId: datei.id, amount: 500_00, executionDate: "2026-10-30" }],
     });
 
     await lohn.saveEmployee(actor, employeeId, { ...MINIJOB, iban: IBAN_NEU });
-    await lohn.stornieren(actor, { id: alt!, grund: "IBAN" }, "2026-10-28");
+    await lohn.stornieren(actor, { id: alt!.payslipId, grund: "IBAN" }, "2026-10-28");
     await festschreiben();
     const neu = (await zahlungen()).abrechnungen[0]!;
-    expect(neu.payslipId).not.toBe(alt);
+    expect(neu.payslipId).not.toBe(alt!.payslipId);
     expect(neu).toMatchObject({ iban: IBAN_NEU, ueberweisungen: [{ transferId: datei.id }] });
   });
 
@@ -156,6 +158,17 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await festschreiben();
     await lohn.saveEmployee(actor, employeeId, { ...MINIJOB, iban: IBAN_NEU });
     expect((await zahlungen()).abrechnungen[0]).toMatchObject({ iban: IBAN_NEU, problem: null, warning: expect.stringContaining("geändert") });
+  });
+
+  it("erzeugt keine Datei, wenn sich die IBAN seit dem Öffnen der Liste geändert hat", async () => {
+    const kontoId = await firma();
+    const employeeId = await mitarbeiter(MINIJOB);
+    await festschreiben();
+    const auftrag = { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: await alle() };
+    await lohn.saveEmployee(actor, employeeId, { ...MINIJOB, iban: IBAN_NEU });
+    await expect(bank.createLohnTransfer(actor, auftrag, now)).rejects.toThrow("Mia Aushilfe: Die IBAN hat sich geändert");
+    expect(await sql`select id from sepa_transfers`).toHaveLength(0);
+    expect(await bank.createLohnTransfer(actor, { ...auftrag, abrechnungen: await alle() }, now)).toMatchObject({ filename: expect.any(String) });
   });
 
   async function lohnBezahlt(kontoId: string, tag: string) {
@@ -209,7 +222,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await festschreiben(10);
     const [a] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
     expect(a!.problem).toContain("außerhalb des EWR");
-    await expect(bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [a!.payslipId] }, now)).rejects.toThrow(
+    await expect(bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: auswahl(a!) }, now)).rejects.toThrow(
       "außerhalb des EWR",
     );
   });
@@ -219,7 +232,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await mitarbeiter(MINIJOB);
     await festschreiben(10);
     const [a] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
-    const lohnDatei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [a!.payslipId] }, now);
+    const lohnDatei = await bank.createLohnTransfer(actor, { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: auswahl(a!) }, now);
     const [beleg] = await sql<
       { id: string }[]
     >`insert into sepa_transfers (bank_account_id, message_id, execution_date, number_of_transactions, control_sum, xml)
@@ -231,8 +244,8 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
   it("lehnt eine doppelt gewählte Abrechnung ab", () => {
     const id = "3f0c5a52-6f0e-4b7e-9c39-0d8f6a1b2c3d";
     const auftrag = { bankAccountId: id, executionDate: "2026-10-30" };
-    expect(bank.lohnTransferSchema.safeParse({ ...auftrag, payslipIds: [id] }).success).toBe(true);
-    expect(bank.lohnTransferSchema.safeParse({ ...auftrag, payslipIds: [id, id] }).success).toBe(false);
+    expect(bank.lohnTransferSchema.safeParse({ ...auftrag, abrechnungen: [{ payslipId: id, iban: IBAN_MIA }] }).success).toBe(true);
+    expect(bank.lohnTransferSchema.safeParse({ ...auftrag, abrechnungen: [IBAN_MIA, IBAN_NEU].map((iban) => ({ payslipId: id, iban })) }).success).toBe(false);
   });
 
   it("nennt nach einem Wechsel des Kontenrahmens keinen unbezahlten Lohn als bezahlt", async () => {
@@ -248,7 +261,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnzahlungen als SEPA-Datei (Postgres)", () 
     await mitarbeiter(MINIJOB);
     await festschreiben(10);
     const [a] = (await bank.lohnZahlungen(2026, 10)).abrechnungen;
-    const auftrag = { bankAccountId: kontoId, executionDate: "2026-10-30", payslipIds: [a!.payslipId] };
+    const auftrag = { bankAccountId: kontoId, executionDate: "2026-10-30", abrechnungen: auswahl(a!) };
     const erste = await bank.createLohnTransfer(actor, auftrag, now);
     const zweite = await bank.createLohnTransfer(actor, { ...auftrag, executionDate: "2026-10-31" }, now);
     expect((await bank.lohnZahlungen(2026, 10)).abrechnungen[0]!.ueberweisungen.map((u) => u.transferId)).toEqual([zweite.id, erste.id]);

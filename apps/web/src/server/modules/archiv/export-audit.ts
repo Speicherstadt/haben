@@ -114,8 +114,12 @@ export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): A
   }
 }
 
-/** Kopf der Kette beim Erstellen und letzter Eintrag des Jahres, zum Aufbewahren außerhalb des Servers */
-export async function pruefwertText(year: number, now: Date): Promise<string> {
+/**
+ * Kopf der Kette beim Erstellen und letzter Eintrag des Jahres, zum Aufbewahren außerhalb des Servers. Für die
+ * Steuerberatung fehlt er wie die Hashes in audit.csv.
+ */
+export async function pruefwertText(year: number, now: Date, leser: ArchivLeser = "inhaber"): Promise<string> {
+  if (leser === "steuerberatung") return "Der Prüfwert des Änderungsprotokolls steht im Jahresarchiv, das der Inhaber lädt.\n";
   const [head, [last]] = await Promise.all([
     chainHead(),
     db

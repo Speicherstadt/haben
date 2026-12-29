@@ -61,8 +61,8 @@ describe.skipIf(!testDatabaseUrl)("Kunde einer Korrektur (Postgres)", () => {
   }, 60_000);
 
   it.each([
-    ["einen anderen Kunden", () => anderer],
-    ["keinen Kunden", () => null],
+    ["einen anderen Kunden", (): string => anderer],
+    ["keinen Kunden", (): null => null],
   ] as const)("speichert für den Entwurf %s nicht", async (_, wahl) => {
     await expect(rechnungen.updateDraft(actor, korrektur, entwurf(wahl(), -20_00))).rejects.toThrow(
       /Kunden der ursprünglichen Rechnung\. .*storniere sie und stelle dem richtigen eine neue aus/,

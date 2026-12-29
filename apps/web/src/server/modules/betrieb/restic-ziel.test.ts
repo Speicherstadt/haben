@@ -82,6 +82,13 @@ describe("ohneZugangsdaten", () => {
       expect(ohneZugangsdaten(`Fatal: rclone:${name},pass=GEHEIM:haben`)).toBe(`Fatal: rclone:${name}:haben`);
     }
     expect(ohneZugangsdaten("rclone:fern,pass=GE HEIM:haben")).toBe("rclone:fern:haben");
+    // Ein Anführungszeichen mitten im Wert beginnt keinen neuen, ein verdoppeltes beendet ihn nicht
+    expect(ohneZugangsdaten("rclone:fern,user=O'Brien,pass='a:GEHEIM':haben")).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten('rclone:fern,user=5",pass="a:GEHEIM":haben')).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten("rclone:fern,pass='a'':GEHEIM':haben")).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten('rclone:fern,pass="a"":GEHEIM",key_pem:haben')).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten(JSON.stringify({ message: 'rclone:fern,pass="a"":GEHEIM":haben' }))).toBe('{"message":"rclone:fern:haben"}');
+    expect(ohneZugangsdaten("rclone::webdav,url='https://dav.example',user=max@firma.example,pass='a:GEHEIM':haben")).toBe("rclone::webdav:haben");
     // Ohne schließendes Anführungszeichen ist nicht zu sehen, wo das Passwort endet
     expect(ohneZugangsdaten("rclone:fern,pass='a:GEHEIM:haben")).toBe("rclone:fern");
   });

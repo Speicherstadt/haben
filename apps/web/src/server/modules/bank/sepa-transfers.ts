@@ -88,19 +88,21 @@ function payeeAccount(
     return { iban: null, ibanSource: null, problem, warning: null, ibanDecisionNeeded: geltend.offen === true, problemImKontakt: !geltend.offen };
   }
   const { iban, herkunft: ibanSource } = geltend;
+  const konto = ibanSource === "kontakt" ? payee?.bankverbindungen.find((b) => compactIban(b.iban) === iban) : undefined;
   const problem = !isValidIban(iban)
     ? `IBAN ${iban} ist ungültig (${ibanSource === "kontakt" ? "Kontakt" : "E-Rechnung"})`
     : !isEwrIban(iban)
       ? `IBAN ${iban} liegt außerhalb des EWR: bitte direkt im Online-Banking überweisen`
-      : null;
-  const konto = ibanSource === "kontakt" ? payee?.bankverbindungen.find((b) => compactIban(b.iban) === iban) : undefined;
+      : konto?.ausZahlung
+        ? "Die IBAN stammt aus einem Zahlungseingang und ist nicht geprüft: im Kontakt bei der Bankverbindung „Ändern“ wählen, prüfen und speichern"
+        : null;
   return {
     iban,
     ibanSource,
     problem,
     warning: entscheidungsHinweis(geltend, konto),
     ibanDecisionNeeded: false,
-    problemImKontakt: ibanSource === "kontakt" && !isValidIban(iban),
+    problemImKontakt: ibanSource === "kontakt" && (!isValidIban(iban) || konto?.ausZahlung === true),
     ...(konto ? { konto } : {}),
   };
 }

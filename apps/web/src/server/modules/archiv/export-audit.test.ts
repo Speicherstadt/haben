@@ -1,3 +1,4 @@
+import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, expect, describe, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -63,6 +64,21 @@ describe.skipIf(!testDatabaseUrl)("Änderungsprotokoll im Jahresarchiv (Postgres
     const voll = await protokoll();
     expect(voll).toContain("contact_notes");
     for (const wert of ["zahlt schlecht", "zahlt gut", "audit_zufall", notiz!.audit_zufall, danach!.audit_zufall]) expect(voll).not.toContain(wert);
+  });
+
+  it("nennt der Steuerberatung auch im Prüfwert und in der Verfahrensdokumentation keinen Hash", async () => {
+    await sql`insert into contacts (name) values ('Nordwerk GmbH')`;
+    const { exportYear } = await import("./export.ts");
+    const mitHash = async (leser?: "steuerberatung") => {
+      const teile: Uint8Array[] = [];
+      for await (const teil of exportYear(new Date().getFullYear(), new Date(), [], leser)) teile.push(teil);
+      const dateien = unzipSync(Buffer.concat(teile));
+      return ["protokoll/pruefwert.txt", "verfahrensdokumentation.md"].filter((pfad) =>
+        /Nr\. \d+ · [0-9a-f]{64}/.test(new TextDecoder().decode(dateien[pfad])),
+      );
+    };
+    expect(await mitHash()).toEqual(["protokoll/pruefwert.txt", "verfahrensdokumentation.md"]);
+    expect(await mitHash("steuerberatung")).toEqual([]);
   });
 
   it("die LIESMICH der Steuerberatung sagt, wo die Werte stehen, nicht nur, wo einzelne fehlen", async () => {

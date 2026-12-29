@@ -19,6 +19,14 @@ const HOST = String.raw`(?:\[[0-9a-f:.]*\]|[^/?#\s"\\@:[\]]*)(?::\d+:(?=\s|$)|(?
 const ADRESSE = new RegExp(String.raw`([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#\s"]*@(?=${HOST})|[^/?#\s"[]*?:[^\s"]*?@(?=${HOST})|[^/?#\s"]*@)`, "gi");
 
 /**
+ * Wert eines rclone-Parameters: in Anführungszeichen nur, wenn er damit beginnt, ein verdoppeltes gehört dann zum Wert (in
+ * JSON steht \" statt "). Sonst reicht er bis zum nächsten Komma oder Doppelpunkt, auch über ein ' mittendrin (O'Brien).
+ * Fehlt das schließende Zeichen, fällt alles danach weg.
+ */
+const RCLONE_WERT = String.raw`(?:(?:\\"(?:[^"\\]|\\[^"]|\\"\\")*(?:\\"|$)|"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*(?:'|$))?[^,:\n]*)`;
+const RCLONE = new RegExp(String.raw`(^|[^\w]|\\[nrt])(rclone::?[\p{L}\p{M}\p{N}_.+@ -]+)(?:,[^=,:\n]*(?:=${RCLONE_WERT})?)+`, "giu");
+
+/**
  * Zugangsdaten in einem Ziel von restic fallen weg, auch in Fehlermeldungen des Backups: Nutzer und Passwort einer
  * Adresse (ADRESSE), der Nutzer der Kurzform sftp:nutzer@host und die Parameter einer rclone-Verbindungszeichenkette
  * (rclone::sftp,pass=…:pfad); der Name davor darf wie bei rclone Leerzeichen, +, @ und Umlaute haben, ein Wert ohne
@@ -30,10 +38,11 @@ const ADRESSE = new RegExp(String.raw`([a-z][a-z0-9+.-]*:\/\/)(?:[^/?#\s"]*@(?=$
  */
 export const ohneZugangsdaten = (text: string) =>
   text
+    // Zuerst: Eine Adresse mit @ in den Parametern risse sonst deren Anführungszeichen auseinander
+    .replace(RCLONE, "$1$2")
     .replace(ADRESSE, "$1")
     // sftp: und rclone: auch direkt hinter \n wie in der JSON-Meldung von restic --json
     .replace(/(^|[^\w]|\\[nrt])(sftp:)(?!\/\/)[^\s/@]+@/gi, "$1$2")
-    .replace(/(^|[^\w]|\\[nrt])(rclone::?[\p{L}\p{M}\p{N}_.+@ -]+),(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^:"'\n])*/giu, "$1$2")
     .replace(/(\bparse \\?"[a-z][a-z0-9+.-]*:\/\/)(?:[^"\\]|\\.)*(\\?": )/gi, "$1$2")
     .replace(/(invalid (?:port|URL escape|character)) \\?"(?:[^"\\]|\\.)*\\?"/g, "$1");
 

@@ -97,7 +97,7 @@ Haben schickt den Prüfwert (`Nr. <seq> · <Hash>`) einmal pro Woche per E-Mail 
 
 - **Inhalt:** Befunde zu Kette, Siegeln, Sperren und Dateien sowie Anzahl und Größe verwaister Dateien. Die Mail meldet auch, wenn die Prüfung scheitert.
 - **Abschalten:** Mit eigenem Zugang unter Einstellungen › E-Mail. Beim [Systemversand](einrichtung-email.md#versand-über-den-betreiber) ist sie fest eingeschaltet.
-- **Jahresarchiv:** Dort steht der Prüfwert in `protokoll/pruefwert.txt`.
+- **Jahresarchiv:** Dort steht der Prüfwert in `protokoll/pruefwert.txt`, außer die [Steuerberatung](steuerberatung.md) lädt es.
 
 Einen aufbewahrten Prüfwert fügst du unter „Änderungsprotokoll prüfen“ ein. Stimmt er, sind die Einträge bis zu dieser Nummer unverändert. Fehlt der Eintrag, wurde ein älteres Backup eingespielt oder es wurden Einträge gelöscht.
 

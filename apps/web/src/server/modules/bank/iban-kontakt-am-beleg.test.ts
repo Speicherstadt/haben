@@ -24,6 +24,8 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
   let contacts: typeof import("../stammdaten/contacts.ts");
   let documents: typeof import("../belege/documents.ts");
   let setKontaktBankverbindungen: typeof import("../stammdaten/index.ts").setKontaktBankverbindungen;
+  let setContactIbanIfEmpty: typeof import("../stammdaten/index.ts").setContactIbanIfEmpty;
+  let withActor: typeof import("../../db/actor.ts").withActor;
   let sql: postgres.Sql;
   const actor = "test-user";
   const now = new Date("2026-09-16T08:00:00Z");
@@ -33,7 +35,8 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
     bank = await import("./index.ts");
     contacts = await import("../stammdaten/contacts.ts");
     documents = await import("../belege/documents.ts");
-    ({ setKontaktBankverbindungen } = await import("../stammdaten/index.ts"));
+    ({ setKontaktBankverbindungen, setContactIbanIfEmpty } = await import("../stammdaten/index.ts"));
+    ({ withActor } = await import("../../db/actor.ts"));
   }, 30_000);
 
   afterAll(async () => {
@@ -56,6 +59,32 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
       expect(await bank.documentIbanCheck(id)).toEqual({ art: "gleich", rechnungsIban: RECHNUNG_IBAN });
       expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, ibanSource: "kontakt", problem: null, warning: null });
       expect(await sql`select 1 from document_iban_decisions`).toHaveLength(0);
+    });
+
+    it("aus einer Zahlung übernommen, der Kontakt wird erst später Lieferant: überwiesen wird nach dem Prüfen im Kontakt", async () => {
+      const contact = await contacts.createContact(actor, contactInput(""));
+      await sql`update contacts set is_supplier = false, is_customer = true where id = ${contact.id}`;
+      expect(await withActor(actor, (tx) => setContactIbanIfEmpty(tx, contact.id, RECHNUNG_IBAN))).toBe(true);
+      await sql`update contacts set is_supplier = true where id = ${contact.id}`;
+      const id = await bookedEInvoice(contact.id);
+      const ungeprueft = { problem: expect.stringContaining("aus einem Zahlungseingang"), problemImKontakt: true };
+      expect(await candidate(id)).toMatchObject(ungeprueft);
+      await expect(transfer(id)).rejects.toThrow("aus einem Zahlungseingang");
+
+      // Eine andere Bankverbindung zu speichern oder die IBAN unverändert mitzuschicken prüft sie nicht
+      const [erste] = (await kontaktBank(contact.id))!.bankverbindungen;
+      const andere = { iban: KONTAKT_IBAN };
+      await setKontaktBankverbindungen(actor, { ...(await stand(contact.id)), bankverbindungen: [erste, andere] });
+      await contacts.updateContact(actor, contact.id, contactInput(RECHNUNG_IBAN));
+      expect(await candidate(id)).toMatchObject(ungeprueft);
+
+      // Auch nicht ein Programm, das die Kennung nicht kennt und sie deshalb weglässt
+      const { ausZahlung: _, ...ohneKennung } = erste;
+      await setKontaktBankverbindungen(actor, { ...(await stand(contact.id)), bankverbindungen: [ohneKennung, andere] });
+      expect(await candidate(id)).toMatchObject(ungeprueft);
+
+      await setKontaktBankverbindungen(actor, { ...(await stand(contact.id)), bankverbindungen: [{ ...erste, ausZahlung: false }, andere] });
+      expect(await candidate(id)).toMatchObject({ iban: RECHNUNG_IBAN, problem: null });
     });
 
     it("abweichend, als weitere: Der Beleg geht an die IBAN der E-Rechnung, die bevorzugte bleibt", async () => {
