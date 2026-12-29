@@ -2,7 +2,7 @@ import type { BwaZeileBetraege } from "./bwa-ansicht.ts";
 import { sichtbareZeilen } from "./bwa-ansicht.ts";
 import type { BwaForm, BwaKennzahl } from "./bwa-kennzahlen.ts";
 import type { BwaNachweisZeile } from "./bwa-nachweis.ts";
-import { BWA_PLAN_FORM43 } from "./bwa-plan-vergleich.ts";
+import { BWA_PLAN_FORM43, type PlanHerkunftBestandteil } from "./bwa-plan-vergleich.ts";
 import { bwaKumuliertText, bwaZeitraumText, type Vergleich, type Zeitraum } from "./bwa-zeitraum.ts";
 import type { KleinunternehmerImZeitraum } from "./kleinunternehmer-stand.ts";
 import type { Kontenrahmen, Versteuerung } from "./kontenplan.ts";
@@ -41,6 +41,8 @@ export interface BwaExport {
   kennzahlen: { zeitraum: readonly BwaKennzahl[]; vergleich: readonly BwaKennzahl[] | null };
   /** Warum der Vergleich entfällt oder was dabei zu beachten ist */
   vergleichHinweise: readonly string[];
+  /** Woraus die Planbeträge je BWA-Zeile bestehen; nur beim aktiven Planvergleich */
+  planHerkunft?: Readonly<Record<string, readonly PlanHerkunftBestandteil[]>>;
   /** Sätze zu Unvollständigem im Zeitraum (unvollstaendigText) */
   unvollstaendig: readonly string[];
   afaAnteilig: boolean;
@@ -153,6 +155,27 @@ export function bwaSpalten(e: Pick<BwaExport, "zeitraum" | "kumuliert" | "vergle
 /** Die Zeilen, die die Seite mit derselben Wahl zeigt */
 export const bwaExportZeilen = (e: BwaExport): BwaExportZeile[] => sichtbareZeilen(e.zeilen, e.leer);
 
+export interface BwaPlanHerkunftZeile {
+  zeile: string;
+  herkunft: string;
+  bezeichnung: string;
+  betrag: Cents;
+}
+
+/** Alle Planbestandteile in der Reihenfolge des Records, mit dem lesbaren Namen der BWA-Zeile */
+export function bwaPlanHerkunft(e: BwaExport): BwaPlanHerkunftZeile[] {
+  if (!mitPlanvergleich(e)) return [];
+  const labels = new Map(e.zeilen.map((z) => [z.key, z.label]));
+  return Object.entries(e.planHerkunft ?? {}).flatMap(([key, teile]) =>
+    teile.map((teil) => ({
+      zeile: labels.get(key) ?? key,
+      herkunft: teil.herkunft,
+      bezeichnung: teil.bezeichnung || "–",
+      betrag: teil.betrag,
+    })),
+  );
+}
+
 /**
  * Zeitraum in Dateinamen nach dem Schema aus #2535, für BWA, Kassenbuch, Saldenliste und Kontenblatt: „2026“, „2026-03“ oder
  * „2026-Q1“, wenn er genau ein Kalenderjahr, ein Monat oder ein Quartal ist, sonst beide Tage: „2026-01-15-bis-2026-02-10“
@@ -207,6 +230,12 @@ export function bwaToCsv(e: BwaExport): string {
       ...(s.vergleichKumuliert ? [wert(z.vergleichKumuliert)] : []),
       ...(s.offen ? [wert(z.plan?.offen)] : []),
     ]);
+
+  const herkunft = bwaPlanHerkunft(e);
+  if (herkunft.length > 0) {
+    rows.push([], ["Planherkunft"], ["Zeile", "Herkunft", "Bezeichnung", "Plan (EUR)"]);
+    for (const teil of herkunft) rows.push([csvLabel(teil.zeile), teil.herkunft, teil.bezeichnung, teil.betrag]);
+  }
 
   rows.push([], ["Kennzahl", `${s.zeitraum} (%)`, ...(s.vergleich ? [`${s.vergleich} (%)`] : []), "Berechnung"]);
   for (const k of e.kennzahlen.zeitraum) {

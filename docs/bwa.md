@@ -79,6 +79,8 @@ Ein Klick auf eine Zeile zeigt, woher ihr Planbetrag kommt, etwa „Dauerbelege�
 
 **CSV** und **PDF** (A4 quer) im Kopf laden genau die gezeigte Auswertung herunter, auch für die Steuerberatung: Kopf mit Firma, Versteuerung (oder „Kleinunternehmer“), Zeitraum, Vergleich und Stand, Kennzahlen und Tabelle, den Kontennachweis je Zeile mit Konten und Beträgen (vereinnahmte Umsatzsteuer aus Rechnungen von Haben auf „Umsatzsteuer“ statt auf „Umsatzsteuer nicht fällig“; was aus dem Anlagenverzeichnis kommt, je Anlage) und am Ende die Hinweise. Die Zahlen sind vorläufig; was später gebucht wird, ändert sie.
 
+Beim Vergleich mit dem Plan steht in beiden Dateien zusätzlich ein Block **Planherkunft**: Je Bestandteil nennt er die BWA-Zeile, die Herkunft (etwa „Bisherige Buchungen 2025“ oder „Dauerbelege“), eine optionale Bezeichnung und den Planbetrag im gewählten Zeitraum. Ohne Planvergleich bleibt das bisherige Exportformat unverändert.
+
 Die CSV hat das [CSV-Format der Exporte](exporte.md#csv-format), Prozente stehen als Zahl mit zwei Nachkommastellen. Die Datei heißt nach Zeitraum und Betrieb, etwa `BWA-2026-Q1-Muster-GmbH.csv`.
 
 ## Abschreibungen

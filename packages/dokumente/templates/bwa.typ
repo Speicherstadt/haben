@@ -68,6 +68,19 @@
   ..d.zeilen.map(z => z.zellen.map(c => if z.art == "zeile" { c } else { semibold(c) })).flatten(),
 )
 
+#if d.planHerkunft.len() > 0 {
+  v(3mm)
+  heading(level: 2, outlined: false, "Planherkunft")
+  table(
+    columns: (1fr, 1fr, 1fr, auto),
+    align: (x, y) => if x == 3 { right + bottom } else { left + bottom },
+    stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
+    inset: (x: 0.7em, y: 0.42em),
+    table.header("Zeile", "Herkunft", "Bezeichnung", "Plan (EUR)"),
+    ..d.planHerkunft.map(h => (h.zeile, h.herkunft, h.bezeichnung, h.betrag)).flatten(),
+  )
+}
+
 #pagebreak()
 #heading(level: 2, outlined: false, d.nachweisTitel)
 #if d.nachweisLeer != none { text(fill: muted, d.nachweisLeer) }
