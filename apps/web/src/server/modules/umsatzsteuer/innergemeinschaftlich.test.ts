@@ -85,14 +85,14 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb, Lieferung und
     await sql?.end();
   });
 
-  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", kleinunternehmer = false) {
+  async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
     await leeren(sql)`truncate document_cancellations, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
       asset_depreciations, assets, journal_lines, journal_entries, document_amounts, documents, invoice_lines, invoices,
       invoice_number_counters, contact_versions, contacts, vat_returns, zm_submissions, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
-              kleinunternehmer, datev_berater_nr, datev_mandant_nr)
+              datev_berater_nr, datev_mandant_nr)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010', 'DE136695976', 'BY',
-              'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, ${kleinunternehmer}, '1001', '10001')`;
+              'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, '1001', '10001')`;
   }
 
   async function erwerb(options: {
@@ -294,7 +294,7 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb, Lieferung und
     for (const zeile of abgleichOkt.zeilen) expect(Math.abs(zeile.journal - zeile.quelle), zeile.posten).toBe(0);
   }, 60_000);
 
-  it("Prüfungen: USt-IdNr. des Lieferanten aus einem anderen EU-Land, Kleinunternehmer und 0 % nicht unterstützt", async () => {
+  it("Prüfungen: USt-IdNr. des Lieferanten aus einem anderen EU-Land", async () => {
     await reset("SKR04", "soll");
     const ohne = await erwerb({ supplierUstId: "", book: false });
     await expect(documents.bookDocument(actor, ohne)).rejects.toThrow("USt-IdNr. des Lieferanten");
@@ -303,10 +303,6 @@ describe.skipIf(!testDatabaseUrl)("Innergemeinschaftlicher Erwerb, Lieferung und
     // Aufbau je Mitgliedstaat (#1413): ATU und acht Ziffern
     const kurz = await erwerb({ supplierUstId: "ATU1234", book: false });
     await expect(documents.bookDocument(actor, kurz)).rejects.toThrow("Lieferant ATU1234: eine USt-IdNr. aus Österreich hat nach AT ein U und acht Ziffern");
-
-    await reset("SKR03", "ist", true);
-    const ku = await erwerb({ book: false });
-    await expect(documents.bookDocument(actor, ku)).rejects.toThrow("Kleinunternehmer");
   }, 60_000);
 
   it("gewöhnlicher Einkauf mit deutscher Umsatzsteuer und § 13b bleiben eigene Fälle", async () => {

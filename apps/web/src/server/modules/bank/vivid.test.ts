@@ -1,7 +1,7 @@
-import type { VividAccount, VividClient, VividTransaction } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { fakeVivid, konto, umsatz, zeit } from "./test-vivid.ts";
 import { vividStart } from "./vivid-start.ts";
 
 const ACTOR = "test-user";
@@ -9,69 +9,6 @@ const HEUTE = "2026-11-18";
 const IBAN_HAUPT = "DE89370400440532013000";
 const IBAN_RUECKLAGE = "DE02120300000000202051";
 const SCHLUESSEL = "vivid_sk_v1_testschluessel";
-/** Abrufzeitpunkt am Morgen des Tages in Deutschland */
-const zeit = (tag: string) => new Date(`${tag}T06:00:00Z`);
-
-const konto = (id: string, iban: string | null, name: string, currency = "EUR"): VividAccount => ({
-  id,
-  name,
-  currency,
-  state: "active",
-  account_details: iban ? [{ iban, bic: null, type: "local" }] : [],
-});
-
-const umsatz = (id: string, tag: string, amount: string, over: Partial<VividTransaction> = {}): VividTransaction => ({
-  id,
-  account_id: "konto-haupt",
-  type: "card_payment",
-  state: "completed",
-  amount,
-  currency: "EUR",
-  show_at: `${tag}T10:00:00Z`,
-  created_at: `${tag}T10:00:05Z`,
-  merchant: { name: "Kaffee Beispiel", city: "Leipzig", country: "DE" },
-  card: { last_4: "4242" },
-  ...over,
-});
-
-/** Nachgestellte Vivid-API: Konten und Umsätze je Konto; `abgelehnt` wirft wie ein abgelaufener Schlüssel */
-function fakeVivid() {
-  const state = {
-    accounts: [
-      konto("konto-haupt", IBAN_HAUPT, "Hauptkonto"),
-      konto("konto-usd", "DE75512108001245126199", "Dollar", "USD"),
-      konto("konto-ohne", null, "Ohne IBAN"),
-    ],
-    transactions: {} as Record<string, VividTransaction[]>,
-    abgelehnt: null as Error | null,
-    /** Nur der Abruf der Umsätze scheitert, wie bei einem Schlüssel ohne transactions:read */
-    ohneUmsatzrecht: null as Error | null,
-    /** Vivid nennt geschlossene Konten nur mit include_closed */
-    geschlossen: [] as VividAccount[],
-    keys: [] as string[],
-  };
-  const client = (apiKey: string): VividClient => {
-    state.keys.push(apiKey);
-    const pruefen = () => {
-      if (state.abgelehnt) throw state.abgelehnt;
-    };
-    return {
-      async ping() {
-        pruefen();
-      },
-      async accounts() {
-        pruefen();
-        return [...state.accounts, ...state.geschlossen];
-      },
-      async transactions(accountId) {
-        pruefen();
-        if (state.ohneUmsatzrecht) throw state.ohneUmsatzrecht;
-        return state.transactions[accountId] ?? [];
-      },
-    };
-  };
-  return { state, client };
-}
 
 describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
   let vivid: typeof import("./vivid.ts");
@@ -80,7 +17,11 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
   let db: typeof import("../../db/index.ts");
   let VividApiError: typeof import("@haben/import").VividApiError;
   let sql: postgres.Sql;
-  const api = fakeVivid();
+  const api = fakeVivid([
+    konto("konto-haupt", IBAN_HAUPT, "Hauptkonto"),
+    konto("konto-usd", "DE75512108001245126199", "Dollar", "USD"),
+    konto("konto-ohne", null, "Ohne IBAN"),
+  ]);
 
   const umsaetze = async (iban: string) =>
     sql`select t.booking_date::text as tag, t.amount::int as betrag, t.purpose, t.counterparty_name as name, i.format
@@ -255,9 +196,18 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
 
   it("lässt den Status bei einem Ausfall von Vivid, der nächste Lauf versucht es wieder", async () => {
     await sql`update vivid_connections set status = 'aktiv', last_sync_at = null`;
-    api.state.abgelehnt = new VividApiError("HTTP 503 (internal_error)", 503, "internal_error", "/api/v1/accounts/current/list");
+    api.state.abgelehnt = new VividApiError(
+      "Vivid hat gerade eine Störung (HTTP 503, service_unavailable). Versuche es später noch einmal.",
+      503,
+      "service_unavailable",
+      "/api/v1/accounts/current/list",
+    );
     const lauf = await abruf.runDueVividSyncs(new Date());
-    expect(lauf).toEqual({ synced: 1, added: 0, errors: ["Vivid: Abruf fehlgeschlagen: HTTP 503 (internal_error)"] });
+    expect(lauf).toEqual({
+      synced: 1,
+      added: 0,
+      errors: ["Vivid: Abruf fehlgeschlagen: Vivid hat gerade eine Störung (HTTP 503, service_unavailable). Versuche es später noch einmal."],
+    });
     const [v] = await verbindungen();
     expect(v).toMatchObject({ status: "aktiv" });
     expect(v!.last_sync_at).not.toBeNull();
@@ -281,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     expect(alle[0]!.accounts.find((a: { uid: string }) => a.uid === "konto-haupt")).toMatchObject({ syncedTo: "2026-11-28" });
     expect(await umsaetze(IBAN_RUECKLAGE)).toEqual([{ tag: "2026-11-02", betrag: 100000, purpose: "Überweisung", name: "", format: "vivid" }]);
     // Ohne „Umsätze abrufen ab“ wäre der Jahresbeginn der Start. Vivid liefert nur 90 Tage.
-    expect(ergebnis.hinweise).toContain("Vivid Rücklage …2051: Umsätze vom 2026-01-01 bis vor dem 2026-08-31 liegen außerhalb des 90-Tage-Fensters von Vivid.");
+    expect(ergebnis.hinweise).toContain("Vivid Rücklage …2051: Umsätze vom 01.01.2026 bis vor dem 31.08.2026 liegen außerhalb des 90-Tage-Fensters von Vivid.");
     // Der gekappte Zeitraum macht den Lauf teilweise, nicht ok, obwohl neue Umsätze kamen (#2874)
     const [lauf] = await sql`select ergebnis, neue_umsaetze from abruf_laeufe order by id desc limit 1`;
     expect(lauf).toEqual({ ergebnis: "teilweise", neue_umsaetze: 1 });
@@ -340,10 +290,17 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
   it("lehnt einen Schlüssel ab, den Vivid nicht annimmt, ohne etwas zu speichern", async () => {
     const vorher = await verbindungen();
     api.state.abgelehnt = new VividApiError("Der API-Schlüssel ist ungültig.", 401, "invalid_key", "/api/v1/accounts/current/list");
-    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_falsch" }, zeit(HEUTE))).rejects.toThrow(
-      "Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig.",
-    );
+    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_falsch" }, zeit(HEUTE))).rejects.toMatchObject({
+      message: "Vivid hat den Schlüssel nicht angenommen: Der API-Schlüssel ist ungültig.",
+      felder: ["apiKey"],
+    });
     expect(await verbindungen()).toEqual(vorher);
+    // Ein Ausfall von Vivid liegt nicht am Schlüssel
+    api.state.abgelehnt = new VividApiError("Vivid nicht erreichbar: ECONNREFUSED", 0, null, "/api/v1/ping");
+    await expect(vivid.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toMatchObject({
+      message: "Haben konnte den Schlüssel nicht prüfen: Vivid nicht erreichbar: ECONNREFUSED",
+      felder: [],
+    });
     await expect(vivid.vividVerbinden(ACTOR, { apiKey: "Bearer vivid_sk_v1_x" }, zeit(HEUTE))).rejects.toThrow("ohne „Bearer“");
   });
 

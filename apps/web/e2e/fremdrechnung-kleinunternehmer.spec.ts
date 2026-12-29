@@ -1,15 +1,19 @@
-import { direktBuchen } from "./bank-panel.ts";
+import { periodKey, quarterOfMonth } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
-import { day } from "./daten.ts";
-import { CUSTOMERS, dkb, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { direktBuchen } from "./bank-panel.ts";
+import { nettoEintragen, positionsKarte, umsatzsteuerFeld, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
+import { receiptJpeg } from "./belegbild.ts";
+import { day, YEAR } from "./daten.ts";
+import { bestaetigen, CUSTOMERS, dkb, durchlaufSeite, einrichten, fristenOeffnen, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { gehe } from "./warten.ts";
+import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zu #660 mit einer Kleinunternehmer-Firma (der Wechsel geht nur ohne Buchungen im Jahr, deshalb nicht
  * im Durchlauf „fremdrechnung“): Das Formular bietet § 19 UStG und Auslandsleistungen mit Pflicht-Leistungsort an (#1392), und eine Rechnung, mit der die Umsatzgrenze
  * überschritten werden könnte, wird erst nach der Rückfrage übernommen. Die Prüfungen selbst stehen in fremdrechnung.test.ts.
+ * Mit derselben Firma: Karten-Cashback (#2374) und Ware aus der EU als innergemeinschaftlicher Erwerb (#4171).
  */
 test.describe.configure({ mode: "serial" });
 
@@ -103,6 +107,57 @@ test("Kleinunternehmer: Karten-Cashback im Bankabgleich buchen (#2374)", async (
   await expect(vorschlag).toContainText("0,25");
   await panel.getByRole("button", { name: "Buchen", exact: true }).click();
   await expect(panel.getByText("Direkt: Karten-Cashback")).toBeVisible();
+});
+
+test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit“ für das Quartal anmelden (#4171)", async ({ browser }) => {
+  await gehe(page, "/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "ware-nl.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Hollandse Hardware B.V.") }]);
+  await expect(page.getByText("ware-nl.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /ware-nl\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByLabel("Lieferant", { exact: true }).fill("Hollandse Hardware B.V.");
+  await page.getByLabel("Rechnungsnummer").fill("NL-4171");
+  await page.getByLabel("Belegdatum").fill(day(0));
+  await waehleKategorie(page.getByLabel("Kategorie"), "wareneinkauf");
+  await nettoEintragen(page, "1.000,00");
+  await umsatzsteuerWaehlen(page, "ig_erwerb");
+  await weitereAngabenOeffnen(page);
+  await page.getByLabel(/^USt-IdNr\. des Lieferanten/).fill("NL123456789B01");
+
+  // Haben fragt nicht nach der Erwerbsschwelle, erklärt sie aber am Feld
+  await expect(umsatzsteuerFeld(page)).toHaveAccessibleDescription(/USt-IdNr\. genannt hast oder deine Wareneinkäufe aus der EU im Vorjahr über 12\.500\s€/);
+  await page.getByText("Details zur Voranmeldung", { exact: true }).click();
+  await expect(page.getByText(/Netto in Kz 89 \(19\s%\) bzw\. Kz 93 \(7\s%\), keine Vorsteuer in Kz 61/)).toBeVisible();
+  await expect(
+    positionsKarte(page)
+      .locator(".summen-tabelle tr")
+      .filter({ hasText: /von dir geschuldet/ }),
+  ).toContainText("190,00");
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  await mitServerAufrufen(page, () => bestaetigen(page, "Buchen"));
+  await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
+
+  const quartal = `/umsatzsteuer/${periodKey({ year: YEAR, month: quarterOfMonth(Number(day(0).slice(5, 7))) })}`;
+  await gehe(page, quartal);
+  await fristenOeffnen(page);
+  const karte = page.getByRole("form", { name: `Voranmeldungszeitraum ${YEAR}` });
+  await karte.getByRole("combobox", { name: "Zeitraum" }).selectOption("keine");
+  await karte.getByLabel("Gilt ab").selectOption("1");
+  await karte.getByRole("button", { name: "Zeitraum speichern" }).click();
+  await expect(karte).toContainText("Eingestellt: keine Voranmeldung (befreit)");
+
+  await gehe(page, quartal);
+  await expect(page.locator("#kz-89")).toHaveText(/1\.000,00/);
+  await expect(page.locator("#kz-61")).toHaveText(/^0,00/);
+  await expect(page.getByText(/^Du zahlst 190,00\s€ bis /)).toBeVisible();
+  await page.getByRole("button", { name: "Entwurf speichern" }).click();
+  await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

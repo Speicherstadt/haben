@@ -107,7 +107,7 @@ describe("Gesamtbetrag als Zahl (#1912)", () => {
   it("steht auch auf dem Angebot in Cent", () => {
     const { seller, buyer, lines, totals } = sampleDocument({});
     const data = quotePdfData({ number: "AN-1", issueDate: "2026-10-01", validUntil: "2026-10-31", seller, buyer, lines, totals });
-    expect(data.totals.gross.value).toBe("17.409,58\u00a0€");
+    expect(data.totals!.gross.value).toBe("17.409,58\u00a0€");
     expect(data.totalAmount).toBe(1_740_958);
   });
 });

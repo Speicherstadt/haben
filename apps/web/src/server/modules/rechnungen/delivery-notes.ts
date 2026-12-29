@@ -277,7 +277,7 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
   // Die Lieferscheinnummer der Bestätigung nennt der Lieferschein nicht noch einmal
   const { despatchAdvice: _despatchAdvice, ...references } = doc.references ?? {};
   // ponytail: Eine Überschrift an einer ausgelassenen Position entfällt mit ihr, und gegliederte Nummern (2.1) rechnet der
-  // Lieferschein aus seinen Positionen; bei Teillieferungen weichen sie dann ab (docs/angebote.md, Lieferscheine)
+  // Lieferschein aus seinen Positionen; bei Teillieferungen weichen sie dann ab (docs/lieferscheine.md, Lieferscheine)
   const lines = order.filter((line) => (quantities.get(line.position) ?? 0) > 0).map((line) => ({ ...line, quantity: quantities.get(line.position)! }));
   const base = {
     number: confirmation.number,

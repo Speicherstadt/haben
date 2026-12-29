@@ -1,13 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { listVividConnections, removeVividConnection, vividAbrufen, vividVerbinden, vividVerbindenSchema } from "../modules/bank/index.ts";
+import { removeVividConnection, vividAbrufen, vividVerbinden, vividVerbindenSchema } from "../modules/bank/index.ts";
 import { authMiddleware } from "../middleware.ts";
 
-/** Kontoabruf über die Vivid Business API (#1393): Verbinden mit API-Schlüssel, Abruf auf Knopfdruck, Trennen */
-
-export const getVividSettings = createServerFn({ method: "GET" })
-  .middleware([authMiddleware])
-  .handler(async () => ({ connections: await listVividConnections() }));
+/** Kontoabruf über die Vivid Business API (#1393): Verbinden mit API-Schlüssel, Abruf auf Knopfdruck, Trennen; die Verbindungen lädt bank-karten.ts */
 
 export const connectVivid = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

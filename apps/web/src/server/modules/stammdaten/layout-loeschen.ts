@@ -22,7 +22,7 @@ async function checkRemoval(q: Db | Tx, id: string): Promise<void> {
   }
 }
 
-/** Löscht ein eigenes Layout in einer Transaktion und räumt danach Renderer und Paket-Cache ab; nacheinander je Layout ruft es deleteLayout */
+/** Löscht ein eigenes Layout samt seinen gewählten Optionen in einer Transaktion und räumt danach Renderer und Paket-Cache ab; nacheinander je Layout ruft es deleteLayout */
 export async function removeLayout(actor: string, id: string): Promise<void> {
   await withActor(actor, async (tx) => {
     // Erst das Profil, dann das Layout: Jede Änderung nimmt im Audit-Trigger die Sperre der Hash-Kette. Käme das Löschen
@@ -32,7 +32,7 @@ export async function removeLayout(actor: string, id: string): Promise<void> {
     await checkRemoval(tx, id);
     const fallback = JSON.stringify(DEFAULT_LAYOUT);
     await tx.execute(sql`
-      update letterhead_profiles set settings = jsonb_set(settings, '{layouts}', (
+      update letterhead_profiles set settings = jsonb_set(settings #- array['layoutOptions', ${id}::text], '{layouts}', (
         select coalesce(jsonb_object_agg(key, case when value->>'kind' = 'eigen' and value->>'id' = ${id} then ${fallback}::jsonb else value end), '{}'::jsonb)
         from jsonb_each(coalesce(settings->'layouts', '{}'::jsonb))
       )), updated_at = now()

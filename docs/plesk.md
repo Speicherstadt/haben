@@ -8,7 +8,7 @@ description: >-
 # Plesk
 
 Auf einem Server mit [Plesk](https://www.plesk.com/) läuft Haben mit den Dateien aus
-[Docker Compose](installation.md#docker-compose). Den mitgelieferten Caddy brauchst du nicht: HTTPS und das Zertifikat
+[Docker Compose](installation-docker.md#docker-compose). Den mitgelieferten Caddy brauchst du nicht: HTTPS und das Zertifikat
 übernimmt Plesk, sein nginx leitet die Subdomain an die App weiter, die nur auf `127.0.0.1` erreichbar ist. Die
 Einstellungen machst du in der Plesk-Oberfläche, Haben selbst richtest du als `root` auf der Kommandozeile ein.
 
@@ -19,7 +19,7 @@ Einstellungen machst du in der Plesk-Oberfläche, Haben selbst richtest du als `
 - Docker Compose 2.23 oder neuer, `docker compose version` zeigt es.
 - Zugang als `root`, per SSH oder unter **Tools & Einstellungen › SSH-Terminal**.
 - Für die Übermittlung an ELSTER ein Server mit Intel- oder AMD-Prozessor, siehe
-  [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
+  [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 ## Subdomain und Zertifikat
 
@@ -31,7 +31,7 @@ Einstellungen machst du in der Plesk-Oberfläche, Haben selbst richtest du als `
 
 ## Haben einrichten
 
-Als `root`, wie unter [Docker Compose](installation.md#docker-compose), nur mit der Variante für einen Proxy direkt auf
+Als `root`, wie unter [Docker Compose](installation-docker.md#docker-compose), nur mit der Variante für einen Proxy direkt auf
 dem Host:
 
 ```sh
@@ -44,7 +44,7 @@ curl -fLo .env "$RAW/compose.env.example"
 chmod 600 .env
 ```
 
-`.env` füllst du aus wie unter [Docker Compose](installation.md#docker-compose) beschrieben, mit der Subdomain als
+`.env` füllst du aus wie unter [Docker Compose](installation-docker.md#docker-compose) beschrieben, mit der Subdomain als
 `DOMAIN`. Daneben legst du `compose.override.yml` mit diesem Inhalt an (die Variante am Ende von
 `deploy/compose.override.example.yml` aus demselben Release):
 
@@ -101,7 +101,7 @@ wählen und Port `3000` (bzw. die linke Zahl aus `compose.override.yml`).
 Mit `curl -sI https://haben.example.de/login` prüfst du, ob die Header aus dem vorigen Abschnitt ankommen. Dann rufst du
 die Adresse im Browser auf, gibst den Einrichtungscode ein und legst dein Konto an; weiter geht es in
 [Erste Schritte](einrichtung.md). ERiC lädst du unter **Einstellungen › ELSTER › ERiC** herunter, siehe
-[ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+[ERiC einbinden](installation-eric.md#eric-einbinden).
 
 > [!WARNING]
 > Die Container verwaltet Compose, nicht Plesk. Ändere ihre Einstellungen nicht in der Docker-Oberfläche von Plesk und
@@ -112,9 +112,11 @@ die Adresse im Browser auf, gibst den Einrichtungscode ein und legst dein Konto 
 
 Der Dienst `backup` sichert Datenbank und Belege jeden Tag um 03:15 Uhr mit restic, ohne weitere Angaben in das Volume
 `backups` auf demselben Server. Die Volumes liegen unter `/var/lib/docker` und damit außerhalb der Abonnements; das
-Backup von Plesk erfasst sie nicht. Trag deshalb in `.env` bei `RESTIC_REPOSITORY` ein zweites System ein, etwa einen
+Backup von Plesk erfasst sie nicht.
+
+Trag deshalb in `.env` bei `RESTIC_REPOSITORY` ein zweites System ein, etwa einen
 S3-Speicher oder einen restic REST-Server, siehe
-[Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system). Die Uhrzeit änderst
+[Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system). Die Uhrzeit änderst
 du wie unter [Uhrzeit des Backups ändern](installation-backup.md#uhrzeit-des-backups-ändern).
 
 Ein Backup von Hand, Test-Restore und Wiederherstellen gehen in `/opt/haben` wie unter
@@ -128,11 +130,11 @@ In `/opt/haben`:
 docker compose exec backup backup.sh && docker compose pull && docker compose up -d
 ```
 
-Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#updates).
+Migrationen laufen beim Start der App, siehe [Updates](installation-updates.md#updates).
 
 ## Mehrere Instanzen
 
-Für jede Firma eine eigene Instanz [von Hand](installation-instanzen.md#von-hand), je Instanz mit eigenem Port in
+Für jede Firma eine eigene Instanz [von Hand](installation-instanzen-von-hand.md#von-hand), je Instanz mit eigenem Port in
 `compose.override.yml` (`127.0.0.1:3001:3000`), eigener Subdomain mit den Einstellungen von oben und einer Proxy-Regel
 auf ihren Container (`haben-firma2-app-1`) und diesen Port. Das Werkzeug `haben-instanzen.ts` passt hier nicht, weil der
 nginx von Plesk auf dem Host läuft.

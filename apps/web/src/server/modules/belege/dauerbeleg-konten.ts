@@ -1,8 +1,8 @@
 import type { DauerbelegBetrag, DauerbelegPosition } from "@haben/core";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import type { Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { documentOwnAccountProblems, ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
-import { sperreEigeneKonten } from "./positionen.ts";
 
 // Eigene Sachkonten an den Positionen eines Dauerbelegs (#3673): beim Speichern geprüft wie am Beleg, beim Lauf übernommen
 

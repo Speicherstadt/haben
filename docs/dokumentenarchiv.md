@@ -7,9 +7,11 @@ description: >-
 
 # Dokumentenarchiv
 
-Wer alle Geschäftsunterlagen in einem Dokumentenarchiv sammelt, bekommt die eigenen Ausgangsrechnungen dort ohne Handgriff hinein: Haben schickt jede festgeschriebene Rechnung, Stornorechnung und Rechnungskorrektur einmal als Kopie an eine Adresse. Das Original bleibt in Haben, versiegelt und mit seinem SHA-256 ([Was beim Festschreiben passiert](rechnungen.md#was-beim-festschreiben-passiert)); das Archiv hat eine zweite Kopie. Auf Wunsch gehen auch die [Eingangsdokumente](#eingangsdokumente) mit.
+Wer alle Geschäftsunterlagen in einem Dokumentenarchiv sammelt, bekommt die eigenen Ausgangsrechnungen dort ohne Handgriff hinein: Haben schickt jede festgeschriebene Rechnung, Stornorechnung und Rechnungskorrektur einmal als Kopie an eine Adresse.
 
-Den umgekehrten Weg, Eingangsrechnungen aus dem Archiv nach Haben, geht das Archiv über die [REST-API](api.md#belege). Für jedes Archiv gilt dasselbe, keines bekommt eine eigene Anbindung ([Bewusst nicht](roadmap.md#bewusst-nicht)).
+Das Original bleibt in Haben, versiegelt und mit seinem SHA-256 ([Was beim Festschreiben passiert](rechnungen-festschreiben.md#was-beim-festschreiben-passiert)); das Archiv hat eine zweite Kopie. Auf Wunsch gehen auch die [Eingangsdokumente](#eingangsdokumente) mit.
+
+Den umgekehrten Weg, Eingangsrechnungen aus dem Archiv nach Haben, geht das Archiv über die [REST-API](api-belege.md#belege). Für jedes Archiv gilt dasselbe, keines bekommt eine eigene Anbindung ([Bewusst nicht](roadmap.md#bewusst-nicht)).
 
 ## Einrichten
 
@@ -26,7 +28,9 @@ Unter **Einstellungen › Export › Ablage im Dokumentenarchiv**:
 
 Adresse, Kopfzeile und Zusatzfelder speicherst du nur in den ersten fünf Minuten nach der Anmeldung, ebenso das Einschalten der Eingangsdokumente; danach meldest du dich ab und wieder an.
 
-Übertragen wird, was ab dem Speichern der Adresse festgeschrieben wird, nicht der Bestand davor. Ausschalten pausiert nur: Nach dem Wiedereinschalten gehen auch die Rechnungen aus der Pause ins Archiv. Erst eine neue Adresse beginnt neu. Rechnungen, die ein Umzug aus einem anderen Programm übernommen hat, liegen schon dort und gehen nicht mit.
+Übertragen wird, was ab dem Speichern der Adresse festgeschrieben wird, nicht der Bestand davor. Ausschalten pausiert nur: Nach dem Wiedereinschalten gehen auch die Rechnungen aus der Pause ins Archiv.
+
+Erst eine neue Adresse beginnt neu. Rechnungen, die ein Umzug aus einem anderen Programm übernommen hat, liegen schon dort und gehen nicht mit.
 
 ### Paperless-ngx
 
@@ -69,15 +73,19 @@ Mit **Auch Eingangsdokumente ablegen** schickt Haben beim Eingang auch, was bei 
 - Gesendet wird, was ab dem Einschalten ankommt. Eine Datei, die vorher schon in Haben lag, bleibt Bestand, auch wenn du sie neu verwendest, etwa für einen Dauerbeleg aus einem alten Beleg. Ausschalten pausiert nur, wie bei den Rechnungen.
 - Gesendet wird sofort. Liest die KI ein PDF oder Foto erst danach aus, sind `{nummer}` und `{kunde}` leer und `{datum}` ist der Tag des Eingangs.
 - Jede Datei geht einmal an dieselbe Adresse, auch wenn sie mehrfach in Haben liegt oder gelöscht und neu hochgeladen wird.
-- Nicht gesendet wird ein Beleg mit [externer Referenz](api.md#belege), auch wenn er nicht aus dem Archiv stammt: Haben nimmt an, dass er dort schon liegt. Ebenso nichts aus einem Umzug aus einem anderen Programm. Schickt ein Werkzeug Belege ohne `externalSource`, gelten sie als neu; ein Ablauf im Archiv, der Dokumente an Haben zurückschickt, sollte die aus Haben auslassen.
+- Nicht gesendet wird ein Beleg mit [externer Referenz](api-belege.md#belege), auch wenn er nicht aus dem Archiv stammt: Haben nimmt an, dass er dort schon liegt.
+
+    Ebenso nichts aus einem Umzug aus einem anderen Programm. Schickt ein Werkzeug Belege ohne `externalSource`, gelten sie als neu; ein Ablauf im Archiv, der Dokumente an Haben zurückschickt, sollte die aus Haben auslassen.
 - **Löschen wirkt nicht im Archiv.** Löschst du einen ungebuchten Beleg in Haben, bleibt die schon übertragene Kopie dort; mit Object Lock bis zum Ende der Sperre. Lad deshalb nichts hoch, was nicht ins Archiv darf.
-- Nicht dabei sind die Dateien an Kontakten, SEPA-Mandaten, Kasse, Gesellschafterbeschlüssen und Direktbuchungen, Kontoauszüge sowie Ausgangsrechnungen aus dem Mail-Ordner.
+- Nicht dabei sind die Dateien an Kontakten, Darlehen, SEPA-Mandaten, Kasse, Gesellschafterbeschlüssen und Direktbuchungen, Kontoauszüge sowie Ausgangsrechnungen aus dem Mail-Ordner.
 
 ## Wann und wie oft
 
-Haben überträgt gleich nach dem Festschreiben, Stornieren oder Eingang im Hintergrund und danach stündlich, was noch fehlt, auch wiederkehrende Rechnungen. Erfolg ist jede Antwort mit einem Status 2xx; danach geht das Dokument nicht noch einmal an dieselbe Adresse. Schlägt es fehl, versucht Haben es stündlich erneut, bis zu 24 Versuche insgesamt, dieselbe Datei unter demselben Namen; **Jetzt übertragen** versucht es sofort, auch darüber hinaus, und **Speichern** setzt die Zählung zurück, etwa nach einem neuen Token.
+Haben überträgt gleich nach dem Festschreiben, Stornieren oder Eingang im Hintergrund und danach stündlich, was noch fehlt, auch wiederkehrende Rechnungen. Erfolg ist jede Antwort mit einem Status 2xx; danach geht das Dokument nicht noch einmal an dieselbe Adresse.
 
-Den Stand zeigen Rechnung ([Festgeschriebene Rechnung](rechnungen.md#festgeschriebene-rechnung)) und Beleg unter **Archiv**, die letzten Fehlschläge stehen auch in den Einstellungen. Ausschalten, Entfernen oder eine neue Adresse oder Anmeldung halten auch einen laufenden Durchgang vor der nächsten Datei an.
+Schlägt es fehl, versucht Haben es stündlich erneut, bis zu 24 Versuche insgesamt, dieselbe Datei unter demselben Namen; **Jetzt übertragen** versucht es sofort, auch darüber hinaus, und **Speichern** setzt die Zählung zurück, etwa nach einem neuen Token.
+
+Den Stand zeigen Rechnung ([Festgeschriebene Rechnung](rechnungen-liste.md#festgeschriebene-rechnung)) und Beleg unter **Archiv**, die letzten Fehlschläge stehen auch in den Einstellungen. Ausschalten, Entfernen oder eine neue Adresse oder Anmeldung halten auch einen laufenden Durchgang vor der nächsten Datei an.
 
 ## Sicherheit
 

@@ -3,7 +3,7 @@ import { formatDuration } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { z } from "zod";
+import { z } from "zod/mini";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { textfilterWechsel } from "../../components/ListenFilter.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
@@ -17,17 +17,18 @@ import type { Notice } from "../../lib/use-action.ts";
 import { useBereichAktiv } from "../../lib/use-bereich.ts";
 import { getServiceEntries, removeServiceEntry } from "../../server/functions/leistungen.ts";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
+import { textInAdresse } from "../../lib/text-in-adresse.ts";
 import { neuParam, useNeuAusAdresse } from "../../lib/use-neu-aus-adresse.ts";
 import { useVertrieb } from "../../lib/use-rolle.tsx";
 
 const searchSchema = z.object({
-  kunde: z.uuid().optional(),
-  artikel: z.uuid().optional(),
-  von: z.iso.date().optional(),
-  bis: z.iso.date().optional(),
-  stand: z.enum(["offen", "abgerechnet", "nicht-abrechenbar"]).optional(),
-  projekt: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
-  taetigkeit: z.union([z.string(), z.number()]).transform(String).pipe(z.string().max(200)).optional(),
+  kunde: z.optional(z.uuid()),
+  artikel: z.optional(z.uuid()),
+  von: z.optional(z.iso.date()),
+  bis: z.optional(z.iso.date()),
+  stand: z.optional(z.enum(["offen", "abgerechnet", "nicht-abrechenbar"])),
+  projekt: z.optional(textInAdresse(z.string().check(z.maxLength(200)))),
+  taetigkeit: z.optional(textInAdresse(z.string().check(z.maxLength(200)))),
   /** „Neuer Zeiteintrag“ aus der Schnellsuche (#1052) */
   neu: neuParam,
 });

@@ -19,6 +19,9 @@ import {
   inBasisPoints,
   inCents,
   inMillis,
+  INVOICE_RECURRENCE_PATTERN,
+  KUENDIGUNGSFRIST_PATTERN,
+  VERLAENGERUNG_MAX_MONATE,
 } from "@haben/core";
 import {
   asDraft,
@@ -42,6 +45,7 @@ import { db } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import {
   customLayoutFor,
+  mitEigenemLayout,
   mitEingebautemLayout,
   customLayoutJob,
   fontsForRender,
@@ -115,6 +119,7 @@ export const documentPreviewSchema = z.object({
         taxRate: inBasisPoints(z.number().int()),
         discount: z.nullable(discountSchema).default(null),
         kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
+        recurring: z.boolean().default(false),
         /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712) */
         arbeitskosten: z.boolean().default(false),
         /** Nur dieser Teil der Position (#3620) */
@@ -138,6 +143,10 @@ export const documentPreviewSchema = z.object({
     .max(500),
   discount: z.nullable(discountSchema).default(null),
   plan: paymentPlanSchema,
+  /** Laufende Positionen im Angebot (#4218); Unfertiges beim Tippen fehlt auf dem Blatt */
+  recurrence: z.string().regex(INVOICE_RECURRENCE_PATTERN).nullable().catch(null).default(null),
+  minTermMonths: z.number().int().min(1).max(VERLAENGERUNG_MAX_MONATE).nullable().catch(null).default(null),
+  noticePeriod: z.string().regex(KUENDIGUNGSFRIST_PATTERN).nullable().catch(null).default(null),
   intro: z.string().max(4000),
   note: z.string().max(4000),
   propertyRetention: z.boolean().default(false),
@@ -172,7 +181,7 @@ export type PreviewInput = z.output<typeof documentPreviewSchema>;
 
 export class DocumentPreviewError extends UserError {}
 
-export interface DocumentPreview extends RenderedSheet {
+export interface DocumentPreview extends Omit<RenderedSheet, "found"> {
   text: SheetTextPart[];
 }
 
@@ -309,11 +318,12 @@ export async function renderPreview(
   sheet: object,
   letterhead: Letterhead,
   text: () => SheetTextPart[],
-  /** Ungespeicherte Optionen der eingebauten Layouts aus dem Panel */
+  /** Ungespeicherte Optionen der Layouts aus dem Panel */
   layoutOptions?: Record<string, Record<string, string>>,
 ): Promise<DocumentPreview> {
-  const previewLetterhead = letterhead.backgroundPdf ? { ...letterhead, background: await backgroundPreview(letterhead.profil) } : letterhead;
+  const mitBild = letterhead.backgroundPdf ? { ...letterhead, background: await backgroundPreview(letterhead.profil) } : letterhead;
   const layout = await customLayoutFor(type, letterhead.profil);
+  const previewLetterhead = layout ? await mitEigenemLayout(layout, mitBild, layoutOptions?.[layout.id]) : mitBild;
   const job = layout
     ? await customLayoutJob(layout, dataForVersion(layout.schemaVersion, templateInputs(sheet, previewLetterhead)), previewLetterhead, await fontsForRender())
     : renderJob(template === "mahnung.typ" ? "mahnung" : "beleg", sheet, await mitEingebautemLayout(type, previewLetterhead, layoutOptions));

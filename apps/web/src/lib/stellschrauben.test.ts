@@ -5,7 +5,7 @@ import { THEMES } from "./theme.ts";
 /**
  * Stellschrauben für Betreiber (#3241, #3395): Hintergrund, Schatten und Rand der Karten, Glas schwebender Flächen, Fokus
  * und Strich unter Links. Jede ist optional, ihre Vorgabe ist der Wert von vorher, sodass sich ohne `betreiber.css` nichts
- * ändert (docs/installation-instanzen.md › Farben und Rundungen). Ob die Werte im Browser greifen, prüft
+ * ändert (docs/installation-marke.md › Farben und Rundungen). Ob die Werte im Browser greifen, prüft
  * e2e/design-variablen.spec.ts.
  */
 

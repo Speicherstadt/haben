@@ -2,7 +2,6 @@ import { getExternalBankSources } from "../../server/functions/bank-quellen.ts";
 import { getEtsySettings } from "../../server/functions/etsy.ts";
 import { getAmazonSpSettings } from "../../server/functions/amazon.ts";
 import { getStoreConnections } from "../../server/functions/stores.ts";
-import { getVividSettings } from "../../server/functions/vivid.ts";
 import { getEbayLoeschmeldungen } from "../../server/functions/ebay-loeschung.ts";
 import { getAbrufprotokoll } from "../../server/functions/abrufprotokoll.ts";
 import { getBankVerbindungen } from "../../server/functions/bank-verbindungen.ts";
@@ -15,17 +14,16 @@ export const ERSTE_SEITE = 25;
 
 /** Daten des Bereichs, geladen mit den übrigen Einstellungen; das Protokoll filtert der Server nach der Adresse (#2874) */
 export async function ladeVerbindungen(filter: VerbindungenSuche = {}) {
-  const [seite, quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll] = await Promise.all([
+  const [seite, quellen, stores, etsy, amazon, ebayLoeschungen, protokoll] = await Promise.all([
     getBankVerbindungen(),
     getExternalBankSources(),
     getStoreConnections(),
     getEtsySettings(),
     getAmazonSpSettings(),
-    getVividSettings(),
     getEbayLoeschmeldungen(),
     getAbrufprotokoll({ data: { limit: ERSTE_SEITE, anbieter: filter.anbieter, ergebnis: filter.ergebnis, von: filter.von, bis: filter.bis } }),
   ]);
-  return { ...seite, ...quellen, stores, etsy, amazon, vivid, ebayLoeschungen, protokoll };
+  return { ...seite, ...quellen, stores, etsy, amazon, ebayLoeschungen, protokoll };
 }
 
 export const verbindungenStyles = [bankStyles, ebayLoeschStyles];

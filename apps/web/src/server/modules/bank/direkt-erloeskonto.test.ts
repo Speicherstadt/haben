@@ -2,6 +2,7 @@ import { type DirektKategorie, ERTRAG_ELTERN, type ErtragEltern } from "@haben/c
 import { parseDatevBuchungsstapel } from "@haben/import";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import type { VatFigures } from "../umsatzsteuer/index.ts";
 import { actor, firma, grundstand, ohneAbweichung, umgebung, umsatz } from "../auswertungen/test-korrektur-ausbuchung.ts";
 
 /*
@@ -56,8 +57,12 @@ describe.skipIf(!testDatabaseUrl)("Direkt buchen auf ein eigenes Erlöskonto (Po
     await grundstand(u);
     await einrichten();
     const mit = await buchen(true);
-    const ohneKennungen = (wert: unknown) => JSON.parse(JSON.stringify(wert, (key, value) => (/Id$|^id$/.test(key) ? undefined : value)));
-    expect(ohneKennungen(mit.voranmeldung)).toEqual(ohneKennungen(ohne.voranmeldung));
+    // Die Umsätze bekommen neue IDs und kommen in beliebiger Reihenfolge. Der Bruttobetrag ist je Testfall eindeutig.
+    const vergleichbar = ({ revenue, ...rest }: VatFigures) => ({
+      ...rest,
+      revenue: revenue.map(({ transactionId: _, ...quelle }) => quelle).toSorted((a, b) => a.base + a.tax - (b.base + b.tax)),
+    });
+    expect(vergleichbar(mit.voranmeldung)).toEqual(vergleichbar(ohne.voranmeldung));
     expect(mit.euer).toEqual(ohne.euer);
     const kr = variante.kontenrahmen;
     const eigeneNummer = (konto: string) => FAELLE.find(({ eltern }) => ERTRAG_ELTERN[eltern][kr] === konto)?.[kr] ?? konto;

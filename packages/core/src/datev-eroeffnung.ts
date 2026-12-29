@@ -15,7 +15,7 @@ import { carriesForward, carryForward, type KontoSaldo } from "./vortrag.ts";
  * Anders als die manuelle Eröffnung (manualPostingFindings) darf diese Buchung auch die Konten der Nebenbücher bebuchen:
  * Bank, Kasse, Forderungen, Verbindlichkeiten, Umsatzsteuer und Anlagen. Das geht nur, weil die Beträge nicht eingetippt,
  * sondern aus dem archivierten Stapel gerechnet werden und die Nebenbücher den Eröffnungsbestand kennen (siehe
- * docs/lexoffice.md, „Eröffnung aus dem DATEV-Stapel“). Die manuelle Eröffnung bleibt so streng wie bisher.
+ * docs/umzug-gmbh.md). Die manuelle Eröffnung bleibt so streng wie bisher.
  */
 
 /**

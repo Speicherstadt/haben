@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { LAYOUT_ANGABE_LABEL, layoutAngabe } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { DOKU, mitFeldern, SKILL } from "../../../scripts/feldvertrag/schreiben.ts";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { BEISPIEL_DATEIEN, BEISPIEL_PNG, layoutBeispiele } from "./layout-beispiele.ts";
-import { GERUEST, layoutAnleitung, TYPST_VERSION } from "./layout-anleitung.ts";
+import { ANGABE_BEISPIEL, GERUEST, layoutAnleitung, TYPST_VERSION } from "./layout-anleitung.ts";
 import { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
 import { lesbar } from "./test-pdf.ts";
 import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
@@ -18,7 +19,7 @@ describe("Anleitung für eigene Belegvorlagen", () => {
     expect(readFileSync(SKILL, "utf8"), hinweis).toBe(layoutAnleitung());
   });
 
-  it("die Feldtabellen in docs/belegvorlagen.md sind aktuell", () => {
+  it("die Feldtabellen in docs/belegvorlagen-felder.md sind aktuell", () => {
     const doku = readFileSync(DOKU, "utf8");
     expect(doku, hinweis).toBe(mitFeldern(doku));
   });
@@ -53,6 +54,25 @@ describe("Anleitung für eigene Belegvorlagen", () => {
       expect(Buffer.from(pdf.subarray(0, 5)).toString()).toBe("%PDF-");
       const { logo, author } = beispiel.data as { logo?: string; author: string };
       if (logo) expect((await lesbar(pdf)).bilder).toContain(author);
+    } finally {
+      rmSync(ordner, { recursive: true, force: true });
+    }
+  });
+
+  it("das Beispiel für die Angabe des Layouts über sich selbst setzt und hält die Regeln ein (#1472)", () => {
+    const ordner = mkdtempSync(join(tmpdir(), "haben-angabe-"));
+    try {
+      const ohneZaun = (text: string) => text.replace(/^```typst\n/, "").replace(/```$/, "");
+      const vorlage = join(ordner, "vorlage.typ");
+      writeFileSync(vorlage, `${ohneZaun(GERUEST)}\n${ohneZaun(ANGABE_BEISPIEL)}\n#fuss`);
+      for (const datei of BEISPIEL_DATEIEN) writeFileSync(join(ordner, datei), BEISPIEL_PNG);
+      const typst = createCompiler(ordner);
+      const { data } = layoutBeispiele().find((b) => b.art === "beleg")!;
+      const gesetzt = typst.compile({ mainFilePath: vorlage, inputs: { data: JSON.stringify(data) } });
+      const gefunden = typst.query(gesetzt.result!, { selector: LAYOUT_ANGABE_LABEL }) as { value: unknown }[];
+      expect(gefunden).toHaveLength(1);
+      const gelesen = layoutAngabe(gefunden[0]!.value);
+      expect(gelesen).toMatchObject({ angabe: { logo: ["links", "rechts"], optionen: [{ id: "fuss" }, { id: "kerndaten" }] } });
     } finally {
       rmSync(ordner, { recursive: true, force: true });
     }

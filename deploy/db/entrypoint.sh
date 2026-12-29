@@ -75,6 +75,7 @@ upgrade() {
   local work
   work="$(mktemp -d)"
   chown postgres:postgres "$work"
+  # Alles in $work und im Volume liest, schreibt und löscht postgres. Dort können Links liegen, root folgte ihnen hinaus.
   as_pg() { gosu postgres "$@"; }
 
   # Alten Server einmal kurz starten: holt einen nicht sauber beendeten Lauf nach (pg_upgrade braucht
@@ -82,7 +83,7 @@ upgrade() {
   # Nur über einen Socket im Arbeitsverzeichnis erreichbar, nicht über das Netz.
   as_pg "$oldbin/pg_ctl" -D "$old" -w -l "$work/alt.log" \
     -o "-c listen_addresses='' -c unix_socket_directories='$work'" start > /dev/null \
-    || { cat "$work/alt.log" >&2; log "Der Server von PostgreSQL $old_v startet nicht; nichts geändert."; exit 1; }
+    || { as_pg cat "$work/alt.log" >&2; log "Der Server von PostgreSQL $old_v startet nicht; nichts geändert."; exit 1; }
   local locale_col="daticulocale"
   [ "$old_v" -lt 17 ] || locale_col="datlocale"
   local info
@@ -104,53 +105,67 @@ upgrade() {
     args+=(--no-data-checksums)
   fi
 
+  # Den Ordner der Version legt root an, weil das Volume selbst root gehören kann.
+  local new="$base/$PG_MAJOR" output
+  [ -d "$new" ] || mkdir "$new"
+  chown -h postgres:postgres "$new"
+  discard_new() { as_pg rm -rf "$PGDATA"; rmdir "$new" 2> /dev/null || true; }
   # Ein abgebrochener früherer Versuch hinterlässt einen halben Cluster; der kommt weg
-  rm -rf "$PGDATA"; rmdir "$(dirname "$PGDATA")" 2> /dev/null || true
-  mkdir -p "$PGDATA"
-  chown -R postgres:postgres "$(dirname "$PGDATA")"
-  chmod 700 "$PGDATA"
-  as_pg "$newbin/initdb" -D "$PGDATA" "${args[@]}" > "$work/initdb.log" \
-    || { cat "$work/initdb.log" >&2; rm -rf "$PGDATA"; log "initdb fehlgeschlagen; der alte Bestand ist unverändert."; exit 1; }
+  if ! as_pg rm -rf "$PGDATA" || ! as_pg mkdir -m 700 "$PGDATA"; then
+    log "$PGDATA lässt sich nicht anlegen; der alte Bestand ist unverändert."
+    exit 1
+  fi
+  if ! output="$(as_pg "$newbin/initdb" -D "$PGDATA" "${args[@]}")"; then
+    echo "$output" >&2
+    discard_new
+    log "initdb fehlgeschlagen; der alte Bestand ist unverändert."
+    exit 1
+  fi
 
   if ! (cd "$work" && as_pg "$newbin/pg_upgrade" --copy \
       --old-bindir="$oldbin" --new-bindir="$newbin" \
       --old-datadir="$old" --new-datadir="$PGDATA" \
       --username="$su" --socketdir="$work"); then
     # Die Protokolle legt pg_upgrade im neuen Cluster ab
-    find "$PGDATA" -path '*pg_upgrade_output.d*' -name '*.log' -exec tail -n 30 {} + >&2 2> /dev/null || true
+    as_pg find "$PGDATA" -path '*pg_upgrade_output.d*' -name '*.log' -exec tail -n 30 {} + >&2 2> /dev/null || true
     # Das Ende eines Protokolls ist oft nur der fehlgeschlagene Befehl; die Ursache steht davor
-    find "$PGDATA" -path '*pg_upgrade_output.d*' -name '*.log' -exec grep -h -E '(error|ERROR|FATAL):' {} + >&2 2> /dev/null || true
-    rm -rf "$PGDATA"; rmdir "$(dirname "$PGDATA")" 2> /dev/null || true
+    as_pg find "$PGDATA" -path '*pg_upgrade_output.d*' -name '*.log' -exec grep -h -E '(error|ERROR|FATAL):' {} + >&2 2> /dev/null || true
+    discard_new
     log "pg_upgrade fehlgeschlagen; der alte Bestand in $old ist unverändert."
     log "Zurück geht es mit dem bisherigen Image (etwa postgres:$old_v) und demselben Volume."
     exit 1
   fi
 
-  # Zugriffsregeln und ALTER SYSTEM des alten Bestands übernehmen; postgresql.conf ist die neue
+  # Zugriffsregeln und ALTER SYSTEM des alten Bestands übernehmen; postgresql.conf ist die neue.
   local f
   for f in pg_hba.conf pg_ident.conf postgresql.auto.conf; do
-    [ ! -f "$old/$f" ] || install -o postgres -g postgres -m 600 "$old/$f" "$PGDATA/$f"
+    if [ -f "$old/$f" ] && as_pg test -r "$old/$f"; then
+      as_pg install -m 600 "$old/$f" "$PGDATA/$f"
+    elif [ -e "$old/$f" ]; then
+      log "$f im alten Bestand ist für postgres nicht lesbar und wird nicht übernommen."
+    fi
   done
-  rm -rf "$work"
+  as_pg rm -rf "$work" || log "$work bleibt liegen."
   # Alte Anordnung: den alten Bestand aus der Wurzel des Volumes nach <alte Version>/docker räumen,
   # damit er neben dem neuen liegt statt um ihn herum. PG_VERSION zuerst: Bricht das Verschieben ab,
-  # gilt die Wurzel nicht mehr als Datenbestand.
+  # gilt die Wurzel nicht mehr als Datenbestand. Der neue Bestand ist fertig, ein Fehler hier hält den Start nicht auf.
   if [ "$old" = "$base" ]; then
     local dest="$base/$old_v/docker" e
-    mkdir -p "$dest"
-    mv "$old/PG_VERSION" "$dest/"
+    if ! as_pg mkdir -p "$dest" || ! as_pg mv "$old/PG_VERSION" "$dest/"; then
+      log "Upgrade auf PostgreSQL $PG_MAJOR fertig. Der alte Bestand lässt sich nicht nach $dest verschieben und bleibt in $old."
+      return
+    fi
     for e in "$old"/* "$old"/.[!.]*; do
-      [ -e "$e" ] || continue
+      [ -e "$e" ] || [ -L "$e" ] || continue
       case "${e##*/}" in "$PG_MAJOR" | "$old_v") continue ;; esac
-      mv "$e" "$dest/"
+      as_pg mv "$e" "$dest/" || log "$e bleibt liegen."
     done
-    chown postgres:postgres "$base/$old_v"
-    chmod 700 "$dest"
+    as_pg chmod 700 "$dest" || log "Die Rechte von $dest lassen sich nicht auf 700 setzen."
     old="$dest"
   fi
   log "Upgrade auf PostgreSQL $PG_MAJOR fertig. Der alte Bestand liegt unverändert in $old;"
   log "läuft Haben einwandfrei, kann er weg: rm -rf $(dirname "$old") im Container"
-  log "(siehe docs/installation-backup.md, Abschnitt PostgreSQL-Update)."
+  log "(siehe docs/installation-updates.md, Abschnitt PostgreSQL-Update)."
 }
 
 if [ "$(id -u)" = 0 ] && [ ! -s "$PGDATA/PG_VERSION" ]; then

@@ -13,5 +13,4 @@ export function journalPasst(text: string, kontonamen: readonly string[], query:
   return text.toLowerCase().includes(q) || kontonamen.some((name) => name.toLowerCase().includes(q));
 }
 
-/** Konten haben vier bis acht Ziffern; das Feld nimmt nicht mehr an als die Adresse, sonst zeigte sie die Fehlerseite */
-export const KONTO_STELLEN = 8;
+export { KONTO_STELLEN } from "./-konto-stellen.ts";

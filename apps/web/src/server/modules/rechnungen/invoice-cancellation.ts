@@ -1,5 +1,6 @@
 import { belegartWorte, discountedSelection, discountFromColumns, KORREKTUR_MIT_KAUTION, negateDiscount } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
@@ -143,6 +144,8 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           .orderBy(asc(schema.invoiceLines.position))
       : [];
     await prepareCostCenterCodes(tx, [...lines, ...correctionLines]);
+    // Alle Konten vor dem ersten Storno: Ab dessen Audit-Eintrag sperrte das zweite Konto zu spät (#4361)
+    await sperreEigeneKonten(tx, [...lines, ...correctionLines]);
     const stornoOf = async (target: Invoice, targetLines: InvoiceLine[]) => {
       const draft = await insertDraft(
         tx,

@@ -6,7 +6,7 @@ import { NewTabLink } from "./NewTabLink.tsx";
 export const KENNZEICHEN_ID = "csv-zuordnung-kennzeichen";
 const HAKEN_ID = "csv-zuordnung-haken-herkunft";
 
-const DOKU = "https://haben.app/bank-spaltenzuordnung.html";
+const DOKU = "https://haben.app/bank-vorzeichen.html";
 
 /**
  * „Vorzeichen umkehren“ und die Hinweise dazu (#521). Den Haken gibt es nur, solange das Vorzeichen am Betrag die Richtung
@@ -66,7 +66,7 @@ export function VorzeichenFeld({
               <span id={KENNZEICHEN_ID}>
                 {`Prüfe die Vorschau: Ohne Richtung können Ausgänge als Eingänge ankommen. Ist die Datei ein Kontoauszug der Bank, wähle „${offen}“ als Richtung; „S“ (Soll) steht dort üblicherweise für einen Ausgang. In einem DATEV-Buchungsstapel kann „S“ auch ein Eingang sein: Importiere dann lieber den Kontoauszug.`}
               </span>{" "}
-              <NewTabLink href={`${DOKU}#richtung-und-vorzeichen`}>Richtung und Vorzeichen</NewTabLink>
+              <NewTabLink href={DOKU}>Richtung und Vorzeichen</NewTabLink>
             </span>
           </div>
         )}

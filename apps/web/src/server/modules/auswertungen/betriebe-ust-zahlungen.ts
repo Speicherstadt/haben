@@ -16,7 +16,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { listBetriebe } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { loadFrequencies, returnsForPeriod, ustvaPosten } from "../umsatzsteuer/index.ts";
+import { kleinunternehmerAmMonatsende, loadFrequencies, returnsForPeriod, ustvaPosten } from "../umsatzsteuer/index.ts";
 import { zahllastJeBetrieb } from "./betriebe-umsatzsteuer.ts";
 import { anteileZumEinfrieren, eingefroreneAnteile, type FesteAnteile } from "./betriebe-ust-einfrieren.ts";
 import { euerVerschiebung } from "./euer-jahreswechsel.ts";
@@ -151,6 +151,8 @@ interface Rechner {
   rueckfall: string;
   ohneRueckfall: string[];
   zeitraeume: (jahr: number) => VatPeriod[];
+  /** Der Zeitraum, der die Sondervorauszahlung anrechnet (dauerfrist.ts): der letzte eingestellte, nie das Quartal eines befreiten Kleinunternehmers */
+  letzterEingestellter: (jahr: number) => number | undefined;
   zahllast: (period: VatPeriod) => Promise<Map<string, Cents>>;
   /** Summe der Zahllast je Betrieb über die Zeiträume eines Jahres */
   jahresZahllast: (jahr: number) => Promise<Map<string, Cents>>;
@@ -162,11 +164,13 @@ async function rechner(q: Db | Tx, rueckfall: string, ohneRueckfall: string[]): 
   const zahllast = await zahllastJeBetrieb(rueckfall, q);
   const frequenzen = await loadFrequencies(q);
   const anmeldungen = new Map<string, Promise<{ kz83: Cents; kz39: Cents } | undefined>>();
-  const zeitraeume = (jahr: number) => filingPeriodsOfYear(frequenzen, jahr);
+  const kleinunternehmerAm = await kleinunternehmerAmMonatsende(q);
+  const zeitraeume = (jahr: number) => filingPeriodsOfYear(frequenzen, jahr, kleinunternehmerAm);
   return {
     rueckfall,
     ohneRueckfall,
     zeitraeume,
+    letzterEingestellter: (jahr) => filingPeriodsOfYear(frequenzen, jahr).at(-1)?.month,
     zahllast,
     jahresZahllast: async (jahr) => {
       const summe = new Map<string, Cents>();
@@ -196,7 +200,7 @@ async function anteileDesJahres(r: Rechner, alle: Zahlung[], jahr: number): Prom
   };
   const dieses = alle.filter((z) => z.konto?.jahr === jahr);
   const art = (a: "a" | "b" | "c") => dieses.filter((z) => z.konto!.art === a);
-  const letzter = r.zeitraeume(jahr).at(-1)?.month;
+  const letzter = r.letzterEingestellter(jahr);
   const anrechnung = letzter === undefined ? 0 : ((await r.anmeldung({ year: jahr, month: letzter }))?.kz39 ?? 0);
   // Anteile des Vorjahres: Zahllast je Betrieb gegenüber der Grundlage der Sondervorauszahlung (Kz 83 und Kz 39 der Anmeldungen)
   const vorjahr =

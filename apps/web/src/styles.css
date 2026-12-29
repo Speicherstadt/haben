@@ -115,7 +115,7 @@
     --check-spalte: 24px;
     /* Feiner Schatten unter Karten und Knöpfen, Fläche beim Überfahren, Dauer der Übergänge */
     --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05);
-    /* Für Betreiber (#3241, docs/installation-instanzen.md): Bild über dem Grund (Ebenen der Kurzschrift background ohne
+    /* Für Betreiber (#3241, docs/installation-marke.md): Bild über dem Grund (Ebenen der Kurzschrift background ohne
        Farbe, auch mit fixed), Schatten der Karten, Glas schwebender Flächen, Fokusring und aktiver Reiter.
        Ohne eigenes CSS wie bisher. Keine Regel für ::selection: WebKit zeichnet die Auswahl sonst nicht mehr selbst */
     --ground-image: none;
@@ -473,6 +473,8 @@ button.nav-foot-link { width: 100%; background: none; border: 0; font: inherit; 
   .page-head > .actions, .page-head > .stack { margin-left: auto; }
   .page-head > .actions, .page-head > .stack > .actions { justify-content: flex-end; }
 }
+/* Ein langes Wort (Firma, Darlehen) bricht um, statt die Seite am Handy zu verbreitern (WCAG 1.4.10) */
+.page-head h1 { overflow-wrap: break-word; }
 .page-head .eyebrow { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 /* Satz unter dem Gruß der Übersicht, am Desktop unter dem Kopf, am Handy darin (DESIGN.md, Seitenkopf). Nur eine
    Fassung ist sichtbar; display: none nimmt die andere auch Screenreadern. */
@@ -581,7 +583,7 @@ code { overflow-wrap: anywhere; }
 .combobox input[role="combobox"] { padding-right: var(--field-end); }
 .combobox input::placeholder { text-overflow: ellipsis; }
 .artikelrabatte input::placeholder { color: var(--muted); opacity: 1; }
-.fints-zugang ::placeholder { color: var(--muted); opacity: 1; }
+:is(.fints-zugang, .vivid-zugang) ::placeholder { color: var(--muted); opacity: 1; }
 /* Freier Text mit Vorschlägen (Ort zur PLZ): ohne Pfeil, sonst wirkte das Feld wie eine feste Auswahl; ohne Symbole im Feld */
 .combobox.combobox-no-arrow { --field-end: 12px; }
 .combobox.combobox-no-arrow input { background-image: none; }
@@ -1768,6 +1770,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
    trennt. Art.-Nr., Beschreibung, Zahlen und Meldungen beginnen so an der Kante der Zeile und haben die
    ganze Breite; eine Alternative rückt um --einzug ein. In Serie und Auftragsbestätigung steht der Kopf noch in der Reihe */
 .positionen-beleg-rahmen { --einzug: 24px; }
+.positionen-laufend { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .positionen-beleg-rahmen .line-row.line-alternative { position: relative; margin-left: var(--einzug); }
 /* Haarlinie unter der Mitte des Griffs, von der Hauptposition durch alle ihre Alternativen: zeigt, was zu ihr gehört (#355).
    Sie reicht über den Abstand im Block (12 px) bis an die Zeile davor */
@@ -2088,9 +2091,12 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 /* Zwei IBANs zum Vergleichen, linksbündig untereinander. Eine deutsche passt bis 360px neben ihren Begriff, darunter steht sie unter ihm */
 .facts-iban { column-gap: 8px; }
 .facts-iban dd { text-align: left; }
+/* Lange Begriffe und Werte (Darlehen) stehen dort ebenso untereinander; ein langes Wort im Namen eines Kontos bricht um */
+.facts-lang dd { overflow-wrap: break-word; }
 @media (max-width: 359px) {
-  .facts-iban { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
-  .facts-iban dd + dt { margin-top: 8px; }
+  .facts-iban, .facts-lang { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .facts-lang dd { text-align: left; }
+  :is(.facts-iban, .facts-lang) dd + dt { margin-top: 8px; }
 }
 /* „Letzte Rechnungen“: Die Zeilen teilen die Spalten der Liste (subgrid). Die Nummer ist so breit wie die längste, höchstens
    40 %; eine längere bricht um (.table-row > .mono, #2465). Kunde, Betrag und Status stehen bündig untereinander */
@@ -3074,6 +3080,10 @@ summary { cursor: pointer; min-height: 24px; }
 .rand-felder-paar { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); gap: 12px; }
 .layout-options { display: grid; gap: 12px; justify-items: start; margin-top: 8px; }
 .layout-options h3, .layout-options p { margin: 0; }
+/* Namen von Layouts und Werten aus einem eigenen Layout: ein langes Wort bricht um, statt die Spalte zu verbreitern */
+.layout-options, .layout-muster-optionen, .design-logo-row ~ .field-hint { overflow-wrap: anywhere; }
+/* Hinweise unter Größe und Stelle des Logos: Abstand wie in .field, jeder in eigener Zeile */
+.design-logo-row ~ .field-hint { display: block; margin-top: 8px; }
 .design-logo-row .segmented .btn { padding-inline: 8px; }
 .segmented { display: inline-flex; }
 .segmented .btn { min-width: 44px; min-height: 44px; border-radius: 0; margin-left: -1px; }

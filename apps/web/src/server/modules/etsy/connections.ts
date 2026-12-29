@@ -134,6 +134,11 @@ export function etsyClientFor(
   });
 }
 
+/** Ohne Fehler zählt der Zeitstempel in der BWA als gelungener Abruf. Nach einem Fehler soll der Zeitplan gleich wieder abrufen. */
+function fehlerLoeschen(row: { lastError: string | null } | undefined) {
+  return { lastError: null, ...(row?.lastError ? { lastSyncAt: null } : {}) };
+}
+
 /** Schreibt Geheimnis und Token einer Verbindung; `ciphertext` wird dabei neu gebildet */
 export async function storeEtsySecret(actor: string, secret: EtsySecret, values: Partial<typeof schema.etsyConnections.$inferInsert> = {}) {
   const start = values.fetchFrom ?? `${today().slice(0, 7)}-01`;
@@ -197,7 +202,7 @@ export async function saveEtsyConnection(actor: string, input: z.input<typeof et
       sammelzeilen: data.sammelzeilen,
       rhythmus: data.rhythmus,
       // Ohne die bisherigen Token (andere App oder nicht mehr lesbar) gehören Shop und Fehler nicht mehr dazu
-      ...(behalten ? {} : { shopId: "", shopName: "", lastError: null }),
+      ...(behalten ? {} : { shopId: "", shopName: "", ...fehlerLoeschen(existing?.row) }),
     },
   );
 }
@@ -250,7 +255,7 @@ export async function completeEtsyConnection(
   const secret: EtsySecret = { ...connection.secret, ...tokens };
   delete secret.pending;
   // Die Freigabe zuerst sichern: schlägt die Shop-Abfrage fehl, muss nicht neu freigegeben werden
-  await storeEtsySecret(actor, secret, { lastError: null });
+  await storeEtsySecret(actor, secret, fehlerLoeschen(connection.row));
   const client = etsyClientFor({ row: connection.row, secret });
   let shop: { shopId: string; shopName: string };
   try {
@@ -264,11 +269,17 @@ export async function completeEtsyConnection(
     await storeEtsySecret(actor, { ...connection.secret, pending: undefined });
     return fehlschlag(grund);
   }
-  // Der Stand gehört zum bisherigen Shop: Ein anderer beginnt beim gewählten Monat, sonst fehlten seine älteren Umsätze
+  // Ein anderer Shop beginnt beim gewählten Monat und übernimmt keinen Abrufzeitpunkt des bisherigen Shops.
   const bisherigerShop = shopDesStands(connection);
   const neuerShop = bisherigerShop && bisherigerShop !== shop.shopId ? { fetchFrom: connection.row.abrufStart } : {};
   delete secret.standShop;
-  await storeEtsySecret(actor, secret, { shopId: shop.shopId, shopName: shop.shopName, lastError: null, ...neuerShop });
+  await storeEtsySecret(actor, secret, {
+    shopId: shop.shopId,
+    shopName: shop.shopName,
+    lastError: null,
+    ...(bisherigerShop !== shop.shopId ? { lastSyncAt: null } : {}),
+    ...neuerShop,
+  });
   await kontoFuerEtsy(actor);
   return { ok: true, message: `Verbunden mit ${shop.shopName || "dem Shop"} (${shop.shopId}).` };
 }
@@ -311,7 +322,7 @@ export async function disconnectEtsyConnection(actor: string): Promise<void> {
   await storeEtsySecret(
     actor,
     { sharedSecret: connection.secret?.sharedSecret ?? "", standShop: shopDesStands(connection) },
-    { shopId: "", shopName: "", lastError: null },
+    { shopId: "", shopName: "", ...fehlerLoeschen(connection.row) },
   );
 }
 

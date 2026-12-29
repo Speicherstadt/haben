@@ -38,7 +38,7 @@ import { today } from "../../today.ts";
 import { belegOhneSphaere } from "./beleg-sphaeren.ts";
 import { belegBuchungstag, leistungNochNichtAusgefuehrt, totalsOf } from "./belegbuchung.ts";
 import { betriebeVorsteuerHinweise, type BetriebeJePosition } from "./beleg-betriebe.ts";
-import { igErwerbFirmaIssues, igErwerbIssues } from "./beleg-erwerb.ts";
+import { erwerbVorWechselIssues, igErwerbFirmaIssues, igErwerbIssues } from "./beleg-erwerb.ts";
 import { taxRateDate } from "./average-rate-confirmation.ts";
 import { kursHinweis } from "./kurs.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
@@ -292,7 +292,7 @@ function anlagenIssues(doc: Document, positionen: readonly Belegposition[], bele
 /**
  * Teilleistungen je Monat (#2182): wie das Schema (teilleistungenProblem), dazu keine Gutschrift (sie berichtigt im
  * Zeitraum der Änderung, § 17 UStG) und keine Fremdwährung (je Teilleistung gälte der Kurs ihres Monats; Grenze,
- * docs/belege.md).
+ * docs/belege-ausland.md, Grenzen).
  */
 function teilleistungenIssue(doc: Document, foreign: boolean): string | null {
   if (!doc.teilleistungen13b) return null;
@@ -360,7 +360,7 @@ export async function pruefeBuchungsreife(
   if (anlagenDesBelegs(doc, positionen).some((a) => a.asset.method === "elektro") && !elektroAvailable(company.rechtsform))
     amFeld("asset", ELEKTRO_NUR_EINZELUNTERNEHMEN);
   if (buchungstag && !assetDateIssue(buchungstag)) amFeld("asset", ...(await nachtragHinweise(tx, doc, positionen, company, buchungstag)));
-  amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug));
+  amFeld("reverseCharge", ...igErwerbFirmaIssues(doc, category, company, vollerAbzug), ...(await erwerbVorWechselIssues(tx, doc, company)));
   issues.push(...einfuhrumsatzsteuerProbleme(doc, amounts, positionen, vollerAbzug));
   // Gutschrift, die bereits Bezahltes erstattet (#786): nur an einer Gutschrift und nur im noch nicht gemeldeten Zeitraum
   if (doc.erstattetBezahltes) {

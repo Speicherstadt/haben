@@ -97,7 +97,7 @@ describe("vividClient", () => {
     const server = await setup(() => fehler(500, "internal_error"))
       .client.ping()
       .catch((e: unknown) => e);
-    expect(server).toMatchObject({ status: 500, message: "HTTP 500 (internal_error)" });
+    expect(server).toMatchObject({ status: 500, message: "Vivid hat gerade eine Störung (HTTP 500, internal_error). Versuche es später noch einmal." });
     expect(vividZugangAbgelehnt(server)).toBe(false);
   });
 
@@ -105,7 +105,7 @@ describe("vividClient", () => {
     const error = await setup(() => json({ errors: [{ code: "invalid_request", message: "account_ids[0] must be a UUID" }] }, 400))
       .client.transactions("x")
       .catch((e: unknown) => e);
-    expect(error).toMatchObject({ message: "HTTP 400 (invalid_request)" });
+    expect(error).toMatchObject({ message: "Vivid hat die Anfrage abgelehnt (HTTP 400, invalid_request)." });
   });
 
   it("lehnt eine Antwort ohne Liste der Umsätze nicht ab, eine mit kaputtem Umsatz schon", async () => {

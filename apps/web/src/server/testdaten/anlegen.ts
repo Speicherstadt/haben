@@ -23,7 +23,7 @@ import { belegPdf } from "./beleg-pdf.ts";
 import { TESTZUGANG } from "./zugang.ts";
 
 /*
- * Testdaten für Dev-Server und Screenshots (`bun run dev:daten`, docs/entwicklung.md): eine eingerichtete Firma mit je
+ * Testdaten für Dev-Server und Screenshots (`bun run dev:daten`, docs/entwicklung-umgebung.md): eine eingerichtete Firma mit je
  * einem Beispiel für jeden Belegeditor, angelegt über die Module wie aus der Oberfläche, also mit Audit, Sperren und
  * Buchungen. Namen und Werte wie in den E2E-Tests (e2e/daten.ts, e2e/einrichtung.ts), damit Bilder und Tests dieselbe
  * Firma zeigen. Daten zählen vom heutigen Tag zurück; Termine in der Zukunft nur, wo Haben sie verlangt.

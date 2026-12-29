@@ -8,7 +8,7 @@ import { EricGeprueftClient } from "../../test-eric.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 /*
- * Lohnsteuer-Anmeldung mit Postgres (docs/lohn-plan.md, PR 5): Kennzahlen aus den festgeschriebenen Abrechnungen nach
+ * Lohnsteuer-Anmeldung mit Postgres (docs/lohn-steueranmeldung.md): Kennzahlen aus den festgeschriebenen Abrechnungen nach
  * Zahltag, Anmeldungszeitraum, Prüfen und Senden, Sperre der Übermittlungen, Berichtigung nach Storno, Frist und der
  * Vorschlag im Bankabgleich. SKR03 und SKR04, Ist und Soll; die Anmeldung hängt vom Kontenrahmen nicht ab.
  */

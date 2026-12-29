@@ -8,7 +8,7 @@ import { FirmendatenFehlen } from "../../../components/FirmendatenFehlen.tsx";
 import { VORPRUEFUNG_ZIEL_NAME, vorpruefungZiel } from "../../../lib/vorpruefung-ziel.ts";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 
-const ELSTER_ABGABE_DOCS = "https://haben.app/elster-abgabe.html";
+const ELSTER_ABGABE_DOCS = "https://haben.app/elster-mein-elster.html#xml-import-in-mein-elster";
 
 /**
  * Die Hinweise über den Kennzahlen (#1253). Was das Senden hindert oder Zahlen verfälscht, bleibt je ein eigener Hinweis:

@@ -1,5 +1,5 @@
 /*
- * Ausfüllliste für das SV-Meldeportal und die Minijob-Zentrale (docs/lohn-plan.md, PR 6): Beitragsnachweis je Monat und
+ * Ausfüllliste für das SV-Meldeportal und die Minijob-Zentrale (docs/lohn-sv.md): Beitragsnachweis je Monat und
  * Einzugsstelle, DEÜV-Meldungen je Person und ihre Fristen. Haben übermittelt nichts an die Sozialversicherung; das
  * Portal kennt keinen Datei-Import und verbietet automatisches Befüllen (SV-Meldeportal, Fragen und Antworten 9.7).
  */

@@ -8,7 +8,7 @@ description: >-
 # Entscheidung: Die Suche bleibt in PostgreSQL
 
 **Status:** umgesetzt mit dem Pull Request zu [#1051](https://github.com/Speicherstadt/haben/issues/1051).
-**Bezug:** [Schnellsuche](../architektur.md#schnellsuche), [Suchen](../suche.md), [#617](https://github.com/Speicherstadt/haben/issues/617) (Technik der Schnellsuche), [#1038](https://github.com/Speicherstadt/haben/pull/1038) (erste Messwerte), [#2075](https://github.com/Speicherstadt/haben/issues/2075) (Positionen und Texte), [#2160](https://github.com/Speicherstadt/haben/issues/2160) (Textebene der PDFs).
+**Bezug:** [Schnellsuche](../architektur-suche.md#schnellsuche), [Suchen](../suche.md), [#617](https://github.com/Speicherstadt/haben/issues/617) (Technik der Schnellsuche), [#1038](https://github.com/Speicherstadt/haben/pull/1038) (erste Messwerte), [#2075](https://github.com/Speicherstadt/haben/issues/2075) (Positionen und Texte), [#2160](https://github.com/Speicherstadt/haben/issues/2160) (Textebene der PDFs).
 
 **Anlass:** Mit jedem neuen Bereich kam die Frage, ob ein eigener Suchdienst (Elasticsearch, Meilisearch, Typesense, Redis Search o. Ä.) besser wäre.
 
@@ -45,4 +45,4 @@ Vorher durchsuchte die Suche keine Positionen; „Objekt Nord“ fand dort also 
 
 Langer Text wie die Textebene der PDFs (#2160) wird zuerst in PostgreSQL gelöst, mit `tsvector`; die Wahl gegenüber Trigrammen hält #2160 in einer eigenen Entscheidung fest ([Entscheidung](suche-pdf-text.md)).
 
-Die Messung wiederholen: siehe [Tests](../entwicklung.md#tests), `HABEN_SUCHMESSUNG`.
+Die Messung wiederholen: siehe [Tests](../entwicklung-tests.md#tests), `HABEN_SUCHMESSUNG`.

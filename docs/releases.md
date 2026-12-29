@@ -19,7 +19,7 @@ genug Neues zusammengekommen ist, eine Funktion fertig ist, auf die jemand warte
 
 Mit echten Daten die fertige Version (`:latest` oder `:x.y` für nur Fixes), zum Testen mit Backup den Release
 Candidate (`:next`). Alle Image-Tags stehen unter [Image](installation.md#image), wie du sicher aktualisierst und
-zurückgehst unter [Updates](installation-backup.md#updates) und [Update zurücknehmen](installation-backup.md#update-zurücknehmen).
+zurückgehst unter [Updates](installation-updates.md#updates) und [Update zurücknehmen](installation-updates.md#update-zurücknehmen).
 Wer zurückgeht, spielt das Backup von vor dem Update ein: Was seitdem gebucht wurde, fehlt danach und wird neu erfasst.
 
 ## Das Prinzip
@@ -48,7 +48,7 @@ gitGraph
 4. **Notfall:** Ein Fehler in der fertigen Version wird zuerst auf `main` behoben und kommt dann als
    Patch, wenn nötig über einen kurzen Branch `release/0.17` (siehe [Fixes](#fixes)).
 
-Welche Änderungen erst als RC kommen, steht unter [Release Candidates](entwicklung.md#release-candidates).
+Welche Änderungen erst als RC kommen, steht unter [Release Candidates](entwicklung-veroeffentlichen.md#release-candidates).
 
 ## Warum keine langlebigen Branches
 
@@ -76,7 +76,7 @@ Viele Projekte haben einen `develop`-Branch und je Version einen Branch, der üb
 | Fertige Version, auf `main` schon neue Funktionen | Fix auf `main`, kopiert auf `release/0.17` (abgezweigt am letzten Tag von 0.17), Patch von dort | `v0.17.1` |
 | Fix braucht eine Migration | Fix auf `main`, nächste Version als RC | `v0.18.0-rc.1` |
 
-Wie ein Release technisch abläuft, steht unter [Veröffentlichen](entwicklung.md#veröffentlichen).
+Wie ein Release technisch abläuft, steht unter [Veröffentlichen](entwicklung-veroeffentlichen.md#veröffentlichen).
 
 ## Die erste stabile Version
 

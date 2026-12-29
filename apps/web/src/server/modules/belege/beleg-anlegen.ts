@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -10,7 +11,7 @@ import type { DocumentInput } from "./beleg-schema.ts";
 import { updateDocumentIn } from "./beleg-speichern.ts";
 import { findDocumentByReference, type DocumentReference } from "./external-reference.ts";
 import { vorgabePosition } from "./kostenstellen-vorgabe.ts";
-import { schreibePositionen, sperreEigeneKonten, sperreKostenstellen } from "./positionen.ts";
+import { schreibePositionen, sperreKostenstellen } from "./positionen.ts";
 
 /**
  * Beleg mit dieser Datei; nach einem Storno mit Neuerfassung (#237) der neueste, also die Neuerfassung. Belege aus einem

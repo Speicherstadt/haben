@@ -14,7 +14,7 @@ const STELLSCHRAUBEN = [
 ];
 
 it("hält die zugesagten Variablen in der Installationsanleitung und styles.css gleich", () => {
-  const doku = readFileSync(new URL("../../../../docs/installation-instanzen.md", import.meta.url), "utf8");
+  const doku = readFileSync(new URL("../../../../docs/installation-marke.md", import.meta.url), "utf8");
   const tabelle = doku.split("| Einsatz | Zusammengehörige Variablen |")[1]!.split("\n\n")[0]!;
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   const farben =

@@ -3,7 +3,7 @@ name: Erweiterung in die Stores
 # Lädt die Erweiterung „Haben für Mein ELSTER“ eines vorhandenen Tags vX.Y.Z in die angehakten Stores: eine Version,
 # die das Release übersprungen hat, weil sich die Erweiterung nicht geändert hatte oder der Store noch nicht in
 # EXTENSION_STORES stand, oder eine, die ein Store abgelehnt hat. Auf dem Tag starten (Actions › Erweiterung in die
-# Stores › Run workflow › Use workflow from: Tags), Secrets wie in docs/entwicklung.md, „Erweiterung in den Stores“.
+# Stores › Run workflow › Use workflow from: Tags), Secrets wie in docs/entwicklung-veroeffentlichen.md, „Erweiterung in den Stores“.
 on:
   workflow_dispatch:
     inputs:

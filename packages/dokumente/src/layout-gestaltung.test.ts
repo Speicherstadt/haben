@@ -158,4 +158,47 @@ describe("Hinweise in der Beleggestaltung", () => {
       text: "Wirkt nicht auf Rechnungen: Das Layout „Alt“ verwendet look.logoPosition nicht. „Mitte“ steht dort rechts.",
     });
   });
+
+  describe("Stellen des Logos, die ein Layout selbst nennt (#1472)", () => {
+    const stil = { name: "Hausstil", ungenutzt: [], logo: ["links", "rechts"] } as const;
+    const ueberall = { rechnung: stil, angebot: stil, auftragsbestaetigung: stil, lieferschein: stil, mahnung: stil };
+
+    it("schaltet „Mitte“ aus, wenn kein Beleg sie kennt, und sagt, wo das Logo steht", () => {
+      expect(gestaltungsHinweise(ueberall)).toEqual({
+        logoStellen: {
+          aus: false,
+          text: "Das Layout „Hausstil“ setzt das Logo nur links oder rechts. Ist „Mitte“ gespeichert, steht es dort links.",
+          stellen: ["mitte"],
+        },
+      });
+    });
+
+    it("lässt alle Knöpfe an, solange ein Beleg die Stelle kennt, und nennt die übrigen", () => {
+      const { logoStellen } = gestaltungsHinweise({ ...ueberall, mahnung: null });
+      expect(logoStellen?.stellen).toEqual([]);
+      expect(logoStellen?.text).toMatch(/^Betrifft Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine: Das Layout „Hausstil“/);
+    });
+
+    it("nennt bei zwei Layouts je Layout die Belege", () => {
+      const { logoStellen } = gestaltungsHinweise({ ...ueberall, mahnung: { name: "Mahnstil", ungenutzt: [], logo: ["rechts"] } });
+      expect(logoStellen?.text).toMatch(/^Betrifft Rechnungen.*Lieferscheine: Das Layout „Hausstil“.* Betrifft Mahnungen: Das Layout „Mahnstil“/);
+    });
+
+    it("rechnet mit Layouts zusammen, die „Mitte“ nur nach dem Quelltext nicht kennen", () => {
+      const alt = { name: "Alt", ungenutzt: ["logoMitte"] } as const;
+      const hinweise = gestaltungsHinweise({ ...ueberall, mahnung: alt });
+      expect(hinweise.logoStellen?.stellen).toEqual(["mitte"]);
+      expect(hinweise.logoMitte?.aus).toBe(true);
+    });
+
+    it("nennt „Mitte“ nur einmal, wenn das Layout auch das Feld nicht liest", () => {
+      const doppelt = { ...stil, ungenutzt: ["logoMitte"] } as const;
+      expect(Object.keys(gestaltungsHinweise({ ...eingebaut, rechnung: doppelt }))).toEqual(["logoStellen"]);
+    });
+
+    it("schweigt, wenn das Layout jede Stelle kennt oder die Stelle gar nicht liest", () => {
+      expect(gestaltungsHinweise({ ...eingebaut, rechnung: { ...stil, logo: ["rechts", "links", "mitte"] } })).toEqual({});
+      expect(Object.keys(gestaltungsHinweise({ ...eingebaut, rechnung: { ...stil, ungenutzt: ["logoPosition"] } }))).toEqual(["logoPosition"]);
+    });
+  });
 });

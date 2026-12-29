@@ -10,7 +10,9 @@ description: >-
 
 **Die App zeigt nur einen Fehler, im Log steht ein Zod-Fehler zu einer Variablen.** Die Umgebung besteht die Prüfung beim Start nicht. Häufig: `ELSTER_HERSTELLER_ID` hat nicht genau fünf Ziffern, `HABEN_ENCRYPTION_KEY` ist nicht genau 32 Byte base64 oder `BETTER_AUTH_SECRET` ist kürzer als 32 Zeichen.
 
-**„Interner Fehler (Fehler-ID 3f9a1c07). Details stehen im Server-Log.“** Haben ist auf einen Fehler gestoßen, den es nicht erwartet hat. Die Zeile im Log trägt dieselbe Fehler-ID: Mit `docker compose logs app | grep -A 20 3f9a1c07` bzw. `journalctl --user -u haben-app | grep -A 20 3f9a1c07` findest du sie, im Textformat mit Fehlermeldung und Stack in den Zeilen darunter. Beides gehört in ein Issue, wenn du den Fehler meldest.
+**„Interner Fehler (Fehler-ID 3f9a1c07). Details stehen im Server-Log.“** Haben ist auf einen Fehler gestoßen, den es nicht erwartet hat.
+
+Die Zeile im Log trägt dieselbe Fehler-ID: Mit `docker compose logs app | grep -A 20 3f9a1c07` bzw. `journalctl --user -u haben-app | grep -A 20 3f9a1c07` findest du sie, im Textformat mit Fehlermeldung und Stack in den Zeilen darunter. Beides gehört in ein Issue, wenn du den Fehler meldest.
 
 **`haben-app` startet nicht, Fehler beim Mount von `/opt/eric`.** Podman bricht ab, wenn das Quellverzeichnis eines Bind-Mounts fehlt. Lege ERiC dort ab oder lass die `Volume`-Zeile auskommentiert.
 
@@ -20,7 +22,9 @@ description: >-
 
 **Passkey-Anmeldung schlägt fehl.** Meist passt `BETTER_AUTH_URL` nicht zur aufgerufenen Adresse (anderer Hostname, `http` statt `https`, Port). Mit Passwort anmelden geht unabhängig davon. Anmeldeversuche begrenzt Haben je Client-Adresse ([Anmeldung](architektur-anmeldung.md#anmeldung)).
 
-<a id="passkeys-und-domain"></a>**Nach einem Umzug auf eine andere Domain gehen die Passkeys nicht mehr.** Passkeys hängen am Hostnamen aus `BETTER_AUTH_URL`. Melde dich mit E-Mail und Passwort an, lege unter **Einstellungen › Sicherheit** neue Passkeys an und entferne die alten: Sie zählen sonst für die zwei Passkeys von **Nur mit Passkey anmelden** mit. Einschalten lässt sich das erst wieder nach einer Anmeldung mit Passkey an der neuen Domain.
+<a id="passkeys-und-domain"></a>**Nach einem Umzug auf eine andere Domain gehen die Passkeys nicht mehr.** Passkeys hängen am Hostnamen aus `BETTER_AUTH_URL`. Melde dich mit E-Mail und Passwort an, lege unter **Einstellungen › Sicherheit** neue Passkeys an und entferne die alten: Sie zählen sonst für die zwei Passkeys von **Nur mit Passkey anmelden** mit.
+
+Einschalten lässt sich das erst wieder nach einer Anmeldung mit Passkey an der neuen Domain.
 
 <a id="kein-passkey-geht-mehr"></a>**Nur mit Passkey anmelden ist eingeschaltet, und kein Passkey geht mehr.** Setz bei gestoppter App ein neues Passwort für den Inhaber; das lässt die Anmeldung mit Passwort wieder zu, hebt eine Sperre auf und beendet alle Sitzungen:
 
@@ -39,7 +43,7 @@ Bei mehreren Inhabern zeigt die Abfrage alle; nimm die Konto-ID zur richtigen E-
 
 **Die Oberfläche meldet „Senden ist noch nicht eingerichtet“.** Unter **Einstellungen › ELSTER › ERiC** herunterladen. Hast du ERiC von Hand eingebunden, ist `ERIC_HOME` in der App nicht gesetzt; prüfe `.env` bzw. `haben.env` und starte die App neu.
 
-**Der ERiC-Download scheitert.** Die Meldung steht unter **Einstellungen › ELSTER › ERiC**. „Gibt es nicht (mehr)“ heißt: Die Version ist zu alt oder vertippt; die aktuelle steht auf der Infoseite. Der Server muss `download.elster.de` per HTTPS erreichen und während der Installation rund 800 MB im Volume `eric` bzw. `haben-eric` frei haben (siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden)).
+**Der ERiC-Download scheitert.** Die Meldung steht unter **Einstellungen › ELSTER › ERiC**. „Gibt es nicht (mehr)“ heißt: Die Version ist zu alt oder vertippt; die aktuelle steht auf der Infoseite. Der Server muss `download.elster.de` per HTTPS erreichen und während der Installation rund 800 MB im Volume `eric` bzw. `haben-eric` frei haben (siehe [ERiC einbinden](installation-eric.md#eric-einbinden)).
 
 **ERiC ist eingerichtet, aber Prüfen oder Senden scheitert sofort.** Bei einem von Hand eingebundenen ERiC prüfe, ob unter `ERIC_HOME` die Dateien `lib/libericapi.so` und `lib/plugins/` (ältere Versionen: `lib/plugins2/`) liegen und ob das Paket für Linux x86_64 ist. Ein Absturz der Bibliothek beendet nur den Kindprozess; die App zeigt die Meldung an. Details stehen in den ERiC-Logs unter `ERIC_LOG_DIR`.
 
@@ -50,7 +54,7 @@ Bei mehreren Inhabern zeigt die Abfrage alle; nimm die Konto-ID zur richtigen E-
 - **„MemoryExhaustion“:** kommt, wenn der Worker ohne `worker.sh` direkt mit QEMU gestartet wird.
 - **Exit-Code 127:** Der Pfad in `ERIC_WORKER_COMMAND` stimmt nicht oder das Verzeichnis ist nicht gemountet.
 
-Siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
+Siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 **Echtübermittlung ist ausgegraut.** Es fehlt `ELSTER_HERSTELLER_ID`. Siehe [ELSTER einrichten](einrichtung-elster.md).
 
@@ -60,7 +64,9 @@ Siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
 
 **Eine Änderung am `Caddyfile` wirkt nicht (Quadlets).** Editoren und `sed -i` legen eine neue Datei an, der Bind-Mount zeigt weiter auf die alte; `caddy reload` reicht deshalb nicht. Starte den Container neu: `systemctl --user restart haben-caddy`.
 
-**„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA. `EAI_AGAIN` oder `ENOTFOUND` heißt: Der Container löst keine Namen auf, bei Podman meist, weil sich nach dem Start die DNS-Server des Hosts geändert haben.
+**„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA.
+
+`EAI_AGAIN` oder `ENOTFOUND` heißt: Der Container löst keine Namen auf, bei Podman meist, weil sich nach dem Start die DNS-Server des Hosts geändert haben.
 
 1. Prüfen: `podman exec haben-app bun -e 'require("dns").promises.lookup("download.elster.de").then(console.log,console.error)'` (Compose: `docker compose exec app bun -e …`).
 2. Sofort: `podman network reload --all` (rootful) bzw. die Container neu starten.
@@ -70,7 +76,7 @@ Siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
 
 **Belege werden nicht automatisch ausgelesen.** Ohne Zugang in den Einstellungen, `ANTHROPIC_API_KEY` oder `EXTRACTION_BASE_URL` liest Haben nur E-Rechnungen. Ist eins davon gesetzt, steht der Grund eines Fehlers am Beleg. Welcher Anbieter gilt, zeigt **Einstellungen › KI-Assistenten und API**.
 
-**„Der KI-Dienst unter … ist nicht erreichbar.“** Der Container erreicht den eigenen Dienst nicht. Meist steht `localhost` in `EXTRACTION_BASE_URL` (im Container ist das der Container selbst) oder der Dienst lauscht nur auf `127.0.0.1`. Siehe [Den Dienst aus dem Container erreichen](installation-anbindungen.md#den-dienst-aus-dem-container-erreichen).
+**„Der KI-Dienst unter … ist nicht erreichbar.“** Der Container erreicht den eigenen Dienst nicht. Meist steht `localhost` in `EXTRACTION_BASE_URL` (im Container ist das der Container selbst) oder der Dienst lauscht nur auf `127.0.0.1`. Siehe [Den Dienst aus dem Container erreichen](installation-ki.md#den-dienst-aus-dem-container-erreichen).
 
 **„Der KI-Dienst kennt das Modell … nicht.“** Das Modell ist beim Dienst nicht geladen (`ollama pull …`), der Name ist anders geschrieben als beim Anbieter (bei OpenRouter etwa mit Präfix wie `qwen/…`) oder die Basis-URL endet nicht auf `/v1` (bei OpenRouter `/api/v1`).
 

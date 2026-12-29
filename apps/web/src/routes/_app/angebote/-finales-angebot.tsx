@@ -1,30 +1,26 @@
 import { finalAbschlaege, formatCurrency, KUNDENARTEN, TAX_TREATMENTS } from "@haben/core";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Icon } from "../../../components/Icon.tsx";
-import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
 import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { QuoteChoices } from "../../../components/QuoteChoices.tsx";
 import { QuotePlan } from "../../../components/QuotePlan.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
 import { QuoteHead } from "./-angebot-kopf.tsx";
-import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
-import { SendMailForm } from "../../../components/SendMail.tsx";
+import { MailCard } from "./-angebot-mail.tsx";
+import { RecurringCard } from "./-laufende-leistungen.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { type Notice, useAction } from "../../../lib/use-action.ts";
+import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { copyQuoteFn, decideQuote, type getQuoteDetail, invoiceFromQuote, reviseQuoteFn } from "../../../server/functions/quotes.ts";
 import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
-import { OutcomeStatus } from "../../../components/Status.tsx";
 import { BillingCard } from "./-rechnungen-zum-angebot.tsx";
 import { OrderConfirmationsCard } from "./-auftragsbestaetigungen.tsx";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { NewTabLink } from "../../../components/NewTabLink.tsx";
 import { RechnungLink, useVertrieb } from "../../../lib/use-rolle.tsx";
-
-const OPEN_REMINDER_ID = "mail-nachfassen";
 
 export type Detail = Awaited<ReturnType<typeof getQuoteDetail>>;
 
@@ -43,7 +39,11 @@ export function FinalQuote({ data }: { data: Detail }) {
   const lieferscheine = useBereichAktiv("/lieferscheine");
   // Kopf und Zahlungsplan bieten dieselben Rechnungen an (#4047). Rechnungen zu einer Auftragsbestätigung (#2828): Das
   // Angebot rechnet nicht mehr selbst ab, die Knöpfe fehlen
-  const canBill = schreiben && quote.decision !== "abgelehnt" && !invoice && !quote.replacedBy && !data.confirmationInvoice;
+  // Nur laufende Positionen (#4218): Es gibt nichts in eine Rechnung zu übernehmen
+  const nurLaufend = quote.nurLaufend;
+  const canBill = schreiben && quote.decision !== "abgelehnt" && !invoice && !quote.replacedBy && !data.confirmationInvoice && !nurLaufend;
+  const vertrieb = useVertrieb();
+  const canRecur = schreiben && !vertrieb && quote.decision !== "abgelehnt" && !quote.replacedBy;
   // Auswahl optionaler und alternativer Positionen; fest, sobald eine Rechnung zum Angebot festgeschrieben ist
   const hasChoices = data.lines.some((l) => l.kind !== null);
   const choicesLocked = billing.some((b) => b.status === "final" && !b.cancelled);
@@ -106,6 +106,8 @@ export function FinalQuote({ data }: { data: Detail }) {
             </>
           )}
 
+          <RecurringCard data={data} canCreate={canRecur} />
+
           {data.plan && (
             <QuotePlan
               plan={data.plan}
@@ -159,6 +161,12 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
         <dd>{formatDate(quote.issueDate)}</dd>
         <dt>Gültig bis</dt>
         <dd>{formatDate(quote.validUntil)}</dd>
+        {quote.recurrence && (
+          <>
+            <dt>Summen</dt>
+            <dd>einmalige Leistungen, ohne die laufenden</dd>
+          </>
+        )}
         <dt>Netto</dt>
         <dd className="amount">{formatCurrency(quote.net, quote.currency)}</dd>
         <dt>Umsatzsteuer</dt>
@@ -189,97 +197,6 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
           </>
         )}
       </dl>
-    </section>
-  );
-}
-
-/** Bisheriger Versand des Angebots, auch gescheiterter */
-function MailLog({ mails }: Pick<Detail, "mails">) {
-  if (mails.length === 0)
-    return (
-      <p className="small muted" style={{ margin: 0 }}>
-        Noch nicht per E-Mail versendet.
-      </p>
-    );
-  return mails.map((m) => (
-    <div key={m.id} className="history-row">
-      <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-        An {m.recipient}
-        <span className="small muted" style={{ display: "block" }}>
-          {formatDateTime(m.createdAt)}
-          {!m.ok && ` · ${m.error}`}
-        </span>
-        <AttachmentNames names={m.attachments} />
-      </div>
-      <OutcomeStatus ok={m.ok}>{m.ok ? (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet") : "Fehlgeschlagen"}</OutcomeStatus>
-    </div>
-  ));
-}
-
-/** Versandhistorie und Formulare: das Angebot (erneut) senden oder nachfassen (#4052) */
-function MailCard({ quote, mails, scheduledMail, canRemind }: Pick<Detail, "quote" | "mails" | "scheduledMail" | "canRemind">) {
-  const router = useRouter();
-  const [mailing, setMailing] = useState<"angebot" | "nachfassen" | null>(null);
-  const [mailNotice, setMailNotice] = useState<Notice>(null);
-  const open = (kind: "angebot" | "nachfassen") => {
-    setMailNotice(null);
-    setMailing(kind);
-  };
-  return (
-    <section className="card" aria-labelledby="mail-heading">
-      <h2 id="mail-heading">Per E-Mail</h2>
-      <MailLog mails={mails} />
-      <NoticeBanner notice={mailNotice} />
-      {/* Beim Nachfassen bleibt er stehen: Es ist eine weitere E-Mail und ändert ihn nicht */}
-      {scheduledMail && mailing !== "angebot" && (
-        <ScheduledMailEntry
-          kind="angebot"
-          id={quote.id}
-          scheduled={scheduledMail}
-          readOnly={mailing !== null}
-          onEdit={quote.replacedBy ? undefined : () => open("angebot")}
-          onCancelled={setMailNotice}
-        />
-      )}
-      {quote.replacedBy ? (
-        // Nur die jüngste Fassung geht hinaus (#1570); der Server sperrt den Versand ebenso
-        <p className="small muted" style={{ margin: 0 }}>
-          {`Ersetzt durch ${quote.replacedBy}; gesendet wird die jüngste Revision.`}
-        </p>
-      ) : mailing ? (
-        // Redact zählt die Zeilen des Protokolls darüber mit: ohne key entstünde das Formular nach einem Fehlversuch neu, das Getippte wäre weg
-        <Fragment key="mail">
-          {mailing === "nachfassen" && <h3>Nachfassen</h3>}
-          <SendMailForm
-            kind={mailing}
-            id={quote.id}
-            scheduled={mailing === "angebot" ? scheduledMail : null}
-            onDone={async (message) => {
-              // sync: erst der neue Stand, dann die Meldung; sonst rollt sie beim Neuladen wieder aus dem Bild
-              await router.invalidate({ sync: true });
-              setMailing(null);
-              setMailNotice({ tone: "ok", text: message, fokus: true });
-            }}
-            onCancel={() => {
-              setMailing(null);
-              focusOpenMail(mailing === "nachfassen" ? OPEN_REMINDER_ID : OPEN_MAIL_ID);
-            }}
-          />
-        </Fragment>
-      ) : isOpen(scheduledMail) && !canRemind ? null : (
-        <div className="actions">
-          {!isOpen(scheduledMail) && (
-            <button type="button" id={OPEN_MAIL_ID} className="btn" onClick={() => open("angebot")}>
-              {mails.some((m) => m.ok) ? "Erneut senden" : "Angebot senden"}
-            </button>
-          )}
-          {canRemind && (
-            <button type="button" id={OPEN_REMINDER_ID} className="btn" onClick={() => open("nachfassen")}>
-              Nachfassen
-            </button>
-          )}
-        </div>
-      )}
     </section>
   );
 }
@@ -331,9 +248,18 @@ function AnswerCard({
               : listStatus === "abgelehnt"
                 ? "Als abgelehnt markiert."
                 : schreiben
-                  ? "Nimmt der Kunde an, entsteht aus dem Angebot ein Rechnungsentwurf mit denselben Positionen, den du vor dem Festschreiben noch anpassen kannst."
+                  ? quote.recurrence
+                    ? quote.nurLaufend
+                      ? "Nimmt der Kunde an, legst du die wiederkehrende Rechnung an."
+                      : "Nimmt der Kunde an, legst du die wiederkehrende Rechnung an und erstellst für einmalige Positionen den Rechnungsentwurf."
+                    : "Nimmt der Kunde an, entsteht aus dem Angebot ein Rechnungsentwurf mit denselben Positionen, den du vor dem Festschreiben noch anpassen kannst."
                   : "Halte hier die Antwort des Kunden fest."}
           </p>
+          {quote.recurringId && (
+            <p className="small muted" style={{ margin: 0 }}>
+              Bleibt angenommen: Die wiederkehrende Rechnung ist angelegt.
+            </p>
+          )}
           {geliefert && <p className="small muted" style={{ margin: 0 }}>{`Bleibt angenommen: Lieferschein ${geliefert.number} ist festgeschrieben.`}</p>}
           {schreiben && data.confirmationInvoice && (
             <p className="small muted" style={{ margin: 0 }}>
@@ -341,7 +267,7 @@ function AnswerCard({
             </p>
           )}
           <div className="actions" style={{ flexWrap: "wrap" }}>
-            {quote.decision !== null && !geliefert && (
+            {quote.decision !== null && !geliefert && !quote.recurringId && (
               <button type="button" className="btn" onClick={() => void setDecision(null)} disabled={busy}>
                 Antwort zurücknehmen
               </button>
@@ -376,7 +302,7 @@ function AnswerCard({
           </div>
         </>
       )}
-      {quote.decision === "angenommen" && auftragsbestaetigungen && (
+      {quote.decision === "angenommen" && auftragsbestaetigungen && quote.einmaligGewaehlt && (
         <div className="actions" style={{ flexWrap: "wrap" }}>
           <NewTabLink className="btn btn-sm" href={`/api/dokument/auftragsbestaetigung/${quote.id}`}>
             Auftragsbestätigung (PDF)

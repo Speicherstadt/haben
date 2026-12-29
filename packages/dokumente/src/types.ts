@@ -6,6 +6,7 @@ import type {
   InvoiceDocumentType,
   InvoiceTotals,
   Kundenart,
+  LayoutAngabe,
   LegalInfo,
   LetterheadOptions,
   Millis,
@@ -207,6 +208,8 @@ export interface Letterhead {
    * Es bestimmt Vorlage, Vorgaben für Schrift und Akzentfarbe und die erlaubten Stellen für das Logo.
    */
   layout?: { id: string; optionen?: Record<string, string> };
+  /** Eigenes Layout, das sich selbst beschreibt (#1472): seine Angaben und die gewählten Optionen, für look.options und die Stelle des Logos */
+  eigenesLayout?: { angabe: LayoutAngabe; optionen: Record<string, string> };
   /**
    * Eigenes Layout: bekommt die fertigen Daten der Vorlage und liefert das PDF, das statt der eingebauten Vorlage gilt.
    * Der Server nutzt das zweimal: einmal, um die Daten abzufangen (dort bricht pdfFrom mit einem Fehler ab), einmal mit

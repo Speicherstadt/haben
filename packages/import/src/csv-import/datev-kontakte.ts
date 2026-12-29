@@ -4,7 +4,7 @@ import type { ContactRow } from "./contacts.ts";
 import { duplicateKey, type RowCandidate } from "./plan.ts";
 
 /*
- * Kontakte aus DATEV-Stammdaten „Debitoren/Kreditoren“ (docs/csv-import.md, „Kontakte aus DATEV“, #472). Anders als
+ * Kontakte aus DATEV-Stammdaten „Debitoren/Kreditoren“ (docs/csv-import-datev.md, #472). Anders als
  * beim CSV-Import ist das Personenkonto der Schlüssel: Ein zweiter Import findet jede Nummer am Kontakt wieder und ändert
  * nichts. Derselbe Partner ist ein Debitor und ein Kreditor der Datei mit gleicher USt-IdNr. oder Steuernummer; der Name
  * allein führt nicht still zusammen (#327), denn zwei Kunden dürfen gleich heißen. Einem Kontakt in Haben ohne

@@ -503,6 +503,27 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(profil!.settings).toMatchObject({ ...settings, layouts: { rechnung: { kind: "eingebaut", id: "modern" } } });
   });
 
+  it("übernimmt mit einem Layout, das sich selbst beschreibt, seine Angabe und die gewählten Optionen (#1472)", async () => {
+    await testinstanz();
+    const angabe =
+      '#metadata((logo: ("links", "rechts"), optionen: ((id: "fuss", name: "Fuß", werte: ((id: "unten", name: "Unten"), (id: "seite", name: "Seitlich")))))) <haben-layout>';
+    const settings = {
+      accent: "#1F6FEB",
+      accentFromLayout: false,
+      layouts: { rechnung: { kind: "eigen", id: LAYOUT } },
+      layoutOptions: { [LAYOUT]: { fuss: "seite" } },
+    };
+    await sql`update beleg_layouts set source = ${`${startvorlage("beleg")}\n${angabe}`}, packages = '[]'::jsonb where id = ${LAYOUT}`;
+    await sql`update letterhead_profiles set settings = ${JSON.stringify(settings)}::jsonb`;
+
+    await instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE);
+
+    const [layout] = await sql`select self_description from beleg_layouts`;
+    expect(layout!.self_description).toMatchObject({ logo: ["links", "rechts"], optionen: [{ id: "fuss" }] });
+    const [profil] = await sql`select settings from letterhead_profiles where is_default`;
+    expect(profil!.settings.layoutOptions).toEqual({ [LAYOUT]: { fuss: "seite" } });
+  });
+
   it("liest eine Datei von vor Migration 0312 wie die Migration: bisheriges Layout, bisherige Schrift, eigene Farbe (#113)", async () => {
     await testinstanz();
     // So stand das Profil vor 0312 in der Datenbank: eingebaut hieß „klassisch“, Schrift und accentFromLayout fehlen
@@ -965,6 +986,21 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const alt = withChecksum({ ...inhalt, version: 38, articles });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
     expect(await sql`select number, lexoffice_id from articles`).toEqual([{ number: "L-1", lexoffice_id: null }]);
+  });
+
+  it("übernimmt die Herkunft eines Textbausteins aus sevDesk; eine Datei der Version 64 hat keine (#3775)", async () => {
+    await testinstanz();
+    await sql`update text_blocks set sevdesk_id = '5102'`;
+    const zip = await exportierenUndNeu();
+    await instanzwechsel.importSettings(actor, zip, HEUTE);
+    expect(await sql`select sevdesk_id from text_blocks`).toEqual([{ sevdesk_id: "5102" }]);
+
+    await neuBeginnen();
+    const { sha256: _, ...inhalt } = einstellungen(zip);
+    const textBlocks = inhalt.textBlocks.map(({ sevdeskId: _s, ...alt }: Zeile) => alt);
+    const alt = withChecksum({ ...inhalt, version: 64, textBlocks });
+    await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
+    expect(await sql`select name, sevdesk_id from text_blocks`).toEqual([{ name: "Rahmenvertrag", sevdesk_id: null }]);
   });
 
   it("übernimmt alles oder nichts und nennt den Eintrag, der nicht passt", async () => {

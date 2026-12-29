@@ -54,7 +54,11 @@ export async function recurringPreview(input: z.output<typeof recurringPreviewSc
     bankverbindungId: rechnung.paymentMethod === "lastschrift" ? null : await kontaktBankverbindung(db, contactId),
     letterheadProfileId: input.letterheadProfileId ?? (await kontaktMarkenprofil(db, contactId)),
     deliveryAddress: null,
-    lines: rechnung.lines.map((line) => ({ ...line, discount: null, kind: null })),
+    // Nur fürs Angebot (#4218)
+    recurrence: null,
+    minTermMonths: null,
+    noticePeriod: null,
+    lines: rechnung.lines.map((line) => ({ ...line, discount: null, kind: null, recurring: false })),
     discount: null,
     plan: [],
     variant: null,

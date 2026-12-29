@@ -27,6 +27,7 @@ import {
   recurringPreviewSchema,
   runDueRecurring,
   updateRecurring,
+  quoteTemplate,
 } from "../modules/rechnungen/index.ts";
 import { fastbillRecurringOrigin, mocoRecurringOrigin, sevdeskRecurringOrigin } from "../modules/archiv/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
@@ -114,6 +115,12 @@ export const getRecurringDetail = createServerFn({ method: "GET" })
       ...(await formContext()),
     };
   });
+
+/** Vorbelegung der neuen Vorlage aus den laufenden Positionen eines Angebots (#4218) */
+export const getQuoteTemplate = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data }) => quoteTemplate(data));
 
 export const saveRecurring = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

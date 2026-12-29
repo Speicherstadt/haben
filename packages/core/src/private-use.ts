@@ -63,7 +63,7 @@ export interface CarBattery {
  * Satz 6 EStG, bis 2030 nach § 52 Abs. 12 EStG), für die Umsatzsteuer nicht (UStAE 15.24 Abs. 2 Satz 1). Bemessung
  * hilfsweise nach der 1-%-Regelung, ein Fahrtenbuch geht nicht (Abs. 2 Sätze 2 und 3; BMF vom 07.02.2022, III C 2 -
  * S 7300/19/10004 :001, Abschnitt II). Die verweist auf 15.23 Abs. 5 Satz 4 Nr. 1, gilt also bei mehr als 50 %
- * betrieblicher Nutzung; das fragt Haben nicht ab (docs/anlagen.md).
+ * betrieblicher Nutzung; das fragt Haben nicht ab (docs/anlagen-firmenwagen.md).
  */
 export interface BikePrivateUse {
   vehicle: "fahrrad";

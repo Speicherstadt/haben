@@ -30,7 +30,7 @@ import type { RevenueSource } from "./vat-figures.ts";
  * Übergang wie bei #1228: Das gilt nur für Ketten, deren Rechnung das Kennzeichen exempt_rule trägt (beim Festschreiben
  * gesetzt). Vorher festgeschriebene Ketten zählen samt Zahlungen und Anzahlungen weiter wie gebucht; so ändert sich keine
  * gesendete Voranmeldung, und kein Umsatz fehlt in allen (Entscheidung in #1771). Aus Lexoffice übernommene Rechnungen
- * tragen kein Kennzeichen: Bei Ist hatte das Quellprogramm sie noch nicht gemeldet, die Zahlung zählt (umsatzsteuer.md).
+ * tragen kein Kennzeichen: Bei Ist hatte das Quellprogramm sie noch nicht gemeldet, die Zahlung zählt (umsatzsteuer-rundung.md).
  */
 
 const steuerfrei = (t: TaxTreatment) => STEUERFREI_NACH_LEISTUNG.includes(t);

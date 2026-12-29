@@ -1,8 +1,9 @@
-import { ebilanzPosition, postenForSaldo } from "@haben/core";
+import { addDays, ebilanzPosition, postenForSaldo } from "@haben/core";
 import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 
 /*
  * Darlehen im Bankabgleich mit Postgres (Roadmap Platz 13, Prüffall 2 aus #312): Auszahlung, Rate aufgeteilt in Tilgung,
@@ -90,7 +91,7 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     expect(await salden()).toEqual({ "0630": -19_200_00, "1200": 19_000_00, "2120": 200_00 });
     // Die Banktransaktion ist vollständig zugeordnet, der Bestand um die Tilgung gemindert
     expect((await bank.transactionDetail(rate))?.transaction.open).toBe(0);
-    expect((await darlehen.listLoans()).map((l) => [l.name, l.account, l.balance])).toEqual([["Hausbank", "0630", 19_200_00]]);
+    expect((await bank.listLoans()).map((l) => [l.name, l.account, l.balance])).toEqual([["Hausbank", "0630", 19_200_00]]);
     expect((await bank.transactionDetail(rate))?.allocations.map((a) => a.darlehenLabel).sort()).toEqual([
       "Darlehen Hausbank · Tilgung",
       "Darlehen Hausbank · Zinsen",
@@ -165,7 +166,7 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
       ],
     });
     expect(await salden()).toEqual({ "1800": -1200_00, "3564": 1000_00, "7326": 150_00, "7355": 50_00 });
-    expect((await darlehen.listLoans())[0]?.balance).toBe(0);
+    expect((await bank.listLoans())[0]?.balance).toBe(0);
     // Abbezahlt: keine weitere Tilgung
     await expect(
       bank.allocate(actor, { kind: "darlehen", transactionId: await umsatz(-50_00), amount: -50_00, darlehen: { loanId, part: "tilgung" } }),
@@ -174,7 +175,7 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     // Aufheben gibt den Bestand zurück
     const [first] = await sql`select id from allocations where loan_part = 'tilgung'`;
     await bank.reverseAllocation(actor, first!.id);
-    expect((await darlehen.listLoans())[0]?.balance).toBe(1000_00);
+    expect((await bank.listLoans())[0]?.balance).toBe(1000_00);
     expect(await salden()).toEqual({});
     expect((await reports.euerForYear(2026)).ausgaben.find((l) => l.key === "schuldzinsenAnlage")).toBeUndefined();
     const reversed = await sql`select loan_id, loan_part from allocations where reverses_id is not null order by loan_part`;
@@ -226,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
         { kind: "darlehen", amount: -201_00, darlehen: { loanId, part: "zins" } },
       ],
     });
-    expect((await darlehen.listLoans())[0]?.balance).toBe(19_200_00);
+    expect((await bank.listLoans())[0]?.balance).toBe(19_200_00);
     expect(await salden()).toEqual({ [konten.bank]: -1001_00, [konten.darlehen]: 800_00, [konten.zins]: 201_00 });
   });
 
@@ -249,12 +250,67 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     const [auszahlung] = await sql`select id from allocations where loan_part = 'auszahlung'`;
     // Die Tilgung darf den Bestand nicht übersteigen; ohne die Auszahlung wäre sie höher als der Bestand
     await expect(bank.reverseAllocation(actor, auszahlung!.id)).rejects.toThrow(/Bestand/);
-    expect((await darlehen.listLoans())[0]?.balance).toBe(4_200_00);
+    expect((await bank.listLoans())[0]?.balance).toBe(4_200_00);
     // Erst die Tilgung aufheben, dann geht auch die Auszahlung
     const [tilgung] = await sql`select id from allocations where loan_part = 'tilgung'`;
     await bank.reverseAllocation(actor, tilgung!.id);
     await bank.reverseAllocation(actor, auszahlung!.id);
-    expect((await darlehen.listLoans())[0]?.balance).toBe(0);
+    expect((await bank.listLoans())[0]?.balance).toBe(0);
+  });
+
+  it("Auszahlung mit Datum nach heute (vorgemerkt, #2481) lässt sich heute aufheben, solange keine Tilgung sie braucht", async () => {
+    await firma("einzelunternehmen", "SKR03", "ist");
+    const loanId = await darlehen.createLoan(actor, { name: "Hausbank", lender: "bank", term: "ohne", purpose: "betrieb", ...neu });
+    const [jahr, monat, tag] = addDays(today(), 10).split("-");
+    await bank.importStatement(actor, dkbCsv([[`${tag}.${monat}.${jahr!.slice(2)}`, "Hausbank", "Auszahlung", "10.000,00"]]), null);
+    const eingang = await umsatz(10_000_00);
+    await bank.allocate(actor, { kind: "darlehen", transactionId: eingang, amount: 10_000_00, darlehen: { loanId, part: "auszahlung" } });
+    // „Leer = heute“ auf der Seite Darlehen zählt nur bis heute, wie der heutige Tag im Feld und der Abgleich mit dem Journal
+    for (const am of [null, today()]) expect((await bank.darlehenAnsicht(am)).loans.map((l) => l.bestand)).toEqual([0]);
+    const [auszahlung] = await sql`select id from allocations where loan_part = 'auszahlung'`;
+    await bank.reverseAllocation(actor, auszahlung!.id);
+    expect((await bank.listLoans())[0]?.balance).toBe(0);
+    expect(await salden()).toEqual({});
+  });
+
+  it.each([
+    ["einzelunternehmen", "SKR03", "ist"],
+    ["gmbh", "SKR04", "soll"],
+  ] as const)("vorgemerkte Zahlungen heute aufgehoben (%s, %s, %s): Der Bestand heute bleibt, sie zählten noch nicht", async (rechtsform, kr, versteuerung) => {
+    await firma(rechtsform, kr, versteuerung);
+    const laufend = { name: "Hausbank", lender: "bank", term: "ohne", purpose: "betrieb", ...neu } as const;
+    const loanId = await darlehen.createLoan(actor, laufend);
+    const csvTag = (tage: number) => {
+      const [jahr, monat, tag] = addDays(today(), tage).split("-");
+      return `${tag}.${monat}.${jahr!.slice(2)}`;
+    };
+    await bank.importStatement(
+      actor,
+      dkbCsv([
+        [csvTag(-5), "Hausbank", "Auszahlung", "10.000,00"],
+        [csvTag(10), "Hausbank", "Rate", "-800,00"],
+        [csvTag(12), "Hausbank", "Zweite Auszahlung", "5.000,00"],
+      ]),
+      null,
+    );
+    const zuordnen = async (amount: number) => {
+      const part = amount > 0 ? "auszahlung" : "tilgung";
+      await bank.allocate(actor, { kind: "darlehen", transactionId: await umsatz(amount), amount, darlehen: { loanId, part } });
+      return (await sql<{ id: string }[]>`select id from allocations where amount = ${amount}`)[0]!.id;
+    };
+    await zuordnen(10_000_00);
+    const rate = await zuordnen(-800_00);
+    const zweite = await zuordnen(5_000_00);
+    const heute = async () => {
+      const { loans, abweichungen } = await bank.darlehenAnsicht(null);
+      return { bestand: loans.map((l) => l.bestand), abweichungen };
+    };
+    expect(await heute()).toEqual({ bestand: [10_000_00], abweichungen: [] });
+    await bank.reverseAllocation(actor, rate);
+    expect(await heute()).toEqual({ bestand: [10_000_00], abweichungen: [] });
+    await bank.reverseAllocation(actor, zweite);
+    expect(await heute()).toEqual({ bestand: [10_000_00], abweichungen: [] });
+    expect((await bank.darlehenAnsicht(addDays(today(), 12))).loans.map((l) => l.bestand)).toEqual([10_000_00]);
   });
 
   it("GmbH, SKR03, Soll und SKR04, Ist: Konten mit Restlaufzeitvermerk, Positionen in Bilanz und E-Bilanz", async () => {

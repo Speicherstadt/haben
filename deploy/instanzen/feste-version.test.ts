@@ -315,7 +315,7 @@ describe("update", () => {
   });
 
   it("aktualisiert eine Instanz mit einem eigenen Dienst ohne feste Version, etwa Ollama aus der Doku, und warnt nicht davor", async () => {
-    // docs/installation-anbindungen.md, „Ollama als eigener Container“: image: ollama/ollama:latest in compose.override.yml
+    // docs/installation-ki.md, „Ollama als eigener Container“: image: ollama/ollama:latest in compose.override.yml
     await zwei();
     const datei = join(dir("firma1"), "compose.override.yml");
     writeFileSync(datei, override("firma1").replace("services:\n", "services:\n  ollama:\n    image: ollama/ollama:latest\n"));

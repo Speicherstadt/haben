@@ -1100,7 +1100,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       });
       const gemeldet = `insert into vat_returns (year, month, status, source, sent_at, locked_at) values (2026, 9, 'sent', 'manuell', now(), now())`;
       const gmbh = "update company set rechtsform = 'gmbh'";
-      const klein = "update company set kleinunternehmer = true";
+      const nurSteuerfrei = "update company set ohne_vorsteuerabzug = true";
       type Fall = [string, Record<string, unknown>, [string, RegExp][], { firma?: string; danach?: string; altbestand?: string }?];
       it.each<Fall>([
         ["Anlage ohne Angaben", { category: "anlage", ...netto(150_000) }, [["asset", /^Angaben zur Anlage fehlen$/]]],
@@ -1182,10 +1182,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
           ],
         ],
         [
-          "Erwerb als Kleinunternehmer",
+          "Erwerb mit nur steuerfreien Umsätzen",
           { category: "wareneinkauf", reverseCharge: "ig_erwerb", supplierUstId: "FR40303265045" },
-          [["reverseCharge", /Kleinunternehmer/]],
-          { danach: klein },
+          [["reverseCharge", /nur steuerfreien Umsätzen/]],
+          { danach: nurSteuerfrei },
         ],
         // Aufteilung
         [

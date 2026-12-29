@@ -6,7 +6,7 @@ import { cookieOf } from "./sso-test-provider.ts";
 import { setupTestDb, testDatabaseUrl } from "./test-db.ts";
 
 /*
- * Opt-in gegen eine isolierte Authelia-Instanz (docs/entwicklung.md, „Mit Authelia“): Benutzer `inhaberin` und
+ * Opt-in gegen eine isolierte Authelia-Instanz (docs/entwicklung-sso.md, „Mit Authelia“): Benutzer `inhaberin` und
  * `kanzlei` mit dem Passwort unten und dem synthetischen TOTP-Schlüssel, Gruppen in AUTHELIA_TEST_USERS_FILE als
  * `groups: [...]` je Benutzer. Der Test ändert die Gruppen bei bestehender Authelia-Sitzung. Nur Testwerte.
  */

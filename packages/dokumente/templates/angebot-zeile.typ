@@ -15,6 +15,23 @@
   })
 }
 
+// Angebot (#4218): Summen der laufenden Positionen, getrennt von der Angebotssumme
+#let laufend-block(r, fett, gedaempft) = if r != none {
+  block(breakable: false, {
+    fett(r.title)
+    v(1mm)
+    grid(
+      columns: (1fr, auto),
+      align: (left, right),
+      row-gutter: 2mm,
+      ..r.rows.map(z => (text(fill: gedaempft, z.label), z.value)).flatten(),
+      fett(r.gross.label), fett(r.gross.value),
+    )
+    if r.term != none { v(1.5mm); text(size: 0.9em, fill: gedaempft, r.term) }
+  })
+  v(4mm)
+}
+
 // Zahlungsplan (Angebot, Auftragsbestätigung): „Fällig bei“ bekommt den Platz, den die anderen Spalten lassen. Passt dort das
 // längste Wort nicht mehr hinein, etwa neben eigenen Rändern (#665), teilen sich Zahlung und Fälligkeit den Rest, und der
 // Betrag in Klammern steht unter dem ersten.

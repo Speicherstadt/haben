@@ -76,6 +76,7 @@ import { Route as AppBelegeIndexRouteImport } from './routes/_app/belege/index'
 import { Route as AppBelegeIdRouteImport } from './routes/_app/belege/$id'
 import { Route as AppBuchungenIndexRouteImport } from './routes/_app/buchungen/index'
 import { Route as AppBuchungenNeuRouteImport } from './routes/_app/buchungen/neu'
+import { Route as AppDarlehenIdRouteImport } from './routes/_app/darlehen_.$id'
 import { Route as AppDauerbelegeIndexRouteImport } from './routes/_app/dauerbelege/index'
 import { Route as AppDauerbelegeIdRouteImport } from './routes/_app/dauerbelege/$id'
 import { Route as AppDauerbelegeNeuRouteImport } from './routes/_app/dauerbelege/neu'
@@ -118,6 +119,7 @@ import { Route as ApiBelegeTeilenRouteImport } from './routes/api/belege/teilen'
 import { Route as ApiBetreiberDateiRouteImport } from './routes/api/betreiber.$datei'
 import { Route as ApiBewirtungsbelegIdRouteImport } from './routes/api/bewirtungsbeleg/$id'
 import { Route as ApiCarddavSplatRouteImport } from './routes/api/carddav/$'
+import { Route as ApiDarlehenUnterlageIdRouteImport } from './routes/api/darlehen-unterlage/$id'
 import { Route as ApiDatevJahrRouteImport } from './routes/api/datev/$jahr'
 import { Route as ApiDauerbelegIdRouteImport } from './routes/api/dauerbeleg/$id'
 import { Route as ApiEigenbelegIdRouteImport } from './routes/api/eigenbeleg/$id'
@@ -536,6 +538,11 @@ const AppBuchungenNeuRoute = AppBuchungenNeuRouteImport.update({
   path: '/buchungen/neu',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDarlehenIdRoute = AppDarlehenIdRouteImport.update({
+  id: '/darlehen_/$id',
+  path: '/darlehen/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDauerbelegeIndexRoute = AppDauerbelegeIndexRouteImport.update({
   id: '/dauerbelege/',
   path: '/dauerbelege/',
@@ -748,6 +755,11 @@ const ApiBewirtungsbelegIdRoute = ApiBewirtungsbelegIdRouteImport.update({
 const ApiCarddavSplatRoute = ApiCarddavSplatRouteImport.update({
   id: '/api/carddav/$',
   path: '/api/carddav/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDarlehenUnterlageIdRoute = ApiDarlehenUnterlageIdRouteImport.update({
+  id: '/api/darlehen-unterlage/$id',
+  path: '/api/darlehen-unterlage/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiDatevJahrRoute = ApiDatevJahrRouteImport.update({
@@ -1207,6 +1219,7 @@ export interface FileRoutesByFullPath {
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
   '/buchungen/neu': typeof AppBuchungenNeuRoute
+  '/darlehen/$id': typeof AppDarlehenIdRoute
   '/dauerbelege/$id': typeof AppDauerbelegeIdRoute
   '/dauerbelege/neu': typeof AppDauerbelegeNeuRoute
   '/einstellungen/gewinnermittlung': typeof AppEinstellungenGewinnermittlungRoute
@@ -1240,6 +1253,7 @@ export interface FileRoutesByFullPath {
   '/api/betreiber/$datei': typeof ApiBetreiberDateiRoute
   '/api/bewirtungsbeleg/$id': typeof ApiBewirtungsbelegIdRoute
   '/api/carddav/$': typeof ApiCarddavSplatRoute
+  '/api/darlehen-unterlage/$id': typeof ApiDarlehenUnterlageIdRoute
   '/api/datev/$jahr': typeof ApiDatevJahrRoute
   '/api/dauerbeleg/$id': typeof ApiDauerbelegIdRoute
   '/api/eigenbeleg/$id': typeof ApiEigenbelegIdRoute
@@ -1391,6 +1405,7 @@ export interface FileRoutesByTo {
   '/bank/verbindungen': typeof AppBankVerbindungenRoute
   '/belege/$id': typeof AppBelegeIdRoute
   '/buchungen/neu': typeof AppBuchungenNeuRoute
+  '/darlehen/$id': typeof AppDarlehenIdRoute
   '/dauerbelege/$id': typeof AppDauerbelegeIdRoute
   '/dauerbelege/neu': typeof AppDauerbelegeNeuRoute
   '/einstellungen/gewinnermittlung': typeof AppEinstellungenGewinnermittlungRoute
@@ -1424,6 +1439,7 @@ export interface FileRoutesByTo {
   '/api/betreiber/$datei': typeof ApiBetreiberDateiRoute
   '/api/bewirtungsbeleg/$id': typeof ApiBewirtungsbelegIdRoute
   '/api/carddav/$': typeof ApiCarddavSplatRoute
+  '/api/darlehen-unterlage/$id': typeof ApiDarlehenUnterlageIdRoute
   '/api/datev/$jahr': typeof ApiDatevJahrRoute
   '/api/dauerbeleg/$id': typeof ApiDauerbelegIdRoute
   '/api/eigenbeleg/$id': typeof ApiEigenbelegIdRoute
@@ -1577,6 +1593,7 @@ export interface FileRoutesById {
   '/_app/bank_/verbindungen': typeof AppBankVerbindungenRoute
   '/_app/belege/$id': typeof AppBelegeIdRoute
   '/_app/buchungen/neu': typeof AppBuchungenNeuRoute
+  '/_app/darlehen_/$id': typeof AppDarlehenIdRoute
   '/_app/dauerbelege/$id': typeof AppDauerbelegeIdRoute
   '/_app/dauerbelege/neu': typeof AppDauerbelegeNeuRoute
   '/_app/einstellungen_/gewinnermittlung': typeof AppEinstellungenGewinnermittlungRoute
@@ -1610,6 +1627,7 @@ export interface FileRoutesById {
   '/api/betreiber/$datei': typeof ApiBetreiberDateiRoute
   '/api/bewirtungsbeleg/$id': typeof ApiBewirtungsbelegIdRoute
   '/api/carddav/$': typeof ApiCarddavSplatRoute
+  '/api/darlehen-unterlage/$id': typeof ApiDarlehenUnterlageIdRoute
   '/api/datev/$jahr': typeof ApiDatevJahrRoute
   '/api/dauerbeleg/$id': typeof ApiDauerbelegIdRoute
   '/api/eigenbeleg/$id': typeof ApiEigenbelegIdRoute
@@ -1763,6 +1781,7 @@ export interface FileRouteTypes {
     | '/bank/verbindungen'
     | '/belege/$id'
     | '/buchungen/neu'
+    | '/darlehen/$id'
     | '/dauerbelege/$id'
     | '/dauerbelege/neu'
     | '/einstellungen/gewinnermittlung'
@@ -1796,6 +1815,7 @@ export interface FileRouteTypes {
     | '/api/betreiber/$datei'
     | '/api/bewirtungsbeleg/$id'
     | '/api/carddav/$'
+    | '/api/darlehen-unterlage/$id'
     | '/api/datev/$jahr'
     | '/api/dauerbeleg/$id'
     | '/api/eigenbeleg/$id'
@@ -1947,6 +1967,7 @@ export interface FileRouteTypes {
     | '/bank/verbindungen'
     | '/belege/$id'
     | '/buchungen/neu'
+    | '/darlehen/$id'
     | '/dauerbelege/$id'
     | '/dauerbelege/neu'
     | '/einstellungen/gewinnermittlung'
@@ -1980,6 +2001,7 @@ export interface FileRouteTypes {
     | '/api/betreiber/$datei'
     | '/api/bewirtungsbeleg/$id'
     | '/api/carddav/$'
+    | '/api/darlehen-unterlage/$id'
     | '/api/datev/$jahr'
     | '/api/dauerbeleg/$id'
     | '/api/eigenbeleg/$id'
@@ -2132,6 +2154,7 @@ export interface FileRouteTypes {
     | '/_app/bank_/verbindungen'
     | '/_app/belege/$id'
     | '/_app/buchungen/neu'
+    | '/_app/darlehen_/$id'
     | '/_app/dauerbelege/$id'
     | '/_app/dauerbelege/neu'
     | '/_app/einstellungen_/gewinnermittlung'
@@ -2165,6 +2188,7 @@ export interface FileRouteTypes {
     | '/api/betreiber/$datei'
     | '/api/bewirtungsbeleg/$id'
     | '/api/carddav/$'
+    | '/api/darlehen-unterlage/$id'
     | '/api/datev/$jahr'
     | '/api/dauerbeleg/$id'
     | '/api/eigenbeleg/$id'
@@ -2297,6 +2321,7 @@ export interface RootRouteChildren {
   ApiBetreiberDateiRoute: typeof ApiBetreiberDateiRoute
   ApiBewirtungsbelegIdRoute: typeof ApiBewirtungsbelegIdRoute
   ApiCarddavSplatRoute: typeof ApiCarddavSplatRoute
+  ApiDarlehenUnterlageIdRoute: typeof ApiDarlehenUnterlageIdRoute
   ApiDatevJahrRoute: typeof ApiDatevJahrRoute
   ApiDauerbelegIdRoute: typeof ApiDauerbelegIdRoute
   ApiEigenbelegIdRoute: typeof ApiEigenbelegIdRoute
@@ -2824,6 +2849,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBuchungenNeuRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/darlehen_/$id': {
+      id: '/_app/darlehen_/$id'
+      path: '/darlehen/$id'
+      fullPath: '/darlehen/$id'
+      preLoaderRoute: typeof AppDarlehenIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/dauerbelege/': {
       id: '/_app/dauerbelege/'
       path: '/dauerbelege'
@@ -3116,6 +3148,13 @@ declare module '@tanstack/react-router' {
       path: '/api/carddav/$'
       fullPath: '/api/carddav/$'
       preLoaderRoute: typeof ApiCarddavSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/darlehen-unterlage/$id': {
+      id: '/api/darlehen-unterlage/$id'
+      path: '/api/darlehen-unterlage/$id'
+      fullPath: '/api/darlehen-unterlage/$id'
+      preLoaderRoute: typeof ApiDarlehenUnterlageIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/datev/$jahr': {
@@ -3676,6 +3715,7 @@ interface AppRouteChildren {
   AppBankVerbindungenRoute: typeof AppBankVerbindungenRoute
   AppBelegeIdRoute: typeof AppBelegeIdRoute
   AppBuchungenNeuRoute: typeof AppBuchungenNeuRoute
+  AppDarlehenIdRoute: typeof AppDarlehenIdRoute
   AppDauerbelegeIdRoute: typeof AppDauerbelegeIdRoute
   AppDauerbelegeNeuRoute: typeof AppDauerbelegeNeuRoute
   AppEinstellungenGewinnermittlungRoute: typeof AppEinstellungenGewinnermittlungRoute
@@ -3769,6 +3809,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppBankVerbindungenRoute: AppBankVerbindungenRoute,
   AppBelegeIdRoute: AppBelegeIdRoute,
   AppBuchungenNeuRoute: AppBuchungenNeuRoute,
+  AppDarlehenIdRoute: AppDarlehenIdRoute,
   AppDauerbelegeIdRoute: AppDauerbelegeIdRoute,
   AppDauerbelegeNeuRoute: AppDauerbelegeNeuRoute,
   AppEinstellungenGewinnermittlungRoute: AppEinstellungenGewinnermittlungRoute,
@@ -3885,6 +3926,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiBetreiberDateiRoute: ApiBetreiberDateiRoute,
   ApiBewirtungsbelegIdRoute: ApiBewirtungsbelegIdRoute,
   ApiCarddavSplatRoute: ApiCarddavSplatRoute,
+  ApiDarlehenUnterlageIdRoute: ApiDarlehenUnterlageIdRoute,
   ApiDatevJahrRoute: ApiDatevJahrRoute,
   ApiDauerbelegIdRoute: ApiDauerbelegIdRoute,
   ApiEigenbelegIdRoute: ApiEigenbelegIdRoute,
