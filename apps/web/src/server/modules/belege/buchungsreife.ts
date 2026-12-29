@@ -31,7 +31,6 @@ import {
   type Cents,
   type Rechtsform,
 } from "@haben/core";
-import { jahrFehler } from "../../../lib/jahre.ts";
 import type { Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
 import { documentOwnAccountProblems } from "../eigene-konten/index.ts";
@@ -51,6 +50,7 @@ import type { Document, DocumentAmount } from "./documents.ts";
 type DocumentMitZustand = Document & { inVorlage?: boolean };
 import { abrechnungBetragIssues, abrechnungKontierung } from "./abrechnung-buchungsreife.ts";
 import { einfuhrumsatzsteuerProbleme } from "./buchungsreife-einfuhr.ts";
+import { tageAusserhalb } from "./buchungsreife-tage.ts";
 import { anlageDerKontierung, anlagenDesBelegs, anlagenZuordnungIssues } from "./anlagen-des-belegs.ts";
 import { type Belegposition, belegKategorie, ganzPrivat, istEntnahme } from "./positionen.ts";
 import { nachtragHinweise } from "./vorhandene-anlagen.ts";
@@ -174,18 +174,6 @@ function anteilNachFirma(
     if (jeBetrieb.length > 0) return Math.max(...jeBetrieb);
     return abziehbarerAnteil(company, amounts.find((a) => a.taxRate === taxRate)?.vorsteuerAnteil ?? abziehbarerAnteil(company, doc.vorsteuerAnteil));
   };
-}
-
-/**
- * Belegdatum und Leistungszeitraum außerhalb der Zeiträume, für die Haben Voranmeldungen und Erklärungen kennt: meist ein
- * vertipptes Jahr. Gebucht ließe es sich nicht mehr ändern und stünde in keiner Voranmeldung; speichern lässt es sich.
- */
-function tageAusserhalb(doc: Pick<DocumentMitZustand, "documentDate" | "serviceFrom" | "serviceTo">): BookingIssue[] {
-  const tage = { documentDate: "Belegdatum", serviceFrom: "Leistungsbeginn", serviceTo: "Leistungsende" };
-  return (["documentDate", "serviceFrom", "serviceTo"] as const).flatMap((feld) => {
-    const fehler = doc[feld] && jahrFehler(doc[feld]);
-    return fehler ? [{ text: `${tage[feld]} ${fehler}`, feld }] : [];
-  });
 }
 
 /**
