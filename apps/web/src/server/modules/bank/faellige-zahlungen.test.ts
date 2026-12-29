@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
@@ -79,9 +79,9 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
       amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
     });
 
-  async function beleg(felder: Felder & { bytes?: Uint8Array }) {
+  async function beleg(felder: Felder & { bytes?: Uint8Array; filename?: string }) {
     const bytes = felder.bytes ?? new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ++counter]);
-    const { id } = await documents.uploadDocument(actor, { bytes, filename: felder.bytes ? "rechnung.xml" : "beleg.jpg" });
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: felder.filename ?? (felder.bytes ? "rechnung.xml" : "beleg.jpg") });
     await documents.updateDocument(actor, id, felderFuer(felder));
     await documents.bookDocument(actor, id);
     return id;
@@ -160,6 +160,16 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
       await tx`update documents set sha256 = ${"0".repeat(64)} where id = ${id}`;
     });
     expect(await namen("2026-09-16")).toEqual(["Ohne Datei"]);
+  });
+
+  it("erinnert bei einem beschädigten PDF und meldet es nur einmal", async () => {
+    const warnung = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await beleg({ supplierName: "Beschädigt", dueDate: "2026-09-16", bytes: new TextEncoder().encode("%PDF-1.7\nkaputt"), filename: "rechnung.pdf" });
+    warnung.mockClear();
+    expect(await namen("2026-09-16")).toEqual(["Beschädigt"]);
+    expect(await namen("2026-09-16")).toEqual(["Beschädigt"]);
+    expect(warnung).toHaveBeenCalledTimes(1);
+    warnung.mockRestore();
   });
 
   it("hält den Lieferantennamen in einer Zeile und übersteht eine unsinnige Skontofrist", async () => {

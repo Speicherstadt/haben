@@ -38,7 +38,12 @@ const einzugJeDatei = new Map<string, boolean>();
 async function zieht(sha256: string, datei: { mimeType: string; filename: string }): Promise<boolean> {
   const bekannt = einzugJeDatei.get(sha256);
   if (bekannt !== undefined) return bekannt;
-  const eRechnung = await readEInvoice({ bytes: await loadFile(sha256), ...datei });
+  const bytes = await loadFile(sha256);
+  // Eine kaputte Datei bleibt kaputt: einmal melden, nicht bei jedem Aufruf
+  const eRechnung = await readEInvoice({ bytes, ...datei }).catch((error: unknown) => {
+    console.warn(`Zahlungserinnerung: Datei ${sha256} nicht als E-Rechnung lesbar`, error);
+    return null;
+  });
   const einzug = eRechnung !== null && perLastschrift(eRechnung.xml);
   einzugJeDatei.set(sha256, einzug);
   return einzug;
