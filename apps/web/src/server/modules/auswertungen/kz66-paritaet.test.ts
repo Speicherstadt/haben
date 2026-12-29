@@ -11,7 +11,8 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
  * Geprüft wird je Monat Kz 66 gegen feste Werte (KZ66), über alle Wege, die den Ausgleich herstellen (Bankerstattung,
  * Verrechnung, Teilerstattung, ausgebuchtes Skonto, Kursdifferenz), über die Jahresgrenze und in beiden Kontenrahmen mit
  * beiden Versteuerungsarten. Die Werte lieferte bis #1116 die Voranmeldung aus den Nebenbüchern (gutschrift.ts) als
- * Gegenprobe; ein Cent Abweichung ist ein Befund, keine Rundung.
+ * Gegenprobe; ein Cent Abweichung ist ein Befund, keine Rundung. Ausgenommen die aufgehobene frühere Teilerstattung: Dort
+ * zogen beide Quellen bis Mai mehr Vorsteuer ab, als die Gutschrift trägt.
  */
 
 describe.skipIf(!testDatabaseUrl)("Kz 66 je Monat aus dem Journal (Postgres, #786)", () => {
@@ -256,6 +257,8 @@ describe.skipIf(!testDatabaseUrl)("Kz 66 je Monat aus dem Journal (Postgres, #78
     // Die Aufhebung trägt ihr eigenes Datum (#782): ohne Datum bucht sie heute, und der Test hinge am Kalender des Laufs
     await bank.reverseAllocation(actor, zuordnung!.id as string, "2026-06-20");
     await zahle("2026-05-20", "Rest Mai", 7_933, id);
+    // Bis Mai sind 158,67 € zugeordnet, mehr als die Gutschrift: Abgezogen wird höchstens ihre ganze Steuer (Mai 633 statt
+    // 1.266 Cent). Die Aufhebung im Juni verschiebt dann nichts, ihr Betrag und der Nachtrag der Mai-Erstattung heben sich auf
     const werte = await pruefeJahr(2026);
     expect(summe(werte)).toBe(-1_900);
   }, 60_000);
@@ -294,6 +297,6 @@ const KZ66: Record<string, number[]> = {
   "SKR04, soll: alle Ausgleichswege stimmen je Monat überein|2026": [0, 0, -7018, 950, 0, -570, 0, -9850, 0, 0, -1757, 0],
   "SKR04, soll: alle Ausgleichswege stimmen je Monat überein|2027": [-1900],
   "eine später zugeordnete, frühere Teilerstattung verschiebt keinen Cent zwischen den Monaten|2026": [0, -634, 0, -798, -468],
-  "eine aufgehobene frühere Teilerstattung nimmt genau ihren eigenen Anteil zurück|2026": [0, -633, -634, 0, -1266, 633, 0, 0, 0, 0, 0, 0],
+  "eine aufgehobene frühere Teilerstattung nimmt genau ihren eigenen Anteil zurück|2026": [0, -633, -634, 0, -633, 0, 0, 0, 0, 0, 0, 0],
   "eine Aufhebung wirkt auch bei der Gutschrift am Tag der Aufhebung|2026": [0, -633, -634, 0, 633],
 };
