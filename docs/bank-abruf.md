@@ -58,7 +58,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 Haben hat für dieses Konto nichts übernommen; der nächste Abruf holt denselben Zeitraum noch einmal.
 
 - **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen. Nichts tun: Der nächste planmäßige Abruf versucht es wieder.
-- **„HTTP 422“, oder die Meldung bleibt:** Die Bank lehnt den Zeitraum ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren und in der Meldung **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)); löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+- **„HTTP 422“, oder die Meldung bleibt:** Die Bank lehnt den Zeitraum ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht
 
