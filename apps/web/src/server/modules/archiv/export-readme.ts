@@ -280,10 +280,11 @@ pruefsummen.sha256       SHA-256 jeder Datei in diesem Archiv.
 ORIGINALE
 
 PDF-, XML- und Bilddateien sind byte-genau die gespeicherten Originale, unverändert.
-Das XML unter rechnungen/ ist der gespeicherte Text in UTF-8. Nennt sein Kopf bei
-einer übernommenen Rechnung eine andere Kodierung, gilt das Original im PDF daneben.
 Ausgenommen sind kasse/kassenbuch.pdf, kasse/zaehlprotokolle.pdf und die PDFs
 in fahrtenbuch/, die beim Erstellen des Archivs entstehen.
+Das XML unter rechnungen/ ist der gespeicherte Text in UTF-8. Nennt sein Kopf bei
+einer aus einem Fremdsystem übernommenen Rechnung eine andere Kodierung, gilt das
+Original im PDF daneben.
 Die SHA-256-Werte in rechnungen.csv und belege.csv wurden beim Festschreiben bzw.
 Hochladen berechnet und müssen zu den Dateien passen.
 
