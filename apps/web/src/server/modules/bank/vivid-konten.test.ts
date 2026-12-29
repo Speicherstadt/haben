@@ -122,7 +122,8 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     await abrufen("2026-11-20");
     expect(await fehlerJeZeile()).toEqual({
       "konto-haupt": null,
-      "konto-ruecklage": "Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar).",
+      "konto-ruecklage":
+        "Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar). Leg es still oder trag unter „Zugang ändern“ einen Schlüssel ein, der es freigibt.",
     });
     api.state.accounts = alle;
     expect(await abrufen("2026-11-20")).toMatchObject({ ok: true });

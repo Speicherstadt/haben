@@ -47,19 +47,28 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
   /** Status mit Knopf, bei „Fehlgeschlagen“ auch der Grund */
   const stand = () => jeKonto((k) => k.status && [k.status.text, ...(k.status.text === "Fehlgeschlagen" ? [k.fehler] : []), loesungFuer(k)?.label].join(" | "));
   const zuletzt = () => jeKonto((k) => k.quelle);
+  /** Legt ein Konto still, ohne die Prüfung auf offene Umsätze, und gibt seine ID zurück */
+  async function stilllegen(name: string): Promise<string> {
+    const [konto] = await sql`update bank_accounts set closed_on = current_date where name = ${name} returning id`;
+    return konto!.id;
+  }
 
   describe("FinTS", () => {
     let testbank: FintsTestbank;
     /** Ab hier antwortet die Bank nicht mehr: nachdem sie die Umsätze des ersten Kontos geschickt hat */
     let ausfallNachDemErsten = false;
+    /** Ebenso, aber die Bank lehnt die PIN ab */
+    let abgelehntNachDemErsten = false;
     const umsaetze: Record<string, FintsTestbankUmsatz[]> = {
       get [IBAN.a]() {
         if (ausfallNachDemErsten) testbank.zustand.nichtErreichbar = true;
+        if (abgelehntNachDemErsten) testbank.zustand.pins = ["99999"];
         return [];
       },
       [IBAN.b]: [],
     };
     const STOERUNG = expect.stringMatching(/^Fehlgeschlagen \| .*503.* \| Jetzt abrufen$/);
+    const ABGELEHNT = "Fehlgeschlagen | PIN ungültig. (9942) | Zugang ändern";
     const FREIGABE = "Freigabe nötig | Jetzt abrufen";
 
     beforeAll(async () => {
@@ -79,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
     });
 
     beforeEach(async () => {
-      ausfallNachDemErsten = false;
+      ausfallNachDemErsten = abgelehntNachDemErsten = false;
       Object.assign(testbank.zustand, { nichtErreichbar: false, scaBeiUmsaetzen: false, freigegeben: false, pins: ["12345"] });
     });
 
@@ -114,10 +123,16 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
       expect(await stand()).toEqual({ a: null, b: STOERUNG });
     });
 
+    it("lehnt die Bank erst nach dem ersten Konto ab, steht die Ablehnung an beiden: Sie hält die ganze Verbindung an", async () => {
+      const id = await verbinden();
+      abgelehntNachDemErsten = true;
+      expect(await bank.fintsAbrufen(ACTOR, id)).toMatchObject({ art: "fertig", ok: false });
+      expect(await stand()).toEqual({ a: ABGELEHNT, b: ABGELEHNT });
+    });
+
     it("ein stillgelegtes Konto bekommt vom Ausfall nichts mit, auch wenn es wieder aufgenommen wird", async () => {
       const id = await verbinden();
-      const a = (await bank.listAccounts()).find((k) => k.name === "a")!.id;
-      await sql`update bank_accounts set closed_on = current_date where id = ${a}`;
+      const a = await stilllegen("a");
       testbank.zustand.nichtErreichbar = true;
       await bank.fintsAbrufen(ACTOR, id);
       await bank.reopenAccount(ACTOR, a);
@@ -127,9 +142,11 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
     it.each([
       ["einem Netzfehler", () => ({ nichtErreichbar: true }), STOERUNG],
       ["einer verlangten TAN", () => ({ scaBeiUmsaetzen: true }), FREIGABE],
-      ["einer abgelehnten PIN", () => ({ pins: ["99999"] }), "Fehlgeschlagen | PIN ungültig. (9942) | Zugang ändern"],
+      ["einer abgelehnten PIN", () => ({ pins: ["99999"] }), ABGELEHNT],
     ])("nach %s im planmäßigen Lauf steht der letzte Import da, nicht der Fehlversuch", async (_grund, zustand, status) => {
       await verbinden();
+      // Ab hier zählt der Zeitpunkt des Imports, nicht der etwas spätere des Laufs
+      await sql`update fints_connections set last_sync_at = now() - interval '3 days'`;
       const vorher = await zuletzt();
       expect(vorher.a).toMatch(/^FinTS · heute/);
       Object.assign(testbank.zustand, zustand());
@@ -177,6 +194,15 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
       expect((await bank.runDueVividSyncs(inTagen(2))).errors).toHaveLength(1);
       expect(await zuletzt()).toEqual(vorher);
       expect(await stand()).toEqual({ a: STOERUNG, b: STOERUNG });
+    });
+
+    it("ein stillgelegtes Konto bekommt vom Ausfall nichts mit, auch wenn es wieder aufgenommen wird", async () => {
+      const id = await verbinden();
+      const b = await stilllegen("b");
+      api.state.abgelehnt = ausfall;
+      await bank.vividAbrufen(ACTOR, id);
+      await bank.reopenAccount(ACTOR, b);
+      expect(await stand()).toEqual({ a: STOERUNG, b: null });
     });
 
     it("ein Konflikt bleibt „Konflikt“ mit „Klären“, auch wenn Vivid danach ausfällt", async () => {

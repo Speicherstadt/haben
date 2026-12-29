@@ -67,13 +67,12 @@ function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
 type Status = "aktiv" | "tan" | "fehler";
 
 /**
- * Die Konten mit dem Ergebnis des Laufs für ihre Karte; der Fehler des vorigen Laufs entfällt. Ein Ausfall steht an jedem Konto, das der
- * Lauf nicht geholt hat, eine Ablehnung an allen, denn sie hält die ganze Verbindung an. Eine nötige TAN ist kein Fehlschlag.
+ * Die Konten mit dem Ergebnis des Laufs für ihre Karte; der Fehler des vorigen Laufs entfällt. Ein Ausfall steht an jedem
+ * Konto, das der Lauf nicht geholt hat, eine Ablehnung an allen, denn sie hält die ganze Verbindung an.
  */
 function mitErgebnis(a: Abruf, fehler: string | null, status: Status | null): BankConnectionAccount[] {
-  const gescheitert = fehler === null || status === "tan" ? [] : status === "fehler" ? a.konten : nichtGeholteKonten(a.konten, a.bezug);
-  const ids = new Set(gescheitert.map((k) => k.kontoId));
-  return a.accounts.map(({ lastError: _voriger, ...k }) => ({ ...k, ...(fehler !== null && ids.has(k.bankAccountId) && kontoFehler(fehler)) }));
+  const gescheitert = new Set((status === "fehler" ? a.konten : nichtGeholteKonten(a.konten, a.bezug)).map((k) => k.kontoId));
+  return a.accounts.map(({ lastError: _voriger, ...k }) => ({ ...k, ...(fehler !== null && gescheitert.has(k.bankAccountId) && kontoFehler(fehler)) }));
 }
 
 /**
