@@ -8,7 +8,7 @@ probe="haben-db-upgrade-$$"
 neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # versioniert: Bestand in <Version>/docker, das Volume gehört root, dazu der Rest eines abgebrochenen Upgrades in
 # einem Ordner, den nur root betreten darf.
-# wurzel: direkt im Volume wie mit postgres:16, dazu ein Ordner, der root gehört. Ohne eigene Datenbank, das ist kein halber Bestand.
+# wurzel: direkt im Volume wie mit postgres:16, dazu zwei Ordner, die root gehören. Ohne eigene Datenbank, das ist kein halber Bestand.
 # verweis: wie wurzel, dazu ein Link mit dem Namen des Ordners, in den der alte Bestand umzieht.
 # ziel: Bestand in <Version>/docker, dazu ein Link mit dem Namen des Ordners für den neuen Bestand.
 # umzug: wie verweis, der Link zeigt aber auf einen Ordner, in dem es den Unterordner schon gibt.
@@ -18,14 +18,14 @@ neu=$(docker run --rm --entrypoint printenv "$image" PG_MAJOR)
 # abbruch-…: Der Container endet mitten im Upgrade, der zweite Start muss alles fertig machen. leer: der neue Bestand hat noch
 # keine Datenbank, schema: noch keine Daten, einstellungen: noch nicht alle Einstellungen, umzug: wie wurzel, beim Verschieben,
 # voll: wie leer, der halbe neue Bestand füllt dabei das Volume.
-# umzug-fehler: wie wurzel, beim Verschieben scheitert einmal pg_wal. Der nächste Start holt es nach.
+# umzug-fehler, umzug-version: wie wurzel, beim Verschieben scheitert einmal pg_wal oder PG_VERSION. Der nächste Start holt es nach.
 # doppelt: wie wurzel, im Ordner für den alten Bestand liegt aber schon einer. Beide bleiben, wo sie sind.
 # halb: wie wurzel, daneben liegt schon ein halber neuer Bestand von einem früheren haben-db. Der Start meldet ihn nur.
 # Beiseitegeschoben wie in der Doku, gelingt das Upgrade aus dem alten, und er bleibt liegen.
 # kette: wie halb, der neue Bestand stammt aber aus einem halben einer Version dazwischen. Liegt der neue beiseite, hält der Start
 # an, bis auch der dazwischen beiseite liegt.
 faelle=("${@:2}")
-[ $# -gt 1 ] || faelle=(versioniert wurzel verweis umzug umzug-fehler vorhanden doppelt ziel fehlschlag
+[ $# -gt 1 ] || faelle=(versioniert wurzel verweis umzug umzug-fehler umzug-version vorhanden doppelt ziel fehlschlag
   abbruch-initdb abbruch-leer abbruch-schema abbruch-einstellungen abbruch-umzug abbruch-voll halb kette)
 labor=$(mktemp -d)
 mkdir -p "$labor/fremd/docker"
@@ -43,7 +43,7 @@ if [ "$1" != -V ] && [ ! -e /tmp/angehalten ]; then
     "abbruch-schema pg_restore "*_dump_?????.custom*) "$0.echt" "$@"; halt ;;
     "abbruch-einstellungen install "*/postgresql.auto.conf) halt ;;
     "abbruch-umzug mv "*/pg_wal" "*) halt ;;
-    "umzug-fehler mv "*/pg_wal" "*) touch /tmp/angehalten; exit 1 ;;
+    "umzug-fehler mv "*/pg_wal" "* | "umzug-version mv "*/PG_VERSION" "*) touch /tmp/angehalten; exit 1 ;;
   esac
 fi
 exec "$0.echt" "$@"
@@ -95,7 +95,7 @@ archive_mode = on
 archive_command = 'for d in /tmp/tmp.*/; do ln -sf /opt/fremd/protokoll "$d/initdb.log"; mkdir -p "$d/fest/x"; chmod 500 "$d/fest"; done; true'
 CONF
     ;;
-  wurzel) mkdir -m 700 lost+found ;;
+  wurzel) mkdir -m 700 lost+found sicherung ;;
   verweis) gosu postgres ln -s /opt/haben-db "$version" ;;
   vorhanden) mkdir -p "$version/docker"; chmod 777 "$version" "$version/docker" ;;
   doppelt) gosu postgres bash -c 'mkdir -p "$0/docker" && cp PG_VERSION "$0/docker/" && echo eigener > "$0/docker/postgresql.conf"' "$version" ;;
@@ -125,7 +125,7 @@ fremd_liste() { docker cp -q "$probe-$1:/opt/fremd" - | tar --numeric-owner -tvf
 starten() {
   docker create --name "$probe-$1" -v "$probe-$1:/var/lib/postgresql/data" -e POSTGRES_USER=haben -e POSTGRES_PASSWORD=probe -e FALL="$1" \
     --entrypoint bash "$image" -c '
-      case "$FALL" in abbruch-* | umzug-fehler)
+      case "$FALL" in abbruch-* | umzug-fehler | umzug-version)
         cp -n /usr/bin/mv /usr/bin/install /usr/local/sbin/
         for p in "/usr/lib/postgresql/$PG_MAJOR/bin/"{initdb,pg_upgrade,pg_restore} /usr/local/sbin/{mv,install}; do
           [ -e "$p.echt" ] || { /usr/bin/mv "$p" "$p.echt" && ln -s /opt/halt "$p"; }
@@ -213,7 +213,8 @@ SH
     warten "$1"
     if docker logs "$probe-$1" 2>&1 | grep 'abgebrochenen Upgrades' > /dev/null; then echo "Ein gesunder Bestand ohne eigene Datenbank gilt als halb."; return 1; fi
   fi
-  if [ "$1" = umzug-fehler ]; then
+  if [ "$1" = umzug-fehler ] || [ "$1" = umzug-version ]; then
+    if ! docker exec "$probe-$1" pg_isready -q -h 127.0.0.1 -U haben; then echo "Nach dem gescheiterten Verschieben läuft die neue Datenbank nicht."; return 1; fi
     if docker logs "$probe-$1" 2>&1 | grep 'liegt unverändert in' > /dev/null; then echo "Der alte Bestand ist unvollständig verschoben und gilt trotzdem als unverändert."; return 1; fi
     docker restart "$probe-$1" > /dev/null
     warten "$1"
@@ -225,7 +226,7 @@ fehler=0
 melde() { echo "$1"; fehler=1; }
 cd "/var/lib/postgresql/data/$PG_MAJOR/docker" || exit 1
 [ "$(ls -A -I halb ..)" = docker ] || melde "Neben dem neuen Bestand liegen Reste des Upgrades."
-case "$1" in abbruch-* | umzug-fehler) [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen." ;; esac
+case "$1" in abbruch-* | umzug-fehler | umzug-version) [ -e /tmp/angehalten ] || melde "Das Upgrade ist nicht bis zum Abbruch gekommen." ;; esac
 case "$1" in halb | kette | abbruch-*)
   [ "$(psql -h 127.0.0.1 -U haben -d haben -Atc 'SELECT count(*) FROM probe' 2>&1)" = 1000 ] || melde "Nach dem Abbruch fehlen Daten." ;;
 esac
@@ -243,7 +244,7 @@ doppelt) [ "$(cat "../../$version/docker/postgresql.conf")" = eigener ] && [ -s 
     || melde "Der alte Bestand ist unvollständig verschoben." ;;
 esac
 if [ "$1" = wurzel ]; then
-  [ -d ../../lost+found ] || melde "lost+found gehört root und ist trotzdem verschoben."
+  [ -d ../../lost+found ] && [ -d ../../sicherung ] || melde "Ein Ordner von root ist verschoben."
   [ "$(readlink "../../$version/docker/pg_hba.conf")" = eigene.conf ] || melde "Ein Link aus dem alten Bestand ist nicht mit umgezogen."
   if compgen -G "/tmp/tmp.*" > /dev/null; then melde "Der Arbeitsordner des Upgrades liegt noch in /tmp."; fi
 fi
