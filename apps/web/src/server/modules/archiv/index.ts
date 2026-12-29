@@ -150,3 +150,4 @@ export {
 export { gewerbesteuerCsv } from "./gbr-gewst-csv.ts";
 export { feststellungCsv } from "./feststellung.ts";
 export { archivQuoteWork, confirmArchivQuote, copyArchivQuote, decideArchivQuote, listImportedQuotes } from "./quote-continuation.ts";
+export { archivERechnung, archivERechnungAnhang } from "./e-rechnung.ts";

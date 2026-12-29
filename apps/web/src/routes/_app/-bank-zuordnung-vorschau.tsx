@@ -1,7 +1,7 @@
 import { BelegVorschau } from "../../components/BelegVorschau.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { vorgangZumBeleg } from "../../components/Ledger.tsx";
-import { PdfVorschau } from "../../components/PdfVorschau.tsx";
+import { RechnungVorschau } from "../../components/RechnungVorschau.tsx";
 import { PreviewDialog } from "../../components/PreviewDialog.tsx";
 import type { Allocation } from "./-bank-daten.ts";
 
@@ -58,7 +58,7 @@ export function ZuordnungVorschau({ offen, onClose }: { offen: OffeneVorschau; o
       designOpen={false}
       onToggleDesign={() => {}}
     >
-      {ziel.art === "rechnung" ? <PdfVorschau src={`/api/rechnung/${ziel.id}/pdf`} title={`PDF: ${offen.titel}`} /> : <BelegVorschau beleg={ziel} />}
+      {ziel.art === "rechnung" ? <RechnungVorschau id={ziel.id} title={`PDF: ${offen.titel}`} /> : <BelegVorschau beleg={ziel} />}
     </PreviewDialog>
   );
 }

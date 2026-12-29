@@ -1,11 +1,8 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { getBelegERechnung } from "../server/functions/e-rechnung.ts";
 import { Belegansicht, type WortKlick } from "./Belegansicht.tsx";
-import { useVorschauDaten } from "./DokumentVorschau.tsx";
-import { ERechnungAnsicht } from "./ERechnungAnsicht.tsx";
-import { Icon } from "./Icon.tsx";
+import { ERechnungVorschau, type OhneDarstellung } from "./ERechnungVorschau.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
-import { Segmented } from "./Segmented.tsx";
 
 /** `extractedBy` und `eRechnung` fehlen, wo der Aufrufer sie nicht kennt */
 type Beleg = { id: string; mimeType: string; filename: string; extractedBy?: string | null; eRechnung?: boolean | null };
@@ -27,74 +24,22 @@ export function BelegVorschau(props: { beleg: Beleg; onWort?: WortKlick; wahl?: 
 
 function MitERechnung(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNode }) {
   const { beleg } = props;
-  const { daten, fehler } = useVorschauDaten(beleg.id, ladeERechnung, beleg.id);
-  const [wahl, setWahl] = useState<"erechnung" | "pdf" | null>(null);
   const pdf = beleg.mimeType === "application/pdf";
   // Ein PDF, das nicht als E-Rechnung ausgelesen wurde, wartet nicht auf die Antwort: Es steht sofort da
   // `eRechnung` am Beleg: Die KI hat ihn neu ausgelesen, die Datei bleibt eine E-Rechnung (#4058)
   const erkannt = beleg.extractedBy === "zugferd" || beleg.extractedBy === "xrechnung" || beleg.eRechnung === true;
   // Bei einer Neuerfassung ohne eindeutiges Merkmal (null) entscheidet erst der Abruf der Vorschau.
   const sofort = pdf && beleg.extractedBy !== undefined && !erkannt && beleg.eRechnung !== null;
-  if (!daten && !fehler && !sofort)
-    return (
-      <p className="muted beleg-laedt" role="status">
-        Vorschau wird geladen …
-      </p>
-    );
-  if (fehler) {
-    return (
-      <div className="beleg-mit-e-rechnung">
-        <div className="banner banner-warn" role="alert">
-          <Icon name="alert" />
-          <span>
-            Die E-Rechnung ließ sich nicht laden. Lade die Seite neu.
-            {/* Ein XML hat keine Vorschau, hier bleibt nur die Datei selbst */}
-            {!pdf && (
-              <>
-                {" "}
-                <NewTabLink href={`/api/beleg/${beleg.id}`}>Datei öffnen</NewTabLink>
-              </>
-            )}
-          </span>
-        </div>
-        {pdf && <Datei {...props} />}
-      </div>
-    );
-  }
-  if (daten?.art !== "ansicht") return <Datei {...props} grund={daten?.art} />;
-  const darstellung = <ERechnungAnsicht belegId={beleg.id} ansicht={daten.ansicht} />;
-  // Steht über dem Umschalter: Bei MINIMUM und BASIC-WL ist zuerst das PDF gewählt
-  const warnung = daten.ansicht.keineERechnung && (
-    <div className="banner banner-warn" role="note">
-      <Icon name="alert" />
-      <span>Das Profil MINIMUM oder BASIC-WL ist keine E-Rechnung im Sinne des Umsatzsteuergesetzes.</span>
-    </div>
-  );
-  if (!pdf)
-    return warnung ? (
-      <div className="beleg-mit-e-rechnung">
-        {warnung}
-        {darstellung}
-      </div>
-    ) : (
-      darstellung
-    );
-  // MINIMUM und BASIC-WL sind keine E-Rechnung, dort ist das PDF die Rechnung
-  const gewaehlt = wahl ?? (daten.ansicht.keineERechnung ? "pdf" : "erechnung");
   return (
-    <div className="beleg-mit-e-rechnung">
-      {warnung}
-      <Segmented
-        label="Darstellung der Rechnung"
-        value={gewaehlt}
-        onChange={setWahl}
-        options={[
-          { value: "erechnung", label: "E-Rechnung", name: "Darstellung aus dem XML" },
-          { value: "pdf", label: "PDF", name: "Sichtbares PDF" },
-        ]}
-      />
-      {gewaehlt === "pdf" ? <Datei {...props} /> : darstellung}
-    </div>
+    <ERechnungVorschau
+      id={beleg.id}
+      lade={ladeERechnung}
+      original={(grund) => <Datei {...props} grund={grund} />}
+      hatPdf={pdf}
+      dateiLink={`/api/beleg/${beleg.id}`}
+      sofort={sofort}
+      anhangAdresse={(nr) => `/api/beleganhang/${beleg.id}/${nr}`}
+    />
   );
 }
 
@@ -104,7 +49,7 @@ const OHNE_DARSTELLUNG = {
   keine: null,
 };
 
-function Datei({ beleg, onWort, wahl, grund }: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNode; grund?: keyof typeof OHNE_DARSTELLUNG | undefined }) {
+function Datei({ beleg, onWort, wahl, grund }: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNode; grund?: OhneDarstellung | undefined }) {
   const datei = `/api/beleg/${beleg.id}`;
   // key: Zoom, Drehung und geladene Seiten gehören zu einem Beleg, der nächste beginnt neu
   if (beleg.mimeType === "application/pdf") {

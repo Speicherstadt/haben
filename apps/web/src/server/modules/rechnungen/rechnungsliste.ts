@@ -2,6 +2,7 @@ import { freigabeWeg } from "../../../lib/freigabe.ts";
 import { filterRechnungen, type RechnungenAuswahl } from "../../../lib/rechnungsliste.ts";
 import { sucheRechnungen } from "../../../lib/rechnungssuche.ts";
 import { siehtRechnung } from "../../../lib/rollen.ts";
+import * as schema from "../../db/schema.ts";
 import { listMarkenprofile } from "../stammdaten/index.ts";
 import { invoicesSentByMail } from "./invoice-mail.ts";
 import { listInvoices } from "./invoices.ts";
@@ -56,6 +57,8 @@ const zeile = (r: Rechnung, mailed: boolean) => ({
   correctsNumber: r.correctsNumber,
   mailed,
   format: r.format,
+  /** Aus einem Fremdsystem übernommen: Die Vorschau zeigt dann die E-Rechnung (#3902) */
+  uebernommen: r.externalSource === schema.FREMDSYSTEM,
 });
 
 /**

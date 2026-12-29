@@ -1,4 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { testClient } from "../src/server/test-db-client.ts";
@@ -108,5 +111,28 @@ test("Archiv: Auftragsdokument zeigt Seiten und Text, ein defektes PDF bleibt he
     } finally {
       await sql.end();
     }
+  }
+});
+
+test("Archiv: ein Altbeleg als XML zeigt die E-Rechnung statt des Quelltexts (#3902)", async ({ page }) => {
+  const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
+  const sha256 = createHash("sha256").update(xml).digest("hex");
+  const verzeichnis = join(process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege", sha256.slice(0, 2));
+  await mkdir(verzeichnis, { recursive: true });
+  await writeFile(join(verzeichnis, sha256), xml);
+  const sql = testClient(databaseUrlFuer());
+  const [lauf, beleg] = [randomUUID(), randomUUID()];
+  try {
+    await sql`insert into lexoffice_imports (id, status, progress) values (${lauf}, 'fertig', '{}')`;
+    await sql`insert into lexoffice_vouchers (id, lexoffice_id, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      values (${beleg}, ${beleg}, ${lauf}, 'salesinvoice', 'einnahme', 'AR-3902', '2025-11-03', 'paid', 100, 19, 119, '[]', '[]', '{}')`;
+    await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
+      values (${beleg}, 'xml', 'ar-3902.xml', 'application/xml', ${sha256}, ${xml.byteLength})`;
+    await gehe(page, `/archiv/beleg/${beleg}`);
+    await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+    await expect(page.locator("iframe")).toHaveCount(0);
+  } finally {
+    await sql`delete from lexoffice_imports where id = ${lauf}`.catch(() => {});
+    await sql.end();
   }
 });

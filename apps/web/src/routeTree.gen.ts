@@ -174,6 +174,7 @@ import { Route as AppRechnungenWiederkehrendIndexRouteImport } from './routes/_a
 import { Route as AppRechnungenWiederkehrendIdRouteImport } from './routes/_app/rechnungen/wiederkehrend/$id'
 import { Route as AppRechnungenWiederkehrendNeuRouteImport } from './routes/_app/rechnungen/wiederkehrend/neu'
 import { Route as AppUmsatzsteuerZmQuartalRouteImport } from './routes/_app/umsatzsteuer/zm.$quartal'
+import { Route as ApiAltbeleganhangIdNrRouteImport } from './routes/api/altbeleganhang/$id.$nr'
 import { Route as ApiArchivAuftragsdateiIdRouteImport } from './routes/api/archiv/auftragsdatei.$id'
 import { Route as ApiArchivMahnungsdateiIdRouteImport } from './routes/api/archiv/mahnungsdatei.$id'
 import { Route as ApiArchivVoranmeldungsdateiIdRouteImport } from './routes/api/archiv/voranmeldungsdatei.$id'
@@ -189,6 +190,7 @@ import { Route as ApiEntwurfStundennachweisIdRouteImport } from './routes/api/en
 import { Route as ApiJahreserklaerungArbeitszimmerJahrRouteImport } from './routes/api/jahreserklaerung/arbeitszimmer.$jahr'
 import { Route as ApiLohnAbrechnungIdRouteImport } from './routes/api/lohn/abrechnung.$id'
 import { Route as ApiRechnungIdDateiRouteImport } from './routes/api/rechnung/$id.$datei'
+import { Route as ApiRechnunganhangErechnungIdNrRouteImport } from './routes/api/rechnunganhang-erechnung/$id.$nr'
 import { Route as ApiSteuerbescheinigungIdNrRouteImport } from './routes/api/steuerbescheinigung/$id.$nr'
 import { Route as ApiUebernahmeseiteDateiNrRouteImport } from './routes/api/uebernahmeseite/$datei.$nr'
 import { Route as ApiVorschaubildArtIdRouteImport } from './routes/api/vorschaubild/$art.$id'
@@ -1047,6 +1049,11 @@ const AppUmsatzsteuerZmQuartalRoute =
     path: '/umsatzsteuer/zm/$quartal',
     getParentRoute: () => AppRoute,
   } as any)
+const ApiAltbeleganhangIdNrRoute = ApiAltbeleganhangIdNrRouteImport.update({
+  id: '/api/altbeleganhang/$id/$nr',
+  path: '/api/altbeleganhang/$id/$nr',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiArchivAuftragsdateiIdRoute =
   ApiArchivAuftragsdateiIdRouteImport.update({
     id: '/api/archiv/auftragsdatei/$id',
@@ -1130,6 +1137,12 @@ const ApiRechnungIdDateiRoute = ApiRechnungIdDateiRouteImport.update({
   path: '/api/rechnung/$id/$datei',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRechnunganhangErechnungIdNrRoute =
+  ApiRechnunganhangErechnungIdNrRouteImport.update({
+    id: '/api/rechnunganhang-erechnung/$id/$nr',
+    path: '/api/rechnunganhang-erechnung/$id/$nr',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSteuerbescheinigungIdNrRoute =
   ApiSteuerbescheinigungIdNrRouteImport.update({
     id: '/api/steuerbescheinigung/$id/$nr',
@@ -1322,6 +1335,7 @@ export interface FileRoutesByFullPath {
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
   '/umsatzsteuer/zm/$quartal': typeof AppUmsatzsteuerZmQuartalRoute
+  '/api/altbeleganhang/$id/$nr': typeof ApiAltbeleganhangIdNrRoute
   '/api/archiv/auftragsdatei/$id': typeof ApiArchivAuftragsdateiIdRoute
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
@@ -1337,6 +1351,7 @@ export interface FileRoutesByFullPath {
   '/api/jahreserklaerung/arbeitszimmer/$jahr': typeof ApiJahreserklaerungArbeitszimmerJahrRoute
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
+  '/api/rechnunganhang-erechnung/$id/$nr': typeof ApiRechnunganhangErechnungIdNrRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
   '/api/uebernahmeseite/$datei/$nr': typeof ApiUebernahmeseiteDateiNrRoute
   '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
@@ -1508,6 +1523,7 @@ export interface FileRoutesByTo {
   '/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
   '/umsatzsteuer/zm/$quartal': typeof AppUmsatzsteuerZmQuartalRoute
+  '/api/altbeleganhang/$id/$nr': typeof ApiAltbeleganhangIdNrRoute
   '/api/archiv/auftragsdatei/$id': typeof ApiArchivAuftragsdateiIdRoute
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
@@ -1523,6 +1539,7 @@ export interface FileRoutesByTo {
   '/api/jahreserklaerung/arbeitszimmer/$jahr': typeof ApiJahreserklaerungArbeitszimmerJahrRoute
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
+  '/api/rechnunganhang-erechnung/$id/$nr': typeof ApiRechnunganhangErechnungIdNrRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
   '/api/uebernahmeseite/$datei/$nr': typeof ApiUebernahmeseiteDateiNrRoute
   '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
@@ -1696,6 +1713,7 @@ export interface FileRoutesById {
   '/_app/rechnungen/wiederkehrend/$id': typeof AppRechnungenWiederkehrendIdRoute
   '/_app/rechnungen/wiederkehrend/neu': typeof AppRechnungenWiederkehrendNeuRoute
   '/_app/umsatzsteuer/zm/$quartal': typeof AppUmsatzsteuerZmQuartalRoute
+  '/api/altbeleganhang/$id/$nr': typeof ApiAltbeleganhangIdNrRoute
   '/api/archiv/auftragsdatei/$id': typeof ApiArchivAuftragsdateiIdRoute
   '/api/archiv/mahnungsdatei/$id': typeof ApiArchivMahnungsdateiIdRoute
   '/api/archiv/voranmeldungsdatei/$id': typeof ApiArchivVoranmeldungsdateiIdRoute
@@ -1711,6 +1729,7 @@ export interface FileRoutesById {
   '/api/jahreserklaerung/arbeitszimmer/$jahr': typeof ApiJahreserklaerungArbeitszimmerJahrRoute
   '/api/lohn/abrechnung/$id': typeof ApiLohnAbrechnungIdRoute
   '/api/rechnung/$id/$datei': typeof ApiRechnungIdDateiRoute
+  '/api/rechnunganhang-erechnung/$id/$nr': typeof ApiRechnunganhangErechnungIdNrRoute
   '/api/steuerbescheinigung/$id/$nr': typeof ApiSteuerbescheinigungIdNrRoute
   '/api/uebernahmeseite/$datei/$nr': typeof ApiUebernahmeseiteDateiNrRoute
   '/api/vorschaubild/$art/$id': typeof ApiVorschaubildArtIdRoute
@@ -1884,6 +1903,7 @@ export interface FileRouteTypes {
     | '/rechnungen/wiederkehrend/$id'
     | '/rechnungen/wiederkehrend/neu'
     | '/umsatzsteuer/zm/$quartal'
+    | '/api/altbeleganhang/$id/$nr'
     | '/api/archiv/auftragsdatei/$id'
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
@@ -1899,6 +1919,7 @@ export interface FileRouteTypes {
     | '/api/jahreserklaerung/arbeitszimmer/$jahr'
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
+    | '/api/rechnunganhang-erechnung/$id/$nr'
     | '/api/steuerbescheinigung/$id/$nr'
     | '/api/uebernahmeseite/$datei/$nr'
     | '/api/vorschaubild/$art/$id'
@@ -2070,6 +2091,7 @@ export interface FileRouteTypes {
     | '/rechnungen/wiederkehrend/$id'
     | '/rechnungen/wiederkehrend/neu'
     | '/umsatzsteuer/zm/$quartal'
+    | '/api/altbeleganhang/$id/$nr'
     | '/api/archiv/auftragsdatei/$id'
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
@@ -2085,6 +2107,7 @@ export interface FileRouteTypes {
     | '/api/jahreserklaerung/arbeitszimmer/$jahr'
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
+    | '/api/rechnunganhang-erechnung/$id/$nr'
     | '/api/steuerbescheinigung/$id/$nr'
     | '/api/uebernahmeseite/$datei/$nr'
     | '/api/vorschaubild/$art/$id'
@@ -2257,6 +2280,7 @@ export interface FileRouteTypes {
     | '/_app/rechnungen/wiederkehrend/$id'
     | '/_app/rechnungen/wiederkehrend/neu'
     | '/_app/umsatzsteuer/zm/$quartal'
+    | '/api/altbeleganhang/$id/$nr'
     | '/api/archiv/auftragsdatei/$id'
     | '/api/archiv/mahnungsdatei/$id'
     | '/api/archiv/voranmeldungsdatei/$id'
@@ -2272,6 +2296,7 @@ export interface FileRouteTypes {
     | '/api/jahreserklaerung/arbeitszimmer/$jahr'
     | '/api/lohn/abrechnung/$id'
     | '/api/rechnung/$id/$datei'
+    | '/api/rechnunganhang-erechnung/$id/$nr'
     | '/api/steuerbescheinigung/$id/$nr'
     | '/api/uebernahmeseite/$datei/$nr'
     | '/api/vorschaubild/$art/$id'
@@ -2356,6 +2381,7 @@ export interface RootRouteChildren {
   ApiVorlagenanhangIdRoute: typeof ApiVorlagenanhangIdRoute
   ApiZaehlprotokollIdRoute: typeof ApiZaehlprotokollIdRoute
   ApiZahlungsdienstleisterCallbackRoute: typeof ApiZahlungsdienstleisterCallbackRoute
+  ApiAltbeleganhangIdNrRoute: typeof ApiAltbeleganhangIdNrRoute
   ApiArchivAuftragsdateiIdRoute: typeof ApiArchivAuftragsdateiIdRoute
   ApiArchivMahnungsdateiIdRoute: typeof ApiArchivMahnungsdateiIdRoute
   ApiArchivVoranmeldungsdateiIdRoute: typeof ApiArchivVoranmeldungsdateiIdRoute
@@ -2371,6 +2397,7 @@ export interface RootRouteChildren {
   ApiJahreserklaerungArbeitszimmerJahrRoute: typeof ApiJahreserklaerungArbeitszimmerJahrRoute
   ApiLohnAbrechnungIdRoute: typeof ApiLohnAbrechnungIdRoute
   ApiRechnungIdDateiRoute: typeof ApiRechnungIdDateiRoute
+  ApiRechnunganhangErechnungIdNrRoute: typeof ApiRechnunganhangErechnungIdNrRoute
   ApiSteuerbescheinigungIdNrRoute: typeof ApiSteuerbescheinigungIdNrRoute
   ApiUebernahmeseiteDateiNrRoute: typeof ApiUebernahmeseiteDateiNrRoute
   ApiVorschaubildArtIdRoute: typeof ApiVorschaubildArtIdRoute
@@ -3535,6 +3562,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUmsatzsteuerZmQuartalRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/altbeleganhang/$id/$nr': {
+      id: '/api/altbeleganhang/$id/$nr'
+      path: '/api/altbeleganhang/$id/$nr'
+      fullPath: '/api/altbeleganhang/$id/$nr'
+      preLoaderRoute: typeof ApiAltbeleganhangIdNrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/archiv/auftragsdatei/$id': {
       id: '/api/archiv/auftragsdatei/$id'
       path: '/api/archiv/auftragsdatei/$id'
@@ -3638,6 +3672,13 @@ declare module '@tanstack/react-router' {
       path: '/api/rechnung/$id/$datei'
       fullPath: '/api/rechnung/$id/$datei'
       preLoaderRoute: typeof ApiRechnungIdDateiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/rechnunganhang-erechnung/$id/$nr': {
+      id: '/api/rechnunganhang-erechnung/$id/$nr'
+      path: '/api/rechnunganhang-erechnung/$id/$nr'
+      fullPath: '/api/rechnunganhang-erechnung/$id/$nr'
+      preLoaderRoute: typeof ApiRechnunganhangErechnungIdNrRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/steuerbescheinigung/$id/$nr': {
@@ -3961,6 +4002,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiVorlagenanhangIdRoute: ApiVorlagenanhangIdRoute,
   ApiZaehlprotokollIdRoute: ApiZaehlprotokollIdRoute,
   ApiZahlungsdienstleisterCallbackRoute: ApiZahlungsdienstleisterCallbackRoute,
+  ApiAltbeleganhangIdNrRoute: ApiAltbeleganhangIdNrRoute,
   ApiArchivAuftragsdateiIdRoute: ApiArchivAuftragsdateiIdRoute,
   ApiArchivMahnungsdateiIdRoute: ApiArchivMahnungsdateiIdRoute,
   ApiArchivVoranmeldungsdateiIdRoute: ApiArchivVoranmeldungsdateiIdRoute,
@@ -3978,6 +4020,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiJahreserklaerungArbeitszimmerJahrRoute,
   ApiLohnAbrechnungIdRoute: ApiLohnAbrechnungIdRoute,
   ApiRechnungIdDateiRoute: ApiRechnungIdDateiRoute,
+  ApiRechnunganhangErechnungIdNrRoute: ApiRechnunganhangErechnungIdNrRoute,
   ApiSteuerbescheinigungIdNrRoute: ApiSteuerbescheinigungIdNrRoute,
   ApiUebernahmeseiteDateiNrRoute: ApiUebernahmeseiteDateiNrRoute,
   ApiVorschaubildArtIdRoute: ApiVorschaubildArtIdRoute,
