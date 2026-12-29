@@ -62,20 +62,24 @@ describe("dauerReporter", () => {
     return reporter.onEnd?.({ status: gesamt } as FullResult);
   };
 
-  it("macht einen grünen Lauf rot, wenn ein Projekt über seiner Grenze liegt", async () => {
+  it("warnt über der Grenze eines Projekts und macht den Lauf erst über dem Budget des Teils rot", async () => {
     vi.stubEnv("E2E_DAUER_PRUEFEN", "1");
     vi.stubEnv("GITHUB_STEP_SUMMARY", "");
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(await lauf(DAUER_GRENZE + 10)).toEqual({ status: "failed" });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     expect(await lauf(DAUER_GRENZE - 10)).toBeUndefined();
+    expect(log).not.toHaveBeenCalled();
+    expect(await lauf(DAUER_GRENZE + 10)).toBeUndefined();
+    expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/^::warning::E2E-Projekt ek /));
+    expect(await lauf(BUDGET_TEIL + 10)).toEqual({ status: "failed" });
+    expect(log).toHaveBeenLastCalledWith(expect.stringMatching(/^::error::E2E-Projekt ek /));
   });
 
   it("prüft nicht ohne E2E_DAUER_PRUEFEN, nicht in einem roten Lauf und ohne übersprungene Tests", async () => {
-    expect(await lauf(DAUER_GRENZE + 10)).toBeUndefined();
+    expect(await lauf(BUDGET_TEIL + 10)).toBeUndefined();
     vi.stubEnv("E2E_DAUER_PRUEFEN", "1");
     vi.stubEnv("GITHUB_STEP_SUMMARY", "");
     vi.spyOn(console, "log").mockImplementation(() => {});
-    expect(await lauf(DAUER_GRENZE + 10, "passed", "failed")).toBeUndefined();
-    expect(await lauf(DAUER_GRENZE + 10, "skipped")).toBeUndefined();
+    expect(await lauf(BUDGET_TEIL + 10, "passed", "failed")).toBeUndefined();
+    expect(await lauf(BUDGET_TEIL + 10, "skipped")).toBeUndefined();
   });
 });
