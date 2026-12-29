@@ -33,7 +33,6 @@ export function ArchivDateivorschau({
         lade={ladeERechnung}
         original={() => original}
         hatPdf={pdf}
-        dateiLink={src}
         anhangAdresse={(nr) => `/api/altbeleganhang/${datei.id}/${nr}`}
       />
     );

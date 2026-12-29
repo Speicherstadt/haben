@@ -102,7 +102,8 @@ export function ERechnungVorschau({
             )}
           </span>
         </div>
-        {hatPdf && original()}
+        {/* Ohne Link auf die Datei zeigt `original` sie selbst, auch eine XML im Rahmen des Archivs */}
+        {(hatPdf || !dateiLink) && original()}
       </div>
     );
   }
