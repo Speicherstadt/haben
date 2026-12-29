@@ -1,5 +1,5 @@
 import { ACCOUNTS, type Cents, type KontoSaldo, type Kontenrahmen } from "@haben/core";
-import { and, asc, between, eq, gt, gte, inArray, isNotNull, isNull, lt, min, ne, or, sql } from "drizzle-orm";
+import { and, asc, between, eq, gt, gte, inArray, isNotNull, isNull, lt, min, ne, not, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { ERSTES_DATUM, jahrFehler, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -109,9 +109,26 @@ export async function openingDependents(q: Q, entryId: string): Promise<{ uebern
   return { uebernahmen: row?.uebernahmen ?? 0, anlagen: row?.anlagen ?? 0 };
 }
 
-/** Erste Buchung vor einem Tag, oder null */
+/**
+ * Erste Buchung vor einem Tag, deren Salden Haben selbst vorträgt, oder null. Buchungen mit vertipptem Jahr (`inKalenderjahren`)
+ * zählen nicht, wenn sie aufgehoben sind, also zusammen auf keinem Konto etwas stehen lassen.
+ */
 export async function firstEntryBefore(q: Q, date: string): Promise<string | null> {
-  const [row] = await q.select({ date: e.date }).from(e).where(lt(e.date, date)).orderBy(asc(e.date)).limit(1);
+  const davor = lt(e.date, date);
+  const [offen] = await q
+    .select({ account: l.account })
+    .from(l)
+    .innerJoin(e, eq(l.entryId, e.id))
+    .where(and(davor, not(inKalenderjahren)))
+    .groupBy(e.kontenrahmen, l.account)
+    .having(sql`sum(${l.debit} - ${l.credit}) <> 0`)
+    .limit(1);
+  const [row] = await q
+    .select({ date: e.date })
+    .from(e)
+    .where(offen ? davor : and(davor, inKalenderjahren))
+    .orderBy(asc(e.date))
+    .limit(1);
   return row?.date ?? null;
 }
 

@@ -16,6 +16,7 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
+import { abgrenzungAmAlttag, steuerAmAlttag } from "./altbuchung-plan.ts";
 import { grenztErloeseAb } from "./bilanz-kost1.ts";
 import { kettenErloese, schlussAbschlagKostenstellen } from "./rechnungs-kostenstellen.ts";
 import { kette, type Kette, type NeuerBeleg } from "./advance-vat-kette.ts";
@@ -292,11 +293,12 @@ export async function loadAdvanceVatPlan(
     events.push({ ...event, erloesPositionen: erloese?.get(invoiceId) });
   }
   const special = sonderumsatzNachLeistung(original);
-  const changes = advanceUsesPayments(original.taxTreatment)
+  const geplant = advanceUsesPayments(original.taxTreatment)
     ? advanceVatSchedule(total, [...events, ...performance.vat])
     : special
       ? sonderumsatzAenderungen(total, events, performance)
       : [];
+  const changes = await steuerAmAlttag(q, original, geplant);
   const normalWriteOffs = events.flatMap((event) =>
     event.writtenOff?.length ? [{ date: event.date, shares: event.writtenOff.map((share) => ({ ...share, base: -share.base, tax: -share.tax })) }] : [],
   );
@@ -329,7 +331,7 @@ export async function loadAdvanceVatPlan(
           (change) => previewYear !== undefined || change.date >= transitionStart,
         )
       : bilanz
-        ? abgrenzung(erloese?.get(original.id))
+        ? await abgrenzungAmAlttag(q, original, company!.kontenrahmen, korrekturen, abgrenzung(erloese?.get(original.id)))
         : [],
   };
 }

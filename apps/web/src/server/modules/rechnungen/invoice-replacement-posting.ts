@@ -9,13 +9,14 @@ import {
   type PostingLine,
 } from "@haben/core";
 import { and, eq } from "drizzle-orm";
-import { jahrFehler } from "../../../lib/jahre.ts";
 import { schema, type Tx } from "../../db/index.ts";
-import { datevKostenstellenProblem, datumGesperrt, type openBooks, post, type Posting, reverseLinesIn } from "../buchhaltung/index.ts";
+import { datevKostenstellenProblem, type openBooks, post, type Posting, reverseLinesIn } from "../buchhaltung/index.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
+import { buchungstagAmAlttag, istAlttag } from "./altbuchung.ts";
 import { invoiceBookings } from "./invoice-booking-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
+import { paymentsReportVat } from "./invoice-tax.ts";
 import type { Invoice } from "./invoices.ts";
 
 /** Die Rechnung dokumentiert dieselbe Leistung. Nur die bereits gebuchten Zeilen ihres Papierstornos ausgleichen. */
@@ -83,33 +84,19 @@ export async function rechnungsBuchungen(
 ): Promise<Posting[]> {
   const assetDisposal = await alsAnlagenverkauf(tx, invoice, corrects);
   const bookings = await invoiceBookings(tx, invoice, totals, company.kontenrahmen, assetDisposal, corrects, positionen, waehrung);
-  const altTag = await tagDerAltbuchung(tx, company, corrects);
-  return bookings.flatMap((booking) => {
-    const lines = invoice.igAdvanceOnDelivery ? booking.lines.map((line) => ({ ...line, taxCode: null })) : booking.lines;
-    const problem = datevKostenstellenProblem(company, { ...booking, lines, description });
-    if (problem) throw new InvoiceError(problem);
+  const postings: Posting[] = [];
+  for (const booking of bookings) {
+    if (!booking.lines.length) continue;
+    // Storno und Korrektur einer Rechnung mit vertipptem Jahr; ist ihr eigenes Datum vertippt, lehnt das Hauptbuch sie ab
+    const alttag = corrects && booking.date !== invoice.issueDate && istAlttag(booking.date);
+    const date = alttag ? await buchungstagAmAlttag(tx, company, invoice, booking.date, await paymentsReportVat(invoice, tx)) : booking.date;
     // Die Forderung der EÜR bleibt gebucht. Kz 41 erhält ihre Basis aus dem Plan zur Schlusslieferung.
-    const tag = altTag ? { date: altTag, zurAltbuchung: true } : { date: booking.date };
-    return booking.lines.length ? [{ ...tag, description, sourceType: "invoice" as const, sourceId: invoice.id, lines }] : [];
-  });
-}
-
-/**
- * Der Buchungstag der stornierten oder korrigierten Rechnung, wenn er außerhalb der Jahre liegt, die Haben kennt (vertipptes
- * Jahr), sonst null. Ihre Umsatzsteuer stand dann in keiner Voranmeldung: Am Tag des Stornos gebucht minderte es die Steuer
- * eines Zeitraums, in dem sie nie enthalten war. Lässt sich dort nicht buchen (Wechsel des Kontenrahmens), bleibt es beim
- * Tag des Stornos.
- */
-async function tagDerAltbuchung(tx: Tx, company: Awaited<ReturnType<typeof openBooks>>, corrects: Invoice | undefined): Promise<string | null> {
-  if (!corrects) return null;
-  const { journalEntries: e } = schema;
-  const [gebucht] = await tx
-    .select({ date: e.date })
-    .from(e)
-    .where(and(eq(e.sourceType, "invoice"), eq(e.sourceId, corrects.id)))
-    .limit(1);
-  if (!gebucht || !jahrFehler(gebucht.date)) return null;
-  return (await datumGesperrt(tx, company, gebucht.date, true)) ? null : gebucht.date;
+    const lines = invoice.igAdvanceOnDelivery ? booking.lines.map((line) => ({ ...line, taxCode: null })) : booking.lines;
+    const problem = datevKostenstellenProblem(company, { ...booking, date, lines, description });
+    if (problem) throw new InvoiceError(problem);
+    postings.push({ date, description, sourceType: "invoice", sourceId: invoice.id, lines, ...(alttag && { zurAltbuchung: true }) });
+  }
+  return postings;
 }
 
 /**

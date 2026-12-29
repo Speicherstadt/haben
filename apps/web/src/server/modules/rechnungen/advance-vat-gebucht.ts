@@ -28,7 +28,7 @@ export const UMBUCHUNGSTEXTE = {
   bilanz: { rechnung: "Erlösabgrenzung Rechnung", anzahlung: "Bilanzierung Anzahlung" },
 } as const;
 
-async function umbuchungen(original: Original, texte: Record<string, string>, q: Db | Tx) {
+async function umbuchungen(original: Pick<Original, "id">, texte: Record<string, string>, q: Db | Tx) {
   const e = schema.journalEntries;
   const l = schema.journalLines;
   const o = schema.ownAccounts;
@@ -56,6 +56,10 @@ async function umbuchungen(original: Original, texte: Record<string, string>, q:
     )
     .orderBy(asc(e.date), asc(e.createdAt), asc(l.id));
 }
+
+/** Tage, an denen Umbuchungen der Steuer oder der Bilanz im Journal stehen */
+export const umbuchungstage = async (original: Pick<Original, "id">, art: keyof typeof UMBUCHUNGSTEXTE, q: Db | Tx): Promise<Set<string>> =>
+  new Set((await umbuchungen(original, UMBUCHUNGSTEXTE[art], q)).map(({ date }) => date));
 
 /** Tage der Verrechnungen und ihrer Aufhebungen */
 export async function verrechnungstage(original: Original, q: Db | Tx): Promise<Set<string>> {

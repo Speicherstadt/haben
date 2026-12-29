@@ -83,7 +83,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     if (!invoice.serviceFrom) issues.push("Leistungsdatum der erbrachten Teilleistung fehlt");
     if ((invoice.serviceTo ?? invoice.serviceFrom ?? "") > invoice.issueDate) issues.push("Die Teilleistung ist am Rechnungsdatum noch nicht erbracht");
   }
-  if (invoice.variant === "schluss" && (await invoiceVatDate(invoice, q)) > invoice.issueDate) {
+  if (invoice.kind === "rechnung" && invoice.variant === "schluss" && (await invoiceVatDate(invoice, q)) > invoice.issueDate) {
     issues.push("Die Schlussleistung ist am Rechnungsdatum noch nicht erbracht");
   }
   issues.push(...(lines.length === 0 ? ["Keine Positionen"] : await sphaerenIssues(q, company, invoice, lines)));

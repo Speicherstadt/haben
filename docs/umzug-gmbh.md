@@ -42,7 +42,7 @@ Statt des Knopfs steht der Grund da, wenn
 - das Jahr nach dem Stapel noch nicht begonnen hat,
 - ein Stapel einen anderen Kontenrahmen hat als die Firmendaten,
 - die Schlussbilanz nicht aufgeht (Konto ohne Posten in der Bilanz, Saldenvortragskonten 9000 bis 9009 zusammen nicht null, Aktiva ungleich Passiva),
-- es vor dem 1. Januar schon Buchungen in Haben gibt oder schon eine Eröffnung gebucht ist (zuerst stornieren),
+- es vor dem 1. Januar schon Buchungen in Haben gibt oder schon eine Eröffnung gebucht ist (zuerst stornieren; eine stornierte [Buchung mit vertipptem Jahr](umsatzsteuer-abgeben.md#buchung-mit-vertipptem-jahr) zählt nicht),
 - offene Posten oder Anlagen erst nach dem Eröffnungsjahr gegen 9000 übernommen wurden,
 - die Kasse in der Schlussbilanz im Minus steht.
 
