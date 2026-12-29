@@ -221,6 +221,32 @@ describe("BWA als CSV", () => {
     expect(csv).toContain("Hinweis;Hinweis zum Plan");
   });
 
+  it("Planherkunft: alle Bestandteile mit BWA-Zeile, Bezeichnung und Betrag, ohne Planvergleich unverändert", () => {
+    const planHerkunft = {
+      raum: [
+        { herkunft: "Bisherige Buchungen 2025", bezeichnung: "", betrag: 30_000 },
+        { herkunft: "Dauerbelege", bezeichnung: "Büromiete", betrag: 20_000 },
+      ],
+      erloese: [{ herkunft: "Von Hand", bezeichnung: "", betrag: 10_000 }],
+    };
+    const mitHerkunft = {
+      ...beispiel,
+      vergleichArt: "plan" as const,
+      vergleich: beispiel.zeitraum,
+      vergleichKumuliert: beispiel.kumuliert,
+      planHerkunft,
+    };
+    const csv = zeilen(bwaToCsv(mitHerkunft));
+    expect(csv).toContain("Planherkunft");
+    expect(csv).toContain("Zeile;Herkunft;Bezeichnung;Plan (EUR)");
+    expect(csv).toContain("Raumkosten;Bisherige Buchungen 2025;–;300,00");
+    expect(csv).toContain("Raumkosten;Dauerbelege;Büromiete;200,00");
+    expect(csv).toContain("Erlöse aus betrieblicher Tätigkeit;Von Hand;–;100,00");
+
+    const ohnePlan = { ...beispiel, planHerkunft };
+    expect(bwaToCsv(ohnePlan)).toBe(bwaToCsv(beispiel));
+  });
+
   it("entfällt der gewählte Vergleich, steht im Kopf, welcher, und in den Hinweisen, warum", () => {
     const csv = zeilen(bwaToCsv({ ...beispiel, vergleichArt: "plan", vergleich: null, vergleichKumuliert: null, vergleichHinweise: ["Kein Plan"] }));
     expect(csv).toContain("Vergleich;Plan entfällt, siehe Hinweise");

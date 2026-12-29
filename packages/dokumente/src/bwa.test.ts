@@ -1,4 +1,5 @@
 import type { BwaExport } from "@haben/core";
+import { spawnSync } from "node:child_process";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildBwaPdf, bwaPdfData } from "./bwa.ts";
@@ -107,6 +108,57 @@ describe("BWA als PDF", () => {
     ]);
     expect(data.hinweise[0]).toBe("Hinweis zum Plan");
     expect(buildBwaPdf(mitPlan).length).toBeGreaterThan(1_000);
+  });
+
+  const planHerkunft = {
+    umsatzerloese: [
+      { herkunft: "Bisherige Buchungen 2025", bezeichnung: "", betrag: 700_000 },
+      { herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300_000 },
+    ],
+    raum: [{ herkunft: "Von Hand", bezeichnung: "", betrag: 50_000 }],
+  };
+  const mitHerkunft = {
+    ...beispiel,
+    vergleichArt: "plan" as const,
+    vergleich: beispiel.zeitraum,
+    vergleichKumuliert: beispiel.kumuliert,
+    zeilen: [
+      beispiel.zeilen[0]!,
+      {
+        ...beispiel.zeilen[1]!,
+        key: "raum",
+        label: "Raumkosten",
+        betrag: 100_000,
+        kumuliert: 200_000,
+        vergleich: 80_000,
+        vergleichKumuliert: 160_000,
+        abweichung: { betrag: 20_000, prozent: 2_500 },
+        anteil: null,
+      },
+    ],
+    planHerkunft,
+  };
+
+  it("Planherkunft: PDF-Daten mit Zeile, Herkunft, Bezeichnung und Betrag", () => {
+    expect(bwaPdfData(mitHerkunft)).toMatchObject({
+      planHerkunft: [
+        { zeile: "Umsatzerlöse", herkunft: "Bisherige Buchungen 2025", bezeichnung: "–", betrag: "7.000,00" },
+        { zeile: "Umsatzerlöse", herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: "3.000,00" },
+        { zeile: "Raumkosten", herkunft: "Von Hand", bezeichnung: "–", betrag: "500,00" },
+      ],
+    });
+    expect(bwaPdfData({ ...beispiel, planHerkunft })).toMatchObject({ planHerkunft: [] });
+  });
+
+  it("Planherkunft: PDF-Text mit eindeutiger Zeilen zuordnung", () => {
+    const result = spawnSync("pdftotext", ["-layout", "-", "-"], { input: buildBwaPdf(mitHerkunft), encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    const text = result.stdout.replace(/\s+/g, " ");
+    expect(text).toContain("Planherkunft");
+    expect(text).toMatch(/Umsatzerlöse Bisherige Buchungen 2025 – 7\.000,00/);
+    expect(text).toMatch(/Umsatzerlöse Dauerbelege Wartungsvertrag 3\.000,00/);
+    expect(text).toMatch(/Raumkosten Von Hand – 500,00/);
+    expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain("Planherkunft");
   });
 
   it("Kontennachweis: Konten mit Summe der Zeile, darunter die Anlagen mit „davon“ und Vermerk", () => {

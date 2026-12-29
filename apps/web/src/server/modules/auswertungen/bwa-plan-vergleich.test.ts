@@ -185,6 +185,7 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
     const e = await auswertungen.bwaExport(auswahl, "2026-04-03");
     expect(e.zeilen).toEqual(mitBestand.zeilen);
     expect(e.vergleichHinweise).toEqual(mitBestand.plan!.hinweise);
+    expect(e).toMatchObject({ planHerkunft: mitBestand.plan!.herkunft });
     const datei = await auswertungen.bwaDatei(auswahl, "csv", "2026-04-03");
     expect(datei.format === "csv" && datei.csv).toContain("Umsatzerlöse;900,00;90,00;2000,00;-1100,00;-55,00;Unter Plan;3900,00;3000,00;4100,00");
     const pdf = await auswertungen.bwaDatei(auswahl, "pdf", "2026-04-03");
