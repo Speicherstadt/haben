@@ -7,8 +7,9 @@ import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
 /*
  * Ein eigenes Aufwandskonto zählt in der EÜR wie das Konto seiner Elternkategorie (#270). Eine Teilzahlung verteilt sich deshalb
- * auf die Zeilen der EÜR wie bei demselben Beleg ohne eigenes Konto, auch der Rundungscent (#4371). Grenze: Sind alle Positionen
- * gleich hoch, entscheidet die gebuchte Kontonummer, in welcher Zeile der Cent landet. Alle Daten sind erfunden.
+ * auf die Zeilen der EÜR wie bei demselben Beleg ohne eigenes Konto, auch der Rundungscent (#4371). Grenze: Sind die größten Zeilen
+ * nach dem Zusammenfassen je Kategorie gleich hoch, entscheidet die gebuchte Kontonummer, in welcher der Cent landet. Alle Daten
+ * sind erfunden.
  */
 
 const EIGENES_KONTO: Record<Kontenrahmen, string> = { SKR03: "4999", SKR04: "6999" };
@@ -98,6 +99,45 @@ describe.skipIf(!testDatabaseUrl)("EÜR: Teilzahlung eines Belegs mit eigenem Au
         60_000,
       );
     });
+
+    // Zwei Sätze mit demselben Steuerschlüssel (Kleinunternehmer) bleiben getrennte Zeilen, auch mit eigenem Konto.
+    // 36,90 € bezahlt mit 10,09 €: 325 + 273 + 410 = 1.008 Cent, der fehlende Cent geht an die Entnahme
+    it.each([{ konto: "ohne eigenes Konto" }, { konto: "mit eigenem Konto" }])(
+      "EÜR mit zwei Steuersätzen und Entnahme $konto",
+      async ({ konto }) => {
+        await firma(u, { ...fall, kleinunternehmer: true });
+        const ownAccountId = konto === "mit eigenem Konto" ? await eigenesKonto(fall.kontenrahmen) : null;
+        const documents = await import("../belege/index.ts");
+        u.zaehler += 1;
+        const { id } = await documents.uploadDocument(actor, {
+          bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x66, u.zaehler % 256]),
+          filename: `zwei-saetze-${u.zaehler}.jpg`,
+        });
+        await documents.updateDocument(actor, id, {
+          supplierName: "Bürohaus Beispiel GmbH",
+          supplierUstId: "",
+          invoiceNumber: `ZS-${u.zaehler}`,
+          documentDate: "2026-01-05",
+          dueDate: null,
+          payment: "bank",
+          note: "",
+          amounts: [
+            { taxRate: 1900, net: 1_000, tax: 190 },
+            { taxRate: 0, net: 2_500, tax: 0 },
+          ],
+          positions: [
+            { category: "software", taxRate: 1900, net: 1_000 },
+            { category: "software", taxRate: 0, net: 1_000, ownAccountId },
+            { category: "privatentnahme", taxRate: 0, net: 1_500 },
+          ],
+        } as DocumentInput);
+        await documents.bookDocument(actor, id);
+        const transactionId = await umsatz(u, -1_009, "2026-01-10");
+        await u.bank.allocate(actor, { kind: "document", transactionId, documentId: id, amount: -1_009 });
+        expect((await euer())["ausgabe:software"]).toBe(598);
+      },
+      60_000,
+    );
 
     // Werbung statt Geldverkehr: Software und Geldverkehr stehen in der BWA in derselben Zeile, der Cent fiele dort nicht auf
     it.each([{ konto: "ohne eigenes Konto" }, { konto: "mit eigenem Konto" }])(
