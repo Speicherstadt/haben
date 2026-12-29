@@ -249,6 +249,36 @@ describe("Lohnbuchung mit Dienstwagen aus der eigenen Abrechnung (#2293)", () =>
   });
 });
 
+describe("Lohnbuchung mit Sachbezug und Fahrtkostenzuschuss für Beschäftigte ohne Gesellschafter-Geschäftsführer (#3052)", () => {
+  // Von Hand gerechnet aus BESTAND (4.000,00 € Brutto, 2.640,17 € Netto): Im Brutto stecken 357,00 € Sachbezug Dienstwagen
+  // und 49,00 € steuerfreier Fahrtkostenzuschuss. Gehalt 4.000,00 − 357,00 − 49,00 = 3.594,00 €, Auszahlung
+  // 2.640,17 − 357,00 = 2.283,17 €, Umsatzsteuer aus dem Bruttowert 357,00 × 19/119 = 57,00 €, Erlös 300,00 €.
+  // Konten nach dem DATEV-Kontenrahmen 2026: SKR03 4152 / SKR04 6072 „Sachzuwendungen und Dienstleistungen an
+  // Arbeitnehmer“ (nicht 4153 / 6073 „an Gesellschafter-Geschäftsführer“), 4175 / 6090 „Fahrtkostenerstattung
+  // Wohnung/Arbeitsstätte“
+  const a: LohnBuchungsAbrechnung = { ...BESTAND, auszahlung: 2283_17 };
+  const sb: LohnSachbezug = { sachbezugKfz: 357_00, fahrtkostenzuschuss: 49_00, kleinunternehmer: false };
+
+  it.each([
+    ["SKR03", ["4120", "4152", "4175", "4130", "1740", "1741", "1742", "8611", "1776"]],
+    ["SKR04", ["6020", "6072", "6090", "6110", "3720", "3730", "3740", "4947", "3806"]],
+  ] as const)("%s: Sachbezug auf dem Konto für Arbeitnehmer, der Zuschuss auf der Fahrtkostenerstattung, beides nicht im Gehalt", (kr, k) => {
+    const r = lohnBuchung(a, kr, "gmbh", sb);
+    if (!r.ok) throw new Error(r.meldung);
+    expect(r.lines.map((l) => [l.account, l.debit, l.credit, l.taxCode])).toEqual([
+      [k[0], 3594_00, 0, null],
+      [k[1], 357_00, 0, null],
+      [k[2], 49_00, 0, null],
+      [k[3], 937_60, 0, null],
+      [k[4], 0, 2283_17, null],
+      [k[5], 0, 539_83, null],
+      [k[6], 0, 820_00 + 937_60, null],
+      [k[7], 0, 300_00, "USt19"],
+      [k[8], 0, 57_00, "USt19"],
+    ]);
+  });
+});
+
 describe("Lohnkonten im Kontenrahmen", () => {
   /** Alle anderen Konten, die Haben bebucht */
   function andereKonten(kr: Kontenrahmen): Set<string> {
