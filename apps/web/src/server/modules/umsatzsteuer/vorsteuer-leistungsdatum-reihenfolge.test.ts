@@ -322,6 +322,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       await bank.reverseAllocation(actor, z, "2026-01-08");
       const umsatz = await bankumsatz(-11_662, "2025-12-10");
       await bank.allocateWithRest(actor, { transactionId: umsatz, target: { kind: "document", documentId: id }, rest: "skontoErhalten" });
+      // Nur das Journal, aus dem gemeldet wird: Die Belegliste zu Kz 66 zeigt die Minderung durch das Skonto hier nicht
       const { journal } = await beideQuellen(M([2025, 12], 7));
       expect({ journal, zw: await zw() }).toEqual({ journal: [1_900, -38, 0, 0, 0, 0, 0], zw: 0 });
     });
