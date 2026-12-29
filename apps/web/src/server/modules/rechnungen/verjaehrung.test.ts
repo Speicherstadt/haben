@@ -139,7 +139,18 @@ describe.skipIf(!testDatabaseUrl)("Verjährung in den Kennzahlen der Übersicht 
     expect(stande.count).toBe(2);
   });
 
-  it("nimmt bei Raten die Fälligkeit laut Rechnung, beim Leistungszeitraum sein Ende", async () => {
+  it("nimmt bei Raten einer Vorauszahlung die Fälligkeit laut Rechnung", async () => {
+    const a = await rechnung("2023-12-01", "2024-02-10");
+    const raten = [
+      { dueDate: "2024-03-15", amount: 5_950 },
+      { dueDate: "2024-04-15", amount: 5_950 },
+    ];
+    await rechnungen.ratenzahlungVereinbaren(actor, { invoiceId: a.id, installments: raten }, "2023-12-10");
+    expect(await stand("2026-11-01")).toMatchObject({ count: 1, erste: { id: a.id } });
+    expect(await stand("2027-11-01")).toBeNull();
+  });
+
+  it("nimmt beim Leistungszeitraum sein Ende und zählt Rechnungen mit Raten ganz", async () => {
     const a = await rechnung("2023-03-10");
     const raten = [
       { dueDate: "2024-01-15", amount: 5_950 },

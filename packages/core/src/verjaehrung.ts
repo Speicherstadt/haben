@@ -10,8 +10,8 @@ import { kalenderjahr } from "./wirtschaftsjahr.ts";
 const WARNEN_AB = "10-01";
 
 /**
- * Verjährt die offene Forderung voraussichtlich am 31.12. des Jahres von `heute`? Entstanden ist sie frühestens mit der
- * Leistung und spätestens mit der Fälligkeit; liegen beide in verschiedenen Jahren, zählt das frühere (#4379, fachlich noch abzustimmen).
+ * Verjährt die offene Forderung voraussichtlich am 31.12. des Jahres von `heute`? Es zählt das frühere Jahr von Leistung und
+ * Fälligkeit (#4379, fachlich noch abzustimmen).
  */
 export function verjaehrtZumJahresende(leistung: string, faellig: string, heute: string): boolean {
   if (heute.slice(5) < WARNEN_AB) return false;

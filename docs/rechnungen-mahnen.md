@@ -139,7 +139,7 @@ Beanstandet der Kunde eine Rechnung oder hat er die Zahlung zugesagt, nimmst du 
 
 Ab dem 1. Oktober meldet die [Übersicht](einrichtung-oberflaeche.md#die-übersicht) offene Rechnungen, die **voraussichtlich** am 31.12. verjähren. Eine Mahnung allein hält die Verjährung nicht auf; hemmen kann sie etwa die Zustellung eines Mahnbescheids (§ 204 Abs. 1 Nr. 3 BGB).
 
-Haben rechnet mit der regelmäßigen Frist: drei Jahre (§ 195 BGB) ab dem Ende des Jahres, in dem der Anspruch entstanden ist (§ 199 Abs. 1 BGB). Dafür nimmt es die Jahre von Leistung (ohne Angabe das Rechnungsdatum) und Fälligkeit, bei Raten die Fälligkeit laut Rechnung. Liegen sie in verschiedenen Jahren, zählt das frühere; der Hinweis kommt dann im Zweifel ein Jahr zu früh.
+Haben rechnet mit der regelmäßigen Frist: drei Jahre (§ 195 BGB) ab dem Ende des Jahres, in dem der Anspruch entstanden ist (§ 199 Abs. 1 BGB). Dafür nimmt es die Jahre von Leistung (ohne Angabe das Rechnungsdatum) und Fälligkeit, bei Raten die Fälligkeit laut Rechnung. Liegen sie in verschiedenen Jahren, zählt das frühere; der Hinweis kommt dann im Zweifel zu früh und im späteren Jahr nicht noch einmal.
 
 Gezählt wird, was der Kunde noch schuldet, Korrekturen abgezogen. Ausgebuchte, bezahlte, stornierte und [abgetretene](rechnungen-zahlungswege.md) Rechnungen fehlen.
 
@@ -151,7 +151,7 @@ Eine Teilzahlung unterdrückt den Hinweis nicht. Sie kann als Anerkenntnis die F
 Der Hinweis ist keine Rechtsauskunft. Haben berücksichtigt nicht,
 
 - eine Hemmung, etwa durch Verhandlungen (§ 203 BGB) oder Mahnbescheid (§ 204 BGB),
-- einen Neubeginn (§ 212 BGB), etwa durch Teilzahlung oder ein anderes Anerkenntnis,
+- einen Neubeginn (§ 212 BGB), auch durch ein anderes Anerkenntnis,
 - andere Fristen, etwa zehn Jahre beim Kaufpreis für ein Grundstück (§ 196 BGB), oder vertraglich geänderte.
 
 Ob eine Forderung verjährt ist, klärst du im Zweifel mit einer Anwältin oder einem Anwalt.
