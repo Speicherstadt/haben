@@ -331,7 +331,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   );
   api.widerrufen("Testbank");
   await bankseite("Testbank Girokonto …9890");
-  const abgelehnt = "Abruf fehlgeschlagen: Die Zustimmung bei der Bank gilt nicht mehr, bitte neu anmelden (HTTP 401).";
+  const abgelehnt = "Abruf fehlgeschlagen: Die Zustimmung bei der Bank gilt nicht mehr (HTTP 401). Melde dich mit „Neu anmelden“ noch einmal bei der Bank an.";
   expect(await gefragt(() => kopf().getByRole("button", { name: "Jetzt abrufen" }).click(), abgelehnt)).toEqual(["transactions giro ohne gültige Sitzung"]);
   await expect(kopf().getByRole("button", { name: "Jetzt abrufen" })).toBeDisabled();
   await zuVerbindungen();

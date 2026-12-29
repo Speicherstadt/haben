@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { EnableBankingClient, enableBankingZugangAbgelehnt, type Aspsp, type EnableBankingClientOptions } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { mitPunkt } from "../../../lib/format.ts";
 import { BankError } from "./bank-error.ts";
 import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -84,8 +85,8 @@ export async function saveEnableBankingSettings(actor: string, input: z.input<ty
   } catch (error) {
     throw new BankError(
       enableBankingZugangAbgelehnt(error)
-        ? `${fehlertext(error)}. Passen Application ID und Schlüssel zusammen?`
-        : `Der Zugang ließ sich nicht prüfen: ${fehlertext(error)}`,
+        ? `${fehlertext(error)} Passen Application ID und Schlüssel zusammen?`
+        : mitPunkt(`Der Zugang ist nicht gespeichert: ${fehlertext(error)}`),
     );
   }
   const values = { applicationId: data.applicationId, ciphertext: encrypt(new TextEncoder().encode(pem)), updatedAt: new Date() };
@@ -128,7 +129,7 @@ export async function listBanks(country = "DE") {
     try {
       bankCache = { country, at: Date.now(), banks: await (await client()).aspsps(country) };
     } catch (error) {
-      throw new BankError(`Bankliste nicht abrufbar: ${fehlertext(error)}`);
+      throw new BankError(mitPunkt(`Bankliste nicht abrufbar: ${fehlertext(error)}`));
     }
   }
   return bankCache.banks

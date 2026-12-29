@@ -169,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Schutz beim Bankabruf (Postgres
       it("aus der Antwort stehen nicht in der Meldung", async () => {
         await ebVerbinden();
         Object.assign(eb.zustand, { status: 500, meldung: text });
-        expect((await eine()).meldung).toBe("Abruf fehlgeschlagen: Enable Banking hat gerade eine Störung (HTTP 500).");
+        expect((await eine()).meldung).toBe("Abruf fehlgeschlagen: Enable Banking hat gerade eine Störung (HTTP 500). Versuche es später noch einmal.");
       });
 
       it("aus einem Netzwerkfehler fallen weg, ein langer wird gekürzt", async () => {

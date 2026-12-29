@@ -97,7 +97,7 @@ export async function startConnection(
       psuType,
     }));
   } catch (error) {
-    throw new BankError(`Die Verbindung konnte nicht gestartet werden: ${fehlertext(error)}`);
+    throw new BankError(mitPunkt(`Die Verbindung konnte nicht gestartet werden: ${fehlertext(error)}`));
   }
   await withActor(actor, async (tx) => {
     await abgebrocheneVersucheLoeschen(tx);
@@ -136,7 +136,7 @@ export async function completeConnection(
   try {
     session = await (await client()).createSession(input.code);
   } catch (error) {
-    return fehlversuchSpeichern(actor, connection, `Die Verbindung konnte nicht abgeschlossen werden: ${fehlertext(error)}`);
+    return fehlversuchSpeichern(actor, connection, mitPunkt(`Die Verbindung konnte nicht abgeschlossen werden: ${fehlertext(error)}`));
   }
 
   const { konten, fremd, ohneIban } = freigegebeneKonten(session.accounts);
@@ -297,7 +297,9 @@ async function syncConnectionMitVerbindung(
     const message = [...konflikte, mitPunkt(`Abruf fehlgeschlagen: ${fehlertext(error)}`)].join(" ");
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
-    result.error = enableBankingZugangAbgelehnt(error) ? `${message} Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;
+    // Auch bei einem bekannten anderen Grund: Die Verbindung ruht, bis man sich neu anmeldet
+    const vermutung = enableBankingZugangAbgelehnt(error) ? " Die Zustimmung ist vermutlich abgelaufen oder widerrufen." : "";
+    result.error = expired ? `${message}${vermutung} Melde dich mit „Neu anmelden“ noch einmal bei der Bank an.` : message;
     // Ein harter Fehler wiegt schwerer als vorherige Konflikte einzelner Konten
     result.konflikt = false;
   }

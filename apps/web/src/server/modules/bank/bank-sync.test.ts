@@ -322,7 +322,7 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     const result = await sync.syncConnection(actor, connection!.id);
     api.state.expired = false;
     expect(result.error).toBe(
-      "Abruf fehlgeschlagen: Enable Banking lehnt den Zugang ab (HTTP 401). Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.",
+      "Abruf fehlgeschlagen: Enable Banking lehnt den Zugang ab (HTTP 401). Die Zustimmung ist vermutlich abgelaufen oder widerrufen. Melde dich mit „Neu anmelden“ noch einmal bei der Bank an.",
     );
     const [after] = await verbindungen.listConnections();
     expect(after!.status).toBe("abgelaufen");
@@ -624,13 +624,25 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
 
   it.each([
     ["den Enable Banking ablehnt", 401, undefined, "Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?"],
+    // Den Code nennt der Satz nur, der Grund bleibt eine Vermutung
+    [
+      "den es mit einem anderen Code ablehnt",
+      403,
+      "WRONG_CREDENTIALS_PROVIDED",
+      "Enable Banking lehnt den Zugang ab (HTTP 403, WRONG_CREDENTIALS_PROVIDED). Passen Application ID und Schlüssel zusammen?",
+    ],
     [
       "der noch kein Konto hat",
       403,
       "NO_ACCOUNTS_ADDED",
-      "Der Zugang ließ sich nicht prüfen: In der Anwendung bei Enable Banking ist noch kein Konto verknüpft (HTTP 403)",
+      "Der Zugang ist nicht gespeichert: In der Anwendung bei Enable Banking ist noch kein Konto verknüpft (HTTP 403). Verknüpfe es dort im Kontrollzentrum.",
     ],
-    ["den es wegen einer Störung nicht prüft", 500, undefined, "Der Zugang ließ sich nicht prüfen: Enable Banking hat gerade eine Störung (HTTP 500)"],
+    [
+      "den es wegen einer Störung nicht prüft",
+      500,
+      undefined,
+      "Der Zugang ist nicht gespeichert: Enable Banking hat gerade eine Störung (HTTP 500). Versuche es später noch einmal.",
+    ],
   ])("speichert keinen Zugang, %s", async (_name, status, error, meldung) => {
     const { EnableBankingClient } = await import("@haben/import");
     const reject = (async () => Response.json({ message: "Invalid JWT", error }, { status })) as unknown as typeof fetch;

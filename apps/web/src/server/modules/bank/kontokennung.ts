@@ -24,6 +24,6 @@ export async function kontokennung(account: BankConnectionAccount, details: () =
     return (await details()).identification_hash || null;
   } catch (error) {
     if (error instanceof EnableBankingApiError && error.status === 404) return null;
-    throw new BankError(mitPunkt(`Kennung des Kontos bei der Bank nicht abrufbar, nichts gespeichert: ${fehlertext(error)}`));
+    throw new BankError(mitPunkt(`Nichts gespeichert, weil die Kennung des Kontos bei der Bank nicht abrufbar war: ${fehlertext(error)}`));
   }
 }

@@ -301,22 +301,28 @@ function errorCode(body: string): string | null {
   }
 }
 
-const ZUSTIMMUNG_BEENDET = "Die Zustimmung bei der Bank gilt nicht mehr, bitte neu anmelden";
+/** Was los ist und, wenn die Person etwas tun kann, der nächste Schritt; dazwischen steht der Status */
+type Satz = readonly [grund: string, schritt?: string];
+
+const SPAETER = "Versuche es später noch einmal.";
+/** Den Schritt „Neu anmelden“ nennt der Aufrufer, er kennt den Knopf und den Stand der Verbindung */
+const ZUSTIMMUNG_BEENDET: Satz = ["Die Zustimmung bei der Bank gilt nicht mehr"];
 
 /** Fehlercodes (ErrorCode, https://enablebanking.com/docs/api/reference/#errorcode), zu denen Haben mehr sagen kann als zum Status */
-const CODES = new Map([
-  ["ASPSP_TIMEOUT", "Die Bank antwortet gerade nicht"],
-  ["ASPSP_ERROR", "Die Bank meldet einen Fehler, meist eine vorübergehende Störung"],
-  ["WRONG_TRANSACTIONS_PERIOD", "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus"],
+const CODES = new Map<string, Satz>([
+  ["ASPSP_TIMEOUT", ["Die Bank antwortet gerade nicht", SPAETER]],
+  ["ASPSP_ERROR", ["Die Bank meldet einen Fehler, meist eine vorübergehende Störung", SPAETER]],
+  ["WRONG_TRANSACTIONS_PERIOD", ["Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus", "Importiere die fehlenden Tage als Datei."]],
   // Ohne den Nutzer oft nur vier Abrufe am Tag; Enable Banking rät, sechs Stunden zu warten (https://enablebanking.com/docs/faq/)
-  ["ASPSP_RATE_LIMIT_EXCEEDED", "Die Bank erlaubt gerade keine weiteren Abrufe, warte etwa sechs Stunden"],
+  ["ASPSP_RATE_LIMIT_EXCEEDED", ["Die Bank erlaubt gerade keine weiteren Abrufe", "Versuche es in etwa sechs Stunden noch einmal."]],
   ["EXPIRED_SESSION", ZUSTIMMUNG_BEENDET],
   ["REVOKED_SESSION", ZUSTIMMUNG_BEENDET],
   ["CLOSED_SESSION", ZUSTIMMUNG_BEENDET],
-  ["ASPSP_PSU_ACTION_REQUIRED", "Die Bank verlangt erst etwas von dir, sieh im Online-Banking nach"],
-  ["ASPSP_ACCOUNT_NOT_ACCESSIBLE", "Du hast bei der Bank keinen Zugriff auf dieses Konto, oder es gibt es nicht"],
-  ["REDIRECT_URI_NOT_ALLOWED", "In der Anwendung bei Enable Banking fehlt die Redirect URL von Haben"],
-  ["NO_ACCOUNTS_ADDED", "In der Anwendung bei Enable Banking ist noch kein Konto verknüpft"],
+  ["ASPSP_PSU_ACTION_REQUIRED", ["Die Bank verlangt erst etwas von dir", "Sieh im Online-Banking nach, was offen ist."]],
+  ["ASPSP_ACCOUNT_NOT_ACCESSIBLE", ["Dieses Konto gibt es bei der Bank nicht, oder du hast keinen Zugriff darauf"]],
+  ["REDIRECT_URI_NOT_ALLOWED", ["In der Anwendung bei Enable Banking fehlt die Redirect URL von Haben", "Trage sie dort ein."]],
+  ["NO_ACCOUNTS_ADDED", ["In der Anwendung bei Enable Banking ist noch kein Konto verknüpft", "Verknüpfe es dort im Kontrollzentrum."]],
+  ["UNAUTHORIZED_IP", ["Enable Banking lässt die IP-Adresse deines Servers nicht zu"]],
 ]);
 
 /** 401 oder 403 ohne einen Code, der den Grund nennt: Ob es am Schlüssel oder an der Zustimmung liegt, kann nur der Aufrufer vermuten */
@@ -324,19 +330,20 @@ export function enableBankingZugangAbgelehnt(error: unknown): boolean {
   return error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403) && !CODES.has(error.code ?? "");
 }
 
-function statusText(status: number): string {
-  if (status === 401 || status === 403) return "Enable Banking lehnt den Zugang ab";
-  if (status === 408) return "Enable Banking antwortet gerade nicht";
-  if (status === 429) return "Zu viele Abrufe, versuche es später noch einmal";
-  return status >= 500 ? "Enable Banking hat gerade eine Störung" : "Enable Banking hat die Anfrage abgelehnt";
+function satzZumStatus(status: number): Satz {
+  if (status === 401 || status === 403) return ["Enable Banking lehnt den Zugang ab"];
+  if (status === 408) return ["Enable Banking antwortet gerade nicht", SPAETER];
+  if (status === 429) return ["Zu viele Abrufe", SPAETER];
+  return status >= 500 ? ["Enable Banking hat gerade eine Störung", SPAETER] : ["Enable Banking hat die Anfrage abgelehnt"];
 }
 
 /**
- * Satz ohne Schlusspunkt, der Aufrufer setzt ihn ein; den Status braucht die Doku (docs/bank-abruf.md). Die Texte der Antwort bleiben
- * weg: Sie sind englisch und für Entwickler gedacht, und ein Proxy antwortet mit HTML. Einen unbekannten Code nennt der Satz.
+ * Den Status braucht die Doku (docs/bank-abruf.md). Die Texte der Antwort bleiben weg: Sie sind englisch und für Entwickler gedacht,
+ * und ein Proxy antwortet mit HTML. Einen unbekannten Code nennt die Meldung, damit man danach suchen kann.
  */
 function errorText(status: number, code: string | null): string {
-  const known = CODES.get(code ?? "");
-  if (known) return `${known} (HTTP ${status})`;
-  return `${statusText(status)} (HTTP ${status}${code && /^[A-Z][A-Z_]{1,59}$/.test(code) ? `, ${code}` : ""})`;
+  const bekannt = CODES.get(code ?? "");
+  const [grund, schritt] = bekannt ?? satzZumStatus(status);
+  const zusatz = !bekannt && code && /^[A-Z][A-Z_]{1,59}$/.test(code) ? `, ${code}` : "";
+  return `${grund} (HTTP ${status}${zusatz}).${schritt ? ` ${schritt}` : ""}`;
 }
