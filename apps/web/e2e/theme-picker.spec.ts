@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { THEMES } from "../src/lib/theme.ts";
+import { HOVER_DELAY_MS } from "../src/lib/theme-picker.ts";
 import { SESSION } from "./daten.ts";
 import { abgearbeitet, gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -327,13 +328,20 @@ test("Handy: Ende oder ein Buchstabe auf dem Feld öffnen das Blatt ohne Probe, 
 
 test("Maus: Streifen probt nicht sofort, Verlassen der Liste beendet die Probe", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
+  await page.clock.install();
   const button = await openPicker(page);
   const html = page.locator("html");
   await button.click();
   const [colorColumn] = await columns(button);
+  // Uhr anhalten: Sonst kann die Probe unter Last schon da sein, bevor der Test die Farbe davor liest
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await colorColumn.getByRole("option", { name: "Ozean" }).hover();
-  // Erst nach kurzem Verweilen (150ms) färbt die Probe um
+  await abgearbeitet(page);
+  // Erst nach kurzem Verweilen färbt die Probe um
+  await page.clock.runFor(HOVER_DELAY_MS - 1);
+  await abgearbeitet(page);
   expect(await html.getAttribute("data-theme")).toBe("wald");
+  await page.clock.runFor(1);
   await expect(html).toHaveAttribute("data-theme", "ozean");
   await page.mouse.move(1000, 100);
   await expect(html).toHaveAttribute("data-theme", "wald");

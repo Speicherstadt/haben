@@ -39,7 +39,7 @@ import { documentQuerySchema, documentUploadSchema, type documentSchema, type do
 // Einzelansicht; `status` bleibt roh (`neu`).
 type ListRow = Omit<
   Awaited<ReturnType<typeof listDocuments>>[number],
-  "splitCount" | "ownAccount" | "keinBeleg" | "angekuendigterAbschlag" | "kursMonat" | "suchBruttoEuro" | "suchBruttoFremd"
+  "splitCount" | "ownAccount" | "keinBeleg" | "angekuendigterAbschlag" | "kursMonat" | "suchBruttoEuro" | "suchBruttoFremd" | "eRechnung"
 >;
 /** Mit der Rechtsform: bookingIssues meldet eine Entnahmezeile bei GmbH und UG wie das Buchen (#1975) */
 type Loaded = NonNullable<Awaited<ReturnType<typeof getDocument>>> &

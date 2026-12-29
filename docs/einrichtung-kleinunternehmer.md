@@ -13,8 +13,8 @@ Nutzt du die Kleinunternehmerregelung nach § 19 UStG, setzt du unter **Einstell
 | --- | --- |
 | Rechnungen | Vorgabe ist „Kleinunternehmer, ohne Umsatzsteuer“ mit 0 % und dem entsprechenden Hinweis. Eigene Steuerbefreiungen nach § 4 Nr. 14 Buchst. a oder Nr. 21 und bestätigte Auslandsleistungen lassen sich gesondert zuordnen. Dieselbe Auswahl gilt für Angebote und wiederkehrende Rechnungen, nicht für eine Rechnung über eine Leistung aus einem Jahr vor dem [Wechsel](#wechsel-zum-kleinunternehmer). Siehe [Rechnungen](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung). |
 | Belege | Gebucht ohne Vorsteuerabzug: der Bruttobetrag geht auf das Aufwandskonto. Siehe [Belege](belege-buchen.md#ohne-vorsteuerabzug). |
-| Voranmeldung | Die Seite weist darauf hin, dass du in der Regel keine Voranmeldung abgibst; wann doch, steht unter [Umsatzsteuer-Voranmeldung](umsatzsteuer.md#voraussetzungen). |
-| Übersicht | Die Aufgaben „Voranmeldung senden“, zum ELSTER-Zertifikat und zu den Firmendaten für ELSTER entfallen. |
+| Voranmeldung | Ein Hinweis auf der Seite sagt, ob du wegen § 13b oder eines Erwerbs aus der EU melden musst; Näheres unter [Umsatzsteuer-Voranmeldung](umsatzsteuer.md#voraussetzungen). |
+| Übersicht | Die Aufgaben „Voranmeldung senden“, zum ELSTER-Zertifikat und zu den Firmendaten für ELSTER entfallen, solange du im zuletzt abgelaufenen Zeitraum nicht [selbst Umsatzsteuer schuldest](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer) und keine frühere Voranmeldung überfällig ist. |
 | EÜR | Die Einnahmen stehen in der Zeile „Betriebseinnahmen als umsatzsteuerlicher Kleinunternehmer“. |
 
 ## Grenzen

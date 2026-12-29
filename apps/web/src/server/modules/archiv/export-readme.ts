@@ -196,16 +196,26 @@ stammdaten/kostenstellen.csv
                            Gegenbeleg-ID): am Tag der Verrechnung wie eine Zahlung
                            auf beide Belege, dem Betrieb der KOST1 des jeweiligen
                            Belegs, bei mehreren anteilig. Die Beleg-ID ist im Journal
-                           die Quell-ID des Belegs. Verbraucht ein Beleg eine
-                           Aufladung, zählt er ebenso nach seiner KOST1; der Aufwand
-                           der Aufladung, den die Verrechnung zurückgibt, trägt keine
-                           KOST1 und zählt zum Betrieb für Buchungen ohne KOST1.
+                           die Quell-ID des Belegs. Die KOST1 steht im Journal des
+                           Jahres, in dem Haben den Beleg gebucht hat. Das kann vor
+                           dem Belegjahr liegen.
+                           Die Gegenzeile („Hebt auf“) wirkt mit umgekehrtem Vorzeichen
+                           am Tag der Aufhebung.
+                           Bucht die Verrechnung Vorsteuer vom Zwischenkonto um,
+                           tragen die Steuerzeilen die KOST1 des Belegs. Die Umbuchung
+                           zählt nicht noch einmal als Ausgabe.
+                           Verbraucht ein Beleg eine Aufladung, zählt er ebenso nach
+                           seiner KOST1. Der Aufwand der Aufladung, den die Verrechnung
+                           zurückgibt, trägt keine KOST1 und zählt zum Betrieb für
+                           Buchungen ohne KOST1.
                          - Verrechnungen einer Rechnung mit ihrer Korrektur
                            (rechnungen/verrechnungen.csv, ebenfalls Quelle
-                           „Verrechnung“, aber ohne Spalte für die Quell-ID): keine
-                           Zahlung; spätere Zahlungen auf die Rechnung verteilt Haben
-                           über den Rest, der nach der Korrektur bleibt, nicht über
-                           alle Zeilen der Rechnung.
+                           „Verrechnung“, aber ohne Spalte für die Quell-ID):
+                           Es fließt kein Geld. Bei Skonto oder Forderungsausfall
+                           kann die Verrechnung die Zuordnung von Entgelt und
+                           Umsatzsteuer je Betrieb berichtigen. Spätere Zahlungen
+                           auf die Rechnung verteilt Haben über den Rest, der nach
+                           der Korrektur bleibt.
                          - Gewerbesteuer mit Zinsen und Zuschlägen: dem Betrieb mit
                            Einkunftsart „gewerbe“ in stammdaten/firma.json (betriebe),
                            wenn es genau einen gibt.

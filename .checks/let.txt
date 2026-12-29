@@ -791,7 +791,6 @@
 1 packages/import/src/vivid/client.ts let cursor
 1 packages/import/src/vivid/client.ts let data
 1 packages/import/src/vivid/client.ts let page
-1 packages/import/src/vivid/client.ts let response
 1 packages/import/src/wiso/anlagenregister.ts let account
 1 packages/import/src/wiso/anlagenregister.ts let groupStart
 1 packages/import/src/wiso/anlagenregister.ts let index

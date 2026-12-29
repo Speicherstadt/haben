@@ -96,7 +96,7 @@ export interface IgErwerbSource extends InputTaxSource {
  */
 export interface VatFigures {
   versteuerung: "ist" | "soll";
-  /** Kleinunternehmer geben keine Voranmeldung ab */
+  /** Kleinunternehmer am Ende des Zeitraums; Voranmeldung nur mit selbst geschuldeter Steuer (§ 18 Abs. 4a UStG) */
   kleinunternehmer: boolean;
   /** Bemessungsgrundlagen und Steuer, wie gebucht (noch nicht auf volle Euro abgeschnitten) */
   kz81: Cents;

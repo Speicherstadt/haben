@@ -13,7 +13,14 @@ import { vorpruefungAdresse } from "../../../lib/vorpruefung-ziel.ts";
 import { z } from "zod";
 import { freigabenHinweise, vatAbgleich, vorpruefung } from "../auswertungen/index.ts";
 import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
-import { computeVatFigures, dauerfristFor, kleinunternehmerAmMonatsende, loadFrequencies, returnsForPeriod } from "../umsatzsteuer/index.ts";
+import {
+  computeVatFigures,
+  dauerfristFor,
+  kleinunternehmerAmMonatsende,
+  ladeSelbstGeschuldet,
+  loadFrequencies,
+  returnsForPeriod,
+} from "../umsatzsteuer/index.ts";
 import { McpError } from "./tokens.ts";
 import { euro, link, type McpTool, tool } from "./werkzeug.ts";
 
@@ -45,6 +52,14 @@ export function kleinunternehmerFor(period: VatPeriod): Promise<boolean> {
   return kleinunternehmerForMonth(last.year, last.month);
 }
 
+/** Kleinunternehmer, der im Zeitraum keine Steuer selbst schuldet und deshalb keine Voranmeldung abgibt (§ 18 Abs. 4a UStG) */
+export async function ohneVoranmeldung(period: VatPeriod): Promise<boolean> {
+  return (await kleinunternehmerFor(period)) && !(await ladeSelbstGeschuldet()).imZeitraum(period);
+}
+
+export const HINWEIS_OHNE_VORANMELDUNG =
+  "Kleinunternehmer: In diesem Zeitraum ist keine selbst geschuldete Steuer gebucht (§ 13b UStG oder Erwerb aus der EU), eine Voranmeldung ist dann in der Regel nicht nötig (§ 18 Abs. 4a UStG).";
+
 export const VORANMELDUNG_TOOLS: McpTool[] = [
   tool({
     name: "umsatzsteuer_voranmeldung",
@@ -63,12 +78,13 @@ export const VORANMELDUNG_TOOLS: McpTool[] = [
     },
     run: async ({ zeitraum }, { today }) => {
       const period = await periodFrom(zeitraum, today);
-      const [company, returns, figures, abgleich, kleinunternehmer] = await Promise.all([
+      const [company, returns, figures, abgleich, kleinunternehmer, nichtNoetig] = await Promise.all([
         loadCompany(),
         returnsForPeriod(period),
         computeVatFigures(period),
         vatAbgleich(period),
         kleinunternehmerFor(period),
+        ohneVoranmeldung(period),
       ]);
       const current = returns.find((r) => r.status === "draft") ?? returns[0] ?? null;
       const issues = [...(await freigabenHinweise(period, today)), ...(await vorpruefung(period, figures, { abgleich, heute: today }))];
@@ -76,6 +92,7 @@ export const VORANMELDUNG_TOOLS: McpTool[] = [
         zeitraum: periodKey(period),
         bezeichnung: periodLabel(period),
         kleinunternehmer,
+        ...(nichtNoetig ? { hinweis: HINWEIS_OHNE_VORANMELDUNG } : {}),
         versteuerung: figures.versteuerung,
         faellig: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
         ausDenBuchungen: {

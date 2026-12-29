@@ -14,7 +14,7 @@ aufgebaut ist, steht unter [Issues schreiben](https://haben.app/mitwirken.html#i
 gehen auf [Discord](https://discord.gg/CT2GQytSYH).
 
 **Keine echten Belegdaten, Steuernummern, IBANs oder Zugangsdaten** in Issues, auf Discord, in Screenshots oder Logs. Sicherheitslücken
-bitte privat melden, siehe [SECURITY.md](SECURITY.md).
+bitte nie als Issue, der Weg steht in [SECURITY.md](SECURITY.md).
 
 ## Etwas übernehmen
 

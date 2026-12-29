@@ -1,41 +1,46 @@
 ---
 title: "Steuer-Rücklage im Einzelunternehmen"
 description: >-
-  Die Karte zeigt, wie viel du für Einkommen- und Umsatzsteuer zurücklegen solltest und ob deine
+  Die Karte zeigt, wie viel du für Einkommensteuer, Gewerbesteuer und Umsatzsteuer zurücklegen solltest und ob deine
   Rücklagekonten dafür reichen.
 ---
 
 # Steuer-Rücklage
 
-Im Einzelunternehmen sagt die Karte **Steuer-Rücklage** unter dem Verlauf, wie viel du für Einkommensteuer und Umsatzsteuer ungefähr zurücklegen solltest und ob deine Steuer- und Rücklagekonten dafür reichen.
+Im Einzelunternehmen schätzt die Karte **Steuer-Rücklage** unter dem Verlauf, wie viel du für Einkommensteuer, Gewerbesteuer und Umsatzsteuer zurücklegen solltest und ob deine Konten dafür reichen.
 
 ## So stellst du sie ein
 
-1. Trag deinen **Anteil vom Gewinn** in Prozent ein. Du nimmst etwa die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres, wenn du keine anderen Einkünfte hattest. Ändern kann ihn nur der Inhaber.
+1. Trag für Einkommensteuer, Soli und Kirchensteuer deinen **Anteil vom Gewinn** in Prozent ein. Hattest du keine anderen Einkünfte, kannst du dafür die Steuer aus dem letzten Bescheid durch den damaligen Gewinn teilen. Nur der Inhaber kann den Prozentsatz ändern.
 2. Gib den Konten für die Rücklage den [Zweck](bank-konto-einstellungen.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“.
+
+**Den Prozentsatz bei einem Gewerbebetrieb mit Steuerberatung abstimmen.** Die Gewerbesteuer kann die Einkommensteuer mindern ([§ 35 EStG](https://www.gesetze-im-internet.de/estg/__35.html)). Stammt dein Prozentsatz aus einem Bescheid mit dieser Ermäßigung, ist sie schon berücksichtigt. Stammt er aus einem Jahr ohne Gewerbesteuer, legst du möglicherweise zu viel zurück. Haben berechnet die Einkommensteuer und die Ermäßigung nicht.
 
 ## So rechnet die Karte
 
 | Zeile | Woher | Beispiel |
 | --- | --- | --- |
-| Gewinn | EÜR bzw. steuerlicher Bilanzgewinn des laufenden Jahres bis heute | 40.000 € |
-| Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 12.000 € |
-| Gezahlte Vorauszahlungen | Einkommensteuer, Soli und Kirchensteuer für das laufende Jahr, im Bankabgleich als [Steuerzahlung](bank-steuern-darlehen.md) zugeordnet | −6.000 € |
-| Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 6.000 € |
+| Gewinn | EÜR bzw. steuerlicher Bilanzgewinn nach den bisherigen Buchungen des laufenden Jahres | 60.000 € |
+| Davon 30 % | dein Anteil vom Gewinn, bei Verlust 0 € | 18.000 € |
+| Vorauszahlungen für Einkommensteuer, Soli und Kirchensteuer | im Bankabgleich dem laufenden Jahr zugeordnet | −6.000 € |
+| Noch für die Einkommensteuer | Anteil abzüglich Vorauszahlungen, mindestens 0 € | 12.000 € |
+| Gewerbesteuer (Hebesatz 410 %) | wie in der [Jahreserklärung](jahreserklaerung-gewerbesteuer.md), mit dem bisherigen Gewinn und dem ganzen Freibetrag | 5.092,20 € |
+| Gezahlte Gewerbesteuer-Vorauszahlungen | [§ 20 Abs. 1 GewStG](https://www.gesetze-im-internet.de/gewstg/__20.html) | −3.000 € |
+| Noch für die Gewerbesteuer | Gewerbesteuer abzüglich Vorauszahlungen, mindestens 0 € | 2.092,20 € |
 | Offene Umsatzsteuer | wie beim [Steuerkonto](bank-konto-einstellungen.md#name-und-zweck) in der Übersicht: was von abgegebenen Voranmeldungen offen ist, dazu abgelaufene Zeiträume ohne Voranmeldung nach deinen Buchungen und was eine Berichtigung im Entwurf für den letzten Zeitraum dazubringt | 1.900 € |
 | USt-Sondervorauszahlung | nur, wenn sie für die [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md#dauerfristverlängerung) angemeldet und noch nicht gezahlt ist | – |
-| **Zurückzulegen** | | **7.900 €** |
+| **Zurückzulegen** | | **15.992,20 €** |
 | Vorhanden | Konten mit dem [Zweck](bank-konto-einstellungen.md#name-und-zweck) „Steuerkonto“ oder „Rücklagen“, je mit Datum des Kontostands | 7.000 € |
-| **Es fehlen** | steht über der Rechnung, sonst „Gedeckt“ | **900 €** |
+| **Es fehlen** | steht über der Rechnung, sonst „Gedeckt“ | **8.992,20 €** |
+
+Die drei Zeilen zur Gewerbesteuer erscheinen nur bei der Einkunftsart **Gewerbebetrieb**. Solange du für das laufende Jahr keine Angaben gespeichert hast, nutzt Haben den Vorschlag aus dem Vorjahr für Hebesatz und Gewerbeverlust. Ohne Hebesatz oder bei mehreren Betrieben trägt das Ergebnis den Zusatz „ohne Gewerbesteuer“. Fehlt bei einem Betrieb der Hebesatz, sieht der Inhaber nach dem Speichern des Prozentsatzes einen Link zur Jahreserklärung des laufenden Jahres. Dort kann er den Hebesatz eintragen.
 
 ## Grenzen der Schätzung
 
-Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht.
-
-- **Privatkonto:** Zahlungen davon fehlen, auch wenn es in Haben steht ([Steuerzahlungen](bank-steuern-darlehen.md), „Privates Konto“). Zinsen und Säumniszuschläge zählen nicht als Vorauszahlung.
+- Nur [Steuerzahlungen](bank-steuern-darlehen.md) für das laufende Jahr zählen als Vorauszahlungen. Jede [Zuordnung und Aufhebung](bank-aufheben.md) wirkt ab ihrem eigenen Datum, frühestens am Buchungstag. Zinsen und Säumniszuschläge zählen nicht mit. Zu viel gezahlte Beträge mindern keine andere Steuer.
+- Vom Privatkonto gezahlte Einkommensteuer, Soli und Kirchensteuer fehlen. Gewerbesteuer vom Privatkonto kannst du im Bankabgleich zuordnen.
+- In der EÜR können zugeordnete Einnahmen mit einem Buchungstag in der Zukunft den Gewinn schon erhöhen. [Investitionsabzugsbeträge](anlagen-iab.md) können den Gewinn in der Anlage EÜR ändern. Dann kann auch die Gewerbesteuer im Werteblatt abweichen.
 - **Umsatzsteuer im Gewinn:** In der EÜR zählt eingenommene Umsatzsteuer zum Gewinn, bis sie ans Finanzamt gezahlt ist ([Bruttomethode](auswertungen-euer.md#bruttomethode)). Die Karte schätzt deshalb eher zu hoch.
-- Hast du mehr vorausgezahlt als deinen Anteil, mindert das die Umsatzsteuer nicht.
-- **Gewerbesteuer** rechnet die Karte nicht. Liegt dein Gewerbeertrag über dem [Freibetrag](jahreserklaerung-gewerbesteuer.md#gewerbesteuer-im-einzelunternehmen), leg auch dafür zurück.
 - **Nachzahlungen für das Vorjahr** rechnet die Karte nicht ein. Stehen der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung noch aus, leg auch dafür zurück.
 
 ## Offene Umsatzsteuer
@@ -46,4 +51,4 @@ Die Karte ist eine Schätzung; die Einkommensteuer berechnet Haben nicht.
 - **Zahlung ohne [Bezug auf eine Voranmeldung](umsatzsteuer-zahlung.md#zahlung-an-das-finanzamt):** Sie mindert zuerst den ältesten Zeitraum ohne Voranmeldung (wie [§ 225 Abs. 2 AO](https://www.gesetze-im-internet.de/ao_1977/__225.html)), sofern er bei der Zahlung schon abgelaufen war. Eine abgegebene Voranmeldung gleicht sie nur aus, wenn der Betrag genau passt.
 - Eine Erstattung, die noch aussteht, mindert den Betrag nicht. Eine zurückgegebene Lastschrift zählt wieder als offen.
 - Die Umsatzsteuer des laufenden Zeitraums ist nicht eingerechnet.
-- **Befreit:** Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer-zeitraum.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier. Bei Kleinunternehmern zählt trotzdem das zuletzt abgelaufene Quartal; frühere ohne Voranmeldung fehlen.
+- **Befreit:** Bist oder warst du dieses Jahr von der Voranmeldung [befreit](umsatzsteuer-zeitraum.md#voranmeldungszeitraum), kommt die Umsatzsteuer dieser Monate erst mit der Jahreserklärung und fehlt hier. Bei Kleinunternehmern zählen trotzdem die Quartale, in denen sie [selbst Umsatzsteuer schulden](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer).
