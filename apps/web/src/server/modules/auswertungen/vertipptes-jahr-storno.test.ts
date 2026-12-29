@@ -119,7 +119,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
   async function schlusskette(leistung: string, buchen: typeof wieFrueher = wieFrueher) {
     const anzahlung = await rechnung("2026-10-05", null, "regulaer", { variant: "abschlag", advanceType: "anzahlung" });
     const [{ contact_id: contactId }] = (await sql`select contact_id from invoices where id = ${anzahlung}`) as unknown as [{ contact_id: string }];
-    const lines = [{ description: "Beratung", quantity: 1000, unit: "Psch." as const, unitPrice: 300_000, taxRate: 1900 }];
+    const lines = [{ description: "Beratung", quantity: 1000, unit: "Psch." as const, unitPrice: 300_000, taxRate: 1900 as const }];
     const schluss = await buchen(() => rechnung(RICHTIG, leistung, "regulaer", { contactId, variant: "schluss", deducts: [anzahlung], lines }));
     return { anzahlung, schluss };
   }
