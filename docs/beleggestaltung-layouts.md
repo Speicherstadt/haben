@@ -25,7 +25,7 @@ Wie man ein Layout schreibt, was Haben beim Hochladen prüft und wie Pakete frei
 | Elegant | Fuß in der Randspalte (ab Werk) oder unten; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten); Gesamtbetrag schlicht (ab Werk) oder doppelt unterstrichen |
 | Atelier | Fuß unten (ab Werk) oder in der Randspalte; Kerndaten als Liste oder zweispaltig (nur mit Fuß unten). |
 
-- Die Optionen eines eingebauten Layouts stehen unter den Mustern, für das über **Verwenden** gewählte Layout (sonst für das erste zugeordnete mit Optionen).
+- Optionen haben die eingebauten Layouts und eigene, die [welche nennen](belegvorlagen-hochladen.md#optionen-und-stellen-des-logos). Sie stehen unter den Mustern, für das über **Verwenden** gewählte Layout, sonst für jedes zugeordnete mit Optionen.
 
     Das Muster zeigt eine Änderung sofort; gespeichert wird mit **Übernehmen**. Sie gelten für jede Belegart mit diesem Layout. Ein Wert, den eine andere Option ausschließt, ist ausgegraut.
 - In der [Vorschau](rechnungen-entwurf.md#vorschau) zeigt das Zahnrad das Layout der Belegart mit seinen Optionen; eine Änderung dort siehst du sofort und speicherst sie mit **Gestaltung speichern**.
