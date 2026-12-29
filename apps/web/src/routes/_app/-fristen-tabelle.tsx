@@ -20,7 +20,7 @@ const ART: Record<Frist["art"], { name: string; klartext: string; aktionen?: rea
   kapest: { name: "Kapitalertragsteuer", klartext: "Steuer auf Gewinnausschüttungen anmelden und zahlen", aktionen: ["Abgabe", "Zahlung"] },
   lsta: { name: "Lohnsteuer", klartext: "Lohnsteuer deiner Mitarbeiter anmelden und zahlen", aktionen: ["Abgabe", "Zahlung"] },
   lstb: { name: "Lohnsteuerbescheinigung", klartext: "Jahresbescheinigung über den Lohn je Mitarbeiter", aktionen: ["Abgabe"] },
-  hinterlegung: { name: "Jahresabschluss", klartext: "Jahresabschluss beim Unternehmensregister einreichen", aktionen: ["Abgabe"] },
+  hinterlegung: { name: "Jahresabschluss", klartext: "Jahresabschluss hinterlegen oder offenlegen", aktionen: ["Abgabe"] },
   erklaerung: { name: "Erklärung", klartext: "Steuererklärung für das ganze Jahr", aktionen: ["Abgabe"] },
   vorauszahlung: { name: "Vorauszahlung", klartext: "Einkommensteuer im Voraus zahlen", aktionen: ["Zahlung"] },
   einspruch: { name: "Einspruch", klartext: "Einspruch gegen einen Bescheid einlegen" },

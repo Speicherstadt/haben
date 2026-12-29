@@ -236,7 +236,12 @@ describe.skipIf(!testDatabaseUrl)("Fristen, Kalender-Abo und Erinnerungen per E-
       const ueberfaellig = async () => (await fristen.ueberfaelligeFristen("2028-01-03", { year: 2027, month: 12 })).map((f) => f.id);
 
       expect(await frist("2026-12-30")).toBeUndefined(); // Das Geschäftsjahr läuft noch
-      expect(await frist("2027-12-24")).toMatchObject({ art: "hinterlegung", datum: "2027-12-31", status: "offen", link: "/abschluss/2026" });
+      expect(await frist("2027-12-24")).toMatchObject({
+        art: "hinterlegung",
+        datum: "2027-12-31",
+        status: "offen",
+        link: "/abschluss/2026#hinterlegung-heading",
+      });
       expect(await ics("2027-12-24")).toContain("UID:hinterlegung-2026@haben");
       expect(await ueberfaellig()).toContain("hinterlegung-2026");
       await erinnerung.runDueFristenMails("2027-12-24", new Date("2027-12-24T07:00:00Z"));

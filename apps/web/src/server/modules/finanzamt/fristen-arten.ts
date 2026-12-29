@@ -316,7 +316,7 @@ export function hinterlegungFristen(c: Kontext, vermerkt: number[]): Frist[] {
         titel: `Hinterlegung des Jahresabschlusses ${year}`,
         detail: "Beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB)",
         status: erledigt ? "erledigt" : "offen",
-        link: `/abschluss/${year}`,
+        link: `/abschluss/${year}#hinterlegung-heading`,
       },
     ];
   });
