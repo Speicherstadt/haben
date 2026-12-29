@@ -13,6 +13,9 @@ const state = {
   /** Was emit("error") ohne Listener geworfen hätte; im Server wäre das ein uncaughtException */
   unbehandelt: undefined as unknown,
   prefix: "",
+  /** Schritt, auf den der Server nie antwortet; erst close() lässt ihn scheitern, wie in imapflow */
+  haengt: "" as "" | "connect" | "append" | "logout",
+  abbrechen: undefined as undefined | ((error: Error) => void),
   options: {} as Record<string, unknown>,
 };
 
@@ -28,7 +31,16 @@ vi.mock("imapflow", async () => {
         state.options = options;
         state.calls.push(`connect ${String(options.host)}:${String(options.port)} secure=${String(options.secure)}`);
       }
-      async connect() {}
+      private async warte(schritt: string) {
+        if (state.haengt === schritt) await new Promise((_, reject) => (state.abbrechen = reject));
+      }
+      close() {
+        state.calls.push("close");
+        state.abbrechen?.(new Error("Connection not available"));
+      }
+      async connect() {
+        await this.warte("connect");
+      }
       async list() {
         return state.boxes.map((path) => ({ path }));
       }
@@ -37,6 +49,7 @@ vi.mock("imapflow", async () => {
         state.boxes.push(path);
       }
       async append(folder: string, raw: Buffer, flags: string[]) {
+        await this.warte("append");
         if (state.fail) throw Object.assign(new Error("Command failed"), { responseText: state.fail });
         if (state.ohneErgebnis) return undefined;
         if (state.zeitueberschreitung) {
@@ -58,6 +71,7 @@ vi.mock("imapflow", async () => {
       }
       async logout() {
         state.calls.push("logout");
+        await this.warte("logout");
       }
     },
   };
@@ -87,6 +101,8 @@ describe("Ablage gesendeter Mails per IMAP (#2326)", () => {
     state.zeitueberschreitung = false;
     state.unbehandelt = undefined;
     state.prefix = "";
+    state.haengt = "";
+    state.abbrechen = undefined;
   });
 
   it("leitet den IMAP-Server aus dem SMTP-Server ab, ein eingetragener gilt", () => {
@@ -134,5 +150,26 @@ describe("Ablage gesendeter Mails per IMAP (#2326)", () => {
     state.zeitueberschreitung = true;
     expect(await ablegen(settings(), Buffer.from("x"))).toBe("Nicht in „Rechnungen gesendet“ abgelegt: Socket timeout");
     expect(state.unbehandelt).toBeUndefined();
+  });
+
+  it.each([
+    ["connect", "Nicht in „Rechnungen gesendet“ abgelegt: Die Ablage hat zu lange gedauert und wurde abgebrochen."],
+    ["append", "Nicht in „Rechnungen gesendet“ abgelegt: Die Ablage hat zu lange gedauert und wurde abgebrochen."],
+    // Die Mail liegt schon im Ordner: Nur das Abmelden bleibt aus
+    ["logout", null],
+  ] as const)("endet nach der Gesamtfrist, wenn der Server bei %s nicht antwortet", async (schritt, erwartet) => {
+    vi.useFakeTimers();
+    try {
+      state.haengt = schritt;
+      const ende: (string | null)[] = [];
+      void ablegen(settings(), Buffer.from("x")).then((grund) => ende.push(grund));
+      // Den Client gibt es erst nach der Auflösung des Namens, und die läuft nicht über die vorgestellte Uhr
+      await vi.waitFor(() => expect(state.calls[0]).toMatch(/^connect/));
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(ende).toEqual([erwartet]);
+      expect(state.calls).toContain("close");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
