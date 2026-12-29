@@ -119,7 +119,7 @@ Aufgaben stehen im [Project „Roadmap Haben“](https://github.com/orgs/Speiche
     - Danach belegt jeder Push alle Jobs neu, und die Runner teilt sich die ganze Organisation: Commits sammeln und gemeinsam pushen, auch im Review (die Fixes einer Runde mit einem Push).
     - Für größere Nacharbeit setzt der Autor zurück auf Entwurf (`gh pr ready --undo`).
     - Bei reinen Markdown-Änderungen genügt der Doku-Build. Ausgenommen sind gelöschte oder verschobene Dateien und alle Dateien unter `apps/web/drizzle/`. Der Job `changes` in `ci.yml` wählt für jeden Pull Request die passenden Prüfungen aus, darunter `container`, `dev-compose`, `e2e-sso` und `e2e-webkit`.
-    - Tests festgeschriebener Migrationen (`migrate-*.test.ts` ohne Code der App) laufen im Pull Request nur, wenn sich Schema, Migrationen, `packages/core` oder die Testdatenbank ändern; auf `main` laufen sie immer.
+    - Tests festgeschriebener Migrationen (`migrate-*.test.ts` ohne Code der App) laufen im Pull Request und auf `main` nur, wenn sich Schema, Migrationen, `packages/core` oder die Testdatenbank ändern.
     - Auf `main` laufen `container`, `dev-compose`, `e2e-sso` und die Prüfungen der E-Rechnung ebenso nur bei passenden Änderungen. Ein begonnener Lauf läuft zu Ende; warten mehrere Merges, prüft der nächste Lauf den neuesten Stand.
     - Jede Nacht und vor jedem Release laufen alle Jobs der CI und die Vollprüfung (`ci-voll.yml`).
 - **Titel:** `Bereich: was sich ändert (#Issue)`, etwa „Belege: eigene Ausgangsrechnung beim Upload erkennen (#104)“.

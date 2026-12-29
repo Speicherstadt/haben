@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { brauchtIsolation, gewichteNachMessung, gewichtFuer, istReinerMigrationstest, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
+import {
+  brauchtIsolation,
+  gewichteNachMessung,
+  gewichtFuer,
+  istReinerMigrationstest,
+  parseTeilAngabe,
+  verteileDateien,
+  warnungenNeueDateien,
+} from "./test-teil.ts";
 
 describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
   it("ordnet jede Datei genau einem Teil zu und balanciert schwere Dateien aus", () => {
@@ -84,6 +92,14 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     ]);
     // Ohne Messung bleibt die Schätzung
     expect(gewichteNachMessung(geschaetzt, {})).toEqual(geschaetzt);
+  });
+
+  it("warnt nur bei neuen Dateien über 30 Sekunden, mit Pfad vom Wurzelordner", () => {
+    const datei = (name: string, sekunden: number) => ({ name: `/repo/${name}`, startTime: 1_000, endTime: 1_000 + sekunden * 1000 });
+    const bericht = [datei("neu-langsam.test.ts", 31), datei("neu-schnell.test.ts", 30), datei("bekannt.test.ts", 90)];
+    const warnungen = warnungenNeueDateien(bericht, { "bekannt.test.ts": 80_000 }, "/repo");
+    expect(warnungen).toHaveLength(1);
+    expect(warnungen[0]).toMatch(/^::warning file=neu-langsam\.test\.ts::Neue Testdatei braucht 31 s/);
   });
 
   it("kennt aus vitest-laufzeiten.json Pfade, wie `vitest list` sie nennt", () => {
