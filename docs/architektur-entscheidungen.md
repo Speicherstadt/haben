@@ -66,6 +66,7 @@ Hintergrund: [Entscheidung E-Mail über Microsoft Graph](adr/mail-graph.md).
 - Gleiche API, der Code importiert weiter aus `react`; das Plugin leitet die Imports beim Bauen um.
 - Das Start-Bundle im Browser schrumpft von rund 94 auf 49 KB (gzip).
 - Redact rendert synchron ohne Time-Slicing, das braucht Haben nicht.
+- Ändert eine Liste ihre Länge, hängt Redact anders als React die Elemente ohne `key` dahinter neu ein, ihr Zustand geht verloren; eine eigene Komponente für die Liste verhindert das.
 - Die Version ist fest gepinnt, weil Redact noch 0.x ist; die Tests aus der Wurzel laden das Plugin ebenfalls (`vitest.config.ts`), damit sie prüfen, was ausgeliefert wird; zurück zu React geht es, indem man `redact()` aus beiden Dateien nimmt.
 
 ## KI-Auslesung optional, auch selbst betrieben

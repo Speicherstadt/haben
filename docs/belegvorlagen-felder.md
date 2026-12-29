@@ -406,7 +406,7 @@ Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr
 - Wirkt sie noch auf andere Belegarten, bleibt sie an, und der Hinweis nennt die Belegarten, auf die sie nicht wirkt.
 - Gesucht wird wie bei den Pflichtfeldern der letzte Teil des Namens im Quelltext (`look.foldMarks` → `foldMarks`); auch ein Kommentar oder eine Variable dieses Namens zählt als verwendet.
 - Akzentfarbe und Logo bleiben immer an, denn Entgeltabrechnung und Steuerbescheinigung setzt Haben stets mit dem eingebauten Layout.
-- „Mitte“ bei der Stelle des Logos folgt der Regel aus den ersten beiden Punkten: Liest ein Layout nur `look.logoLeft`, steht das Logo dort rechts, und Haben graut „Mitte“ aus, sobald kein Beleg es mehr mittig setzt.
+- „Mitte“ bei der Stelle des Logos folgt der Regel aus den ersten beiden Punkten: Liest ein Layout nur `look.logoLeft`, steht das Logo dort rechts, und Haben graut „Mitte“ aus, sobald kein Beleg es mehr mittig setzt. Nennt das Layout seine Stellen selbst (`<haben-layout>`), gelten diese.
 - Kundennummer und Fußzeile stehen in Pflichtfeldern (`meta`, `footer`) und fehlen deshalb hier.
 
 | Einstellung | Feld | Belegarten |
