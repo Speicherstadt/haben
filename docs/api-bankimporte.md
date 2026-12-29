@@ -22,6 +22,7 @@ Jede Bewegung hat eine feste Kennung beim Anbieter (`sourceEventId`) und eine Ko
 - **Gebühren und Auszahlungen:** Die Gebühr wird ein eigener Umsatz mit „Gebühr“ vorn im Verwendungszweck, eine Auszahlung (`kind: "payout"`) schlägt der Abgleich als Geldtransit zum Eingang auf der Bank vor. Bezug einer Erstattung (`relatedEventId`) und Bestellung (`orderId`) stehen im Verwendungszweck.
 - **Wiederholen:** Dieselbe Lieferung (gleicher `idempotencyKey`, gleicher Inhalt) noch einmal gibt das bisherige Ergebnis mit `200` zurück, ohne etwas anzulegen; derselbe Schlüssel mit anderem Inhalt ist ein Konflikt. Bekannte Bewegungen in einem überlappenden Fenster überspringt Haben.
 - **Seiten:** höchstens 1.000 Bewegungen je Lieferung, mehr als Teile desselben Abrufs (`part`); erst mit allen Teilen gilt der Zeitraum als vollständig.
+- **Längen:** Verwendungszweck höchstens 2.000 Zeichen, `reason` 1.000, alle anderen Texte 500; sonst `422` mit dem Feld in `issues`.
 - **Konflikt:** Kommt eine schon übernommene Bewegung verändert wieder, überschreibt Haben nichts, antwortet mit `409` und sperrt die Quelle, bis du den Konflikt am Konto mit **Klären** löst ([Externe Quelle](bank-verbinden.md#externe-quelle)).
 - **Stand:** `GET /bankquellen` nennt je Quelle Stichtag, bis wann vollständig geliefert ist (`checkpoint`) und offene Konflikte.
 - **Zurücklesen:** Mit `bank:lesen` nennt [`GET /bankumsaetze`](api-bankumsaetze.md) zu jedem gelieferten Umsatz dieselben Kennungen und was ihm zugeordnet ist.
@@ -67,6 +68,6 @@ Die Antwort (`201`):
 | 201 | Angenommen, Umsätze angelegt |
 | 200 | Dieselbe Lieferung kam schon; nichts neu angelegt |
 | 404 | Quelle nicht freigegeben |
-| 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
+| 409 | Konflikt mit einer übernommenen Bewegung (`issues` nennt sie mit den gelieferten Werten, die bisherigen stehen in Haben), ein noch offener Konflikt der Quelle oder derselbe Schlüssel mit anderem Inhalt |
 | 413 | Mehr als 1.000 Bewegungen |
 | 422 | Verstoß gegen den Vertrag, etwa andere Version, ungültiges Feld oder ein Fenster, das nach dem Abruf endet; `issues` nennt den Grund |

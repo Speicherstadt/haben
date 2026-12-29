@@ -11,15 +11,37 @@ import { belegbetrag, eigenerSatzHinweis, satzZuHochHinweis } from "./steuersatz
  */
 
 /**
+ * Längste Angaben, wie in der Maske (beleg-schema.ts) und der KI-Auslesung. EN 16931 kennt keine Höchstlänge; ungekürzt
+ * ließe sich der Beleg nicht mehr speichern, und jede Liste schickte den ganzen Text mit.
+ */
+const LAENGEN = { Lieferant: 200, "USt-IdNr.": 20, Rechnungsnummer: 100, Währung: 10 } as const;
+
+/** Name, Nummern und Währung in den Längen der Maske; `gekuerzt` nennt die Felder, die zu lang waren */
+function kopfangaben({ seller, number, currency }: IncomingInvoice) {
+  const angaben = { Lieferant: seller.name, "USt-IdNr.": seller.vatId ?? "", Rechnungsnummer: number, Währung: currency };
+  const felder = Object.keys(LAENGEN) as (keyof typeof LAENGEN)[];
+  const kurz = (feld: keyof typeof LAENGEN) => angaben[feld].slice(0, LAENGEN[feld]);
+  return {
+    supplierName: kurz("Lieferant"),
+    supplierUstId: kurz("USt-IdNr."),
+    invoiceNumber: kurz("Rechnungsnummer"),
+    currency: kurz("Währung"),
+    gekuerzt: felder.filter((feld) => angaben[feld].length > LAENGEN[feld]),
+  };
+}
+
+/**
  * Felder aus einer E-Rechnung. Ein eigener Satz bis 25 % (#696), etwa 7,8 % eines Land- oder Forstwirts, wird
  * übernommen; die Bestätigung nach § 24 UStG gibt erst der Nutzer, ein Hinweis nennt sie. Ein Satz über 25 % wird zum
  * Hinweis statt zu einem Betrag.
  */
 export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
-  const warnings: string[] = [];
+  const { gekuerzt, ...kopf } = kopfangaben(invoice);
+  const { currency } = kopf;
+  const warnings = gekuerzt.length > 0 ? [`Zu lang und gekürzt: ${gekuerzt.join(", ")}. Bitte mit dem Original vergleichen`] : [];
   const amounts = invoice.taxes.flatMap((t) => {
     if (!Number.isInteger(t.rate) || t.rate < 0 || t.rate > CUSTOM_RATE_MAX) {
-      warnings.push(satzZuHochHinweis(t.rate, { net: t.base, tax: t.tax }, belegbetrag(invoice.currency)));
+      warnings.push(satzZuHochHinweis(t.rate, { net: t.base, tax: t.tax }, belegbetrag(currency)));
       return [];
     }
     return [{ taxRate: t.rate, net: t.base, tax: t.tax }];
@@ -27,22 +49,19 @@ export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
   const eigenerSatz = eigenerSatzHinweis(
     amounts.map((a) => a.taxRate),
     invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate,
-    invoice.currency,
+    currency,
   );
   if (eigenerSatz) warnings.push(eigenerSatz);
-  if (invoice.currency !== "EUR") warnings.push(`Währung ${invoice.currency}: bitte den Umrechnungskurs eintragen`);
+  if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   // Rechnungszeilen (BG-25) als Positionen (#1975), wenn sie zu den Beträgen je Satz passen; sonst eine je Steuersatz
   const positionen = positionenAusRechnungszeilen(invoice.lines, amounts, warnings);
   return {
-    supplierName: invoice.seller.name,
-    supplierUstId: invoice.seller.vatId ?? "",
-    invoiceNumber: invoice.number,
+    ...kopf,
     documentDate: invoice.issueDate,
     dueDate: invoice.dueDate ?? null,
     // BT-73/BT-74 der E-Rechnung: der Leistungszeitraum ist die beste Vorbelegung, die ein Beleg mitbringt (#693)
     serviceFrom: invoice.serviceFrom ?? null,
     serviceTo: invoice.serviceTo ?? null,
-    currency: invoice.currency,
     category: "sonstiges",
     amounts,
     ...(positionen ? { positionen } : {}),

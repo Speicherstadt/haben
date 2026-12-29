@@ -1,8 +1,10 @@
 import { TAX_TREATMENTS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { currentYear } from "./daten.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
 import { bestaetigen, CUSTOMERS, durchlaufSeite, einrichten, enterFreeText, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
+import { waehleKategorie } from "./kategorie.ts";
 import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufSeite } from "./warten.ts";
@@ -10,7 +12,8 @@ import { gehe, warteAufSeite } from "./warten.ts";
 /**
  * Eigener Durchlauf zu #2938: Die Firma war regelbesteuert und ist jetzt Kleinunternehmer, für das ganze laufende Jahr.
  * Eine Rechnung über eine Leistung im Dezember des Vorjahres geht mit Umsatzsteuer (Abschn. 19.7 Abs. 5 UStAE), § 19 ist
- * dafür gesperrt. Kleinunternehmer einschalten geht nur, solange im Jahr nichts gebucht ist, deshalb eine eigene Firma. Der Wechsel
+ * dafür gesperrt. Ebenso behält ein Beleg über eine Leistung davor seine Vorsteuer (Abschn. 15.1 Abs. 6 UStAE).
+ * Kleinunternehmer einschalten geht nur, solange im Jahr nichts gebucht ist, deshalb eine eigene Firma. Der Wechsel
  * gilt ab dem 1. Januar des Kalenderjahres von heute, deshalb `currentYear()` statt `YEAR` (das in den ersten Wochen das Vorjahr ist).
  */
 test.describe.configure({ mode: "serial" });
@@ -112,4 +115,38 @@ test("Vorgabe am Kunden passt nach dem Wechsel nicht mehr: am Kontakt gekennzeic
   await editorMitLeistung(`${currentYear()}-01-01`, `${currentYear()}-01-02`);
   await expect(page.getByLabel("Umsatzsteuer", { exact: true })).toContainText(TAX_TREATMENTS.kleinunternehmer.kurz);
   await expect(page.getByRole("combobox", { name: "Kunde", exact: true })).toHaveAccessibleDescription(VORGABE_GILT_NICHT);
+});
+
+test("Beleg über eine Leistung vor dem Wechsel: Vorsteuer in der Vorschau und nach dem Buchen, im Jahr des Wechsels nicht", async ({ browser }) => {
+  const bild = await browser.newPage({ viewport: { width: 620, height: 460 } });
+  await bild.setContent("<h2>Telekom Deutschland GmbH</h2><p>Rechnung VW-1001</p><p>119,00 €</p>");
+  const buffer = await bild.screenshot({ type: "jpeg", quality: 80 });
+  await bild.close();
+  await gehe(page, "/belege");
+  await page.locator("input[type=file][multiple]").setInputFiles([{ name: "VW-1001.jpg", mimeType: "image/jpeg", buffer }]);
+  await expect(page.getByText("VW-1001.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /VW-1001/ })
+    .first()
+    .click();
+  await page.waitForURL(/\/belege\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByLabel("Lieferant", { exact: true }).fill("Telekom Deutschland GmbH");
+  await page.getByLabel("Rechnungsnummer").fill("VW-1001");
+  await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
+  await nettoEintragen(page, "100,00");
+  await weitereAngabenOeffnen(page);
+  const vorschau = page.getByRole("status", { name: "Vorsteuervorschau" });
+  const anteil = page.getByLabel("Abziehbare Vorsteuer in %", { exact: true });
+  await page.getByLabel("Belegdatum").fill(`${currentYear()}-01-01`);
+  await expect(vorschau).toContainText("Abziehbare Vorsteuer 0,00");
+  await expect(anteil).toBeDisabled();
+  await page.getByLabel("Leistung von").fill(`${currentYear() - 1}-12-01`);
+  await page.getByLabel("Leistung bis").fill(`${currentYear() - 1}-12-31`);
+  await expect(vorschau).toContainText("Abziehbare Vorsteuer 19,00");
+  await expect(anteil).toHaveAccessibleDescription(/^Am Tag der Leistung warst du kein Kleinunternehmer\./);
+  await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  await bestaetigen(page, "Buchen");
+  await expect(page.locator(".page-head").getByText("Gebucht", { exact: true })).toBeVisible();
+  await expect(anteil).toHaveAccessibleDescription(/^Gespeicherter Beleganteil: 100 %/);
 });

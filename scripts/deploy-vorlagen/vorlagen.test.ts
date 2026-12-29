@@ -3,7 +3,7 @@
 // auslassen.
 import { type ComposeVolume, volumeZiele } from "./volume-ziele.ts";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -91,6 +91,8 @@ const betreiber = [
 // Der feste Einrichtungscode (#3207) kommt auf Compose und Coolify über die .env; auf den NAS-Vorlagen und Unraid gilt
 // weiter der Code aus dem Log, wer einen festen braucht, ergänzt ihn nach docs/installation-konfiguration.md
 const einrichtungscode = ["HABEN_SETUP_CODE"];
+// Nur wo Port 3000 im Netz erreichbar ist, muss die Adresse des Proxys genannt sein; in deploy/compose.yml steht Caddy davor
+const offenerPort = ["HABEN_TRUSTED_PROXIES"];
 // ERiC von Hand oder emuliert braucht eine Shell, der Kontoabruf eine eingehängte Schlüsseldatei, der Rest wird selten
 // gebraucht; wer das braucht, ergänzt es nach docs/installation-konfiguration.md
 const ohneShell = [
@@ -173,6 +175,10 @@ const vorlagen = [
   },
 ];
 
+test.each(["deploy/truenas/compose.yml", "deploy/unraid/*.xml"])("%s fragt nach der Adresse des Proxys, weil Port 3000 im Netz erreichbar ist", (name) => {
+  expect(vorlagen.find((v) => v.name === name)?.dienste.app.variablen).toContain("HABEN_TRUSTED_PROXIES");
+});
+
 describe.each(vorlagen)("$name", ({ dienste, ausSchluesseln, ausgelassen, backupAlsDatei }) => {
   const bekannt = [...dienste.app.variablen, ...ausSchluesseln, ...ausgelassen];
 
@@ -181,7 +187,7 @@ describe.each(vorlagen)("$name", ({ dienste, ausSchluesseln, ausgelassen, backup
   });
 
   test("nennt keine Variable der App, die es in deploy/compose.yml nicht gibt", () => {
-    expect(bekannt.filter((name) => !haupt.app.variablen.includes(name))).toEqual([]);
+    expect(bekannt.filter((name) => !haupt.app.variablen.includes(name) && !offenerPort.includes(name))).toEqual([]);
   });
 
   // Ein zweites System als Repository (docs/installation-backup-ziel.md) braucht etwa für S3
@@ -206,6 +212,36 @@ describe.each(vorlagen)("$name", ({ dienste, ausSchluesseln, ausgelassen, backup
 
 describe.each(["deploy/synology/compose.yml", "deploy/truenas/compose.yml"])("%s – Datenbankzugänge", (datei) => {
   const vorlage = (Bun.YAML.parse(text(datei)) as Compose).services;
+
+  test("gibt schluessel und app dieselben Datenbankadressen, ab Werk leer", () => {
+    for (const dienst of [vorlage.schluessel!, vorlage.app!]) expect(dienst.environment).toMatchObject({ DATABASE_URL: "", MIGRATION_DATABASE_URL: "" });
+  });
+
+  test.each([
+    { fall: "ohne getrennte Zugänge liest die App", adresse: "", besitzer: "1000:1000" },
+    { fall: "mit getrennten Zugängen liest nur root", adresse: "postgres://haben_app:test@db:5432/haben", besitzer: "0:0" },
+  ])("$fall das Passwort des Eigentümers", ({ adresse, besitzer }) => {
+    const ordner = mkdtempSync(join(tmpdir(), "haben-schluessel-"));
+    writeFileSync(join(ordner, "db-passwort"), "test-db-passwort");
+    // chown braucht root; hier zählt nur, wem jede Datei zuletzt gehört
+    writeFileSync(join(ordner, "chown"), '#!/bin/sh\nbesitzer=$1\nshift\nfor name in "$@"; do echo "$name $besitzer" >> besitzer.log; done\n', { mode: 0o700 });
+    const skript = (vorlage.schluessel!.entrypoint?.[2] ?? "").replaceAll("$$", "$").replaceAll("/run/haben", ordner);
+    const lauf = spawnSync("bash", ["-c", skript], {
+      env: { ...process.env, DATABASE_URL: adresse, PATH: `${ordner}:${process.env.PATH}` },
+      encoding: "utf8",
+      timeout: 5_000,
+    });
+    expect(lauf.stderr).toBe("");
+    expect(lauf.status).toBe(0);
+    const zeilen = readFileSync(join(ordner, "besitzer.log"), "utf8").trimEnd().split("\n");
+    expect(Object.fromEntries(zeilen.map((zeile) => zeile.split(" ")))).toEqual({
+      "db-passwort": besitzer,
+      "auth-secret": "1000:1000",
+      "encryption-key": "1000:1000",
+      "backup-passwort": "1000:1000",
+    });
+    expect(statSync(join(ordner, "db-passwort")).mode & 0o777).toBe(0o400);
+  });
 
   test.each([
     { fall: "ohne getrennte Zugänge", adresse: "", migration: "", erwartet: "postgres://haben:test-db-passwort@db:5432/haben" },

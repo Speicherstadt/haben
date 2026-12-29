@@ -262,6 +262,14 @@ describe.skipIf(!testDatabaseUrl)("Browser-Skript für die DATEV-Buchungsstapel 
     expect(files.map((f) => [f.kind, f.year, f.filename])).toEqual([["sonstiges", 2012, "export.zip"]]);
   });
 
+  it("liest beim Erkennen höchstens 1 MiB, auch bei mehreren Einträgen mit demselben Namen", () => {
+    const manifest = new TextEncoder().encode(JSON.stringify({ format: "haben-fastbill-datev" }).padEnd(600 * 1024));
+    expect(datev.isFastbillDatevZip(zipSync({ "manifest.json": manifest }))).toBe(true);
+    const doppelt = Buffer.from(zipSync({ "manifest.json": manifest, "manifest.jso_": manifest }));
+    for (let at = doppelt.indexOf("jso_"); at >= 0; at = doppelt.indexOf("jso_")) doppelt.write("json", at);
+    expect(datev.isFastbillDatevZip(new Uint8Array(doppelt))).toBe(false);
+  });
+
   it("nennt einen Dateinamen, der kein Eintrag der ZIP ist, als fehlend, auch wenn er wie eine Eigenschaft jedes Objekts heißt", async () => {
     const zip = zipSync({
       "manifest.json": new TextEncoder().encode(

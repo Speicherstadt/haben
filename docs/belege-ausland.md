@@ -105,6 +105,7 @@ Bei § 13b für eine EU-Leistung prüft Haben beim Buchen die [USt-IdNr. des Lie
 - **Bar oder privat bezahlt** mit [DATEV-Personenkonten](exporte-personenkonten.md#personenkonten) und ohne Lieferanten aus den Kontakten: § 13b und Erwerb zählen nach Belegdatum, auch wenn die Steuer früher entstanden ist ([Zahlung zum Beleg](buchhaltung-buchungssaetze-belege.md#zahlung-zum-beleg)).
 - **Teilleistungen je Monat** nur für EU-Leistungen in Euro, nicht an einer Gutschrift, für ganze Monate ab **Leistung von**, gleichmäßig verteilt, höchstens 60.
     - Andere Teilleistungen erfasst du je Teilleistung als eigenen Beleg.
+    - Liegen sie vor und nach einem [Wechsel beim Kleinunternehmer](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer), erfasst du zwei Belege.
     - In einer Bilanz (GmbH, UG) stehen Aufwand und Verbindlichkeit spätestens zum Ende des Monats, in dem die erste Teilleistung endet.
 - **Zahlung vor der Leistung** bei § 13b aus dem Drittland, bei einer Bauleistung oder bei einer EU-Leistung im oder vor dem Belegmonat ohne **Teilleistungen je Monat**:
     - Die Steuer entsteht insoweit schon mit Ablauf des Monats der Zahlung (§ 13b Abs. 4 Satz 2 UStG); Haben bucht zu dem Tag, an dem sie ohne die Zahlung entstünde.

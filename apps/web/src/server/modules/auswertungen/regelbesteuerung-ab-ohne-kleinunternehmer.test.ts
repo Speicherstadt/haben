@@ -326,4 +326,38 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab ohne früheren Kleinunter
     }
     for (const konto of erloese) expect(rows.find((r) => r.konto === konto)?.db).toBe(true);
   });
+
+  /** Beleg vom 10. August über eine Leistung vom 20. Juni, gebucht */
+  async function belegGebucht(nr: number, felder: Record<string, unknown> = {}) {
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 35, 40 + nr]),
+      filename: `vorn-${nr}.jpg`,
+    });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        ...{ supplierName: "Lieferant GmbH", supplierUstId: "", invoiceNumber: `V-${nr}`, dueDate: null, note: "" },
+        ...{ documentDate: `${vj}-08-10`, serviceFrom: `${vj}-06-20`, serviceTo: `${vj}-06-20`, category: "software", payment: "bank" },
+        ...{ reverseCharge: null, amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }], ...felder },
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    expect((await documents.getDocument(id))!.document.vorsteuerAbzug).toBe(false);
+    return id;
+  }
+
+  // Gebucht als Kleinunternehmer am Tag der Leistung (UStAE 15.1 Abs. 5): Nach vorn verschoben fehlte ihm die Vorsteuer.
+  // Ohne Steuer, über eine Leistung außerhalb der Zeit oder storniert ändert sich an ihm nichts
+  it("nach vorn verschieben sperrt ein später gebuchter Beleg ohne Vorsteuer über eine Leistung in dieser Zeit, sonst keiner", async () => {
+    await regelbesteuert();
+    await speichern(`${vj}-07-01`);
+    await belegGebucht(1, { amounts: [{ taxRate: 0, net: 10_000, tax: 0 }] });
+    await belegGebucht(2, { serviceFrom: `${vj}-05-20`, serviceTo: `${vj}-05-31` });
+    await belegGebucht(3, { serviceFrom: `${vj}-07-01`, serviceTo: `${vj}-07-01`, vorsteuerAnteil: 0 });
+    const id = await belegGebucht(4);
+    await expect(speichern(`${vj}-06-01`)).rejects.toThrow(/20\.06\.\d{4} .* ein gebuchter Beleg ohne Vorsteuer .* nicht mehr nach vorn verschieben/);
+    await storno.cancelDocument(actor, id, { reason: "Falsch erfasst", allocationIds: [] }, today);
+    await speichern(`${vj}-06-01`);
+  });
 });

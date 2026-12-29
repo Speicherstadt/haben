@@ -2,6 +2,7 @@ import { and, asc, desc, gt, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { chainHead, formatPruefwert } from "../auswertungen/index.ts";
 import { BOM, csvLine, iso, json } from "./csv.ts";
+import type { ArchivLeser } from "./export-readme.ts";
 import { berlinStart } from "./jahr.ts";
 
 // Änderungsprotokoll des Jahresarchivs: audit.csv ohne Geheimnisse und der Prüfwert der Hash-Kette
@@ -11,13 +12,37 @@ const encoder = new TextEncoder();
 /** Felder, die nie ins Archiv dürfen (das Audit-Log früher Versionen enthielt sie noch) */
 const SECRET_KEYS = new Set(["ciphertext", "pin_ciphertext", "calendar_token_hash"]);
 
-const UNTERLAGE = ["label", "filename", "sha256", "size"] as const;
+const UNTERLAGE = ["label", "filename", "sha256", "size", "audit_zufall"] as const;
 
 /**
  * Die Steuerberatung lädt das Archiv herunter und sieht Notizen am Kontakt (#2378) und Unterlagen an Kontakt (#4066) und
- * Darlehen (#325) nicht; was darin steht, bleibt im Audit-Log. Auch Prüfsumme und Größe der Datei fehlen.
+ * Darlehen (#325) nicht; was darin steht, bleibt im Audit-Log. Auch Prüfsumme und Größe der Datei fehlen, und
+ * der Zufallswert, ohne den sich der Inhalt nicht am Hash der Zeile prüfen lässt.
  */
-const OWNER_ONLY: Record<string, readonly string[]> = { contact_notes: ["text"], contact_files: UNTERLAGE, loan_files: UNTERLAGE };
+const OWNER_ONLY: Record<string, readonly string[]> = { contact_notes: ["text", "audit_zufall"], contact_files: UNTERLAGE, loan_files: UNTERLAGE };
+
+/**
+ * Tabellen, deren Werte die Steuerberatung im Änderungsprotokoll sieht: Buchhaltung und Stammdaten, die auch sonst in ihrem
+ * Archiv stehen. Eine neue Tabelle fehlt hier zunächst und bleibt damit ohne Werte. Nicht aufnehmen: Einstellungen, Zugänge,
+ * Lohn, Angebote und was zu Rechnungsentwürfen gehört (`invoice_lines`, `invoice_attachments`; die Positionen stehen in der PDF).
+ */
+const FUER_STEUERBERATUNG = new Set([
+  ...["accounting_transitions", "allocation_files", "allocation_notes", "allocations", "app_versions", "asset_depreciations", "assets"],
+  ...["bank_accounts", "bank_duplicate_decisions", "bank_import_transactions", "bank_imports", "bank_manual_entries", "bank_manual_entry_references"],
+  ...["bank_neutralizations", "bank_opening_balances", "bank_statement_cancellations", "bank_statement_transactions", "bank_statements"],
+  ...["bank_transactions", "betriebe", "cash_entries", "cash_entry_files", "company", "contact_notes", "contact_versions", "contacts", "cost_centers"],
+  ...["datev_bookings", "datev_personenkonten", "document_amounts", "document_cancellations", "document_settlements", "document_splits", "documents"],
+  ...["dunnings", "exchange_rates", "input_tax_adjustments", "invoice_post_attachments", "invoice_settlements", "invoices", "journal_entries"],
+  ...["journal_umstellung", "kleinunternehmer_changes", "own_accounts", "pauschalen", "reserved_ledger_accounts", "seal_formats", "seals"],
+  ...["vat_extensions", "vat_frequencies", "vat_items_since", "vat_return_filings", "vat_returns", "write_offs", "year_closings", "zm_filings"],
+]);
+
+/** Der Wert für die Steuerberatung; null, wenn er für sie nicht bestimmt ist, bei Rechnungen der Stand als Entwurf */
+function fuerSteuerberatung(table: string, value: unknown): unknown {
+  if (!FUER_STEUERBERATUNG.has(table)) return null;
+  if (table === "invoices" && (value as { status?: unknown } | null)?.status === "draft") return null;
+  return value;
+}
 
 function withoutSecrets(table: string, value: unknown): unknown {
   if (!value || typeof value !== "object") return value;
@@ -33,8 +58,12 @@ function withoutSecrets(table: string, value: unknown): unknown {
 
 const yearOfAudit = (year: number) => sql`${schema.auditLog.at} >= ${berlinStart(year)} and ${schema.auditLog.at} < ${berlinStart(year + 1)}`;
 
-/** In der Reihenfolge der Hash-Kette; Nr. ist die laufende ID, Ketten-Nr. die Position in der Kette */
-export async function* auditCsv(year: number): AsyncGenerator<Uint8Array> {
+/**
+ * In der Reihenfolge der Hash-Kette; Nr. ist die laufende ID, Ketten-Nr. die Position in der Kette. Für die Steuerberatung
+ * bleibt jede Zeile mit ihrer Ketten-Nr. stehen; Werte fehlen, wo sie nicht für sie bestimmt sind, und die Hashes ganz: An
+ * ihnen ließe sich ein fehlender Wert durch Probieren bestätigen.
+ */
+export async function* auditCsv(year: number, leser: ArchivLeser = "inhaber"): AsyncGenerator<Uint8Array> {
   yield encoder.encode(
     BOM +
       csvLine([
@@ -51,6 +80,8 @@ export async function* auditCsv(year: number): AsyncGenerator<Uint8Array> {
         "Hash",
       ]),
   );
+  const wert = (table: string, value: unknown) => json(withoutSecrets(table, leser === "steuerberatung" ? fuerSteuerberatung(table, value) : value));
+  const hash = (value: Buffer) => (leser === "steuerberatung" ? "" : value.toString("hex"));
   let after = 0;
   for (;;) {
     const rows = await db
@@ -69,12 +100,12 @@ export async function* auditCsv(year: number): AsyncGenerator<Uint8Array> {
             r.tableName,
             r.rowId,
             r.action,
-            json(withoutSecrets(r.tableName, r.oldValue)),
-            json(withoutSecrets(r.tableName, r.newValue)),
+            wert(r.tableName, r.oldValue),
+            wert(r.tableName, r.newValue),
             r.id,
             r.seq,
-            r.prevHash.toString("hex"),
-            r.rowHash.toString("hex"),
+            hash(r.prevHash),
+            hash(r.rowHash),
           ]),
         )
         .join(""),
@@ -83,8 +114,12 @@ export async function* auditCsv(year: number): AsyncGenerator<Uint8Array> {
   }
 }
 
-/** Kopf der Kette beim Erstellen und letzter Eintrag des Jahres, zum Aufbewahren außerhalb des Servers */
-export async function pruefwertText(year: number, now: Date): Promise<string> {
+/**
+ * Kopf der Kette beim Erstellen und letzter Eintrag des Jahres, zum Aufbewahren außerhalb des Servers. Für die
+ * Steuerberatung fehlt er wie die Hashes in audit.csv.
+ */
+export async function pruefwertText(year: number, now: Date, leser: ArchivLeser = "inhaber"): Promise<string> {
+  if (leser === "steuerberatung") return "Der Prüfwert des Änderungsprotokolls steht im Jahresarchiv, das der Inhaber lädt.\n";
   const [head, [last]] = await Promise.all([
     chainHead(),
     db

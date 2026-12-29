@@ -69,6 +69,7 @@ export {
 } from "./company.ts";
 export { loadFrequencies } from "./voranmeldungszeitraum.ts";
 export {
+  firmaDesBelegs,
   kleinunternehmerForMonth,
   kleinunternehmerForYear,
   kleinunternehmerHistory,

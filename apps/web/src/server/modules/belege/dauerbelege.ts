@@ -36,7 +36,7 @@ import { sha256Of, sniff, storeFile } from "../../storage.ts";
 import { laufzeitSpalten, vertragslaufzeitSchema } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { contactRoleProblem } from "../stammdaten/index.ts";
 import { pruefeBelegKostenstellen } from "./beleg-kostenstellen.ts";
-import { documentFileProblem } from "./belegdatei.ts";
+import { belegDateiname, documentFileProblem } from "./belegdatei.ts";
 import { pruefeVorlagenKonten } from "./dauerbeleg-konten.ts";
 
 export type Dauerbeleg = typeof schema.recurringDocuments.$inferSelect;
@@ -137,10 +137,11 @@ async function checkSupplier(tx: Tx, contactId: string | null, previous: string 
 export async function storeContract(tx: Tx, file: DauerbelegFile) {
   const problem = documentFileProblem(file);
   if (problem) throw new DauerbelegError(problem.message);
+  const type = sniff(file.bytes)!;
   const sha256 = sha256Of(file.bytes);
   await lockFileUse(tx, sha256);
   await storeFile(file.bytes);
-  return { sha256, filename: file.filename.slice(0, 200), mimeType: sniff(file.bytes)!.mimeType, size: file.bytes.byteLength };
+  return { sha256, filename: belegDateiname(file.filename, type.kind), mimeType: type.mimeType, size: file.bytes.byteLength };
 }
 
 /** Die Datei, wenn nach dem Ersetzen oder Löschen niemand sie mehr nutzt, sonst null; in derselben Transaktion fragen. Entfernt wird sie nach dem Commit (removeFiles). */

@@ -11,7 +11,7 @@ Der Skill ordnet und verteilt nur. Die Prüfung eines Pull Requests macht `beitr
 
 Ruft ein Maintainer auf, zuerst Skill `sicherheitsmeldungen`, Schritt 1 und 2: Private Meldungen stehen nicht unter den Pull Requests. Offene kommen als Zahl mit der dringendsten und dem Stand ihrer Fixes über die Rangliste, nur an den Maintainer; sind sie nicht lesbar, steht das dort.
 
-`git fetch origin`, dann alle offenen Pull Requests ohne Entwürfe (`gh pr list`, MCP oder Web-Oberfläche). Pull Requests mit angefangenem Sicherheitsfix, auch Entwürfe, übernimmt nur der Agent für die Meldungen (Schritt 3). Für jeden festhalten:
+`git fetch origin`, dann alle offenen Pull Requests ohne Entwürfe (`gh pr list`, MCP oder Web-Oberfläche). Pull Requests zu einer offenen privaten Meldung oder mit dem Fix einer schweren Lücke, auch Entwürfe, übernimmt nur der Agent für die Meldungen (Schritt 3). Für jeden festhalten:
 
 - Head-SHA, Autor, Fork und „Allow edits by maintainers“, `mergeable`, Assignees
 - Wer prüft gerade (docs/mitwirken.md des Projekts, „Wer prüft gerade“): Ist der Pull Request jemand anderem als dem Autor und der aufrufenden Person zugewiesen, fasst der Skill ihn nicht an, die Rangliste nennt „prüft @…“, bei über zwei Tagen Ruhe mit Frage.

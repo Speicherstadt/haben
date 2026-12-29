@@ -1,4 +1,4 @@
-import { formatTaxRate } from "@haben/core";
+import { formatTaxRate, ohneUnsichtbares } from "@haben/core";
 import { type RefObject, useEffect, useState } from "react";
 import { BelegVorschau } from "../../../components/BelegVorschau.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -43,7 +43,8 @@ export function BelegWortVorschau({
       beleg={beleg}
       onWort={(wort) => {
         const eingetragen = api.current?.einfuegen(ziel, wort.text) ?? false;
-        setStand(eingetragen ? `„${wort.text}“ steht in ${bezeichnung}.` : `„${wort.text}“ lässt sich in ${bezeichnung} nicht übernehmen.`);
+        const text = ohneUnsichtbares(wort.text);
+        setStand(eingetragen ? `„${text}“ steht in ${bezeichnung}.` : `„${text}“ lässt sich in ${bezeichnung} nicht übernehmen.`);
       }}
       wahl={
         <div className="beleg-wort-wahl">

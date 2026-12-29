@@ -223,7 +223,8 @@ type Firma = Awaited<ReturnType<typeof openBooks>>;
 /**
  * Die Zeilen, mit denen Haben den Beleg an `buchungstag` bucht, ohne zu schreiben: fürs Buchen und für die Vorschau „So
  * wird gebucht“ (#1975). Bar oder privat bezahlt und früher gebucht (#2147) steht der Beleg gegen Verbindlichkeiten wie
- * über die Bank bezahlt (`getrennt`); die Zahlung zum Belegdatum bucht der Aufrufer.
+ * über die Bank bezahlt (`getrennt`); die Zahlung zum Belegdatum bucht der Aufrufer. `firma` wie am Tag der Leistung
+ * (firmaDesBelegs).
  */
 export async function belegbuchungPlanen(
   tx: Tx,

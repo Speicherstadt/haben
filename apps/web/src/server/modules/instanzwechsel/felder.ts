@@ -291,6 +291,7 @@ export const FELDER = {
     id: "Vergibt die neue Instanz",
     createdBy: ANGELEGT_VON,
     updatedBy: ANGELEGT_VON,
+    auditZufall: "Vergibt die neue Instanz bei jeder Änderung neu",
   }),
   textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "sevdeskId", "archivedAt"], {
     createdAt: ANGELEGT,

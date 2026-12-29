@@ -20,7 +20,7 @@ Teilst du über das Teilen-Menü genau eine Datei, öffnet Haben danach gleich d
 
 ## Formate und doppelte Dateien
 
-Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
+Erlaubt sind PDF, JPEG, PNG, WebP, HEIC und E-Rechnungs-XML bis 20 MB je Datei. Endet ein Dateiname auf nichts davon, hängt Haben die Endung des erkannten Formats an (`Scan.dat` wird `Scan.dat.pdf`). HEIC-Fotos werden abgelegt, aber weder in der Vorschau angezeigt noch von der KI gelesen.
 
 - **Meldung je Datei:** „abgelegt“, „liegt schon in Haben, nicht doppelt abgelegt“ oder der Grund der Ablehnung.
 - **Nie doppelt:** Dieselbe Datei legt Haben nie zweimal ab, auf welchem Weg sie auch kommt; du landest beim vorhandenen Beleg.

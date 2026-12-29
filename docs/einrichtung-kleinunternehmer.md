@@ -12,7 +12,7 @@ Nutzt du die Kleinunternehmerregelung nach § 19 UStG, setzt du unter **Einstell
 | Bereich | Wirkung |
 | --- | --- |
 | Rechnungen | Vorgabe ist „Kleinunternehmer, ohne Umsatzsteuer“ mit 0 % und dem entsprechenden Hinweis. Eigene Steuerbefreiungen nach § 4 Nr. 14 Buchst. a oder Nr. 21 und bestätigte Auslandsleistungen lassen sich gesondert zuordnen. Dieselbe Auswahl gilt für Angebote und wiederkehrende Rechnungen, nicht für eine Rechnung über eine Leistung aus einem Jahr vor dem [Wechsel](#wechsel-zum-kleinunternehmer). Siehe [Rechnungen](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung). |
-| Belege | Gebucht ohne Vorsteuerabzug: der Bruttobetrag geht auf das Aufwandskonto. Siehe [Belege](belege-buchen.md#ohne-vorsteuerabzug). |
+| Belege | Gebucht ohne Vorsteuerabzug: der Bruttobetrag geht auf das Aufwandskonto. Ausgenommen sind Leistungen aus der Zeit vor dem [Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer). Siehe [Belege](belege-buchen.md#ohne-vorsteuerabzug). |
 | Voranmeldung | Ein Hinweis auf der Seite sagt, ob du wegen § 13b oder eines Erwerbs aus der EU melden musst; Näheres unter [Umsatzsteuer-Voranmeldung](umsatzsteuer.md#voraussetzungen). |
 | Übersicht | Die Aufgaben „Voranmeldung senden“, zum ELSTER-Zertifikat und zu den Firmendaten für ELSTER entfallen, solange du im zuletzt abgelaufenen Zeitraum nicht [selbst Umsatzsteuer schuldest](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer) und keine frühere Voranmeldung überfällig ist. |
 | EÜR | Die Einnahmen stehen in der Zeile „Betriebseinnahmen als umsatzsteuerlicher Kleinunternehmer“. |
@@ -39,17 +39,13 @@ Einen Anlagenverkauf lässt Haben nur weg, wenn die Rechnung **Verkauf aus dem A
 
 ## Wechsel zum Kleinunternehmer
 
-Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns.
+Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen und die Vorsteuer aus Belegen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns.
 
-Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](einrichtung-versteuerung.md#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zum-kleinunternehmer)).
+Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](einrichtung-versteuerung.md#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zum-kleinunternehmer)). Auch die Vorsteuer aus einer Leistung davor zieht Haben noch ab ([Belege nach einem Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer)).
 
 Fängst du mit Haben als Kleinunternehmer an und warst vorher regelbesteuert, richte Haben zuerst ohne Kleinunternehmerregelung ein und setze den Haken danach in den Firmendaten.
 
-Sonst nimmt Haben die Kleinunternehmerregelung auch für die Jahre davor an, und eine Rechnung mit Umsatzsteuer über eine Leistung aus dem Vorjahr lässt sich nicht festschreiben.
-
-Buche Belege aus den Jahren davor, bevor du den Haken setzt.
-
-Danach zieht Haben ihre Vorsteuer nicht mehr ab, obwohl sie dir noch zusteht (Abschn. 15.1 Abs. 5 und 6 UStAE); einen [Erwerb aus der EU](belege-erwerb.md#grenzen) aus dieser Zeit lehnt es ab.
+Sonst nimmt Haben die Kleinunternehmerregelung auch für die Jahre davor an, eine Rechnung mit Umsatzsteuer über eine Leistung aus dem Vorjahr lässt sich nicht festschreiben, und Belegen von damals fehlt die Vorsteuer.
 
 ## Wechsel zur Regelbesteuerung
 
@@ -57,9 +53,7 @@ Nimmst du in den Firmendaten den Haken heraus, fragt Haben nach **Regelbesteueru
 
 Die EÜR nimmt den Stand am Ende jedes Monats, Voranmeldung und Fristen den am Ende ihres Zeitraums: Mit einem Tag mitten darin gilt dort schon der ganze Monat oder das ganze Quartal als Regelbesteuerung. Eine Leistung aus einem Jahr vor dem Wechsel rechnest du auch danach nach § 19 UStG ohne Umsatzsteuer ab, ohne Rückfrage zur Umsatzgrenze ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zur-regelbesteuerung)).
 
-Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Belege aus der Zeit davor, die du erst danach buchst, bucht Haben mit Vorsteuer; setze dort **Abziehbare Vorsteuer in %** auf 0 ([Anteiliger Vorsteuerabzug](belege-buchen.md#anteiliger-vorsteuerabzug)).
-
-Bei offenen Belegen, die du beim Umzug übernimmst, setzt Haben den Anteil selbst nach dem Stand am Tag der Leistung ([Wie gebucht wird](umzug-buchung.md#wie-gebucht-wird)).
+Belege, die vorher ohne Vorsteuerabzug gebucht wurden, bleiben so. Auch danach gebucht, haben Leistungen aus der Zeit davor keine Vorsteuer ([Belege nach einem Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer), beim Umzug [Wie gebucht wird](umzug-buchung.md#wie-gebucht-wird)).
 
 Hast du ein Wirtschaftsgut vor dem Wechsel bekommen oder bezahlt und nutzt es danach, etwa einen Firmenwagen, kann dir ab dem Wechsel ein Teil der Vorsteuer darauf zustehen ([§ 15a Abs. 1 und 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html), UStAE 15.1 Abs. 5 Satz 4 und 15.3 Abs. 2 Satz 2):
 
@@ -82,7 +76,7 @@ Schuldest du für dieses Jahr Steuer nach § 13b, aus innergemeinschaftlichem Er
 Ab dem Tag ändert sich durch den Nachtrag nichts. Haben lehnt den Tag ab, wenn
 
 - vor dem Tag (nach einem schon gespeicherten Tag: ab diesem) etwas festgehalten ist, das als Kleinunternehmer anders aussähe: eine gesendete Voranmeldung, eine festgeschriebene Rechnung mit Umsatzsteuer, eine Buchung mit Steuerschlüssel (außer „keineVSt“), auf einem Umsatz-, Vorsteuer- oder Erlöskonto oder ein gebuchter Beleg mit Vorsteuer über eine Leistung aus dieser Zeit, auch wenn er später gebucht ist,
-- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist.
+- du ihn auf einen früheren Tag verschiebst und ab diesem bis zum bisherigen schon etwas festgehalten ist, auch ein später gebuchter Beleg mit Umsatzsteuer, aber ohne Vorsteuerabzug, über eine Leistung aus dieser Zeit.
 
 Beim ersten Punkt sperren andere Buchungen nicht, etwa ein Beleg ohne Vorsteuer. Auch eine noch nicht gebuchte Rechnung ohne Umsatzsteuer und eine Zusammenfassende Meldung sperren dort nicht; prüfe selbst, ob eine davon vor dem Tag liegt.
 

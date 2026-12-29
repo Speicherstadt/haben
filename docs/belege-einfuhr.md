@@ -21,7 +21,8 @@ Bei der Einfuhr von Waren aus dem Drittland erhebt der Zoll die Einfuhrumsatzste
 
 - **Voranmeldung:** Kz 62 im Monat des Belegdatums, bei Ist- und Soll-Versteuerung; sie mindert die Zahllast (Kz 83) wie Vorsteuer. Die [Umsatzsteuererklärung](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung) übernimmt die Summe der zwölf Monate.
 - **EÜR:** gezahlte Vorsteuer, wenn der Bescheid bezahlt ist (im Bankabgleich wie jeder Beleg); keine Betriebsausgabe.
-- **Nicht unterstützt:** Teilabzug, Kleinunternehmer und Belege ohne Vorsteuerabzug (dann gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie), Privatanteil und § 13b.
+- **Nicht unterstützt:** Teilabzug und Belege ohne Vorsteuerabzug, auch als Kleinunternehmer (dann gehört die Einfuhrumsatzsteuer zu den Kosten der Ware; buche sie mit deren Kategorie), Privatanteil und § 13b.
+    - [Nach einem Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer) zählt, was du am Tag der Einfuhr warst. Weicht er vom Belegdatum ab, trag ihn unter **Leistung** ein.
 
 ### Sammelbeleg mit Zoll und Gebühren
 

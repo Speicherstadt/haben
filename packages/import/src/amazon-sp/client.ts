@@ -1,6 +1,7 @@
-import { gunzipSync } from "fflate";
 import { z } from "zod";
 import { networkErrorText } from "@haben/core";
+import { ladeBegrenzt } from "../begrenzt-laden.ts";
+import { EntpackGrenzeError, gunzipBegrenzt } from "../entpack-grenze.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 
 /*
@@ -89,6 +90,11 @@ const documentSchema = z.looseObject({ url: z.string().url(), compressionAlgorit
 const tokenSchema = z.looseObject({ access_token: z.string().min(1), expires_in: z.number().positive().nullish() });
 
 const REPORTS_PATH = "/reports/2021-06-30/reports";
+/**
+ * Dateispeicher, aus dem Amazon die Reports ausliefert: vorsignierte Adressen von S3 und CloudFront. Alles andere lädt
+ * Haben nicht, damit eine fremde Antwort den Server nicht an eine beliebige Adresse schickt.
+ */
+const REPORT_HOST = /(?:^|\.)s3(?:\.dualstack)?(?:[.-][a-z0-9-]+)?\.amazonaws\.com$|\.cloudfront\.net$/;
 /** Schutz gegen eine Endlosschleife; 100 Reports je Seite */
 const MAX_PAGES = 100;
 /** Wiederholungen bei 502/503/504 und Netzwerkfehlern */
@@ -155,6 +161,7 @@ export class AmazonSpClient {
     const path = `/reports/2021-06-30/documents/${encodeURIComponent(reportDocumentId)}`;
     for (let versuch = 0; ; versuch++) {
       const doc = await this.#json(path, documentSchema, signal);
+      this.#pruefeDateiadresse(doc.url);
       const dateiSignal = this.#anfrageSignal(signal);
       const nichtErreichbar = (cause: unknown) =>
         this.#abbruch(
@@ -165,7 +172,7 @@ export class AmazonSpClient {
         );
       let response: Response;
       try {
-        response = await this.#fetch(doc.url, { signal: dateiSignal });
+        response = await this.#fetch(doc.url, { signal: dateiSignal, redirect: "error" });
       } catch (cause) {
         throw nichtErreichbar(cause);
       }
@@ -175,18 +182,28 @@ export class AmazonSpClient {
         continue;
       }
       if (!response.ok) throw new AmazonSpApiError(`Report-Datei nicht ladbar (HTTP ${response.status})`, "sonstig", response.status, "report-datei");
-      if (Number(response.headers.get("content-length") ?? 0) > this.#maxBytes) throw this.#zuGross();
-      let buffer: ArrayBuffer;
-      try {
-        buffer = await response.arrayBuffer();
-      } catch (cause) {
+      const bytes = await ladeBegrenzt(response, this.#maxBytes).catch((cause: unknown) => {
         throw nichtErreichbar(cause);
-      }
-      let bytes: Uint8Array = new Uint8Array(buffer);
-      if (bytes.length > this.#maxBytes) throw this.#zuGross();
-      if (doc.compressionAlgorithm === "GZIP") bytes = gunzipSync(bytes);
-      if (bytes.length > this.#maxBytes) throw this.#zuGross();
-      return bytes;
+      });
+      if (!bytes) throw this.#zuGross();
+      return doc.compressionAlgorithm === "GZIP" ? this.#entpacken(bytes) : bytes;
+    }
+  }
+
+  /** Nur https vom Dateispeicher von Amazon; im Test auch die nachgebaute API (baseUrl) */
+  #pruefeDateiadresse(value: string): void {
+    const url = new URL(value);
+    const amazon = url.protocol === "https:" && !url.username && !url.password && REPORT_HOST.test(url.hostname);
+    if (amazon || url.origin === new URL(this.#baseUrl).origin) return;
+    throw new AmazonSpApiError(`Die Report-Datei liegt nicht im Dateispeicher von Amazon (${url.host})`, "sonstig", 0, "report-datei");
+  }
+
+  /** Bricht an der Grenze ab, statt erst danach die Größe zu prüfen */
+  #entpacken(bytes: Uint8Array): Uint8Array {
+    try {
+      return gunzipBegrenzt(bytes, { left: this.#maxBytes });
+    } catch (error) {
+      throw error instanceof EntpackGrenzeError ? this.#zuGross() : error;
     }
   }
 
@@ -271,7 +288,7 @@ export class AmazonSpClient {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(url, { ...init, signal: this.#anfrageSignal(signal) });
+        response = await this.#fetch(url, { ...init, redirect: "error", signal: this.#anfrageSignal(signal) });
       } catch (cause) {
         const fehler = this.#abbruch(
           cause,

@@ -1192,6 +1192,13 @@
     },
     {
       "table": "public.contact_files",
+      "name": "contact_files_audit_zufall",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_files_audit_zufall BEFORE INSERT OR UPDATE ON public.contact_files FOR EACH ROW EXECUTE FUNCTION public.haben_audit_zufall()",
+      "function": "public.haben_audit_zufall()"
+    },
+    {
+      "table": "public.contact_files",
       "name": "contact_files_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER contact_files_no_truncate BEFORE TRUNCATE ON public.contact_files FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
@@ -1203,6 +1210,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER contact_notes_audit AFTER INSERT OR DELETE OR UPDATE ON public.contact_notes FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
       "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.contact_notes",
+      "name": "contact_notes_audit_zufall",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER contact_notes_audit_zufall BEFORE INSERT OR UPDATE ON public.contact_notes FOR EACH ROW EXECUTE FUNCTION public.haben_audit_zufall()",
+      "function": "public.haben_audit_zufall()"
     },
     {
       "table": "public.contact_notes",
@@ -3226,6 +3240,13 @@
       "enabled": "O",
       "definition": "CREATE TRIGGER loan_files_audit AFTER INSERT OR DELETE OR UPDATE ON public.loan_files FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
       "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.loan_files",
+      "name": "loan_files_audit_zufall",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER loan_files_audit_zufall BEFORE INSERT OR UPDATE ON public.loan_files FOR EACH ROW EXECUTE FUNCTION public.haben_audit_zufall()",
+      "function": "public.haben_audit_zufall()"
     },
     {
       "table": "public.loan_files",
@@ -5292,6 +5313,14 @@
       "securityDefiner": false,
       "sourceHash": "9f42bc9bcda10d57a022ef6431c20e8d41115f3a6cabe29d774f47a634418d70",
       "definitionHash": "33cf818ded129f17fbb6bcfa3796bb3fb55ecbc801fdc51985097b7d2bf3dd5e"
+    },
+    {
+      "name": "public.haben_audit_zufall()",
+      "config": ["search_path=public, pg_temp"],
+      "language": "plpgsql",
+      "securityDefiner": false,
+      "sourceHash": "afbe5d662bf7f95f4fa5868454f0f49d2d341e276b38f77a130f13e35b7c5ecb",
+      "definitionHash": "3003a2b83059c0c385f86547772d5ad052464d23876c32337a0cdd11e09ad35b"
     },
     {
       "name": "public.haben_audited_append_only_tables()",

@@ -160,13 +160,22 @@ export class EnableBankingClient {
     state: string;
     psuType: "personal" | "business";
   }): Promise<{ url: string }> {
-    return this.#json("POST", "/auth", authSchema, {
+    const result = await this.#json("POST", "/auth", authSchema, {
       access: { valid_until: input.validUntil.toISOString() },
       aspsp: input.aspsp,
       state: input.state,
       redirect_url: input.redirectUrl,
       psu_type: input.psuType,
     });
+    if (!this.#zustimmungsadresse(result.url)) throw new EnableBankingApiError("Die Adresse zur Zustimmung ist keine https-Adresse", 200, "/auth");
+    return result;
+  }
+
+  /** Der Browser wechselt in der angemeldeten Seite dorthin: nur https ohne Zugangsdaten, im Test auch die nachgebaute API (baseUrl) */
+  #zustimmungsadresse(value: string): boolean {
+    const url = URL.parse(value);
+    if (!url || url.username || url.password) return false;
+    return url.protocol === "https:" || url.origin === new URL(this.#baseUrl).origin;
   }
 
   /** Tauscht den Code aus der Rückleitung gegen eine Sitzung mit den freigegebenen Konten. */
@@ -247,6 +256,8 @@ export class EnableBankingClient {
             ...(body === undefined ? {} : { "content-type": "application/json" }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
+          // JWT und Kontodaten gehen nur an Enable Banking selbst
+          redirect: "error",
         });
       } catch (cause) {
         if (attempt < retries) {

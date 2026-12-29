@@ -1209,6 +1209,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       { name: "Lager", url: "https://lager.example/" },
       { name: "Portal", url: "https://portal.example/", openInNewTab: true },
       { name: "Wiki", url: "https://wiki.example/", openInNewTab: false },
+      // Von früher auf dem Hostnamen von Haben (BETTER_AUTH_URL im Test): kommt mit, das Menü sperrt sie
+      { name: "Zeiten", url: "http://localhost:5678/" },
     ];
     const alt = withChecksum({ ...inhalt, version: 21, customPages });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
@@ -1216,6 +1218,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
       { name: "Lager", position: "after", open_mode: "frame" },
       { name: "Portal", position: "after", open_mode: "new_tab" },
       { name: "Wiki", position: "after", open_mode: "frame" },
+      { name: "Zeiten", position: "after", open_mode: "frame" },
     ]);
   });
 

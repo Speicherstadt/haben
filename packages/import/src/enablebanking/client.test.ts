@@ -13,6 +13,7 @@ interface Call {
   url: URL;
   headers: Record<string, string>;
   body: unknown;
+  redirect: RequestRedirect | undefined;
 }
 
 function setup(handler: (call: Call) => Response, sleeps: number[] = []) {
@@ -23,6 +24,7 @@ function setup(handler: (call: Call) => Response, sleeps: number[] = []) {
       url: new URL(String(input)),
       headers: Object.fromEntries(new Headers(init?.headers).entries()),
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      redirect: init?.redirect,
     };
     calls.push(call);
     return handler(call);
@@ -50,6 +52,29 @@ describe("EnableBankingClient", () => {
     const valid = createVerify("RSA-SHA256").update(`${header}.${payload}`).verify(publicKey, Buffer.from(signature!, "base64url"));
     expect(valid).toBe(true);
     expect(client.token()).toBe(`${header}.${payload}.${signature}`);
+  });
+
+  const zustimmung = {
+    aspsp: { name: "DKB", country: "DE" },
+    validUntil: new Date("2027-01-01T00:00:00Z"),
+    redirectUrl: "https://haben.example.de/bank/callback",
+    state: "s",
+    psuType: "personal",
+  } as const;
+
+  it.each(["javascript:alert(1)", "data:text/html,x", "http://bank.example/auth", "https://name:wort@bank.example/auth", "/auth", ""])(
+    "gibt als Adresse der Zustimmung nur https ohne Zugangsdaten weiter, nicht %j",
+    async (url) => {
+      const { client } = setup(() => json({ url }));
+      await expect(client.startAuthorization(zustimmung)).rejects.toThrow(EnableBankingApiError);
+    },
+  );
+
+  it("folgt mit dem JWT keiner Weiterleitung", async () => {
+    const { client, calls } = setup(() => json({ url: "https://bank.example/auth" }));
+    await client.startAuthorization(zustimmung);
+    await client.session("s1");
+    expect(calls.map((call) => call.redirect)).toEqual(["error", "error"]);
   });
 
   it("listet Banken und startet die Zustimmung", async () => {

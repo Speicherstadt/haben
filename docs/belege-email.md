@@ -18,7 +18,7 @@ Haben holt Rechnungen aus einem Postfach und legt die Anhänge als Belege ab. Am
 Ist der [IMAP-Zugang in der Instanz vorgegeben](installation-konfiguration.md#e-mail-zugang-der-instanz), hat er Vorrang vor dem gespeicherten Zugang. Du kannst direkt **Jetzt abrufen** und die Abrufregeln ändern. Den Eingangsordner wählst du selbst, sofern der Betreiber ihn nicht festgelegt hat.
 
 - **Anbieter:** Für Gmail, GMX, web.de, Posteo und mailbox.org sind Server und Port vorbelegt; Gmail, GMX und web.de brauchen ein App-Passwort bzw. freigeschaltetes IMAP.
-- **Sicherheit:** Ein hier eingegebenes Passwort speichert Haben verschlüsselt. Bei einem vorgegebenen Zugang liest Haben das Passwort aus der Umgebung oder einer Datei. Die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
+- **Sicherheit:** Ein hier eingegebenes Passwort speichert Haben verschlüsselt; mit neuem Server, Port, neuer Verschlüsselung oder neuem Benutzernamen gibst du es neu ein. Bei einem vorgegebenen Zugang liest Haben das Passwort aus der Umgebung oder einer Datei. Die Verbindung ist immer verschlüsselt (TLS oder STARTTLS).
 
 ## Was mit abgeholten Mails passiert
 

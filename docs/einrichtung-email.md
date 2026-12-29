@@ -33,7 +33,7 @@ Der **IMAP-Server** ist leer der SMTP-Server mit „imap.“ statt „smtp.“. 
 
 In der Karte **E-Mail-Vorlagen** legst du Betreff und Text der E-Mails je Art und Sprache fest, auf Wunsch mehrere mit eigenem Namen zur Wahl beim Versand (siehe [Vorlagen](rechnungen-versenden.md#vorlagen)).
 
-Zum Ändern anderer Angaben das Passwortfeld leer lassen. Den Zugang einrichten oder Versandweg, Server, Anmeldedaten oder Postfach ändern geht nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
+Zum Ändern anderer Angaben das Passwortfeld leer lassen; mit neuem Server, Port, neuer Verschlüsselung oder neuem Benutzernamen gibst du das Passwort neu ein, damit das gespeicherte nie an einen anderen Server geht. Den Zugang einrichten oder Versandweg, Server, Anmeldedaten oder Postfach ändern geht nur in den ersten fünf Minuten nach der Anmeldung; danach meldest du dich ab und wieder an.
 
 In der Oberfläche hinterlegtes SMTP-Passwort, Client Secret und privater Schlüssel liegen verschlüsselt in der Datenbank; sie stehen nicht im Audit-Log und werden nie angezeigt.
 

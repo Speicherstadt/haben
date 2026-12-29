@@ -77,7 +77,8 @@ export async function procedureDocument(now = new Date()): Promise<Verfahrensdok
   return buildProcedureDocument(stand, angaben, now);
 }
 
-/** Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown */
-export async function procedureMarkdown(now = new Date()): Promise<string> {
-  return alsMarkdown(await procedureDocument(now));
+/** Für das Jahresarchiv und den Download: dieselbe Fassung als Markdown; `ohnePruefwert` für das Archiv der Steuerberatung */
+export async function procedureMarkdown(now = new Date(), { ohnePruefwert = false } = {}): Promise<string> {
+  const [stand, angaben] = await Promise.all([readInstanzStand(now), loadProcedureDetails()]);
+  return alsMarkdown(buildProcedureDocument(ohnePruefwert ? { ...stand, pruefwert: null } : stand, angaben, now));
 }

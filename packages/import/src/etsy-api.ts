@@ -136,6 +136,7 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
         client_id: clientIdOf(options.keystring),
         refresh_token: tokens.refreshToken,
       }),
+      redirect: "error",
     });
     if (!response.ok) {
       const meldung =
@@ -157,6 +158,8 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
       try {
         response = await runtime.fetch(url, {
           headers: { "x-api-key": apiKey, authorization: `Bearer ${await freshToken()}`, accept: "application/json" },
+          // Bei einem fremden Ziel entfernt fetch nur Authorization, nicht x-api-key
+          redirect: "error",
         });
       } catch (error) {
         if (versuch < MAX_RETRIES) {
@@ -351,6 +354,7 @@ export async function exchangeCode(options: {
       code: options.code,
       code_verifier: options.verifier,
     }),
+    redirect: "error",
   });
   if (!response.ok) {
     throw new EtsyApiError(`Etsy nimmt den Rücksprung-Code nicht an (${response.status}).`, response.status, "/oauth/token");

@@ -110,6 +110,7 @@ export function vividClient(options: VividClientOptions): VividClient {
       method: "POST",
       headers: { authorization: apiKey, accept: "application/json", "content-type": "application/json" },
       body: JSON.stringify(body),
+      redirect: "error",
       signal: AbortSignal.timeout(options.timeoutMs ?? REQUEST_TIMEOUT_MS),
     });
     // Bei einem Fehler zählt der Status, auch wenn sein Text nicht mehr ankommt
