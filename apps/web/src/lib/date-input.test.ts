@@ -165,6 +165,7 @@ describe("Fehler am Feld", () => {
     expect(fehler("00.04.2026")).toBe("Den 00.04.2026 gibt es nicht.");
     expect(fehler("31.04.26")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
     expect(fehler("31.04.2026.")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
+    expect(fehler("31.04.26.")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
     expect(fehler("290226")).toBe("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
   });
 });
