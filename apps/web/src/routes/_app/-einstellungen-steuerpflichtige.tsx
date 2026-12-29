@@ -69,16 +69,19 @@ export function vorauszahlungsHaken({ rechtsform, einkunftsart, taxpayer }: Pick
 export function VorauszahlungsFelder({ haken, taxpayer }: { haken: Haken[]; taxpayer: Company["taxpayer"] }) {
   if (haken.length === 0) return null;
   return (
-    <div className="form-section checkbox-hinted">
-      {haken.map(({ name, steuer }) => (
-        <label key={name} className="checkbox">
-          <input type="checkbox" name={name} defaultChecked={taxpayer[name] ?? false} aria-describedby="keine-vorauszahlungen-hint" />
-          <span>Keine {steuer}-Vorauszahlungen festgesetzt</span>
-        </label>
-      ))}
-      <span id="keine-vorauszahlungen-hint" className="field-hint">
-        Ohne Haken steht je Quartal ein Hinweis im Fristenkalender. Das ist nur eine Erinnerung: Ob und wie viel zu zahlen ist, steht im Vorauszahlungsbescheid.
-      </span>
+    <div className="form-section">
+      <div className="checkbox-hinted">
+        {haken.map(({ name, steuer }) => (
+          <label key={name} className="checkbox">
+            <input type="checkbox" name={name} defaultChecked={taxpayer[name] ?? false} aria-describedby="keine-vorauszahlungen-hint" />
+            <span>Keine {steuer}-Vorauszahlungen festgesetzt</span>
+          </label>
+        ))}
+        <span id="keine-vorauszahlungen-hint" className="field-hint">
+          Ohne Haken steht je Quartal ein Hinweis im Fristenkalender. Das ist nur eine Erinnerung: Ob und wie viel zu zahlen ist, steht im
+          Vorauszahlungsbescheid. Mit Haken schreibt auch die Liquiditätsvorschau frühere Zahlungen nicht fort.
+        </span>
+      </div>
     </div>
   );
 }
@@ -126,7 +129,7 @@ export function TaxpayerForm() {
         <p className="small muted">
           {istPerson
             ? "Für Nachrichten an das Finanzamt, das Postfach und die Änderung der Bankverbindung über ELSTER. Am Namen erkennt die Erweiterung deine Anlage in Mein ELSTER."
-            : "Für Nachrichten an das Finanzamt, das Postfach und die Änderung der Bankverbindung über ELSTER."}
+            : `Für Nachrichten an das Finanzamt, das Postfach und die Änderung der Bankverbindung über ELSTER${vorauszahlungen.length > 0 ? ", dazu die Hinweise auf Vorauszahlungen" : ""}.`}
         </p>
       </div>
       <section className="form-section" aria-labelledby="taxpayer-a">

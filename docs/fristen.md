@@ -41,9 +41,9 @@ Ausnahmen und Einzelheiten:
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
 - **Vorauszahlungen:** Unter 400 € im Jahr oder 100 € je Termin werden zur Einkommen- und Körperschaftsteuer keine festgesetzt (§ 37 Abs. 5 EStG), unter 50 € je Termin keine zur Gewerbesteuer (§ 19 Abs. 5 GewStG).
 
-    Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) je Steuer den Haken „Keine …-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
+    Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) je Steuer den Haken „Keine …-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag. Bei [mehreren Betrieben](buchhaltung-betriebe.md) zählt für die Gewerbesteuer nur die Einkunftsart der Firmendaten.
 
-    Bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) bleiben die Tage gleich, zählen aber für das Jahr, in dem es endet (§ 19 Abs. 1 Satz 2 GewStG, § 31 Abs. 2 KStG): Beginnt es im Juli, ist der 15. August 2026 die Vorauszahlung 1/2027.
+    Bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) bleiben die Tage gleich, zählen aber für das Jahr, in dem es endet (§ 19 Abs. 1 Satz 2 GewStG, § 31 Abs. 2 KStG): Beginnt es im Juli, ist der 15. August 2026 die Vorauszahlung 1/2027. Die Ausnahme für Betriebe, die schon vor 1986 so abschlossen (§ 19 Abs. 1 Satz 3 GewStG), kennt Haben nicht.
 
 Bei einer GmbH oder UG fehlen Anlage EÜR und die Einkommensteuer-Vorauszahlungen. Dafür stehen in der Liste:
 

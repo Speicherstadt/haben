@@ -197,10 +197,14 @@ function vorauszahlungsSteuern({ rechtsform, einkunftsart, taxpayer }: Kontext["
   const kapitalgesellschaft = isKapitalgesellschaft(rechtsform);
   const est = isEinzelunternehmen(rechtsform) && taxpayer.a !== undefined;
   const gewst = kapitalgesellschaft || einkunftsart === "gewerbe";
+  // Mit der Gewerbesteuer hat die Seite Finanzamt nichts zu tun; ihr Link führt zum Haken, der sie abstellt
+  const angaben = "/einstellungen?bereich=persoenlich";
   return [
-    ...(est && !taxpayer.keineVorauszahlungen ? [{ id: "vz", name: "Einkommensteuer", termine: vorauszahlungstermine }] : []),
-    ...(kapitalgesellschaft && !taxpayer.keineVorauszahlungen ? [{ id: "kstvz", name: "Körperschaftsteuer", termine: vorauszahlungstermine }] : []),
-    ...(gewst && !taxpayer.keineGewerbesteuerVorauszahlungen ? [{ id: "gewstvz", name: "Gewerbesteuer", termine: gewerbesteuertermine }] : []),
+    ...(est && !taxpayer.keineVorauszahlungen ? [{ id: "vz", name: "Einkommensteuer", termine: vorauszahlungstermine, link: "/finanzamt" }] : []),
+    ...(kapitalgesellschaft && !taxpayer.keineVorauszahlungen
+      ? [{ id: "kstvz", name: "Körperschaftsteuer", termine: vorauszahlungstermine, link: "/finanzamt" }]
+      : []),
+    ...(gewst && !taxpayer.keineGewerbesteuerVorauszahlungen ? [{ id: "gewstvz", name: "Gewerbesteuer", termine: gewerbesteuertermine, link: angaben }] : []),
   ];
 }
 
@@ -211,7 +215,7 @@ function vorauszahlungsSteuern({ rechtsform, einkunftsart, taxpayer }: Kontext["
 export function vorauszahlungFristen(c: Kontext): Frist[] {
   // Kalenderjahr: Vorauszahlungstermine
   const jahre = [kalenderjahr(c.today), kalenderjahr(c.today) + 1];
-  return vorauszahlungsSteuern(c.company).flatMap(({ id, name, termine }) =>
+  return vorauszahlungsSteuern(c.company).flatMap(({ id, name, termine, link }) =>
     jahre.flatMap((year) =>
       termine(year, c.bundesland).flatMap((datum, index): Frist[] => {
         if (datum < c.today || datum > c.bis) return [];
@@ -224,7 +228,7 @@ export function vorauszahlungFristen(c: Kontext): Frist[] {
             titel: `${name}-Vorauszahlung ${nummer}/${jahr}`,
             detail: "falls im Bescheid festgesetzt; Betrag laut Vorauszahlungsbescheid",
             status: "hinweis",
-            link: "/finanzamt",
+            link,
           },
         ];
       }),

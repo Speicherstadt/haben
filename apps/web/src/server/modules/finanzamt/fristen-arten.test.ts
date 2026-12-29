@@ -150,4 +150,9 @@ describe("Vorauszahlungen je Rechtsform", () => {
     expect(gewerbe({ keineVorauszahlungen: true })).toEqual(["Gewerbesteuer"]);
     expect(gewerbe({ keineGewerbesteuerVorauszahlungen: true })).toEqual(["Einkommensteuer"]);
   });
+
+  it("Gewerbesteuer: der Link führt zum Haken statt zum Finanzamt", () => {
+    const links = Object.fromEntries(hinweise("gmbh").map((f) => [f.titel.split("-")[0], f.link]));
+    expect(links).toEqual({ Körperschaftsteuer: "/finanzamt", Gewerbesteuer: "/einstellungen?bereich=persoenlich" });
+  });
 });

@@ -551,6 +551,18 @@ test("Keine Vorauszahlungen: jedes Kästchen nimmt nur die Hinweise seiner Steue
       voranmeldungen: await page.getByRole("link", { name: /^UStVA/ }).count(),
     };
   };
+  /** Gewerbesteuer zahlt nur ein Gewerbebetrieb; gibt die bisherige Einkunftsart zurück */
+  const einkunftsartSetzen = async (wert: string) => {
+    await go("/einstellungen");
+    const firma = page.getByRole("form", { name: "Firmendaten" });
+    const bisher = await firma.getByLabel("Einkunftsart").inputValue();
+    await firma.getByLabel("Einkunftsart").selectOption(wert);
+    await firma.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+    return bisher;
+  };
+  expect((await zaehlen()).gewerbesteuer).toBe(0);
+  const einkunftsart = await einkunftsartSetzen("gewerbe");
   const vorher = await zaehlen();
   expect(vorher.vorauszahlungen).toBeGreaterThan(0);
   expect(vorher.gewerbesteuer).toBeGreaterThan(0);
@@ -584,6 +596,7 @@ test("Keine Vorauszahlungen: jedes Kästchen nimmt nur die Hinweise seiner Steue
   await taxpayer.getByRole("button", { name: "Speichern" }).click();
   await expect(taxpayer.getByRole("status")).toBeVisible();
   expect(await zaehlen()).toEqual(vorher);
+  await einkunftsartSetzen(einkunftsart);
 });
 
 // FieldGroup zeigt wie Field, was eine Regel an einer Eingabe darin meldet. „Was“ im Dialog der eingebauten Layouts hat immer
