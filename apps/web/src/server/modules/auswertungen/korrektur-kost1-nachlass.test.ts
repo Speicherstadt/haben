@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import * as korrekturen from "../bank/rest-nach-korrekturen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -35,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Nachlass ohne Kostenstelle, Umsatzsteuer je K
     },
   };
   const WEGE = FORMEN.flatMap((fall) => (Object.keys(mitNachlass) as (keyof typeof mitNachlass)[]).map((wie) => ({ ...fall, wie })));
-  it.each(WEGE)(
+  it.each(paarweise(WEGE))(
     "$rechtsform, $kontenrahmen/ist, Nachlass $wie: „LEHRE“ behält ihre Umsatzsteuer, der Nachlass seine Minderung",
     async ({ wie, ...fall }) => {
       await alsFirma(fall);
@@ -161,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Nachlass ohne Kostenstelle, Umsatzsteuer je K
       je: { PV: 7_089, ohne: 9_325 },
     },
   ];
-  it.each(FORMEN.flatMap((fall) => EIGENE_POSITION.map((ablauf) => ({ ...fall, ...ablauf }))))(
+  it.each(paarweise(FORMEN.flatMap((fall) => EIGENE_POSITION.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "Altfall, $rechtsform, $kontenrahmen/ist, $was: Der Nachlass zählt zu seinem Satz",
     async ({ zeilen, zurueck, zahlt, je, was: _, ...fall }) => {
       await alsFirma(fall);

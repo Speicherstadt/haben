@@ -4887,6 +4887,20 @@
       "when": 1798541936370,
       "tag": "0697_mcp_verbrauchte_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 698,
+      "version": "7",
+      "when": 1798549256267,
+      "tag": "0698_zustellberichte",
+      "breakpoints": true
+    },
+    {
+      "idx": 699,
+      "version": "7",
+      "when": 1798549295847,
+      "tag": "0699_zustellberichte_trigger",
+      "breakpoints": true
     }
   ]
 }

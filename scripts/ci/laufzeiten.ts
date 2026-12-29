@@ -15,7 +15,7 @@
  * stellt jeder Zeile die Uhrzeit voran; Vitest schreibt je Datei die Dauer.
  */
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { stripVTControlCharacters } from "node:util";
 
 /** Sekunden: Summe der Testdauern und Zeit vom ersten Beginn bis zum letzten Ende (bei Tests nacheinander gleich) */
@@ -102,6 +102,16 @@ export function zusammen<T>(karten: readonly Map<string, T>[], groesser: (a: T, 
   return Object.fromEntries([...ergebnis].sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** Behält den bisherigen Wert einer Datei, die in den Läufen nicht dran war (Tests von Migrationen laufen nicht immer), solange es sie gibt */
+export function mitBisherigen(
+  neu: Readonly<Record<string, number>>,
+  bisher: Readonly<Record<string, number>>,
+  vorhanden: (pfad: string) => boolean,
+): Record<string, number> {
+  const alt = Object.entries(bisher).filter(([pfad]) => neu[pfad] === undefined && vorhanden(pfad));
+  return Object.fromEntries([...Object.entries(neu), ...alt].sort(([a], [b]) => a.localeCompare(b)));
+}
+
 /** JSON mit einem Eintrag je Zeile, damit ein neuer Stand im Diff lesbar bleibt (so lässt Biome es stehen) */
 export function alsJson(daten: object): string {
   const zeilen = Object.entries(daten).map(([schluessel, wert]) => {
@@ -151,8 +161,17 @@ if (import.meta.main) {
       mehrArbeit,
     ),
   };
-  const vitestDaten: VitestLaufzeiten = { quelle, dateien: zusammen(vitest, (a, b) => a > b) };
   const ziel = (pfad: string) => new URL(pfad, import.meta.url);
+  const bisher = (JSON.parse(readFileSync(ziel("./vitest-laufzeiten.json"), "utf8")) as VitestLaufzeiten).dateien;
+  const vorhanden = (pfad: string) => existsSync(ziel(`../../${pfad}`));
+  const vitestDaten: VitestLaufzeiten = {
+    quelle,
+    dateien: mitBisherigen(
+      zusammen(vitest, (a, b) => a > b),
+      bisher,
+      vorhanden,
+    ),
+  };
   writeFileSync(ziel("../../apps/web/e2e/laufzeiten.json"), alsJson(e2eDaten));
   writeFileSync(ziel("./vitest-laufzeiten.json"), alsJson(vitestDaten));
   console.log(

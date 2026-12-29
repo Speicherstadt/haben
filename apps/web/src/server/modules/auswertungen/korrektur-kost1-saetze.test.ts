@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import * as korrekturen from "../bank/rest-nach-korrekturen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -97,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
    * 7 % um. In den 1.665,00 € stecken 1.148,61 € zu 19 % und 516,39 € zu 7 % (33,78 €). „PV“ behält davon 1.130,00 € zu 19 % (180,42 €), der
    * anderen fehlen zu 535,00 € noch 18,61 € (2,97 €).
    */
-  it.each(FORMEN.flatMap((fall) => ([undefined, "LEHRE"] as const).map((andere) => ({ ...fall, andere }))))(
+  it.each(paarweise(FORMEN.flatMap((fall) => ([undefined, "LEHRE"] as const).map((andere) => ({ ...fall, andere })))))(
     "$kontenrahmen/ist, $rechtsform, andere Position: $andere: Stellt die Korrektur „PV“ auf 7 % um, behält „PV“ die bezahlten 19 %",
     async ({ andere, ...fall }) => {
       await alsFirma(fall);
@@ -181,7 +182,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
     { was: "ganz zurück, 1.000,00 € davor bezahlt", je: 100_000, zurueck: -100_000, raten: [100_000, 119_000], andere: "LEHRE", steuer: [15_319, 2_147] },
     { was: "zur Hälfte zurück", je: 50_000, zurueck: -25_000, raten: [186_250], andere: "LEHRE", steuer: [10_546, 821] },
   ] as const;
-  it.each(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf }))))(
+  it.each(paarweise(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/ist, $rechtsform, 7 % $was: Wer nur 0 % berechnet hat, bekommt nichts von den 19 %",
     async ({ was: _, je, zurueck, raten, andere, steuer: [pv, rest], ...fall }) => {
       await alsFirma(fall);

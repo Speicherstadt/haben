@@ -7,6 +7,7 @@ import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { kategorieName } from "./kategorie.ts";
+import { kombinationen } from "./nacht.ts";
 import { abgearbeitet, gehe, warteAufSeite } from "./warten.ts";
 import { weiterberechnen } from "./weiterberechnung-schritte.ts";
 import { kategorieFeld } from "./beleg-positionen.ts";
@@ -412,7 +413,8 @@ test("Fehlermeldung bei abgeschlossenem Jahr bleibt vor der Aktionsleiste vollst
   const [counts] = await sql`select (select count(*) from journal_entries) as journal, (select count(*) from document_cancellations) as cancellations`;
   await sql`insert into year_closings (year) values (${Number(currentDay().slice(0, 4))})`;
   const hidden: string[] = [];
-  for (const theme of ["light", "dark"])
+  // Die Überdeckung hängt nicht an den Farben: dunkel läuft nur nachts (nacht.ts)
+  for (const theme of kombinationen(["light", "dark"], (t) => t === "light"))
     for (const [device, viewport] of [
       ["desktop", { width: 1440, height: 900 }],
       ["handy", { width: 390, height: 844 }],

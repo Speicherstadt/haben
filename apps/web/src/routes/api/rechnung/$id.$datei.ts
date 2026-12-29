@@ -1,4 +1,4 @@
-import { invoiceFilename } from "@haben/dokumente";
+import { invoiceFilename, xmlBytes } from "@haben/dokumente";
 import { createFileRoute } from "@tanstack/react-router";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/rechnung/$id/$datei")({
         const filename = invoiceFilename({ ...row, number: row.number }, params.datei);
         const pdf = params.datei === "pdf" ? await generatedPdf(row.pdf, row.sha256) : null;
         if (pdf) return fileResponse(pdf, { mimeType: "application/pdf", filename }, download);
-        if (params.datei === "xml" && row.xml) return fileResponse(new TextEncoder().encode(row.xml), { mimeType: "application/xml", filename }, download);
+        if (params.datei === "xml" && row.xml) return fileResponse(xmlBytes(row.xml), { mimeType: "application/xml", filename }, download);
         return new Response("Nicht gefunden", { status: 404 });
       }),
     },

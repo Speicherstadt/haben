@@ -75,6 +75,7 @@ Jeder Lauf dieses Timers und der geplante Versand melden Erfolg oder Scheitern a
 | Umbuchungen geparkter Steuer auf ihren Tag (`umsatzsteuer/freigabe-faellig.ts`) | stündlich | `system:freigaben` |
 | Basiszinssatz der Bundesbank (`rechnungen/base-rate-job.ts`), nur mit „Basiszinssatz automatisch abrufen“ | höchstens einmal am Tag, bis das neue Halbjahr bestätigt ist | `system:basiszins` |
 | ELSTER-Postfach (nur mit ERiC), Belege per E-Mail (IMAP oder Microsoft Graph), Erinnerungen an Fristen, Finanzberichte der App-Stores | stündlich | je Lauf |
+| Zustellberichte im Posteingang suchen (`mail/bounces.ts`), nur mit [eingeschalteter Meldung](einrichtung-email.md#unzustellbare-e-mails) | stündlich | `system:zustellberichte` |
 | Momentaufnahme der Liquiditätsvorschau (`liquiditaet/momentaufnahmen.ts`) | einmal je Woche, ab Montag; Löschen nach zwei Jahren stündlich | `system:liquiditaet` |
 | Textebene der PDFs für die Suche (`runDueTextebene`) | stündlich, höchstens 500 Dateien oder zehn Minuten | `system:textebene` |
 | Prüfung aller Dateien (`runDueFileCheck`), danach die Mail mit dem Prüfwert | täglich ab [`FILE_CHECK_TIME`](installation-konfiguration.md#umgebungsvariablen) oder alle 24 Stunden, Mail wöchentlich, mit eigener Sperre neben den übrigen Läufen | – |

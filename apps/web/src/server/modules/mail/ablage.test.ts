@@ -79,7 +79,8 @@ vi.mock("imapflow", async () => {
 
 vi.mock("../../crypto.ts", () => ({ decrypt: () => new TextEncoder().encode("geheim") }));
 
-const { ablegen, imapHostFor } = await import("./ablage.ts");
+const { ablegen } = await import("./ablage.ts");
+const { imapHostFor } = await import("./imap-client.ts");
 
 const settings = (patch: Record<string, unknown> = {}) =>
   ({

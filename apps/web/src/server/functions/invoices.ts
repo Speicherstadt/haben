@@ -12,6 +12,8 @@ import {
   leistungsmonatHinweisFuer,
   listDeliveryNotes,
   failedScheduledMails,
+  undeliveredMails,
+  undeliveredMailsOf,
   mailsForInvoice,
   ratenHindernis,
   ratenzahlungenZu,
@@ -96,17 +98,19 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = today();
-    const [accounts, open, summary, failedMails, revenuePreviousMonth] = await Promise.all([
+    const [accounts, open, summary, failedMails, undelivered, revenuePreviousMonth] = await Promise.all([
       listAccounts(),
       openPositions(now),
       invoiceSummary(now),
       failedScheduledMails(),
+      undeliveredMails(),
       // Umsatzerlöse des Vormonats aus dem Journal, auch aus Buchungen ohne Rechnung in Haben, etwa aus dem Datenimport
       umsatzImMonat(previousMonthKey(now)),
     ]);
     return {
       ...summary,
       failedMails,
+      undelivered,
       revenuePreviousMonth,
       // Offene Verbindlichkeiten wie in den Auswertungen: gebuchte, über die Bank zu zahlende Belege
       payables: {
@@ -215,6 +219,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
           : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
       scheduledMail: result.invoice.status === "final" ? await scheduledMailOf({ kind: "rechnung", id: data }) : null,
+      undelivered: result.invoice.status === "final" ? await undeliveredMailsOf({ kind: "rechnung", id: data }) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */
       ablage: result.invoice.status === "final" ? await deliveryForInvoice(result.invoice) : null,
       overdue: listed?.listStatus === "ueberfaellig",

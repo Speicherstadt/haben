@@ -4,6 +4,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { kombinationen } from "./nacht.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, ohneAxeVerstoesse, searchCombobox, trefferliste } from "./einrichtung.ts";
 import { belegTextFeld } from "./editor-abschnitte.ts";
 import { footerAction, optionList, pickAndClear } from "./pick-option.ts";
@@ -187,32 +188,6 @@ test("Textknöpfe: Auswahl per Knopf und Kürzel auszeichnen, Strg+Z nimmt es zu
   await expect(detail).toBeFocused();
 });
 
-test("Textknöpfe: Leiste folgt der Markierung und schließt mit Esc", async () => {
-  await go("/rechnungen/neu");
-  const einleitung = await belegTextFeld(page, "Kopftext");
-  const leiste = page.getByRole("toolbar", { name: "Textformatierung" });
-  await einleitung.fill("Erstes Wort weit vorn und ein ganz anderes am Ende der Zeile");
-  await einleitung.focus();
-  const markiere = (start: number, end: number) => einleitung.evaluate((feld: HTMLTextAreaElement, [a, b]) => feld.setSelectionRange(a!, b!), [start, end]);
-
-  await markiere(0, 6);
-  await expect(leiste).toBeVisible();
-  const links = (await leiste.boundingBox())!;
-  const feld = (await einleitung.boundingBox())!;
-  // Über der ersten Zeile, also oberhalb des Felds
-  expect(links.y + links.height).toBeLessThanOrEqual(feld.y + 12);
-
-  await markiere(50, 55);
-  await expect.poll(async () => (await leiste.boundingBox())!.x).toBeGreaterThan(links.x + 100);
-
-  await page.keyboard.press("Escape");
-  await expect(leiste).toBeHidden();
-  await markiere(0, 6);
-  await expect(leiste).toBeVisible();
-  await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(3, 3));
-  await expect(leiste).toBeHidden();
-});
-
 test("Textknöpfe: Doppelklick am rechten Rand markiert das Wort, das dort stand, bevor das Feld den Fokus hatte", async () => {
   await go("/rechnungen/neu");
   const einleitung = await belegTextFeld(page, "Kopftext");
@@ -342,65 +317,82 @@ test("Feldnamen stehen über den Feldern der Positionen, bündig mit ihnen (#234
   await page.getByRole("button", { name: "Position 2 entfernen" }).click();
 });
 
-test("Textknöpfe: Esc auf einem Knopf schließt die Leiste und führt zurück ins Feld", async () => {
+test("Textknöpfe: Die Leiste folgt der Markierung, steht über dem Wort, bleibt beim Klick daneben und schließt mit Esc", async () => {
   await go("/rechnungen/neu");
   const einleitung = await belegTextFeld(page, "Kopftext");
   const leiste = page.getByRole("toolbar", { name: "Textformatierung" });
-  await einleitung.fill("Vielen Dank für Ihren Auftrag");
-  await einleitung.focus();
-  await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(17, 20));
-  await expect(leiste).toBeVisible();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Fett", exact: true })).toBeFocused();
 
-  await page.keyboard.press("Escape");
-  await expect(einleitung).toBeFocused();
-  await expect(leiste).toBeHidden();
-  await einleitung.fill("");
-});
+  await test.step("Leiste folgt der Markierung und schließt mit Esc", async () => {
+    await einleitung.fill("Erstes Wort weit vorn und ein ganz anderes am Ende der Zeile");
+    await einleitung.focus();
+    const markiere = (start: number, end: number) => einleitung.evaluate((feld: HTMLTextAreaElement, [a, b]) => feld.setSelectionRange(a!, b!), [start, end]);
 
-test("Textknöpfe: am ersten Wort einer umbrochenen Zeile steht die Leiste über dem Wort, nicht am Ende der Zeile davor", async () => {
-  await go("/rechnungen/neu");
-  const einleitung = await belegTextFeld(page, "Kopftext");
-  const leiste = page.getByRole("toolbar", { name: "Textformatierung" });
-  const woerter = Array.from({ length: 40 }, (_, i) => `wort${String(i).padStart(2, "0")}`);
-  await einleitung.fill(woerter.join(" "));
-  await einleitung.focus();
+    await markiere(0, 6);
+    await expect(leiste).toBeVisible();
+    const links = (await leiste.boundingBox())!;
+    const feld = (await einleitung.boundingBox())!;
+    // Über der ersten Zeile, also oberhalb des Felds
+    expect(links.y + links.height).toBeLessThanOrEqual(feld.y + 12);
 
-  // Wie viele Wörter in die erste Zeile passen; das nächste beginnt die zweite Zeile
-  const start = await einleitung.evaluate((feld: HTMLTextAreaElement, liste: string[]) => {
-    const stil = getComputedStyle(feld);
-    const messen = document.createElement("canvas").getContext("2d")!;
-    messen.font = stil.font;
-    const breite = feld.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
-    let anzahl = 1;
-    while (messen.measureText(liste.slice(0, anzahl + 1).join(" ")).width <= breite) anzahl++;
-    return liste.slice(0, anzahl).join(" ").length + 1;
-  }, woerter);
-  await einleitung.evaluate((feld: HTMLTextAreaElement, von: number) => feld.setSelectionRange(von, von + 6), start);
+    await markiere(50, 55);
+    await expect.poll(async () => (await leiste.boundingBox())!.x).toBeGreaterThan(links.x + 100);
 
-  await expect(leiste).toBeVisible();
-  const box = (await leiste.boundingBox())!;
-  const feld = (await einleitung.boundingBox())!;
-  expect(box.x - feld.x).toBeLessThan(40);
-  await einleitung.fill("");
-});
+    await page.keyboard.press("Escape");
+    await expect(leiste).toBeHidden();
+    await markiere(0, 6);
+    await expect(leiste).toBeVisible();
+    await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(3, 3));
+    await expect(leiste).toBeHidden();
+  });
+  await test.step("Esc auf einem Knopf schließt die Leiste und führt zurück ins Feld", async () => {
+    await einleitung.fill("Vielen Dank für Ihren Auftrag");
+    await einleitung.focus();
+    await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(17, 20));
+    await expect(leiste).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Fett", exact: true })).toBeFocused();
 
-test("Textknöpfe: ein Klick zwischen die Knöpfe lässt Leiste und Markierung stehen", async () => {
-  await go("/rechnungen/neu");
-  const einleitung = await belegTextFeld(page, "Kopftext");
-  const leiste = page.getByRole("toolbar", { name: "Textformatierung" });
-  await einleitung.fill("Vielen Dank für Ihren Auftrag");
-  await einleitung.focus();
-  await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(17, 20));
-  await expect(leiste).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(einleitung).toBeFocused();
+    await expect(leiste).toBeHidden();
+    await einleitung.fill("");
+  });
+  await test.step("Am ersten Wort einer umbrochenen Zeile steht die Leiste über dem Wort", async () => {
+    const woerter = Array.from({ length: 40 }, (_, i) => `wort${String(i).padStart(2, "0")}`);
+    await einleitung.fill(woerter.join(" "));
+    await einleitung.focus();
 
-  const fett = (await page.getByRole("button", { name: "Fett", exact: true }).boundingBox())!;
-  await page.mouse.click(fett.x + fett.width + 1, fett.y + fett.height / 2);
+    // Wie viele Wörter in die erste Zeile passen; das nächste beginnt die zweite Zeile
+    const start = await einleitung.evaluate((feld: HTMLTextAreaElement, liste: string[]) => {
+      const stil = getComputedStyle(feld);
+      const messen = document.createElement("canvas").getContext("2d")!;
+      messen.font = stil.font;
+      const breite = feld.clientWidth - parseFloat(stil.paddingLeft) - parseFloat(stil.paddingRight);
+      let anzahl = 1;
+      while (messen.measureText(liste.slice(0, anzahl + 1).join(" ")).width <= breite) anzahl++;
+      return liste.slice(0, anzahl).join(" ").length + 1;
+    }, woerter);
+    await einleitung.evaluate((feld: HTMLTextAreaElement, von: number) => feld.setSelectionRange(von, von + 6), start);
 
-  await expect(einleitung).toBeFocused();
-  await expect(leiste).toBeVisible();
-  await einleitung.fill("");
+    await expect(leiste).toBeVisible();
+    const box = (await leiste.boundingBox())!;
+    const feld = (await einleitung.boundingBox())!;
+    expect(box.x - feld.x).toBeLessThan(40);
+    await einleitung.fill("");
+  });
+  await test.step("Ein Klick zwischen die Knöpfe lässt Leiste und Markierung stehen", async () => {
+    await einleitung.fill("Vielen Dank für Ihren Auftrag");
+    await einleitung.focus();
+    await einleitung.evaluate((feld: HTMLTextAreaElement) => feld.setSelectionRange(17, 20));
+    await expect(leiste).toBeVisible();
+
+    const fett = (await page.getByRole("button", { name: "Fett", exact: true }).boundingBox())!;
+    await page.mouse.click(fett.x + fett.width + 1, fett.y + fett.height / 2);
+
+    await expect(einleitung).toBeFocused();
+    await expect(leiste).toBeVisible();
+    await einleitung.fill("");
+  });
 });
 
 test("Artikel und Textbausteine: die Liste zeigt die Auszeichnung statt der Zeichen", async () => {
@@ -616,6 +608,34 @@ test("Kunde suchen und mit Tastatur oder Maus wählen (#359)", async () => {
   await bezeichnungFeld(page, 1).click();
   await expect(kunde).toHaveValue("");
   await expect(page.locator(".sheet").getByText("Nordwerk Software GmbH")).toHaveCount(0);
+
+  await test.step("Text und Platzhalter enden vor dem Pfeil mit Auslassungszeichen", async () => {
+    // .field input (padding 0 12px) gewann gegen .combobox input, der Platzhalter lief unter den Pfeil
+    const styles = await kunde.evaluate((input) => {
+      const css = getComputedStyle(input);
+      const placeholder = getComputedStyle(input, "::placeholder");
+      return { right: Number.parseFloat(css.paddingRight), ellipsis: css.textOverflow, placeholder: placeholder.textOverflow };
+    });
+    // Der Pfeil sitzt 14px vom Rand und ist 12px breit; davor bleiben 10px frei
+    expect(styles.right).toBeGreaterThanOrEqual(36);
+    expect(styles.ellipsis).toBe("ellipsis");
+    expect(styles.placeholder).toBe("ellipsis");
+  });
+  await test.step("Klick ins leere Feld und Tab wählen niemanden", async () => {
+    await kunde.click();
+    await expect(trefferliste(page)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(kunde).not.toBeFocused();
+    await expect(kunde).toHaveValue("");
+  });
+  await test.step("Geleertes Feld und Tab nehmen den Kunden weg", async () => {
+    await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+    await kunde.fill("");
+    await page.keyboard.press("Tab");
+    await expect(kunde).not.toBeFocused();
+    await expect(kunde).toHaveValue("");
+    await expect(page.locator(".sheet").getByText("Rheinpixel GmbH")).toHaveCount(0);
+  });
 });
 
 test("Kundenauswahl: leeres Feld zeigt „Zuletzt verwendet“ und alle Kunden A bis Z, die Suche hebt den Treffer hervor", async () => {
@@ -836,21 +856,6 @@ test("Suchfeld: Klick neben den Feldnamen und Mausbewegung stören nicht (#359)"
   await page.keyboard.press("Escape");
 });
 
-test("Suchfeld in einem Field: Text und Platzhalter enden vor dem Pfeil mit Auslassungszeichen", async () => {
-  await go("/rechnungen/neu");
-  const customer = page.getByRole("combobox", { name: "Kunde", exact: true });
-  // .field input (padding 0 12px) gewann gegen .combobox input, der Platzhalter lief unter den Pfeil
-  const styles = await customer.evaluate((input) => {
-    const css = getComputedStyle(input);
-    const placeholder = getComputedStyle(input, "::placeholder");
-    return { right: Number.parseFloat(css.paddingRight), ellipsis: css.textOverflow, placeholder: placeholder.textOverflow };
-  });
-  // Der Pfeil sitzt 14px vom Rand und ist 12px breit; davor bleiben 10px frei
-  expect(styles.right).toBeGreaterThanOrEqual(36);
-  expect(styles.ellipsis).toBe("ellipsis");
-  expect(styles.placeholder).toBe("ellipsis");
-});
-
 test("Kunde aus der Trefferliste neu anlegen, ohne die Eingaben zu verlieren (#359)", async () => {
   await go("/rechnungen/neu");
   // Ohne Eingabe steht das Anlegen in der Fußzeile und öffnet den leeren Dialog, auch neben Treffern
@@ -904,60 +909,39 @@ async function mitKunden<T>(kunden: { name: string; ort: string }[], lauf: () =>
   }
 }
 
-test("Kunde: geleertes Feld und Tab nehmen den Kunden weg (#359)", async () => {
-  await go("/rechnungen/neu");
-  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-  await kunde.fill("");
-  await page.keyboard.press("Tab");
-  await expect(kunde).not.toBeFocused();
-  await expect(kunde).toHaveValue("");
-  await expect(page.locator(".sheet").getByText("Rheinpixel GmbH")).toHaveCount(0);
-});
-
-test("Kunde: Klick ins leere Feld und Tab wählen niemanden (#359)", async () => {
-  await go("/rechnungen/neu");
-  const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-  await kunde.click();
-  await expect(trefferliste(page)).toBeVisible();
-  await page.keyboard.press("Tab");
-  await expect(kunde).not.toBeFocused();
-  await expect(kunde).toHaveValue("");
-});
-
-test("Kunde weit hinten in einer langen Liste: Klick und Tab oder Enter wechseln ihn nicht (#359)", async () => {
-  const viele = Array.from({ length: 60 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(2, "0")}`, ort: "Testdorf" }));
-  await mitKunden(viele, async () => {
-    await go("/rechnungen/neu");
-    await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-    const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-    await kunde.click();
-    // Die Liste öffnet beim gewählten Kunden, auch wenn er weit unten steht
-    await expect(trefferliste(page).locator(".combobox-option.selected")).toBeInViewport();
-    await page.keyboard.press("Enter");
-    await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
-    await kunde.click();
-    await expect(trefferliste(page)).toBeVisible();
-    await page.keyboard.press("Tab");
-    await expect(kunde).not.toBeFocused();
-    await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
+test("Kunde weit hinten in einer langen Liste wechselt nicht durch Klick und Tab oder Enter; der genau getippte Name gewinnt mit Enter (#359)", async () => {
+  await test.step("Weit hinten in einer langen Liste: Klick und Tab oder Enter wechseln ihn nicht", async () => {
+    const viele = Array.from({ length: 60 }, (_, i) => ({ name: `Aaa Testkunde ${String(i).padStart(2, "0")}`, ort: "Testdorf" }));
+    await mitKunden(viele, async () => {
+      await go("/rechnungen/neu");
+      await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+      const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+      await kunde.click();
+      // Die Liste öffnet beim gewählten Kunden, auch wenn er weit unten steht
+      await expect(trefferliste(page).locator(".combobox-option.selected")).toBeInViewport();
+      await page.keyboard.press("Enter");
+      await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
+      await kunde.click();
+      await expect(trefferliste(page)).toBeVisible();
+      await page.keyboard.press("Tab");
+      await expect(kunde).not.toBeFocused();
+      await expect(kunde).toHaveValue("Rheinpixel GmbH · Köln");
+    });
   });
-});
-
-test("Kunde: Der genau getippte Name gewinnt mit Enter gegen den schon gewählten Kunden (#359)", async () => {
-  await mitKunden([{ name: "Rhein", ort: "Bonn" }], async () => {
-    await go("/rechnungen/neu");
-    await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-    const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
-    await kunde.fill("Rhein");
-    await expect(trefferliste(page).getByRole("option", { name: "Rhein Bonn" })).toBeVisible();
-    await page.keyboard.press("Enter");
-    await expect(kunde).toHaveValue("Rhein · Bonn");
+  await test.step("Der genau getippte Name gewinnt mit Enter gegen den schon gewählten Kunden", async () => {
+    await mitKunden([{ name: "Rhein", ort: "Bonn" }], async () => {
+      await go("/rechnungen/neu");
+      await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+      const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
+      await kunde.fill("Rhein");
+      await expect(trefferliste(page).getByRole("option", { name: "Rhein Bonn" })).toBeVisible();
+      await page.keyboard.press("Enter");
+      await expect(kunde).toHaveValue("Rhein · Bonn");
+    });
   });
 });
 
 test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#359)", async () => {
-  await go("/rechnungen/neu");
   const pruefen = async () => {
     const kunde = page.getByRole("combobox", { name: "Kunde", exact: true });
     // Ohne Suche: Liste und Fußzeile (die Gruppen prüft der Test zur leeren Liste); mit gewähltem Kunden der Stift im Feld
@@ -983,17 +967,23 @@ test("Trefferliste ist barrierefrei, hell und dunkel, am Desktop und am Handy (#
     await expect(footerAction(page, /als neuen Artikel anlegen/)).toBeVisible();
     expect(await axeVerstoesse(page)).toEqual([]);
   };
-  await pruefen();
-  await page.evaluate(() => localStorage.setItem("haben-modus", "dunkel"));
-  await go("/rechnungen/neu");
-  await pruefen();
   const desktop = page.viewportSize()!;
-  await page.setViewportSize(HANDY);
-  await go("/rechnungen/neu");
-  await pruefen();
+  const alle = [
+    { modus: "hell", handy: false },
+    { modus: "dunkel", handy: false },
+    { modus: "dunkel", handy: true },
+    { modus: "hell", handy: true },
+  ];
+  // Im Pull Request hell am Desktop und dunkel am Handy, in der Nacht alle vier (nacht.ts)
+  for (const { modus, handy } of kombinationen(alle, (k) => k.handy === (k.modus === "dunkel"))) {
+    await test.step(`${modus}, ${handy ? "Handy" : "Desktop"}`, async () => {
+      await page.setViewportSize(handy ? HANDY : desktop);
+      await page.evaluate((m) => (m === "dunkel" ? localStorage.setItem("haben-modus", m) : localStorage.removeItem("haben-modus")), modus);
+      await go("/rechnungen/neu");
+      await pruefen();
+    });
+  }
   await page.evaluate(() => localStorage.removeItem("haben-modus"));
-  await go("/rechnungen/neu");
-  await pruefen();
   await page.setViewportSize(desktop);
 });
 

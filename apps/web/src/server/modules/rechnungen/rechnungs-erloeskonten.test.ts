@@ -1,6 +1,7 @@
 import { ACCOUNTS, elternkonto, type ErtragEltern, type Kontenrahmen } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, draftInput, firma, grundstand, ohneAbweichung, umgebung, type Zeile } from "../auswertungen/test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "../auswertungen/test-neuer-satz.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -81,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Erlöskonten an Rechnungen (Postgres, 
     { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" },
   ] as const;
 
-  it.each(VARIANTEN)("$kontenrahmen, $versteuerung, $rechtsform: eine Rechnung bucht jede Position auf ihr Konto", async (variante) => {
+  it.each(paarweise(VARIANTEN))("$kontenrahmen, $versteuerung, $rechtsform: eine Rechnung bucht jede Position auf ihr Konto", async (variante) => {
     await firma(u, variante);
     const { workshops, buecher } = await konten(u.kr);
     await beleg([
@@ -140,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Erlöskonten an Rechnungen (Postgres, 
   };
 
   describe.each(Object.keys(ABLAEUFE))("%s", (name) => {
-    it.each(VARIANTEN)(
+    it.each(paarweise(VARIANTEN))(
       "$kontenrahmen, $versteuerung, $rechtsform: Meldungen, EÜR und Journal wie ohne eigene Konten",
       async (variante) => {
         const bilanz = "rechtsform" in variante;

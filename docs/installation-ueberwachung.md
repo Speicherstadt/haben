@@ -34,7 +34,7 @@ Sitzungen und API-Tokens aus der Oberfläche gelten hier nicht, der Scraper beko
 
 ```
 recurring_invoices  archive_delivery  recurring_receipts  bank_duplicate_check  bank_sync  fints_sync  vivid_sync
-bank_auto_allocation  store_reports  etsy_sync  psp_sync  amazon_reports  upload_cleanup  webhook_cleanup  elster_mailbox  exchange_rates  base_rate  receipt_inbox
+bank_auto_allocation  store_reports  etsy_sync  psp_sync  amazon_reports  upload_cleanup  webhook_cleanup  elster_mailbox  exchange_rates  base_rate  receipt_inbox  bounce_check
 tax_releases  vat_id_check  deadline_mails  scheduled_mails  liquidity_snapshot  document_texts  file_check  audit_checksum_mail
 ```
 

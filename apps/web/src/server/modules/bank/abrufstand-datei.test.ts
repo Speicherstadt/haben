@@ -63,7 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Datei nach vorgemerktem Umsatz im Abruf, #306
         const from = url.searchParams.get("date_from")!;
         const to = url.searchParams.get("date_to")!;
         // Wie manche Banken ohne frische Anmeldung (siehe syncConnection): höchstens 90 Tage zurück
-        if (from < tag(to, -90)) return json({ message: "Wrong transactions period requested" }, 422);
+        if (from < tag(to, -90)) return json({ error: "WRONG_TRANSACTIONS_PERIOD", message: "Wrong transactions period requested" }, 422);
         return json({ transactions: umsaetze.filter((t) => t.booking_date >= from && t.booking_date <= to), continuation_key: null });
       }
       return json({ message: "unbekannt" }, 404);

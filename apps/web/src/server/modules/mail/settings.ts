@@ -70,8 +70,10 @@ const smtpSchema = z.object({
     .max(200)
     .regex(/^[^\p{Cc}"\\]*$/u, "Der Ordnername darf keine Anführungszeichen, Backslashes oder Steuerzeichen enthalten")
     .default(""),
-  /** leer: aus dem SMTP-Server abgeleitet (imapHostFor in ablage.ts) */
+  /** leer: aus dem SMTP-Server abgeleitet (imapHostFor in imap-client.ts) */
   imapHost: serverName("imap.gmail.com").default(""),
+  /** Stündlich im Posteingang nach Zustellberichten sehen (#4222, bounces.ts) */
+  bounceCheck: z.boolean().default(false),
   ...common,
 });
 
@@ -115,7 +117,7 @@ export const mailSettingsSchema = z.preprocess(
 
 export type MailSettingsInput = (Omit<z.input<typeof smtpSchema>, "transport"> & { transport?: "smtp" }) | z.input<typeof graphSchema>;
 
-const NO_SMTP = { host: null, port: null, secure: null, username: null, sentFolder: "", imapHost: "" } as const;
+const NO_SMTP = { host: null, port: null, secure: null, username: null, sentFolder: "", imapHost: "", bounceCheck: false } as const;
 const NO_GRAPH = { graphTenantId: null, graphClientId: null, graphAuth: null, graphThumbprint: null, graphMailbox: null } as const;
 
 async function storedMailSettings() {
@@ -220,6 +222,7 @@ function credentials(data: z.output<typeof mailSettingsSchema>, existing: Awaite
       username: data.username,
       sentFolder: data.sentFolder,
       imapHost: data.imapHost,
+      bounceCheck: data.bounceCheck,
       ciphertext: data.password ? encrypt(new TextEncoder().encode(data.password)) : keep,
     };
   }

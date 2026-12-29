@@ -61,6 +61,8 @@ test("CSV-Datei des BMF: FilePicker im Feld, Klick und Tastatur öffnen je genau
 test("Graph-Versand: Datei wählen öffnet den Dialog ohne umschließendes label, der Hinweis beschreibt das Eingabefeld", async ({ page }) => {
   await oeffnen(page, "/einstellungen?bereich=email");
   await page.getByLabel("Versandweg").selectOption("graph");
+  const zertifikat = page.locator(".field", { has: page.getByText("Zertifikat (PEM)", { exact: true }) });
+  await genauEinDialog(page, () => zertifikat.locator(".file-picker .btn").click(), "Zertifikat, Klick");
   const feld = page.locator(".field", { has: page.getByText("Privater Schlüssel (PEM)", { exact: true }) });
   await expect(feld.locator("input[type=file]")).toHaveAccessibleDescription("Ohne Passwort. Bleibt verschlüsselt auf dem Server.");
   const chooser = await filePickerPruefen(page, feld, "Privater Schlüssel");

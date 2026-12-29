@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -40,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
   const ABLAEUFE = IST.flatMap((fall) => (Object.keys(bezahlt) as (keyof typeof bezahlt)[]).map((wie) => ({ ...fall, wie })));
 
   // Die zweite Korrektur nimmt „PV“ 59,50 € zurück, davon ist die Hälfte erstattet: 190,00 € − 4,75 € = 185,25 €
-  it.each(ABLAEUFE)(
+  it.each(paarweise(ABLAEUFE))(
     "$kontenrahmen/ist, Leistung $leistung, $wie: Die halbe Erstattung einer zweiten Korrektur lässt „LEHRE“ bei null",
     async ({ wie, ...fall }) => {
       await firma(fall);
@@ -58,7 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
   );
 
   // Von den 1.190,00 € ist die Hälfte erstattet: 95,00 €
-  it.each(MIT_LEISTUNG_ODER_IST)(
+  it.each(paarweise(MIT_LEISTUNG_ODER_IST))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Verrechnung aufgehoben, storniert und zum Teil erstattet, „LEHRE“ bleibt bei null",
     async (fall) => {
       await firma(fall);
@@ -82,7 +83,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
   const ZWEI_SAETZE = MIT_LEISTUNG_ODER_IST.filter((f) => f.leistung && f.versteuerung === "ist").flatMap((fall) =>
     [true, false].flatMap((verrechnet) => ["einzelunternehmen", "gmbh"].map((rechtsform) => ({ ...fall, verrechnet, rechtsform }))),
   );
-  it.each(ZWEI_SAETZE)(
+  it.each(paarweise(ZWEI_SAETZE))(
     "$rechtsform, $kontenrahmen/ist, verrechnet $verrechnet: Auch bei zwei Steuersätzen bleibt „LEHRE“ bei null",
     async ({ verrechnet, rechtsform, ...fall }) => {
       await firma(fall);

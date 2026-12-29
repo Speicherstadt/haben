@@ -119,6 +119,14 @@ function fixture() {
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
       failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
+      undelivered: [] as {
+        kind: "rechnung" | "angebot";
+        id: string;
+        number: string;
+        mail: "rechnung" | "mahnung" | "ratenzahlung" | "angebot";
+        recipients: string[];
+        reportedAt: Date;
+      }[],
     },
     backup: { failed: [] as unknown[], overdue: false, state: "ok", lastBackup: null as { at: string } | null },
     karten: KARTEN_AB_WERK,
@@ -353,6 +361,37 @@ describe("Übersicht: geplanter Versand (#4062)", () => {
       { ...mail, unresolved: true, kind: "angebot", id: "a1", number: "AN-2026-002" },
     ];
     expect(titel(render()).slice(0, 2)).toEqual(["Versand der Rechnung 2026-004 ungeklärt", "Versand des Angebots AN-2026-002 ungeklärt"]);
+  });
+});
+
+describe("Übersicht: unzustellbare Mails (#4222)", () => {
+  it("nennt Beleg, Empfänger und Tag und führt zur Karte „Per E-Mail“", () => {
+    const mail = {
+      kind: "rechnung" as const,
+      id: "r1",
+      number: "2026-004",
+      mail: "rechnung" as const,
+      recipients: ["a@kunde.example", "b@kunde.example"],
+      reportedAt: new Date("2026-12-28T09:12:03Z"),
+    };
+    data.invoices.undelivered = [
+      mail,
+      { ...mail, mail: "mahnung" },
+      { ...mail, mail: "ratenzahlung" },
+      { ...mail, mail: "angebot", kind: "angebot", id: "a1", number: "AN-2026-002" },
+    ];
+    const html = render();
+    expect(titel(html).slice(0, 4)).toEqual([
+      "Rechnung 2026-004 nicht zugestellt",
+      "Mahnung zu 2026-004 nicht zugestellt",
+      "Ratenzahlung zu 2026-004 nicht zugestellt",
+      "Angebot AN-2026-002 nicht zugestellt",
+    ]);
+    expect(aufgabe(html, "Rechnung 2026-004 nicht zugestellt")).toEqual({
+      href: "/rechnungen/r1#mail-heading",
+      detail: "Nicht erreicht: a@kunde.example, b@kunde.example, Zustellbericht vom 28.12.2026",
+    });
+    expect(aufgabe(html, "Angebot AN-2026-002 nicht zugestellt")!.href).toBe("/angebote/a1#mail-heading");
   });
 });
 

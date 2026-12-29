@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -149,7 +150,15 @@ async function firmenname(): Promise<string> {
   return company?.name ?? "";
 }
 
-async function protokollieren(actor: string, message: Message, transport: Sender["transport"], { error, sentFolder, sentFolderError }: Versand) {
+/** Eigene Message-ID, damit Haben sie kennt (RFC 5322, 3.6.4); Microsoft 365 vergibt seine selbst */
+const newMessageId = ({ transport, fromAddress }: Sender) => (transport === "smtp" ? `<${randomUUID()}@${fromAddress.split("@").at(-1)}>` : null);
+
+async function protokollieren(
+  actor: string,
+  message: Message,
+  transport: Sender["transport"],
+  { error, sentFolder, sentFolderError, messageId }: Versand & { messageId: string | null },
+) {
   await withActor(actor, async (tx) => {
     if (error === null && message.kind === "rechnung" && message.invoiceId) await melden(tx, "rechnung.versendet", message.invoiceId);
     await tx.insert(schema.mailLog).values({
@@ -161,6 +170,7 @@ async function protokollieren(actor: string, message: Message, transport: Sender
       error,
       sentFolder,
       sentFolderError,
+      messageId,
       reminderKeys: error === null ? (message.reminderKeys ?? []) : [],
       cc: message.cc ?? null,
       bcc: message.bcc ?? null,
@@ -181,6 +191,7 @@ async function protokollieren(actor: string, message: Message, transport: Sender
 export async function send(actor: string, message: Message): Promise<{ ok: boolean; error: string | null; unresolved?: true; sentFolderError: string | null }> {
   const settings = await senderFor(message);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet.");
+  const messageId = newMessageId(settings);
   const anhaenge = [...(message.attachments ?? []), ...(message.bilder ?? [])];
   const versand = await versenden(settings, {
     from: { name: senderName(settings.fromName, await firmenname()), address: settings.fromAddress },
@@ -188,13 +199,14 @@ export async function send(actor: string, message: Message): Promise<{ ok: boole
     ...(message.cc ? { cc: message.cc } : {}),
     ...(message.bcc ? { bcc: message.bcc } : {}),
     ...(settings.replyTo ? { replyTo: settings.replyTo } : {}),
+    ...(messageId ? { messageId } : {}),
     subject: message.subject,
     text: message.text,
     html: message.html,
     ...(anhaenge.length > 0 ? { attachments: anhaenge } : {}),
   });
   const { error, unresolved, sentFolderError } = versand;
-  await protokollieren(actor, message, settings.transport, versand).catch((cause: unknown) => {
+  await protokollieren(actor, message, settings.transport, { ...versand, messageId }).catch((cause: unknown) => {
     if (error !== null && !unresolved) throw cause;
     logFailure("E-Mail-Protokoll", errorCause(cause));
     throw new MailUnresolvedError(

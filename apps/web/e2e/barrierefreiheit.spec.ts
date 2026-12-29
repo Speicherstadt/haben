@@ -3,8 +3,9 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { footerAction, pickOption } from "./pick-option.ts";
 import { bestaetigen, fristenOeffnen, umzugSchritt } from "./einrichtung.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
-import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, SESSION, USER } from "./daten.ts";
+import { ANONYMOUS, chunks, currentYear, fakeEigeneSeite, firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, USER } from "./daten.ts";
 import { warteAufHydrierung } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /**
  * Barrierefreiheit und Tastaturbedienung, mit den Daten und der Sitzung aus dem Grundbestand (Projekt „mit-daten“ in
@@ -128,6 +129,7 @@ const PAGES = [
  * Repräsentative Seiten für Pull Requests und schnelle Läufe: zusammen decken sie jede Art von Liste, Formular,
  * Auswertung, Einstellung, Kontrollkästchen, Auswahlliste und Status ab. Alle Seiten aus PAGES laufen im Nacht- und
  * Release-Workflow (ci-voll.yml, E2E_VOLL=1); seiten.spec.ts lädt weiterhin jede Seite auf Desktop und Handy.
+ * Am Handy läuft im Pull Request nur HANDYSEITEN, eine Auswahl daraus; mit E2E_VOLL=1 auch dort alle Seiten.
  */
 const KERNSEITEN = [
   "/",
@@ -160,7 +162,24 @@ const KERNSEITEN = [
   "/steuerberatung",
 ];
 
+/** Am Handy je eine Seite jeder Bauart: Übersicht, Liste, Editor, Ablage, Bankabgleich, Formular mit Kästchen, Voranmeldung, Diagramm, Kontenblatt und Einstellungen */
+const HANDYSEITEN = [
+  "/",
+  "/rechnungen",
+  "/rechnungen/neu",
+  "/belege",
+  "/bank",
+  "/anlagen/neu",
+  `/umsatzsteuer/${YEAR}-Q1`,
+  "/auswertungen/liquiditaet?horizont=12m",
+  `/konten/1200?jahr=${YEAR}`,
+  "/einstellungen",
+  "/einstellungen?bereich=bank",
+  "/einstellungen?bereich=elster",
+];
+
 const A11Y_PAGES = process.env.E2E_VOLL === "1" ? PAGES : KERNSEITEN;
+const HANDY_PAGES = process.env.E2E_VOLL === "1" ? PAGES : HANDYSEITEN;
 
 /** Für den dunklen Modus: Seiten, auf denen zusammen jede Art von Link, Knopf, Hinweis und Tabelle vorkommt */
 const THEME_PAGES = [
@@ -370,10 +389,10 @@ for (const [device, viewport] of [
 
 // Stammdaten des Minijobbers aus dem Grundbestand; die Adresse steht erst zur Laufzeit fest
 // Rechnung aus dem Grundbestand und die Seite für Raten (#4065); vereinbaren und aufheben prüft rechnungen-mahnung.spec.ts
-for (const theme of THEMES) {
+for (const theme of kombinationen(THEMES, (t) => t === "wald")) {
   test(`Rechnung und Ratenzahlung ohne axe-Verstöße (${theme})`, async ({ page }) => {
     await withTheme(page, theme);
-    const path = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
+    const path = await firstLink(page, RECHNUNGEN_FESTGESCHRIEBEN, /^\/rechnungen\/[0-9a-f-]{36}$/);
     expect(path, "Der Grundbestand hat Rechnungen angelegt").not.toBeNull();
     await open(page, path!);
     expect(await axe(page), path!).toEqual([]);
@@ -392,7 +411,7 @@ test("Stammdaten eines Mitarbeiters ohne axe-Verstöße", async ({ page }) => {
 });
 
 // Kontakt aus dem Grundbestand und seine offenen Rechnungen (#4060); ansehen und herunterladen prüft kontakt-offene-rechnungen.spec.ts
-for (const theme of THEMES) {
+for (const theme of kombinationen(THEMES, (t) => t === "wald")) {
   test(`Kontakt und seine offenen Rechnungen ohne axe-Verstöße (${theme})`, async ({ page }) => {
     await withTheme(page, theme);
     await open(page, "/kontakte");
@@ -503,7 +522,7 @@ test.describe("Handy", () => {
     test.use({ hasTouch: true, isMobile: true });
 
     // Prüft auf derselben geladenen Seite axe bei 320 px (WCAG 1.4.10) und 44px-Touch-Ziele bei 390 px (DESIGN.md, #2111)
-    for (const group of chunks(A11Y_PAGES, GROUP)) {
+    for (const group of chunks(HANDY_PAGES, GROUP)) {
       test(`Ohne axe-Verstöße und 44px-Touch-Ziele: ${group.join(", ")}`, async ({ page }) => {
         await withTheme(page, "wald");
         for (const path of group) {
@@ -1023,19 +1042,6 @@ test("Dateiwähler: Accountable im Umzug, der zugängliche Name enthält den sic
   await nameEnthaeltFeldname(page, "Einstellungen › Import (Accountable)");
 });
 
-test("Dateiwähler im Graph-Versand: Klick öffnet den Dialog, Hinweis gehört zum Eingabefeld", async ({ page }) => {
-  await open(page, "/einstellungen?bereich=email");
-  await page.getByLabel("Versandweg").selectOption("graph");
-  for (const name of ["Zertifikat", "Privater Schlüssel"]) {
-    const feld = page
-      .locator(".field", { has: page.getByText(name, { exact: false }) })
-      .locator(".file-picker")
-      .first();
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5_000 }), feld.locator(".btn").click()]);
-    expect(chooser, name).toBeTruthy();
-  }
-});
-
 // Kennzahlentabelle der Voranmeldung am Handy (#376): Bezeichnung über die volle Breite, darunter Bemessung und
 // Steuer nebeneinander; nichts läuft unter ein Feld, keine Zeile wird zehnmal so hoch wie am Desktop
 test("Kennzahlen der Voranmeldung am Handy: Bezeichnung über die volle Breite, nichts unter einem Feld", async ({ page }) => {
@@ -1102,6 +1108,8 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   await input.fill("Rheinpixel");
   const alle = dialog.getByRole("link", { name: "Alle anzeigen: Rechnungen" });
   await expect(alle).toBeVisible();
+  // Mit Treffern aus den Daten, hell; dunkel und am Handy folgen unten
+  expect.soft(await axe(page), "Befehlspalette mit Treffern").toEqual([]);
 
   const davor = await input.getAttribute("aria-activedescendant");
   await page.keyboard.press("ArrowDown");
@@ -1129,15 +1137,13 @@ test("Befehlspalette: Strg+K, Tastatursteuerung, Fokus-Rückgabe und axe hell, d
   await expect(dialog).toBeHidden();
   await expect(uebersicht).toBeFocused();
 
-  for (const theme of THEMES) {
-    await withTheme(page, theme);
-    await open(page, "/");
-    await page.keyboard.press("Control+k");
-    await expect(dialog).toBeVisible();
-    await input.fill("Rheinpixel");
-    await expect(alle).toBeVisible();
-    expect.soft(await axe(page), `Befehlspalette im Theme ${theme}`).toEqual([]);
-  }
+  await withTheme(page, "wald:dunkel");
+  await open(page, "/");
+  await page.keyboard.press("Control+k");
+  await expect(dialog).toBeVisible();
+  await input.fill("Rheinpixel");
+  await expect(alle).toBeVisible();
+  expect.soft(await axe(page), "Befehlspalette im Theme wald:dunkel").toEqual([]);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await withTheme(page, "wald:dunkel");

@@ -32,6 +32,7 @@ export async function mailInput(form: FormData, { transport, graphAuth, server, 
       password: text("password") || undefined,
       sentFolder: text("sentFolder"),
       imapHost: text("imapHost"),
+      bounceCheck: form.get("bounceCheck") === "on",
       ...common,
     };
   }

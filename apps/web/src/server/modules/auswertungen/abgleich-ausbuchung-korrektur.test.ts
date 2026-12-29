@@ -1,6 +1,7 @@
 import type { TaxShare } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import {
   alteAusbuchungen,
   ARTEN,
@@ -21,7 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
   const { beleg, rechnung, korrektur, verrechne, zahle, kennzahlen, genannt } = neuerSatz(u);
   const { rechnungMitTeilzahlung, mitOffenerKorrektur, korrigiere, aufNull, ausbuchen, alteZahlung, aufheben, benannt } = alteAusbuchungen(u);
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Ein Skonto nach einer Teilzahlung bleibt genannt, bis es neu gebucht ist",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -49,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Fehlt nur die Zeile zum zurückgenommenen Satz, zählt, ob die Umsatzsteuer falsch steht",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -75,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Eine zweite Ausbuchung von früher lässt die erste nicht verschwinden",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -161,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     expect([kz81, kz86]).toEqual([-4_000, 0]);
   }, 60_000);
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Richtig gebuchte Ausbuchungen nennt der Abgleich nicht",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -213,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(ARTEN)(
+  it.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Zieht der Kunde Korrektur und Skonto in einer Zahlung ab, stimmt die Verteilung",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });

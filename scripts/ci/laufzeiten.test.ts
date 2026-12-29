@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alsJson, e2eAusLog, vitestAusLog, zusammen } from "./laufzeiten.ts";
+import { alsJson, e2eAusLog, vitestAusLog, zusammen, mitBisherigen } from "./laufzeiten.ts";
 
 // Zeilen, wie GitHub sie im Log eines Jobs zeigt: Uhrzeit davor, Farben von Vitest als Steuerzeichen
 const e2eLog = [
@@ -49,6 +49,15 @@ describe("Laufzeiten aus den Logs der CI (scripts/ci/laufzeiten.ts)", () => {
       ["a", 5],
       ["b", 3],
     ]);
+  });
+
+  it("behält den alten Wert einer Datei, die nicht lief, aber nicht den einer gelöschten", () => {
+    const bisher = { "a.test.ts": 1, "migrate-1.test.ts": 5, "weg.test.ts": 7 };
+    expect(mitBisherigen({ "z.test.ts": 3, "a.test.ts": 2 }, bisher, (pfad) => pfad !== "weg.test.ts")).toEqual({
+      "a.test.ts": 2,
+      "migrate-1.test.ts": 5,
+      "z.test.ts": 3,
+    });
   });
 
   it("schreibt einen Eintrag je Zeile, gültiges JSON", () => {

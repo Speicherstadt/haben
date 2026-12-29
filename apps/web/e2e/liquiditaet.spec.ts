@@ -77,28 +77,29 @@ test("Liquidität: Überfälliges steht heute mit Status „Überfällig“ und 
   }
 });
 
-test("Liquidität: überfällige Forderungen ausblenden und 4 Wochen je Woche", async ({ page }) => {
-  await gehe(page, "/auswertungen/liquiditaet?horizont=4w");
-  const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 4 Wochen" });
-  await expect(tabelle.getByRole("columnheader", { name: "Woche" })).toBeVisible();
-  await page.getByLabel("Überfällige Forderungen einrechnen").uncheck();
-  await expect(page).toHaveURL(/ueberfaellige=false/);
-  await expect(page.getByLabel("Überfällige Forderungen einrechnen")).not.toBeChecked();
-  await expect(tabelle.locator("tbody tr").first()).toBeVisible();
-});
-
-test("Liquidität: Verbindlichkeiten zum Skonto-Termin, ab Werk aus, steht eingeschaltet in der Adresse", async ({ page }) => {
-  await gehe(page, "/auswertungen/liquiditaet?horizont=4w");
-  const schalter = page.getByLabel("Verbindlichkeiten zum Skonto-Termin");
-  await expect(schalter).not.toBeChecked();
-  await schalter.check();
-  await expect(page).toHaveURL(/horizont=4w&skonto=true/);
-  await expect(page.getByRole("table", { name: "Liquiditätsvorschau 4 Wochen" }).locator("tbody tr").first()).toBeVisible();
-  // Neu geladen aus der Adresse: Der Schalter bleibt an
-  await gehe(page, "/auswertungen/liquiditaet?horizont=4w&skonto=true");
-  await expect(page.getByLabel("Verbindlichkeiten zum Skonto-Termin")).toBeChecked();
-  await page.getByLabel("Verbindlichkeiten zum Skonto-Termin").uncheck();
-  await expect(page).not.toHaveURL(/skonto=/);
+test("Liquidität: Schalter für überfällige Forderungen und Skonto-Termin stehen in der Adresse, 4 Wochen je Woche", async ({ page }) => {
+  await test.step("überfällige Forderungen ausblenden und 4 Wochen je Woche", async () => {
+    await gehe(page, "/auswertungen/liquiditaet?horizont=4w");
+    const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 4 Wochen" });
+    await expect(tabelle.getByRole("columnheader", { name: "Woche" })).toBeVisible();
+    await page.getByLabel("Überfällige Forderungen einrechnen").uncheck();
+    await expect(page).toHaveURL(/ueberfaellige=false/);
+    await expect(page.getByLabel("Überfällige Forderungen einrechnen")).not.toBeChecked();
+    await expect(tabelle.locator("tbody tr").first()).toBeVisible();
+  });
+  await test.step("Verbindlichkeiten zum Skonto-Termin, ab Werk aus, steht eingeschaltet in der Adresse", async () => {
+    await gehe(page, "/auswertungen/liquiditaet?horizont=4w");
+    const schalter = page.getByLabel("Verbindlichkeiten zum Skonto-Termin");
+    await expect(schalter).not.toBeChecked();
+    await schalter.check();
+    await expect(page).toHaveURL(/horizont=4w&skonto=true/);
+    await expect(page.getByRole("table", { name: "Liquiditätsvorschau 4 Wochen" }).locator("tbody tr").first()).toBeVisible();
+    // Neu geladen aus der Adresse: Der Schalter bleibt an
+    await gehe(page, "/auswertungen/liquiditaet?horizont=4w&skonto=true");
+    await expect(page.getByLabel("Verbindlichkeiten zum Skonto-Termin")).toBeChecked();
+    await page.getByLabel("Verbindlichkeiten zum Skonto-Termin").uncheck();
+    await expect(page).not.toHaveURL(/skonto=/);
+  });
 });
 
 test("Liquidität am Handy: Horizont und Schalter stehen ganz im Bild", async ({ page }) => {
@@ -126,18 +127,6 @@ test("Liquidität am Handy: Der Verlauf und seine Posten passen ins Bild, nichts
   const beschriftung = await page.locator(".liq-table > tfoot td:visible").evaluateAll((zellen) => zellen.map((z) => getComputedStyle(z, "::before").content));
   expect(beschriftung).toEqual(['"Eingänge"', '"Ausgänge"', '"Ende"', '"Tiefster Stand"']);
   expect(await axeVerstoesse(page)).toEqual([]);
-});
-
-test("Liquidität: Die Schnellsuche findet die Seite über „Mindestbestand“", async ({ page }) => {
-  await gehe(page, "/");
-  await page.keyboard.press("Control+k");
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox").fill("Mindestbestand");
-  await dialog
-    .getByRole("group", { name: "Seiten" })
-    .getByRole("option", { name: /Liquidität/ })
-    .click();
-  await expect(page).toHaveURL(/\/auswertungen\/liquiditaet$/);
 });
 
 // Der Mindestbestand gehört zu den Daten, die „mit-daten“ teilt: Brach der Test ab, bevor er ihn entfernte, entfernt ihn

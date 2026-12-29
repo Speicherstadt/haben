@@ -1,8 +1,7 @@
 name: Release
 
 # Ein Tag vX.Y.Z (Button in bump.yml oder bun run release:patch|minor|major) veröffentlicht diese
-# Version: erst die komplette CI (übersprungen, wenn die CI auf main denselben Code schon geprüft hat,
-# siehe https://github.com/firsttris/workflows#tested-on-main), dann der gemeinsame Docker-Release
+# Version: erst die komplette CI (immer: auf main lässt sie aus, was eine Änderung nicht betrifft), dann der gemeinsame Docker-Release
 # aus firsttris/workflows. Der prüft den Tag gegen package.json, pusht :x.y.z, :x.y und :latest auf
 # Docker Hub und GHCR (amd64 und arm64), aktualisiert die Beschreibung auf Docker Hub und legt
 # danach das GitHub-Release an, mit der Erweiterung „Haben für Mein ELSTER“ als ZIP für Chrome und für Firefox; eine fertige
@@ -27,22 +26,14 @@ env:
   BUN_CONFIG_HTTP_IDLE_TIMEOUT: 30
 
 jobs:
-  tested:
-    uses: firsttris/workflows/.github/workflows/tested-on-main.yml@5011fb6bf2b7423d211ecffa82218ba067fb5fed # main
-    permissions:
-      actions: read
-      contents: read
-
   checks:
-    needs: tested
-    if: needs.tested.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
       packages: read # der Image-Test der CI liest den Build-Cache, schreibt ihn aber nicht
 
   # Vollprüfung (alle Seiten in barrierefreiheit.spec.ts, handy-webkit, e2e-aot, Schnellsuche-Messung) vor jedem
-  # Release, auch wenn tested-on-main die reguläre CI auf main schon gesehen hat
+  # Release
   checks-voll:
     uses: ./.github/workflows/ci-voll.yml
     permissions:
@@ -51,8 +42,8 @@ jobs:
   # Die Erweiterung „Haben für Mein ELSTER“ als ZIPs fürs GitHub-Release und die Stores (Artefakt extension mit
   # <name>-chrome-<version>.zip und <name>-firefox-<version>.zip, wie browser-extension-stores.yml sie erwartet)
   erweiterung:
-    needs: [tested, checks, checks-voll]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    needs: [checks, checks-voll]
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.checks.result == 'success' && needs.checks-voll.result == 'success' }}
     uses: ./.github/workflows/erweiterung.yml
     permissions:
       contents: read
@@ -80,10 +71,10 @@ jobs:
   # Environment release, das der Docker-Release setzt; übergeben werden muss es trotzdem, sonst ist es dort leer
   # (docs/entwicklung-veroeffentlichen.md, „Veröffentlichen“)
   docker:
-    needs: [tested, checks, checks-voll, erweiterung, fints-nummer]
+    needs: [checks, checks-voll, erweiterung, fints-nummer]
     # Die Prüfungen liefen durch oder waren nicht nötig; ohne Tag (Start von Hand, :edge) fehlt die Erweiterung, im
     # Fork die Prüfung der FinTS-Nummer
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' && needs.erweiterung.result != 'failure' && (needs.fints-nummer.result == 'success' || needs.fints-nummer.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.checks-voll.result == 'success' && needs.erweiterung.result != 'failure' && (needs.fints-nummer.result == 'success' || needs.fints-nummer.result == 'skipped') }}
     uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben
@@ -241,8 +232,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   docker-backup:
-    needs: [tested, checks, checks-voll]
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    needs: [checks, checks-voll]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.checks-voll.result == 'success' }}
     uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben-backup
@@ -260,8 +251,8 @@ jobs:
       packages: write
 
   docker-db:
-    needs: [tested, checks, checks-voll]
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    needs: [checks, checks-voll]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.checks-voll.result == 'success' }}
     uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben-db
@@ -280,8 +271,8 @@ jobs:
 
   # Firmenportal über den Instanzen (#504, Stufe 2); Kontext ist das Repository wegen bun.lock und packages/core
   docker-firmenportal:
-    needs: [tested, checks, checks-voll]
-    if: ${{ !cancelled() && needs.tested.result == 'success' && needs.checks.result != 'failure' && needs.checks-voll.result == 'success' }}
+    needs: [checks, checks-voll]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.checks-voll.result == 'success' }}
     uses: firsttris/workflows/.github/workflows/docker-release.yml@80d01693bfd67ede6a436d544eaded8b8b1124c0 # main
     with:
       image: tristanteu/haben-firmenportal

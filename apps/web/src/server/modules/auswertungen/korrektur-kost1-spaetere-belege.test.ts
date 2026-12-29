@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -62,7 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Spätere Buchungen ändern die EÜR eines fr�
     60_000,
   );
 
-  it.each(IST.flatMap((fall) => [false, true].map((alt) => ({ ...fall, alt }))))(
+  it.each(paarweise(IST.flatMap((fall) => [false, true].map((alt) => ({ ...fall, alt })))))(
     "$kontenrahmen/Ist, Leistung $leistung, vor #4180 gebucht $alt: Eine Korrektur nach dem Schritt ändert seine EÜR nicht",
     async ({ alt, ...fall }) => {
       await firma(fall);

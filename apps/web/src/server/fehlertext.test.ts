@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { fehlertext, ohneSqlParameter } from "./fehlertext.ts";
@@ -28,5 +30,18 @@ describe("Fehlertext ohne die Werte einer gescheiterten Abfrage", () => {
 
   it("gilt für jede Meldung im Abrufprotokoll, auch wenn der Aufrufer sie nicht bereinigt", () => {
     expect(bereinigeMeldung(gescheitert("Miete\nGeheimstraße 1", 4711).message)).toBe(`Failed query: ${ABFRAGE}`);
+  });
+});
+
+describe("Fehlertext ohne die abgerufene Adresse", () => {
+  it("nennt bei einem Fehler von fetch nur den Grund", async () => {
+    const server = createServer((_, antwort) => void antwort.writeHead(302, { location: "/anderswo" }).end());
+    await new Promise<void>((bereit) => server.listen(0, "127.0.0.1", bereit));
+    const adresse = `http://127.0.0.1:${(server.address() as AddressInfo).port}/umsaetze?seite=geheim`;
+    const fehler = await fetch(adresse, { redirect: "error" }).catch((error: unknown) => error);
+    server.close();
+    expect(fehlertext(fehler)).toBe("Unerwartete Weiterleitung, Proxy prüfen (UnexpectedRedirect)");
+    // Ein Client, der die Meldung selbst in seine einbaut
+    expect(fehlertext(new Error(`Netzwerkfehler: ${(fehler as Error).message}`))).toBe("Netzwerkfehler: UnexpectedRedirect");
   });
 });

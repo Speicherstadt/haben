@@ -15,6 +15,12 @@ import {
 } from "./skonto.ts";
 
 describe("parseSkontoTerms", () => {
+  it("übergeht Fristen über zehn Jahre und liest die übrigen Stufen", () => {
+    const text = "#SKONTO#TAGE=3650#PROZENT=1.00#\n#SKONTO#TAGE=3651#PROZENT=2.00#\n#SKONTO#TAGE=999999999#PROZENT=3.00#";
+    expect(parseSkontoTerms(text)).toEqual([{ days: 3650, percent: 100 }]);
+    expect(skontoOffer(parseSkontoTerms(text), "2026-11-01", "2026-11-02", 11_900)?.amount).toBe(119);
+  });
+
   it("liest die Skontozeilen nach BR-DE-18 (Beispiel 01.10a der XRechnung-Testsuite)", () => {
     expect(parseSkontoTerms("#SKONTO#TAGE=7#PROZENT=2.00#\n#SKONTO#TAGE=14#PROZENT=1.00#\n#SKONTO#TAGE=30#PROZENT=0.00#\n")).toEqual([
       { days: 7, percent: 200 },
