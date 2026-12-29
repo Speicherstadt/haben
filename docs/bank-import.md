@@ -17,7 +17,7 @@ Hier liest du die Umsätze eines Kontos aus der Exportdatei deiner Bank ein.
 1. Bei deiner Bank die Umsätze in einem [unterstützten Format](#unterstützte-formate) exportieren.
 2. Das Konto unter **Verbindungen › Konten hinzufügen › Bank hinzufügen › Kontoauszüge als Datei** anlegen.
 
-    Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, bis 20 MB je Datei). Unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto.
+    Unter **Bank** das Konto wählen und oben rechts auf **Datei importieren** klicken (bis 50 Dateien auf einmal, je Datei bis 20 MB und 100.000 Umsätze; eine größere nach Zeiträumen aufteilen). Unter **Alle Konten** fragt **Datei importieren …** zuerst nach dem Konto.
     - Eine gespeicherte [Spaltenzuordnung](bank-spaltenzuordnung.md) gilt für dieses Konto.
     - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab; eine Kreditkarte ohne IBAN nimmt die [easybank-Datei](bank-kreditkarte.md#easybank-kreditkarte-excel) an und übernimmt deren IBAN.
 
@@ -50,6 +50,7 @@ Hier liest du die Umsätze eines Kontos aus der Exportdatei deiner Bank ein.
 Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen.
 
 - Vorgemerkte Umsätze überspringt Haben und meldet ihre Anzahl.
+- Hinweise zu einzelnen Zeilen oder Umsätzen nennt Haben bis zum hundertsten einzeln, danach nur ihre Zahl.
 - Weist eine CAMT-Datei einen Abgang als Rückgabe aus, steht das als Buchungsart am Umsatz, mit dem Grund der Bank (etwa „Rückgabe AM04“).
 - CAMT-Sammelbuchungen mit eigenen Einzelbeträgen werden in einzelne Umsätze aufgeteilt.
 - Sagt eine CAMT-Datei bei einem Umsatz oder Saldo nicht eindeutig, ob er im Plus oder im Minus ist, lehnt Haben sie ab. Importiere dann den CSV-Export der Bank.

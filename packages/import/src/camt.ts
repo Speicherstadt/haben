@@ -3,6 +3,7 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { finish, indexed, optional, optionalReference, pendingWarning, requireAmount, type Tx } from "./common.ts";
 import { gegenparteiAusFreitext } from "./camt-freitext.ts";
 import { StatementParseError } from "./errors.ts";
+import { begrenzteHinweise, kurz } from "./hinweise.ts";
 import { normalizeIban, normalizeText, parseDate, parseDotAmount, requireDate } from "./text.ts";
 import type { ParsedStatement } from "./types.ts";
 
@@ -280,7 +281,7 @@ export function parseCamt053(xml: string): ParsedStatement {
         return;
       }
       if (st !== "BOOK" && st !== "BOOKED") {
-        result.warnings.push(`Umsatz mit Status ${st} übersprungen (${where}).`);
+        result.warnings.push(`Umsatz mit Status ${kurz(st)} übersprungen (${where}).`);
         return;
       }
       const umsaetze = umsaetzeAus(entry, where, currency ?? "EUR");
@@ -292,7 +293,7 @@ export function parseCamt053(xml: string): ParsedStatement {
 
   result.currency = currency ?? txs[0]?.currency ?? "EUR";
   result.transactions = indexed(txs);
-  result.warnings.push(...pendingWarning(pending));
+  result.warnings = [...begrenzteHinweise(result.warnings), ...pendingWarning(pending)];
   if (fromDates.length > 0) result.periodFrom = fromDates.sort()[0];
   if (toDates.length > 0) result.periodTo = toDates.sort()[toDates.length - 1];
   return finish(result);

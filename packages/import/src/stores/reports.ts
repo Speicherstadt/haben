@@ -4,6 +4,7 @@ import { parseCsv } from "../csv.ts";
 import { decodeText } from "../decode.ts";
 import { StatementParseError } from "../errors.ts";
 import type { ParsedStatement, ParsedTransaction } from "../types.ts";
+import { begrenzteHinweise, zitat } from "../hinweise.ts";
 
 /*
  * Monatsabrechnungen der App-Stores als Umsätze eines Zahlungsdienstleister-Kontos. Beide Stores verkaufen im eigenen
@@ -199,7 +200,8 @@ export function parseGooglePlayEarnings(bytes: Uint8Array, options: { period?: s
       `Der Bericht ist in ${[...currencies].join(", ")}; Haben übernimmt nur Berichte in Euro. Die Auszahlungswährung stellst du im Zahlungsprofil von Google ein.`,
     );
   }
-  for (const [type, count] of unknown) warnings.push(`Unbekannte Zeilenart „${type}“ (${count}×): mit ihrem Betrag im Nettobetrag enthalten.`);
+  const unbekannt = [...unknown].map(([type, count]) => `Unbekannte Zeilenart ${zitat(type)} (${count}×): mit ihrem Betrag im Nettobetrag enthalten.`);
+  warnings.push(...begrenzteHinweise(unbekannt));
 
   const period = options.period ?? [...months].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
   const parts = ["Umsätze", "Gebühren", "Steuern", "Korrekturen", "Sonstiges"]

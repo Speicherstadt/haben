@@ -8,6 +8,7 @@ import {
   parseMappedStatement,
   readBankCsv,
   sameMapping,
+  umsatzgrenzeProblem,
 } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -147,6 +148,8 @@ async function importMapped(
 ): Promise<CsvImportResult> {
   const result = parseMappedStatement(csv.records, headerRow, mapping);
   if (!result.statement) throw new BankError(`${file.filename}: ${result.problem}`);
+  const zuViele = umsatzgrenzeProblem(result.statement.transactions.length);
+  if (zuViele) throw new BankError(`${file.filename}: ${zuViele}`);
   const hinweis = futureDateHint(result.statement.transactions, today());
   const statement = hinweis ? { ...result.statement, warnings: [...result.statement.warnings, hinweis] } : result.statement;
   const dateiHash = sha256Of(file.bytes);

@@ -4,6 +4,7 @@ import { StatementParseError } from "../errors.ts";
 import { normalizeIban, normalizeText, parseDotAmount } from "../text.ts";
 import type { ParsedStatement, ParsedTransaction } from "../types.ts";
 import type { EbAccount, EbBalance, EbTransaction } from "./client.ts";
+import { begrenzteHinweise, kurz } from "../hinweise.ts";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -114,16 +115,15 @@ export function enableBankingStatement(input: {
   const mapped: ParsedTransaction[] = [];
   let pending = 0;
   input.transactions.forEach((t, i) => {
-    const ref = t.entry_reference ?? t.transaction_id ?? i + 1;
+    const ref = kurz(String(t.entry_reference ?? t.transaction_id ?? i + 1));
     if (t.status === "PDNG") pending++;
-    else if (t.status && t.status !== "BOOK") warnings.push(`Umsatz ${ref} mit Status ${t.status} übersprungen.`);
+    else if (t.status && t.status !== "BOOK") warnings.push(`Umsatz ${ref} mit Status ${kurz(t.status)} übersprungen.`);
     else {
       const tx = mapEnableBankingTransaction(t, i);
       if (tx) mapped.push(tx);
       else warnings.push(`Umsatz ${ref} ohne gültiges Datum oder Betrag übersprungen.`);
     }
   });
-  if (pending > 0) warnings.push(`${pending} vorgemerkte Umsätze folgen, sobald die Bank sie bucht.`);
   const transactions = mapped
     .map((t, order) => ({ t, order }))
     .sort((a, b) => a.t.bookingDate.localeCompare(b.t.bookingDate) || a.order - b.order)
@@ -142,7 +142,7 @@ export function enableBankingStatement(input: {
     periodFrom: input.dateFrom,
     periodTo: input.dateTo,
     transactions,
-    warnings,
+    warnings: [...begrenzteHinweise(warnings), ...(pending > 0 ? [`${pending} vorgemerkte Umsätze folgen, sobald die Bank sie bucht.`] : [])],
   };
   applyStatedBalance(statement, balance ? { date: balance.date ?? input.dateTo, amount: balance.amount } : undefined, inWindow);
   return statement;

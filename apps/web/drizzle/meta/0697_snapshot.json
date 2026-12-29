@@ -1,5 +1,5 @@
 {
-  "id": "bb42e7e2-a5ee-43bb-a3f5-a9813b8b7098",
+  "id": "d92cf027-ac56-4939-95ab-92e1b2aeb0bd",
   "prevId": "be0a42fb-18de-433b-83f5-f0c30f3a0e9c",
   "version": "7",
   "dialect": "postgresql",
@@ -12511,12 +12511,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "dienstwagen": {
-          "name": "dienstwagen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "krankenversicherung": {
           "name": "krankenversicherung",
           "type": "text",
@@ -22766,12 +22760,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "previous_refresh_hash": {
-          "name": "previous_refresh_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "text",
@@ -22899,6 +22887,61 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mcp_used_refresh_tokens": {
+      "name": "mcp_used_refresh_tokens",
+      "schema": "",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "token_id": {
+          "name": "token_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "mcp_used_refresh_tokens_token": {
+          "name": "mcp_used_refresh_tokens_token",
+          "columns": [
+            {
+              "expression": "token_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mcp_used_refresh_tokens_token_id_mcp_tokens_id_fk": {
+          "name": "mcp_used_refresh_tokens_token_id_mcp_tokens_id_fk",
+          "tableFrom": "mcp_used_refresh_tokens",
+          "tableTo": "mcp_tokens",
+          "columnsFrom": [
+            "token_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
