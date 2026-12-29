@@ -91,7 +91,7 @@ const storeName = (verbindungId: string): string => PAYMENT_PROVIDERS[verbindung
 const mitStore = (karte: Pick<Karte, "name">, store: string, praeposition: "bei" | "von") => (karte.name.includes(store) ? "" : ` ${praeposition} ${store}`);
 
 /** Hängt einen Punkt an, wenn der Satz keinen Schlusspunkt hat */
-const mitPunkt = (satz: string) => (/[.!?]$/.test(satz) ? satz : `${satz}.`);
+const mitPunkt = (satz: string) => (/[.!?…]$/.test(satz) ? satz : `${satz}.`);
 
 /** Was bei „Veraltet“ zu tun ist, wenn keine Store-Verbindung besteht */
 function wasTun(karte: Karte): string {
@@ -109,15 +109,13 @@ export function hinweisText(karte: Karte): string {
   const store = zugang?.art === "store" ? storeName(zugang.verbindungId) : null;
   const pruefen = zugang?.art === "store" && verbindungsAnker(zugang.verbindungId) === "stores" ? "Prüfe die Store-Verbindung." : "Prüfe die Verbindung.";
   switch (status.text) {
-    case "Fehlgeschlagen":
+    case "Fehlgeschlagen": {
       // FinTS, Vivid, die Zahlungsdienstleister und die Stores schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
-      if (store) {
-        const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
-        return `Der letzte Abruf${mitStore(karte, store, "bei")} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."} ${pruefen}`;
-      }
-      return karte.fehler
-        ? `Der letzte Abruf ist fehlgeschlagen: ${karte.fehler.replace(/^Abruf fehlgeschlagen:\s*/, "")}`
-        : "Der letzte Abruf ist fehlgeschlagen.";
+      const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
+      const satz = `Der letzte Abruf${store ? mitStore(karte, store, "bei") : ""} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."}`;
+      if (store) return `${satz} ${pruefen}`;
+      return zugang?.art === "enablebanking" ? `${satz} Haben versucht es beim nächsten planmäßigen Abruf wieder.` : satz;
+    }
     case "Abgelaufen":
       return `${wer} ist abgelaufen. Bis du ${zugang?.art === "enablebanking" ? "sie" : "ihn"} erneuerst, ruft Haben nichts mehr ab.`;
     case "Läuft ab":

@@ -40,20 +40,22 @@ function bankZugaenge(
 ): KontoZugang[] {
   const imKonflikt = new Set(konflikte.map((k) => k.bankAccountId));
   // Der Fehler am Konto, wie bei Vivid: Der an der Verbindung fasst alle Konten zusammen und enthält auch Konflikte
-  const abruf = connections.flatMap((c) =>
-    c.accounts.map((a) => ({
+  const abruf = connections.flatMap((c) => {
+    // Ist die Zustimmung abgelaufen oder abgelehnt, hilft nur „Neu anmelden“; den Status „abgelaufen“ schreibt erst der nächste Abruf
+    const gueltig = c.status === "aktiv" && (c.validUntil === null || Date.parse(c.validUntil) > Date.now());
+    return c.accounts.map((a) => ({
       bankAccountId: a.bankAccountId,
       art: "enablebanking" as const,
       verbindungId: c.id,
       weg: "Abruf",
-      lastSyncAt: c.lastSyncAt,
-      // Nach abgelehnter Zustimmung zählt „Abgelaufen“, auch wenn vorher ein Konto scheiterte. Ein offener Konflikt geht vor: „Klären“
-      // steht nur am Status „Konflikt“
-      fehler: c.status === "aktiv" && !imKonflikt.has(a.bankAccountId) ? (a.lastError ?? null) : null,
+      // Ein gescheiterter Lauf setzt den Zeitpunkt auch; dann zählt der letzte Import
+      lastSyncAt: a.lastError ? null : c.lastSyncAt,
+      // Ein offener Konflikt geht vor: „Klären“ steht nur am Status „Konflikt“
+      fehler: gueltig && !imKonflikt.has(a.bankAccountId) ? (a.lastError ?? null) : null,
       abgelaufen: c.status === "abgelaufen",
       laeuftAbAm: c.renewSoon ? c.validUntil : null,
-    })),
-  );
+    }));
+  });
   const perFints = fints.flatMap((c) =>
     c.accounts.map((a) => ({
       bankAccountId: a.bankAccountId,

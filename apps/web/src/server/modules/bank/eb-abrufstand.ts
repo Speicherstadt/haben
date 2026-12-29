@@ -12,8 +12,18 @@ export const abgelaufen = (validUntil: Date | null) => validUntil !== null && va
 
 type Abrufstand = Map<string, Partial<BankConnectionAccount>>;
 
-/** Fehler am Konto, wie im Abrufprotokoll ohne Zugangsdaten und gekürzt. Dass der Abruf fehlschlug, sagt dort schon der Status */
-export const kontoFehler = (text: string) => ({ lastError: bereinigeMeldung(text.replace(/^Abruf fehlgeschlagen:\s*/, "")) ?? "Unbekannter Fehler" });
+/** So lang wird der Grund an Zeile und Hinweis höchstens; ganz steht er im Abrufprotokoll */
+const GRUND_MAX = 300;
+
+/**
+ * Fehler am Konto, wie im Abrufprotokoll ohne Zugangsdaten. Dass der Abruf fehlschlug, sagt dort schon der Status. jsonb nimmt kein
+ * halbes Surrogatpaar an, wie es im Text der Bank steht oder beim Kürzen entsteht: Der ganze Abrufstand ginge sonst verloren
+ */
+export function kontoFehler(text: string) {
+  const meldung = bereinigeMeldung(text.replace(/^Abruf fehlgeschlagen:\s*/, "")) ?? "Unbekannter Fehler";
+  const kurz = meldung.length > GRUND_MAX ? `${meldung.slice(0, GRUND_MAX - 1)}…` : meldung;
+  return { lastError: kurz.replace(/\p{Surrogate}/gu, "\uFFFD") };
+}
 
 /** Ein Fehler, der den Abruf der Verbindung beendet, steht an jedem Konto, zu dem der Lauf noch nichts ergeben hat */
 export function uebrigeScheitern(stand: Abrufstand, accounts: readonly BankConnectionAccount[], text: string) {

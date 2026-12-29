@@ -45,13 +45,20 @@ describe("hinweisText", () => {
 
   it("nennt den Fehler des Abrufs im Wortlaut", () => {
     expect(hinweisText({ ...karte, status: status("Fehlgeschlagen", { tone: "danger" }), fehler: "Schlüssel abgelehnt" })).toBe(
-      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt",
+      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt.",
     );
+  });
+
+  it("sagt bei Enable Banking dazu, dass Haben es selbst wieder versucht; nach einer Kürzung folgt kein Punkt", () => {
+    const text = (fehler: string) => hinweisText({ ...karte, zugang: bank, status: status("Fehlgeschlagen", { tone: "danger" }), fehler });
+    const wieder = "Haben versucht es beim nächsten planmäßigen Abruf wieder.";
+    expect(text("HTTP 503: Wartung")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: Wartung. ${wieder}`);
+    expect(text("HTTP 503: War…")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: War… ${wieder}`);
   });
 
   it("wiederholt „fehlgeschlagen“ nicht, wenn der Fehler schon so beginnt (FinTS und Zahlungsdienstleister schreiben „Abruf fehlgeschlagen: …“)", () => {
     expect(hinweisText({ ...karte, status: status("Fehlgeschlagen", { tone: "danger" }), fehler: "Abruf fehlgeschlagen: Schlüssel abgelehnt" })).toBe(
-      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt",
+      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt.",
     );
   });
 

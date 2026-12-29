@@ -323,7 +323,7 @@ for (const { ort, oeffnen, knopf } of [
   });
 }
 
-test("Ausfall der Bank: „Fehlgeschlagen“ mit dem Grund an Kachel, Hinweis und Zeile, bis „Jetzt abrufen“ am Status gelingt", async () => {
+test("Ausfall der Bank: „Fehlgeschlagen“ an Kachel, Hinweis und Zeile, bis „Jetzt abrufen“ am Status gelingt", async () => {
   const konto = "Testbank Girokonto …9890";
   const grund = "HTTP 500: Bank nicht erreichbar";
   api.stoeren("Testbank", true);
@@ -331,7 +331,9 @@ test("Ausfall der Bank: „Fehlgeschlagen“ mit dem Grund an Kachel, Hinweis un
   const abrufen = () => kopf().getByRole("button", { name: "Jetzt abrufen" }).click();
   expect(await gefragt(abrufen, `Abruf fehlgeschlagen: ${grund}`)).toEqual(["transactions giro gestört"]);
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: new RegExp(`^${konto}`) })).toContainText("Fehlgeschlagen");
-  await expect(page.locator(".konto-hinweis")).toContainText(`Der letzte Abruf ist fehlgeschlagen: ${grund}`);
+  await expect(page.locator(".konto-hinweis")).toContainText(
+    `Der letzte Abruf ist fehlgeschlagen: ${grund}. Haben versucht es beim nächsten planmäßigen Abruf wieder.`,
+  );
   await zuVerbindungen();
   await expect(zeile(konto).locator(".spalte-status")).toContainText("Fehlgeschlagen");
   await expect(zeile(konto).locator(".spalte-status")).toContainText(grund);
@@ -340,6 +342,8 @@ test("Ausfall der Bank: „Fehlgeschlagen“ mit dem Grund an Kachel, Hinweis un
   const amStatus = () => zeile(konto).getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
   expect(await gefragt(amStatus, "Testbank: 0 neue Umsätze.")).toEqual(abrufVon("giro", tag(-7), 2));
   await expect(zeile(konto).locator(".spalte-status")).toHaveText("Aktiv");
+  // Der Knopf am Status ist weg, der Fokus steht auf der Meldung
+  await expect(meldung("Testbank: 0 neue Umsätze.").getByRole("listitem")).toBeFocused();
 });
 
 test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach geht der Abruf weiter, ohne etwas doppelt anzulegen", async () => {

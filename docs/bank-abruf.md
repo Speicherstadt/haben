@@ -53,7 +53,7 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 ## Wenn etwas schiefgeht
 
-### „Fehlgeschlagen“, nur ein Konto steht
+### „Fehlgeschlagen“ mit „HTTP 4…“, nur ein Konto steht
 
 Die Bank lehnt den Zeitraum für dieses Konto ab, etwa weil er zu lang ist.
 
@@ -72,7 +72,7 @@ Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein
 | --- | --- |
 | Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. |
 | **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
-| **Fehlgeschlagen** an einem Konto | Der Grund steht dabei. Der nächste planmäßige Abruf versucht es wieder, **Jetzt abrufen** sofort. |
+| **Fehlgeschlagen** an einem Konto | Der Grund steht dabei, weiter wie bei der Meldung nach dem Abruf. **Jetzt abrufen** versucht es sofort wieder. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. |
 
 Die Zeile „kein Konto in Haben“ verschwindet, sobald ein neuer Versuch bei derselben Bank mit derselben Kontoart gelingt. Scheitert er wieder, ersetzt er sie.

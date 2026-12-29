@@ -65,8 +65,9 @@ export function useEnableBankingAbruf({
         const r = await syncFn({ data: c.id });
         const ergebnis: Meldung = r.error ? { tone: "danger", text: r.error } : { tone: "ok", text: `${r.added} neue Umsätze.` };
         const luecken = r.gaps.map((text): Meldung => ({ tone: "danger", text }));
-        melden([ergebnis, ...luecken].map((m) => ({ ...m, text: mitBank(c.id, m.text) })));
-        await router.invalidate();
+        // Erst neu laden, dann melden: Gelingt der Abruf, fehlt der Knopf am Status, und den Fokus bekommt die Meldung
+        await router.invalidate({ sync: true });
+        melden([{ ...ergebnis, ...(!dazu && { fokus: true as const }) }, ...luecken].map((m) => ({ ...m, text: mitBank(c.id, m.text) })));
       },
       dazu,
     );

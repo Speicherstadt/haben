@@ -3,6 +3,7 @@ import { EnableBankingClient } from "@haben/import";
 import { generateKeyPairSync } from "node:crypto";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { loesungFuer } from "../../lib/verbindungen.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../test-db.ts";
 import { today } from "../today.ts";
 
@@ -15,7 +16,7 @@ const ACTOR = "test-user";
 const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 const IBAN = { a: "DE12500105170648489890", b: "DE02120300000000202051" };
 
-const gescheitert = (status: number) => `Fehlgeschlagen: HTTP ${status}: Störung`;
+const gescheitert = (status: number, meldung = "Störung") => `Fehlgeschlagen: HTTP ${status}: ${meldung}`;
 
 const umsatz = (betrag: string) => ({
   entry_reference: "r1",
@@ -33,12 +34,14 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
   let karten: typeof import("./bank-karten.ts");
   /** HTTP-Status, mit dem die Umsätze eines Kontos scheitern */
   const stoerung = new Map<string, number>();
+  /** Text der Bank zur Störung */
+  let meldung = "Störung";
   const umsaetze = new Map<string, ReturnType<typeof umsatz>[]>();
 
   const antworten = (async (url: string) => {
     const [, , uid = "", art] = new URL(url).pathname.split("/");
     const status = art === "transactions" ? stoerung.get(uid) : undefined;
-    if (status) return Response.json({ code: status, message: "Störung" }, { status });
+    if (status) return Response.json({ code: status, message: meldung }, { status });
     return Response.json(art === "transactions" ? { transactions: umsaetze.get(uid) ?? [] } : { balances: [] });
   }) as unknown as typeof fetch;
 
@@ -56,6 +59,7 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
 
   beforeEach(async () => {
     stoerung.clear();
+    meldung = "Störung";
     umsaetze.clear();
     await leeren(sql)`truncate abruf_laeufe, import_sources, bank_connections, bank_transactions, bank_imports, bank_accounts cascade`;
   });
@@ -90,6 +94,18 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     expect(await stand()).toEqual({ a: null, b: null });
   });
 
+  it("neben „Fehlgeschlagen“ steht, wann zuletzt Umsätze kamen, nicht der gescheiterte Lauf", async () => {
+    const id = await verbinden();
+    const zeiten = async () => (await karten.abrufUndKarten(await bank.listAccounts())).karten.karten.map((k) => k.quelle);
+    await bank.syncConnection(ACTOR, id);
+    const zuletzt = await zeiten();
+    expect(zuletzt).toEqual([expect.stringMatching(/^Abruf · heute/), expect.stringMatching(/^Abruf · heute/)]);
+
+    stoerung.set("a", 503);
+    expect((await bank.runDueBankSyncs(new Date(Date.now() + 2 * 86_400_000))).errors).toHaveLength(1);
+    expect(await zeiten()).toEqual(zuletzt);
+  });
+
   it.each([408, 400])("HTTP %i hält nur ein Konto an und steht nur dort", async (status) => {
     const id = await verbinden();
     stoerung.set("a", status);
@@ -102,6 +118,38 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     stoerung.set("b", 503);
     await bank.syncConnection(ACTOR, id);
     expect(await stand()).toEqual({ a: null, b: gescheitert(503) });
+  });
+
+  it("Zugangsdaten aus der Meldung der Bank stehen nicht am Konto", async () => {
+    const id = await verbinden();
+    meldung = "Störung access_token=geheim123456";
+    stoerung.set("a", 408).set("b", 503);
+    await bank.syncConnection(ACTOR, id);
+    const ohne = "Störung access_token: [entfernt]";
+    expect(await stand()).toEqual({ a: gescheitert(408, ohne), b: gescheitert(503, ohne) });
+  });
+
+  it("ein halbes Zeichen im Fehlertext der Bank, das jsonb nicht annimmt, hält das Speichern des Abrufstands nicht auf", async () => {
+    const id = await verbinden();
+    meldung = "Wartung \ud83d";
+    stoerung.set("a", 503);
+    expect((await bank.runDueBankSyncs(new Date())).errors).toHaveLength(1);
+    expect(await stand()).toEqual({ a: gescheitert(503, "Wartung \ufffd"), b: gescheitert(503, "Wartung \ufffd") });
+    // Der Fehlschlag zählt als Abruf: Der nächste stündliche Lauf fragt die Bank nicht noch einmal
+    expect(await bank.runDueBankSyncs(new Date())).toMatchObject({ synced: 0, errors: [] });
+
+    stoerung.set("a", 403);
+    await bank.syncConnection(ACTOR, id);
+    expect(await stand()).toEqual({ a: "Abgelaufen", b: "Abgelaufen" });
+  });
+
+  it("ein langer Text der Bank steht am Konto gekürzt, auch wenn die Grenze ein Zeichen aus zwei Codeeinheiten trifft", async () => {
+    const id = await verbinden();
+    meldung = `${"x".repeat(288)}\u{1F527}${"x".repeat(200)}`;
+    stoerung.set("a", 503);
+    await bank.syncConnection(ACTOR, id);
+    const kurz = gescheitert(503, `${"x".repeat(288)}\ufffd…`);
+    expect(await stand()).toEqual({ a: kurz, b: kurz });
   });
 
   it("ein stillgelegtes Konto bekommt vom Ausfall nichts mit, auch wenn es wieder aufgenommen wird", async () => {
@@ -131,6 +179,17 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     }
   });
 
+  it("ein geklärter Konflikt hinterlässt am Konto keinen Fehlschlag", async () => {
+    const id = await verbinden();
+    for (const betrag of ["5.00", "6.00"]) {
+      umsaetze.set("a", [umsatz(betrag)]);
+      await bank.syncConnection(ACTOR, id);
+    }
+    const [konflikt] = await bank.openConflicts();
+    await bank.resolveConflict(ACTOR, { conflictId: konflikt!.id, decision: "keep" });
+    expect(await stand()).toEqual({ a: null, b: null });
+  });
+
   it("eine Ablehnung, die kein Konflikt ist, steht am Konto, etwa wenn die Bank zwei Konten mit derselben Kennung meldet", async () => {
     const id = await verbinden();
     for (const uid of ["a", "b"]) umsaetze.set(uid, [umsatz("5.00")]);
@@ -145,5 +204,15 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     stoerung.set("a", 408).set("b", 403);
     await bank.syncConnection(ACTOR, id);
     expect(await stand()).toEqual({ a: "Abgelaufen", b: "Abgelaufen" });
+  });
+
+  it("läuft die Zustimmung nach einem Fehlschlag ab, führt der Knopf zu „Neu anmelden“, schon vor dem nächsten Abruf", async () => {
+    const id = await verbinden();
+    stoerung.set("a", 503);
+    await bank.syncConnection(ACTOR, id);
+    const knoepfe = async () => (await karten.abrufUndKarten(await bank.listAccounts())).karten.karten.map((k) => loesungFuer(k)?.label);
+    expect(await knoepfe()).toEqual(["Jetzt abrufen", "Jetzt abrufen"]);
+    await sql`update bank_connections set valid_until = now() - interval '1 hour'`;
+    expect(await knoepfe()).toEqual(["Neu anmelden", "Neu anmelden"]);
   });
 });
