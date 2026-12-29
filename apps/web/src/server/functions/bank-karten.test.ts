@@ -122,9 +122,22 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     expect((await bank.syncConnection(ACTOR, id)).error).toContain("Konflikt");
     expect(await stand()).toEqual({ a: "Konflikt", b: null });
 
-    stoerung.set("b", 503);
+    // Erst fällt die Bank nach dem Konto mit dem Konflikt aus, dann schon an ihm: „Klären“ gibt es nur beim Status „Konflikt“
+    for (const uid of ["b", "a"]) {
+      stoerung.clear();
+      stoerung.set(uid, 503);
+      await bank.syncConnection(ACTOR, id);
+      expect(await stand()).toEqual({ a: "Konflikt", b: gescheitert(503) });
+    }
+  });
+
+  it("eine Ablehnung, die kein Konflikt ist, steht am Konto, etwa wenn die Bank zwei Konten mit derselben Kennung meldet", async () => {
+    const id = await verbinden();
+    for (const uid of ["a", "b"]) umsaetze.set(uid, [umsatz("5.00")]);
     await bank.syncConnection(ACTOR, id);
-    expect(await stand()).toEqual({ a: "Konflikt", b: gescheitert(503) });
+    await sql`update bank_connections set accounts = jsonb_set(accounts, '{1,identificationHash}', '"hash-a"')`;
+    await bank.syncConnection(ACTOR, id);
+    expect(await stand()).toEqual({ a: null, b: "Fehlgeschlagen: Die Quelle des Abrufs ist schon mit einem anderen Konto verbunden." });
   });
 
   it("lehnt die Bank die Zustimmung ab, heißt es an jedem Konto „Abgelaufen“, auch nach einem Fehler an einem davon", async () => {

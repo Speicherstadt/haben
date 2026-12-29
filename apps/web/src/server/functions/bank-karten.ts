@@ -33,7 +33,12 @@ import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 type Konto = KontoEingabe & { provider: string | null; createdAt: Date | string };
 
 /** Zugänge der Banken: Enable Banking und FinTS, je Konto der Verbindung einer */
-function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, fints: Awaited<ReturnType<typeof listFintsConnections>>): KontoZugang[] {
+function bankZugaenge(
+  connections: Awaited<ReturnType<typeof listConnections>>,
+  fints: Awaited<ReturnType<typeof listFintsConnections>>,
+  konflikte: readonly { bankAccountId: string }[],
+): KontoZugang[] {
+  const imKonflikt = new Set(konflikte.map((k) => k.bankAccountId));
   // Der Fehler am Konto, wie bei Vivid: Der an der Verbindung fasst alle Konten zusammen und enthält auch Konflikte
   const abruf = connections.flatMap((c) =>
     c.accounts.map((a) => ({
@@ -42,8 +47,9 @@ function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, 
       verbindungId: c.id,
       weg: "Abruf",
       lastSyncAt: c.lastSyncAt,
-      // Nach abgelehnter Zustimmung zählt „Abgelaufen“, auch wenn vorher ein Konto scheiterte
-      fehler: c.status === "aktiv" ? (a.lastError ?? null) : null,
+      // Nach abgelehnter Zustimmung zählt „Abgelaufen“, auch wenn vorher ein Konto scheiterte. Ein offener Konflikt geht vor: „Klären“
+      // steht nur am Status „Konflikt“
+      fehler: c.status === "aktiv" && !imKonflikt.has(a.bankAccountId) ? (a.lastError ?? null) : null,
       abgelaufen: c.status === "abgelaufen",
       laeuftAbAm: c.renewSoon ? c.validUntil : null,
     })),
@@ -78,7 +84,7 @@ export async function abrufUndKarten(accounts: readonly Konto[], alleKonten = ac
   ]);
   const jetzt = new Date();
   const zugaenge = [
-    ...bankZugaenge(connections, fintsConnections),
+    ...bankZugaenge(connections, fintsConnections, konflikte),
     ...vividZugaenge(vividConnections),
     ...anbieterZugaenge(zahlungsdienstleister, jetzt, RENEW_WARNING_DAYS),
     ...storeZugaenge(stores, alleKonten),

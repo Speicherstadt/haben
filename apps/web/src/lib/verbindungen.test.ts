@@ -21,8 +21,9 @@ describe("loesungFuer", () => {
   });
 
   it("Enable Banking ruft man nach einem Fehlschlag neu ab und meldet es vor und nach dem Ablauf neu an, sonst ändert man den Zugang", () => {
+    expect(loesungFuer({ status: status("Fehlgeschlagen"), zugang: bank })?.label).toBe("Jetzt abrufen");
+    for (const text of ["Abgelaufen", "Läuft ab"]) expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
     for (const text of ["Fehlgeschlagen", "Abgelaufen", "Läuft ab"]) {
-      expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe(text === "Fehlgeschlagen" ? "Jetzt abrufen" : "Neu anmelden");
       expect(loesungFuer({ status: status(text), zugang: fints })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: psp })?.label).toBe("Zugang ändern");
       expect(loesungFuer({ status: status(text), zugang: vivid })?.label).toBe("Zugang ändern");
