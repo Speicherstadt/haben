@@ -7,6 +7,10 @@ const REASONS: Record<string, string> = {
   ECONNRESET: "Verbindung abgebrochen, Firewall oder Proxy prüfen",
   ENETUNREACH: "Netz nicht erreichbar",
   EHOSTUNREACH: "Host nicht erreichbar",
+  UnexpectedRedirect: "Unerwartete Weiterleitung, Proxy prüfen",
+  ZlibError: "Antwort beschädigt, Proxy prüfen",
+  BrotliDecompressionError: "Antwort beschädigt, Proxy prüfen",
+  ZstdDecompressionError: "Antwort beschädigt, Proxy prüfen",
 };
 
 const CERTIFICATE = /CERT|SIGNATURE|SELF_SIGNED|ALTNAME/;
@@ -28,16 +32,16 @@ function errorCode(error: unknown, depth = 0): string | null {
 
 /**
  * Meldung ohne die abgerufene Adresse. Bun hängt sie an manche Fehler von fetch, etwa bei einer Weiterleitung oder einer beschädigten
- * Antwort: „UnexpectedRedirect fetching "https://…". For more information, …“. In ihr stehen Kennungen von Konten, Signaturen und was
- * die Gegenstelle für die nächste Seite vorgibt.
+ * Antwort: „UnexpectedRedirect fetching "https://…". For more information, …“ (Bun 1.5.0, src/runtime/webcore/fetch/FetchTasklet.rs).
+ * In eine Meldung, die gespeichert und angezeigt wird, gehört nur der Grund.
  */
-export const ohneAdresse = (meldung: string): string => meldung.replace(/ fetching "[\s\S]*$/, "");
+export const withoutUrl = (message: string): string => message.replace(/ fetching "[\s\S]*$/, "");
 
 /** Lesbarer Grund für einen gescheiterten fetch-Aufruf, z. B. „Name nicht auflösbar, DNS antwortet nicht (EAI_AGAIN)“ */
 export function networkErrorText(error: unknown): string {
   const code = errorCode(error);
-  const message = ohneAdresse(error instanceof Error ? error.message : String(error));
-  if (!code || message === code) return message;
+  const message = withoutUrl(error instanceof Error ? error.message : String(error));
+  if (!code) return message;
   const reason = REASONS[code] ?? (CERTIFICATE.test(code) ? "Zertifikat nicht vertrauenswürdig, TLS-Proxy oder CA prüfen" : message);
-  return `${reason} (${code})`;
+  return reason === code ? code : `${reason} (${code})`;
 }

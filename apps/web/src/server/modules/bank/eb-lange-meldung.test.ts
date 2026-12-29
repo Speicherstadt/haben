@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
-/** Den Text wählt die Gegenstelle. An der Verbindung und im Änderungsprotokoll bleibt er stehen, dort gilt er wie im Abrufprotokoll */
+/** An der Verbindung und im Änderungsprotokoll steht die Meldung wie im Abrufprotokoll: gekürzt und ohne Zugangsdaten */
 const ACTOR = "test-user";
 const IBAN = "DE12500105170648489890";
 const TEXT = `Authorization: Bearer eyJhbGciOiJSUzI1NiJ9.GEHEIM ${"x".repeat(50_000)}`;

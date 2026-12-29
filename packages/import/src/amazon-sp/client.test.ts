@@ -215,13 +215,21 @@ describe("AmazonSpClient", () => {
 
   // Mit echtem Server: Erst fetch selbst hängt die Adresse an seinen Fehler
   it.each<[string, (antwort: ServerResponse) => void, string]>([
-    ["einer Weiterleitung", (antwort) => void antwort.writeHead(302, { location: "/anderswo" }).end(), "UnexpectedRedirect"],
-    ["einer beschädigten Antwort", (antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"), "ZlibError"],
-  ])("nennt die vorsignierte Adresse der Report-Datei bei %s nicht", async (_, antworten, grund) => {
+    [
+      "der Weiterleitung",
+      (antwort) => void antwort.writeHead(302, { location: "/anderswo" }).end(),
+      "Unerwartete Weiterleitung, Proxy prüfen (UnexpectedRedirect)",
+    ],
+    [
+      "der beschädigten Antwort",
+      (antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"),
+      "Antwort beschädigt, Proxy prüfen (ZlibError)",
+    ],
+  ])("nennt bei %s der Report-Datei nur den Grund", async (_, antworten, grund) => {
     const server = createServer((_anfrage, antwort) => antworten(antwort));
     await new Promise<void>((bereit) => server.listen(0, "127.0.0.1", bereit));
     const lokal = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const { fetchFn, client } = api({ dateiAdresse: `${S3}/D1?X-Amz-Signature=geheim` });
+    const { fetchFn, client } = api({ dateiAdresse: `${S3}/D1` });
     const umgeleitet = ((url: string, init?: RequestInit) => (url.startsWith(S3) ? fetch(url.replace(S3, lokal), init) : fetchFn(url, init))) as typeof fetch;
     const error = await fehlerVon(client({ fetch: umgeleitet }).download("D1"));
     server.close();

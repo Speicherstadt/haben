@@ -25,17 +25,22 @@ describe("networkErrorText", () => {
     );
   });
 
-  it("lässt die abgerufene Adresse weg, die Bun an manche Fehler hängt, und nennt den Grund nur einmal", () => {
+  it("lässt die abgerufene Adresse weg, die Bun an manche Fehler hängt", () => {
     const mitAdresse = (name: string) =>
       Object.assign(
         new TypeError(
-          `${name} fetching "https://api.example/konten/uid-1?key=a%22b&sig=geheim". For more information, pass \`verbose: true\` in the second argument to fetch()`,
+          `${name} fetching "https://api.example/konten/uid-1?seite=a%22b". For more information, pass \`verbose: true\` in the second argument to fetch()`,
         ),
         { code: name },
       );
-    expect(networkErrorText(mitAdresse("UnexpectedRedirect"))).toBe("UnexpectedRedirect");
-    expect(networkErrorText(mitAdresse("ZlibError"))).toBe("ZlibError");
-    expect(networkErrorText(mitAdresse("ZlibError").message)).toBe("ZlibError");
+    expect(networkErrorText(mitAdresse("UnexpectedRedirect"))).toBe("Unerwartete Weiterleitung, Proxy prüfen (UnexpectedRedirect)");
+    expect(networkErrorText(mitAdresse("ZlibError"))).toBe("Antwort beschädigt, Proxy prüfen (ZlibError)");
+    expect(networkErrorText(mitAdresse("ERR_TLS_CERT_ALTNAME_INVALID"))).toBe(
+      "Zertifikat nicht vertrauenswürdig, TLS-Proxy oder CA prüfen (ERR_TLS_CERT_ALTNAME_INVALID)",
+    );
+    // Ohne deutschen Grund steht der Name des Fehlers nur einmal da
+    expect(networkErrorText(mitAdresse("InvalidHTTPResponse"))).toBe("InvalidHTTPResponse");
+    expect(networkErrorText(mitAdresse("InvalidHTTPResponse").message)).toBe("InvalidHTTPResponse");
   });
 
   it("nimmt sonst die Meldung", () => {

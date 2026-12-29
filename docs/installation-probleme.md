@@ -64,7 +64,7 @@ Siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 **Eine Änderung am `Caddyfile` wirkt nicht (Quadlets).** Editoren und `sed -i` legen eine neue Datei an, der Bind-Mount zeigt weiter auf die alte; `caddy reload` reicht deshalb nicht. Starte den Container neu: `systemctl --user restart haben-caddy`.
 
-**„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA. Ohne Klammern steht dort nur der Name des Fehlers, etwa `UnexpectedRedirect` (die Gegenstelle leitet weiter) oder `ZlibError` (die Antwort ist beschädigt); auch das kann an einem Proxy liegen.
+**„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA.
 
 `EAI_AGAIN` oder `ENOTFOUND` heißt: Der Container löst keine Namen auf, bei Podman meist, weil sich nach dem Start die DNS-Server des Hosts geändert haben.
 
