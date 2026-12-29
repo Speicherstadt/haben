@@ -132,7 +132,16 @@ test("Archiv: ein Altbeleg als XML zeigt die E-Rechnung statt des Quelltexts (#3
     await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
     await expect(page.locator("iframe")).toHaveCount(0);
   } finally {
-    await sql`delete from lexoffice_imports where id = ${lauf}`.catch(() => {});
-    await sql.end();
+    // Alles wieder weg, sonst zeigt die Seite „Import“ späteren Tests derselben Datenbank einen abgeschlossenen Umzug
+    try {
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from lexoffice_voucher_files where voucher_id = ${beleg}`;
+        await tx`delete from lexoffice_vouchers where id = ${beleg}`;
+        await tx`delete from lexoffice_imports where id = ${lauf}`;
+      });
+    } finally {
+      await sql.end();
+    }
   }
 });
