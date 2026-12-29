@@ -113,9 +113,14 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     expect(await abrufstand(id)).toEqual([HEUTE, HEUTE]);
   });
 
+  async function letzterAbruf(id: string): Promise<string | null> {
+    const [verbindung] = await sql`select last_sync_at from bank_connections where id = ${id}`;
+    return verbindung!.last_sync_at;
+  }
+
   it("holt nach einem Ausfall beim ersten Abruf schon beim nächsten planmäßigen Lauf nach, danach erst am nächsten Tag", async () => {
     const id = await verbinden({ n: "DE02100500000054540402" });
-    fehler.n = [BANK_ANTWORTET_NICHT, BANK_ANTWORTET_NICHT];
+    fehler.n = [BANK_ANTWORTET_NICHT, BANK_ANTWORTET_NICHT, BANK_ANTWORTET_NICHT];
     const planmaessig = async (uhrzeit: string) => {
       abrufe.length = 0;
       await bank.runDueBankSyncs(new Date(uhrzeit));
@@ -124,9 +129,33 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
 
     await bank.syncConnection(ACTOR, id, HEUTE);
     expect(await planmaessig(`${HEUTE}T12:00:00Z`)).toEqual([`n ab ${JAHRESBEGINN}`]);
+    // Auch ein weiterer Versuch von Hand verkürzt die Wartezeit nicht
+    await bank.syncConnection(ACTOR, id, HEUTE);
     expect(await planmaessig(`${HEUTE}T13:00:00Z`)).toEqual([]);
     expect(await planmaessig("2026-10-21T09:00:00Z")).toEqual([`n ab ${JAHRESBEGINN}`]);
     expect(await abrufstand(id)).toEqual(["2026-10-21"]);
+  });
+
+  it("scheitert der erste Abruf nur bei einem von zwei Konten, bleibt der nächste planmäßige Lauf fällig", async () => {
+    const id = await verbinden({ u: "DE11010020030000000114", v: "DE14100100109876543210" });
+    fehler.v = [BANK_ANTWORTET_NICHT];
+
+    await bank.syncConnection(ACTOR, id, HEUTE);
+    expect(await abrufstand(id)).toEqual([HEUTE, null]);
+    expect(await letzterAbruf(id)).toBeNull();
+  });
+
+  it("scheitert der erste Abruf eines über „Konten wählen“ dazugekommenen Kontos, gilt der Zeitpunkt des vorigen Abrufs nicht mehr", async () => {
+    const konten = { x: "DE15010020030000000139", y: "DE18201306001000000001" };
+    const id = await verbinden({ x: konten.x });
+    const freigegeben = Object.entries(konten).map(([uid, iban]) => ({ uid, iban, label: uid, identificationHash: `hash-${uid}` }));
+    await sql`update bank_connections set released_accounts = ${JSON.stringify(freigegeben)}::jsonb where id = ${id}`;
+    await bank.syncConnection(ACTOR, id, HEUTE);
+    expect(await letzterAbruf(id)).not.toBeNull();
+
+    fehler.y = [BANK_ANTWORTET_NICHT];
+    expect((await bank.chooseConnectionAccounts(ACTOR, id, ["x", "y"])).message).toContain(BANK_ANTWORTET_NICHT.message);
+    expect(await letzterAbruf(id)).toBeNull();
   });
 
   it.each([
@@ -192,5 +221,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(antwort.message);
     expect(abrufe).toEqual([`${uid} ab 2026-10-03`]);
     expect(await abrufstand(id)).toEqual(["2026-10-10"]);
+    // Dann gilt die Wartezeit des Zeitplans
+    expect(await letzterAbruf(id)).not.toBeNull();
   });
 });
