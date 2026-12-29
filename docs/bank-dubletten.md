@@ -13,7 +13,7 @@ Hier steht, was Haben mit den Umsätzen aus Datei und Abruf macht.
 
 Gleiche Umsätze (Buchungsdatum, Betrag, IBAN der Gegenseite und Verwendungszweck) überspringt Haben. Du kannst also überlappende Zeiträume oder dieselbe Datei noch einmal importieren. Zwei echte, gleiche Buchungen in einer Datei bleiben beide.
 
-Beim Abruf erkennt Haben Umsätze zuerst an der Kennung der Bank, bei FinTS nur an diesen vier Angaben.
+Beim Abruf erkennt Haben Umsätze zuerst an der Kennung der Bank. Nur an diesen vier Angaben erkennt es sie bei FinTS und beim Bankabruf, wenn die Kennung bloß aus Tag und laufender Nummer besteht (etwa `2026-10-05-0`): Diese Nummer verschiebt sich, sobald am selben Tag eine Zahlung dazukommt.
 
 > [!WARNING]
 > Die Gegen-IBAN gehört zum Vergleich. Hast du einen Zeitraum über eine [Spaltenzuordnung](bank-spaltenzuordnung.md) ohne IBAN-Spalte importiert, importiere ihn nicht noch einmal im Format der Bank (etwa Consorsbank, Deutsche Bank, Volks- und Raiffeisenbank), sonst kommen Umsätze mit Gegen-IBAN doppelt. Ebenso CAMT.053 von Vivid Business, die du bis Version 0.11.0 importiert hast: Damals blieb die Gegenpartei leer.
@@ -38,7 +38,7 @@ Abruf und Datei schreiben denselben Umsatz oft verschieden, dann erkennt Haben i
 - **Datei nach einem Abruf:** Der nächste Abruf beginnt erst nach der Datei, wenn sie ohne Lücke an den Stand des letzten Abrufs anschließt oder ihn überdeckt, auch über mehrere Dateien hinweg.
 
     Beginnt sie später, holt der Abruf die Tage dazwischen, bei Bankabruf, FinTS und Vivid.
-    - **Bankabruf und Vivid:** Einen Umsatz, den die Datei am selben Tag mit demselben Betrag schon hat, legt Haben nicht noch einmal an und vermerkt das im Importprotokoll.
+    - **Bankabruf und Vivid:** Einen Umsatz, den die Datei am selben Tag mit demselben Betrag schon hat, legt Haben nicht noch einmal an und vermerkt das im Importprotokoll. Besteht die Kennung der Bank nur aus Tag und laufender Nummer, gilt das nicht, wenn Datei und Bank verschiedene IBANs der Gegenseite nennen: Dann legt Haben den Umsatz an. Ist es dieselbe Zahlung, markierst du ihn über **Als Dublette markieren**.
     - **FinTS:** Haben erkennt ihn nur als Dublette, wenn auch Gegen-IBAN und Verwendungszweck übereinstimmen; sonst markierst du ihn im offenen Umsatz über **Als Dublette markieren** ([Dubletten](#dubletten)).
 - **Stichtag:** Mit dem ersten Abruf merkt sich Haben, ab welchem Tag die Bank liefert.
 

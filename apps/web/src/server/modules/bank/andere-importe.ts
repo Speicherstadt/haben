@@ -1,4 +1,5 @@
 import { addDays } from "@haben/core";
+import { LAUFENDE_REFERENZ } from "@haben/import";
 import { and, eq, gte, inArray, isNotNull, max, ne, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { letzterEintragVonHand } from "./datei-von-hand.ts";
@@ -85,12 +86,30 @@ export async function cutoverFor(
  * schon aus der Datei da, oft mit anders geschriebenem Verwendungszweck. Zeilen, die schon einer Bewegung gehören oder in
  * diesem Abruf per Alias eine bekommen, zählen nicht. Mit `since` nur Zeilen ab diesem Zeitpunkt: Was vor der Bindung
  * importiert wurde, liegt vor ihrem Stichtag, und Bewegungen davor lehnt der Vertrag schon ab.
+ *
+ * Mit `erkannt` (Dubletten-Hashes) für Zeilen mit laufender Referenz: ohne die am Inhalt schon erkannten Umsätze, dafür mit
+ * denen, die ein früherer Abruf unter einer laufenden Nummer verbunden hat.
  */
-export async function otherImports(tx: Tx, accountId: string, dates: string[], aliased: string[], since?: Date): Promise<Map<string, string[]>> {
+export async function otherImports(
+  tx: Tx,
+  accountId: string,
+  dates: string[],
+  aliased: string[],
+  since?: Date,
+  erkannt?: string[],
+): Promise<Map<string, string[]>> {
   if (dates.length === 0) return new Map();
   const verbunden = new Set(aliased);
+  const amInhalt = new Set(erkannt);
+  // Eine Bewegung unter einer laufenden Nummer hält den Umsatz nicht fest: Die Nummer gehört beim nächsten Abruf einem anderen
+  const mitNummer = erkannt ? sql`and m.source_event_id !~ ${LAUFENDE_REFERENZ.source}` : sql``;
   const rows = await tx
-    .select({ id: schema.bankTransactions.id, date: schema.bankTransactions.bookingDate, amount: schema.bankTransactions.amount })
+    .select({
+      id: schema.bankTransactions.id,
+      date: schema.bankTransactions.bookingDate,
+      amount: schema.bankTransactions.amount,
+      hash: schema.bankTransactions.dedupHash,
+    })
     .from(schema.bankTransactions)
     .innerJoin(schema.bankImports, eq(schema.bankImports.id, schema.bankTransactions.importId))
     .where(
@@ -98,13 +117,14 @@ export async function otherImports(tx: Tx, accountId: string, dates: string[], a
         eq(schema.bankTransactions.bankAccountId, accountId),
         ne(schema.bankImports.format, "enablebanking"),
         inArray(schema.bankTransactions.bookingDate, [...new Set(dates)]),
-        sql`not exists (select 1 from import_movements m where m.transaction_id = ${schema.bankTransactions.id})`,
+        sql`not exists (select 1 from import_movements m where m.transaction_id = ${schema.bankTransactions.id} ${mitNummer})`,
         ...(since ? [gte(schema.bankTransactions.createdAt, since)] : []),
       ),
     )
     .orderBy(schema.bankTransactions.createdAt, schema.bankTransactions.id);
   const ids = new Map<string, string[]>();
-  for (const r of rows.filter(({ id }) => !verbunden.has(id))) ids.set(`${r.date}|${r.amount}`, [...(ids.get(`${r.date}|${r.amount}`) ?? []), r.id]);
+  for (const r of rows.filter(({ id, hash }) => !verbunden.has(id) && !amInhalt.has(hash)))
+    ids.set(`${r.date}|${r.amount}`, [...(ids.get(`${r.date}|${r.amount}`) ?? []), r.id]);
   return ids;
 }
 

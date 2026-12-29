@@ -29,6 +29,15 @@ export interface EnableBankingBatchInput {
 /** Teil des Grunds für einen gebuchten Umsatz ohne entry_reference, zum Zählen in der Meldung des Abrufs */
 export const OHNE_ENTRY_REFERENCE = "ohne entry_reference";
 
+/**
+ * Bankreferenz aus Tag und laufender Nummer, etwa „2026-10-05-0“. Kommt am selben Tag eine Zahlung dazu,
+ * rücken die Nummern weiter; entgegen der API-Referenz ist sie keine feste Kennung. Enable Banking bildet Referenzen teils
+ * selbst und nennt dazu, dass sie sich mit der Reihenfolge der Umsätze eines Tages ändern können
+ * (https://enablebanking.com/docs/faq/, „Are there unique identifiers for transactions?“); dass dieses Format dazugehört,
+ * ist aus einem Konflikt geschlossen (#4402). Auch als Muster für Postgres verwendet.
+ */
+export const LAUFENDE_REFERENZ = /^20\d{2}-[01]\d-[0-3]\d-\d{1,4}$/;
+
 /** Status, die nie zu einer Buchung werden */
 const FINAL_STATUS: Record<string, string> = { CNCL: "Storniert", RJCT: "Abgelehnt" };
 
@@ -70,7 +79,7 @@ function movement(t: EbTransaction, index: number, window: { dateFrom: string; d
   };
 }
 
-/** Mehrfach vergebene Referenzen sind keine Quellenidentität, ihre Zeilen müssen aber durch die Vertragsprüfung. */
+/** Mehrfach vergebene und laufende Referenzen sind keine Quellenidentität, ihre Zeilen müssen aber durch die Vertragsprüfung. */
 function projectAmbiguousRows(rows: { index: number; movement: ImportMovement }[], transactions: EbTransaction[]): Map<number, string> {
   const counts = new Map<string, number>();
   // Auch eine gebuchte Zeile außerhalb des Zeitfensters belegt, dass die Bank die Referenz wiederverwendet.
@@ -83,7 +92,7 @@ function projectAmbiguousRows(rows: { index: number; movement: ImportMovement }[
   while (refs.some((ref) => ref?.startsWith(prefix))) prefix = `~${prefix}`;
   const fallback = new Map<number, string>();
   for (const { index, movement: m } of rows) {
-    if (counts.get(m.sourceEventId) === 1) continue;
+    if (counts.get(m.sourceEventId) === 1 && !LAUFENDE_REFERENZ.test(m.sourceEventId)) continue;
     const key = `${prefix}${index}`;
     fallback.set(index, key);
     m.sourceEventId = key;

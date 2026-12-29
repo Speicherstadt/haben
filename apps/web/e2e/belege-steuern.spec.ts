@@ -97,7 +97,7 @@ test("Steuer-Rücklage: vom fehlenden Hebesatz zur Gewerbesteuer im laufenden Ja
   const satz = karte.getByLabel("Anteil vom Gewinn (%)");
   await expect(satz).toHaveAccessibleDescription(/§\s35\sEStG/);
   await satz.fill("30");
-  await karte.getByRole("button", { name: "Speichern", exact: true }).click();
+  await karte.getByRole("button", { name: "Prozentsatz speichern" }).click();
   const link = karte.getByRole("link", { name: /Hebesatz/ });
   await expect(link).toHaveAttribute("href", `/jahreserklaerung/${jahr}#gewerbesteuer`);
   await link.click();

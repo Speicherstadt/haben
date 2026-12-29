@@ -51,6 +51,8 @@ An Karte und Zeile steht **Konflikt**.
 
 Danach übernimmt der nächste Abruf das Konto wieder.
 
+Besteht die Kennung der Bank nur aus Tag und laufender Nummer, gibt es keinen Konflikt: Haben erkennt den Umsatz [am Inhalt](bank-dubletten.md#dubletten). Ändert die Bank Betrag, Buchungstag, Gegen-IBAN oder Verwendungszweck, legt Haben ihn neu an; der bisherige bleibt.
+
 ## Wenn etwas schiefgeht
 
 ### „Fehlgeschlagen“ mit „HTTP 4…“, nur ein Konto steht

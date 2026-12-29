@@ -124,4 +124,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // (herkunftTextbaustein in stammdaten/uebernahme.ts).
 // 66: Kennung einer noch nicht geprüften Bankverbindung am Kontakt (ausZahlung). Bei älteren Dateien fehlt sie; eine ältere Instanz
 // verwürfe sie still und hielte die IBAN für geprüft (bankverbindungSchema in stammdaten/kontakt-bankverbindungen.ts).
-export const SETTINGS_EXPORT_VERSION = 66;
+// 67: Geschätzte Gewinnanteile aus Gesellschaften für die Steuer-Rücklage (gewinnanteile, #4219). Eine ältere Datei hat keine; die
+// Firma bekommt keine (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
+export const SETTINGS_EXPORT_VERSION = 67;
