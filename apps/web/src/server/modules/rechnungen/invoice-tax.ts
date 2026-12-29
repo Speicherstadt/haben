@@ -192,6 +192,16 @@ function yearModeReader(q: Db | Tx) {
   };
 }
 
+/** Hat die Rechnung eine festgeschriebene Ersatzrechnung? */
+async function finalErsetzt(q: Db | Tx, id: string): Promise<boolean> {
+  const [replacement] = await q
+    .select({ id: schema.invoices.id })
+    .from(schema.invoices)
+    .where(and(eq(schema.invoices.replacesInvoiceId, id), eq(schema.invoices.status, "final")))
+    .limit(1);
+  return replacement !== undefined;
+}
+
 /**
  * Ein Leser je Auswertung/Schreibschritt, nie global: Korrekturkette, Leistungsdatum und Jahresverfahren nur einmal laden.
  * § 17 UStG: Korrekturen folgen der ursprünglichen Leistung, auch nach Versteuerungswechsel und Rechnungsaustausch.
@@ -259,12 +269,7 @@ export function invoiceTaxReader(q: Db | Tx = db) {
     if (current.variant === null && current.replacesInvoiceId) return false;
     const first = await original(current);
     if (current.kind === "storno" && current.correctsId && first.variant === null && first.advanceAccounting !== "deferred") {
-      const [replacement] = await q
-        .select({ id: schema.invoices.id })
-        .from(schema.invoices)
-        .where(and(eq(schema.invoices.replacesInvoiceId, current.correctsId), eq(schema.invoices.status, "final")))
-        .limit(1);
-      if (replacement) return false;
+      if (await finalErsetzt(q, current.correctsId)) return false;
     }
     if (first.advanceAccounting !== "deferred") return true;
     if (first.variant === null) return false;

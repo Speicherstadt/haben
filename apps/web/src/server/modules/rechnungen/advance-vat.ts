@@ -202,7 +202,7 @@ async function nochZuBuchen(
 export async function steuerUmbuchungen(
   tx: Tx,
   originalId: string,
-  before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung">,
+  before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung" | "leistungstage">,
   after: ManagedAdvancePlan,
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
   { verrechnetAm, ausfall }: { verrechnetAm?: string | undefined; ausfall?: Ausfall | undefined } = {},
@@ -248,8 +248,7 @@ export async function steuerUmbuchungen(
     }
   }
   // Auch die Leistung selbst: Nach einer Zahlung steht dort keine Steuer mehr, bis die Zahlung wieder gelöst wird
-  const leistungstag = before.kette?.ausgefuehrtAm;
-  const alttage = new Set([...alttageVon(before), ...(leistungstag && istAlttag(leistungstag) ? [leistungstag] : [])]);
+  const alttage = new Set([...alttageVon(before), ...(before.leistungstage ?? []).filter(istAlttag)]);
   for (const tag of new Set(postings.map(({ date }) => date).filter((date) => alttage.has(date)))) {
     const problem = await alttagProblem(tx, books, tag);
     if (problem) throw new InvoiceError(problem);

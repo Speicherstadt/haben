@@ -139,6 +139,8 @@ export interface ManagedAdvancePlan {
   abgegrenzt?: boolean;
   /** Die Leistung zählt, auch vordatiert; ein Storno vor der Leistung hebt das auf (planPerformance) */
   mitLeistung?: boolean;
+  /** Tage der festgeschriebenen Leistungen, auch der innergemeinschaftlichen Lieferungen und stornierter Schlussrechnungen */
+  leistungstage?: string[];
   /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
   transitionYear?: number;
   /** Erster Tag des Wirtschaftsjahres `transitionYear` */
@@ -317,6 +319,7 @@ export async function loadAdvanceVatPlan(
     kind: "advance",
     abgegrenzt,
     mitLeistung: performance.balance.length > 0,
+    leistungstage: [...performance.vat, ...performance.balance, ...performance.lieferungen.flatMap((l) => l.leistungen)].map(({ date }) => date),
     invoiceIds: new Set(invoices.map((i) => i.id)),
     kette: {
       ...belege,

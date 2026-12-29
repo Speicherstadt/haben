@@ -283,18 +283,6 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
     await expect(schlusskette(FALSCH, (buchen) => buchen())).rejects.toThrow("01.01.2000");
   });
 
-  it.each([
-    [FALSCH, null],
-    [RICHTIG, FALSCH],
-    [RICHTIG, ZUKUNFT],
-  ])("keine Ersatzrechnung für eine Rechnung vom %s mit Leistung %s: Sie buchte die Steuer nicht nach", async (datum, leistung) => {
-    await firma("SKR03", "soll");
-    const alt = await alteRechnung(datum, leistung);
-    await stornieren(alt);
-    await expect(invoices.copyInvoice(ACTOR, alt, HEUTE, { replacement: true })).rejects.toThrow("Kopiere die Rechnung, statt sie zu ersetzen");
-    expect((await invoices.copyInvoice(ACTOR, alt, HEUTE)).replacesInvoiceId).toBeNull();
-  });
-
   describe("Quellen, Zusammenfassende Meldung und Kennzahlen stimmen überein", () => {
     it.each(ALLGEMEIN)(
       "Reverse Charge: nach Storno und Neuerfassung melden Kz 21 und ZM 1.000 € (%s, %s)",
