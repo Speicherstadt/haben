@@ -62,7 +62,7 @@ Ein Teil mit Abschnitten von `rechnungen` oder `belege-steuern` hat nur die eine
 
 `E2E_TEIL=<k>/<n> bun run e2e` startet nur die Projekte und Server des k-ten von n Teilen, `E2E_TEIL=<name>` einen Teil aus `NACHTLAUF_TEILE` (`barrierefreiheit-voll`, `handy-webkit`); ohne die Variable läuft alles. `--project` (etwa `bun run e2e --project=rechnungen-kontakte`) startet nur die Server der genannten Projekte und ihrer Abhängigkeiten; eine Datei allein (`bun run e2e barrierefreiheit`) startet alle.
 
-`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft außerdem bei jedem Push auf `main` und im Release.
+`e2e-sso` und `e2e-webkit` (`handy-webkit`, ebenfalls mit dem Grundbestand) laufen im Pull Request nur bei passenden Änderungen (`changes` in `ci.yml`); `e2e-sso` läuft ebenso auf `main`, dazu jede Nacht und im Release.
 
 Die vollständige Seitenmatrix von `barrierefreiheit.spec.ts` (`E2E_VOLL=1`), `handy-webkit`, `search-messung.test.ts` und alle Teile samt SSO gegen den [vorab übersetzten Server](#vorab-übersetzter-server) (`e2e-aot`) prüft der Workflow `ci-voll.yml` jede Nacht auf `main` und vor jedem Release (`release.yml`).
 
@@ -91,7 +91,7 @@ Die CI verteilt Vitest-Dateien und E2E-Projekte nach ihrer Dauer in grünen Läu
 
 - `bun scripts/ci/laufzeiten.ts` liest sie mit `gh` aus den Logs der letzten drei grünen Läufe auf `main` neu, `bun scripts/ci/laufzeiten.ts <run-id> …` aus bestimmten. Je Test zählt der langsamste Lauf, weil die Dauer je nach Runner schwankt.
 - Neu messen lohnt, wenn Teile auseinanderlaufen (die Zusammenfassung des Jobs zeigt die Dauer jedes Teils) oder viele Tests dazugekommen sind; eine Datei oder ein Projekt ohne Messung bekommt bis dahin eine Schätzung.
-- Vitest-Teil 1 bekommt weniger Dateien, weil er vorher noch die PDF-Funktionen ohne Poppler prüft.
+- Reicht das nicht, bekommt die Matrix von `test-teil` in `ci.yml` eine Zahl mehr. Ein Teil ist nie kürzer als seine längste Datei, denn eine Datei läuft auf einem Worker.
 
 Die E2E-Jobs der CI mit Chromium laufen im Image `ghcr.io/speicherstadt/haben-ci` (`.github/ci-image/Containerfile`: Ubuntu mit Chromium samt Systembibliotheken, Bun und `psql`); die mit WebKit laufen ohne Container. Der Tag besteht aus der Playwright-Version und einem Hash über Containerfile und Bun-Version (`.github/ci-image/tag.sh`).
 

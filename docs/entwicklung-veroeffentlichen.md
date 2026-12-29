@@ -15,7 +15,7 @@ Warum alles auf `main` bleibt und wann es welche Version gibt, steht unter [Rele
 Ein Tag `vX.Y.Z` veröffentlicht eine Version über `.github/workflows/release.yml`:
 
 1. Der Tag muss zu `version` in der `package.json` im Wurzelverzeichnis passen.
-2. Die reguläre CI (`ci.yml`) läuft, außer die CI auf `main` hat denselben Code schon geprüft; die Vollprüfung (`ci-voll.yml`) läuft vor jedem Release immer.
+2. Die reguläre CI (`ci.yml`) mit allen Jobs und die Vollprüfung (`ci-voll.yml`) laufen, auch wenn `main` schon grün ist: Dort lässt die CI aus, was eine Änderung nicht betrifft.
 3. Das Image geht für `linux/amd64` und `linux/arm64` als `:x.y.z`, `:x.y` und `:latest` nach Docker Hub (`tristanteu/haben`) und GHCR (`ghcr.io/speicherstadt/haben`).
 4. Danach entsteht das GitHub-Release mit erzeugten Notizen und der Erweiterung „Haben für Mein ELSTER“ als ZIP für Chrome und für Firefox ([Erweiterung in den Stores](#erweiterung-in-den-stores)). Der Job `sollbestand` hängt den Sollbestand der Sperren als `haben-sollbestand-X.Y.Z.json` an und schreibt seine Prüfsumme in die Notizen ([Manipulationserkennung](buchhaltung-siegel.md)).
 

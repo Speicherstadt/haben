@@ -43,21 +43,27 @@ export function gewichtFuer(inhalt: string, pfad = ""): number {
   return Math.max(1, Math.floor(tests / 10));
 }
 
-/**
- * Vorlast von Teil 1 in Millisekunden der Messung: der Schritt „PDF-Funktionen ohne Poppler“ in ci.yml läuft nur dort,
- * rund 70 s; in 70 s schaffen die vier Worker etwa 250 s gemessene Dateidauer (Lauf 50455369663)
- */
-export const VORLAST_TEIL_1 = 250_000;
+const MIGRATIONSTEST = /(?:^|\/)apps\/web\/src\/server\/db\/migrate-[^/]+\.test\.ts$/;
+const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bvi\.importActual(?:<[^(]*>)?\(\s*)["'`]([^"'`]+)["'`]/g;
 
 /**
- * Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile;
- * `vorlast[i]` steht schon vorher in Teil i+1
+ * Prüft eine festgeschriebene Migration und sonst nichts: Der Test liegt in server/db und nimmt aus dem Repository nur
+ * die Datenbank (server/db) und die Hilfen server/test-*.ts. Sein Ergebnis kann sich nur ändern, wenn sich dort, in
+ * packages/core oder in drizzle/ etwas ändert; das meldet in ci.yml die Ausgabe `migrationen` des Jobs changes.
  */
-export function verteileDateien(dateien: readonly GewichteteDatei[], gesamt: number, vorlast: readonly number[] = []): string[][] {
+export function istReinerMigrationstest(inhalt: string, pfad: string): boolean {
+  if (!MIGRATIONSTEST.test(pfad)) return false;
+  return [...inhalt.matchAll(IMPORT)].every(
+    ([, ziel]) => !/^(?:\.|@\/|~\/|@haben\/)/.test(ziel!) || /^\.\/[^/]+$|^\.\.\/test-[^/]+\.ts$|^@haben\/core$/.test(ziel!),
+  );
+}
+
+/** Verteilt Dateien deterministisch per Greedy-LPT (schwerste zuerst in den jeweils leichtesten Teil) auf `gesamt` Teile */
+export function verteileDateien(dateien: readonly GewichteteDatei[], gesamt: number): string[][] {
   if (!Number.isInteger(gesamt) || gesamt < 1) throw new Error(`Ungültige Anzahl Teile: ${gesamt}`);
   const sortiert = [...dateien].sort((a, b) => b.gewicht - a.gewicht || a.pfad.localeCompare(b.pfad));
   const teile: string[][] = Array.from({ length: gesamt }, () => []);
-  const summen = Array.from({ length: gesamt }, (_, i) => vorlast[i] ?? 0);
+  const summen = Array.from({ length: gesamt }, () => 0);
   for (const { pfad, gewicht } of sortiert) {
     let ziel = 0;
     for (let i = 1; i < gesamt; i++) if (summen[i]! < summen[ziel]!) ziel = i;
@@ -102,17 +108,19 @@ if (import.meta.main) {
     process.exit(2);
   }
   const { teil, gesamt } = parseTeilAngabe(angabe);
-  const liste = execFileSync("bun", ["--bun", "vitest", "list", "--filesOnly"], { encoding: "utf8" })
+  const alle = execFileSync("bun", ["--bun", "vitest", "list", "--filesOnly"], { encoding: "utf8" })
     .split("\n")
     .map((zeile) => zeile.trim())
     .filter((zeile) => zeile.endsWith(".test.ts"));
-  const inhalte = new Map(liste.map((pfad) => [pfad, readFileSync(pfad, "utf8")]));
+  const inhalte = new Map(alle.map((pfad) => [pfad, readFileSync(pfad, "utf8")]));
+  const liste = process.env.OHNE_MIGRATIONSTESTS === "1" ? alle.filter((pfad) => !istReinerMigrationstest(inhalte.get(pfad)!, pfad)) : alle;
+  if (liste.length < alle.length) console.log(`Ohne ${alle.length - liste.length} Tests festgeschriebener Migrationen (OHNE_MIGRATIONSTESTS)`);
   const gemessen = (JSON.parse(readFileSync(new URL("./vitest-laufzeiten.json", import.meta.url), "utf8")) as { dateien: Record<string, number> }).dateien;
   const dateien = gewichteNachMessung(
     liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(inhalte.get(pfad)!, pfad) })),
     gemessen,
   );
-  const gewaehlt = verteileDateien(dateien, gesamt, [VORLAST_TEIL_1])[teil - 1] ?? [];
+  const gewaehlt = verteileDateien(dateien, gesamt)[teil - 1] ?? [];
   const ohneIsolation = gewaehlt.filter((pfad) => !brauchtIsolation(inhalte.get(pfad)!));
   const mitIsolation = gewaehlt.filter((pfad) => brauchtIsolation(inhalte.get(pfad)!));
   console.log(

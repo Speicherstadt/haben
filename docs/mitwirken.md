@@ -119,7 +119,9 @@ Aufgaben stehen im [Project „Roadmap Haben“](https://github.com/orgs/Speiche
     - Danach belegt jeder Push alle Jobs neu, und die Runner teilt sich die ganze Organisation: Commits sammeln und gemeinsam pushen, auch im Review (die Fixes einer Runde mit einem Push).
     - Für größere Nacharbeit setzt der Autor zurück auf Entwurf (`gh pr ready --undo`).
     - Bei reinen Markdown-Änderungen genügt der Doku-Build. Ausgenommen sind gelöschte oder verschobene Dateien und alle Dateien unter `apps/web/drizzle/`. Der Job `changes` in `ci.yml` wählt für jeden Pull Request die passenden Prüfungen aus, darunter `container`, `dev-compose`, `e2e-sso` und `e2e-webkit`.
-    - Auf `main` laufen die Prüfungen der E-Rechnung und der Images für Nutzer ebenso nur bei passenden Änderungen, ein neuer Merge bricht den Lauf des vorigen ab; nachts und vor jedem Release läuft die Vollprüfung (`ci-voll.yml`).
+    - Tests festgeschriebener Migrationen (`migrate-*.test.ts` ohne Code der App) laufen im Pull Request nur, wenn sich Schema, Migrationen, `packages/core` oder die Testdatenbank ändern; auf `main` laufen sie immer.
+    - Auf `main` laufen `container`, `dev-compose`, `e2e-sso` und die Prüfungen der E-Rechnung ebenso nur bei passenden Änderungen. Ein begonnener Lauf läuft zu Ende; warten mehrere Merges, prüft der nächste Lauf den neuesten Stand.
+    - Jede Nacht und vor jedem Release laufen alle Jobs der CI und die Vollprüfung (`ci-voll.yml`).
 - **Titel:** `Bereich: was sich ändert (#Issue)`, etwa „Belege: eigene Ausgangsrechnung beim Upload erkennen (#104)“.
     - Die Nummer nur, falls es ein Issue gibt. Jede Nummer aus `Umgesetzt #…` gehört hinein; bei `Refs #…` nur, wenn es ein Issue ist und kein anderer Pull Request.
     - Der Bereich ist ein bis drei Wörter, groß geschrieben (klein nur bei Namen wie „sevDesk“), ohne Punkt am Ende (siehe [Automatische Prüfungen der Regeln](#automatische-prüfungen-der-regeln)).

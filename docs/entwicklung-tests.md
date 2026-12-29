@@ -10,7 +10,7 @@ search:
 
 # Tests
 
-Die Tests laufen mit Vitest (`vitest.config.ts`), in der CI nach gemessener Dauer in vier Teilen (`bun scripts/ci/test-teil.ts <n>/4`, Budget 4 Minuten je Teil, [Laufzeiten](entwicklung-e2e.md#laufzeiten-der-tests)); Dateien ohne Mocks oder Umgebungsänderungen teilen sich dabei einen Worker (`--no-isolate`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
+Die Tests laufen mit Vitest (`vitest.config.ts`), in der CI nach gemessener Dauer in zwölf Teilen (`bun scripts/ci/test-teil.ts <n>/12`, Budget 4 Minuten je Teil, [Laufzeiten](entwicklung-e2e.md#laufzeiten-der-tests)); Dateien ohne Mocks oder Umgebungsänderungen teilen sich dabei einen Worker (`--no-isolate`). Aus `apps/web` heraus gestartet gilt dieselbe Konfiguration (`apps/web/vitest.config.ts`), ohne die Server-Plugins der App.
 
 ```sh
 bun run test
