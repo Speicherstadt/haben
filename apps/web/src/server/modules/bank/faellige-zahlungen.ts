@@ -8,7 +8,10 @@ import { type TransferCandidate, transferCandidates } from "./sepa-transfers.ts"
 /** So viele Tage vor dem Ende einer Skontofrist erinnern Übersicht und Fristen-Mail */
 export const SKONTO_VORLAUF_TAGE = 7;
 
-/** Ein Beleg, den man jetzt überweisen sollte: Sein Skonto läuft bald ab, oder er ist fällig */
+/** So viele Tage vor der Fälligkeit erinnern sie, damit die Überweisung rechtzeitig ankommt */
+export const FAELLIG_VORLAUF_TAGE = 3;
+
+/** Ein Beleg, den man jetzt überweisen sollte: Sein Skonto läuft bald ab, oder er ist (bald) fällig */
 export interface FaelligeZahlung {
   documentId: string;
   supplierName: string;
@@ -16,7 +19,7 @@ export interface FaelligeZahlung {
   open: Cents;
   /** Letzter Tag der Skontofrist, ohne Skonto die Fälligkeit */
   datum: string;
-  /** Abzug bis `datum` in Cent und Satz in Basispunkten; null = fällig oder überfällig */
+  /** Abzug bis `datum` in Cent und Satz in Basispunkten; null = bald fällig, fällig oder überfällig */
   skonto: { amount: Cents; percent: number } | null;
 }
 
@@ -26,7 +29,7 @@ function zahlung(c: TransferCandidate, today: string): FaelligeZahlung | null {
   const angebot = c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, today, c.open) : null;
   if (angebot && tageBis(angebot.until, today) <= SKONTO_VORLAUF_TAGE)
     return { ...basis, datum: angebot.until, skonto: { amount: angebot.amount, percent: angebot.term.percent } };
-  return c.dueDate && c.dueDate <= today ? { ...basis, datum: c.dueDate, skonto: null } : null;
+  return c.dueDate && tageBis(c.dueDate, today) <= FAELLIG_VORLAUF_TAGE ? { ...basis, datum: c.dueDate, skonto: null } : null;
 }
 
 /** Zahlungsart je Datei (SHA-256): Die Datei ändert sich nie, und die Übersicht fragt bei jedem Aufruf */

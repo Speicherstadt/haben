@@ -9,7 +9,7 @@ import { type Frist, istSteuerfrist, listFristen } from "./fristen.ts";
 /**
  * Erinnerungen an Steuer- und Vertragsfristen per E-Mail; Versand und Protokoll über mail. Dazu einmal je Antwort jede USt-IdNr. eines
  * Kunden, die das BZSt nicht gültig nennt (#1489), und einmal je Störung jeden Kontoabruf, der stockt (#4221), beides auch wenn
- * gerade keine Frist ansteht. Ebenso je Beleg einmal vor dem Ende seines Skontos und einmal, wenn er fällig ist (#4377).
+ * gerade keine Frist ansteht. Ebenso je Beleg einmal vor dem Ende seines Skontos und einmal vor seiner Fälligkeit (#4377).
  */
 
 /** Zeile, die in jeder Erinnerung unten steht, etwa die Warnung vor dem Mindestbestand (#1381); link ist ein Pfad in Haben */

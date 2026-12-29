@@ -84,9 +84,9 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
 
   const namen = async (heute: string) => (await bank.faelligeZahlungen(heute)).map((z) => z.supplierName);
 
-  it("nennt ohne offene Belege nichts, auch vor der Fälligkeit", async () => {
+  it("nennt ohne offene Belege nichts, auch nicht vier Tage vor der Fälligkeit", async () => {
     expect(await namen("2026-09-20")).toEqual([]);
-    await beleg({ supplierName: "Später", dueDate: "2026-09-21" });
+    await beleg({ supplierName: "Später", dueDate: "2026-09-24" });
     await beleg({ supplierName: "Ohne Frist", dueDate: null });
     expect(await namen("2026-09-20")).toEqual([]);
   });
@@ -98,6 +98,12 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     const zahlungen = await bank.faelligeZahlungen("2026-09-20");
     expect(zahlungen.map((z) => z.supplierName)).toEqual(["Alt", "Heute"]);
     expect(zahlungen[0]).toEqual({ documentId: alt, supplierName: "Alt", open: 119_000, datum: "2026-09-01", skonto: null });
+  });
+
+  it("nennt einen Beleg ab drei Tagen vor der Fälligkeit, über den Monatswechsel gezählt", async () => {
+    const id = await beleg({ supplierName: "Bald", dueDate: "2026-10-01" });
+    expect(await namen("2026-09-27")).toEqual([]);
+    expect(await bank.faelligeZahlungen("2026-09-28")).toEqual([{ documentId: id, supplierName: "Bald", open: 119_000, datum: "2026-10-01", skonto: null }]);
   });
 
   it("nennt ein bald ablaufendes Skonto der E-Rechnung, sieben Tage vorher", async () => {
@@ -187,10 +193,18 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     await morgens("2026-09-21");
     expect(sent).toHaveLength(1);
 
-    await morgens("2026-09-30");
+    // Vier Tage vor der Fälligkeit noch nichts, ab drei Tagen genau eine Mail, auch wenn der Beleg danach überfällig wird
+    await morgens("2026-09-25");
+    expect(sent).toHaveLength(1);
+    await morgens("2026-09-26");
     expect(sent[1]!.subject).toBe("Zu überweisen: Hosting");
-    expect(sent[1]!.text).toContain("fällig am 29.09.2026 (seit 1 Tag überfällig)");
-    await morgens("2026-10-01");
+    expect(sent[1]!.text).toContain("fällig am 29.09.2026 (in 3 Tagen)");
+    await morgens("2026-09-29");
+    await morgens("2026-09-30");
     expect(sent).toHaveLength(2);
+
+    await beleg({ supplierName: "Büro", dueDate: "2026-09-29" });
+    await morgens("2026-09-30");
+    expect(sent[2]!.text).toContain("- Büro: 1.190,00\u00a0€, fällig am 29.09.2026 (seit 1 Tag überfällig)");
   });
 });

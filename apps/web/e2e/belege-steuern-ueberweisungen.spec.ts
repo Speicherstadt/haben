@@ -496,7 +496,7 @@ test("Direkt buchen als sonstiger betrieblicher Ertrag mit 7 % (#2347)", async (
 test("Übersicht erinnert an überfällige Eingangsbelege und führt dorthin (#4377)", async () => {
   // Die gebuchten E-Rechnungen von oben waren am 29.09.2026 fällig und sind nicht angewiesen
   await go("/");
-  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: /\d+ Belege fällig oder überfällig/ });
+  const aufgabe = page.getByRole("region", { name: "Zu erledigen" }).getByRole("link", { name: /\d+ Belege zu überweisen/ });
   await expect(aufgabe).toBeVisible();
   await aufgabe.click();
   await expect(page).toHaveURL(/\/ueberweisungen$/);

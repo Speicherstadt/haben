@@ -24,7 +24,7 @@ function aufgabe(
 }
 
 /**
- * Ablaufendes Skonto und fällige Eingangsbelege (#4377), die früheste Frist zuerst. `ueberweisen`: ob der Bereich
+ * Ablaufendes Skonto und bald fällige, fällige und überfällige Eingangsbelege (#4377), die früheste Frist zuerst. `ueberweisen`: ob der Bereich
  * Überweisungen eingeblendet ist; sonst führen mehrere zur Belegliste.
  */
 export function zahlungsAufgaben(zahlungen: FaelligeZahlung[], ueberweisen = true): Todo[] {
@@ -33,7 +33,7 @@ export function zahlungsAufgaben(zahlungen: FaelligeZahlung[], ueberweisen = tru
   const faellig = zahlungen.filter((z) => !z.skonto);
   const wann = (datum: string) => `${relativeDays(daysUntil(datum))} (${formatDate(datum)})`;
   const abzug = (z: FaelligeZahlung) => `${formatPercent(z.skonto!.percent)} Skonto (${formatEuro(z.skonto!.amount)})`;
-  const stand = (datum: string) => (daysUntil(datum) < 0 ? `fällig seit ${formatDate(datum)}` : "heute fällig");
+  const stand = (datum: string) => `fällig ${daysUntil(datum) < 0 ? "seit" : "am"} ${formatDate(datum)}`;
   return [
     ...aufgabe(
       "skonto",
@@ -45,8 +45,11 @@ export function zahlungsAufgaben(zahlungen: FaelligeZahlung[], ueberweisen = tru
     ...aufgabe(
       "belege-faellig",
       faellig,
-      (z) => [`Beleg von ${z.supplierName} ${daysUntil(z.datum) < 0 ? "überfällig" : "fällig"}`, `${formatEuro(z.open)} · ${stand(z.datum)}`],
-      [`${faellig.length} Belege fällig oder überfällig`, faellig[0] ? `Am längsten offen: ${faellig[0].supplierName}, ${stand(faellig[0].datum)}` : ""],
+      (z) => [
+        `Beleg von ${z.supplierName} ${daysUntil(z.datum) < 0 ? "überfällig" : `${relativeDays(daysUntil(z.datum))} fällig`}`,
+        `${formatEuro(z.open)} · ${stand(z.datum)}`,
+      ],
+      [`${faellig.length} Belege zu überweisen`, faellig[0] ? `Zuerst: ${faellig[0].supplierName}, ${stand(faellig[0].datum)}` : ""],
       ziel,
     ),
   ];

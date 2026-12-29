@@ -52,7 +52,7 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 
 ## Erinnerung an Skonto und Fälligkeit
 
-Haben erinnert auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) und in der [Fristen-Mail](fristen.md#erinnerungen-per-e-mail), sobald sieben Tage oder weniger vor dem Ende eines [Skontos](#skonto) liegen oder ein Beleg fällig ist. Gezählt werden die Belege der [SEPA-Datei](#überweisen-sepa-datei), ohne
+Haben erinnert auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) und in der [Fristen-Mail](fristen.md#erinnerungen-per-e-mail), ab sieben Tagen vor dem Ende eines [Skontos](#skonto) und ab drei Tagen vor der Fälligkeit, damit die Überweisung rechtzeitig ankommt. Gezählt werden die Belege der [SEPA-Datei](#überweisen-sepa-datei), ohne
 
 - Belege, für die schon eine SEPA-Datei erzeugt ist, auch wenn du sie nicht hochgeladen hast,
 - E-Rechnungen mit Zahlungsart Lastschrift (BT-81: 49 oder 59).
