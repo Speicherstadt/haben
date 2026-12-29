@@ -113,8 +113,10 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
       ...{ kumuliert: 65_000, vergleichKumuliert: 60_000 },
       plan: { richtung: { text: "Über Plan", bewertung: "schlechter" }, offen: 175_000 },
     });
-    // Nur geplant: −100 %, der ganze Jahresplan ist noch offen
-    expect(wert(b, "raum")).toMatchObject({ betrag: 0, vergleich: 50_000, abweichung: { prozent: -10_000 }, plan: { offen: 600_000 } });
+    // Nur geplant: Der ganze Jahresplan ist noch offen. Die frühere −100%-Erwartung
+    // wird durch die direkte Fachentscheidung für PR 7 ersetzt: Ist-Betrag 0 bei
+    // Vergleich ungleich 0 hat keine Prozentabweichung.
+    expect(wert(b, "raum")).toMatchObject({ betrag: 0, vergleich: 50_000, abweichung: { prozent: null }, plan: { offen: 600_000 } });
     // 0 − 250 € statt des Ergebnisses mit 47,50 € Vorsteuer
     expect(wert(b, "ergebnisOhneUst")).toMatchObject({ betrag: -25_000, vergleich: -70_000, plan: { richtung: { text: "Über Plan", bewertung: "besser" } } });
     for (const key of ["vorsteuer", "umsatzsteuer", "summeAusgaben", "ergebnis", "gewinnEuer"])

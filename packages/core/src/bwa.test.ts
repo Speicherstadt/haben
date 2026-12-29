@@ -302,9 +302,11 @@ describe("Abweichung zum Vergleich", () => {
     expect(abweichung(0, -80_000)).toEqual({ betrag: 80_000, prozent: null });
   });
 
-  it("fällt der Betrag auf 0, sind es 100 %, kein Vorzeichenwechsel", () => {
-    expect(abweichung(0, 80_000)).toEqual({ betrag: -80_000, prozent: -10_000 });
-    expect(abweichung(0, -80_000)).toEqual({ betrag: 80_000, prozent: 10_000 });
+  // Die frühere ±100%-Erwartung wird durch die direkte Fachentscheidung für PR 7 ersetzt:
+  // Ist-Betrag 0 und Vergleich ungleich 0 haben keine aussagekräftige Prozentabweichung.
+  it("fällt der Betrag auf 0, ersetzt die Fachentscheidung die frühere ±100%-Regel", () => {
+    expect(abweichung(0, 80_000)).toEqual({ betrag: -80_000, prozent: null });
+    expect(abweichung(0, -80_000)).toEqual({ betrag: 80_000, prozent: null });
   });
 });
 
