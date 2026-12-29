@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
+import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenSachbezug, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
 import type { LohnDienstwagen } from "./typen.ts";
 
 /** Monatswerte nach § 8 Abs. 2 Sätze 2 und 3 EStG und R 8.1 Abs. 9 Nr. 1 LStR, von Hand gerechnet */
@@ -19,6 +19,14 @@ describe("dienstwagenSachbezug", () => {
   it("0,03 % des abgerundeten Listenpreises je Entfernungskilometer", () => {
     // 45.600 € × 0,03 % = 13,68 € je Kilometer, mal 17 km = 232,56 €
     expect(dienstwagenSachbezug({ ...WAGEN, listenpreis: 45_678_90, entfernungKm: 17 })).toEqual({ privat: 456_00, fahrten: 232_56 });
+  });
+});
+
+describe("dienstwagenUngueltig", () => {
+  it("nimmt den Listenpreis ab 100 €: darunter bliebe abgerundet ein Sachbezug von 0,00 €", () => {
+    expect(dienstwagenUngueltig({ ...WAGEN, listenpreis: 99_99 })).toBe("Der Listenpreis des Dienstwagens muss ein Betrag in Cent ab 100 € sein");
+    expect(dienstwagenUngueltig({ ...WAGEN, listenpreis: 100_00 })).toBeNull();
+    expect(dienstwagenSachbezug({ ...WAGEN, listenpreis: 100_00 }).privat).toBe(1_00);
   });
 });
 
