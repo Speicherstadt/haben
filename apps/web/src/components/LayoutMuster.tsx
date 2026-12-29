@@ -131,7 +131,8 @@ export function LayoutMusterWahl({
         ohne = LAYOUT_DOCUMENT_TYPES.filter((type) => !types.includes(type)).map((type) => LAYOUT_DOCUMENT_LABELS[type]);
       }
       await save({ data: { layoutOptions: entwurf.optionen, profil } });
-      await router.invalidate();
+      // sync: Ohne Entwurf gilt sofort der neue Stand; sonst stünden kurz die Optionen der alten Layouts da, und die Seite spränge
+      await router.invalidate({ sync: true });
       setEntwurf(null);
     });
     if (!ok) return;
