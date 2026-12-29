@@ -8,7 +8,7 @@ import { NewTabLink } from "./NewTabLink.tsx";
 import { Segmented } from "./Segmented.tsx";
 
 /** `extractedBy` und `eRechnung` fehlen, wo der Aufrufer sie nicht kennt */
-type Beleg = { id: string; mimeType: string; filename: string; extractedBy?: string | null; eRechnung?: boolean };
+type Beleg = { id: string; mimeType: string; filename: string; extractedBy?: string | null; eRechnung?: boolean | null };
 
 const ladeERechnung = (id: string) => getBelegERechnung({ data: id });
 
@@ -33,7 +33,8 @@ function MitERechnung(props: { beleg: Beleg; onWort?: WortKlick; wahl?: ReactNod
   // Ein PDF, das nicht als E-Rechnung ausgelesen wurde, wartet nicht auf die Antwort: Es steht sofort da
   // `eRechnung` am Beleg: Die KI hat ihn neu ausgelesen, die Datei bleibt eine E-Rechnung (#4058)
   const erkannt = beleg.extractedBy === "zugferd" || beleg.extractedBy === "xrechnung" || beleg.eRechnung === true;
-  const sofort = pdf && beleg.extractedBy !== undefined && !erkannt;
+  // Bei einer Neuerfassung ohne eindeutiges Merkmal (null) entscheidet erst der Abruf der Vorschau.
+  const sofort = pdf && beleg.extractedBy !== undefined && !erkannt && beleg.eRechnung !== null;
   if (!daten && !fehler && !sofort)
     return (
       <p className="muted beleg-laedt" role="status">
