@@ -123,7 +123,15 @@ test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) =
   for (const mode of ["light", "dark"]) {
     await page.evaluate((mode) => Object.assign(document.documentElement.dataset, { mode }), mode);
     // Knöpfe blenden ihre Farbe über; mitten darin misst axe einen falschen Kontrast
-    await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+    // Nur Übergänge: Eine laufende Daueranimation (Status „Wird ausgelesen“) endet nie, ein abgebrochener Übergang lehnt ab
+    await page.evaluate(() =>
+      Promise.allSettled(
+        document
+          .getAnimations()
+          .filter((animation) => animation instanceof CSSTransition)
+          .map((animation) => animation.finished),
+      ),
+    );
     expect(await axeVerstoesse(page), mode).toEqual([]);
   }
   // Nichts ragt waagrecht aus der Darstellung
