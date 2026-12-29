@@ -74,7 +74,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /offene-posten mit nicht abgerec
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ payables: { total: 65_600, sum: 6_560_000 } });
-  }, 120_000);
+    // allein rund 10 s, neben der vollen Suite schon über 120 s
+  }, 300_000);
 
   it("führt die erbrachte, noch nicht abgerechnete Leistung in Liste und Anzahl, passend zur Summe", async () => {
     // Anzahlung 357,00 € brutto, davon 119,00 € bezahlt: 238,00 € offen
@@ -144,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /offene-posten mit nicht abgerec
   it("ordnet auch Belege nach dem ersten Block ihrem Kontakt zu (#4254)", async () => {
     // 5.010 Belege, nur die zehn mit der spätesten Fälligkeit gehören zum Kontakt
     await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, supplier_contact_id, invoice_number, document_date, due_date, net, tax, gross)
-      select 'm' || g || '.pdf', 'sha-m' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Lieferant', case when g > 5000 then ${contactId}::uuid end, 'M-' || g,
+      select 'k' || g || '.pdf', 'sha-k' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Lieferant', case when g > 5000 then ${contactId}::uuid end, 'M-' || g,
         '2026-03-01'::date, case when g > 5000 then '2026-04-30'::date else '2026-03-31'::date end, 100, 0, 100
       from generate_series(1, 5010) g returning id, net, tax)
       insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
