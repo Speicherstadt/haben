@@ -5,6 +5,7 @@ import { closeYear, jahresabschluss } from "../modules/jahresabschluss/index.ts"
 import { elsterClient, elsterMode, loadActiveCertificate, SPERRE, starteAuftrag, unklareUebermittlung } from "../modules/elster/index.ts";
 import {
   abschlussVermerkSchema,
+  bargruendungSchema,
   beschlussStand,
   bilanzVermerkeFuer,
   ebilanzOverview,
@@ -15,6 +16,7 @@ import {
   restlaufzeitenSchema,
   saveRestlaufzeiten,
   submitEbilanz,
+  submitEroeffnungsbilanz,
   vermerkeAbschluss,
 } from "../modules/jahreserklaerung/index.ts";
 import {
@@ -58,8 +60,9 @@ export const getJahresabschluss = createServerFn({ method: "GET" })
       steuern,
       elster: {
         mode: elsterMode(),
-        /** Übermittlung der E-Bilanz, deren Ausgang der Nutzer klären muss (#2941) */
+        /** Übermittlung der E-Bilanz bzw. der Eröffnungsbilanz, deren Ausgang der Nutzer klären muss (#2941) */
         unklar: await unklareUebermittlung(SPERRE.jahreserklaerung("ebilanz", data)),
+        unklarEroeffnung: await unklareUebermittlung(SPERRE.jahreserklaerung("eroeffnungsbilanz", data)),
         certificate: certificate ? { filename: certificate.filename } : null,
         herstellerIdConfigured: Boolean(env().ELSTER_HERSTELLER_ID) && elsterMode() === "eric",
       },
@@ -98,6 +101,35 @@ export const submitEbilanzFn = createServerFn({ method: "POST" })
     }),
   );
 
+/** Eröffnungsbilanz des Gründungsjahres; `gruendung` in Cent, nur ohne Gründungsbuchung */
+export const submitEroeffnungsbilanzFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      year: yearSchema,
+      kind: z.enum(["validate", "test", "send"]),
+      pin: z.string().max(64).optional(),
+      gruendung: bargruendungSchema.optional(),
+    }),
+  )
+  .handler(({ data, context }) =>
+    starteAuftrag({
+      schluessel: `jahreserklaerung.eroeffnungsbilanz.${data.year}`,
+      vorgang: data.kind,
+      actor: context.user.id,
+      arbeit: async () => {
+        const result = await submitEroeffnungsbilanz(context.user.id, data.year, elsterClient(), {
+          kind: data.kind,
+          pin: data.pin,
+          gruendung: data.gruendung,
+          herstellerId: env().ELSTER_HERSTELLER_ID,
+          today: today(),
+        });
+        return { ok: result.ok, code: result.code, message: result.message, transferTicket: result.transferTicket ?? null };
+      },
+    }),
+  );
+
 export const saveKapgAngabenFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, angaben: kapgAngabenSchema }))
@@ -113,9 +145,9 @@ export const saveRestlaufzeitenFn = createServerFn({ method: "POST" })
   .validator(z.object({ year: yearSchema, angaben: restlaufzeitenSchema }))
   .handler(({ data, context }) => saveRestlaufzeiten(context.user.id, data.year, data.angaben));
 
-const abschlussVermerkArt = z.enum(["ebilanz", "hinterlegung"]);
+const abschlussVermerkArt = z.enum(["ebilanz", "hinterlegung", "eroeffnungsbilanz"]);
 
-/** E-Bilanz außerhalb von Haben übermittelt bzw. Bilanz hinterlegt vermerken (#2174) */
+/** E-Bilanz oder Eröffnungsbilanz außerhalb von Haben übermittelt bzw. Bilanz hinterlegt vermerken (#2174) */
 export const vermerkeAbschlussFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ year: yearSchema, art: abschlussVermerkArt, vermerk: abschlussVermerkSchema }))
