@@ -13,7 +13,7 @@ Jeder Abruf wird wie eine Datei als Import gespeichert, mit Zeitraum und Kontost
 
 - **Neues Konto:** ab dem 1. Januar des laufenden Jahres oder ab dem Tag unter **Umsätze abrufen ab**.
 
-    Manche Banken geben nur etwa 90 Tage zurück; dann holt Haben die letzten 89 Tage, nie aber Tage vor dem gewählten. Ältere Umsätze importierst du als Datei.
+    Manche Banken geben nur etwa 90 Tage zurück; dann holt Haben die letzten 89 Tage, nie aber Tage vor dem gewählten, und vermerkt das im Importprotokoll. Ältere Umsätze importierst du als Datei.
 - **Konto schon per Datei importiert:** Der erste Abruf beginnt am Tag nach dem letzten vorhandenen Umsatz, höchstens aber heute ([Datei und Abruf mischen](bank-dubletten.md#datei-und-abruf-mischen)); Umsätze mit einem Datum nach heute meldet der Dateiimport als Hinweis.
 
     Lehnt die Bank diesen Zeitraum ab, meldet Haben einen Fehler, statt eine Lücke zu lassen.
@@ -55,9 +55,9 @@ Danach übernimmt der nächste Abruf das Konto wieder.
 
 ### Fehler an der Verbindung, nur ein Konto steht
 
-Haben hat für dieses Konto nichts übernommen; der nächste Abruf holt denselben Zeitraum noch einmal.
+Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es noch einmal.
 
-- **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen. Nichts tun: Der nächste planmäßige Abruf versucht es wieder.
+- **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen. War es der erste Abruf des Kontos, bald **Jetzt abrufen**: Viele Banken geben Umsätze, die älter als 90 Tage sind, nur etwa eine Stunde nach der Anmeldung heraus. Später hilft **⋯ › Neu anmelden**. Sonst nichts tun.
 - **„HTTP 422“, oder die Meldung bleibt:** Die Bank lehnt den Zeitraum ab, etwa weil er zu lang ist. Fehlende Tage als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht

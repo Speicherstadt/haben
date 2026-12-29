@@ -21,6 +21,7 @@ const ZEITRAUM_ABGELEHNT = {
   detail: { message: "You can not access transactions more than 90 days in the past." },
 };
 type Fehler = typeof BANK_ANTWORTET_NICHT;
+const GEKUERZT = "Die Bank gibt Umsätze ab 01.01.2026 nicht heraus, abgerufen sind sie ab 23.07.2026. Fehlende ältere lassen sich als Datei importieren.";
 
 const UMSATZ_IM_MAERZ = {
   entry_reference: "r1",
@@ -80,6 +81,14 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     return verbindung!.id;
   }
 
+  /** Hinweise der Abrufe im Importprotokoll und im Abrufprotokoll */
+  async function hinweise(id: string): Promise<{ importe: string[]; laeufe: (string | null)[] }> {
+    const importe = await sql`select i.warnings from bank_imports i, bank_connections c
+      where c.id = ${id} and i.bank_account_id::text in (select a ->> 'bankAccountId' from jsonb_array_elements(c.accounts) a)`;
+    const laeufe = await sql`select meldung from abruf_laeufe where verbindung_id = ${id} order by id`;
+    return { importe: importe.flatMap((i) => i.warnings as string[]), laeufe: laeufe.map((l) => l.meldung) };
+  }
+
   async function abrufstand(id: string): Promise<(string | null)[]> {
     const [verbindung] = await sql`select accounts from bank_connections where id = ${id}`;
     return verbindung!.accounts.map((a: { syncedTo: string | null }) => a.syncedTo);
@@ -103,21 +112,34 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     expect(await abrufstand(id)).toEqual([HEUTE, HEUTE]);
   });
 
-  it("lehnt die Bank den Zeitraum ab, holt der erste Abruf die letzten 89 Tage", async () => {
+  it("lehnt die Bank den Zeitraum ab, holt der erste Abruf die letzten 89 Tage und vermerkt das", async () => {
     const id = await verbinden({ e: "DE75512108001245126199" });
     fehler.e = [ZEITRAUM_ABGELEHNT];
 
     expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 0, error: null });
     expect(abrufe).toEqual([`e ab ${JAHRESBEGINN}`, `e ab ${RUECKFALL}`]);
     expect(await abrufstand(id)).toEqual([HEUTE]);
+    expect(await hinweise(id)).toEqual({ importe: [GEKUERZT], laeufe: [GEKUERZT] });
   });
 
-  it("fällt die Bank beim kürzeren Abruf aus, bleibt der Abrufstand leer", async () => {
-    const id = await verbinden({ f: "DE44500105175407324931" });
-    fehler.f = [ZEITRAUM_ABGELEHNT, BANK_ANTWORTET_NICHT];
+  it("vermerkt den kürzeren Abruf auch, wenn die Bank den Zeitraum erst nach einem Ausfall ablehnt", async () => {
+    const id = await verbinden({ i: "DE71010020030000000101" });
+    fehler.i = [BANK_ANTWORTET_NICHT, ZEITRAUM_ABGELEHNT];
 
     expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(BANK_ANTWORTET_NICHT.message);
-    expect(await abrufstand(id)).toEqual([null]);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBeNull();
+    expect(await hinweise(id)).toEqual({ importe: [GEKUERZT], laeufe: [expect.stringContaining(BANK_ANTWORTET_NICHT.message), GEKUERZT] });
+  });
+
+  it.each([
+    [BANK_ANTWORTET_NICHT, "f", "DE44500105175407324931", "j", "DE92760700120750007700"],
+    [ZEITRAUM_ABGELEHNT, "k", "DE17123456780004711000", "l", "DE36000000000000000000"],
+  ])("scheitert auch der kürzere Abruf mit $error, hält nur dieses Konto an", async (antwort, uid, iban, anderes, andereIban) => {
+    const id = await verbinden({ [uid]: iban, [anderes]: andereIban });
+    fehler[uid] = [ZEITRAUM_ABGELEHNT, antwort];
+
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: HTTP ${antwort.code}: ${antwort.message}`);
+    expect(await abrufstand(id)).toEqual([null, HEUTE]);
   });
 
   it.each([
