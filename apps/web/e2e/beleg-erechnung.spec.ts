@@ -115,6 +115,8 @@ test("Im Fenster der Belegliste füllt das PDF einer E-Rechnung die Höhe wie je
 
 test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) => {
   await page.setViewportSize(HANDY);
+  // Ohne Übergänge (styles.css): Mitten in einer Farbblende misst axe einen falschen Kontrast, und auf ihr Ende zu warten hing in der CI
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await oeffnen(page, NAMEN[1]);
   await page.locator(".action-bar").getByRole("button", { name: "Beleg" }).click();
   const darstellung = page.getByRole("region", { name: "E-Rechnung", exact: true });
@@ -122,16 +124,6 @@ test("Reines XML am Handy, hell und dunkel, ohne Umschalter", async ({ page }) =
   await expect(page.getByRole("group", { name: "Darstellung der Rechnung" })).toHaveCount(0);
   for (const mode of ["light", "dark"]) {
     await page.evaluate((mode) => Object.assign(document.documentElement.dataset, { mode }), mode);
-    // Knöpfe blenden ihre Farbe über; mitten darin misst axe einen falschen Kontrast
-    // Nur Übergänge: Eine laufende Daueranimation (Status „Wird ausgelesen“) endet nie, ein abgebrochener Übergang lehnt ab
-    await page.evaluate(() =>
-      Promise.allSettled(
-        document
-          .getAnimations()
-          .filter((animation) => animation instanceof CSSTransition)
-          .map((animation) => animation.finished),
-      ),
-    );
     expect(await axeVerstoesse(page), mode).toEqual([]);
   }
   // Nichts ragt waagrecht aus der Darstellung
