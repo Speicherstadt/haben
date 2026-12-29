@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { EnableBankingClient } from "@haben/import";
 import { type FintsTestbank, startFintsTestbank } from "@haben/import/fints-testbank";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import { today } from "../../today.ts";
@@ -96,8 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Zwei erste Verbindungen zur selben Zeit (Post
       return [...(await sql`select id from vivid_connections for update skip locked`)];
     });
     const wartet = () => sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
-    await vi.waitFor(async () => expect(await wartet()).toHaveLength(1), { timeout: 10_000 });
-    weiter.oeffnen();
+    await vi.waitFor(async () => expect(await wartet()).toHaveLength(1), { timeout: 4_000 }).finally(weiter.oeffnen);
     await erster;
     expect(await zweiter).toEqual([]);
     expect(await sql`select id from vivid_connections`).toHaveLength(1);
@@ -125,5 +124,43 @@ describe.skipIf(!testDatabaseUrl)("Zwei erste Verbindungen zur selben Zeit (Post
     antworten.oeffnen();
     expect(await erste).toBe("Diese Verbindung wurde inzwischen getrennt oder durch einen neueren Versuch ersetzt.");
     expect(await sql`select status from vivid_connections`).toEqual([{ status: "aktiv" }]);
+  });
+
+  describe("Vivid: Der erste Abruf scheitert", () => {
+    const ERSTE = "vivid_sk_v1_erste_person";
+    afterEach(() => bank.setVividClientFactory((o) => vivid.client(o.apiKey)));
+
+    /** Meldung an die erste Person; `stoeren` läuft zu Beginn ihres ersten Abrufs, nicht schon beim Prüfen des Schlüssels */
+    async function meldungBei(stoeren: () => Promise<never>): Promise<string> {
+      const clients: string[] = [];
+      bank.setVividClientFactory(({ apiKey }) => {
+        clients.push(apiKey);
+        const imAbruf = apiKey === ERSTE && clients.filter((k) => k === ERSTE).length === 2;
+        return { ...vivid.client(apiKey), ...(imAbruf && { accounts: stoeren }) };
+      });
+      return bank.vividVerbinden("person-1", { apiKey: ERSTE }).then(
+        (r) => r.meldung,
+        (error: Error) => error.message,
+      );
+    }
+
+    it("Eine zweite Person hat die Verbindung währenddessen abgelöst: Die Meldung nennt das statt der Störung", async () => {
+      const meldung = await meldungBei(async () => {
+        await mitVivid("person-2")();
+        throw new Error("Vivid antwortet nicht.");
+      });
+      expect(meldung).toBe("Diese Verbindung wurde inzwischen getrennt oder durch einen neueren Versuch ersetzt.");
+    });
+
+    it("Die Verbindung ist noch da: Ein unerwarteter Fehler kommt selbst an", async () => {
+      // Das Speichern des Ergebnisses scheitert, dann wirft der Abruf, statt eine Meldung zurückzugeben
+      await sql`alter table vivid_connections add constraint nicht_speicherbar check (last_error is null)`;
+      try {
+        expect(await meldungBei(() => Promise.reject(new Error("Vivid antwortet nicht.")))).toContain("Failed query");
+      } finally {
+        await sql`alter table vivid_connections drop constraint nicht_speicherbar`;
+      }
+      expect(await sql`select id from vivid_connections`).toHaveLength(1);
+    });
   });
 });

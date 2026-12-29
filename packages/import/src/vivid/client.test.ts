@@ -182,7 +182,8 @@ describe("vividClient", () => {
       },
     ],
   ])("meldet einen abgelehnten Schlüssel auch, wenn der Text der Fehlerantwort %s", async (_, vivid) => {
-    const { client, anfragen, schliessen } = await mitServer(vivid);
+    // Länger als sonst: Läuft die Zeit unter Last schon vor dem Kopf der Antwort ab, gibt es keinen Status
+    const { client, anfragen, schliessen } = await mitServer(vivid, 2_000);
     const error = await client.accounts().catch((e: unknown) => e);
     schliessen();
     expect(error).toMatchObject({ status: 401, message: "Vivid hat die Anfrage abgelehnt (HTTP 401)." });
