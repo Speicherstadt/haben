@@ -195,6 +195,14 @@ describe("Netzwerkfehler ohne die abgerufene Adresse", () => {
     expect(ergebnis).toMatchObject({ status: 0, message: `${fall.anbieter} nicht erreichbar: Antwort beschädigt, Proxy prüfen (ZlibError)` });
   });
 
+  it.concurrent.each([
+    ["br", "BrotliDecompressionError"],
+    ["zstd", "ZstdDecompressionError"],
+  ])("erkennt eine beschädigte Antwort auch mit %s", async (encoding, name) => {
+    const { ergebnis } = await gegenServer(LESEND[0]!, (antwort) => void antwort.writeHead(200, { "content-encoding": encoding }).end("beschädigt"));
+    expect(ergebnis).toMatchObject({ message: `Enable Banking nicht erreichbar: Antwort beschädigt, Proxy prüfen (${name})` });
+  });
+
   it("Enable Banking: nennt bei einer Weiterleitung der zweiten Seite nur den Grund", async () => {
     const seiten = (antwort: ServerResponse, _url: string, versuch: number) =>
       void (versuch === 1 ? antwort.end('{"transactions":[],"continuation_key":"seite-2"}') : antwort.writeHead(302, { location: "/anderswo" }).end());

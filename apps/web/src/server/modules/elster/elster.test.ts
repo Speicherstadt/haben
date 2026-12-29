@@ -1,5 +1,5 @@
 import { mkdtemp } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,8 +39,19 @@ describe.skipIf(!testDatabaseUrl)("Datenschutzhinweise der Finanzverwaltung vor 
 });
 
 describe.skipIf(!testDatabaseUrl)("Download von ERiC (Postgres)", () => {
-  it("nennt bei einer beschädigten Antwort nur den Grund", async () => {
-    const server = createServer((_, antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"));
+  it.each<[string, (antwort: ServerResponse) => void, string]>([
+    [
+      "beschädigten Antwort",
+      (antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"),
+      "Antwort beschädigt, Proxy prüfen (ZlibError)",
+    ],
+    [
+      "abgerissenen Verbindung",
+      (antwort) => void antwort.writeHead(200, { "content-length": "300000000" }).write("PK", () => antwort.destroy()),
+      "Verbindung abgebrochen, Firewall oder Proxy prüfen (ECONNRESET)",
+    ],
+  ])("nennt bei einer %s nur den Grund", async (_, antworten, message) => {
+    const server = createServer((_anfrage, antwort) => antworten(antwort));
     await new Promise<void>((bereit) => server.listen(0, "127.0.0.1", bereit));
     const sql = await setupTestDb();
     vi.stubEnv("ERIC_HOME", "");
@@ -50,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Download von ERiC (Postgres)", () => {
     vi.resetModules();
     const { ericStatus, startEricInstall } = await import("./elster.ts");
     startEricInstall("45.2.6.0");
-    await vi.waitFor(async () => expect((await ericStatus()).install).toMatchObject({ status: "fehler", message: "ZlibError" }));
+    await vi.waitFor(async () => expect((await ericStatus()).install).toMatchObject({ status: "fehler", message }), { timeout: 5000 });
     vi.unstubAllEnvs();
     server.close();
     await sql.end();

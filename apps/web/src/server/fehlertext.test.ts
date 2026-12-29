@@ -40,6 +40,8 @@ describe("Fehlertext ohne die abgerufene Adresse", () => {
     const adresse = `http://127.0.0.1:${(server.address() as AddressInfo).port}/umsaetze?seite=geheim`;
     const fehler = await fetch(adresse, { redirect: "error" }).catch((error: unknown) => error);
     server.close();
-    expect(fehlertext(fehler)).toBe("UnexpectedRedirect");
+    expect(fehlertext(fehler)).toBe("Unerwartete Weiterleitung, Proxy prüfen (UnexpectedRedirect)");
+    // Ein Client, der die Meldung selbst in seine einbaut
+    expect(fehlertext(new Error(`Netzwerkfehler: ${(fehler as Error).message}`))).toBe("Netzwerkfehler: UnexpectedRedirect");
   });
 });
