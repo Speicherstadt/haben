@@ -286,8 +286,8 @@ export function useFintsAbruf(fints: Fints, z: FintsZustand) {
     if (fuer === "neu") setVerbinden(false);
     if (s.ok) setAusstehend((ids) => ids.filter((id) => id !== s.verbindungId));
     const neue = meldungenAus(s).map((m) => (m.tone === "ok" ? m : { ...m, text: mitBank(fuer, m.text) }));
-    if (fuer === "neu") return setMeldungen(neue);
-    // Gelingt der Abruf, fehlt der Knopf am Status oder das Formular des Schritts, und den Fokus bekommt die Meldung
+    // Danach fehlt oft der Knopf am Status oder das Formular des Schritts; den Fokus bekommt dann die Meldung
+    if (fuer === "neu") return setMeldungen(mitFokus(neue));
     melden(dazu ? neue : mitFokus(neue));
   }
 

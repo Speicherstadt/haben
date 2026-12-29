@@ -92,15 +92,28 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
       Object.assign(testbank.zustand, { nichtErreichbar: false, scaBeiUmsaetzen: false, freigegeben: false, pins: ["12345"] });
     });
 
-    /** Verbindet beide Konten und holt sie einmal */
-    async function verbinden(): Promise<string> {
+    /** Verbindet beide Konten, auch erneut über „Zugang ändern“, und beginnt den ersten Abruf */
+    async function zugangEintragen() {
       const wahl = await bank.fintsVerbinden(ACTOR, { blz: "12030000", url: testbank.url, benutzer: "max", pin: "12345" });
       if (wahl.art !== "verfahren") throw new Error("Verfahren erwartet");
       const konten = await bank.fintsFortsetzen(ACTOR, wahl.vorgang, { verfahren: 921 });
       if (konten.art !== "konten") throw new Error("Kontenwahl erwartet");
-      expect(await bank.fintsFortsetzen(ACTOR, konten.vorgang, { konten: Object.values(IBAN) })).toMatchObject({ art: "fertig", ok: true });
+      return bank.fintsFortsetzen(ACTOR, konten.vorgang, { konten: Object.values(IBAN) });
+    }
+
+    /** Verbindet beide Konten und holt sie einmal */
+    async function verbinden(): Promise<string> {
+      expect(await zugangEintragen()).toMatchObject({ art: "fertig", ok: true });
       const [verbindung] = await sql`select id from fints_connections`;
       return verbindung!.id;
+    }
+
+    /** Zeitpunkt des letzten Imports an jeder Karte; der des Laufs, etwas später, zählt ab hier nicht mehr */
+    async function letzterImport() {
+      await sql`update fints_connections set last_sync_at = now() - interval '3 days'`;
+      const vorher = await zuletzt();
+      expect(vorher.a).toMatch(/^FinTS · heute/);
+      return vorher;
     }
 
     it("ein Netzfehler steht an jedem Konto, bis ein Abruf gelingt; die Verbindung bleibt aktiv", async () => {
@@ -131,12 +144,26 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
     });
 
     it("ein stillgelegtes Konto bekommt vom Ausfall nichts mit, auch wenn es wieder aufgenommen wird", async () => {
-      const id = await verbinden();
+      await verbinden();
+      const vorher = await letzterImport();
       const a = await stilllegen("a");
       testbank.zustand.nichtErreichbar = true;
-      await bank.fintsAbrufen(ACTOR, id);
+      await bank.runDueFintsSyncs(inTagen(2));
       await bank.reopenAccount(ACTOR, a);
       expect(await stand()).toEqual({ a: null, b: STOERUNG });
+      expect(await zuletzt()).toEqual(vorher);
+    });
+
+    it("nach einem Ausfall und „Zugang ändern“, bei dem die Freigabe abgebrochen wird, steht weiter der letzte Import da", async () => {
+      await verbinden();
+      const vorher = await letzterImport();
+      testbank.zustand.nichtErreichbar = true;
+      await bank.runDueFintsSyncs(inTagen(2));
+      Object.assign(testbank.zustand, { nichtErreichbar: false, scaBeiUmsaetzen: true });
+      const schritt = await zugangEintragen();
+      if (schritt.art !== "tan") throw new Error("TAN erwartet");
+      bank.fintsVerwerfen(ACTOR, schritt.vorgang);
+      expect(await zuletzt()).toEqual(vorher);
     });
 
     it.each([
@@ -145,10 +172,7 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
       ["einer abgelehnten PIN", () => ({ pins: ["99999"] }), ABGELEHNT],
     ])("nach %s im planmäßigen Lauf steht der letzte Import da, nicht der Fehlversuch", async (_grund, zustand, status) => {
       await verbinden();
-      // Ab hier zählt der Zeitpunkt des Imports, nicht der etwas spätere des Laufs
-      await sql`update fints_connections set last_sync_at = now() - interval '3 days'`;
-      const vorher = await zuletzt();
-      expect(vorher.a).toMatch(/^FinTS · heute/);
+      const vorher = await letzterImport();
       Object.assign(testbank.zustand, zustand());
       expect((await bank.runDueFintsSyncs(inTagen(2))).errors).toHaveLength(1);
       expect(await zuletzt()).toEqual(vorher);
@@ -197,12 +221,14 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
     });
 
     it("ein stillgelegtes Konto bekommt vom Ausfall nichts mit, auch wenn es wieder aufgenommen wird", async () => {
-      const id = await verbinden();
+      await verbinden();
+      const vorher = await zuletzt();
       const b = await stilllegen("b");
       api.state.abgelehnt = ausfall;
-      await bank.vividAbrufen(ACTOR, id);
+      await bank.runDueVividSyncs(inTagen(2));
       await bank.reopenAccount(ACTOR, b);
       expect(await stand()).toEqual({ a: STOERUNG, b: null });
+      expect(await zuletzt()).toEqual(vorher);
     });
 
     it("ein Konflikt bleibt „Konflikt“ mit „Klären“, auch wenn Vivid danach ausfällt", async () => {

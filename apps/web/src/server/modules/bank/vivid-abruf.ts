@@ -114,7 +114,7 @@ type Lauf = { actor: string; api: VividClient; now: Date; today: string };
 /** Ein neuer Abruf hilft hier nicht, deshalb nennt die Meldung den Weg */
 const NICHT_MEHR_GENANNT =
   "Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar). " +
-  "Leg es still oder trag unter „Zugang ändern“ einen Schlüssel ein, der es freigibt.";
+  "Leg es unter Einstellungen › Bank mit ⋯ still oder trag dort mit „Zugang ändern“ einen Schlüssel ein, der es freigibt.";
 
 /** Ruft ein Konto ab; wirft, was den ganzen Lauf beendet: einen abgelehnten Schlüssel oder einen unerwarteten Fehler beim Speichern */
 async function kontoAbrufen({ actor, api, now, today }: Lauf, account: BankConnectionAccount, konto: VividAccount | undefined): Promise<KontoErgebnis> {

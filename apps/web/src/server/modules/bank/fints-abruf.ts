@@ -216,7 +216,7 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
   const account = a.accounts[i];
   if (!account) return abschliessen(a, null, "aktiv");
   const konto = a.client.config.bankingInformation.upd?.bankAccounts.find((k) => k.iban?.replace(/\s/g, "").toUpperCase() === account.iban);
-  if (!konto) return abschliessen(a, `Die Bank meldet das Konto …${account.iban.slice(-4)} nicht mehr. Bitte die Verbindung neu einrichten.`, "fehler");
+  if (!konto) return abschliessen(a, `Die Bank meldet das Konto …${account.iban.slice(-4)} nicht mehr. Wähle unter „Zugang ändern“ die Konten neu.`, "fehler");
   const { from } = await syncStart(account, a.today, "fints");
   let antwort;
   try {

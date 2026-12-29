@@ -27,10 +27,10 @@ Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun ka
 
 | Status | Wann |
 | --- | --- |
-| Fehlgeschlagen | Der letzte Abruf über FinTS, Enable Banking, Vivid, Stripe, PayPal, eBay, Google Play, den App Store, Etsy oder Amazon ist fehlgeschlagen. Bei Banken ist der Zeitpunkt daneben der des letzten Imports. Was du tust, steht bei [Enable Banking](bank-abruf.md#wenn-etwas-schiefgeht), [FinTS](installation-fints.md#wenn-etwas-schiefgeht) und [Vivid](installation-fints.md#kontoabruf-über-vivid). |
+| Fehlgeschlagen | Der letzte Abruf über FinTS, Enable Banking, Vivid, Stripe, PayPal, eBay, Google Play, den App Store, Etsy oder Amazon ist fehlgeschlagen. Seitenkopf und Zeile nennen bei Banken dann den letzten Import. Was du tust, steht bei [Enable Banking](bank-abruf.md#wenn-etwas-schiefgeht), [FinTS](installation-fints.md#wenn-etwas-schiefgeht) und [Vivid](installation-fints.md#kontoabruf-über-vivid). Kann Haben einen Abruf über FinTS oder Vivid nicht beginnen oder Umsätze über FinTS nicht speichern, steht das nur im [Abrufprotokoll](#abrufprotokoll). |
 | Abgelaufen, Läuft ab | Die Zustimmung bei der Bank ist abgelaufen oder läuft in den nächsten 14 Tagen ab, ab 7 Tagen vorher hervorgehoben. |
 | Freigabe nötig | Die Bank wartet bei FinTS auf eine TAN oder Freigabe in der App. |
-| Konflikt | Der Abruf hat [Konflikte](bank-abruf.md#konflikt-klären), die auf deine Entscheidung warten. Bei Banken, Stripe, PayPal, eBay und Etsy geht er **Fehlgeschlagen** vor, außer FinTS oder Vivid lehnt den Zugang ab. |
+| Konflikt | Der Abruf hat [Konflikte](bank-abruf.md#konflikt-klären), die auf deine Entscheidung warten. Bei Banken, Stripe, PayPal, eBay und Etsy geht er **Fehlgeschlagen** vor, außer FinTS oder Vivid braucht erst **Zugang ändern**. |
 | Veraltet | Seit mehr als sieben Tagen gab es weder einen Import noch einen erfolgreichen Abruf. |
 
 Für **Veraltet** gilt bei Stores und Marktplätzen:
@@ -48,7 +48,7 @@ Google Play, App Store, Etsy und Amazon stehen unter **Zahlungsdienstleister hin
 
 **Alle abrufen** ruft die Verbindungen mit Abruf am Konto nacheinander ab. Solange der Abruf läuft, sind die Aktionen für FinTS auf der Seite gesperrt.
 
-Wartet eine FinTS-Bank auf dich, etwa auf eine TAN, hält **Alle abrufen** dort an. Nach der Freigabe oder **Abbrechen** nennt Haben die FinTS-Banken, die noch fehlen, außer denen, die den Zugang ablehnen; du holst sie mit **Jetzt abrufen**.
+Wartet eine FinTS-Bank auf dich, etwa auf eine TAN, hält **Alle abrufen** dort an. Nach der Freigabe oder **Abbrechen** nennt Haben die FinTS-Banken, die noch fehlen, außer denen, die erst **Zugang ändern** brauchen; du holst sie mit **Jetzt abrufen**.
 
 Solange du einen Zugang zu FinTS einrichtest oder änderst oder eine Freigabe offen ist, ist **Alle abrufen** gesperrt. Berichte von Google Play und dem App Store holst du unter **Stores und Marktplätze**.
 

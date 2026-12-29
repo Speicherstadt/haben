@@ -373,7 +373,8 @@ test("nach einer abgelehnten PIN den Zugang ändern und dabei ein Konto dazunehm
   await expect(kontenwahl().getByRole("checkbox", { name: "Tagesgeld …9890" })).not.toBeChecked();
   await kontenwahl().getByRole("checkbox", { name: "Tagesgeld …9890" }).check();
   await kontenwahl().getByRole("button", { name: "Weiter" }).click();
-  await expect(abruf().getByText("Testbank verbunden, 0 neue Umsätze.")).toBeVisible();
+  // „Zugang ändern“ am Status ist weg, den Fokus bekommt die Meldung
+  await expect(abruf().getByText("Testbank verbunden, 0 neue Umsätze.")).toBeFocused();
   await expect(abruf().getByText(/^Neu angelegt: Testbank Tagesgeld …9890\. /)).toBeVisible();
   await expect(fintsZeilen()).toHaveCount(2);
   await expect(fintsZeilen().filter({ hasText: "Testbank Tagesgeld …9890" })).toHaveCount(1);

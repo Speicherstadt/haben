@@ -59,6 +59,8 @@ describe("hinweisText", () => {
     const wieder = "Haben versucht es beim nächsten planmäßigen Abruf wieder.";
     expect(text("HTTP 503: Wartung")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: Wartung. ${wieder}`);
     expect(text("HTTP 503: War…")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: War… ${wieder}`);
+    // Sonst stünde nebeneinander, dass die Person und dass Haben es wieder versucht
+    expect(text("Vivid antwortet nicht. Versuche es später noch einmal.")).toBe(`Der letzte Abruf ist fehlgeschlagen: Vivid antwortet nicht. ${wieder}`);
   });
 
   it("wiederholt „fehlgeschlagen“ nicht, wenn der Fehler schon so beginnt (FinTS und Zahlungsdienstleister schreiben „Abruf fehlgeschlagen: …“)", () => {

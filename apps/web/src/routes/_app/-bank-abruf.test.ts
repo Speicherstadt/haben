@@ -130,6 +130,10 @@ const zeige = () =>
     .replace(/<[^>]+>/g, "|")
     .replace(/\|+/g, "|");
 
+/** Texte der Meldungen, die beim Erscheinen den Fokus nehmen */
+const meldungenMitFokus = () =>
+  [...renderToStaticMarkup(createElement("div", null, abruf.bereich)).matchAll(/<li tabindex="-1"[^>]*>([^<]*)/g)].map((m) => m[1]);
+
 type Formular = { onSchritt: (s: unknown) => Promise<void>; onAbbrechen: () => void };
 /** Das Formular des offenen Schritts, um wie SchrittForm nach continueFints zu antworten */
 function schrittFormular(): Formular {
@@ -217,7 +221,7 @@ describe("Welche Banken der Hinweis nennt, wenn „Alle abrufen“ anhält (#386
     expect(zeige()).toContain(NUR_TESTBANK);
   });
 
-  it("auch eine, die im Durchgang nicht erreichbar war: An ihrer Zeile steht dann kein Fehler", async () => {
+  it("auch eine, die im Durchgang nicht erreichbar war: Der nächste Versuch kann gelingen", async () => {
     await mitAltbank();
     await haeltAnZweitbank((id) => gescheitert(id, "Abruf fehlgeschlagen: Bank nicht erreichbar (503)", "aktiv"));
     await antworte(() => geholt("z"));
@@ -345,10 +349,6 @@ describe("Meldungen von „Alle abrufen“ (#4046)", () => {
     bank.fints = zugang.art === "fints" ? [verbindung("t", "Testbank", "DE02120300000000202051")] : [];
     bank.vivid = zugang.art === "vivid" ? [{ id: "v", status: "aktiv", accounts: [{ bankAccountId: "k", name: "Rücklage", ohneAbruf: false }] }] : [];
     await act(async () => bank.neuLaden());
-    const mitFokus = () => {
-      const html = renderToStaticMarkup(createElement("div", null, abruf.bereich));
-      return [...html.matchAll(/<li tabindex="-1"[^>]*>([^<]*)/g)].map((m) => m[1]);
-    };
     for (const [error, ergebnis] of [
       [null, "2 neue Umsätze."],
       ["Bank nicht erreichbar", `${name}Bank nicht erreichbar`],
@@ -358,10 +358,19 @@ describe("Meldungen von „Alle abrufen“ (#4046)", () => {
       bank.sync = async (id) => ({ art: "fertig", verbindungId: id, ...lauf });
       bank.vividSync = async () => lauf;
       await act(async () => abruf.abrufen(zugang));
-      expect(mitFokus()).toEqual([error ? ergebnis : `${name}${ergebnis}`]);
+      expect(meldungenMitFokus()).toEqual([error ? ergebnis : `${name}${ergebnis}`]);
       await act(async () => abruf.alleAbrufen());
-      expect(mitFokus()).toEqual([]);
+      expect(meldungenMitFokus()).toEqual([]);
     }
+  });
+});
+
+describe("Ergebnis an einer Bank mit „Zugang ändern“", () => {
+  it("FinTS: Ist das Formular zu, bekommt die Meldung den Fokus, denn der Knopf am Status ist weg", async () => {
+    await act(async () => abruf.zugangAendern(testbank));
+    await act(async () => zustand.setOffen({ fuer: "neu", schritt: tan("v1") as never }));
+    await antworte(() => geholt("t", "Testbank verbunden"));
+    expect(meldungenMitFokus()).toEqual(["Testbank verbunden, 0 neue Umsätze."]);
   });
 });
 

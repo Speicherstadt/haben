@@ -114,7 +114,8 @@ export function hinweisText(karte: Karte): string {
       const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
       const satz = `Der letzte Abruf${store ? mitStore(karte, store, "bei") : ""} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."}`;
       if (store) return `${satz} ${pruefen}`;
-      return zugang?.versuchtWieder ? `${satz} Haben versucht es beim nächsten planmäßigen Abruf wieder.` : satz;
+      if (!zugang?.versuchtWieder) return satz;
+      return `${satz.replace(/ Versuche es später noch einmal\.$/, "")} Haben versucht es beim nächsten planmäßigen Abruf wieder.`;
     }
     case "Abgelaufen":
       return `${wer} ist abgelaufen. Bis du ${zugang?.art === "enablebanking" ? "sie" : "ihn"} erneuerst, ruft Haben nichts mehr ab.`;
