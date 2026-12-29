@@ -137,10 +137,10 @@ export async function kapgErklaerungAngaben(year: number, q: Db | Tx = db): Prom
 }
 
 /**
- * Vorschlag für das Gründungsdatum der Erklärung: das aus den Firmendaten, wenn es im Wirtschaftsjahr `year` liegt
- * (#2881). Dann ist `year` ein Rumpfwirtschaftsjahr ab der Gründung (§ 8b Satz 2 Nr. 1 EStDV) oder beginnt mit ihr.
+ * Gründungsdatum der Firmendaten, wenn es im Wirtschaftsjahr `year` liegt, als Vorschlag für die Erklärung (#2881) und als
+ * Stichtag der Eröffnungsbilanz. Dann ist `year` ein Rumpfwirtschaftsjahr ab der Gründung (§ 8b Satz 2 Nr. 1 EStDV) oder beginnt mit ihr.
  */
-function gruendungImJahr(company: Company, year: number): string | null {
+export function gruendungImJahr(company: Pick<Company, "foundedOn" | "wirtschaftsjahrBeginn">, year: number): string | null {
   const { foundedOn } = company;
   return foundedOn && wirtschaftsjahrZu(foundedOn, wirtschaftsjahrEinstellung(company)).jahr === year ? foundedOn : null;
 }

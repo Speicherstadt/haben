@@ -99,6 +99,7 @@ export async function loadAnnualProtocol(id: string) {
     kst: "Koerperschaftsteuererklaerung",
     gewst: "Gewerbesteuererklaerung",
     ebilanz: "E-Bilanz",
+    eroeffnungsbilanz: "Eroeffnungsbilanz",
   }[row.form];
   // Die Anlage EÜR je Betrieb trägt den Namen des Betriebs im Dateinamen, damit die Protokolle auseinanderzuhalten sind
   const betrieb = row.betrieb && dateiteil(row.betrieb);
@@ -111,6 +112,7 @@ export const FORM_LABEL = {
   kst: "Körperschaftsteuererklärung",
   gewst: "Gewerbesteuererklärung",
   ebilanz: "E-Bilanz",
+  eroeffnungsbilanz: "Eröffnungsbilanz",
 } as const;
 
 export interface GesendeteErklaerung {

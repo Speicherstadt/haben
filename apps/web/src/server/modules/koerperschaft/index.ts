@@ -10,6 +10,7 @@
 export { abschlussAfa, closeYearMitAfa } from "./abschluss-afa.ts";
 export {
   bookSteuerrueckstellungen,
+  gruendungImJahr,
   kapgErklaerungAngaben,
   kapgAngabenSchema,
   kapgErklaerungSchema,
