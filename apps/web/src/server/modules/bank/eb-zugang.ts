@@ -1,6 +1,6 @@
 import { createPrivateKey } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { EnableBankingClient, type Aspsp, type EnableBankingClientOptions } from "@haben/import";
+import { EnableBankingApiError, EnableBankingClient, type Aspsp, type EnableBankingClientOptions } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { BankError } from "./bank-error.ts";
@@ -82,7 +82,10 @@ export async function saveEnableBankingSettings(actor: string, input: z.input<ty
   try {
     await clientFactory({ applicationId: data.applicationId, privateKey: pem, baseUrl: env().ENABLE_BANKING_API_URL }).aspsps("DE");
   } catch (error) {
-    throw new BankError(`Enable Banking lehnt den Zugang ab: ${fehlertext(error)}. Passen Application ID und Schlüssel zusammen?`);
+    const abgelehnt = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
+    throw new BankError(
+      abgelehnt ? `${fehlertext(error)}. Passen Application ID und Schlüssel zusammen?` : `Der Zugang ließ sich nicht prüfen: ${fehlertext(error)}`,
+    );
   }
   const values = { applicationId: data.applicationId, ciphertext: encrypt(new TextEncoder().encode(pem)), updatedAt: new Date() };
   await withActor(actor, (tx) =>

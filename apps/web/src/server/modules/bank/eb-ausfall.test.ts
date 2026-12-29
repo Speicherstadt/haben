@@ -21,6 +21,12 @@ const ZEITRAUM_ABGELEHNT = {
   detail: { message: "You can not access transactions more than 90 days in the past." },
 };
 type Fehler = { code: number; error?: string; message: string };
+/** Der Satz, den Haben zu der Antwort zeigt (packages/import/src/enablebanking/client.ts) */
+const MELDUNG: Record<string, string> = {
+  ASPSP_TIMEOUT: "Die Bank antwortet gerade nicht (HTTP 408)",
+  ASPSP_ERROR: "Die Bank meldet einen Fehler, meist eine vorübergehende Störung (HTTP 400)",
+  WRONG_TRANSACTIONS_PERIOD: "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus (HTTP 422)",
+};
 const GEKUERZT = "Die Bank gibt Umsätze ab 01.01.2026 nicht heraus, abgerufen sind sie ab 23.07.2026. Fehlende ältere lassen sich als Datei importieren.";
 
 const UMSATZ_IM_MAERZ = {
@@ -104,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
 
     const erster = await bank.syncConnection(ACTOR, id, HEUTE);
     expect(abrufe).toEqual([`${uid} ab ${JAHRESBEGINN}`, `${anderes} ab ${JAHRESBEGINN}`]);
-    expect(erster).toMatchObject({ added: 1, error: `${uid}: Abruf fehlgeschlagen: HTTP ${antwort.code}: ${antwort.message}` });
+    expect(erster).toMatchObject({ added: 1, error: `${uid}: Abruf fehlgeschlagen: ${MELDUNG[antwort.error]}` });
     expect(await abrufstand(id)).toEqual([null, HEUTE]);
 
     abrufe.length = 0;
@@ -154,20 +160,43 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     expect(await letzterAbruf(id)).not.toBeNull();
 
     fehler.y = [BANK_ANTWORTET_NICHT];
-    expect((await bank.chooseConnectionAccounts(ACTOR, id, ["x", "y"])).message).toContain(BANK_ANTWORTET_NICHT.message);
+    expect((await bank.chooseConnectionAccounts(ACTOR, id, ["x", "y"])).message).toContain(MELDUNG.ASPSP_TIMEOUT);
     expect(await letzterAbruf(id)).toBeNull();
   });
 
   it.each([
-    ["429", { code: 429, error: "ASPSP_RATE_LIMIT_EXCEEDED", message: "Rate limit exceeded" }, "o", "DE02200505501015871393", "p", "DE02300209000106531065"],
-    ["403", { code: 403, error: "REVOKED_SESSION", message: "Session is revoked" }, "q", "DE02370501980001802057", "r", "DE04010020030000000143"],
-    ["Netzwerkfehler", { code: 0, error: "", message: "fetch failed" }, "s", "DE05010020030000000125", "t", "DE06000000000000987321"],
-  ])("%s beendet den Abruf der ganzen Verbindung", async (_name, antwort, uid, iban, anderes, andereIban) => {
+    [
+      { code: 429, error: "ASPSP_RATE_LIMIT_EXCEEDED", message: "Rate limit exceeded" },
+      "Die Bank erlaubt gerade keine weiteren Abrufe, warte etwa sechs Stunden (HTTP 429)",
+      "o",
+      "DE02200505501015871393",
+      "p",
+      "DE02300209000106531065",
+    ],
+    [
+      { code: 403, error: "REVOKED_SESSION", message: "Session is revoked" },
+      "Die Zustimmung bei der Bank gilt nicht mehr (HTTP 403). Bitte neu anmelden.",
+      "q",
+      "DE02370501980001802057",
+      "r",
+      "DE04010020030000000143",
+    ],
+    // Ohne Code der Sitzung ist der Grund nur wahrscheinlich
+    [
+      { code: 401, message: "Unauthorized" },
+      "Enable Banking lehnt den Zugang ab (HTTP 401). Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.",
+      "ad",
+      "DE87500105175407324933",
+      "ae",
+      "DE60500105175407324934",
+    ],
+    [{ code: 0, message: "fetch failed" }, "Enable Banking nicht erreichbar: fetch failed", "s", "DE05010020030000000125", "t", "DE06000000000000987321"],
+  ])("$code beendet den Abruf der ganzen Verbindung und meldet den Grund in Klartext", async (antwort: Fehler, meldung, uid, iban, anderes, andereIban) => {
     const id = await verbinden({ [uid]: iban, [anderes]: andereIban });
     // Auch jede Wiederholung des Clients scheitert
     fehler[uid] = Array<Fehler>(10).fill(antwort);
 
-    expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 0, konflikt: false, error: expect.stringContaining(antwort.message) });
+    expect(await bank.syncConnection(ACTOR, id, HEUTE)).toMatchObject({ added: 0, konflikt: false, error: `Abruf fehlgeschlagen: ${meldung}` });
     expect(new Set(abrufe)).toEqual(new Set([`${uid} ab ${JAHRESBEGINN}`]));
     expect(await abrufstand(id)).toEqual([null, null]);
   });
@@ -188,18 +217,18 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
 
   it.each([
     [
-      "WRONG_REQUEST_PARAMETERS",
+      "HTTP 422, WRONG_REQUEST_PARAMETERS",
       { code: 422, error: "WRONG_REQUEST_PARAMETERS", message: "Wrong request parameters provided" },
       "aa",
       "DE72300209000106531066",
     ],
     // `error` ist laut API-Referenz (ErrorResponse) keine Pflicht
-    ["ohne Fehlercode", { code: 422, message: "Unprocessable Entity" }, "ac", "DE17500105175407324932"],
-  ])("kürzt nicht bei einem anderen 422 (%s): Das Konto hält mit Fehler an", async (_name, antwort, uid, iban) => {
+    ["HTTP 422", { code: 422, message: "Unprocessable Entity" }, "ac", "DE17500105175407324932"],
+  ])("kürzt nicht bei einem anderen 422 (%s): Das Konto hält mit Fehler an", async (grund, antwort, uid, iban) => {
     const id = await verbinden({ [uid]: iban });
     fehler[uid] = [antwort];
 
-    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: HTTP 422: ${antwort.message}`);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: Enable Banking hat die Anfrage abgelehnt (${grund})`);
     expect(abrufe).toEqual([`${uid} ab ${JAHRESBEGINN}`]);
     expect(await abrufstand(id)).toEqual([null]);
   });
@@ -208,9 +237,9 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     const id = await verbinden({ i: "DE71010020030000000101" });
     fehler.i = [BANK_ANTWORTET_NICHT, ZEITRAUM_ABGELEHNT];
 
-    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(BANK_ANTWORTET_NICHT.message);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(MELDUNG.ASPSP_TIMEOUT);
     expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBeNull();
-    expect(await hinweise(id)).toEqual({ importe: [GEKUERZT], laeufe: [expect.stringContaining(BANK_ANTWORTET_NICHT.message), GEKUERZT] });
+    expect(await hinweise(id)).toEqual({ importe: [GEKUERZT], laeufe: [expect.stringContaining(MELDUNG.ASPSP_TIMEOUT!), GEKUERZT] });
   });
 
   it.each([
@@ -220,17 +249,15 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     const id = await verbinden({ [uid]: iban, [anderes]: andereIban });
     fehler[uid] = [ZEITRAUM_ABGELEHNT, antwort];
 
-    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: HTTP ${antwort.code}: ${antwort.message}`);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`${uid}: Abruf fehlgeschlagen: ${MELDUNG[antwort.error]}`);
     expect(await abrufstand(id)).toEqual([null, HEUTE]);
   });
 
-  it("kürzt eine sehr lange Meldung der Bank", async () => {
+  it("meldet den Wortlaut der Bank nicht, auch keinen sehr langen", async () => {
     const id = await verbinden({ m: "DE88500700100175526303" });
     fehler.m = [{ ...FEHLER_DER_BANK, message: "x".repeat(100_000) }];
 
-    const { error } = await bank.syncConnection(ACTOR, id, HEUTE);
-    expect(error).toMatch(/^m: Abruf fehlgeschlagen: HTTP 400: x+…$/);
-    expect(error!.length).toBeLessThan(5000);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toBe(`m: Abruf fehlgeschlagen: ${MELDUNG.ASPSP_ERROR}`);
   });
 
   it.each([
@@ -240,7 +267,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf über Enable Banking: Ausfall der Bank 
     const id = await verbinden({ [uid]: iban }, "2026-10-10");
     fehler[uid] = [antwort];
 
-    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(antwort.message);
+    expect((await bank.syncConnection(ACTOR, id, HEUTE)).error).toContain(MELDUNG[antwort.error]);
     expect(abrufe).toEqual([`${uid} ab 2026-10-03`]);
     expect(await abrufstand(id)).toEqual(["2026-10-10"]);
     // Dann gilt die Wartezeit des Zeitplans

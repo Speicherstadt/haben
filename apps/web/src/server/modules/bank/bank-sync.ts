@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { EnableBankingApiError } from "@haben/import";
+import { EnableBankingApiError, enableBankingZustimmungBeendet } from "@haben/import";
 import { and, eq, gt } from "drizzle-orm";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { abrufLaeuft, einzelnerAbruf, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
@@ -296,7 +296,8 @@ async function syncConnectionMitVerbindung(
     const message = [...konflikte, `Abruf fehlgeschlagen: ${fehlertext(error)}`].join(" ");
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
-    result.error = expired ? `${message}. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;
+    const rat = enableBankingZustimmungBeendet(error) ? "Bitte neu anmelden." : "Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.";
+    result.error = expired ? `${message}. ${rat}` : message;
     // Ein harter Fehler wiegt schwerer als vorherige Konflikte einzelner Konten
     result.konflikt = false;
   }

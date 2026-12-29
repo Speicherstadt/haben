@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { verbindenMitAllen } from "./test-eb-wahl.ts";
 import { today } from "../../today.ts";
@@ -321,7 +321,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     api.state.expired = true;
     const result = await sync.syncConnection(actor, connection!.id);
     api.state.expired = false;
-    expect(result.error).toMatch(/Zugriff abgelehnt: Session expired/);
+    expect(result.error).toBe(
+      "Abruf fehlgeschlagen: Enable Banking lehnt den Zugang ab (HTTP 401). Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.",
+    );
     const [after] = await verbindungen.listConnections();
     expect(after!.status).toBe("abgelaufen");
     await expect(sync.syncConnection(actor, connection!.id)).rejects.toThrow(/nicht aktiv/);
@@ -620,20 +622,22 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(await sync.enableBankingSettingsSummary()).toMatchObject({ source: "umgebung", applicationId: "app-1" });
   });
 
-  it("speichert keinen Zugang, den Enable Banking ablehnt", async () => {
+  it.each([
+    ["den Enable Banking ablehnt", 401, "Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?"],
+    ["den es wegen einer Störung nicht prüft", 500, "Der Zugang ließ sich nicht prüfen: Enable Banking hat gerade eine Störung (HTTP 500)"],
+  ])("speichert keinen Zugang, %s", async (_name, status, meldung) => {
     const { EnableBankingClient } = await import("@haben/import");
-    const reject = (async () =>
-      new Response(JSON.stringify({ message: "Invalid JWT" }), { status: 401, headers: { "content-type": "application/json" } })) as typeof fetch;
+    const reject = (async () => Response.json({ message: "Invalid JWT" }, { status })) as unknown as typeof fetch;
     zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: reject }));
+    onTestFinished(() => zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn })));
     const { privateKey } = generateKeyPairSync("rsa", {
       modulusLength: 2048,
       privateKeyEncoding: { type: "pkcs8", format: "pem" },
       publicKeyEncoding: { type: "spki", format: "pem" },
     });
-    await expect(zugang.saveEnableBankingSettings(actor, { applicationId: "falsch", privateKey })).rejects.toThrow(/lehnt den Zugang ab/);
+    await expect(zugang.saveEnableBankingSettings(actor, { applicationId: "falsch", privateKey })).rejects.toMatchObject({ message: meldung });
     const [count] = await sql`select count(*)::int as n from enable_banking_settings`;
     expect(count!.n).toBe(0);
-    zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn }));
   });
 
   it("nimmt ein Konto aus einer FinTS-Verbindung, wenn Enable Banking es verbindet: ein Konto, ein Abruf (#654)", async () => {

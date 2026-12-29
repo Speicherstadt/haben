@@ -281,33 +281,63 @@ export class EnableBankingClient {
         throw new EnableBankingApiError(noAnswerText("Enable Banking", cause), 0, path, { cause });
       }
       if (response.ok) return response;
-      const text = await response.text().catch(() => "");
+      const code = errorCode(await response.text().catch(() => ""));
       if (RETRY_STATUSES.has(response.status) && attempt < retries) {
         await this.#sleep(parseRetryAfter(response.headers.get("retry-after"), this.#now()) ?? backoff(attempt));
         continue;
       }
-      const fields = errorFields(text);
-      const code = typeof fields.error === "string" ? fields.error : null;
-      throw new EnableBankingApiError(withoutNul(errorText(response.status, text, fields)), response.status, path, { code });
+      throw new EnableBankingApiError(errorText(response.status, code), response.status, path, { code });
     }
   }
 }
 
-type ErrorFields = { message?: unknown; detail?: unknown; error?: unknown };
-
-/** Felder einer Fehlerantwort (ErrorResponse, https://enablebanking.com/docs/api/reference/#errorresponse); leer, wenn sie kein JSON ist */
-function errorFields(body: string): ErrorFields {
+/** Fehlercode einer Fehlerantwort (ErrorResponse, https://enablebanking.com/docs/api/reference/#errorresponse); null, wenn sie keinen nennt */
+function errorCode(body: string): string | null {
   try {
-    return (JSON.parse(body) as ErrorFields | null) ?? {};
+    const { error } = (JSON.parse(body) as { error?: unknown } | null) ?? {};
+    return typeof error === "string" ? error : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-/** Fehlermeldung aus der Antwort: `message`, dazu `detail`, wenn es Text ist; sonst der Code oder der Anfang der Antwort */
-function errorText(status: number, body: string, { message, detail: more, error }: ErrorFields): string {
-  const parts = [message, more].filter((p): p is string => typeof p === "string" && p !== "");
-  const detail = parts.length > 0 ? parts.join(": ") : typeof error === "string" ? error : body.slice(0, 300);
-  const prefix = status === 401 || status === 403 ? "Zugriff abgelehnt" : status === 429 ? "Zu viele Abrufe" : `HTTP ${status}`;
-  return detail ? `${prefix}: ${detail}` : prefix;
+const ZUSTIMMUNG_BEENDET = "Die Zustimmung bei der Bank gilt nicht mehr";
+const BANK_ANTWORTET_NICHT = "Die Bank antwortet gerade nicht";
+
+/** Fehlercodes (ErrorCode, https://enablebanking.com/docs/api/reference/#errorcode), zu denen Haben mehr sagen kann als zum Status */
+const CODES = new Map([
+  ["ASPSP_TIMEOUT", BANK_ANTWORTET_NICHT],
+  ["ASPSP_ERROR", "Die Bank meldet einen Fehler, meist eine vorübergehende Störung"],
+  ["WRONG_TRANSACTIONS_PERIOD", "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus"],
+  // Ohne den Nutzer oft nur vier Abrufe am Tag; Enable Banking rät, sechs Stunden zu warten (https://enablebanking.com/docs/faq/)
+  ["ASPSP_RATE_LIMIT_EXCEEDED", "Die Bank erlaubt gerade keine weiteren Abrufe, warte etwa sechs Stunden"],
+  ["EXPIRED_SESSION", ZUSTIMMUNG_BEENDET],
+  ["REVOKED_SESSION", ZUSTIMMUNG_BEENDET],
+  ["CLOSED_SESSION", ZUSTIMMUNG_BEENDET],
+  ["ASPSP_PSU_ACTION_REQUIRED", "Die Bank wartet auf eine Bestätigung von dir, etwa im Online-Banking"],
+  ["ASPSP_ACCOUNT_NOT_ACCESSIBLE", "Die Bank gibt dieses Konto nicht frei, oder es besteht nicht mehr"],
+  ["REDIRECT_URI_NOT_ALLOWED", "In der Anwendung bei Enable Banking fehlt die Redirect URL von Haben"],
+  ["NO_ACCOUNTS_ADDED", "In der Anwendung bei Enable Banking ist noch kein Konto verknüpft"],
+]);
+
+/** Abgelaufen, widerrufen oder beendet: Nur eine neue Anmeldung hilft */
+export function enableBankingZustimmungBeendet(error: unknown): boolean {
+  return error instanceof EnableBankingApiError && CODES.get(error.code ?? "") === ZUSTIMMUNG_BEENDET;
+}
+
+function statusText(status: number): string {
+  if (status === 401 || status === 403) return "Enable Banking lehnt den Zugang ab";
+  if (status === 408) return BANK_ANTWORTET_NICHT;
+  if (status === 429) return "Zu viele Abrufe, versuche es später noch einmal";
+  return status >= 500 ? "Enable Banking hat gerade eine Störung" : "Enable Banking hat die Anfrage abgelehnt";
+}
+
+/**
+ * Satz ohne Schlusspunkt, der Aufrufer setzt ihn ein; den Status braucht die Doku (docs/bank-abruf.md). Die Texte der Antwort bleiben
+ * weg: Sie sind englisch und für Entwickler gedacht, und ein Proxy antwortet mit HTML. Einen unbekannten Code nennt der Satz.
+ */
+function errorText(status: number, code: string | null): string {
+  const known = CODES.get(code ?? "");
+  if (known) return `${known} (HTTP ${status})`;
+  return `${statusText(status)} (HTTP ${status}${code && /^[A-Z][A-Z_]{1,59}$/.test(code) ? `, ${code}` : ""})`;
 }

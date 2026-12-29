@@ -127,12 +127,56 @@ describe("EnableBankingClient", () => {
     expect(calls[1]!.url.searchParams.get("continuation_key")).toBe("k2");
   });
 
-  it("meldet Fehler mit Status und Text der API", async () => {
-    const { client } = setup(() => json({ message: "Session expired", code: 401 }, 401));
-    const error = await client.balances("uid-1").catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(EnableBankingApiError);
-    expect((error as EnableBankingApiError).status).toBe(401);
-    expect((error as Error).message).toBe("Zugriff abgelehnt: Session expired");
+  it.each([
+    [408, "ASPSP_TIMEOUT", "Die Bank antwortet gerade nicht (HTTP 408)"],
+    [400, "ASPSP_ERROR", "Die Bank meldet einen Fehler, meist eine vorübergehende Störung (HTTP 400)"],
+    [422, "WRONG_TRANSACTIONS_PERIOD", "Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus (HTTP 422)"],
+    [429, "ASPSP_RATE_LIMIT_EXCEEDED", "Die Bank erlaubt gerade keine weiteren Abrufe, warte etwa sechs Stunden (HTTP 429)"],
+    [401, "EXPIRED_SESSION", "Die Zustimmung bei der Bank gilt nicht mehr (HTTP 401)"],
+    [401, "REVOKED_SESSION", "Die Zustimmung bei der Bank gilt nicht mehr (HTTP 401)"],
+    [401, "CLOSED_SESSION", "Die Zustimmung bei der Bank gilt nicht mehr (HTTP 401)"],
+    [403, "ASPSP_PSU_ACTION_REQUIRED", "Die Bank wartet auf eine Bestätigung von dir, etwa im Online-Banking (HTTP 403)"],
+    [404, "ASPSP_ACCOUNT_NOT_ACCESSIBLE", "Die Bank gibt dieses Konto nicht frei, oder es besteht nicht mehr (HTTP 404)"],
+    [422, "REDIRECT_URI_NOT_ALLOWED", "In der Anwendung bei Enable Banking fehlt die Redirect URL von Haben (HTTP 422)"],
+    [403, "NO_ACCOUNTS_ADDED", "In der Anwendung bei Enable Banking ist noch kein Konto verknüpft (HTTP 403)"],
+  ])("übersetzt %i mit dem Code %s", async (status, error, text) => {
+    const { client } = setup(() => json({ code: status, error, message: "Text für Entwickler", detail: "noch mehr" }, status));
+    await expect(client.balances("uid-1")).rejects.toMatchObject({ status, code: error, message: text });
+  });
+
+  it.each([
+    [400, "Enable Banking hat die Anfrage abgelehnt"],
+    [401, "Enable Banking lehnt den Zugang ab"],
+    [403, "Enable Banking lehnt den Zugang ab"],
+    [404, "Enable Banking hat die Anfrage abgelehnt"],
+    [408, "Die Bank antwortet gerade nicht"],
+    [422, "Enable Banking hat die Anfrage abgelehnt"],
+    [429, "Zu viele Abrufe, versuche es später noch einmal"],
+    [500, "Enable Banking hat gerade eine Störung"],
+    [502, "Enable Banking hat gerade eine Störung"],
+    [503, "Enable Banking hat gerade eine Störung"],
+  ])("übersetzt %i nach dem Status; ein unbekannter Code steht dahinter, der Text der Gegenstelle nie", async (status, satz) => {
+    const meldung = async (antwort: () => Response) => {
+      const error = await setup(antwort)
+        .client.balances("uid-1")
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(EnableBankingApiError);
+      expect(error).toMatchObject({ status });
+      return (error as Error).message;
+    };
+    expect(await meldung(() => json({ code: status, error: "NEUER_CODE", message: "Something went wrong" }, status))).toBe(
+      `${satz} (HTTP ${status}, NEUER_CODE)`,
+    );
+    // Ohne Code, mit Text statt Code, Fehlerseite eines Proxys, leer
+    expect(await meldung(() => json({ code: status, message: "Something went wrong" }, status))).toBe(`${satz} (HTTP ${status})`);
+    expect(await meldung(() => json({ error: "<b>Bad Gateway</b>" }, status))).toBe(`${satz} (HTTP ${status})`);
+    expect(await meldung(() => new Response("<html><body>Bad Gateway</body></html>", { status }))).toBe(`${satz} (HTTP ${status})`);
+    expect(await meldung(() => new Response(null, { status }))).toBe(`${satz} (HTTP ${status})`);
+  });
+
+  it("hält den Namen einer Eigenschaft jedes Objekts nicht für einen bekannten Code", async () => {
+    const { client } = setup(() => json({ error: "constructor" }, 400));
+    await expect(client.balances("uid-1")).rejects.toThrow(/^Enable Banking hat die Anfrage abgelehnt \(HTTP 400\)$/);
   });
 
   it.each([
@@ -151,26 +195,11 @@ describe("EnableBankingClient", () => {
 
   it("nennt keinen Code, wenn die Antwort kein JSON ist oder keine kam", async () => {
     const { client } = setup(() => new Response("<html>Bad Gateway</html>", { status: 422 }));
-    await expect(client.balances("uid-1")).rejects.toMatchObject({ status: 422, code: null, message: "HTTP 422: <html>Bad Gateway</html>" });
+    await expect(client.balances("uid-1")).rejects.toMatchObject({ status: 422, code: null });
     const stumm = setup(() => {
       throw new TypeError("fetch failed");
     });
     await expect(stumm.client.balances("uid-1")).rejects.toMatchObject({ status: 0, code: null });
-  });
-
-  it.each([
-    [
-      "message und detail, wenn detail Text ist",
-      { error: "ASPSP_ERROR", message: "Error interacting with ASPSP", detail: "Consent expired" },
-      "Error interacting with ASPSP: Consent expired",
-    ],
-    ["nur message, wenn detail leer ist", { message: "Error interacting with ASPSP", detail: "" }, "Error interacting with ASPSP"],
-    ["den Code, wenn message fehlt", { error: "ASPSP_ERROR" }, "ASPSP_ERROR"],
-    ["sonst die ersten 300 Zeichen", { text: "x".repeat(500) }, `{"text":"${"x".repeat(291)}`],
-  ])("meldet %s", async (_name, antwort, text) => {
-    const { client } = setup(() => json(antwort, 400));
-    const error = await client.balances("uid-1").catch((e: unknown) => e);
-    expect((error as Error).message).toBe(`HTTP 400: ${text}`);
   });
 
   it("wiederholt lesende Abrufe bei 429/5xx mit Retry-After oder Backoff", async () => {
@@ -208,15 +237,13 @@ describe("EnableBankingClient", () => {
           ? { session_id: "s", accounts: [{ uid: "k", name: "Rück\u0000lage" }] }
           : url.pathname.endsWith("/transactions")
             ? { transactions: [umsatz("\u0000")] }
-            : { message: "Bank\u0000 gestört" },
+            : { error: "ASPSP\u0000_ERROR", message: "Bank\u0000 gestört" },
         url.pathname.endsWith("/balances") ? 400 : 200,
       ),
     );
     expect(await client.transactions("k", "2026-10-01")).toEqual([umsatz("")]);
     expect((await client.createSession("code")).accounts).toEqual([{ uid: "k", name: "Rücklage" }]);
-    await expect(client.balances("k")).rejects.toThrow("HTTP 400: Bank gestört");
-    // Auch, wenn die Antwort kein JSON ist
-    await expect(setup(() => new Response("Stö\u0000rung", { status: 500 })).client.balances("k")).rejects.toThrow("HTTP 500: Störung");
+    await expect(client.balances("k")).rejects.toThrow(/^[^\0]+\(HTTP 400\)$/);
   });
 
   it("lehnt eine Antwort ohne erwartete Felder ab", async () => {

@@ -164,7 +164,7 @@ test("Zugang: Ein fremder Schlüssel wird abgelehnt, der richtige geprüft und v
 
   await karte.getByLabel("Privater Schlüssel (.pem)").setInputFiles(api.schluesseldatei(true));
   await karte.getByRole("button", { name: "Prüfen und speichern" }).click();
-  await expect(karte.getByText("Enable Banking lehnt den Zugang ab: Zugriff abgelehnt: Invalid JWT.")).toBeVisible();
+  await expect(karte.getByText("Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?")).toBeVisible();
   expect(await gespeichert()).toEqual([]);
 
   const datei = api.schluesseldatei();
@@ -331,7 +331,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   );
   api.widerrufen("Testbank");
   await bankseite("Testbank Girokonto …9890");
-  const abgelehnt = "Abruf fehlgeschlagen: Zugriff abgelehnt: Session is expired. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.";
+  const abgelehnt = "Abruf fehlgeschlagen: Die Zustimmung bei der Bank gilt nicht mehr (HTTP 401). Bitte neu anmelden.";
   expect(await gefragt(() => kopf().getByRole("button", { name: "Jetzt abrufen" }).click(), abgelehnt)).toEqual(["transactions giro ohne gültige Sitzung"]);
   await expect(kopf().getByRole("button", { name: "Jetzt abrufen" })).toBeDisabled();
   await zuVerbindungen();
@@ -340,7 +340,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   // „Alle abrufen“ lässt die abgelaufene Verbindung aus; ihre Ablehnung stünde sonst neben der Meldung der Zweitbank
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Alle abrufen" }).click());
   await expect(meldung("Zweitbank: 0 neue Umsätze.")).toBeVisible();
-  await expect(meldung("Zustimmung ist vermutlich abgelaufen")).toHaveCount(0);
+  await expect(meldung("Zustimmung bei der Bank gilt nicht mehr")).toHaveCount(0);
 
   await bankseite("Testbank Girokonto …9890");
   const hinweis = page.locator(".konto-hinweis");
