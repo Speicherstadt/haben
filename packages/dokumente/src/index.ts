@@ -112,6 +112,7 @@ export {
   type ERechnungPosition,
   type ERechnungZeile,
 } from "./e-rechnung-ansicht.ts";
+export { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung, type ERechnungDatei } from "./e-rechnung-darstellung.ts";
 export { verschlankt } from "./e-rechnung-kompakt.ts";
 export { codeTeile } from "./e-rechnung-marke.ts";
 export {

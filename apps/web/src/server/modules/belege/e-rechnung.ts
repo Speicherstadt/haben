@@ -1,9 +1,7 @@
+import { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung } from "../../e-rechnung-darstellung.ts";
 import { loadFile } from "../../storage.ts";
-
-export type BelegERechnung = ERechnungDarstellung;
 
 async function datei(id: string) {
   const [doc] = await db
@@ -14,7 +12,7 @@ async function datei(id: string) {
 }
 
 /** Die E-Rechnung eines Belegs zum Anzeigen (#3902); null, wenn es den Beleg nicht gibt */
-export async function belegERechnung(id: string): Promise<BelegERechnung | null> {
+export async function belegERechnung(id: string): Promise<ERechnungDarstellung | null> {
   const beleg = await datei(id);
   return beleg && eRechnungDarstellung(beleg);
 }

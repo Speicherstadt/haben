@@ -1,4 +1,4 @@
-import { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung } from "../../e-rechnung-darstellung.ts";
+import { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung } from "@haben/dokumente";
 import { loadFile } from "../../storage.ts";
 import { legacyVoucherFile } from "./umzug-belege.ts";
 

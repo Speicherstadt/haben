@@ -1,6 +1,6 @@
+import { eRechnungDarstellung } from "@haben/dokumente";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { eRechnungDarstellung } from "../e-rechnung-darstellung.ts";
 import { UserError } from "../errors.ts";
 import { authMiddleware } from "../middleware.ts";
 import { kleinunternehmerStand as kleinunternehmerAenderungen, listCustomerChoicesWithCountry, loadCompany } from "../modules/stammdaten/index.ts";

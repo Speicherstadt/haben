@@ -1,5 +1,5 @@
+import type { ERechnungDarstellung } from "@haben/dokumente";
 import { type ReactNode, useState } from "react";
-import type { ERechnungDarstellung } from "../server/e-rechnung-darstellung.ts";
 import { useVorschauDaten } from "./DokumentVorschau.tsx";
 import { type AnhangAdresse, ERechnungAnsicht } from "./ERechnungAnsicht.tsx";
 import { Icon } from "./Icon.tsx";

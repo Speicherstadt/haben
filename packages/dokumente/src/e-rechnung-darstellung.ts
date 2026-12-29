@@ -1,4 +1,7 @@
-import { type ERechnungAnsicht, eRechnungAnsicht, readEInvoiceDocument, readEInvoiceXml, verschlankt } from "@haben/dokumente";
+import { readEInvoiceDocument } from "@speicherstadt/einvoice/read-document";
+import { readEInvoiceXml } from "@speicherstadt/einvoice/read-pdf";
+import { type ERechnungAnsicht, eRechnungAnsicht } from "./e-rechnung-ansicht.ts";
+import { verschlankt } from "./e-rechnung-kompakt.ts";
 
 /*
  * Darstellung einer E-Rechnung aus den Bytes ihrer Datei (#3902): für Belege, das Übernehmen, übernommene Rechnungen und
@@ -10,7 +13,11 @@ export type ERechnungDarstellung =
   /** keine: Die Datei trägt keine E-Rechnung; unlesbar: ihr XML lässt sich nicht lesen; zu_gross: zu viele Elemente */
   | { art: "keine" | "unlesbar" | "zu_gross" };
 
-export type ERechnungDatei = { bytes: Uint8Array; mimeType: string; filename: string };
+/**
+ * Die Datei, oder ihr schon dekodiertes XML (so speichert es eine übernommene Rechnung): Dessen Angabe zur Kodierung gilt
+ * nur für die Bytes des Originals, ein zweites Dekodieren danach verdrehte die Umlaute
+ */
+export type ERechnungDatei = { bytes: Uint8Array; mimeType: string; filename: string } | { xml: string };
 
 /** Mehr Markierungen liest die Ansicht nicht: Millionen Elemente belegten im Leser Gigabytes */
 const MAX_MARKIERUNGEN = 500_000;
@@ -19,8 +26,8 @@ const MAX_MARKIERUNGEN = 500_000;
 const zuViele = (xml: string): boolean => xml.split("<", MAX_MARKIERUNGEN + 2).length > MAX_MARKIERUNGEN + 1;
 
 async function lesen(datei: ERechnungDatei) {
-  const eingebettet = await readEInvoiceXml(datei).catch(() => "unlesbar" as const);
-  if (eingebettet === "unlesbar") return { art: datei.mimeType === "application/pdf" ? ("keine" as const) : eingebettet };
+  const eingebettet = "xml" in datei ? datei : await readEInvoiceXml(datei).catch(() => "unlesbar" as const);
+  if (eingebettet === "unlesbar") return { art: "mimeType" in datei && datei.mimeType === "application/pdf" ? ("keine" as const) : eingebettet };
   if (!eingebettet) return { art: "keine" as const };
   if (zuViele(eingebettet.xml)) return { art: "zu_gross" as const };
   try {

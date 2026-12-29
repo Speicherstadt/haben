@@ -1,7 +1,7 @@
+import type { ERechnungDarstellung } from "@haben/dokumente";
 import { useEffect, useState } from "react";
 import { type DocumentPreview, useDocumentPreview } from "./DocumentPreview.tsx";
 import { FILE_PREVIEW } from "../lib/vorschau.ts";
-import type { ERechnungDarstellung } from "../server/e-rechnung-darstellung.ts";
 import { ERechnungOderPdf } from "./ERechnungVorschau.tsx";
 import { Belegansicht } from "./Belegansicht.tsx";
 

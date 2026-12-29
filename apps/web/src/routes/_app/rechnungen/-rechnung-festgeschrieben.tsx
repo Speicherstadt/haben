@@ -68,6 +68,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
           id={invoice.id}
           title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`}
           fremd={invoice.externalSource === "fremdsystem"}
+          karte
         />
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />

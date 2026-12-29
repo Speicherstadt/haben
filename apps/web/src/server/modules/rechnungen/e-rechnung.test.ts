@@ -61,6 +61,17 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung einer übernommenen Rechnung (Post
     expect(await modul.rechnungERechnungAnhang(id, 99)).toBeNull();
   });
 
+  it("liest ein gespeichertes XML, dessen Kopf eine andere Kodierung nennt, ohne die Umlaute zu verdrehen", async () => {
+    // Gespeichert ist schon der dekodierte Text; die Angabe im Kopf gilt nur für die Bytes des Originals
+    const id = await uebernehmen(xml.replace('encoding="UTF-8"', 'encoding="ISO-8859-1"').replace("Netzwerk Hosting GmbH", "Bäckerei Müßig"));
+    expect(JSON.stringify(await modul.rechnungERechnung(id))).toContain("Bäckerei Müßig");
+  });
+
+  it("liest auch ein XML, dessen Original in UTF-16 vorlag", async () => {
+    const id = await uebernehmen(xml.replace('encoding="UTF-8"', 'encoding="UTF-16"'));
+    expect((await modul.rechnungERechnung(id)).art).toBe("ansicht");
+  });
+
   it("zeigt nichts ohne XML und nichts bei einer Rechnung, die Haben selbst geschrieben hat", async () => {
     const ohne = await uebernehmen(null);
     expect(await modul.rechnungERechnung(ohne)).toEqual({ art: "keine" });

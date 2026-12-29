@@ -1,6 +1,6 @@
+import { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung } from "@haben/dokumente";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung } from "../../e-rechnung-darstellung.ts";
 
 /*
  * Die E-Rechnung einer Rechnung, die aus einem Fremdsystem übernommen wurde (#3902): Dort führt das XML des Originals. Was
@@ -11,7 +11,7 @@ async function datei(id: string) {
     .select({ xml: schema.invoices.xml })
     .from(schema.invoices)
     .where(and(eq(schema.invoices.id, id), eq(schema.invoices.externalSource, schema.FREMDSYSTEM)));
-  return invoice?.xml ? { bytes: new TextEncoder().encode(invoice.xml), mimeType: "application/xml", filename: "rechnung.xml" } : null;
+  return invoice?.xml ? { xml: invoice.xml } : null;
 }
 
 export async function rechnungERechnung(id: string): Promise<ERechnungDarstellung> {

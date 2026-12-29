@@ -1,9 +1,12 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ArchivDateivorschau } from "./ArchivDateivorschau.tsx";
 
 vi.mock("../../server/functions/belegseiten.ts", () => ({ getBelegSeiten: vi.fn(), getBelegSeitentext: vi.fn(), sucheImBeleg: vi.fn() }));
+const antwort = vi.hoisted(() => ({ daten: null as { art: string } | null }));
+vi.mock("../DokumentVorschau.tsx", () => ({ useVorschauDaten: () => ({ daten: antwort.daten, fehler: false }) }));
+vi.mock("../../server/functions/e-rechnung.ts", () => ({ getArchivERechnung: vi.fn() }));
 // „Öffnen“ kommt erst im Browser in die Leiste (`createToolbar`); hier steht es mit derselben Adresse hinter der Ansicht
 vi.mock("../Belegansicht.tsx", async (original) => {
   const echt = await original<typeof import("../Belegansicht.tsx")>();
@@ -19,6 +22,16 @@ const html = (mimeType: string, filename: string) =>
   renderToStaticMarkup(createElement(ArchivDateivorschau, { datei: { id: "a1", filename, mimeType }, src: "/api/altbeleg/a1", archiv: "altbeleg" }));
 
 describe("Dateivorschau im Archiv (#2597)", () => {
+  // Antwort der E-Rechnung zu PDF und XML: ohne eine solche steht die Datei selbst da
+  beforeEach(() => {
+    antwort.daten = { art: "keine" };
+  });
+
+  it.each(["application/pdf", "application/xml"])("wartet bei %s erst auf die Antwort zur E-Rechnung (#3902)", (mimeType) => {
+    antwort.daten = null;
+    expect(html(mimeType, "beleg")).toContain("Vorschau wird geladen");
+  });
+
   it.each([
     ["image/jpeg", "beleg.jpg"],
     ["image/png", "beleg.png"],

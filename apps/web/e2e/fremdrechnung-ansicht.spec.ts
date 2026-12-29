@@ -242,6 +242,11 @@ test("Storno und Korrektur zeigen das PDF", async () => {
   await page.getByRole("button", { name: "PDF", exact: true }).click();
   await expect(darstellung).toHaveCount(0);
   await expect(page.getByRole("link", { name: "PDF öffnen" })).toBeVisible();
+  // Ebenso das Fenster der Liste
+  await gehe(page, "/rechnungen");
+  await page.getByRole("button", { name: /^Vorschau von .*, FA-R1$/ }).click();
+  await expect(page.getByRole("dialog").getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("FA-R1");
+  await page.keyboard.press("Escape");
 
   const korrektur = {
     ...sampleDocument({ kind: "korrektur", number: "FA-G1", lines: [{ description: "Teil", quantity: 1000, unit: "Psch.", unitPrice: 1000, taxRate: 1900 }] }),
