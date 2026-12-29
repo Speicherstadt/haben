@@ -1,0 +1,172 @@
+import { readFileSync } from "node:fs";
+import nodemailer from "nodemailer";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
+
+const ACCOUNT_IBAN = "DE89370400440532013000";
+
+/** E-Rechnung vom Lieferanten: 215,63 €, 2 % Skonto in 7 Tagen ab dem 15.09.2026; zahlart = BT-81 */
+const eRechnung = (nummer: string, zahlart: string) =>
+  new TextEncoder().encode(
+    readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8")
+      .replaceAll("RE-2026/0815", nummer)
+      .replace("<a:TypeCode>58</a:TypeCode>", `<a:TypeCode>${zahlart}</a:TypeCode>`)
+      .replace(
+        "<a:SpecifiedTradePaymentTerms>",
+        "<a:SpecifiedTradePaymentTerms><a:Description>#SKONTO#TAGE=7#PROZENT=2.00#\n</a:Description></a:SpecifiedTradePaymentTerms><a:SpecifiedTradePaymentTerms>",
+      ),
+  );
+
+describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => {
+  let bank: typeof import("./index.ts");
+  let documents: typeof import("../belege/index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+  const sent: { subject: string; text: string }[] = [];
+  let erinnerung: typeof import("../finanzamt/index.ts");
+  let mail: typeof import("../mail/mail.ts");
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+    documents = await import("../belege/index.ts");
+    erinnerung = await import("../finanzamt/index.ts");
+    mail = await import("../mail/mail.ts");
+    mail.setMailTransportForTests(() => {
+      const transport = nodemailer.createTransport({ jsonTransport: true });
+      return {
+        sendMail: async (message: { subject: string; text: string }) => {
+          sent.push(message);
+          return transport.sendMail(message);
+        },
+      } as unknown as ReturnType<typeof nodemailer.createTransport>;
+    });
+  }, 60_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate document_iban_decisions, sepa_transfer_items, sepa_transfers, write_offs, allocations, bank_transactions, bank_imports,
+      bank_accounts, journal_lines, journal_entries, document_amounts, documents, mail_log, mail_settings, company cascade`;
+    sent.length = 0;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, bic, versteuerung, kontenrahmen)
+      values (1, 'Max Mustermann', 'Musterstraße 1', '93047', 'Regensburg', 'a@example.com', '198/113/10010', 'BY',
+              ${ACCOUNT_IBAN}, 'COBADEFFXXX', 'ist', 'SKR03')`;
+  });
+
+  let counter = 0;
+  async function beleg(felder: { supplierName: string; dueDate: string | null; bytes?: Uint8Array; payment?: "bank" | "privat" }) {
+    const bytes = felder.bytes ?? new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ++counter]);
+    const { id } = await documents.uploadDocument(actor, { bytes, filename: felder.bytes ? "rechnung.xml" : "beleg.jpg" });
+    await documents.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: felder.supplierName,
+        supplierUstId: "",
+        invoiceNumber: `R-${++counter}`,
+        documentDate: "2026-09-15",
+        dueDate: felder.dueDate,
+        category: "software",
+        payment: felder.payment ?? "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+      }),
+    );
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  const namen = async (heute: string) => (await bank.faelligeZahlungen(heute)).map((z) => z.supplierName);
+
+  it("nennt ohne offene Belege nichts, auch vor der Fälligkeit", async () => {
+    expect(await namen("2026-09-20")).toEqual([]);
+    await beleg({ supplierName: "Später", dueDate: "2026-09-21" });
+    await beleg({ supplierName: "Ohne Frist", dueDate: null });
+    expect(await namen("2026-09-20")).toEqual([]);
+  });
+
+  it("nennt fällige und überfällige Belege, die älteste Fälligkeit zuerst", async () => {
+    await beleg({ supplierName: "Heute", dueDate: "2026-09-20" });
+    const alt = await beleg({ supplierName: "Alt", dueDate: "2026-09-01" });
+    await beleg({ supplierName: "Privat", dueDate: "2026-09-01", payment: "privat" });
+    const zahlungen = await bank.faelligeZahlungen("2026-09-20");
+    expect(zahlungen.map((z) => z.supplierName)).toEqual(["Alt", "Heute"]);
+    expect(zahlungen[0]).toEqual({ documentId: alt, supplierName: "Alt", open: 119_000, datum: "2026-09-01", skonto: null });
+  });
+
+  it("nennt ein bald ablaufendes Skonto der E-Rechnung, sieben Tage vorher", async () => {
+    const id = await beleg({ supplierName: "Hosting", dueDate: "2026-09-29", bytes: eRechnung("H-1", "58") });
+    expect(await bank.faelligeZahlungen("2026-09-15")).toEqual([
+      { documentId: id, supplierName: "Hosting", open: 119_000, datum: "2026-09-22", skonto: { amount: 2_380, percent: 200 } },
+    ]);
+    // Frist vorbei, noch nicht fällig
+    expect(await namen("2026-09-23")).toEqual([]);
+    expect(await bank.faelligeZahlungen("2026-09-29")).toMatchObject([{ datum: "2026-09-29", skonto: null }]);
+  });
+
+  it("lässt Belege weg, die der Lieferant per Lastschrift einzieht", async () => {
+    await beleg({ supplierName: "Überweisen", dueDate: "2026-09-16", bytes: eRechnung("U-1", "58") });
+    await beleg({ supplierName: "Lastschrift", dueDate: "2026-09-16", bytes: eRechnung("L-1", "59") });
+    expect(await namen("2026-09-16")).toEqual(["Überweisen"]);
+  });
+
+  it("lässt bezahlte und per SEPA-Datei angewiesene Belege weg", async () => {
+    const bezahlt = await beleg({ supplierName: "Bezahlt", dueDate: "2026-09-16" });
+    const angewiesen = await beleg({ supplierName: "Angewiesen", dueDate: "2026-09-16", bytes: eRechnung("A-1", "58") });
+    const konto = await bank.createAccount(actor, { name: "Girokonto", iban: ACCOUNT_IBAN });
+    await bank.umsatzEintragen(actor, {
+      id: crypto.randomUUID(),
+      bankAccountId: konto.id,
+      bookingDate: "2026-09-16",
+      amount: -119_000,
+      counterpartyName: "Bezahlt",
+      ziel: { kind: "document", documentId: bezahlt },
+    });
+    await bank.decideDocumentIban(actor, angewiesen, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: "DE02120300000000202051" });
+    await bank.createSepaTransfer(
+      actor,
+      { bankAccountId: konto.id, executionDate: "2026-09-17", items: [await sepaPosten(angewiesen)] },
+      new Date("2026-09-16T08:00:00Z"),
+    );
+    expect(await namen("2026-09-16")).toEqual([]);
+  });
+
+  it("erinnert in der Fristen-Mail je Beleg und Anlass einmal, ohne offene Punkte gar nicht", async () => {
+    await mail.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "haben@example.com",
+      reminderTo: "max@example.com",
+      remindersEnabled: true,
+      reminderDays: [7, 1],
+    });
+    // Erste Erklärungen erst später: nur die Zahlungen können eine Mail auslösen
+    await sql`update company set erste_voranmeldung = '2030-01', erste_jahreserklaerung = 2030`;
+    const morgens = (tag: string) => erinnerung.runDueFristenMails(tag, new Date(`${tag}T07:00:00Z`));
+    await morgens("2026-09-16");
+    expect(sent).toEqual([]);
+
+    const id = await beleg({ supplierName: "Hosting", dueDate: "2026-09-29", bytes: eRechnung("H-1", "58") });
+    await morgens("2026-09-20");
+    expect(sent.map((m) => m.subject)).toEqual(["Skonto läuft in 2 Tagen ab: Hosting"]);
+    expect(sent[0]!.text).toContain("Zu überweisen:\n- Hosting: 1.190,00\u00a0€, 2\u00a0% Skonto (23,80\u00a0€) bis 22.09.2026 (in 2 Tagen)");
+    expect(sent[0]!.text).toContain(`/belege/${id}`);
+    await morgens("2026-09-21");
+    expect(sent).toHaveLength(1);
+
+    await morgens("2026-09-30");
+    expect(sent[1]!.subject).toBe("Zu überweisen: Hosting");
+    expect(sent[1]!.text).toContain("fällig am 29.09.2026 (seit 1 Tag überfällig)");
+    await morgens("2026-10-01");
+    expect(sent).toHaveLength(2);
+  });
+});

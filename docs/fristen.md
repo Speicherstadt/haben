@@ -127,6 +127,8 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 - einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Einkommensteuer-Vorauszahlungen,
 - morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail, [Vertragsfristen](#vertragsfristen) in einem eigenen Abschnitt.
 
+Unter **Zu überweisen** stehen [Eingangsbelege vor dem Ende ihres Skontos und fällige Belege](belege-ueberweisen.md#erinnerung-an-skonto-und-fälligkeit) mit Lieferant, Betrag und Link, je Beleg einmal pro Anlass, auch wenn gerade keine Frist ansteht. Die gewählten Erinnerungstage gelten dafür nicht. Im [Kalender-Abo](#kalender-abo) stehen sie nicht.
+
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte-ust-idnr.md#ust-idnr-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 
 Ebenso steht ein Kontoabruf über Enable Banking, FinTS oder Vivid in der Mail, der seit zwei Tagen fehlschlägt, und gleich einer, für den die Bank eine TAN verlangt.

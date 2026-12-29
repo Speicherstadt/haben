@@ -17,6 +17,8 @@ Offene [Belege](belege.md) unter **Zu prüfen** stehen dort als „n Belege zu p
 
 Wird für einen [Dauerbeleg](belege-dauerbelege.md) ein anderer Betrag abgebucht, steht hier „Dauerbeleg Software: 59,00 € statt 49,00 €“ und führt zu diesem [Umsatz](bank-dauerbelege.md#anders-abgebucht-als-im-dauerbeleg). Mehrere solche Abbuchungen stehen als eine Aufgabe „n Abbuchungen anders als im Dauerbeleg“, die zur ältesten führt.
 
+Läuft an einem Eingangsbeleg das Skonto bald ab oder ist er fällig, steht das als Aufgabe da ([Erinnerung an Skonto und Fälligkeit](belege-ueberweisen.md#erinnerung-an-skonto-und-fälligkeit)).
+
 Mit **Anpassen** oben auf der Seite ordnest du Kennzahlen, Letzte Voranmeldungen und Letzte Rechnungen mit den Pfeilen und blendest aus, was du nicht brauchst. Die Wahl hängt an deinem Zugang: Sie gilt auf allen deinen Geräten und ändert nichts bei weiteren Inhabern.
 
 **Zu erledigen** bleibt immer oben, damit keine Frist verschwindet. **Zurücksetzen** und dann **Speichern** stellt alles wieder her. Bringt ein Update eine neue Karte mit, erscheint sie von selbst.

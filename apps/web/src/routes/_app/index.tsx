@@ -21,6 +21,7 @@ import {
   type Todo,
   vertragAufgaben,
 } from "../../components/UebersichtAufgaben.tsx";
+import { zahlungsAufgaben } from "../../components/uebersicht-zahlungen.ts";
 import { sendetVoranmeldung, umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { UebersichtAnpassen } from "../../components/UebersichtAnpassen.tsx";
 import { UebersichtKarten, type KartenInhalt } from "../../components/UebersichtKarten.tsx";
@@ -32,6 +33,7 @@ import { getDauerbelegPreise } from "../../server/functions/bank-dauerbelege.ts"
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
 import { getExpiringQuotes } from "../../server/functions/quotes.ts";
+import { getFaelligeZahlungen } from "../../server/functions/sepa.ts";
 import { getOverviewCards } from "../../server/functions/uebersicht.ts";
 import { getOverview } from "../../server/functions/vat.ts";
 import { getErinnerungenAnzahl } from "../../server/functions/zahlungserinnerung.ts";
@@ -43,7 +45,7 @@ import styles from "../../styles/uebersicht.css?url";
 
 export const Route = createFileRoute("/_app/")({
   loader: async () => {
-    const [vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen] = await Promise.all([
+    const [vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen, zahlungen] = await Promise.all([
       getOverview(),
       getInvoiceSummary(),
       getBackupStatus(),
@@ -52,8 +54,9 @@ export const Route = createFileRoute("/_app/")({
       getDauerbelegPreise(),
       getOverviewCards(),
       getErinnerungenAnzahl(),
+      getFaelligeZahlungen(),
     ]);
-    return { ...vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen };
+    return { ...vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen, zahlungen };
   },
   head: () => ({ meta: [{ title: tabTitel("Übersicht") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: OverviewPage,
@@ -223,6 +226,7 @@ function OverviewPage() {
     ...(angebote ? angebotAufgaben(data.angebote) : []),
     ...vertragAufgaben(data.vertragsfristen),
     ...dauerbelegAufgaben(data.dauerbelegPreise),
+    ...zahlungsAufgaben(data.zahlungen),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {

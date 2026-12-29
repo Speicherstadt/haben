@@ -50,6 +50,15 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 
     pain.001.001.09 nach Anlage 3 des DFÜ-Abkommens der Deutschen Kreditwirtschaft, mit einer Überweisung je Beleg, die die Bank einzeln abbucht. Umlaute schreibt Haben aus (ä → ae), Namen kürzt es auf 70 Zeichen, den Verwendungszweck auf 140.
 
+## Erinnerung an Skonto und Fälligkeit
+
+Haben erinnert auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) und in der [Fristen-Mail](fristen.md#erinnerungen-per-e-mail), sobald sieben Tage oder weniger vor dem Ende eines [Skontos](#skonto) liegen oder ein Beleg fällig ist. Gezählt werden die Belege der [SEPA-Datei](#überweisen-sepa-datei), ohne
+
+- Belege, für die schon eine SEPA-Datei erzeugt ist, auch wenn du sie nicht hochgeladen hast,
+- E-Rechnungen mit Zahlungsart Lastschrift (BT-81: 49 oder 59).
+
+Von einer Lastschrift weiß Haben nur aus der E-Rechnung. Ein abgebuchter Beleg aus PDF, Foto oder [Dauerbeleg](belege-dauerbelege.md) steht deshalb in der Erinnerung, bis der [Bankabgleich](bank.md) die Abbuchung zugeordnet hat. Ohne Fälligkeit am Beleg erinnert Haben nur an das Skonto.
+
 ## Wann Haben nicht überweisen kann
 
 Nicht überweisen kann Haben einen Beleg:

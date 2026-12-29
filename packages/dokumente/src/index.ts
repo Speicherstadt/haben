@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export { perLastschrift } from "./lastschrift.ts";
 export {
   COUNTRY_CODES as LAENDERCODES,
   OBJECT_SCHEME_CODES as ABRECHNUNGSOBJEKT_SCHEMATA,
