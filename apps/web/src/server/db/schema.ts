@@ -4512,7 +4512,7 @@ export type BankConnectionAccount = {
   fetchFrom?: string;
   /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
   fetchFromDerived?: true;
-  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen (Enable Banking, Vivid) */
+  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen */
   lastError?: string;
 };
 

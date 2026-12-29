@@ -1,6 +1,9 @@
 import type { KontoZugang } from "./kontenkarten.ts";
 
-/* Zugänge der Zahlungsdienstleister (#1951) und von Vivid (#2478) für die Kartenleiste, ohne Serverfunktionen, damit Tests sie laden können */
+/*
+ * Zugänge der Zahlungsdienstleister (#1951), von FinTS und von Vivid (#2478) für die Kartenleiste, ohne Serverfunktionen, damit
+ * Tests sie laden können
+ */
 
 type Verbindung = {
   id: string;
@@ -43,27 +46,45 @@ export function anbieterZugaenge(
   });
 }
 
-type VividVerbindung = {
+type Bankverbindung = {
   id: string;
-  status: "aktiv" | "fehler";
+  /** „tan“ gibt es nur bei FinTS */
+  status: "aktiv" | "tan" | "fehler";
   lastSyncAt: Date | string | null;
   lastError: string | null;
   accounts: readonly { bankAccountId: string; lastError?: string }[];
 };
 
+/** Offener Konflikt an einem Konto (openConflicts) */
+type Konflikt = { bankAccountId: string };
+
 /**
- * Je Konto einer Vivid-Verbindung ein Zugang. Der Fehler ist der am Konto: Der an der Verbindung fasst alle Konten zusammen und
- * enthält auch Konflikte. Nur ein vor #2478 abgelehnter Schlüssel steht noch allein an der Verbindung.
+ * Je Konto einer Verbindung ein Zugang. Der Fehler ist der am Konto: Der an der Verbindung fasst alle Konten zusammen und
+ * enthält auch Konflikte. Nur ein abgelehnter Zugang aus der Zeit davor steht noch allein an der Verbindung.
+ *
+ * Lehnt die Bank den Zugang ab (Status „fehler“), ruft Haben bis zu einem neuen kein Konto mehr ab; das geht einem offenen
+ * Konflikt vor. Einen Ausfall versucht Haben von selbst wieder: Dann geht der Konflikt vor, denn „Klären“ steht nur an ihm.
  */
-export function vividZugaenge(verbindungen: readonly VividVerbindung[]): KontoZugang[] {
-  return verbindungen.flatMap((v) =>
-    v.accounts.map((a) => ({
+function bankZugaenge(weg: Pick<KontoZugang, "art" | "weg">, verbindungen: readonly Bankverbindung[], konflikte: readonly Konflikt[]): KontoZugang[] {
+  const imKonflikt = new Set(konflikte.map((k) => k.bankAccountId));
+  return verbindungen.flatMap((v) => {
+    const versuchtWieder = v.status === "aktiv";
+    return v.accounts.map((a) => ({
+      ...weg,
       bankAccountId: a.bankAccountId,
-      art: "vivid" as const,
       verbindungId: v.id,
-      weg: "Vivid",
-      lastSyncAt: v.lastSyncAt,
-      fehler: a.lastError ?? (v.status === "fehler" ? (v.lastError ?? "Fehler") : null),
-    })),
-  );
+      // Ein gescheiterter planmäßiger Lauf setzt den Zeitpunkt auch; dann zählt der letzte Import
+      lastSyncAt: versuchtWieder && !a.lastError ? v.lastSyncAt : null,
+      fehler:
+        v.status === "fehler" ? (a.lastError ?? v.lastError ?? "Fehler") : versuchtWieder && !imKonflikt.has(a.bankAccountId) ? (a.lastError ?? null) : null,
+      freigabe: v.status === "tan",
+      versuchtWieder,
+    }));
+  });
 }
+
+export const fintsZugaenge = (verbindungen: readonly Bankverbindung[], konflikte: readonly Konflikt[]) =>
+  bankZugaenge({ art: "fints", weg: "FinTS" }, verbindungen, konflikte);
+
+export const vividZugaenge = (verbindungen: readonly Bankverbindung[], konflikte: readonly Konflikt[]) =>
+  bankZugaenge({ art: "vivid", weg: "Vivid" }, verbindungen, konflikte);

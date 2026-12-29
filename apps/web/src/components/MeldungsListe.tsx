@@ -5,6 +5,9 @@ import { errorMessage } from "../lib/format.ts";
 /** fokus: bekommt den Fokus, wenn der Auslöser mit der Aktion verschwunden ist, etwa „Zugang ändern“ an einer Zeile mit Fehler */
 export type Meldung = { tone: "ok" | "danger" | "info"; text: string; fokus?: true };
 
+/** Die erste Meldung, das Ergebnis, bekommt den Fokus */
+export const mitFokus = (meldungen: readonly Meldung[]): Meldung[] => meldungen.map((m, i) => (i === 0 ? { ...m, fokus: true } : m));
+
 /**
  * Meldungen eines Bereichs und der Vorgang, der gerade läuft, für FinTS, Enable Banking und Vivid. Nach „Alle abrufen“ stehen die
  * Meldungen mehrerer Banken untereinander; mitBank setzt deshalb vor einen Fehler den Namen der Bank zur ID.

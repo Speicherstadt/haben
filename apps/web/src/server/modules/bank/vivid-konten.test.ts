@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
   /** Fehler je Konto, wie ihn die Zeile unter Verbindungen zeigt */
   const fehlerJeZeile = async () => {
     const [verbindung] = await vivid.listVividConnections();
-    const zugaenge = vividZugaenge([verbindung!]);
+    const zugaenge = vividZugaenge([verbindung!], []);
     return Object.fromEntries(verbindung!.accounts.map((a) => [a.uid, zugaenge.find((z) => z.bankAccountId === a.bankAccountId)?.fehler]));
   };
   const abrufen = async (tag: string) => {

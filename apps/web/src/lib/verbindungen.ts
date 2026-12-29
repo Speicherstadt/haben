@@ -51,10 +51,10 @@ export function statusOhneKonto(status: string): KartenStatus | null {
 }
 
 /**
- * Knopf zum Status, null ohne Status. Bei Enable Banking hilft nach einem Fehlschlag ein neuer Abruf, die Zustimmung gilt ja
- * weiter; eine neue Anmeldung bei der Bank erneuert sie. Bei FinTS, Vivid und den Zahlungsdienstleistern steht der Zugang in
- * Haben und wird dort geändert; bei einem Store, Etsy oder Amazon (#2900, #3138) führt der Knopf zu dessen Verbindung, einen
- * Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur, wo Haben eine Datei annimmt; sonst führt der Knopf zur
+ * Knopf zum Status, null ohne Status. Nach einem Fehlschlag hilft ein neuer Abruf, solange der Zugang zur Bank weiter gilt
+ * (`versuchtWieder`). Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei FinTS, Vivid und den
+ * Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store, Etsy oder Amazon (#2900, #3138)
+ * führt der Knopf zu dessen Verbindung, einen Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur, wo Haben eine Datei annimmt; sonst führt der Knopf zur
  * Einrichtung des Stores oder zum Eintragen von Hand. Liefert eine externe Quelle die Umsätze, gibt es am Konto nichts zu tun
  * (#3940)
  */
@@ -69,7 +69,7 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
     case "Freigabe nötig":
       return ABRUFEN;
     case "Fehlgeschlagen":
-      return store ?? (bank ? ABRUFEN : ZUGANG);
+      return store ?? (zugang?.versuchtWieder ? ABRUFEN : ZUGANG);
     case WAHL_OFFEN:
       return WAEHLEN;
     case "Veraltet":
@@ -114,7 +114,7 @@ export function hinweisText(karte: Karte): string {
       const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
       const satz = `Der letzte Abruf${store ? mitStore(karte, store, "bei") : ""} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."}`;
       if (store) return `${satz} ${pruefen}`;
-      return zugang?.art === "enablebanking" ? `${satz} Haben versucht es beim nächsten planmäßigen Abruf wieder.` : satz;
+      return zugang?.versuchtWieder ? `${satz} Haben versucht es beim nächsten planmäßigen Abruf wieder.` : satz;
     }
     case "Abgelaufen":
       return `${wer} ist abgelaufen. Bis du ${zugang?.art === "enablebanking" ? "sie" : "ihn"} erneuerst, ruft Haben nichts mehr ab.`;

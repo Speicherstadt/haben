@@ -336,21 +336,29 @@ describe("Meldungen von „Alle abrufen“ (#4046)", () => {
     expect(zeige()).toBe(alle);
   });
 
-  it("Enable Banking: „Jetzt abrufen“ gibt den Fokus an das Ergebnis, „Alle abrufen“ an keine Meldung", async () => {
-    bank.eb = [{ id: "n", aspspName: "Nordbank", psuType: "business", status: "aktiv", accounts: [] }];
-    bank.fints = [];
+  it.each([
+    ["Enable Banking", { art: "enablebanking", verbindungId: "n" }, "Nordbank: "],
+    ["FinTS", testbank, "Testbank: "],
+    ["Vivid", { art: "vivid", verbindungId: "v" }, "Vivid: "],
+  ] as const)("%s: „Jetzt abrufen“ gibt den Fokus an das Ergebnis, „Alle abrufen“ an keine Meldung", async (_weg, zugang, name) => {
+    bank.eb = zugang.art === "enablebanking" ? [{ id: "n", aspspName: "Nordbank", psuType: "business", status: "aktiv", accounts: [] }] : [];
+    bank.fints = zugang.art === "fints" ? [verbindung("t", "Testbank", "DE02120300000000202051")] : [];
+    bank.vivid = zugang.art === "vivid" ? [{ id: "v", status: "aktiv", accounts: [{ bankAccountId: "k", name: "Rücklage", ohneAbruf: false }] }] : [];
     await act(async () => bank.neuLaden());
     const mitFokus = () => {
       const html = renderToStaticMarkup(createElement("div", null, abruf.bereich));
       return [...html.matchAll(/<li tabindex="-1"[^>]*>([^<]*)/g)].map((m) => m[1]);
     };
     for (const [error, ergebnis] of [
-      [null, "Nordbank: 2 neue Umsätze."],
-      ["Bank nicht erreichbar", "Nordbank: Bank nicht erreichbar"],
-    ]) {
+      [null, "2 neue Umsätze."],
+      ["Bank nicht erreichbar", `${name}Bank nicht erreichbar`],
+    ] as const) {
+      const lauf = { ok: !error, meldung: error ?? `${name}2 neue Umsätze.`, hinweise: ["Lücke zum vorigen Import"], neu: 2 };
       bank.ebSync = async () => ({ added: 2, gaps: ["Lücke zum vorigen Import"], error });
-      await act(async () => abruf.abrufen({ art: "enablebanking", verbindungId: "n" }));
-      expect(mitFokus()).toEqual([ergebnis]);
+      bank.sync = async (id) => ({ art: "fertig", verbindungId: id, ...lauf });
+      bank.vividSync = async () => lauf;
+      await act(async () => abruf.abrufen(zugang));
+      expect(mitFokus()).toEqual([error ? ergebnis : `${name}${ergebnis}`]);
       await act(async () => abruf.alleAbrufen());
       expect(mitFokus()).toEqual([]);
     }

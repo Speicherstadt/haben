@@ -4,6 +4,7 @@ import { abzurufendeKonten, kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { abrufLaeuft, einzelnerAbruf } from "./abruf-sperre.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { BankError } from "./bank-error.ts";
+import { kontoFehler } from "./eb-abrufstand.ts";
 import { storeStatement } from "./statement-import.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { syncStart } from "./abruf-beginn.ts";
@@ -19,7 +20,7 @@ import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
 import { hostOf, zielPruefen } from "../../ziel.ts";
-import { type AbrufAusloeser, type AbrufBezug, type AbrufKonto, bewerteUmsatzlauf, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
+import { type AbrufAusloeser, type AbrufBezug, type AbrufKonto, bewerteUmsatzlauf, nichtGeholteKonten, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
 
 /*
  * Kontoabruf über FinTS (#654): Umsätze der Konten einer Verbindung holen, je Konto wie eine Datei speichern. Der Abruf
@@ -63,6 +64,18 @@ function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
   return pin === a.pin && bankdaten.systemId === a.kundensystem;
 }
 
+type Status = "aktiv" | "tan" | "fehler";
+
+/**
+ * Die Konten mit dem Ergebnis des Laufs für ihre Karte; der Fehler des vorigen Laufs entfällt. Ein Ausfall steht an jedem Konto, das der
+ * Lauf nicht geholt hat, eine Ablehnung an allen, denn sie hält die ganze Verbindung an. Eine nötige TAN ist kein Fehlschlag.
+ */
+function mitErgebnis(a: Abruf, fehler: string | null, status: Status | null): BankConnectionAccount[] {
+  const gescheitert = fehler === null || status === "tan" ? [] : status === "fehler" ? a.konten : nichtGeholteKonten(a.konten, a.bezug);
+  const ids = new Set(gescheitert.map((k) => k.kontoId));
+  return a.accounts.map(({ lastError: _voriger, ...k }) => ({ ...k, ...(fehler !== null && ids.has(k.bankAccountId) && kontoFehler(fehler)) }));
+}
+
 /**
  * Hält Abrufstand, Bankdaten (BPD, UPD und Kundensystem-ID kann jede Antwort der Bank ändern; verschlüsselt mit der PIN,
  * fints-geheim.ts) und das Ergebnis fest.
@@ -70,7 +83,7 @@ function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
  * Hat jemand den Zugang während des Abrufs geändert, schreibt er nichts in die Zeile (#4045): Sonst stünde wieder die alte PIN
  * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang.
  */
-async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "tan" | "fehler" | null): Promise<FintsSchritt> {
+async function abschliessen(a: Abruf, fehler: string | null, status: Status | null): Promise<FintsSchritt> {
   await withActor(a.actor, async (tx) => {
     const { ciphertext, accounts, id } = schema.fintsConnections;
     const [jetzt] = await tx.select({ ciphertext, accounts }).from(schema.fintsConnections).where(eq(id, a.id)).for("update");
@@ -78,7 +91,7 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
     await tx
       .update(schema.fintsConnections)
       .set({
-        accounts: mitAbrufstand(jetzt.accounts, a.accounts),
+        accounts: mitAbrufstand(jetzt.accounts, mitErgebnis(a, fehler, status)),
         ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
         lastError: fehler,
         ...(fehler === null ? { lastSyncAt: new Date() } : {}),

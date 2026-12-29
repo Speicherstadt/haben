@@ -43,6 +43,8 @@ const konto = (id: string, name: string, iban: string) => ({ id, name, currency:
 const api = {
   /** Vivid nimmt nur diesen Schlüssel an */
   schluessel: SCHLUESSEL,
+  /** Vivid antwortet auf jede Anfrage mit einer Störung */
+  gestoert: false,
   /** Die Umsätze der Rücklage gibt Vivid gerade nicht heraus */
   ruecklageGesperrt: false,
   anfragen: [] as { path: string; key: string | undefined }[],
@@ -63,6 +65,7 @@ test.beforeAll(async ({ browser }) => {
     const send = (status: number, body: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
     const path = (request.url ?? "").replace(/^\/sme-integration/, "");
     api.anfragen.push({ path, key: request.headers.authorization });
+    if (api.gestoert) return send(503, { trace_id: "t", errors: [{ code: "service_unavailable", message: "maintenance" }] });
     if (request.headers.authorization !== api.schluessel) return send(401, { trace_id: "t", errors: [{ code: "invalid_key", message: "unknown key" }] });
     if (path === "/api/v1/ping") return send(200, {});
     if (path === "/api/v1/accounts/current/list")
@@ -175,6 +178,28 @@ test("ein Fehler steht nur an der Zeile seines Kontos", async () => {
   api.ruecklageGesperrt = false;
   await abrufKnopf(RUECKLAGE).click();
   await expect(zeile(RUECKLAGE)).toContainText("Aktiv");
+});
+
+test("fällt Vivid nach einem Konflikt aus, bleibt „Klären“ an seiner Zeile; an der anderen ruft „Jetzt abrufen“ neu ab", async () => {
+  const bisher = api.umsaetze;
+  api.umsaetze = bisher.map((u) => (u.id === "u-1" ? { ...u, amount: "-13.00" } : u));
+  await abrufKnopf(HAUPTKONTO).click();
+  await expect(zeile(HAUPTKONTO).locator(".spalte-status")).toHaveText(/^Konflikt/);
+  api.gestoert = true;
+  await abrufKnopf(HAUPTKONTO).click();
+  await expect(zeile(RUECKLAGE).locator(".spalte-status")).toHaveText(/^Fehlgeschlagen.*Störung \(HTTP 503, service_unavailable\)/);
+  await expect(zeile(HAUPTKONTO).locator(".spalte-status")).toHaveText(/^Konflikt/);
+
+  api.gestoert = false;
+  api.umsaetze = bisher;
+  await zeile(RUECKLAGE).getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  await expect(zeile(RUECKLAGE).locator(".spalte-status")).toHaveText("Aktiv");
+  // Der Knopf am Status ist weg, der Fokus steht auf der Meldung
+  await expect(meldungen().getByText("Vivid: 0 neue Umsätze.")).toBeFocused();
+
+  await zeile(HAUPTKONTO).getByRole("button", { name: "Klären", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Klären", exact: true }).click();
+  await expect(zeile(HAUPTKONTO).locator(".spalte-status")).toHaveText("Aktiv");
 });
 
 test("ein abgelaufener Schlüssel steht an beiden Zeilen; „Zugang ändern“ ersetzt ihn, ohne Umsätze doppelt zu holen", async () => {

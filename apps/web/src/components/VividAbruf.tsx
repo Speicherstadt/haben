@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { Data } from "../routes/_app/-bank-daten.ts";
 import { disconnectVivid, syncVivid } from "../server/functions/vivid.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
-import { type Meldung, MeldungsListe, useMeldungen } from "./MeldungsListe.tsx";
+import { type Meldung, MeldungsListe, mitFokus, useMeldungen } from "./MeldungsListe.tsx";
 import { VividDialog } from "./VividDialog.tsx";
 
 /*
@@ -62,8 +62,10 @@ export function useVividAbruf({ connections }: Data["vivid"]) {
     run(
       c.id,
       async () => {
-        melden(meldungenAus(await sync({ data: c.id })));
-        await router.invalidate();
+        const neue = meldungenAus(await sync({ data: c.id }));
+        // Erst neu laden, dann melden: Gelingt der Abruf, fehlt der Knopf am Status, und den Fokus bekommt die Meldung
+        await router.invalidate({ sync: true });
+        melden(dazu ? neue : mitFokus(neue));
       },
       dazu,
     );
@@ -83,8 +85,7 @@ export function useVividAbruf({ connections }: Data["vivid"]) {
             // Erst neu laden, dann schließen und melden: Der Fokus geht zurück auf den Auslöser; ist der weg, auf die Meldung
             await router.invalidate({ sync: true });
             setDialog(null);
-            const [erste, ...weitere] = meldungenAus(ergebnis);
-            setMeldungen([{ ...erste!, fokus: true }, ...weitere]);
+            setMeldungen(mitFokus(meldungenAus(ergebnis)));
           }}
           onClose={() => setDialog(null)}
         />
