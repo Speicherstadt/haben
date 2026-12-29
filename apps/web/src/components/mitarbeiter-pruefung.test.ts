@@ -202,7 +202,7 @@ describe("Dienstwagen im Mitarbeiterformular", () => {
 
   it("Beginn ist Pflicht, das Ende liegt nicht davor", () => {
     expect(pruefen({ ...ggf, dienstwagen: { ...wagen, ab: "" } }).fehler.dienstwagenAb).toBe("Wähle den Tag, ab dem der Dienstwagen überlassen ist.");
-    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2025-12-31" } }).fehler.dienstwagenBis).toBe("Wähle einen Tag ab dem Beginn.");
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2025-12-31" } }).fehler.dienstwagenBis).toBe("Wähle einen Tag ab „Überlassen ab“.");
     expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2026-01-01" } }).fehler.dienstwagenBis).toBeNull();
   });
 

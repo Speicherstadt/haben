@@ -247,7 +247,7 @@ function dienstwagenLesen(d: LohnDienstwagen | null, t: Texte): { wert: LohnDien
       dienstwagenListenpreis: preis.fehler,
       dienstwagenKm: km === null ? "Trag die Entfernung in vollen Kilometern von 0 bis 1.000 ein." : null,
       dienstwagenAb: !d.ab ? "Wähle den Tag, ab dem der Dienstwagen überlassen ist." : tagMitVierstelligemJahr(d.ab) ? null : JAHR_VIERSTELLIG,
-      dienstwagenBis: !d.bis ? null : !tagMitVierstelligemJahr(d.bis) ? JAHR_VIERSTELLIG : d.ab && d.bis < d.ab ? "Wähle einen Tag ab dem Beginn." : null,
+      dienstwagenBis: !d.bis ? null : !tagMitVierstelligemJahr(d.bis) ? JAHR_VIERSTELLIG : d.ab && d.bis < d.ab ? "Wähle einen Tag ab „Überlassen ab“." : null,
     },
   };
 }

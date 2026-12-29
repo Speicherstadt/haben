@@ -45,6 +45,17 @@ describe("Dienstwagen im Mitarbeiterformular (#2293)", () => {
     expect(html).not.toContain("rechnet Haben");
   });
 
+  it("der Antrieb ist ein Select, kein natives select, und der Zeitraum steht in einer eigenen Zeile nebeneinander (DESIGN.md, Felder)", () => {
+    const html = abschnitt(formular({ ...GGF, dienstwagen: WAGEN }));
+    expect(html).not.toContain("<select");
+    expect(html).toMatch(/role="combobox"[^>]*>(?:<[^>]+>)*Verbrenner/);
+    const [, angaben, zeitraum] = html.split('class="form-row cols-2"');
+    expect(angaben).toContain("Bruttolistenpreis in Euro");
+    expect(angaben).not.toContain("Überlassen");
+    expect(zeitraum).toContain(">Überlassen ab</label>");
+    expect(zeitraum).toContain(">Überlassen bis (optional)</label>");
+  });
+
   it("ohne Entfernung nennt die Vorschau nur die privaten Fahrten", () => {
     const text = abschnitt(formular({ ...GGF, dienstwagen: { ...WAGEN, entfernungKm: 0 } }))
       .replace(/<[^>]+>/g, "")

@@ -1,9 +1,11 @@
-import { CAR_DRIVES, type CarDrive, dienstwagenSachbezug, formatEuro, type LohnDienstwagen } from "@haben/core";
+import { type CarDrive, dienstwagenSachbezug, formatEuro, type LohnDienstwagen } from "@haben/core";
 import { useRef } from "react";
+import { DRIVE_OPTIONS } from "./AssetFormTeile.tsx";
 import { DatumFeld } from "./DatumFeld.tsx";
 import { Field } from "./Field.tsx";
 import { Abschnitt, type AbschnittProps } from "./MitarbeiterAbschnitte.tsx";
 import { neuerDienstwagen } from "./mitarbeiter-pruefung.ts";
+import { Select } from "./Select.tsx";
 
 /*
  * Dienstwagen im Mitarbeiterformular (#2293): die Angaben für den Sachbezug nach der Listenpreismethode (§ 8 Abs. 2
@@ -78,15 +80,7 @@ export function MitarbeiterDienstwagen({ w, set, text, error, gelesen }: Abschni
               }
               announceHint
             >
-              {(control) => (
-                <select {...control} value={d.antrieb} onChange={(e) => aendern({ antrieb: e.target.value as CarDrive })}>
-                  {Object.entries(CAR_DRIVES).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {(control) => <Select {...control} value={d.antrieb} options={DRIVE_OPTIONS} onChange={(antrieb) => aendern({ antrieb: antrieb as CarDrive })} />}
             </Field>
             <Field
               label="Entfernung zur ersten Tätigkeitsstätte in km"
@@ -95,6 +89,9 @@ export function MitarbeiterDienstwagen({ w, set, text, error, gelesen }: Abschni
             >
               {(control) => <input {...control} {...text("dienstwagenKm")} inputMode="numeric" />}
             </Field>
+          </div>
+          {/* Der Zeitraum steht in einer eigenen Zeile nebeneinander, wie Eintritt und Austritt */}
+          <div className="form-row cols-2">
             <Field label="Überlassen ab" hint="Ein angefangener Monat zählt voll." error={error("dienstwagenAb")}>
               {(control) => <DatumFeld {...control} value={d.ab} onChange={(wert) => aendern({ ab: wert })} required />}
             </Field>
