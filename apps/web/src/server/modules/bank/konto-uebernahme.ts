@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { keineExterneQuelle } from "./abruf-bindung.ts";
@@ -7,8 +7,12 @@ import { sitzungVon } from "./eb-verbindungen.ts";
 /**
  * Sperrt alle Bankverbindungen. Vor dem ersten Schreiben jeder Transaktion aufrufen, die kontenUebernehmen nutzt: Schreiben nimmt
  * die Hash-Kette, und wer erst danach eine Verbindung sperrt, verklemmt sich mit einem Abruf, der gerade abschließt.
+ *
+ * Die erste Sperre hält zwei Übernahmen auch dann auseinander, wenn es noch keine Verbindung gibt: Der zweite Vorgang sieht
+ * so die Verbindung und das neu angelegte Konto des ersten.
  */
 export async function verbindungenSperren(tx: Tx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('haben.bankverbindungen'))`);
   for (const tabelle of [schema.fintsConnections, schema.vividConnections, schema.bankConnections])
     await tx.select({ id: tabelle.id }).from(tabelle).orderBy(tabelle.id).for("update");
 }

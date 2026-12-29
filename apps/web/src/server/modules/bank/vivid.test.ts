@@ -8,6 +8,7 @@ const ACTOR = "test-user";
 const HEUTE = "2026-11-18";
 const IBAN_HAUPT = "DE89370400440532013000";
 const IBAN_RUECKLAGE = "DE02120300000000202051";
+const IBAN_NUL = "DE75512108001245126199";
 const SCHLUESSEL = "vivid_sk_v1_testschluessel";
 
 describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
@@ -322,6 +323,20 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über Vivid (Postgres)", () => {
     await vivid.removeVividConnection(ACTOR, eintrag!.id);
     expect(await verbindungen()).toEqual([]);
     expect(await umsaetze(IBAN_HAUPT)).toEqual(vorher);
+  });
+
+  it("verbindet und speichert auch mit einem NUL-Zeichen im Namen des Kontos oder Händlers", async () => {
+    const { vividClient } = await import("@haben/import");
+    const antworten: Record<string, unknown> = {
+      "/api/v1/ping": {},
+      "/api/v1/accounts/current/list": { accounts: [konto("konto-nul", IBAN_NUL, "Rei\u0000se")] },
+      "/api/v1/transactions/list": { transactions: [umsatz("u-nul", "2026-11-12", "-4.00", { merchant: { name: "Kiosk\u0000", city: null, country: "DE" } })] },
+    };
+    const fetch = (async (url: string) => Response.json(antworten[new URL(url).pathname])) as unknown as typeof globalThis.fetch;
+    abruf.setVividClientFactory((o) => vividClient({ ...o, baseUrl: "https://vivid.example", fetch }));
+    expect(await vivid.vividVerbinden(ACTOR, { apiKey: SCHLUESSEL, fetchFrom: "2026-11-01" }, zeit(HEUTE))).toMatchObject({ ok: true, neu: 1 });
+    expect((await verbindungen())[0]!.accounts).toMatchObject([{ name: "Vivid Reise …6199" }]);
+    expect(await umsaetze(IBAN_NUL)).toMatchObject([{ tag: "2026-11-12", betrag: -400, name: "Kiosk" }]);
   });
 });
 
