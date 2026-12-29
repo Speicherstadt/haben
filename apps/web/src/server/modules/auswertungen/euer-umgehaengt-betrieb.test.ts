@@ -112,18 +112,18 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   );
 
-  // Bei Soll berichtigt die Verrechnung auch Entgelt und Umsatzsteuer (#3907), bei Ist nicht
-  it.each([
-    { ...SKR03_IST, gesamt: 114_622 },
-    { ...SKR04_SOLL, gesamt: 114_156 },
-  ])("$kontenrahmen/$versteuerung: 10,00 € Skonto, bezahlt, dann verrechnet", async ({ kontenrahmen, versteuerung, mitLeistung, gesamt }) => {
-    await firma(u, { kontenrahmen, versteuerung });
-    const { id, korrektur } = await umgehaengt(mitLeistung);
-    await bucheAus(id, "skonto", 1_000, "2026-09-12");
-    await zahle(id, 135_250, "2026-09-12");
-    await verrechne(id, korrektur, 5_350);
-    expect(await entgelt()).toEqual({ PV: gesamt - 9_926, LEHRE: 9_926 });
-  });
+  // 1.150,00 € abzüglich 8,44 € Skonto netto. Die Zahlung berücksichtigt die offene Korrektur schon bei Ist (#3962).
+  it.each([SKR03_IST, SKR04_SOLL])(
+    "$kontenrahmen/$versteuerung: 10,00 € Skonto, bezahlt, dann verrechnet",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const { id, korrektur } = await umgehaengt(mitLeistung);
+      await bucheAus(id, "skonto", 1_000, "2026-09-12");
+      await zahle(id, 135_250, "2026-09-12");
+      await verrechne(id, korrektur, 5_350);
+      expect(await entgelt()).toEqual({ PV: 104_230, LEHRE: 9_926 });
+    },
+  );
 
   // 0,01 € weniger bei „LEHRE“: Die 19 % ergeben nur fast null, gerundet auf die Hälfte wäre es alles oder nichts
   it.each([SKR03_IST, SKR04_SOLL])(

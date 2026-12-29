@@ -1,5 +1,5 @@
 {
-  "id": "c52ebcd0-eda0-48c0-b5d6-4399366cb618",
+  "id": "0752b431-7f20-405f-aa10-d067ce717ea2",
   "prevId": "d92cf027-ac56-4939-95ab-92e1b2aeb0bd",
   "version": "7",
   "dialect": "postgresql",
@@ -12511,12 +12511,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "dienstwagen": {
-          "name": "dienstwagen",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "krankenversicherung": {
           "name": "krankenversicherung",
           "type": "text",
@@ -22234,6 +22228,136 @@
       },
       "isRLSEnabled": false
     },
+    "public.mail_bounce_state": {
+      "name": "mail_bounce_state",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "mailbox": {
+          "name": "mailbox",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "uid_validity": {
+          "name": "uid_validity",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_uid": {
+          "name": "last_uid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_error": {
+          "name": "last_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mail_bounce_state_single_row": {
+          "name": "mail_bounce_state_single_row",
+          "value": "\"mail_bounce_state\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mail_bounces": {
+      "name": "mail_bounces",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "mail_log_id": {
+          "name": "mail_log_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reported_at": {
+          "name": "reported_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dismissed_at": {
+          "name": "dismissed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mail_bounces_mail_log_id_mail_log_id_fk": {
+          "name": "mail_bounces_mail_log_id_mail_log_id_fk",
+          "tableFrom": "mail_bounces",
+          "tableTo": "mail_log",
+          "columnsFrom": [
+            "mail_log_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "mail_bounces_recipient": {
+          "name": "mail_bounces_recipient",
+          "nullsNotDistinct": false,
+          "columns": [
+            "mail_log_id",
+            "recipient"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.mail_log": {
       "name": "mail_log",
       "schema": "",
@@ -22343,6 +22467,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::text[]"
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -22524,6 +22654,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "bounce_check": {
+          "name": "bounce_check",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "reminder_to": {
           "name": "reminder_to",

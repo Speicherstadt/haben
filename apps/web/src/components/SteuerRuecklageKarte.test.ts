@@ -3,9 +3,11 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { SteuerRuecklageBericht } from "../server/modules/liquiditaet/index.ts";
-import { ruecklageHinweise, ruecklageMeldung, ruecklageSatzEingabe, SteuerRuecklageKarte } from "./SteuerRuecklageKarte.tsx";
+import { ruecklageMeldung } from "../lib/use-ruecklage-speichern.ts";
+import { gewinnanteileEingabe } from "./GewinnanteileForm.tsx";
+import { ruecklageHinweise, ruecklageSatzEingabe, SteuerRuecklageKarte } from "./SteuerRuecklageKarte.tsx";
 
-vi.mock("../server/functions/liquiditaet.ts", () => ({ saveRuecklageSatz: vi.fn() }));
+vi.mock("../server/functions/liquiditaet.ts", () => ({ saveGewinnanteile: vi.fn(), saveRuecklageSatz: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ invalidate: vi.fn() }),
@@ -27,6 +29,7 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     jahr: 2026,
     satz: 3_000,
     gewinn: 4_000_000,
+    gewinnanteile: null,
     gezahlt: 600_000,
     keineVorauszahlungen: false,
     gewerbe: null,
@@ -39,7 +42,8 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     vorhanden: 700_000,
     ...teil,
   };
-  const { satz, gewinn, gezahlt, vorhanden, gewerbe } = basis;
+  const { satz, gezahlt, vorhanden, gewerbe } = basis;
+  const gewinn = basis.gewinn + (basis.gewinnanteile?.bisHeute ?? 0);
   const umsatzsteuer = basis.sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, basis.umsatzsteuer.betrag);
   return {
     ...basis,
@@ -128,6 +132,99 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
   });
 });
 
+describe("Steuer-Rücklage: Gewinnanteile aus Gesellschaften (#4219)", () => {
+  /** 12.000 € im Jahr, Ende September 9.000 € */
+  const gewinnanteile = { jahr: 2026, zeilen: [{ bezeichnung: "Atelier Nord GbR", betrag: 1_200_000 }], imJahr: 1_200_000, bisHeute: 900_000 };
+  const ZEILE = "Gewinnanteile aus Gesellschaften, geschätzt (12.000,00 € im Jahr)";
+  const OHNE_ANTEILE = "Die Gewerbesteuer rechnet nur mit dem Gewinn deines Betriebs, ohne die Gewinnanteile (§ 8 Nr. 8, § 9 Nr. 2 GewStG).";
+
+  it("stehen als eigene Zeile unter dem Gewinn und zählen im Anteil mit", () => {
+    expect(text({ gewinnanteile })).toContain(`40.000,00 € ${ZEILE} 9.000,00 € Davon 30 % 14.700,00 €`);
+    expect(text()).toContain("40.000,00 € Davon 30 % 12.000,00 €");
+    expect(text()).not.toContain("geschätzt (");
+  });
+
+  it("ein erwarteter Verlust steht mit Minus und mindert den Anteil", () => {
+    const verlust = { ...gewinnanteile, zeilen: [{ bezeichnung: "Atelier Nord GbR", betrag: -1_200_000 }], imJahr: -1_200_000, bisHeute: -900_000 };
+    expect(text({ gewinnanteile: verlust })).toContain("geschätzt (-12.000,00 € im Jahr) -9.000,00 € Davon 30 % 9.300,00 €");
+  });
+
+  it("der Abschnitt ist eingeklappt und nennt den Stand", () => {
+    expect(html()).toMatch(/<details><summary><h3 id="liq-gewinnanteile">Gewinnanteile aus Gesellschaften<\/h3>/);
+    expect(text()).toContain("Gewinnanteile aus Gesellschaften nichts eingetragen");
+    expect(text()).not.toContain("Gewinnanteile speichern");
+    expect(text({ gewinnanteile })).toContain("Gewinnanteile aus Gesellschaften 12.000,00 € im Jahr, geschätzt");
+    expect(text({ gewinnanteile })).toContain("Gewinnanteile speichern");
+  });
+
+  it("im neuen Jahr zählt die Schätzung weiter und trägt „bitte prüfen“, der Abschnitt steht offen", () => {
+    const t = text({ jahr: 2027, gewinnanteile });
+    expect(t).toContain(`${ZEILE} Bitte prüfen Schätzung aus 2026 9.000,00 €`);
+    expect(t).toContain("Gewinnanteile aus Gesellschaften Schätzung aus 2026, bitte prüfen");
+    expect(t).toContain("Für 2027 übernehmen");
+    expect(html({ jahr: 2027, gewinnanteile })).toContain('<details open="">');
+    expect(text({ gewinnanteile })).not.toMatch(/bitte prüfen/i);
+  });
+
+  it("sind im neuen Jahr alle Zeilen entfernt, gibt es nichts zu übernehmen", () => {
+    expect(text({ jahr: 2027, gewinnanteile: { ...gewinnanteile, zeilen: [] } })).not.toContain("übernehmen");
+  });
+
+  it("ohne Prozentsatz fehlt der Abschnitt", () => {
+    expect(text({ satz: null, gewinnanteile })).not.toContain("Gewinnanteile aus Gesellschaften");
+  });
+
+  it.each(["inhaber", "steuerberatung"])("mit Gewerbesteuer (%s): Gewinnanteile zählen nur im Anteil und nicht in der Gewerbesteuer", (rolle) => {
+    const gewerbe = { hebesatz: 410, betrag: 509_220, gezahlt: 300_000, vorgeschlagen: false };
+    const t = text({ gewinn: 6_000_000, gewinnanteile, gewerbe }, rolle);
+    // 30 % von 69.000 € sind 20.700 €; die Gewerbesteuer bleibt bei der aus 60.000 €
+    expect(t).toContain(`60.000,00 € ${ZEILE} 9.000,00 € Davon 30 % 20.700,00 €`);
+    expect(t).toContain("Gewerbesteuer (Hebesatz 410 %) 5.092,20 €");
+    expect(t).toContain("Zurückzulegen 18.692,20 €");
+    expect(t).toContain(OHNE_ANTEILE);
+  });
+
+  it("den Hinweis zur Gewerbesteuer gibt es nur, wenn beides in der Rechnung steht", () => {
+    const gewerbe = { hebesatz: 410, betrag: 0, gezahlt: 0, vorgeschlagen: false };
+    expect(text({ gewinnanteile })).not.toContain("Gewerbesteuer");
+    expect(text({ gewerbe })).not.toContain(OHNE_ANTEILE);
+    expect(text({ gewinnanteile, gewerbe: "ohneHebesatz" })).not.toContain(OHNE_ANTEILE);
+  });
+
+  it("die Steuerberatung sieht Zeile und „bitte prüfen“, aber kein Formular", () => {
+    expect(text({ jahr: 2027, gewinnanteile }, "steuerberatung")).toContain(`${ZEILE} Bitte prüfen Schätzung aus 2026`);
+    expect(html({ jahr: 2027, gewinnanteile }, "steuerberatung")).not.toMatch(/<form|<input|<details/);
+  });
+
+  it("der Anhaltspunkt für den Prozentsatz nennt die Gewinnanteile nur, wenn es welche gibt", () => {
+    expect(text({ gewinnanteile })).toContain("durch den damaligen Gewinn samt Gewinnanteilen teilen.");
+    expect(text()).toContain("durch den damaligen Gewinn teilen.");
+  });
+});
+
+describe("Steuer-Rücklage: Eingabe der Gewinnanteile (#4219)", () => {
+  const zeile = (bezeichnung: string, betrag: string) => ({ key: "a", bezeichnung, betrag });
+
+  it("liest Bezeichnung und Betrag, auch einen Verlust", () => {
+    expect(gewinnanteileEingabe([zeile(" Atelier Nord GbR ", "12.000"), { ...zeile("Werkhof OHG", "-2.500,50"), key: "b" }])).toEqual({
+      anteile: [
+        { bezeichnung: "Atelier Nord GbR", betrag: 1_200_000 },
+        { bezeichnung: "Werkhof OHG", betrag: -250_050 },
+      ],
+      fehler: { "bezeichnung-a": null, "betrag-a": null, "bezeichnung-b": null, "betrag-b": null },
+    });
+  });
+
+  it("meldet fehlende Angaben am Feld", () => {
+    expect(gewinnanteileEingabe([zeile(" ", "viel")]).fehler).toEqual({
+      "bezeichnung-a": "Trag die Gesellschaft ein, etwa „Atelier Nord GbR“.",
+      "betrag-a": "Trag einen Betrag ein, etwa 12.000, einen Verlust mit Minus davor.",
+    });
+    expect(gewinnanteileEingabe([zeile("Werkhof OHG", "-1.000.000.000,01")]).fehler["betrag-a"]).toBe("Höchstens 1.000.000.000,00\u00a0€.");
+    expect(gewinnanteileEingabe([zeile("Werkhof OHG", "0")]).fehler["betrag-a"]).toBeNull();
+  });
+});
+
 describe("Steuer-Rücklage: Hinweise (#1629)", () => {
   it("keine Vorauszahlungen festgesetzt: die ganze Steuer kommt mit dem Bescheid, außer es ist etwas gezahlt", () => {
     const satz = "Nach deinen Angaben sind keine Vorauszahlungen festgesetzt. Die ganze Einkommensteuer für 2026 kommt dann auf einmal mit dem Bescheid.";
@@ -183,8 +280,10 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     const gedeckt = { gewerbe, vorhanden: 790_000 };
     expect(text(gedeckt)).toContain("Gedeckt (ohne Gewerbesteuer)");
     expect(text({ gewerbe })).toContain("Es fehlen 900,00 € (ohne Gewerbesteuer)");
-    expect(ruecklageMeldung(3_000, bericht(gedeckt))).toBe("Prozentsatz gespeichert. Gedeckt (ohne Gewerbesteuer).");
-    expect(ruecklageMeldung(3_000, bericht({ gewerbe, vorhanden: null }))).toContain("(ohne Gewerbesteuer)");
+    for (const gespeichert of ["Prozentsatz gespeichert.", "Gewinnanteile für 2026 gespeichert."]) {
+      expect(ruecklageMeldung(gespeichert, bericht(gedeckt))).toBe(`${gespeichert} Gedeckt (ohne Gewerbesteuer).`);
+      expect(ruecklageMeldung(gespeichert, bericht({ gewerbe, vorhanden: null }))).toContain("(ohne Gewerbesteuer)");
+    }
   });
 
   it("lässt den Zusatz bei einem langen Fehlbetrag am Handy separat umbrechen", () => {
@@ -218,13 +317,15 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
 describe("Steuer-Rücklage: Meldung nach dem Speichern (#1629)", () => {
   // Das Ergebnis steht über dem Feld, am Handy außer Sicht und ohne Ansage
   it("nennt das Ergebnis", () => {
-    expect(ruecklageMeldung(3_000, bericht())).toBe("Prozentsatz gespeichert. Es fehlen 900,00\u00a0€.");
-    expect(ruecklageMeldung(3_000, bericht({ vorhanden: 790_000 }))).toBe("Prozentsatz gespeichert. Gedeckt.");
+    expect(ruecklageMeldung("Prozentsatz gespeichert.", bericht())).toBe("Prozentsatz gespeichert. Es fehlen 900,00\u00a0€.");
+    expect(ruecklageMeldung("Prozentsatz gespeichert.", bericht({ vorhanden: 790_000 }))).toBe("Prozentsatz gespeichert. Gedeckt.");
   });
 
   it("ohne Kontostand, was zurückzulegen ist; ohne Prozentsatz, dass er weg ist", () => {
-    expect(ruecklageMeldung(3_000, bericht({ konten: [], vorhanden: null }))).toBe("Prozentsatz gespeichert. Zurückzulegen: 7.900,00\u00a0€.");
-    expect(ruecklageMeldung(null, bericht({ satz: null }))).toBe("Prozentsatz entfernt.");
+    expect(ruecklageMeldung("Prozentsatz gespeichert.", bericht({ konten: [], vorhanden: null }))).toBe(
+      "Prozentsatz gespeichert. Zurückzulegen: 7.900,00\u00a0€.",
+    );
+    expect(ruecklageMeldung("Prozentsatz entfernt.", bericht({ satz: null }))).toBe("Prozentsatz entfernt.");
   });
 });
 

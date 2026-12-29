@@ -215,6 +215,7 @@ describe("Struktur der Module", () => {
         "middleware.ts",
         "nur-lesen.ts",
         "rollen.ts",
+        "scheduled-job.ts",
         "scheduler.ts",
         "secret-dateien.ts",
         "security-headers.ts",

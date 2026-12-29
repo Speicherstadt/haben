@@ -1,4 +1,15 @@
-import { isEinzelunternehmen, kalenderjahr, steuerRuecklage, type BasisPoints, type Cents, type Prozent, type Ruecklage } from "@haben/core";
+import {
+  isEinzelunternehmen,
+  jahresbetragBis,
+  kalenderjahr,
+  steuerRuecklage,
+  type BasisPoints,
+  type Cents,
+  type Gewinnanteil,
+  type Prozent,
+  type Ruecklage,
+} from "@haben/core";
+import type { TaxpayerData } from "../../db/schema.ts";
 import { gezahlteSteuern } from "../bank/index.ts";
 import { gewinnImJahr } from "../finanzamt/index.ts";
 import { einzelGewerbesteuerJahr } from "../jahreserklaerung/index.ts";
@@ -22,6 +33,11 @@ export interface SteuerRuecklageBericht {
   /** Eigener Prozentsatz vom Gewinn; null = noch keiner eingetragen */
   satz: BasisPoints | null;
   gewinn: Cents;
+  /**
+   * Geschätzte Gewinnanteile aus Personengesellschaften (#4219), die zum Gewinn der Person zählen (§ 15 Abs. 1 Satz 1 Nr. 2,
+   * § 18 Abs. 4 EStG); null ohne Eintrag. Liegt `jahr` vor dem laufenden, ist die Schätzung noch nicht bestätigt.
+   */
+  gewinnanteile: { jahr: number; zeilen: Gewinnanteil[]; imJahr: Cents; bisHeute: Cents } | null;
   /** Für das Jahr zugeordnete Einkommensteuer, Soli und Kirchensteuer, Erstattungen abgezogen */
   gezahlt: Cents;
   /** Nach den persönlichen Angaben sind keine Vorauszahlungen festgesetzt: Die ganze Steuer kommt mit dem Bescheid */
@@ -39,7 +55,17 @@ export interface SteuerRuecklageBericht {
   ergebnis: Ruecklage | null;
 }
 
-/** Das Werteblatt rechnet mit dem bisherigen Gewinn und dem ganzen Freibetrag (§ 11 GewStG). Bescheidwerte gelten nur für Anlage G. */
+function gewinnanteileBis({ gewinnanteile }: TaxpayerData, heute: string): SteuerRuecklageBericht["gewinnanteile"] {
+  if (!gewinnanteile) return null;
+  const imJahr = gewinnanteile.zeilen.reduce((summe, z) => summe + z.betrag, 0);
+  return { ...gewinnanteile, imJahr, bisHeute: jahresbetragBis(imJahr, heute) };
+}
+
+/**
+ * Das Werteblatt rechnet mit dem bisherigen Gewinn und dem ganzen Freibetrag (§ 11 GewStG). Bescheidwerte gelten nur für Anlage G.
+ * `gewinn` ist der des eigenen Betriebs: Anteile an Gewinn und Verlust einer Mitunternehmerschaft gehören nicht in seinen
+ * Gewerbeertrag (§ 9 Nr. 2, § 8 Nr. 8 GewStG), ihre Gewerbesteuer schuldet die Gesellschaft (§ 5 Abs. 1 Satz 3 GewStG).
+ */
 async function gewerbesteuerImJahr(company: Company, jahr: number, gewinn: Cents, gezahlt: Cents): Promise<SteuerRuecklageBericht["gewerbe"]> {
   const blatt = await einzelGewerbesteuerJahr(jahr, gewinn, company);
   if (!blatt) return null;
@@ -67,11 +93,13 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
   const bekannt = konten.flatMap((k) => (k.stand === null ? [] : [k.stand]));
   const vorhanden = bekannt.length === 0 ? null : bekannt.reduce((summe, stand) => summe + stand, 0);
   const satz = company.taxpayer.ruecklageSatz ?? null;
+  const gewinnanteile = gewinnanteileBis(company.taxpayer, heute);
   const ust = sondervorauszahlungen.reduce((summe, s) => summe + s.betrag, umsatzsteuer.betrag);
   return {
     jahr,
     satz,
     gewinn,
+    gewinnanteile,
     gezahlt,
     keineVorauszahlungen: company.taxpayer.keineVorauszahlungen ?? false,
     gewerbe,
@@ -80,6 +108,15 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     konten: konten.map(({ id, name, stand, datum }) => ({ id, name, stand, datum })),
     vorhanden,
     ergebnis:
-      satz === null ? null : steuerRuecklage({ gewinn, satz, gezahlt, gewerbe: typeof gewerbe === "object" ? gewerbe : null, umsatzsteuer: ust, vorhanden }),
+      satz === null
+        ? null
+        : steuerRuecklage({
+            gewinn: gewinn + (gewinnanteile?.bisHeute ?? 0),
+            satz,
+            gezahlt,
+            gewerbe: typeof gewerbe === "object" ? gewerbe : null,
+            umsatzsteuer: ust,
+            vorhanden,
+          }),
   };
 }

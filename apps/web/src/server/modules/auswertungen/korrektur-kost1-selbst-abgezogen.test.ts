@@ -76,8 +76,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
   );
 
   /*
-   * Dazu 100,00 € „PV“ zu 7 % (1.416,00 €): Eine Zahlung vor der Verrechnung behält die Sätze der Rechnung und trifft den Rest darum
-   * nur zusammen, nicht je Satz. Bezahlt sind 1.297,00 € mit 191,44 € und 6,41 € Umsatzsteuer, alles „PV“, davon gehen 4,75 € ab.
+   * Dazu 100,00 € „PV“ zu 7 % (1.416,00 €). Zieht der Kunde die Korrektur ab, entfallen schon vor der Verrechnung 190,00 €
+   * und 7,00 € Umsatzsteuer auf „PV“ (#3962). Jede Erstattung nimmt davon 4,75 € zurück.
    */
   const ZWEI_SAETZE = MIT_LEISTUNG_ODER_IST.filter((f) => f.leistung && f.versteuerung === "ist").flatMap((fall) =>
     [true, false].flatMap((verrechnet) => ["einzelunternehmen", "gmbh"].map((rechtsform) => ({ ...fall, verrechnet, rechtsform }))),
@@ -93,15 +93,14 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       if (verrechnet) await verrechne(id, erste, 11_900);
       const zweite = await korrektur(id, wenigerPv);
       await zahle(zweite, -2_975, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: 19_310 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_225 });
       await zahle(zweite, -2_975, "2026-10-04");
-      expect((await steuer()).faellig).toEqual({ PV: 18_835 });
+      expect((await steuer()).faellig).toEqual({ PV: 18_750 });
     },
     60_000,
   );
 
-  // Die Hälfte von „LEHRE“ bleibt berechnet: 1.356,50 € von 1.416,00 € bezahlt, 206,92 € Umsatzsteuer. Davon 59,50 € für „LEHRE“ mit
-  // 9,50 €, der Rest ist „PV“; dort gehen 4,75 € ab
+  // Die Hälfte von „LEHRE“ bleibt berechnet: Auf 50,00 € für „LEHRE“ entfallen 9,50 €, bei „PV“ gehen von 197,00 € noch 4,75 € ab.
   it.each(IST.filter((f) => f.leistung))(
     "$kontenrahmen/ist: Bei zwei Steuersätzen teilt die Zahlung nach dem, was nach der Korrektur berechnet bleibt",
     async (fall) => {
@@ -110,19 +109,19 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       await korrektur(id, [{ ...LEHRE, netto: -5_000 }]);
       await zahle(id, 135_650, "2026-09-12");
       await zahle(await korrektur(id, wenigerPv), -2_975, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: 19_267, LEHRE: 950 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_225, LEHRE: 950 });
     },
     60_000,
   );
 
   /*
-   * Rechnung wie oben mit 216,00 € Umsatzsteuer, die Zahlung erledigt immer alles. „LEHRE“ ist zurückgenommen, ihre Umsatzsteuer steht
-   * also ganz bei „PV“: 216,00 € im Verhältnis von Zahlung und 1.416,00 €.
+   * Rechnung wie oben mit 216,00 € Umsatzsteuer, die Zahlung erledigt immer alles. „LEHRE“ entfällt. Mit der letzten Zahlung
+   * bleiben die 190,00 € auf „PV“ und bei der Teilzahlung auch die 7,00 € auf die zweite Position von „PV“.
    */
   it.each(
     IST.filter((f) => f.leistung).flatMap((fall) => [
-      { ...fall, was: "auch der Satz von 7 % ganz zurückgenommen", vorher: 0, nimmt: [minus(LEHRE), minus(SIEBEN)], zahlt: 119_000, PV: 18_153 },
-      { ...fall, was: "die Hälfte schon vor der Korrektur bezahlt", vorher: 70_800, nimmt: [minus(LEHRE)], zahlt: 58_900, PV: 19_785 },
+      { ...fall, was: "auch der Satz von 7 % ganz zurückgenommen", vorher: 0, nimmt: [minus(LEHRE), minus(SIEBEN)], zahlt: 119_000, PV: 19_000 },
+      { ...fall, was: "die Hälfte schon vor der Korrektur bezahlt", vorher: 70_800, nimmt: [minus(LEHRE)], zahlt: 58_900, PV: 19_700 },
     ]),
   )(
     "$kontenrahmen/ist, zwei Steuersätze, $was: „LEHRE“ bleibt bei null",
@@ -156,10 +155,8 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
   );
 
   /*
-   * Stellt die Korrektur „LEHRE“ auf 7 % um (−12,00 €), behält die Zahlung die Sätze der Rechnung: In den 1.404,00 € stecken 1.297,91 € zu
-   * 19 % und 106,09 € zu 7 %. „LEHRE“ behält davon ihre 107,00 € zu 19 % (17,08 €), alles andere ist „PV“. Ohne Leistungsdatum bleibt es
-   * bei den Erlösen der Rechnung.
-   * Die Erstattung der Korrektur nimmt 19,00 € zu 19 % und gibt 7,00 € zu 7 %.
+   * Stellt die Korrektur „LEHRE“ auf 7 % um (−12,00 €), bleiben 1.000,00 € „PV“ zu 19 % und je 100,00 € „PV“ und „LEHRE“
+   * zu 7 %. Die Erstattung der Korrektur nimmt 19,00 € zu 19 % und gibt 7,00 € zu 7 %.
    */
   it.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Bei der Umstellung auf einen Satz der Rechnung hat „LEHRE“ brutto, was für sie bezahlt ist",
@@ -168,10 +165,9 @@ describe.skipIf(!testDatabaseUrl)("Korrektur schon beim Bezahlen abgezogen, Umsa
       const id = await rechnung([PV, LEHRE, SIEBEN]);
       const umstellung = await korrektur(id, [minus(LEHRE), { ...LEHRE, satz: 700 }]);
       await zahle(id, 140_400, "2026-09-12");
-      const [pv, lehre] = fall.leistung ? [19_709, 1_708] : [19_533, 1_884];
-      expect((await steuer()).faellig).toEqual({ PV: pv, LEHRE: lehre });
+      expect((await steuer()).faellig).toEqual({ PV: 19_700, LEHRE: 700 });
       await zahle(umstellung, -1_200, "2026-10-03");
-      expect((await steuer()).faellig).toEqual({ PV: pv, LEHRE: lehre! - 1_200 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_700, LEHRE: -500 });
     },
     60_000,
   );

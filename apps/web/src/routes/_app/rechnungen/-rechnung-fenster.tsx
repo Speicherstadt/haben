@@ -2,7 +2,7 @@ import { belegartWorte, formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DokumentFenster, useVorschauDaten, type useVorschauFenster } from "../../../components/DokumentVorschau.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
-import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
+import { RechnungVorschau } from "../../../components/RechnungVorschau.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
 import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -32,7 +32,7 @@ export function RechnungFenster({
       titel={invoice.customer}
       dokument={
         invoice.number ? (
-          <PdfVorschau key={invoice.id} src={`/api/rechnung/${invoice.id}/pdf`} title={invoice.customer} />
+          <RechnungVorschau key={invoice.id} id={invoice.id} title={invoice.customer} fremd={invoice.uebernommen} />
         ) : (
           <p className="muted" style={{ margin: 0 }}>
             Ein Entwurf hat noch kein PDF.

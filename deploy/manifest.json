@@ -389,6 +389,13 @@
         "type": "string",
         "maxLength": 500
       },
+      "HABEN_NUR_OEFFENTLICHE_ZIELE": {
+        "ebene": "betreiber",
+        "description": "Für gehostete Instanzen: ausgehende Verbindungen nur an öffentliche Adressen, nicht ins eigene Netz.",
+        "default": "false",
+        "type": "string",
+        "enum": ["true", "false"]
+      },
       "HABEN_BETREIBER_DIR": {
         "ebene": "betreiber",
         "description": "Verzeichnis im Container mit Marke, Zeichen, Schrift und Stil des Betreibers.",

@@ -56,6 +56,7 @@ export function CashInvoiceFields({
 
   const parsed = parseEuro(amount);
   const rest = parsed === null ? 0 : invoice.open - parsed;
+  const teilzahlung = rest > 0 && parsed !== null && parsed > 0;
   const taken = parsed === null ? undefined : skontoGezogen(invoice.skonto, date, parsed);
   const skonto = rest > 0 && !invoice.offeneKorrektur && (skontoChoice ?? taken !== undefined);
   const running = invoice.skonto.filter((s) => date <= s.paidBy);
@@ -80,14 +81,13 @@ export function CashInvoiceFields({
           </select>
         )}
       </Field>
-      <Field label="Betrag (€)" describedBy="cash-invoice-open">
+      <Field label="Betrag (€)" describedBy={teilzahlung && invoice.offeneKorrektur ? "cash-invoice-open cash-invoice-korrektur" : "cash-invoice-open"}>
         {(control) => (
           <input {...control} name="amount" inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
         )}
       </Field>
       <p id="cash-invoice-open" className="small muted" style={{ margin: 0, alignSelf: "end" }}>
-        Rechnung vom {formatDate(invoice.date)}, offen {formatEuro(invoice.open)}.
-        {rest > 0 && parsed !== null && parsed > 0 && ` Danach bleiben ${formatEuro(rest)} offen.`}
+        Rechnung vom {formatDate(invoice.date)}, offen {formatEuro(invoice.open)}.{teilzahlung && ` Danach bleiben ${formatEuro(rest)} offen.`}
         {parsed !== null && rest < 0 && ` Die Rechnung ist damit bezahlt; ${formatEuro(-rest)} darüber werden eine weitere Einnahme.`}
       </p>
       {running.length > 0 && (
@@ -121,20 +121,18 @@ export function CashInvoiceFields({
           {extraKostenstellen}
         </fieldset>
       )}
-      {rest > 0 && parsed !== null && parsed > 0 && (
-        <RestAlsSkonto rest={rest} offeneKorrektur={invoice.offeneKorrektur} checked={skonto} onChange={setSkontoChoice} />
-      )}
+      {teilzahlung && <RestAlsSkonto rest={rest} offeneKorrektur={invoice.offeneKorrektur} checked={skonto} onChange={setSkontoChoice} />}
     </>
   );
 }
 
-/** Rest als Skonto ausbuchen; bei offener Korrektur stattdessen der Hinweis, sie zuerst zu verrechnen */
+/** Bei offener Korrektur steht der Skontobetrag hier noch nicht fest. */
 function RestAlsSkonto(props: { rest: Cents; offeneKorrektur: boolean; checked: boolean; onChange: (checked: boolean) => void }) {
   if (props.offeneKorrektur) {
     return (
-      <p className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
-        Eine offene Korrektur mindert den Rest; als Skonto ausbuchen geht er hier erst, wenn sie verrechnet ist. Verrechne sie zuerst an der Rechnung und trage
-        danach hier die Bareinnahme ein.
+      <p id="cash-invoice-korrektur" className="small muted" style={{ gridColumn: "1 / -1", margin: 0 }}>
+        Die Bareinnahme kannst du schon eintragen. Verrechne die offene Korrektur zuerst an der Rechnung, wenn sie einen neuen Steuersatz einführt oder du hier
+        gleich Skonto ausbuchen willst.
       </p>
     );
   }

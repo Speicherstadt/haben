@@ -265,6 +265,10 @@ export const envSchema = z
       description: "Anmelden, Lesen und Exportieren erlauben, fachliche Änderungen und Hintergrundjobs anhalten.",
     }),
     HABEN_READONLY_HINWEIS: leseHinweis.meta({ ebene: "instanz", description: "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung." }),
+    HABEN_NUR_OEFFENTLICHE_ZIELE: schalter.meta({
+      ebene: "betreiber",
+      description: "Für gehostete Instanzen: ausgehende Verbindungen nur an öffentliche Adressen, nicht ins eigene Netz.",
+    }),
     HABEN_BETREIBER_DIR: z
       .string()
       .optional()

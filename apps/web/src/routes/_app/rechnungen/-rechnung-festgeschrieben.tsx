@@ -6,6 +6,7 @@ import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx
 import { MailVerlauf } from "../../../components/MailVerlauf.tsx";
 import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
+import { UndeliveredMails } from "../../../components/UndeliveredMails.tsx";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type Notice, useAction } from "../../../lib/use-action.ts";
@@ -14,7 +15,7 @@ import type { CorrectionSelection } from "../../../server/modules/rechnungen/ind
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { KorrekturAktionen } from "../../../components/KorrekturAktionen.tsx";
-import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
+import { RechnungVorschau } from "../../../components/RechnungVorschau.tsx";
 import { Ausbuchungen, Payments, useAusbuchen } from "./-rechnung-zahlungen.tsx";
 import { beimKunden, type Detail, naechsterSchritt, titleOf, versendet } from "./-rechnung-daten.ts";
 import { Korrekturen } from "./-rechnung-korrekturen.tsx";
@@ -64,7 +65,12 @@ export function FinalInvoice({ data }: { data: Detail }) {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <PdfVorschau src={`/api/rechnung/${invoice.id}/pdf`} title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`} />
+        <RechnungVorschau
+          id={invoice.id}
+          title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`}
+          fremd={invoice.externalSource === "fremdsystem"}
+          karte
+        />
         <div className="stack">
           <RechnungAngaben data={data} cancelled={cancelled} />
 
@@ -80,7 +86,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
               setMailing(null);
               focusOpenMail();
             }}
-            onCancelled={setMailNotice}
+            onNotice={setMailNotice}
           />
 
           <Ratenzahlung
@@ -139,7 +145,7 @@ function MailKarte({
   onSend,
   onDone,
   onCancel,
-  onCancelled,
+  onNotice,
 }: {
   data: Detail;
   inhaber: boolean;
@@ -149,13 +155,15 @@ function MailKarte({
   onSend: () => void;
   onDone: (message: string) => void;
   onCancel: () => void;
-  onCancelled: (notice: Notice) => void;
+  onNotice: (notice: Notice) => void;
 }) {
   const { invoice, scheduledMail } = data;
+  const titel = (m: { kind: string }) => (m.kind === "rechnung" ? titleOf(invoice) : m.kind === "mahnung" ? "Mahnung" : "Ratenzahlung");
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
-      <MailVerlauf mails={data.mails} titel={(m) => (m.kind === "rechnung" ? titleOf(invoice) : m.kind === "mahnung" ? "Mahnung" : "Ratenzahlung")} />
+      <UndeliveredMails kind="rechnung" id={invoice.id} mails={data.undelivered} titel={titel} readOnly={!inhaber} onDismissed={onNotice} />
+      <MailVerlauf mails={data.mails} titel={titel} />
       <NoticeBanner notice={notice} />
       {scheduledMail && !formOffen && (
         <ScheduledMailEntry
@@ -165,7 +173,7 @@ function MailKarte({
           readOnly={!inhaber}
           primary={primaer}
           onEdit={onSend}
-          onCancelled={onCancelled}
+          onCancelled={onNotice}
         />
       )}
       {!inhaber ? null : formOffen ? (

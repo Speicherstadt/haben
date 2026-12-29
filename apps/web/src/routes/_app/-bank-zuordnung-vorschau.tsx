@@ -1,12 +1,12 @@
 import { BelegVorschau } from "../../components/BelegVorschau.tsx";
 import { Icon } from "../../components/Icon.tsx";
 import { vorgangZumBeleg } from "../../components/Ledger.tsx";
-import { PdfVorschau } from "../../components/PdfVorschau.tsx";
+import { RechnungVorschau } from "../../components/RechnungVorschau.tsx";
 import { PreviewDialog } from "../../components/PreviewDialog.tsx";
 import type { Allocation } from "./-bank-daten.ts";
 
 /** Was die Vorschau zeigt: das gespeicherte PDF einer Rechnung oder die Datei eines Belegs */
-export type VorschauZiel = { art: "rechnung"; id: string } | { art: "beleg"; id: string; mimeType: string; filename: string };
+export type VorschauZiel = { art: "rechnung"; id: string; uebernommen?: boolean } | { art: "beleg"; id: string; mimeType: string; filename: string };
 
 /** Offene Vorschau: ihr Ziel, der Titel und der Knopf, der den Fokus zurückbekommt */
 export type OffeneVorschau = { ziel: VorschauZiel; titel: string; knopf: HTMLButtonElement };
@@ -16,7 +16,7 @@ export function vorschauZiel(a: Allocation): VorschauZiel | null {
   const ziel = vorgangZumBeleg(a);
   if (!ziel || !("id" in ziel)) return null;
   return ziel.to === "/rechnungen/$id"
-    ? { art: "rechnung", id: ziel.id }
+    ? { art: "rechnung", id: ziel.id, uebernommen: a.invoiceUebernommen }
     : { art: "beleg", id: ziel.id, mimeType: a.documentMimeType ?? "", filename: a.documentFilename ?? "" };
 }
 
@@ -50,7 +50,7 @@ export function ZuordnungVorschau({ offen, onClose }: { offen: OffeneVorschau; o
   return (
     <PreviewDialog
       label={offen.titel}
-      caption={ziel.art === "rechnung" ? "Gespeichertes PDF" : ziel.filename}
+      caption={ziel.art === "beleg" ? ziel.filename : ziel.uebernommen ? "Übernommene Rechnung" : "Gespeichertes PDF"}
       onClosing={() => offen.knopf.focus()}
       onDismissed={() => {}}
       onClose={onClose}
@@ -58,7 +58,7 @@ export function ZuordnungVorschau({ offen, onClose }: { offen: OffeneVorschau; o
       designOpen={false}
       onToggleDesign={() => {}}
     >
-      {ziel.art === "rechnung" ? <PdfVorschau src={`/api/rechnung/${ziel.id}/pdf`} title={`PDF: ${offen.titel}`} /> : <BelegVorschau beleg={ziel} />}
+      {ziel.art === "rechnung" ? <RechnungVorschau id={ziel.id} title={`PDF: ${offen.titel}`} fremd={ziel.uebernommen} /> : <BelegVorschau beleg={ziel} />}
     </PreviewDialog>
   );
 }

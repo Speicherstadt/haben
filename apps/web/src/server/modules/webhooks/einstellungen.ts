@@ -7,7 +7,7 @@ import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { neuesSecret } from "./signatur.ts";
-import { hostOf, zielAufloesen } from "../../ziel.ts";
+import { hostOf, nurOeffentlicheZiele, zielAufloesen } from "../../ziel.ts";
 import { anstossen, habenUrl, senden, zustellbar, type Ergebnis } from "./zustellen.ts";
 
 /*
@@ -64,7 +64,11 @@ export async function createWebhook(actor: string, input: WebhookInput, tokenId:
   // Ein Name, der (noch) nicht auflöst, bleibt erlaubt: Vor jedem Senden prüft Haben erneut
   const ziel = await zielAufloesen(hostOf(new URL(daten.url))).catch(() => null);
   if (ziel && "gesperrt" in ziel)
-    throw new WebhookError("Die Adresse ist gesperrt: Sie zeigt auf eine Link-Local- oder unbestimmte Adresse wie 169.254.169.254 oder 0.0.0.0.");
+    throw new WebhookError(
+      nurOeffentlicheZiele()
+        ? "Die Adresse ist gesperrt: Diese Instanz erlaubt nur öffentliche Ziele, keine Adressen im eigenen Netz."
+        : "Die Adresse ist gesperrt: Sie zeigt auf eine Link-Local- oder unbestimmte Adresse wie 169.254.169.254 oder 0.0.0.0.",
+    );
   const secret = neuesSecret();
   const id = await withActor(actor, async (tx) => {
     // Je Token gezählt, damit ein Token nicht die Plätze der anderen belegt; die Sperre hält die Grenze bei gleichzeitigem Anlegen

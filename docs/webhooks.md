@@ -83,7 +83,7 @@ function echt(secret, headers, body) {
 - An einen Webhook sendet Haben in der Reihenfolge, in der die Ereignisse passiert sind; nach einem Fehlschlag kann ein späteres Ereignis vor der Wiederholung ankommen.
 
     Laufen mehrere Instanzen von Haben auf einer Datenbank, gilt die Reihenfolge nicht. `timestamp` nennt, wann das Ereignis passiert ist.
-- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz, oder auf demselben Rechner.
+- Die Adresse darf im eigenen Netz liegen, etwa `http://n8n:5678/webhook/…` im selben Docker-Netz, oder auf demselben Rechner, außer der Betreiber [erlaubt nur öffentliche Ziele](installation-konfiguration.md#umgebungsvariablen).
 
     Gesperrt sind Link-Local-Adressen wie `169.254.169.254` (die Metadaten eines Cloud-Servers) und unbestimmte wie `0.0.0.0`, auch hinter einem Namen oder in einer IPv6-Adresse: Haben prüft die Adresse beim Anlegen und vor jedem Senden und sendet an die geprüfte.
 

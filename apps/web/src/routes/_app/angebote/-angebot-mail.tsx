@@ -5,6 +5,7 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
 import { OutcomeStatus } from "../../../components/Status.tsx";
+import { UndeliveredMails } from "../../../components/UndeliveredMails.tsx";
 import { formatDateTime } from "../../../lib/format.ts";
 import type { Notice } from "../../../lib/use-action.ts";
 import type { Detail } from "./-finales-angebot.tsx";
@@ -35,7 +36,8 @@ function MailLog({ mails }: Pick<Detail, "mails">) {
 }
 
 /** Versandhistorie und Formulare: das Angebot (erneut) senden oder nachfassen (#4052) */
-export function MailCard({ quote, mails, scheduledMail, canRemind }: Pick<Detail, "quote" | "mails" | "scheduledMail" | "canRemind">) {
+export function MailCard({ data }: { data: Pick<Detail, "quote" | "mails" | "scheduledMail" | "undelivered" | "canRemind"> }) {
+  const { quote, mails, scheduledMail, undelivered, canRemind } = data;
   const router = useRouter();
   const [mailing, setMailing] = useState<"angebot" | "nachfassen" | null>(null);
   const [mailNotice, setMailNotice] = useState<Notice>(null);
@@ -46,6 +48,13 @@ export function MailCard({ quote, mails, scheduledMail, canRemind }: Pick<Detail
   return (
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
+      <UndeliveredMails
+        kind="angebot"
+        id={quote.id}
+        mails={undelivered}
+        titel={(m) => (m.kind === "nachfassen" ? "E-Mail zum Nachfassen" : "Angebot")}
+        onDismissed={setMailNotice}
+      />
       <MailLog mails={mails} />
       <NoticeBanner notice={mailNotice} />
       {/* Beim Nachfassen bleibt er stehen: Es ist eine weitere E-Mail und ändert ihn nicht */}

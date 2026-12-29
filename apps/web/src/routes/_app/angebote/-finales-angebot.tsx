@@ -130,7 +130,7 @@ export function FinalQuote({ data }: { data: Detail }) {
 
           <InvoiceAttachments kind="angebot" ownerId={quote.id} attachments={data.attachments} editable={false} />
 
-          <MailCard quote={quote} mails={data.mails} scheduledMail={data.scheduledMail} canRemind={data.canRemind} />
+          <MailCard data={data} />
 
           <div className="banner banner-info">
             <Icon name="info" />

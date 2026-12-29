@@ -139,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
     await bucheFuer(kontakt.id, "2026-03-01", 300_00);
     const vorschau = await datev.datevSteuerVorschau(2026, "m3");
     expect(vorschau.buchungen).toEqual([]);
-    const mitSteuer = await datev.datevExport(2026, now, { id: actor, role: "inhaber" }, "m3", vorschau.stand);
+    const mitSteuer = await datev.datevExport(2026, now, { id: actor, role: "inhaber", festhalten: true }, "m3", vorschau.stand);
     expect(parseDatevBuchungsstapel(mitSteuer.bytes).bookings).toMatchObject([{ account: "10000", contraAccount: "8400", buKey: "", amount: 357_00 }]);
   });
 

@@ -10,13 +10,11 @@ description: >-
 Hat eine Rechnung eine Korrektur, teilt die EÜR ihre Einnahmen so auf Netto und Umsatzsteuer auf wie die Voranmeldung, auch mit Skonto oder Forderungsausfall.
 
 - **Ist**, bei Soll auch [Anzahlungen vor Leistung](rechnungen-abschlaege.md#anzahlung-vor-leistung-vorgabe): Die Voranmeldung meldet die Zahlungen, die EÜR teilt jede genauso auf.
-- **Soll:** Die Voranmeldung meldet Rechnung, Korrektur und [Ausbuchung](rechnungen-ausbuchen.md#rest-ausbuchen). Eine Zahlung vor der [Verrechnung](rechnungen-verrechnen.md#verrechnen-ohne-zahlung) ist dagegen noch nach der ganzen Rechnung aufgeteilt, auch auf die zurückgenommene Position.
-
-    Den Unterschied berichtigt Haben an dem Tag, an dem die Rechnung erledigt ist, etwa durch die Verrechnung. Liegt er in einem späteren Jahr als die Zahlung, bleibt das Jahr der Zahlung, wie es war.
+- **Soll** erfasst Rechnung, Korrektur und [Ausbuchung](rechnungen-ausbuchen.md#rest-ausbuchen) in der Voranmeldung. Ist eine Zahlung noch nach der ganzen Rechnung aufgeteilt, berichtigt Haben den Unterschied in der EÜR an dem Tag, an dem die Rechnung erledigt ist, etwa durch die [Verrechnung](rechnungen-verrechnen.md#verrechnen-ohne-zahlung). Liegt dieser Tag in einem späteren Jahr, bleibt das Jahr der Zahlung unverändert.
 
 ## Beispiel bei Soll
 
-Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto. Eine Korrektur nimmt die 100,00 € zurück, der Kunde zahlt 1.190,00 €, danach verrechnest du Rechnung und Korrektur.
+Der Kunde zahlt 1.190,00 € auf eine Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto. Erst danach nimmst du die 100,00 € mit einer Korrektur zurück und verrechnest sie.
 
 | | Netto | Umsatzsteuer |
 | --- | --- | --- |

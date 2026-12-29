@@ -35,6 +35,18 @@ In der EÜR ist die Verrechnung kein Zufluss (§ 11 EStG), bei Soll kann sie dor
 
 Ändert die Korrektur die Kostenstelle eines Umsatzes, wechselt er in der EÜR mit der Verrechnung [die Kostenstelle](buchhaltung-kostenstellen.md#eür-datum). Aufgehoben wird im selben Abschnitt mit Datum und Grund, gebucht am Tag der Aufhebung.
 
+## Zahlung bei offener Korrektur
+
+Buchst du eine Zahlung über Bank oder Kasse, verteilt Haben sie schon vor der [Verrechnung](#verrechnen-ohne-zahlung) nach den verbleibenden Entgelten. Das gilt, solange Zahlungen und Ausbuchungen zusammen höchstens den korrigierten Rest decken. Dieser Rest ist der Rechnungsbetrag abzüglich der offenen und der verrechneten Korrekturbeträge.
+
+**Führt die Korrektur einen neuen Steuersatz ein, verrechne sie zuerst.**
+
+Von 1.000,00 € zu 19 % und 100,00 € zu 7 % netto nimmst du 50,00 € zu 7 % zurück. Der Kunde zahlt 1.218,63 € mit 2 % Skonto. Ob du zuerst die Zahlung buchst oder zuerst verrechnest, nach dem Ausbuchen bleiben 980,00 € zu 19 % und 49,00 € zu 7 % netto, zusammen 189,63 € Umsatzsteuer.
+
+Geht **mehr als der korrigierte Rest** ein, berücksichtigt Haben bei der Aufteilung nur die bereits verrechneten Beträge. Ohne Verrechnung zählt die volle Rechnung. **Diese Aufteilung mit Steuerberatung abstimmen.** Bei Ist mindert erst die Erstattung die vereinnahmte Umsatzsteuer (§ 13 Abs. 1 Nr. 1 Buchst. b und § 17 Abs. 1 UStG).
+
+Eine Zahlung, die du vor der Korrektur oder mit einer älteren Version gebucht hast, behält ihre Aufteilung. Bei Ist gleicht die nächste Zahlung auf den korrigierten Rest den Unterschied aus. Buchst du den ganzen Rest aus, bleibt es bei der alten Aufteilung.
+
 ## Zahlung nach der Verrechnung
 
 Haben teilt sie nach den Steuersätzen auf, die nach der Korrektur gelten, auch nach einem Satz, den erst die Korrektur einführt.
@@ -82,6 +94,6 @@ Steht dabei der Hinweis, dass Haben die Umsatzsteuer „erst in einem späteren 
 
 Ob du die Erklärung des alten Jahres berichtigst ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)), klärst du vor der Änderung mit deiner Steuerberatung. Berichtigst du sie, darf der Betrag nicht zusätzlich in der neuen Voranmeldung bleiben.
 
-## Storno nach Verrechnung oder Ausbuchung
+## Storno nach Korrektur oder Verrechnung { #storno-nach-verrechnung-oder-ausbuchung }
 
-Hebst du Verrechnung und Ausbuchung auf, stornierst die Rechnung und erstattest das Geld, nimmt die Erstattung dieselben Sätze zurück, die die Zahlungen hatten (§ 17 Abs. 2 Nr. 3 UStG).
+Stornierst du eine korrigierte oder verrechnete Rechnung, nimmt die Rückzahlung die Steueranteile der Zahlungen zurück. Das gilt auch, wenn die Korrektur beim Bezahlen noch offen war (§ 17 Abs. 2 Nr. 3 UStG).

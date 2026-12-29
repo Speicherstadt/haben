@@ -34,6 +34,8 @@ Haben bildet einen gemeinsamen Schlüssel für Gewinn und Verlust je Kalenderjah
 
 Sonderbetriebsvermögen und Ergänzungsrechnungen erfasst du außerhalb von Haben. Die EÜR setzt voraus, dass die GbR nicht zur Buchführung verpflichtet ist ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 141 AO](https://www.gesetze-im-internet.de/ao_1977/__141.html)); das prüft Haben nicht.
 
+Führt ein Gesellschafter daneben sein Einzelunternehmen in einer eigenen Instanz von Haben, trägt er seinen Anteil dort geschätzt in der [Steuer-Rücklage](liquiditaet-ruecklage.md#gewinnanteile-aus-gesellschaften) ein. Verbunden sind die Instanzen nicht.
+
 ### Zinsen auf ein Konto der GbR
 
 Zinsen sind Betriebseinnahmen ([§ 20 Abs. 8 EStG](https://www.gesetze-im-internet.de/estg/__20.html)); die Bank behält trotzdem Kapitalertragsteuer und Solidaritätszuschlag ein, einen Freistellungsauftrag kann eine GbR nicht erteilen.

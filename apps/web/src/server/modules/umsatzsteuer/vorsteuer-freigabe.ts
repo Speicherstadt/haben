@@ -1,7 +1,7 @@
 import { leistungNichtAusgefuehrt, leistungsdatum, vorsteuerAusgleichPosting, type TaxShare } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
-import { anteileJeTag, belegTotals, customRateOf, fuehrtFreigabe, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
+import { anteileJeTag, belegTotals, customRateOf, fuehrtFreigabe, NACHTRAG, parkart, satzZumSchluessel, ZWISCHENKONTEN } from "./vorsteuer-anteile.ts";
 import { post } from "../buchhaltung/index.ts";
 import { vorsteuerKost1 } from "./vorsteuer-kost1.ts";
 import { type Books, freigabeUmkehren, type Gesperrt, jahrGeschlossen, offeneFreigaben, spaeteresJahr } from "./freigabe-journal.ts";
@@ -27,8 +27,9 @@ import { ausstehend13b, bezahltAmGetrennt, freigabe13bAmAusfuehrung, freigabe13b
  * festgeschrieben. Dasselbe gilt für Aufhebung, Verrechnung und Ausbuchung. So steht keine Steuer zweimal in der
  * Voranmeldung, und das Zwischenkonto endet bei null.
  *
- * Nicht hierher gehören Gutschriften, die bereits Bezahltes erstatten (#786, § 17 Abs. 1 UStG): Ihre Minderung hängt am
- * Ausgleich, nicht an der Ausführung. § 13b aus dem Drittland, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer
+ * Ohne Freigabe zur Ausführung sind Gutschriften, die bereits Bezahltes erstatten (#786, § 17 Abs. 1 UStG), und Belege,
+ * deren Leistungsjahr abgeschlossen ist: Ihre Steuer hängt am Ausgleich, nicht an der Ausführung. Nachgezogen wird bei
+ * ihnen nur, was eine Aufhebung an späteren Tagen verschiebt (ohneFreigabeNachziehen). § 13b aus dem Drittland, innergemeinschaftlicher Erwerb und Einfuhrumsatzsteuer
  * haben ihren eigenen Zeitpunkt; vorsteuerWartetAufAusfuehrung (@haben/core) lässt sie deshalb schon nicht auf das
  * Zwischenkonto. § 13b Abs. 1 mit Leistung nach dem Belegmonat parkt Steuer und Vorsteuer zusammen (#2181); dessen
  * Freigabe steht in steuer13b-freigabe.ts, die öffentlichen Funktionen hier geben dorthin ab.
@@ -89,10 +90,10 @@ interface FreigabeBeleg {
  * Aufrufer: Eine Freigabe zur Ausführung in einem späteren Jahr wartet (#2201), eine am Tag eines Ereignisses nicht, denn
  * das Ereignis selbst steht schon in seinem Jahr.
  */
-async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: string, anteile: TaxShare[], zumRechnungsdatum = false) {
+async function freigabeBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, date: string, anteile: TaxShare[], anlass = "Vorsteuer aus Leistungszeitraum") {
   return await post(tx, books, {
     date,
-    description: `Vorsteuer aus Leistungszeitraum${zumRechnungsdatum ? " zum Rechnungsdatum" : ""}: ${doc.supplierName ?? "Beleg"}${doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}`,
+    description: `${anlass}: ${doc.supplierName ?? "Beleg"}${doc.invoiceNumber ? ` · ${doc.invoiceNumber}` : ""}`,
     sourceType: "freigabe",
     sourceId: doc.id,
     // Je KOST1 nach dem Stand des Zwischenkontos (#484)
@@ -193,6 +194,39 @@ export async function freigabeStornieren(tx: Tx, books: Books, documentId: strin
 }
 
 /**
+ * Bucht je Tag, was anteileJeTag dort noch offen sieht. Was auf einen Tag in einem abgeschlossenen Jahr fiele, kommt am
+ * nächsten offenen Tag dazu.
+ */
+async function jeTagBuchen(tx: Tx, books: Books, doc: FreigabeBeleg, jeTag: { tag: string; anteile: TaxShare[] }[], anlass: string) {
+  // let: was an Tagen in einem abgeschlossenen Jahr fehlt; es kommt am nächsten offenen Tag dazu
+  let rueckstand: TaxShare[] = [];
+  for (const { tag, anteile } of jeTag) {
+    const unterschied = anteile.map((a, i) => ({ rate: a.rate, base: a.base + (rueckstand[i]?.base ?? 0), tax: a.tax + (rueckstand[i]?.tax ?? 0) }));
+    const geschlossen = await jahrGeschlossen(tx, tag);
+    rueckstand = geschlossen ? unterschied : [];
+    if (geschlossen) continue;
+    // Wie vorsteuerAusgleichPosting: Sätze ohne Steuer (0 %) ergeben keine Buchungszeile (#2026)
+    if (unterschied.some((a) => a.rate !== 0 && a.tax !== 0)) {
+      await freigabeBuchen(tx, books, doc, tag, unterschied, anlass);
+    }
+  }
+}
+
+/**
+ * Beleg ohne Freigabe zur Ausführung: Sein Ausgleich bucht den Anteil selbst, an seinem Tag. Wirkt danach noch die
+ * Aufhebung eines anderen, gilt jener bis dahin als gezahlt (#782), und erst an deren Tag trägt der neue, was sie
+ * zurücknimmt (anteileJeTag). Diesen Nachtrag bucht Haben hier, und jedes weitere Ereignis des Belegs berichtigt ihn.
+ * Ohne beides bleibt alles beim Ausgleich.
+ */
+async function ohneFreigabeNachziehen(tx: Tx, doc: typeof schema.documents.$inferSelect, books: Books, datum: string): Promise<boolean> {
+  const jeTag = await anteileJeTag(tx, doc, await belegTotals(tx, doc), 0, datum);
+  if (!jeTag) return false;
+  if (jeTag.length < 2 && !(await offeneFreigaben(tx, doc.id)).some((f) => f.description.includes(NACHTRAG))) return false;
+  await jeTagBuchen(tx, books, doc, jeTag, NACHTRAG);
+  return true;
+}
+
+/**
  * Zieht die Freigabe nach einer Zahlung oder deren Aufhebung nach: Eine Zahlung vor
  * der Ausführung nimmt die vorausdatierte Freigabe zurück, gibt ihren Anteil an ihrem eigenen Tag frei (das bucht
  * vorsteuer-ausgleich.ts in der Zeile der Zuordnung) und schreibt den Rest wieder zum Ausführungsdatum fest. Das hängt
@@ -200,8 +234,8 @@ export async function freigabeStornieren(tx: Tx, books: Books, documentId: strin
  * Tag, damit die Voranmeldung nicht davon abhängt, wann er gelaufen ist.
  *
  * Hat sich am Stand nichts geändert — etwa eine Zahlung nach der Ausführung —, bleibt die Freigabe stehen und es
- * entstehen keine Buchungen. Ohne Freigabe (Gutschrift „erstattet bereits Bezahltes“, abgeschlossenes Jahr) passiert
- * nichts; dann bleibt es beim Ausgleich mit der Zahlung.
+ * entstehen keine Buchungen. Ohne Freigabe (Gutschrift „erstattet bereits Bezahltes“, abgeschlossenes Jahr) bleibt es
+ * beim Ausgleich mit der Zahlung (ohneFreigabeNachziehen).
  *
  * `datum` ist der Tag des Ereignisses (Zahlung, Aufhebung, Verrechnung, Ausbuchung). Liegt er an oder nach der
  * Ausführung, ist die Vorsteuer mit Leistung und Rechnung abziehbar und das Ereignis ändert daran nichts mehr: Was es
@@ -212,11 +246,11 @@ export async function freigabeNachziehen(tx: Tx, documentId: string, books: Book
   const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, documentId));
   if (!doc?.documentDate) return false;
   if ((await parkart(tx, doc.id)) === "13b") return await freigabe13bNachziehen(tx, doc, books, datum);
+  // Die Gutschrift nach § 17 Abs. 1 UStG und der Beleg mit abgeschlossenem Leistungsjahr haben keine Freigabe
+  if (!(await fuehrtFreigabe(tx, doc.id))) return await ohneFreigabeNachziehen(tx, doc, books, datum);
   const angabe = { belegdatum: doc.documentDate, leistungVon: doc.serviceFrom, leistungBis: doc.serviceTo };
   if (!leistungNichtAusgefuehrt(angabe)) return false;
   const am = leistungsdatum(angabe);
-  // Nur Belege mit Freigabe zum Leistungsdatum, auch einer wartenden; die Gutschrift nach § 17 Abs. 1 UStG hat keine
-  if (!(await fuehrtFreigabe(tx, doc.id))) return false;
 
   // Nach der Ausführung: zuerst eine Freigabe, die noch auf den stündlichen Lauf wartet (#2201), zu ihrem Tag; dann den
   // zurückgelegten Stand am Tag des Ereignisses freigeben, nichts rückwirkend. Ist er null, deckt die Freigabe zum
@@ -246,18 +280,8 @@ export async function freigabeNachziehen(tx: Tx, documentId: string, books: Book
   //    Liegt danach noch die Aufhebung einer anderen Zahlung, kommt erst an deren Tag hinzu, was bis dahin schon durch
   //    die aufgehobene gezogen war (anteileJeTag).
   const abTag = datum > doc.documentDate ? datum : doc.documentDate;
-  // let: was an Tagen in einem abgeschlossenen Jahr fehlt; es kommt am nächsten offenen Tag dazu
-  let rueckstand: TaxShare[] = [];
-  for (const { tag, anteile } of (await anteileJeTag(tx, doc, await belegTotals(tx, doc), 0, abTag)) ?? []) {
-    const unterschied = anteile.map((a, i) => ({ rate: a.rate, base: a.base + (rueckstand[i]?.base ?? 0), tax: a.tax + (rueckstand[i]?.tax ?? 0) }));
-    const geschlossen = await jahrGeschlossen(tx, tag);
-    rueckstand = geschlossen ? unterschied : [];
-    if (geschlossen) continue;
-    // Wie vorsteuerAusgleichPosting: Sätze ohne Steuer (0 %) ergeben keine Buchungszeile (#2026)
-    if (unterschied.some((a) => a.rate !== 0 && a.tax !== 0)) {
-      await freigabeBuchen(tx, books, doc, tag, unterschied, true);
-    }
-  }
+  const jeTag = (await anteileJeTag(tx, doc, await belegTotals(tx, doc), 0, abTag)) ?? [];
+  await jeTagBuchen(tx, books, doc, jeTag, "Vorsteuer aus Leistungszeitraum zum Rechnungsdatum");
 
   // 3. Was jetzt wartet, wieder zum Ausführungsdatum freigeben (liegt es in einem späteren Jahr, später im Lauf)
   const rest = await zwischenkontoSaldo(tx, doc.id);

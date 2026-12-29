@@ -1,13 +1,14 @@
 import { istAusbuchung, type Kontenrahmen } from "@haben/core";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { korrekturStaende } from "../bank/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
 import { anhaengen, BLOCK, bloecke, buchungen, buchungenJe, offenerPosten, positionen, type Buchung, type Zeile } from "./euer-journal-buchungen.ts";
 
 /** Je Rechnung ihre Ausgleiche, je Ausgleich seinen Schritt und seinen gespeicherten Anteil an dieser Rechnung */
 async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
   const ids = new Map<string, string[]>();
-  const angaben = new Map<string, Pick<Buchung, "anteile" | "schritt">>();
+  const angaben = new Map<string, Pick<Buchung, "anteile" | "schritt" | "offeneKorrektur">>();
   for (const block of bloecke(invoiceIds)) {
     const rows = await Promise.all(
       [schema.allocations, schema.writeOffs, schema.cashEntries].map((t) =>
@@ -17,9 +18,24 @@ async function ausgleichsIds(q: Db | Tx, invoiceIds: string[]) {
           .where(inArray(t.invoiceId, block)),
       ),
     );
+    // Nur vor der Verrechnung kann schon die Zahlung allein eine offene Korrektur berücksichtigen (#3962).
+    // Ältere Zahlungen nach der Verrechnung bleiben beim damaligen Rest, auch mit überholtem gespeicherten Anteil.
+    // created_at liegt vor dem Warten auf die Rechnungssperre. Erst das Audit-Log zeigt, welche Korrekturen dann offen waren.
+    const korrekturen = await korrekturStaende(
+      sql`select z.id, z.invoice_id, l.id from (
+            select id, invoice_id, 'allocations' as tabelle from allocations where invoice_id in ${block} and amount > 0 and tax_shares is not null
+            union all select id, invoice_id, 'cash_entries' from cash_entries where invoice_id in ${block} and amount > 0 and tax_shares is not null
+          ) z join audit_log l on l.table_name = z.tabelle and l.row_id = z.id::text and l.action = 'INSERT'`,
+      q,
+      "audit",
+    );
     for (const r of rows.flat()) {
       if (r.invoiceId) anhaengen(ids, r.invoiceId, r.id);
-      angaben.set(r.id, { schritt: r.schritt, anteile: r.anteileZu === r.invoiceId ? (r.anteile ?? undefined) : undefined });
+      angaben.set(r.id, {
+        schritt: r.schritt,
+        anteile: r.anteileZu === r.invoiceId ? (r.anteile ?? undefined) : undefined,
+        offeneKorrektur: korrekturen.get(r.id)?.some((k) => k.offen < 0) ?? false,
+      });
     }
   }
   return { ids, angaben };
@@ -108,8 +124,7 @@ export interface Verrechnung {
  * Verrechnungen je Rechnung (#274, #877): je Aufrechnung mit einer Gegenrechnung der Betrag und die Zeilen der
  * Gegenrechnung, dazu je Aufhebung ein Eintrag mit `hebtAuf`: Ab ihrer Position mindert die aufgehobene Verrechnung den
  * Mix nicht mehr, eine Zahlung davor bleibt beim damaligen Rest. Dazu die Position der Buchung im Audit-Log, damit die EÜR
- * sie zwischen die Zahlungen stellt: Der Bankabgleich rechnet beim Buchen, eine Zahlung vor der Verrechnung verteilt sich
- * deshalb über die volle Rechnung, eine danach nur über den Rest (Befund 3 im Review zu #877).
+ * sie zwischen die Zahlungen stellt. Eine Zahlung danach verteilt sich nur über den Rest (#877).
  */
 export async function verrechnungenJeRechnung(q: Db | Tx, invoiceIds: string[], mitKostenstellen = false): Promise<Map<string, Verrechnung[]>> {
   const result = new Map<string, Verrechnung[]>();

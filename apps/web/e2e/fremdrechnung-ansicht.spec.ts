@@ -236,6 +236,18 @@ test("Storno und Korrektur zeigen das PDF", async () => {
   await uebernehmen(page);
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
 
+  // Die übernommene Rechnung zeigt das XML, das PDF bleibt einen Klick entfernt; eine selbst geschriebene nur ihr PDF
+  const darstellung = page.getByRole("region", { name: "E-Rechnung", exact: true });
+  await expect(darstellung).toContainText("FA-R1");
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect(darstellung).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "PDF öffnen" })).toBeVisible();
+  // Ebenso das Fenster der Liste
+  await gehe(page, "/rechnungen");
+  await page.getByRole("button", { name: /^Vorschau von .*, FA-R1$/ }).click();
+  await expect(page.getByRole("dialog").getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("FA-R1");
+  await page.keyboard.press("Escape");
+
   const korrektur = {
     ...sampleDocument({ kind: "korrektur", number: "FA-G1", lines: [{ description: "Teil", quantity: 1000, unit: "Psch.", unitPrice: 1000, taxRate: 1900 }] }),
     ...leistung,
@@ -252,6 +264,9 @@ test("Storno und Korrektur zeigen das PDF", async () => {
       .locator("input[type=file]")
       .setInputFiles({ name: `${nummer}.pdf`, mimeType: "application/pdf", buffer: Buffer.from((await buildEInvoice(inhalt)).pdf) });
     await expect(page.getByRole("form", { name: formular })).toBeVisible();
+    // Eine E-Rechnung steht zuerst als Darstellung da, das PDF einen Klick weiter (#3902)
+    await expect(spalte().getByRole("region", { name: "E-Rechnung", exact: true })).toContainText(nummer);
+    await spalte().getByRole("button", { name: "PDF", exact: true }).click();
     await geladen();
     await expect(spalte()).toContainText(`${nummer}.pdf`);
   }

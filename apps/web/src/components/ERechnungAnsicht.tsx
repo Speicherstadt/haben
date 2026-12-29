@@ -3,6 +3,9 @@ import { codeTeile } from "@haben/dokumente/e-rechnung-marke";
 import { useId, useState } from "react";
 import { EinklappAbschnitt } from "./firma/EinklappAbschnitt.tsx";
 
+/** Wo die `nr`-te eingebettete Datei liegt; ohne Angabe (noch nichts gespeichert) steht nur ihr Name da */
+export type AnhangAdresse = (nr: number) => string;
+
 /** Betrag und Satz bleiben beisammen: Vor €, %, ¥ oder einem Währungscode bricht keine Zeile um */
 const unteilbar = (text: string) => text.replace(/(\d) (?=%|\p{Sc}|[A-Z]{3}\b)/gu, "$1\u00a0");
 
@@ -35,13 +38,13 @@ function Text({ wert }: { wert: string }) {
  * Darstellung einer E-Rechnung, allein aus ihrem XML (#3902): alle Angaben nach den Gruppen der EN 16931 und die Anhänge.
  * Die Nummer einer Angabe (BT) steht beim Überfahren ihres Namens. Adressen aus der Rechnung sind nur Text, nichts lädt sie.
  */
-export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansicht: Ansicht }) {
+export function ERechnungAnsicht({ ansicht, anhangAdresse }: { ansicht: Ansicht; anhangAdresse?: AnhangAdresse | undefined }) {
   return (
     // biome-ignore lint/a11y/noNoninteractiveTabindex: Der Bereich rollt und nimmt dafür den Fokus an (WCAG 2.1.1)
     <section className="e-rechnung" aria-label="E-Rechnung" tabIndex={0}>
       <Abschnitt abschnitt={ansicht.alles} ebene={0} />
       {ansicht.gekuerzt && <p className="muted">Die Rechnung ist zu groß, um alles zu zeigen. Vollständig ist die Datei.</p>}
-      {ansicht.anhaenge.length > 0 && <Anhaenge belegId={belegId} anhaenge={ansicht.anhaenge} />}
+      {ansicht.anhaenge.length > 0 && <Anhaenge anhangAdresse={anhangAdresse} anhaenge={ansicht.anhaenge} />}
       {ansicht.prozess.map((abschnitt, nr) => (
         <Abschnitt key={nr} abschnitt={abschnitt} ebene={1} />
       ))}
@@ -49,7 +52,7 @@ export function ERechnungAnsicht({ belegId, ansicht }: { belegId: string; ansich
   );
 }
 
-function Anhaenge({ belegId, anhaenge }: { belegId: string; anhaenge: Ansicht["anhaenge"] }) {
+function Anhaenge({ anhangAdresse, anhaenge }: { anhangAdresse: AnhangAdresse | undefined; anhaenge: Ansicht["anhaenge"] }) {
   const id = useId();
   const [offen, setOffen] = useState(false);
   return (
@@ -59,10 +62,10 @@ function Anhaenge({ belegId, anhaenge }: { belegId: string; anhaenge: Ansicht["a
           const angaben = [anhang.kennung, anhang.beschreibung, anhang.adresse, ...(anhang.weitere ?? [])].filter(Boolean);
           return (
             <li key={nr}>
-              {anhang.groesse === undefined ? (
+              {anhang.groesse === undefined || !anhangAdresse ? (
                 <span>{anhang.name}</span>
               ) : (
-                <a href={`/api/beleganhang/${belegId}/${nr}`} download>
+                <a href={anhangAdresse(nr)} download>
                   {anhang.name}
                 </a>
               )}

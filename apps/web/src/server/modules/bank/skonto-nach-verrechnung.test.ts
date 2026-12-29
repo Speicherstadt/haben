@@ -1,18 +1,9 @@
 import { ACCOUNTS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { actor, firma, korrektur, rechnung, saldo, umgebung, umsatz } from "../auswertungen/test-korrektur-ausbuchung.ts";
-
-/*
- * Der Weg, den docs/bank-skonto.md, docs/kasse-rechnung.md und CashInvoiceFields bei offener Korrektur nennen: erst verrechnen, dann die Zahlung
- * mit dem Rest als Skonto buchen. Die Zahlung verteilt sich dann nach den Entgelten, die nach der Korrektur übrig sind; vor der
- * Verrechnung zugeordnet verteilte sie sich nach der vollen Rechnung.
- *
- * Rechnung über 1.000,00 € zu 19 % und 100,00 € zu 7 % netto (1.297,00 €), Korrektur −50,00 € zu 7 % (−53,50 €): Es bleiben
- * 1.243,50 €, davon 2 % Skonto (24,87 €). Zu melden sind 98 % von 1.000,00 € und 50,00 € (§ 17 Abs. 1 UStG).
- */
-const SKONTO = 2_487;
-const ZAHLUNG = 124_350 - SKONTO;
+import { actor, firma, saldo, umgebung, umsatz } from "../auswertungen/test-korrektur-ausbuchung.ts";
+import { neuerSatz } from "../auswertungen/test-neuer-satz.ts";
+import { FAELLE, offeneKorrektur, SKONTO, ZAHLUNG } from "../auswertungen/test-zahlung-korrektur.ts";
 
 describe.skipIf(!testDatabaseUrl)("Skonto nach verrechneter Korrektur (Postgres)", () => {
   const u = umgebung();
@@ -37,20 +28,11 @@ describe.skipIf(!testDatabaseUrl)("Skonto nach verrechneter Korrektur (Postgres)
       u.bank.createCashInvoiceEntry(actor, { invoiceId, date: "2026-10-08", amount: ZAHLUNG, skonto: true, restBetrag: SKONTO }, "2026-10-12"),
   };
 
-  it.each([
-    { kontenrahmen: "SKR03", versteuerung: "ist", weg: "bank" },
-    { kontenrahmen: "SKR04", versteuerung: "ist", weg: "kasse" },
-    { kontenrahmen: "SKR04", versteuerung: "soll", weg: "bank" },
-    { kontenrahmen: "SKR03", versteuerung: "soll", weg: "kasse" },
-  ] as const)(
+  it.each(FAELLE)(
     "$kontenrahmen/$versteuerung, $weg: erst verrechnen, dann Zahlung und Skonto",
     async ({ kontenrahmen, versteuerung, weg }) => {
       await firma(u, { kontenrahmen, versteuerung });
-      const { id } = await rechnung(u, [
-        { netto: 100_000, satz: 1900 },
-        { netto: 10_000, satz: 700 },
-      ]);
-      const { id: counterInvoiceId } = await korrektur(u, id, [{ netto: -5_000, satz: 700 }], { datum: "2026-09-10" });
+      const { id, korrektur: counterInvoiceId } = await offeneKorrektur(u, true);
       expect(await korrekturOffen(id)).toEqual({ bank: true, kasse: true });
 
       // Verrechnet wird erst, wenn die Zahlung schon da ist: Es zählt die Reihenfolge der Buchungen, nicht das Datum
@@ -65,6 +47,7 @@ describe.skipIf(!testDatabaseUrl)("Skonto nach verrechneter Korrektur (Postgres)
         for (const kz of ["kz81", "tax81", "kz86", "tax86"] as const) gemeldet[kz] += zahlen[kz];
       }
       expect(gemeldet).toEqual({ kz81: 98_000, tax81: 18_620, kz86: 4_900, tax86: 343 });
+      expect(await neuerSatz(u).einnahmen()).toEqual({ einnahmenSteuerpflichtig: 102_900, vereinnahmteUst: 18_963 });
       const { ustNichtFaellig, forderungen } = ACCOUNTS[kontenrahmen];
       for (const konto of [ustNichtFaellig[1900], ustNichtFaellig[700], forderungen]) expect(await saldo(u, [konto]), konto).toBe(0);
     },

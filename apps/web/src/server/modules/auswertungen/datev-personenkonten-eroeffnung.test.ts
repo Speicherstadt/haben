@@ -137,7 +137,7 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export mit Personenkonten nach einer Er
     const [tx] = await sql`select id from bank_transactions where purpose = 'RE-7'`;
     await bank.allocate(actor, { kind: "invoice", transactionId: tx!.id, invoiceId: uebernommen.id, amount: 119_000 });
 
-    const result = await datev.datevExport(year, new Date(), { id: actor, role: "inhaber" });
+    const result = await datev.datevExport(year, new Date(), { id: actor, role: "inhaber", festhalten: true });
     const bookings = parseDatevBuchungsstapel(result.bytes).bookings;
     const saldo = (konto: string) => bookings.reduce((sum, b) => sum + (b.account === konto ? b.amount : 0) - (b.contraAccount === konto ? b.amount : 0), 0);
     // Bezahlt ist bezahlt: weder der Debitor noch das Sammelkonto behält einen offenen Posten

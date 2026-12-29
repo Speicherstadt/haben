@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchungen auf Rechnung und Korrektur nache
   );
 
   // Ist, 1.416,00 €: Die Korrektur nimmt „LEHRE“ zurück, auf 25,00 € davon verzichtet der Kunde. Das Skonto von 25,94 € trifft danach nur
-  // „PV“. Er zieht die 94,00 € ab und zahlt 1.296,06 € mit 197,72 € Umsatzsteuer: „LEHRE“ hat 25,00 € (3,99 €), der Rest ist „PV“
+  // „PV“. Er zieht die 94,00 € ab und zahlt 1.296,06 € mit 197,05 € Umsatzsteuer. Von 200,99 € gehen 3,94 € ab, „LEHRE“ behält 3,99 €.
   it.each(IST.flatMap((fall) => (["einzelunternehmen", "gmbh"] as const).map((form) => ({ ...fall, form }))))(
     "$kontenrahmen, $form: Ausbuchung auf der Korrektur, Skonto auf der Rechnung, dann selbst abgezogen",
     async ({ form, ...fall }) => {
@@ -86,7 +86,7 @@ describe.skipIf(!testDatabaseUrl)("Ausbuchungen auf Rechnung und Korrektur nache
       await buche(await beleg([minus(LEHRE)], "2026-09-10", id), -2_500, "2026-09-12");
       await buche(id, 2_594, "2026-09-14");
       await zahle(id, 129_606, "2026-09-15");
-      expect((await steuer()).faellig).toEqual({ PV: 19_373, LEHRE: 399 });
+      expect((await steuer()).faellig).toEqual({ PV: 19_306, LEHRE: 399 });
     },
     60_000,
   );

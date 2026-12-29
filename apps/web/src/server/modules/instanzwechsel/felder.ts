@@ -332,6 +332,7 @@ export const FELDER = {
       graphMailbox: "Zugang zum Versand",
       sentFolder: "Zugang zum Versand: Ordner im Postfach dieses Zugangs",
       imapHost: "Zugang zum Versand",
+      bounceCheck: "Zugang zum Versand: Suche im Postfach dieses Zugangs",
       updatedAt: GEAENDERT,
     },
   ),

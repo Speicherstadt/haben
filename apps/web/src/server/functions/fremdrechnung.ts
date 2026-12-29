@@ -1,3 +1,4 @@
+import { eRechnungDarstellung } from "@haben/dokumente";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
@@ -51,6 +52,8 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
     const proposal = await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben, startInHaben);
     return {
       proposal,
+      /** Für die Vorschau neben dem Formular: die Darstellung aus dem XML (#3902) */
+      eRechnung: await eRechnungDarstellung({ bytes, filename: data.file.name, mimeType: "application/pdf" }),
       /** Bei einer Korrektur vor dem Start die Voranmeldung ihres Datums, für den Hinweis bei Soll (#2911) */
       voranmeldung: proposal.vorStart ? await voranmeldungDesTags(proposal.issueDate) : null,
       customers: await listCustomerChoicesWithCountry(),

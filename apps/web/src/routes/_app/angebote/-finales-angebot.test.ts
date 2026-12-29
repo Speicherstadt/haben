@@ -58,6 +58,7 @@ function seite(felder: Record<string, unknown>) {
     attachments: [],
     mails: [],
     scheduledMail: null,
+    undelivered: [],
     listStatus: "angenommen",
     canRemind: false,
     confirmationInvoice: null,

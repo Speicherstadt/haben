@@ -93,6 +93,7 @@ export {
   sendQuoteReminderMail,
 } from "./invoice-mail.ts";
 export { hatOffeneRechnungen, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
+export { dismissUndelivered, type UndeliveredMail, undeliveredMails, undeliveredMailsOf } from "./undelivered-mail.ts";
 export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtGesendet, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
 export {
   cancelScheduledMail,
@@ -311,6 +312,7 @@ export {
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
 export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";
+export { rechnungERechnung, rechnungERechnungAnhang } from "./e-rechnung.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
 export { adoptForeignCorrectionFile, foreignCorrectionSchema, type ForeignCorrectionInput } from "./fremdkorrektur-uebernommen.ts";
 export {

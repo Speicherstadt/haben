@@ -65,15 +65,21 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrekturen je Betrieb im Jahresa
   });
 
   // Aus der Rechnung fällt die Position von LEHRE zu 7 % ganz heraus. Bei Soll gehört die verbleibende Einnahme vollständig zu PV (19 %).
-  it.each(["skonto", "forderungsausfall"] as const)("%s vor der Verrechnung: Entgelt und Umsatzsteuer je Betrieb, kein weiterer Zufluss", async (kind) => {
+  // Vor der Korrektur verteilt sich die Zahlung auf 1.190 € und 107 € brutto. Die spätere Rate gleicht das schon vor der Verrechnung aus (#3962).
+  it.each([
+    { kind: "skonto", letzteZahlung: "vor", erwartet: { PV: [91_209, 17_330], LEHRE: [9_121, 638] } },
+    { kind: "skonto", letzteZahlung: "nach", erwartet: { PV: [99_410, 18_888], LEHRE: [0, 0] } },
+    { kind: "forderungsausfall", letzteZahlung: "vor", erwartet: { PV: [45_875, 8_716], LEHRE: [4_588, 321] } },
+  ] as const)("$kind, letzte Zahlung $letzteZahlung der Korrektur: kein Zufluss durch die Verrechnung", async ({ kind, letzteZahlung, erwartet }) => {
     await firma({ kontenrahmen: "SKR04", versteuerung: "soll", leistung: null });
     const zurueck = { ...SIEBEN, kost1: "LEHRE" as const };
     const id = await rechnung([PV, zurueck]);
     await zahle(id, 59_500, "2026-09-05");
+    if (kind === "skonto" && letzteZahlung === "vor") await zahle(id, 58_798, "2026-09-08");
     const gegen = await korrektur(id, [minus(zurueck)]);
     const amount = kind === "skonto" ? 702 : 59_500;
     await u.bank.writeOff(actor, { kind, invoiceId: id, amount, date: "2026-10-05" });
-    if (kind === "skonto") await zahle(id, 58_798, "2026-10-06");
+    if (letzteZahlung === "nach") await zahle(id, 58_798, "2026-10-06");
     const vorher = await euer();
     await verrechne(id, gegen, 10_700, "2026-11-02");
     const nachher = await euer();
@@ -97,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnete Korrekturen je Betrieb im Jahresa
         .flat()
         .reduce((s, w) => s + w, 0),
     ).toBe(bezahlt);
-    expect(vorher).not.toEqual(nachher);
+    expect(vorher).toEqual(erwartet);
     expect(kostenstellenAbschnitt(files)).toContain(
       "Bei Skonto oder Forderungsausfall kann die Verrechnung die Zuordnung von Entgelt und Umsatzsteuer je Betrieb berichtigen.",
     );

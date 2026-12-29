@@ -3354,6 +3354,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.mail_bounces",
+      "name": "mail_bounces_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER mail_bounces_audit AFTER INSERT OR DELETE OR UPDATE ON public.mail_bounces FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.mail_bounces",
+      "name": "mail_bounces_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER mail_bounces_no_truncate BEFORE TRUNCATE ON public.mail_bounces FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.mail_log",
       "name": "mail_log_append_only",
       "enabled": "O",

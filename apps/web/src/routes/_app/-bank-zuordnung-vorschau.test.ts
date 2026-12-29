@@ -31,6 +31,7 @@ const zuordnung = (z: Partial<Allocation>) =>
     splitId: null,
     invoiceId: null,
     invoiceNumber: null,
+    invoiceUebernommen: false,
     documentId: null,
     documentMimeType: null,
     documentFilename: null,
@@ -46,6 +47,12 @@ describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review
     expect(html).toContain("Gespeichertes PDF");
     expect(html).toContain('href="/api/rechnung/r7/pdf"');
     expect(html).not.toContain("/api/beleg/");
+  });
+
+  it("übernommene Rechnung: erst die Antwort zur E-Rechnung, dann Darstellung oder PDF (#3902)", () => {
+    const html = vorschau(zuordnung({ kind: "invoice", invoiceId: "r7", invoiceUebernommen: true }), "Rechnung SHOP-117");
+    expect(html).toContain("Übernommene Rechnung");
+    expect(html).toContain("Vorschau wird geladen");
   });
 
   it("Rechnung geht vor, auch wenn die Zuordnung zugleich einen Beleg nennt", () => {

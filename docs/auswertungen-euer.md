@@ -68,7 +68,7 @@ Gerechnet wird wie bei DATEV aus den Buchungen im Journal; eine Rechnung bzw. ei
 
 ## Teilzahlungen und Raten
 
-Haben teilt eine Teilzahlung im Verhältnis der Rechnung bzw. des Belegs auf Netto und Steuer je Steuersatz auf, nach der [Verrechnung einer Korrektur](rechnungen-verrechnen.md#zahlung-nach-der-verrechnung) im Verhältnis dessen, was von der Rechnung bleibt. Der Anteil einer [Kaution](rechnungen-positionen.md#kaution) zählt nicht.
+Teilzahlungen verteilt Haben wie die Rechnung oder den Beleg auf Netto und Steuer je Steuersatz. Bei einer [Korrektur](rechnungen-verrechnen.md#zahlung-bei-offener-korrektur) kann schon vor der Verrechnung das verbleibende Entgelt zählen. Der Anteil einer [Kaution](rechnungen-positionen.md#kaution) zählt nicht.
 
 Raten rechnet Haben über alle Zahlungen fort, auch über den Jahreswechsel: Ist alles bezahlt, ergeben sie auf den Cent die gebuchten Beträge.
 

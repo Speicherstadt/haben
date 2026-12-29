@@ -1,10 +1,10 @@
 import { paidTaxShares, type Cents, type InvoiceTotals } from "@haben/core";
 import { sql, type SQL } from "drizzle-orm";
 import type { Db, Tx } from "../../db/index.ts";
-import { mixNachKorrekturen } from "../rechnungen/index.ts";
+import { invoiceTotalsById, mixNachKorrekturen } from "../rechnungen/index.ts";
 
 /*
- * Worüber sich Skonto und Forderungsausfall nach Korrekturen verteilen: die Entgelte, die nach ihnen übrig sind, ob sie offen
+ * Worüber sich Zahlungen, Skonto und Forderungsausfall nach Korrekturen verteilen: die Entgelte, die nach ihnen übrig sind, ob sie offen
  * (#3906), verrechnet (#3862) oder erstattet sind (#4136). Die Korrektur mindert das Entgelt (§ 17 Abs. 1 Satz 1 UStG), auch
  * soweit es zurückgezahlt ist (UStAE 17.1 Abs. 2 Satz 3). Buchung (ausbuchung-anteile.ts) und Abgleich im Journal rechnen hier
  * gleich.
@@ -24,31 +24,50 @@ export interface StandDerKorrektur {
 
 /**
  * Korrekturen je Zeile von `anker` mit ihrem Stand zu dessen Zeitpunkt; `anker` wählt einen Schlüssel, die Rechnung und den
- * Zeitpunkt. Rechnungen ohne Korrektur fehlen in der Map.
+ * Zeitpunkt als Zeitstempel oder Position im Audit-Log. Rechnungen ohne Korrektur fehlen in der Map.
  */
-export async function korrekturStaende(anker: SQL, q: Db | Tx): Promise<Map<string, StandDerKorrektur[]>> {
+export async function korrekturStaende(anker: SQL, q: Db | Tx, folge: "zeit" | "audit" = "zeit"): Promise<Map<string, StandDerKorrektur[]>> {
+  // Der letzte Audit-Eintrag einer festgeschriebenen Korrektur ist ihre Festschreibung. Die Ausgleiche sind nur anhängbar.
+  const vorher = (tabelle: SQL, id: SQL, zeit: SQL) =>
+    folge === "audit"
+      ? sql`(select max(l.id) from audit_log l where l.table_name = ${tabelle} and l.row_id = ${id}::text) < a.zeitpunkt`
+      : sql`${zeit} < a.zeitpunkt`;
   const rows = await q.execute<Record<"schluessel" | keyof StandDerKorrektur, string>>(sql`
     select a.schluessel, k.id, a.rechnung, k.gross - e.verrechnet - e.erstattet - e.ausgebucht as offen, e.verrechnet, e.erstattet, e.ausgebucht
     from (${anker}) a(schluessel, rechnung, zeitpunkt)
-    join invoices k on k.corrects_id = a.rechnung and k.kind = 'korrektur' and k.status = 'final' and k.locked_at < a.zeitpunkt
+    join invoices k on k.corrects_id = a.rechnung and k.kind = 'korrektur' and k.status = 'final'
+      and ${vorher(sql`'invoices'`, sql`k.id`, sql`k.locked_at`)}
     cross join lateral (
       select coalesce(sum(x.amount) filter (where x.art = 'verrechnet'), 0) as verrechnet,
         coalesce(sum(x.amount) filter (where x.art = 'erstattet'), 0) as erstattet,
         coalesce(sum(x.amount) filter (where x.art = 'ausgebucht'), 0) as ausgebucht
       from (
-        select 'erstattet' as art, amount, created_at from allocations where invoice_id = k.id
-        union all select 'erstattet', amount, created_at from cash_entries where invoice_id = k.id
-        union all select case when kind = 'kursdifferenz' then 'erstattet' else 'ausgebucht' end, amount, created_at from write_offs where invoice_id = k.id
-        union all select 'verrechnet', amount, created_at from invoice_settlements where invoice_id = k.id
-      ) x where x.created_at < a.zeitpunkt
+        select 'erstattet' as art, amount, created_at, 'allocations' as tabelle, id from allocations where invoice_id = k.id
+        union all select 'erstattet', amount, created_at, 'cash_entries', id from cash_entries where invoice_id = k.id
+        union all select case when kind = 'kursdifferenz' then 'erstattet' else 'ausgebucht' end, amount, created_at, 'write_offs', id from write_offs where invoice_id = k.id
+        union all select 'verrechnet', amount, created_at, 'invoice_settlements', id from invoice_settlements where invoice_id = k.id
+      ) x where ${vorher(sql`x.tabelle`, sql`x.id`, sql`x.created_at`)}
     ) e
     order by k.issue_date, k.id`);
   const result = new Map<string, StandDerKorrektur[]>();
   for (const { schluessel, id, rechnung, offen, verrechnet, erstattet, ausgebucht } of rows) {
     const stand = { id, rechnung, offen: Number(offen), verrechnet: Number(verrechnet), erstattet: Number(erstattet), ausgebucht: Number(ausgebucht) };
-    result.set(schluessel, [...(result.get(schluessel) ?? []), stand]);
+    const liste = result.get(schluessel);
+    if (liste) liste.push(stand);
+    else result.set(schluessel, [stand]);
   }
   return result;
+}
+
+/** Beim Buchen nach der Sperre der Rechnung. Schon verrechnete Teile stecken im Mix nach Verrechnungen. */
+export async function aktuelleKorrekturen(tx: Tx, invoiceId: string) {
+  const staende = await korrekturStaende(sql`select ${invoiceId}::uuid, ${invoiceId}::uuid, 'infinity'::timestamptz`, tx);
+  const korrekturen = staende.get(invoiceId) ?? [];
+  const korrekturTotals = await invoiceTotalsById(
+    korrekturen.map((k) => k.id),
+    tx,
+  );
+  return { korrekturen, korrekturTotals };
 }
 
 /**
@@ -65,6 +84,21 @@ function ohneAnteile(mix: InvoiceTotals, betraege: readonly Cents[]): InvoiceTot
   const net = taxes.reduce((sum, t) => sum + t.base, 0);
   const tax = taxes.reduce((sum, t) => sum + t.tax, 0);
   return { net, tax, gross: net + tax, taxes };
+}
+
+/** Nur der offene Teil mindert die Rechnung zusätzlich. Den verrechneten zieht mixeNachVerrechnungen ab,
+ * den erstatteten trägt die Erstattung selbst. Ohne offenen Teil bleibt auch eine Steuerzeile über 0,00 € erhalten. */
+export function nachOffenenKorrekturen(
+  rechnung: InvoiceTotals,
+  korrekturen: readonly StandDerKorrektur[],
+  totals: ReadonlyMap<string, InvoiceTotals>,
+): InvoiceTotals | null {
+  const offen = korrekturen.filter((k) => k.offen < 0);
+  if (!offen.length) return rechnung;
+  return mixNachKorrekturen(
+    rechnung,
+    offen.map((k) => ohneAnteile(totals.get(k.id)!, [k.verrechnet, k.erstattet, k.ausgebucht])),
+  );
 }
 
 /** Ob die Korrektur nur Sätze hat, die auch die Rechnung hat: Nur dann lässt sich der Rest je Satz bestimmen (mixNachKorrekturen) */
@@ -100,23 +134,14 @@ export function restNachKorrekturen(
   totals: ReadonlyMap<string, InvoiceTotals>,
   { ausgebucht, nachVerrechnungen }: { ausgebucht: Cents; nachVerrechnungen: (mix: InvoiceTotals) => InvoiceTotals },
 ): RestNachKorrekturen | null {
-  // Ohne Auswahl die Rechnung selbst: mixNachKorrekturen ließe eine Steuerzeile über 0,00 € weg, und der Mix gälte als geändert
-  const ohne = (auswahl: readonly StandDerKorrektur[], erledigt: (k: StandDerKorrektur) => Cents[]) =>
-    auswahl.length === 0
-      ? rechnung
-      : mixNachKorrekturen(
-          rechnung,
-          auswahl.map((k) => ohneAnteile(totals.get(k.id)!, erledigt(k))),
-        );
-  const nachOffenen = ohne(
-    korrekturen.filter((k) => k.offen < 0),
-    (k) => [k.verrechnet, k.erstattet, k.ausgebucht],
-  );
+  const nachOffenen = nachOffenenKorrekturen(rechnung, korrekturen, totals);
   if (!nachOffenen) return null;
   const zuErledigen = nachVerrechnungen(nachOffenen);
   const bekannte = korrekturen.filter((k) => nurSaetzeDerRechnung(rechnung, totals.get(k.id)!));
   const erstattet = bekannte.map((k) => k.erstattet).filter((betrag) => betrag !== 0);
-  const nachAllen = nachVerrechnungen(ohne(bekannte, (k) => [k.verrechnet, k.ausgebucht])!);
-  if (erstattet.length === 0 || ausgebucht > nachAllen.gross) return { entgelt: zuErledigen, zuErledigen };
+  if (erstattet.length === 0) return { entgelt: zuErledigen, zuErledigen };
+  const anteile = bekannte.map((k) => ohneAnteile(totals.get(k.id)!, [k.verrechnet, k.ausgebucht]));
+  const nachAllen = nachVerrechnungen(mixNachKorrekturen(rechnung, anteile)!);
+  if (ausgebucht > nachAllen.gross) return { entgelt: zuErledigen, zuErledigen };
   return { entgelt: ohneAnteile(nachAllen, erstattet), zuErledigen };
 }

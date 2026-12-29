@@ -79,6 +79,7 @@ function fixture() {
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
       failedMails: [],
+      undelivered: [],
     },
     backup: { failed: [], overdue: false, state: "ok" },
     karten: KARTEN_AB_WERK,

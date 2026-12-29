@@ -6,7 +6,7 @@ import { env } from "../../env.ts";
 import { currentTokenOwners } from "../../token-responsibility.ts";
 import { EREIGNIS_ARTEN, WEBHOOK_EREIGNISSE, type WebhookEreignis } from "./arten.ts";
 import { signatur } from "./signatur.ts";
-import { fetchAnZiel, GesperrtesZiel } from "../../ziel.ts";
+import { fetchAnZiel, GesperrtesZiel, sperrgrund } from "../../ziel.ts";
 
 /*
  * Zusteller der Webhooks: holt fällige Zustellungen aus der Outbox, sendet sie signiert und plant Fehlschläge neu ein.
@@ -73,7 +73,7 @@ export async function senden(url: string, secret: string, eventId: string, body:
       ok: false,
       httpStatus: null,
       error: "Gesperrte Adresse",
-      detail: `${response.adresse} ist Link-Local, unbestimmt oder gehört zu den Metadaten der Cloud`,
+      detail: `${response.adresse} ${sperrgrund()}`,
     };
   if (!(response instanceof Response)) return nichtGesendet(response);
   // Die Antwort zählt nur mit ihrem Status; ihr Inhalt kann Geheimnisse oder Daten des Empfängers enthalten

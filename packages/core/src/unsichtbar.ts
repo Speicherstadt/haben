@@ -1,10 +1,13 @@
 /**
  * Unsichtbare Zeichen als Bereiche für JavaScript und SQL: was Unicode als Default_Ignorable_Code_Point führt (weiches
  * Trennzeichen, Breite null, Schreibrichtung, BOM, Variantenwähler, Hangul-Füllzeichen, Tags), dazu die Zeichen der
- * Zwischenzeilen-Anmerkung und das leere Braillezeichen. In einer Nummer oder einem Namen aus einer fremden Datei sieht man sie nicht, zwei gleich
+ * Zwischenzeilen-Anmerkung, das leere Braillezeichen und die Steuerzeichen (Cc) außer dem Leerraum von `\s`. In einer Nummer oder einem Namen aus einer fremden Datei sieht man sie nicht, zwei gleich
  * aussehende Werte wären damit verschieden, und ein Richtungszeichen zeigte die Nummer verkehrt herum.
  */
 export const UNSICHTBAR: readonly (readonly [von: number, bis: number])[] = [
+  [0x01, 0x08],
+  [0x0e, 0x1f],
+  [0x7f, 0x9f],
   [0xad, 0xad],
   [0x34f, 0x34f],
   [0x61c, 0x61c],

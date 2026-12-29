@@ -117,7 +117,7 @@ describe.skipIf(!testDatabaseUrl)("Stockende Kontoabrufe (#4221, Postgres)", () 
   it("zählt ein wieder aufgenommenes Konto als eigene Störung, nicht als die des anderen", async () => {
     await zustimmung("a", "b");
     await sql`update bank_accounts set closed_on = '2026-10-31' where id = ${kontoB}`;
-    // 400 lehnt nur den Zeitraum ab und hält ein schon abgerufenes Konto an, ohne den Lauf scheitern zu lassen
+    // 400 betrifft nur das Konto und hält es an, ohne den Lauf scheitern zu lassen
     await taeglich("2026-11-30");
     stoerung.set("a", 400);
     await taeglich("2026-12-01", "2026-12-02", "2026-12-03");

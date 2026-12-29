@@ -36,9 +36,9 @@ Auf der Seite einer offenen Rechnung führt **Barzahlung in der Kasse erfassen**
     Zahlt der Kunde in der Frist genau den Betrag mit Skonto, ist das Häkchen schon gesetzt; die Fristen der Rechnung stehen mit **Betrag mit Skonto übernehmen** unter dem Betrag.
 
     Hat sich der Rest inzwischen geändert, etwa weil jemand eine andere Zahlung aufgehoben hat, bucht Haben nichts und nennt den neuen.
-- **Skonto bei offener Korrektur:** Steht eine Korrektur der Rechnung offen, fehlt das Häkchen.
+- **Skonto bei offener Korrektur** kannst du nach der [Bareinnahme](rechnungen-verrechnen.md#zahlung-bei-offener-korrektur) an der Rechnung ausbuchen, wenn die Korrektur nur Steuersätze der Rechnung enthält.
 
-    [Verrechne](rechnungen-verrechnen.md#verrechnen-ohne-zahlung) dann zuerst an der Rechnung die Korrektur und trage danach die Bareinnahme ein; das Häkchen ist dann wieder da, du setzt es selbst. Andersherum kann bei mehreren Steuersätzen die Umsatzsteuer falsch sein.
+    Bei einem neuen Steuersatz oder für beides in einem Schritt [verrechne](rechnungen-verrechnen.md#verrechnen-ohne-zahlung) zuerst die Korrektur an der Rechnung. Dann erscheint das Häkchen wieder und du setzt es selbst.
 
 ## Nach dem Eintragen
 

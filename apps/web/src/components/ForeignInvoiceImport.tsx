@@ -86,7 +86,9 @@ export function ForeignInvoiceImport({
       file
       label="Beleg"
       caption={read?.file.name}
-      sheet={read ? <UebernahmeAnsicht key={read.file.name + read.file.size + read.file.lastModified} file={read.file} /> : null}
+      sheet={
+        read ? <UebernahmeAnsicht key={read.file.name + read.file.size + read.file.lastModified} file={read.file} eRechnung={read.data.eRechnung} /> : null
+      }
     >
       <section className="card form-card" aria-labelledby="fremdrechnung-heading">
         <KartenKopf preview={read && !preview.pinned ? preview : null} />

@@ -1,4 +1,12 @@
-import { type EbBalance, type EbTransaction, enableBankingDelivery, entryReferenceOf, OHNE_ENTRY_REFERENCE, type ParsedStatement } from "@haben/import";
+import {
+  type EbBalance,
+  type EbTransaction,
+  enableBankingDelivery,
+  entryReferenceOf,
+  LAUFENDE_REFERENZ,
+  OHNE_ENTRY_REFERENCE,
+  type ParsedStatement,
+} from "@haben/import";
 import type { StoreBatchInput } from "./import-batch.ts";
 
 /*
@@ -52,11 +60,14 @@ export function abrufNachVertrag(abruf: {
   const ohneReferenz = batch.unsupported.filter((u) => u.reason.includes(OHNE_ENTRY_REFERENCE)).length;
   // Vorgemerkte Umsätze und andere Status meldet schon der Kontoauszug (enableBankingStatement), die nicht doppelt
   const danach = batch.unsupported.filter((u) => u.reason.includes("nach dem abgerufenen Fenster")).length;
+  // Laufende Nummern liefert so eine Bank bei jedem Abruf; das ist keine Meldung wert
+  const pruefkennungen = new Set(fallback.values());
+  const mehrfach = batch.movements.filter((m) => pruefkennungen.has(m.sourceEventId) && !LAUFENDE_REFERENZ.test(m.references?.providerReference ?? "")).length;
   const umsaetze = (n: number) => `${n} ${n === 1 ? "Umsatz" : "Umsätze"}`;
   const hinweise = [
     ...(ohneReferenz > 0 ? [`${umsaetze(ohneReferenz)} ohne Referenz der Bank (entry_reference): wie bisher am Inhalt erkannt.`] : []),
     ...(danach > 0 ? [`${umsaetze(danach)} nach dem abgerufenen Zeitraum nicht übernommen; der nächste Abruf holt ${danach === 1 ? "ihn" : "sie"}.`] : []),
-    ...(fallback.size > 0 ? [`${umsaetze(fallback.size)} mit mehrfach vergebener Bankreferenz: am Inhalt erkannt.`] : []),
+    ...(mehrfach > 0 ? [`${umsaetze(mehrfach)} mit mehrfach vergebener Bankreferenz: am Inhalt erkannt.`] : []),
   ];
   return {
     input: {
@@ -64,7 +75,7 @@ export function abrufNachVertrag(abruf: {
       binding: { provider: "enablebanking", externalAccountId: abruf.identificationHash, accountKind: "bank" },
       statement: abruf.statement,
       eventOf: entryReferenceOf(abruf.transactions, fallback),
-      ...(fallback.size > 0 ? { fallbackEvents: new Set(fallback.values()) } : {}),
+      ...(fallback.size > 0 ? { fallbackEvents: pruefkennungen } : {}),
       source: abruf.source,
       ...(abruf.fetchFrom ? { fetchFrom: abruf.fetchFrom } : {}),
     },

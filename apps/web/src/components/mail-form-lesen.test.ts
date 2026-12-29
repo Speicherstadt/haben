@@ -39,6 +39,7 @@ describe("mailInput", () => {
       password: undefined,
       sentFolder: "Gesendet",
       imapHost: "",
+      bounceCheck: false,
       fromAddress: "rechnung@firma.de",
       fromName: "",
       replyTo: "antworten@firma.de",

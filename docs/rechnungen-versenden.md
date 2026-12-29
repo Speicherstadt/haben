@@ -113,6 +113,18 @@ Am Beleg sendest oder planst du eine nicht gesendete E-Mail mit **Neu senden** o
 
 Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote-versenden.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind. Entwürfe, Mahnungen, das [Nachfassen](angebote-versenden.md#nachfassen) und die Übersicht offener Rechnungen lassen sich nicht planen.
 
+## Nicht zugestellt
+
+Haben kann [unzustellbare E-Mails melden](einrichtung-email.md#unzustellbare-e-mails), ab Werk ist das aus. An der Rechnung steht dann „Rechnung nicht zugestellt an …“ mit dem Tag des Berichts, bei mehreren Empfängern nur mit den betroffenen Adressen, auf der Übersicht ein Eintrag unter **Zu erledigen**. Ebenso bei Mahnung, Ratenzahlung und [Angebot](angebote-versenden.md#per-e-mail-senden), nicht bei der [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden).
+
+Der Hinweis verschwindet, sobald
+
+- dieselbe E-Mail erneut hinausgeht, bei Mahnungen dieselbe Stufe,
+- du auf **Abhaken** klickst,
+- die Rechnung storniert oder das Angebot ersetzt oder beantwortet ist.
+
+Im Verlauf bleibt die E-Mail „Gesendet“. [Ohne Hinweis heißt nicht „angekommen“](einrichtung-email.md#unzustellbare-e-mails).
+
 ## Vorlagen
 
 Betreff und Text stellst du unter **Einstellungen › E-Mail** in der Karte **E-Mail-Vorlagen** ein, je Sprache und Art:

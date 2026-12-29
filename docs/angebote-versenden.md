@@ -56,7 +56,7 @@ Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kann
 
 **Später senden …** [plant den Versand](rechnungen-versenden.md#später-senden). Der geplante Versand entfällt auch, wenn du das Angebot vorher durch eine Revision ersetzt oder die Antwort des Kunden einträgst.
 
-Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote.
+Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote. Kam die E-Mail nicht an, kann Haben das [am Angebot melden](rechnungen-versenden.md#nicht-zugestellt); Nachfassen erledigt den Hinweis auch.
 
 Für Kunden mit Sprache Englisch sind Angebot und E-Mail englisch ([Rechnungen auf Englisch](rechnungen-ausland.md#rechnungen-auf-englisch)).
 

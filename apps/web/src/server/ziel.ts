@@ -10,6 +10,7 @@ import { inGesperrtemNetz } from "./gesperrte-netze.ts";
  * Metadaten der Cloud und unbestimmte Adressen (0.0.0.0 erreicht oft den eigenen Rechner) sind gesperrt, auch als
  * IPv4-Adresse in IPv6 und hinter einem Namen. Das eigene Netz und Loopback bleiben erlaubt: Paperless, n8n oder der Mailserver
  * laufen oft im selben Docker-Netz oder auf demselben Rechner.
+ * Betreiber gehosteter Instanzen sperren auch das mit HABEN_NUR_OEFFENTLICHE_ZIELE=true.
  */
 
 const GESPERRT = [
@@ -17,6 +18,13 @@ const GESPERRT = [
   // Metadaten außerhalb von Link-Local: AWS und Google Cloud über IPv6, Alibaba Cloud
   ...["fd00:ec2::254/128", "fd20:ce::254/128", "100.100.100.200/32"],
 ].map(parseNetwork);
+
+/** Mit HABEN_NUR_OEFFENTLICHE_ZIELE zusätzlich: Loopback, private Netze (RFC 1918), Carrier-NAT (RFC 6598) und ULA (RFC 4193) */
+const EIGENES_NETZ = ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7"].map(parseNetwork);
+const NUR_OEFFENTLICH = [...GESPERRT, ...EIGENES_NETZ];
+
+/** Ohne env(): Die Prüfung soll nicht an der übrigen Konfiguration hängen; die Werte prüft env.ts beim Start */
+export const nurOeffentlicheZiele = () => process.env.HABEN_NUR_OEFFENTLICHE_ZIELE === "true";
 
 /**
  * Aus Link-Local erlaubt: Unter dieser Adresse erreicht ein Container ab Podman 5.3 den eigenen Rechner, sie steht dort hinter
@@ -27,8 +35,16 @@ const PODMAN_HOST = parseNetwork("169.254.1.2/32");
 
 const gesperrt = (adresse: string) => {
   const ip = parseIp(adresse);
-  return ip !== null && !inNetwork(ip, PODMAN_HOST) && inGesperrtemNetz(adresse, GESPERRT);
+  if (ip === null) return false;
+  if (nurOeffentlicheZiele()) return inGesperrtemNetz(adresse, NUR_OEFFENTLICH);
+  return !inNetwork(ip, PODMAN_HOST) && inGesperrtemNetz(adresse, GESPERRT);
 };
+
+/** Warum eine Adresse gesperrt ist, als Rest eines Satzes hinter ihr */
+export const sperrgrund = () =>
+  nurOeffentlicheZiele()
+    ? "liegt im eigenen Netz, ist Link-Local oder unbestimmt oder gehört zu den Metadaten der Cloud; diese Instanz erlaubt nur öffentliche Ziele"
+    : "ist Link-Local, unbestimmt oder gehört zu den Metadaten der Cloud";
 
 const OHNE_ADRESSE = "Der Name löst auf keine Adresse auf";
 
@@ -50,7 +66,7 @@ export class GesperrtesZiel extends UserError {
   readonly adresse: string;
 
   constructor(adresse: string) {
-    super(`Gesperrte Adresse: ${adresse} ist Link-Local, unbestimmt oder gehört zu den Metadaten der Cloud.`);
+    super(`Gesperrte Adresse: ${adresse} ${sperrgrund()}.`);
     this.adresse = adresse;
   }
 }
@@ -103,10 +119,15 @@ export async function zielVerbinden(host: string, port: number, timeoutMs: numbe
   });
 }
 
+/** Das Versprechen oder der Abbruch von `signal`, was zuerst kommt: Die Auflösung eines Namens nimmt kein Signal an */
+const mitFrist = <T>(versprechen: Promise<T>, signal: AbortSignal) =>
+  Promise.race([versprechen, new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }))]);
+
 /**
  * fetch an die geprüfte Adresse des Hosts, mit dem Namen im Host-Header und bei HTTPS für das Zertifikat. Folgt keiner
  * Weiterleitung. Geht die Anfrage über den ausgehenden Proxy, bekommt er den Namen und löst ihn auf; Haben prüft dann nur ein
- * Ziel, das selbst eine IP-Adresse ist, denn hinter dem Proxy kennt es die Adresse nicht. `signal` ist eine Frist für Auflösung
+ * Ziel, das selbst eine IP-Adresse ist, denn hinter dem Proxy kennt es die Adresse nicht. Mit
+ * HABEN_NUR_OEFFENTLICHE_ZIELE prüft es auch, was der Name hier auflöst. `signal` ist eine Frist für Auflösung
  * und alle Adressen zusammen. Wirft wie fetch, dazu GesperrtesZiel.
  */
 export async function fetchAnZiel(url: string, init: Omit<RequestInit, "headers" | "redirect"> & { signal: AbortSignal; headers: Record<string, string> }) {
@@ -115,10 +136,17 @@ export async function fetchAnZiel(url: string, init: Omit<RequestInit, "headers"
   const { signal } = init;
   if (ueberProxy(ziel)) {
     if (gesperrt(host)) throw new GesperrtesZiel(host);
+    // Was hier nicht auflöst, kennt nur der Proxy
+    const hier = nurOeffentlicheZiele()
+      ? await mitFrist(
+          zielAufloesen(host).catch(() => null),
+          signal,
+        )
+      : null;
+    if (hier && "gesperrt" in hier) throw new GesperrtesZiel(hier.gesperrt);
     return fetch(url, { ...init, redirect: "manual" });
   }
-  const abgelaufen = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
-  const aufgeloest = await Promise.race([zielAufloesen(host), abgelaufen]);
+  const aufgeloest = await mitFrist(zielAufloesen(host), signal);
   if ("gesperrt" in aufgeloest) throw new GesperrtesZiel(aufgeloest.gesperrt);
   // let: Adressen der Reihe nach wie die Auflösung, etwa ::1 vor 127.0.0.1; die nächste nur, wenn keine Verbindung zustande kam
   let fehler: unknown = new Error(OHNE_ADRESSE);
