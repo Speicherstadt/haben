@@ -8,8 +8,10 @@ description: >-
 # Kubernetes
 
 Das Helm-Chart [`deploy/helm`](https://github.com/Speicherstadt/haben/tree/main/deploy/helm) startet dieselben Images wie
-[Docker Compose](installation.md#docker-compose): die App, daneben im selben Pod das tägliche Backup, und auf Wunsch
-PostgreSQL als StatefulSet. Haben läuft immer mit genau einem Pod; ein Update beendet ihn, bevor der neue startet, weil
+[Docker Compose](installation-docker.md#docker-compose): die App, daneben im selben Pod das tägliche Backup, und auf Wunsch
+PostgreSQL als StatefulSet.
+
+Haben läuft immer mit genau einem Pod; ein Update beendet ihn, bevor der neue startet, weil
 die Migrationen beim Start nur vorwärts gehen. Jede Einstellung ist in
 [`values.yaml`](https://github.com/Speicherstadt/haben/blob/main/deploy/helm/values.yaml) erklärt, für deine Version im Klon
 unter `haben/deploy/helm/values.yaml`.
@@ -148,7 +150,9 @@ spec:
 ```
 
 Ein Update geht wie unter [Updates](#updates), statt der Befehle im Klon mit einem Commit, der `ref.tag` und
-`image.tag` anhebt. Zum Zurücknehmen stehen `ref.tag` und `image.tag` auf der vorigen Version und `postgresql.tag` auf
+`image.tag` anhebt.
+
+Zum Zurücknehmen stehen `ref.tag` und `image.tag` auf der vorigen Version und `postgresql.tag` auf
 der neuen (Schritt 2 unter [Updates](#updates)) im selben Commit wie `restore.enabled: true`, sonst startet die alte
 Version mit der schon migrierten Datenbank; nach `restore.sh` folgt ein Commit mit `restore.enabled: false`.
 
@@ -159,14 +163,16 @@ Version mit der schon migrierten Datenbank; nach `restore.sh` folgt ein Commit m
 Mit `postgresql.enabled: false` startet keine Datenbank. Die Zugänge stehen dann in `app.secretEnv`: `DATABASE_URL` für
 die App-Rolle und, für [getrennte Rollen](installation-konfiguration.md#getrennte-datenbankrollen), `MIGRATION_DATABASE_URL`
 für den Eigentümer, bei CloudNativePG etwa über den `-rw`-Service. Ein Pooler davor muss im Sitzungsmodus laufen, siehe
-[Extern verwaltete Datenbank](installation-konfiguration.md#getrennte-datenbankrollen). Das Backup braucht den Eigentümerzugang auch: `PGHOST`, `PGUSER` und `PGDATABASE` unter `backup.env`, `PGPASSWORD`
+[Extern verwaltete Datenbank](installation-konfiguration.md#getrennte-datenbankrollen).
+
+Das Backup braucht den Eigentümerzugang auch: `PGHOST`, `PGUSER` und `PGDATABASE` unter `backup.env`, `PGPASSWORD`
 unter `backup.secretEnv`. Es bringt `pg_dump` für PostgreSQL 16 bis 19 mit. Schaltest du es ab, weil der Operator die
 Datenbank sichert, fehlt im Backup das Belegverzeichnis: die Belege und die PDFs der erzeugten Rechnungen, Angebote und
 anderen Dokumente ([Datenablage](installation-konfiguration.md#datenablage)).
 
 ## Ingress und Gateway API
 
-Ingress oder Gateway müssen leisten, was unter [Eigener Reverse Proxy](installation.md#eigener-reverse-proxy) steht.
+Ingress oder Gateway müssen leisten, was unter [Eigener Reverse Proxy](installation-reverse-proxy.md#eigener-reverse-proxy) steht.
 
 **Gateway API:** Mit `httpRoute.enabled: true` und dem Gateway unter `httpRoute.parentRefs` setzt der HTTPRoute die
 Header und die Wartezeit selbst.
@@ -215,7 +221,9 @@ spec:
 Ohne NetworkPolicy erreicht jeder Pod im Cluster Port 3000 der App und kann `X-Forwarded-For` fälschen.
 `networkPolicy.enabled: true` lässt wie das eigene Netz in Compose nur die Pods aus `networkPolicy.ingressFrom` an die
 App und nur App und Wiederherstellen an die mitgelieferte Datenbank; ausgehend bleibt alles offen. Eine eigene
-Datenbank braucht eine eigene Richtlinie. Das Netzwerk-Plugin des Clusters muss NetworkPolicy umsetzen, in k3s ist das
+Datenbank braucht eine eigene Richtlinie.
+
+Das Netzwerk-Plugin des Clusters muss NetworkPolicy umsetzen, in k3s ist das
 eingebaut. Für Traefik in k3s:
 
 ```yaml
@@ -274,8 +282,10 @@ Installationen im Cluster schaltet man sie deshalb nur bei einer ein.
 
 ERiC gibt es nur für Linux x86_64. In einem Cluster mit beiden Architekturen setzt `nodeSelector` mit
 `kubernetes.io/arch: amd64` die App auf einen passenden Knoten. Den Download übernimmt `ERIC_AUTO_INSTALL: "ja"` unter
-`app.env` oder der Knopf unter **Einstellungen › ELSTER › ERiC**; er bleibt im Volume `haben-eric`. Nur mit arm64 geht es
-emuliert wie unter [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64): das Verzeichnis `/opt/haben-x86_64`
+`app.env` oder der Knopf unter **Einstellungen › ELSTER › ERiC**; er bleibt im Volume `haben-eric`.
+
+Nur mit arm64 läuft ERiC
+emuliert wie unter [ELSTER auf arm64](installation-eric.md#elster-auf-arm64): das Verzeichnis `/opt/haben-x86_64`
 des Knotens als `hostPath` unter `extraVolumes`, eingehängt mit `app.extraVolumeMounts`, dazu `ERIC_WORKER_COMMAND`.
 
 ## Backup
@@ -283,8 +293,8 @@ des Knotens als `hostPath` unter `extraVolumes`, eingehängt mit `app.extraVolum
 Der Container `backup` sichert Datenbank und Belege täglich um 03:15 Uhr, wie unter
 [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen) beschrieben. Ohne
 `RESTIC_REPOSITORY` unter `backup.env` liegt das Repository im Volume `haben-backups` im selben Cluster; gegen dessen
-Verlust gehört es auf ein [zweites System](installation-backup.md#repository-auf-einem-zweiten-system), mit dem Chart
-über S3, einen REST-Server oder ein [rclone-Ziel](installation-backup.md#ziel-über-rclone-für-webdav-onedrive-und-smb);
+Verlust gehört es auf ein [zweites System](installation-backup-ziel.md#repository-auf-einem-zweiten-system), mit dem Chart
+über S3, einen REST-Server oder ein [rclone-Ziel](installation-backup-ziel.md#ziel-über-rclone-für-webdav-onedrive-und-smb);
 dafür die Konfiguration über `backup.extraVolumes` und `backup.extraVolumeMounts` einhängen.
 
 Ein Backup von Hand, etwa vor einem Update:
@@ -304,7 +314,7 @@ kubectl -n haben exec -it deploy/haben-restore -- restore.sh latest   # oder ein
 helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml
 ```
 
-Was dabei passiert, steht unter [Wiederherstellen](installation-backup.md#wiederherstellen). Auf einem neuen Cluster
+Was dabei passiert, steht unter [Wiederherstellen](installation-wiederherstellen.md#wiederherstellen). Auf einem neuen Cluster
 installierst du gleich mit `--set restore.enabled=true` und denselben Werten für `HABEN_ENCRYPTION_KEY`, `BETTER_AUTH_SECRET`,
 `RESTIC_PASSWORD` und `RESTIC_REPOSITORY`; so läuft kein Backup des leeren Stands, bevor du wiederhergestellt hast.
 
@@ -318,9 +328,9 @@ git -C haben checkout vX.Y.Z
 helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml
 ```
 
-Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#updates).
+Migrationen laufen beim Start der App, siehe [Updates](installation-updates.md#updates).
 
-Zum [Zurücknehmen](installation-backup.md#update-zurücknehmen):
+Zum [Zurücknehmen](installation-updates.md#update-zurücknehmen):
 
 1. Im Klon die vorige Version auf demselben Weg holen (`fetch` und `checkout` mit ihrem Tag).
 2. In `werte.yaml` `image.tag` auf die vorige Version setzen und `postgresql.tag` auf die neue, für Datenbank und

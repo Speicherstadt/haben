@@ -837,7 +837,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   it("führt einen Altbestandsbeleg mit 100 % Privatanteil nicht im Blatt, das Journal bucht ihn ganz auf 1800", async () => {
     // 100 % privat an einem Altbestandsbeleg: Das Journal setzt den ganzen Bruttobetrag auf 1800 und bucht nichts als
     // Aufwand oder Vorsteuer. Ohne Arbeitszimmer-Journalzeile erscheint der Beleg nicht im Blatt — eine bekannte Grenze,
-    // die nur der Beleg daneben zeigt; dokumentiert in docs/pauschalen.md. Vor #3624 fiel er an derselben Stelle weg.
+    // die nur der Beleg daneben zeigt; dokumentiert in docs/pauschalen-aufstellung-zahlen.md. Vor #3624 fiel er an derselben Stelle weg.
     await beleg("2025-03-10", [betrieblich(1900, 10_000, null, "Miete AZ")]);
     const id = await beleg("2025-02-10", [betrieblich(1900, 10_000, null, "Miete AZ")], null, {}, altbestand(100));
     expect(await journalZeilen(id)).toEqual({ privat: 11_900, aufwand: 0, vorsteuer: 0 });
@@ -854,7 +854,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   it("hält einen Altbestandsbeleg unter 100 % Privatanteil in belege(), führt ihn im Blatt aber nicht ohne Aufwandszeile", async () => {
     // 1 Cent netto zu 0 % bei 50 % Privatanteil: Das Journal bucht 1 Cent Entnahme auf 1800 und keinen Aufwand; belege()
     // trägt die Gruppe mit privat 1, weil die Grenze an privateShare === 100 hängt. Das Blatt führt den Beleg nicht, weil
-    // ihm die Arbeitszimmer-Journalzeile fehlt — dieselbe Grenze wie bei 100 % (docs/pauschalen.md).
+    // ihm die Arbeitszimmer-Journalzeile fehlt — dieselbe Grenze wie bei 100 % (docs/pauschalen-aufstellung-zahlen.md).
     const id = await beleg("2025-02-10", [betrieblich(0, 1, null, "Miete AZ")], null, {}, altbestand(50));
     expect(await journalZeilen(id)).toEqual({ privat: 1, aufwand: 0, vorsteuer: 0 });
     const aufwand = await sql`
@@ -893,7 +893,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
 
   it("zählt eine eigenständige Privatentnahme ohne Verweis nicht als Privatanteil des Arbeitszimmers", async () => {
     // Eine losgelöste Zeile `privatentnahme` gehört zu keiner Arbeitszimmer-Position; das Journal bucht sie auf 1800, der
-    // Arbeitszimmer-Aufwand bleibt voll betrieblich. Als bekannte Grenze in docs/pauschalen.md beschrieben.
+    // Arbeitszimmer-Aufwand bleibt voll betrieblich. Als bekannte Grenze in docs/pauschalen-aufstellung-zahlen.md beschrieben.
     await beleg("2025-02-10", [
       betrieblich(1900, 10_000, null, "Miete AZ"),
       { category: "software", ownAccountId: null, taxRate: 1900, net: 20_000, description: "Lizenz", parentId: null },

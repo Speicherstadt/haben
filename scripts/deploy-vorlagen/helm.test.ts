@@ -1,5 +1,5 @@
 // Das Helm-Chart (deploy/helm) beschreibt denselben Stack wie deploy/compose.yml. Gerendert mit `helm template`; ohne
-// helm übersprungen (docs/entwicklung.md, Tests), der Runner der CI bringt es mit.
+// helm übersprungen (docs/entwicklung-tests.md, Tests), der Runner der CI bringt es mit.
 import { type ComposeVolume, volumeZiele } from "./volume-ziele.ts";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -156,7 +156,7 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
     expect(mounts).toEqual(["/belege", "/run/haben-export", "/tmp", "/var/lib/haben-backup"]);
   });
 
-  // Die Region für S3 (bei Cloudflare R2 „auto“) steht unter backup.env und gilt für Backup und Restore (docs/installation-backup.md)
+  // Die Region für S3 (bei Cloudflare R2 „auto“) steht unter backup.env und gilt für Backup und Restore (docs/installation-backup-ziel.md)
   test("gibt AWS_DEFAULT_REGION aus backup.env an Backup und Restore weiter, ohne Wert gar nicht", () => {
     const mit = manifeste({
       ...basis,
@@ -385,7 +385,7 @@ describe.skipIf(helm.status !== 0)("deploy/helm", () => {
   });
 
   // Wie das eigene Netz in Compose: Port 3000 erreicht nur der Proxy, die Datenbank nur der Pod der App mit dem Backup und
-  // der zum Wiederherstellen. Sonst könnte jeder Pod im Cluster X-Forwarded-For setzen (docs/installation.md, „Eigener
+  // der zum Wiederherstellen. Sonst könnte jeder Pod im Cluster X-Forwarded-For setzen (docs/installation-reverse-proxy.md, „Eigener
   // Reverse Proxy“)
   describe("networkPolicy", () => {
     const traefik = {

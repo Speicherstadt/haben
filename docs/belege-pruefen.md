@@ -14,25 +14,25 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 1. **Beleg ablegen:** [hochladen](belege-hochladen.md).
 2. Den Beleg in der Liste öffnen. Ist er aus einer E-Rechnung oder von der KI vorbefüllt, steht neben **Belegdaten**, woher und wann, etwa „mit KI ausgelesen am 05.11.“.
 3. Unter **Belegdaten** **Lieferant**, **Rechnungsnummer**, **Belegdatum**, **Leistung** (von und bis, leer gilt das Belegdatum), **Fällig am**, [**Bezahlung**](belege-bezahlen.md#bezahlung) und **Umsatzsteuer** prüfen oder eintragen.
-    - Liegt die Leistung nach dem Belegdatum, zählt die Vorsteuer eines über die Bank bezahlten Belegs erst später ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
+    - Liegt die Leistung nach dem Belegdatum, zählt die Vorsteuer eines über die Bank bezahlten Belegs erst später ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)).
 4. Unter **Positionen** je Position **Kategorie**, Betrag und **Satz** prüfen oder eintragen, dazu wahlweise eine **Beschreibung** (siehe [Beträge](belege-betraege.md)).
     - Die **Kategorie** findest du beim Tippen über Nummer, Name oder Gruppe, auch ohne Umlaute („burobedarf“ findet Bürobedarf).
     - Gehören Teile der Rechnung in verschiedene Kategorien, bekommt jeder Teil seine Position (siehe [Mehrere Kategorien auf einem Beleg](belege-kategorien.md#mehrere-kategorien-auf-einem-beleg)).
     - Darunter klappst du Seltenes auf: Unter **Steuer und Währung** liegen **USt-IdNr. des Lieferanten**, **Teilleistungen je Monat** (§ 13b), **Währung** und der [abziehbare Anteil der Vorsteuer](belege-buchen.md#anteiliger-vorsteuerabzug). Der Abschnitt klappt von selbst auf, wenn eines davon gebraucht wird. Unter **Notiz** steht dein eigener Text zum Beleg.
-5. **Buchen**, dann im Dialog **Buchen und weiter** oder **Buchen** (siehe [Belege nacheinander prüfen](#belege-nacheinander-prüfen)). Ungespeicherte Änderungen werden vorher gespeichert. Danach steht am Beleg „Gebucht …“ mit Links auf seine Buchungen im [Journal](buchhaltung.md#die-seite-buchungen).
+5. **Buchen**, dann im Dialog **Buchen und weiter** oder **Buchen** (siehe [Belege nacheinander prüfen](#belege-nacheinander-prüfen)). Ungespeicherte Änderungen werden vorher gespeichert. Danach steht am Beleg „Gebucht …“ mit Links auf seine Buchungen im [Journal](buchhaltung-buchungen.md).
 
 **Speichern** und **Buchen** stehen im Seitenkopf, am Handy in der Leiste unten.
 
 - **Zwischenstand:** Mit **Speichern** sicherst du, ohne zu buchen.
 - **Fehlt etwas,** springt Haben zum ersten Feld, das es braucht.
 - **Parallel geändert:** Hat ein anderer Tab oder ein Programm über die API den Beleg inzwischen geändert und hat dein Formular keine ungespeicherten Änderungen, bucht Haben nicht und bittet dich, die Seite neu zu laden.
-- **Menü ⋯** hinter **Buchen:** **Zur Anlage** (bei [mehreren Anlagegütern](anlagen.md#mehrere-anlagegüter-auf-einer-rechnung) je eines mit Namen), **Original herunterladen**, **Beleg duplizieren**, **Mit KI neu auslesen** und **Löschen**.
+- **Menü ⋯** hinter **Buchen:** **Zur Anlage** (bei [mehreren Anlagegütern](anlagen-beleg.md#mehrere-anlagegüter-auf-einer-rechnung) je eines mit Namen), **Original herunterladen**, **Beleg duplizieren**, **Mit KI neu auslesen** und **Löschen**.
 
 ## Lieferant wählen
 
 Den **Lieferanten** wählst du so:
 
-- **Aus den Kontakten** (Rolle **Lieferant**): Haben übernimmt Name und USt-IdNr. Der Stift im Feld öffnet den Kontakt. Gebuchte Belege stehen dann auch am [Kontakt](kontakte.md#rechnungen-und-belege-am-kontakt).
+- **Aus den Kontakten** (Rolle **Lieferant**): Haben übernimmt Name und USt-IdNr. Der Stift im Feld öffnet den Kontakt. Gebuchte Belege stehen dann auch am [Kontakt](kontakte-rechnungen.md#rechnungen-und-belege-am-kontakt).
 - **Neu anlegen:** unten in der Liste „… als neuen Lieferanten anlegen“. Der Dialog übernimmt Name und USt-IdNr. vom Beleg.
     - Bei einer E-Rechnung auch Anschrift und E-Mail, bei der KI-Auslesung dieselben Angaben, wenn der Beleg sie nennt.
     - Er weist auf einen vorhandenen Kontakt mit derselben USt-IdNr. hin.
@@ -89,7 +89,7 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Oben rechts in d
 - **Nach dem Buchen:** Im Dialog springt **Buchen und weiter** zum nächsten Beleg „Zu prüfen“. **Buchen** bleibt beim gebuchten Beleg, etwa um ihn danach im Bankabgleich zuzuordnen. Ist keiner mehr offen, steht über dem Beleg „Alle Belege geprüft“.
 - **Nach dem Löschen** geht es zum nächsten offenen Beleg, sonst zurück zur Liste.
 - **Ungespeicherte Änderungen:** Beim Wechsel zu einem anderen Beleg oder zurück zur Liste fragt Haben nach; **Ohne Speichern wechseln** verwirft sie.
-    - Über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche fragt es wie sonst [bei ungespeicherten Änderungen](rechnungen.md#ungespeicherte-änderungen); dort heißt der Knopf **Ohne Speichern verlassen**.
+    - Über die Navigation, mit „Zurück“ im Browser und über die Schnellsuche fragt es wie sonst [bei ungespeicherten Änderungen](rechnungen-entwurf.md#ungespeicherte-änderungen); dort heißt der Knopf **Ohne Speichern verlassen**.
     - Nach dem Speichern, Buchen oder Löschen fragt es nicht.
 
 | Taste | Wirkung |
@@ -99,4 +99,4 @@ Nach einem Import liegen oft viele Belege auf „Zu prüfen“. Oben rechts in d
 | `Strg+Enter` (Mac: `⌘+Enter`) | Wie ein Klick auf **Buchen**, auch aus einem Eingabefeld. Gebucht wird wie mit der Maus erst im Dialog. |
 | `Esc` | Bricht die Rückfrage zum Buchen oder Löschen ab, sonst zurück zur Liste (nicht in Eingabefeldern) |
 
-Auf dem Handy wischst du nach links zum nächsten und nach rechts zum vorigen Beleg. Im [Bankabgleich](bank.md#zuordnen) geht es genauso: Nach dem vollständigen Zuordnen springt die Auswahl zum nächsten offenen Umsatz.
+Auf dem Handy wischst du nach links zum nächsten und nach rechts zum vorigen Beleg. Im [Bankabgleich](bank-zuordnen.md) geht es genauso: Nach dem vollständigen Zuordnen springt die Auswahl zum nächsten offenen Umsatz.

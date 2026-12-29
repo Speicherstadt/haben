@@ -17,7 +17,7 @@ import {
  * dann was Haben daraus je Monat bucht, aus `privateUseMonth` wie die Vorschau beim Bearbeiten, ein Betrag je Zeile; als
  * Kleinunternehmer ohne Umsatzsteuer, auch wenn sie eingetragen ist (`privateUseForYear` in buchhaltung/assets.ts).
  * Darunter der Grund; beim Fahrrad ohne Umsatzsteuer ohne die 1-%-Regelung, weil Haben dann nichts rechnet. Wie Haben den
- * Listenpreis abrundet, steht in docs/anlagen.md, deshalb keine Formel.
+ * Listenpreis abrundet, steht in docs/anlagen-firmenwagen.md, deshalb keine Formel.
  */
 export function AssetPrivateUseBooked({ privateUse, kleinunternehmer }: { privateUse: PrivateUse; kleinunternehmer: boolean }) {
   const month = privateUseMonth(privateUse);

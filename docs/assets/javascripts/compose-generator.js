@@ -53,7 +53,7 @@ export const randomHex = (byteCount) => Array.from(randomBytes(byteCount), (b) =
 /** Wie `openssl rand -base64`. @param {number} byteCount */
 export const randomBase64 = (byteCount) => btoa(String.fromCharCode(...randomBytes(byteCount)));
 
-/** Passwörter und Schlüssel in derselben Stärke wie in docs/installation.md (`-hex 24`, `-base64 32`). */
+/** Passwörter und Schlüssel in derselben Stärke wie in docs/installation-docker.md (`-hex 24`, `-base64 32`). */
 export const newSecrets = () => ({
   dbPassword: randomHex(24),
   appDbPassword: randomHex(24),
@@ -232,7 +232,7 @@ export const envFile = (cfg) => {
   const roh = new Set(["MIGRATION_DATABASE_URL"]);
   const kopf = [
     "# Erzeugt mit dem Compose-Generator (https://haben.app/compose-generator.html).",
-    "# Was jede Variable bedeutet: https://haben.app/installation.html#docker-compose",
+    "# Was jede Variable bedeutet: https://haben.app/installation-docker.html#docker-compose",
   ];
   const bloecke = envBlocks(cfg).map(({ titel, variablen }) =>
     [`# ${titel}`, ...variablen.map(([name, value]) => `${name}=${roh.has(name) ? value : envValue(value)}`)].join("\n"),
@@ -277,7 +277,7 @@ export const overrideFile = (cfg) => {
   return `${lines.join("\n")}\n`;
 };
 
-/** Startschritte wie in docs/installation.md, aber Download wie die Generator-Vorlagen von main. @param {boolean} withOverride */
+/** Startschritte wie in docs/installation-docker.md, aber Download wie die Generator-Vorlagen von main. @param {boolean} withOverride */
 export const startCommands = (withOverride) =>
   [
     "mkdir haben && cd haben",

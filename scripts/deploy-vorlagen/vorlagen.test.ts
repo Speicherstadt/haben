@@ -184,7 +184,7 @@ describe.each(vorlagen)("$name", ({ dienste, ausSchluesseln, ausgelassen, backup
     expect(bekannt.filter((name) => !haupt.app.variablen.includes(name))).toEqual([]);
   });
 
-  // Ein zweites System als Repository (docs/installation-backup.md, „Repository auf einem zweiten System“) braucht etwa für S3
+  // Ein zweites System als Repository (docs/installation-backup-ziel.md) braucht etwa für S3
   // AWS_ACCESS_KEY_ID und AWS_SECRET_ACCESS_KEY; fehlen sie in der Vorlage, schlägt das Backup dorthin fehl
   test("übernimmt jede Umgebungsvariable des Backups aus deploy/compose.yml", () => {
     const fehlend = haupt.backup.variablen

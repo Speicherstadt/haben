@@ -1,5 +1,5 @@
 /*
- * Wahl zu einem Vorschlag aus DATEV-Stammdaten, der nur über den Namen passt (docs/csv-import.md, „Kontakte aus DATEV“):
+ * Wahl zu einem Vorschlag aus DATEV-Stammdaten, der nur über den Namen passt (docs/csv-import-datev.md):
  * Der Partner kann auch ein anderer mit gleichem Namen sein, deshalb zuordnen, als neuen Kontakt anlegen oder überspringen.
  */
 

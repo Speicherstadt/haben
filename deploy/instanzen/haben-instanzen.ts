@@ -1,6 +1,6 @@
 /**
  * Mehrere Instanzen von Haben nebeneinander: je Firma eine eigene Instanz mit eigener Datenbank, eigenen Belegen,
- * eigenen Schlüsseln und eigenem Backup, alle hinter einem gemeinsamen Caddy (docs/installation-instanzen.md, „Mehrere Instanzen“).
+ * eigenen Schlüsseln und eigenem Backup, alle hinter einem gemeinsamen Caddy (docs/installation-instanzen-werkzeug.md).
  * Läuft mit Bun direkt aus dem Checkout, ohne bun install: nur node:-Module und Bun.
  */
 import { exklusiv } from "./betriebszustand.ts";
@@ -27,7 +27,7 @@ import { type UpdateAngaben, update } from "./update.ts";
 import { versionPruefen } from "./version.ts";
 import { exportieren } from "./vollexport.ts";
 
-export const HILFE = `Mehrere Instanzen von Haben nebeneinander, je Firma eine (docs/installation-instanzen.md, „Mehrere Instanzen“).
+export const HILFE = `Mehrere Instanzen von Haben nebeneinander, je Firma eine (docs/installation-instanzen-werkzeug.md).
 
   bun deploy/instanzen/haben-instanzen.ts neu <name> <domain> [Optionen]   Instanz anlegen und starten
   bun deploy/instanzen/haben-instanzen.ts update [<name> …] [--neueste | --version x.y.z]

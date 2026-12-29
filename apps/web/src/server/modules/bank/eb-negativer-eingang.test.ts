@@ -139,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
     expect(await betraege(IBAN_A)).toEqual([10000, -500, 300]);
   });
 
-  // Der Weg aus docs/bank.md, „Wenn etwas schiefgeht“
+  // Der Weg aus docs/bank-abruf.md, „Wenn etwas schiefgeht“
   it("geht nach einer Datei über den Tag des Umsatzes weiter", async () => {
     api.umsaetze.a = [umsatz("r2", "2026-10-21", "CRDT", "-5.00"), umsatz("r3", "2026-10-23", "CRDT", "3.00")];
     expect((await abrufen("2026-10-23")).error).toBe(negativ("Umsatz"));

@@ -1,0 +1,115 @@
+---
+title: "E-Mail über Microsoft 365 und Belegabruf einrichten"
+description: >-
+  Haben über Microsoft Graph senden lassen: App registrieren, Zertifikat, Rechte auf Postfächer begrenzen,
+  Fehlerbilder und Belege abholen.
+---
+
+# E-Mail über Microsoft 365
+
+Weil Microsoft SMTP mit Passwort in Exchange Online abschaltet, sendet Haben für Microsoft 365 über **Microsoft Graph**, aus einem Benutzerpostfach oder einer **Shared Mailbox**; die Mail steht danach in dessen „Gesendeten Elementen“.
+
+Für die Einrichtung brauchst du Administratorrechte im Tenant (Entra ID und Exchange Online).
+
+> [!WARNING]
+> Die Berechtigung `Mail.Send` (Application) mit Administratorzustimmung erlaubt der App, **als jedes Postfach des Tenants** zu senden. Beschränke sie auf die Postfächer, aus denen Haben senden soll (Schritt 5).
+
+**1. App registrieren.** Im Entra-Admin-Center unter **Anwendungen › App-Registrierungen › Neue Registrierung** einen Namen wählen (etwa „Haben Mailversand“), Konten nur in diesem Verzeichnis, keine Umleitungs-URI. Auf der Übersicht stehen **Anwendungs-ID (Client)** und **Verzeichnis-ID (Mandant)**; beide trägst du in Haben ein.
+
+**2. Zertifikat erzeugen und hochladen (empfohlen).** Ein Zertifikat ersetzt das Secret, das nach höchstens 24 Monaten abläuft. Auf einem beliebigen Rechner:
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -keyout haben-mail.key -out haben-mail.crt -days 730 -subj "/CN=Haben Mailversand"
+```
+
+`haben-mail.crt` lädst du in der App-Registrierung unter **Zertifikate & Geheimnisse › Zertifikate** hoch. In Haben wählst du **Zertifikat** als Anmeldung und gibst beide Dateien an (`.crt` und `.key`, ohne Passwort).
+
+Haben prüft, dass Schlüssel und Zertifikat zusammengehören und das Zertifikat nicht abgelaufen ist, und zeigt danach nur noch den Fingerabdruck. Lösche `haben-mail.key` anschließend vom Rechner. Das Zertifikat läuft nach 730 Tagen ab; Haben erinnert nicht daran, trage den Termin in deinen Kalender ein.
+
+*Alternative Client Secret:* unter **Zertifikate & Geheimnisse › Geheimnisse › Neues Clientgeheimnis** erzeugen, den **Wert** (nicht die ID) sofort kopieren und in Haben unter **Client Secret** eintragen.
+
+**3. Berechtigung vergeben.** Es gibt zwei Wege:
+
+- **Eingeschränkt (empfohlen):** Die Rechte kommen aus **Exchange Online** (RBAC für Anwendungen), die App bekommt in Entra ID **keine** Graph-Berechtigung. Weiter mit Schritt 4 und 5.
+- **Tenantweit (schnell, nicht empfohlen):** In der App-Registrierung unter **API-Berechtigungen › Berechtigung hinzufügen › Microsoft Graph › Anwendungsberechtigungen** `Mail.Send` wählen und **Administratorzustimmung erteilen**.
+
+    Danach darf die App aus jedem Postfach senden. Eine Einschränkung nach Schritt 5 wirkt dann **nicht**, weil Microsoft die Rechte aus Entra ID und aus Exchange vereinigt.
+
+**4. Dienstprinzipal in Exchange Online anlegen.** In PowerShell mit dem Modul `ExchangeOnlineManagement` als Administrator:
+
+```powershell
+Connect-ExchangeOnline
+# AppId = Anwendungs-ID (Client). ObjectId = Objekt-ID der *Unternehmensanwendung* (Entra ID › Unternehmensanwendungen),
+# nicht die Objekt-ID der App-Registrierung: Beide Seiten zeigen verschiedene Werte.
+New-ServicePrincipal -AppId <Anwendungs-ID> -ObjectId <Objekt-ID der Unternehmensanwendung> -DisplayName "Haben Mailversand"
+```
+
+**5. Auf bestimmte Postfächer beschränken.** Ein Verwaltungsbereich nennt die erlaubten Postfächer, die Rollenzuweisung gibt der App `Mail.Send` nur dafür:
+
+```powershell
+New-ManagementScope -Name "Haben Postfächer" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'rechnung@firma.example'"
+New-ManagementRoleAssignment -App <Objekt-ID der Unternehmensanwendung> -Role "Application Mail.Send" -CustomResourceScope "Haben Postfächer"
+Test-ServicePrincipalAuthorization -Identity <Objekt-ID der Unternehmensanwendung> -Resource rechnung@firma.example
+```
+
+Mehrere Postfächer verbindest du im Filter mit `-or`; statt eines Filters geht auch eine Administrative Unit (`-RecipientAdministrativeUnitScope`). `InScope` muss bei `Test-ServicePrincipalAuthorization` für das Postfach `True` sein und für ein anderes `False`.
+
+Änderungen wirken laut Microsoft nach 30 Minuten bis 2 Stunden; der Testbefehl umgeht diesen Zwischenspeicher. Ältere Anleitungen nennen **Application Access Policies**; Microsoft hat sie durch RBAC für Anwendungen ersetzt. Quellen: [RBAC for Applications in Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), [user: sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0).
+
+**6. In Haben eintragen.** Unter **Einstellungen › E-Mail › E-Mail-Versand** den Versandweg **Microsoft 365 (Graph)** wählen und eintragen:
+
+| Feld | Inhalt |
+| --- | --- |
+| Verzeichnis-ID (Tenant) | GUID oder Domäne des Tenants (`firma.onmicrosoft.com`) |
+| Anwendungs-ID (Client) | GUID der App-Registrierung |
+| Anmeldung | Zertifikat oder Client Secret |
+| Absender | Adresse des Postfachs, aus dem gesendet wird, auch die einer Shared Mailbox |
+| Postfach | Nur nötig, wenn es von der Absenderadresse abweicht: Benutzerprinzipalname (UPN) oder Objekt-ID, etwa bei einer Alias-Adresse |
+
+Dann **Speichern** und **Test-Mail senden**; sie geht an die Adresse für Erinnerungen. Beim Ändern anderer Angaben lässt du Secret oder Zertifikat leer, dann bleibt das gespeicherte. Beim Wechsel des Versandwegs oder der Anmeldeart musst du das Geheimnis neu angeben.
+
+**Shared Mailbox als Absender.** Trage die Adresse der Shared Mailbox als **Absender** ein. Die Mail geht als diese Mailbox hinaus und liegt in deren „Gesendeten Elementen“.
+
+Die Shared Mailbox braucht keine Anmeldung; die Rechte der App in Schritt 5 müssen sie einschließen. „Blindkopie an mich“ schickt die Kopie an diese Adresse.
+
+**Grenzen gegenüber SMTP:**
+
+- **Anhänge:** höchstens 2,5 MB zusammen, das Logo der [Signatur](einrichtung-email.md#signatur) zählt mit. Darüber lehnt Haben den Versand vor dem Senden mit einer Meldung ab. Für größere Anhänge nutze SMTP.
+- **Nur HTML:** Eine Nachricht über Graph hat einen Inhalt. Haben sendet den HTML-Teil, einen Nur-Text-Teil daneben gibt es nicht.
+- **Absendername:** Haben schickt den Namen aus den Einstellungen mit. Ob Exchange ihn übernimmt oder den Anzeigenamen des Postfachs verwendet, ist nicht geprüft.
+- **Ungeprüft:** Haben ist gegen einen gemockten Endpunkt getestet, nicht gegen einen echten Tenant. Meldet sich etwas anders als hier beschrieben, bitte als Issue melden (ohne Tenant-IDs und Adressen).
+
+**Fehlerbilder.** Jeder Versuch steht im Versandprotokoll mit dem Versandweg. Die Meldung nennt dahinter den Fehlercode und die Anfrage-ID von Microsoft; mit ihr findet der Support die Anfrage.
+
+| Meldung | Ursache und Abhilfe |
+| --- | --- |
+| „Die Anmeldung bei Microsoft Entra ID ist fehlgeschlagen … AADSTS…“ | Tenant, Client-ID, Secret oder Zertifikat stimmen nicht, das Secret ist abgelaufen oder das Zertifikat fehlt in Entra ID. Den Code (AADSTS) in der [Fehlerliste von Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/reference-error-codes) nachschlagen |
+| „Die App darf nicht aus dem Postfach … senden“ (403) | Die Rolle `Application Mail.Send` fehlt, das Postfach liegt nicht im Verwaltungsbereich, oder die Änderung ist noch nicht wirksam (bis zu 2 Stunden). Mit `Test-ServicePrincipalAuthorization` prüfen |
+| „Das Postfach … gibt es nicht“ (404) | Absenderadresse oder Feld Postfach falsch; bei einer Alias-Adresse den Benutzerprinzipalnamen eintragen |
+| „Microsoft 365 hat die Mail abgelehnt“ (400) | Ungültiger Empfänger oder Inhalt |
+| „Microsoft 365 ist überlastet“ (429) | Haben hat nach der Wartezeit von Microsoft dreimal versucht (höchstens 30 Sekunden). Später erneut senden. |
+| „Keine Verbindung zu Microsoft 365“ | Netzwerk oder Zeitüberschreitung. Haben wiederholt dann **nicht** von selbst: Die Mail ist vielleicht doch angekommen, prüfe „Gesendete Elemente“, bevor du erneut sendest |
+
+## Belege aus Microsoft 365 abholen
+
+Dieselbe App holt auch [Belege per E-Mail](belege-email.md#postfach-in-microsoft-365) aus einem Postfach im Tenant. Dafür bekommt sie zusätzlich die Rolle `Application Mail.ReadWrite`, beschränkt auf das Postfach für Rechnungen:
+
+```powershell
+New-ManagementScope -Name "Haben Rechnungseingang" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'rechnungen@firma.example'"
+New-ManagementRoleAssignment -App <Objekt-ID der Unternehmensanwendung> -Role "Application Mail.ReadWrite" -CustomResourceScope "Haben Rechnungseingang"
+Test-ServicePrincipalAuthorization -Identity <Objekt-ID der Unternehmensanwendung> -Resource rechnungen@firma.example
+```
+
+Fehlt der Dienstprinzipal, weil du in Schritt 3 den tenantweiten Weg gewählt hast, legst du ihn zuerst nach Schritt 4 an.
+
+Ein eigener Bereich hält das Lesen vom Senden getrennt: Die App liest dann nur dieses Postfach, auch wenn sie aus anderen sendet. Tenantweit ginge es mit der Graph-Berechtigung `Mail.ReadWrite` (Application); dann liest die App jedes Postfach, und der Bereich oben wirkt nicht mehr, weil Microsoft die Rechte aus Entra ID und Exchange vereinigt.
+
+Wie beim Versand ist der Abruf gegen einen nachgebauten Endpunkt getestet, nicht gegen einen echten Tenant. Quellen: [RBAC for Applications in Exchange Online](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac), [List messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages?view=graph-rest-1.0), [Get MIME content of a message](https://learn.microsoft.com/en-us/graph/outlook-get-mime-message).
+
+| Meldung beim Abruf | Ursache und Abhilfe |
+| --- | --- |
+| „Die App darf das Postfach … nicht lesen“ (403) | Die Rolle `Application Mail.ReadWrite` fehlt für dieses Postfach, oder die Änderung ist noch nicht wirksam (bis zu 2 Stunden) |
+| „Das Postfach … oder der Ordner wurde nicht gefunden“ (404) | Adresse des Postfachs falsch, bei einer Alias-Adresse den Benutzerprinzipalnamen eintragen. Kommt sie nur einmal, wurde wohl eine Mail während des Abrufs in Outlook verschoben; der nächste Abruf holt den Rest |
+| „Den Ordner … gibt es im Postfach … nicht“ | Ordnername falsch geschrieben; Unterordner mit „/“ angeben |
+| „Für Microsoft 365 nutzt Haben den Zugang aus dem E-Mail-Versand“ | Für den Abruf muss ein Zugang zu Microsoft 365 gespeichert sein. Gibt die Instanz SMTP vor, gilt ein früher gespeicherter weiter, ein neuer lässt sich nicht eintragen. |
+| „Die Liste aus dem Postfach … hat mehr als 50 Seiten“ | Mehr als 50.000 ungelesene Mails im Ordner. Alte Mails als gelesen markieren oder einen eigenen Ordner für Belege nehmen |

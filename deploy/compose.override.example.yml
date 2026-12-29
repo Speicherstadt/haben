@@ -1,17 +1,17 @@
 # Haben hinter einem Reverse Proxy, der schon auf dem Server läuft (Caddy, nginx, Nginx Proxy Manager, Traefik …).
 #
 #   curl -fLo compose.override.yml "$RAW/compose.override.example.yml"
-# RAW zeigt auf denselben Release-Tag wie compose.yml, siehe https://haben.app/installation.html#docker-compose.
+# RAW zeigt auf denselben Release-Tag wie compose.yml, siehe https://haben.app/installation-docker.html#docker-compose.
 #   # DEIN_PROXY_NETZ unten ersetzen, dann:
 #   docker compose up -d
 #
 # Docker Compose liest compose.override.yml neben compose.yml automatisch mit; compose.yml bleibt unverändert
 # und lässt sich bei Updates einfach neu herunterladen. Den Netznamen deines Proxy-Containers zeigt:
 #   docker inspect DEIN_PROXY_CONTAINER -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}'
-# Dein Proxy leitet dann an haben-app:3000 weiter. Was er sonst braucht: docs/installation.md, „Eigener Reverse Proxy“.
+# Dein Proxy leitet dann an haben-app:3000 weiter. Was er sonst braucht: docs/installation-reverse-proxy.md, „Eigener Reverse Proxy“.
 #
 # Mehrere Instanzen hinter einem Proxy: je Instanz ein eigenes Netz (docker network create haben-proxy-firma1) und ein
-# eigener Alias (haben-firma1), der Proxy hängt in allen: docs/installation.md, „Mehrere Instanzen“.
+# eigener Alias (haben-firma1), der Proxy hängt in allen: docs/installation-instanzen-von-hand.md, „Von Hand“.
 services:
   # Der mitgelieferte Caddy startet nicht: Er bekommt ein Profil, das nie aktiviert wird
   caddy:

@@ -14,7 +14,7 @@ vi.mock("../../rollen.ts", async (original) => ({
 
 /*
  * Lohnabrechnung mit Postgres: Entwürfe aus den Stammdaten, Festschreiben mit PDF, Sperre und Siegel, Storno mit neuer
- * Abrechnung, Audit-Log und Lohnkonto (docs/lohn-plan.md, PR 3).
+ * Abrechnung, Audit-Log und Lohnkonto (docs/lohn-abrechnung.md).
  */
 
 const GGF: EmployeeInput = {

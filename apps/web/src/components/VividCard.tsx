@@ -13,7 +13,7 @@ import { type Meldung, MeldungsListe } from "./MeldungsListe.tsx";
 import { type Ergebnis, meldungenAus, VividZeilen } from "./VividAbruf.tsx";
 import { NewTabLink } from "./NewTabLink.tsx";
 
-const VIVID_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-anbindungen.md#kontoabruf-über-vivid";
+const VIVID_ANLEITUNG = "https://github.com/Speicherstadt/haben/blob/main/docs/installation-fints.md#kontoabruf-über-vivid";
 
 function VerbindenForm({ onErgebnis }: { onErgebnis: (e: Ergebnis) => Promise<void> }) {
   const connect = useServerFn(connectVivid);

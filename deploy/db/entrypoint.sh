@@ -183,7 +183,7 @@ finish() {
   fi
   log "Upgrade auf PostgreSQL $PG_MAJOR fertig. Der alte Bestand liegt unverändert in $old;"
   log "läuft Haben einwandfrei, kann er weg: rm -rf $(dirname "$old") im Container"
-  log "(siehe docs/installation-backup.md, Abschnitt PostgreSQL-Update)."
+  log "(siehe docs/installation-updates.md, Abschnitt PostgreSQL-Update)."
 }
 
 # Frühere Fassungen bauten den neuen Bestand gleich in <Version>/docker auf, nach einem Abbruch galt er als fertig. Meldet,
@@ -197,7 +197,7 @@ warn_partial() {
     v="${older%% *}" older="${older#* }"
     if [ -e "$2/pg_upgrade_output.d" ] || { compgen -G "$older$own" && ! compgen -G "$2$own"; } > /dev/null; then
       log "In $2 liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen."
-      log "Der alte Bestand liegt in $older. Was zu tun ist: docs/installation-backup.md, Abschnitt PostgreSQL-Update."
+      log "Der alte Bestand liegt in $older. Was zu tun ist: docs/installation-updates.md, Abschnitt PostgreSQL-Update."
       return
     fi
   done

@@ -7,7 +7,7 @@
 // DEFAULT_ERIC_VERSION in packages/elster/src/install.ts hebt man von Hand nach einer
 // Testübermittlung) und Habens eigene Images. Neue ERiC-Versionen, Lohnsteuer-PAP, Sozialversicherungswerte,
 // DATEV-Kontenrahmen und geänderte Normen meldet stattdessen der Workflow .github/workflows/jahreswerte.yml
-// als Issue mit dem Label „jahreswerte“ (docs/entwicklung.md, „Jahreswerte“).
+// als Issue mit dem Label „jahreswerte“ (docs/entwicklung-jahreswerte.md, „Jahreswerte“).
 // Alle übrigen Pakete, die Actions und die Images kommen mit den gemeinsamen Einstellungen aus
 // firsttris/workflows (renovate/default.json5): Minor- und Patch-Updates einmal im Monat in einem
 // Pull Request, der sich bei grüner CI selbst merged; Majors auf Anfrage im Dashboard.
@@ -149,7 +149,7 @@
       groupName: "PostgreSQL",
       sourceUrl: "https://github.com/postgres/postgres",
       prBodyNotes: [
-        "Eine neue Hauptversion zieht in `deploy/db/Containerfile` (Datenbank), `deploy/backup/Containerfile` (pg_dump), CI und Doku zusammen. Beide Images bauen die Programme aller Versionen von `UPGRADE_FROM` bis zur vorletzten mit ein: `haben-db` hebt damit vorhandene Bestände beim Start mit `pg_upgrade` an, `deploy/backup/ablegen` nimmt das `pg_dump` der Version, in der die Datenbank läuft. Das Backup-Image darf eine Version voraus sein, für eigene Datenbanken (`docs/kubernetes.md`). Der CI-Job `db-upgrade` prüft das Upgrade von 16 mit Backup und Test-Restore davor und danach; bei einer weiteren Hauptversion dort einen Schritt von der bisherigen ergänzen. Fällt eine alte Version aus dem PGDG-Repository, `UPGRADE_FROM` in beiden Containerfiles anheben und das in docs/installation-backup.md (PostgreSQL-Update) vermerken. Die Trigger der Migrationen (`apps/web/drizzle/*_trigger.sql`, Festschreibung und Hash-Kette) laufen in CI gegen die neue Version.",
+        "Eine neue Hauptversion zieht in `deploy/db/Containerfile` (Datenbank), `deploy/backup/Containerfile` (pg_dump), CI und Doku zusammen. Beide Images bauen die Programme aller Versionen von `UPGRADE_FROM` bis zur vorletzten mit ein: `haben-db` hebt damit vorhandene Bestände beim Start mit `pg_upgrade` an, `deploy/backup/ablegen` nimmt das `pg_dump` der Version, in der die Datenbank läuft. Das Backup-Image darf eine Version voraus sein, für eigene Datenbanken (`docs/kubernetes.md`). Der CI-Job `db-upgrade` prüft das Upgrade von 16 mit Backup und Test-Restore davor und danach; bei einer weiteren Hauptversion dort einen Schritt von der bisherigen ergänzen. Fällt eine alte Version aus dem PGDG-Repository, `UPGRADE_FROM` in beiden Containerfiles anheben und das in docs/installation-updates.md (PostgreSQL-Update) vermerken. Die Trigger der Migrationen (`apps/web/drizzle/*_trigger.sql`, Festschreibung und Hash-Kette) laufen in CI gegen die neue Version.",
       ],
       schedule: ["at any time"],
       automerge: false,

@@ -13,7 +13,7 @@ Rechnungen in US-Dollar, Pfund oder einer anderen Währung (Software-Abos, Hosti
 2. Die Beträge so eintragen, wie sie auf dem Beleg stehen, also in der Fremdwährung.
 3. **Kurs: 1 EUR = …** leer lassen.
     - Für die Umsatzsteuer gilt der Umsatzsteuer-Umrechnungskurs, den das Bundesministerium der Finanzen (BMF) für jeden Monat veröffentlicht (§ 16 Abs. 6 UStG).
-    - Haben nimmt den Kurs für den Monat, in dem die Leistung ausgeführt wurde (das Datum bei **Leistung bis**, sonst bei **Leistung von**) aus den [abgerufenen Kursen](einrichtung.md#fremdwährung).
+    - Haben nimmt den Kurs für den Monat, in dem die Leistung ausgeführt wurde (das Datum bei **Leistung bis**, sonst bei **Leistung von**) aus den [abgerufenen Kursen](einrichtung-vorgaben.md#fremdwährung).
     - Haben zeigt ihn mit Herkunft an, z. B. „1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)“.
 
 Ohne Leistungszeitraum und bei einer Leistung nach dem Belegdatum gilt der Monat des Belegdatums. Beim innergemeinschaftlichen Erwerb gilt der Monat, in dem die Erwerbsteuer entsteht: der des Belegdatums, bei einer späten Rechnung der Monat nach der Lieferung (Art. 91 Abs. 2 MwStSystRL).
@@ -28,7 +28,7 @@ Beispiel: 100,00 USD netto zu 19 % bei 1 EUR = 1,0812 USD ergibt 92,49 € netto
 - **Kurs fehlt noch:** Buchst du den Beleg, prüft Haben alles andere und setzt ihn auf **Wartend** (blauer Punkt, darunter „Kurs 11/26“).
     - Das gilt für jeden Monat, dessen Kurs fehlt, auch für einen länger zurückliegenden; Haben setzt nie einen Ersatzkurs.
     - Mit dem Kurs bucht Haben den Beleg so, wie du ihn freigegeben hast, mit dem Datum, das er auch sonst bekäme, und mit dir als Akteur.
-    - Fehlt bei eingeschalteten [Sphären](buchhaltung.md#sphären) eine KOST1 mit Sphäre, wartet er nicht, sondern nennt gleich die Position.
+    - Fehlt bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) eine KOST1 mit Sphäre, wartet er nicht, sondern nennt gleich die Position.
 - **Bis dahin ist er nicht festgeschrieben:** Jede Änderung am Beleg nimmt die Freigabe zurück, auch ein neues Auslesen mit der KI, und er ist wieder „Zu prüfen“.
     - Lehnt das Buchen mit dem Kurs ab, etwa weil sich die Firmendaten geändert haben oder die Kasse leer wäre, bleibt er umgerechnet, aber ungebucht „Zu prüfen“.
     - Der Beleg zeigt den Grund und die verfallene Freigabe, bis er erneut gebucht oder freigegeben wird.
@@ -59,7 +59,7 @@ Ein eigener Kurs bleibt; ein übernommener USt-Kurs wechselt mit, wenn sich der 
 - **Je Zeile:** Haben rechnet jede Zeile durch den Kurs in Euro um und rundet kaufmännisch auf den Cent. Unter **Gesamt** steht der Betrag in Euro, die Euro-Beträge je Steuersatz zeigt die Vorschau unter **Steuer und Währung**.
 - **Gebucht wird in Euro:** Gebucht, in die Voranmeldung übernommen und im Bankabgleich zugeordnet wird nur der Euro-Betrag. Währung, Kurs und Originalbeträge bleiben am Beleg gespeichert und stehen im Jahresexport in `belege.csv`.
 - **§ 13b:** Auf der Rechnung steht keine Steuer. Haben rechnet dann das Netto in Euro um und berechnet die Steuer aus diesem Euro-Betrag.
-- **Andere Belastung der Bank:** Belastet die Bank einen anderen Euro-Betrag als den umgerechneten, gleichst du die Differenz im Bankabgleich als [Kursdifferenz](bank.md#kursdifferenz-bei-fremdwährung) aus.
+- **Andere Belastung der Bank:** Belastet die Bank einen anderen Euro-Betrag als den umgerechneten, gleichst du die Differenz im Bankabgleich als [Kursdifferenz](bank-skonto.md#kursdifferenz-bei-fremdwährung) aus.
 
 ## Grenzen
 

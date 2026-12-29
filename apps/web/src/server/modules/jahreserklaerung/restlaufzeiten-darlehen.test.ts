@@ -110,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeit der Darlehen zum Bilanzstichtag 
     expect((await sql`select term from loans`).map((l) => l.term)).toEqual(["bis5"]);
   });
 
-  it("von Hand umgegliedert (docs/bank-steuern-darlehen.md): Vorschläge laut Konto, keine Abweichung", async () => {
+  it("von Hand umgegliedert (docs/bank-darlehen.md): Vorschläge laut Konto, keine Abweichung", async () => {
     const { tilgen } = await aufbauen("SKR03", "ist");
     await eroeffnen("1200", "0640", 20_000_00);
     await tilgen("2025-06-30", -800_00);

@@ -142,7 +142,7 @@ export async function entfernen(k: Kontext, angaben: string[]): Promise<void> {
   pruefeName(name);
   if (existsSync(join(k.basis, name)) || (await namen(k, "volume")).has(`haben-${name}-db`))
     abbrechen(
-      `Die Instanz ${name} oder ihre Daten gibt es noch; nichts geändert. Erst: sperren, export und loeschen ${name} --ja (docs/installation-instanzen.md).`,
+      `Die Instanz ${name} oder ihre Daten gibt es noch; nichts geändert. Erst: sperren, export und loeschen ${name} --ja (docs/installation-instanzen-uebergabe.md).`,
     );
   await proxyEntfernen(k, name);
 }

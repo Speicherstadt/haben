@@ -155,7 +155,7 @@ warten() {
     sleep 0.5
   done
 }
-# Der Weg aus docs/installation-backup.md, Abschnitt PostgreSQL-Update
+# Der Weg aus docs/installation-updates.md, Abschnitt PostgreSQL-Update
 beiseite() {
   docker stop "$probe-$1" > /dev/null
   docker run --rm -v "$probe-$1:/var/lib/postgresql/data" "$image" mv "/var/lib/postgresql/data/$2/docker" "/var/lib/postgresql/data/$2/halb"

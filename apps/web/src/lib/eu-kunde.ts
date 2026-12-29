@@ -32,7 +32,7 @@ export function euFrage(werte: {
   /** Fehlt er, bleibt `ohneSchwelle` false */
   leistungstag?: string | undefined;
 }): EuFrage {
-  // Kleinunternehmer fragt Haben nicht: Die Regeln unterstützt es noch nicht (docs/rechnungen-umsatzsteuer.md)
+  // Kleinunternehmer fragt Haben nicht: Die Regeln unterstützt es noch nicht (docs/rechnungen-kleinunternehmer.md)
   if (kleinunternehmerRegelnGelten(werte.kleinunternehmer, werte.kleinunternehmerAmLeistungstag)) return null;
   const zielland = euKundenland(werte.treatment, werte.details, werte.kunde, land.inland);
   if (!zielland) return null;

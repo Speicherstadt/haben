@@ -8,10 +8,10 @@ import { NewTabLink } from "./NewTabLink.tsx";
 type Status = Awaited<ReturnType<typeof getBackupStatus>>;
 
 export const BACKUP_DOCS = "https://haben.app/installation-backup.html#backup-und-wiederherstellen";
-const ZWEITES_SYSTEM_DOCS = "https://haben.app/installation-backup.html#repository-auf-einem-zweiten-system";
+const ZWEITES_SYSTEM_DOCS = "https://haben.app/installation-backup-ziel.html#repository-auf-einem-zweiten-system";
 const JAHRESARCHIVE_DOCS = "https://haben.app/installation-backup.html#jahresarchive-ohne-haben-lesen";
 
-const VERGLEICH_DOCS = "https://haben.app/installation-backup.html#wenn-der-vergleich-abweicht";
+const VERGLEICH_DOCS = "https://haben.app/installation-wiederherstellen.html#wenn-der-vergleich-abweicht";
 
 const ART = { backup: "Backup", restore_check: "Test-Restore" } as const;
 

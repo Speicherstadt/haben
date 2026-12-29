@@ -7,7 +7,7 @@ description: >-
 
 # Dauerbelege
 
-Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank.md#dauerbelege-noch-zu-prüfen) vor; gebucht wird nichts von selbst.
+Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büromiete, Versicherung, Leasing oder Abos, legst du unter **Dauerbelege** (Menü **Ausgaben**) einmal eine Vorlage mit dem Vertrag an. Haben legt daraus zu jedem Termin einen Beleg an und schlägt ihn im [Bankabgleich](bank-dauerbelege.md) vor; gebucht wird nichts von selbst.
 
 ## Anlegen
 
@@ -21,10 +21,10 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
     - Optional: **Vertragsbeginn (gilt ab)** und **Endet nach dem**.
     - **Fällig Tage nach dem Termin** steht auf 0 (fällig am Termin).
 4. Unter **Positionen** je Position **Kategorie**, **Steuersatz**, Betrag und optional eine **Beschreibung** (bis 200 Zeichen) eintragen. Darunter stehen eingeklappt **Laufzeit und Kündigung** ([Vertragsfristen](fristen.md#vertragsfristen)), **USt-IdNr. des Lieferanten** und **Notiz**.
-5. Sind [Kostenstellen](buchhaltung.md#kostenstellen) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
+5. Sind [Kostenstellen](buchhaltung-kostenstellen.md) eingerichtet, kannst du unter **Kostenstellen je Position** einer Aufwandsposition KOST1, KOST2 oder beide zuordnen. Neue Belege übernehmen diese Zuordnung.
 6. **Dauerbeleg anlegen**.
 
-Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen) ohne Dauerbeleg, öffnest du dort dasselbe Formular schon ausgefüllt.
+Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank-dauerbelege.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen) ohne Dauerbeleg, öffnest du dort dasselbe Formular schon ausgefüllt.
 
 ## Felder der Vorlage
 
@@ -38,7 +38,7 @@ Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank.md#regelmäßi
 | Vertrags- oder Kundennummer | Steht als Rechnungsnummer an jedem Beleg. |
 | Bezahlung | wie am Beleg (siehe [Bezahlung](belege-bezahlen.md#bezahlung)). |
 
-- **Folgetermine:** Sie liegen wie bei [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen).
+- **Folgetermine:** Sie liegen wie bei [wiederkehrenden Rechnungen](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen).
 - **Ankertag:** Beim Anlegen mit dem Tag des ersten Termins vorbelegt und änderbar; der erste Beleg bleibt an seinem Datum. Bei wöchentlichem Intervall (auch alle 2 oder 4 Wochen) ohne Wirkung und ausgeblendet.
 - **Vertragsbeginn:** mit dem ersten Termin vorbelegt. Ein Termin davor entsteht trotzdem.
 - **Anzeige:** Liste und Detail zeigen „gilt ab …“, mit Ende „… bis …“, ohne Vertragsbeginn nur „bis …“, ohne beide Grenzen nichts.
@@ -47,13 +47,13 @@ Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank.md#regelmäßi
 
 ## Kategorien, Steuersätze, Beschreibung
 
-Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Wie [am Beleg](belege-kategorien.md) stehen deine [eigenen Konten](buchhaltung.md#eigene-konten) in der Auswahl direkt unter ihrer Kategorie, etwa „Telefon: Mobilfunk (4926)“ unter „Telefon (4920)“; die Belege zu den Terminen übernehmen das Konto.
+Jede Position hat ihre eigene **Kategorie**, die Vorlage selbst hat keine. Wie [am Beleg](belege-kategorien.md) stehen deine [eigenen Konten](buchhaltung-eigene-konten.md) in der Auswahl direkt unter ihrer Kategorie, etwa „Telefon: Mobilfunk (4926)“ unter „Telefon (4920)“; die Belege zu den Terminen übernehmen das Konto.
 
 Jeder Steuersatz ist je Kategorie und je eigenem Konto einmal möglich: „Telefon“ und „Telefon: Mobilfunk“ dürfen beide 19 % tragen. Ein Privatanteil gehört zu seiner Position, so haben etwa Miete und Arbeitszimmer je einen nach Fläche zum selben Satz.
 
 **Position hinzufügen** übernimmt Kategorie und eigenes Konto der letzten Position mit einem Satz, den es dort noch nicht gibt. Ist dort jeder Satz vergeben, wählst du die Kategorie an der neuen Position.
 
-Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position. Wie die [Jahresaufstellung für den Steuerberater](pauschalen.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort.
+Eine **Beschreibung** ist optional und steht am Termin-Beleg an der Position. Wie die [Jahresaufstellung für den Steuerberater](pauschalen-aufstellung.md#jahresaufstellung-für-den-steuerberater) sie verwendet, steht dort.
 
 Die Beschreibung gilt für künftig erzeugte Termin-Belege. Schon erzeugte tragen eine nachträglich eingetragene Beschreibung nicht an der Position, sie stehen unter dem Namen des Dauerbelegs, bis du sie im [Beleg](belege-betraege.md) änderst.
 
@@ -61,10 +61,10 @@ Mit [**⋯ › Privatanteil nach Fläche**](belege-privatanteil.md#nach-fläche)
 
 ### Platzhalter
 
-In **Vertrags- oder Kundennummer**, **Beschreibung der Positionen** und **Notiz an jedem Beleg** ersetzt Haben beim Anlegen jedes Belegs die Platzhalter `{monat}`, `{jahr}`, `{quartal}` und `{zeitraum}` aus den [wiederkehrenden Rechnungen](rechnungen.md#wiederkehrende-rechnungen).
+In **Vertrags- oder Kundennummer**, **Beschreibung der Positionen** und **Notiz an jedem Beleg** ersetzt Haben beim Anlegen jedes Belegs die Platzhalter `{monat}`, `{jahr}`, `{quartal}` und `{zeitraum}` aus den [wiederkehrenden Rechnungen](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen).
 
 - Bezug ist der Termin des Belegs: „Prämie {quartal} {jahr}“ wird beim Termin am 10.12.2026 zu „Prämie Q4 2026“, `{zeitraum}` zu „Dezember 2026“, auch bei wöchentlichen Terminen der Monat, nicht die Woche.
-- Einsetzen wie in den [Belegtexten](rechnungen-texte.md#platzhalter), mit **{ } Platzhalter** oder `{`. Das Menü zeigt den Wert zum nächsten Termin.
+- Einsetzen wie in den [Belegtexten](rechnungen-platzhalter.md#platzhalter), mit **{ } Platzhalter** oder `{`. Das Menü zeigt den Wert zum nächsten Termin.
 - Die Vorlage behält die Platzhalter; unter **Nächster Beleg** zeigt das Formular Termin, Betrag, Rechnungsnummer und deine Notiz zum nächsten Termin.
 - Deckt eine Zahlung einen anderen Zeitraum ab als den des Termins, etwa ein Abo für den Folgemonat, schreib ihn ohne Platzhalter.
 - Der Bankabgleich findet die Rechnungsnummer im Verwendungszweck nur ganz, samt Zeitraum. Nennt eine Lastschrift nur die Vertragsnummer, schreib den Zeitraum in die Notiz statt in die Nummer.
@@ -79,7 +79,7 @@ Haben prüft stündlich, ob ein Termin fällig ist. Verpasste Termine, etwa weil
 Zu jedem Termin entsteht:
 
 - **Ein Beleg „Zu prüfen“** mit Lieferant, Vertragsnummer, Termin als Belegdatum, Fälligkeit, Bezahlung und den Positionen der Vorlage. In der Liste steht er mit „Dauerbeleg“. Du buchst ihn wie jeden Beleg, auch im Bankabgleich mit **Buchen und zuordnen**.
-- **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](auswertungen.md) liegt er bei jedem Beleg.
+- **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](exporte-jahresarchiv.md) liegt er bei jedem Beleg.
 - **Höchstens ein Beleg je Termin**, bei Monaten je Monat, auch nach einem Neustart.
 
 Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornieren.md#löschen), etwa für einen mietfreien Monat; Haben legt ihn nicht neu an.
@@ -105,14 +105,14 @@ Gebucht wird wie jeder Beleg; ohne Vorsteuerabzug brutto als Aufwand.
 
 - **Ändern** gilt nur für künftige Belege; angelegte behalten Felder, Beträge und Datei.
     - Eine neue Datei (Nachtrag, neue Dauerrechnung nach einer Mieterhöhung) lädst du unter **Neuer Vertrag oder Nachtrag** hoch.
-    - Wird ein anderer Betrag abgebucht, [weist die Bankseite darauf hin](bank.md#anders-abgebucht-als-im-dauerbeleg). Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
+    - Wird ein anderer Betrag abgebucht, [weist die Bankseite darauf hin](bank-dauerbelege.md#anders-abgebucht-als-im-dauerbeleg). Zwischen Wochen und Monaten wechselst du nur, solange noch kein Beleg entstanden ist.
 - **⋯ › Pausieren** hält den Dauerbeleg an. **⋯ › Fortsetzen** macht beim ersten Termin ab heute weiter; Termine aus der Pause holst du nach, indem du **Nächster Beleg am** zurücksetzt.
 - **⋯ › Beenden** stoppt die Vorlage: Es entstehen keine Belege mehr, die angelegten bleiben.
     - Bei **Beendet** stehen nur **Endet nach dem** (Ende verschieben) und die Datei zum Speichern. Wer verlängert, verschiebt zuerst das Ende und setzt dann mit **⋯ › Fortsetzen** fort.
     - Termine zwischen Beenden und Fortsetzen entstehen nicht. Alles andere änderst du erst nach dem Fortsetzen. Vorübergehend anhalten geht mit **Pausieren**.
 - In der Liste stehen die laufenden Dauerbelege nach ihrem nächsten Termin, darunter die pausierten, zuletzt die beendeten.
 - **⋯ › Vorlage löschen** geht nur, solange kein Beleg aus der Vorlage entstanden ist.
-- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast (bei beendet im Block **Ende verschieben**).
+- Aus sevDesk übernommene Dauerbelege kommen angehalten an ([Umzug aus sevDesk](sevdesk-vorlagen.md#vorlagen-für-wiederkehrende-belege)); einer ohne Datei lässt sich erst fortsetzen, wenn du den Vertrag hochgeladen hast (bei beendet im Block **Ende verschieben**).
 
 ## Grenzen
 

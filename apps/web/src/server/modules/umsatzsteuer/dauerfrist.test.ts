@@ -231,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   }, 30_000);
 
   // Review #2648, Runde 2: Seite Fristen und Bereich Dauerfristverlängerung nennen denselben Termin. Gründung im Juni 2026,
-  // eine Ausgabe zur Vorbereitung schon im Dezember 2025 gebucht: Nach docs/umsatzsteuer.md („Gründungsjahr: …
+  // eine Ausgabe zur Vorbereitung schon im Dezember 2025 gebucht: Nach docs/umsatzsteuer-dauerfrist.md („Gründungsjahr: …
   // bei Beginn im Juni am 10. Juli“) und § 48 Abs. 1 Satz 1, 4 und 5 UStDV ist die Sondervorauszahlung 2026 am 10.07.2026
   // (ein Freitag) fällig, nicht am 10. Februar, vier Monate vor der Gründung.
   it("Gründung im Juni, erste Buchung im Vorjahr: Frist der Sondervorauszahlung zum Termin aus dem Gründungsdatum (Review #2648, Runde 2)", async () => {

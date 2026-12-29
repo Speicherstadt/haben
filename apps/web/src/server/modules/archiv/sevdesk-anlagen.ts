@@ -9,7 +9,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { SevdeskError, sevdeskClient } from "./sevdesk-zugang.ts";
 
 /*
- * Anlagenverzeichnis aus sevDesk (docs/sevdesk.md, Anlagen): GET /Asset als Vorschlag zum Stichtag, übernommen wie
+ * Anlagenverzeichnis aus sevDesk (docs/sevdesk-anlagen.md): GET /Asset als Vorschlag zum Stichtag, übernommen wie
  * „Anlage übernehmen“ mit Restbuchwert und denselben Prüfungen wie der CSV-Import. Die Liste kommt bei jedem Aufruf frisch
  * aus sevDesk und wird nicht gespeichert; übernommen werden nur bestätigte Anlagen, jede mit der Kennung aus sevDesk in
  * der Notiz, damit ein zweiter Aufruf sie als vorhanden erkennt. Gebucht wird nichts: Die Eröffnung entsteht mit der

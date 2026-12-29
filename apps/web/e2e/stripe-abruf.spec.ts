@@ -30,15 +30,16 @@ let stripe: Server;
 const anfragen: { pfad: string; schluessel: string }[] = [];
 /** Betrag der Auszahlung in Cent; ein anderer als beim ersten Abruf ist ein Konflikt (#306) */
 let auszahlung = -5000;
+/** Zeitpunkt der Bewegungen, für alle Abrufe derselbe: Springt der Buchungstag (UTC) dazwischen, meldet der nächste Abruf einen Konflikt */
+const GEBUCHT_AM = Math.floor(Date.now() / 1000) - 60;
 
 function bewegungen() {
-  const jetzt = Math.floor(Date.now() / 1000) - 60;
   return [
     {
       id: "txn_e2eZahlung",
       object: "balance_transaction",
       amount: 11900,
-      created: jetzt,
+      created: GEBUCHT_AM,
       currency: "eur",
       description: "Rechnung 2026-101",
       fee: 400,
@@ -58,7 +59,7 @@ function bewegungen() {
       id: "txn_e2eAuszahlung",
       object: "balance_transaction",
       amount: auszahlung,
-      created: jetzt,
+      created: GEBUCHT_AM,
       currency: "eur",
       description: "STRIPE PAYOUT",
       fee: 0,

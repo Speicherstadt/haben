@@ -4,7 +4,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import type { EmployeeInput } from "../lohn/employees.ts";
 
 /*
- * Ausfüllliste für das SV-Meldeportal mit Postgres (docs/lohn-plan.md, PR 6): Beitragsnachweise aus festgeschriebenen
+ * Ausfüllliste für das SV-Meldeportal mit Postgres (docs/lohn-sv.md): Beitragsnachweise aus festgeschriebenen
  * Abrechnungen, Meldungen, Vermerk „im Portal abgegeben“ mit Protokoll (nur anhängbar, Audit), Rücknahme, Erkennen
  * späterer Änderungen und die Fristen.
  */

@@ -10,13 +10,13 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
- * Angriffstest (#1685): Das Löschskript aus docs/api.md, „Im Archiv nur eine Kopie behalten“, gegen das
+ * Angriffstest (#1685): Das Löschskript aus docs/api-archiv.md, „Im Archiv nur eine Kopie behalten“, gegen das
  * echte Haben und ein nachgebautes Paperless-ngx. Wer ein Token mit `belege:anlegen` hat (es steht laut Doku im Klartext im
  * Workflow von Paperless), legt einen Beleg mit `externalSource=paperless` und der Kennung eines fremden Dokuments an.
  * Das Skript braucht curl und jq; ohne sie (Dev-Container) wird der Test übersprungen.
  */
 const skript = () => {
-  const doku = readFileSync(new URL("../../../../../../docs/api.md", import.meta.url), "utf8");
+  const doku = readFileSync(new URL("../../../../../../docs/api-archiv.md", import.meta.url), "utf8");
   const ab = doku.indexOf("Für Paperless-ngx, mit der Quelle `paperless` wie oben:");
   return doku.slice(ab).match(/```sh\n([\s\S]*?)```/)![1]!;
 };
