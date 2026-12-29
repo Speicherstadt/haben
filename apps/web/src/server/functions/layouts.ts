@@ -8,6 +8,7 @@ import {
   assignLayoutToAll,
   createLayout,
   deleteLayout,
+  layoutChoice,
   layoutOverview,
   MAX_LAYOUT_BYTES,
   reloadPackages,
@@ -18,14 +19,20 @@ import {
 const source = z.string().max(MAX_LAYOUT_BYTES);
 const name = z.string().max(80);
 
-/** Eigene Layouts und die Hinweise für Einstellungen der Gestaltung, die ein zugeordnetes Layout nicht verwendet */
 /** Markenprofil, dessen Zuordnungen die Einstellungen zeigen (#245); fehlt = Standardprofil */
 const profil = z.uuid().nullable().optional();
 
+/** Eigene Layouts und die Hinweise für Einstellungen der Gestaltung, die ein zugeordnetes Layout nicht verwendet */
 export const getLayouts = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .validator(z.object({ profil }).optional())
   .handler(({ data }) => layoutOverview(data?.profil));
+
+/** Name, Optionen und Stellen des Logos eines eigenen Layouts, für die Gestaltung neben der Vorschau */
+export const getLayoutChoice = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(({ data }) => layoutChoice(data));
 
 /** Prüft und speichert ein eigenes Layout; die Prüfung setzt es mit Beispieldaten und kann einige Sekunden dauern */
 export const uploadLayout = createServerFn({ method: "POST" })
@@ -42,8 +49,8 @@ export const replaceLayout = createServerFn({ method: "POST" })
 export const reloadLayoutPackages = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
-  .handler(async ({ data }) => {
-    await reloadPackages(data);
+  .handler(async ({ data, context }) => {
+    await reloadPackages(context.user.id, data);
     return { ok: true };
   });
 

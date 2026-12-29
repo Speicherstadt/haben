@@ -12,7 +12,7 @@ Das Volume gehört nach `/var/lib/postgresql/data` (wie bei den älteren postgre
 
 - Compose: Dienst `db` in [`deploy/compose.yml`](https://github.com/Speicherstadt/haben/blob/main/deploy/compose.yml).
 - Podman Quadlets: [`haben-db.container`](https://github.com/Speicherstadt/haben/blob/main/deploy/quadlet/haben-db.container).
-- Anleitung und Aufräumen danach: [Backup und Updates › PostgreSQL-Update](https://haben.app/installation-backup.html#postgresql-update).
+- Anleitung und Aufräumen danach: [Updates › PostgreSQL-Update](https://haben.app/installation-updates.html#postgresql-update).
 
 Die Tags folgen Haben (`:latest`, `:0.2`, `:0.2.0`, `:next`).
 
@@ -33,13 +33,20 @@ Im Helm-Chart ist `postgresql.unlockSecret` der Name eines vorhandenen Secrets m
 
 Nach dem Start wartet der Dienst auf Port 5433. Nur die Bereitschaftsprobe `GET /bereit` braucht kein Token. `GET /plaetze` liefert die verpackten Schlüsselplätze oder bei einem leeren Volume HTTP 404. Nur dort akzeptiert `POST /initialisieren` 32 zufällige Bytes als Datenbankschlüssel gefolgt von den bereits verpackten Schlüsselplätzen (höchstens 8192 Bytes). Danach nimmt `POST /entsperren` genau die 32 Bytes an. Die Anfragen brauchen `Content-Length`. Beim Erfolg schließt der Port und Postgres startet. Zertifikat und Anfragen mit OpenSSL und curl zeigt [db-sperre-ablauf.sh](https://github.com/Speicherstadt/haben/blob/main/deploy/tests/db-sperre-ablauf.sh).
 
-Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Ein harter Abbruch davor kann auf dem bisherigen Knoten ein offenes Mapping hinterlassen. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
+Von einer Adresse nimmt der Port höchstens vier Verbindungen zugleich an, insgesamt 256. Eine Verbindung ohne vollständige Anfrage endet nach zehn Sekunden.
 
-In einer Wegwerf-VM mit Docker Compose, OpenSSL, curl und geladenem `dm_crypt` prüft der folgende Lauf den ersten Start, falsche Zugangsdaten, SIGKILL, das Wachsen des Abbilds und das Wiederlesen einer bestätigten Buchung. Er verwendet ein eigenes Compose-Projekt und entfernt dessen Volume anschließend.
+Das Abbild wächst beim Entsperren mit dem Volume. Beim Einhängen merkt der Dienst die [Freigabe nach dem letzten Zugriff](https://manpages.debian.org/trixie/cryptsetup-bin/cryptsetup-close.8.en.html) vor. Bricht vorher etwas ab:
+
+- **Harter Abbruch vor dem Vormerken:** Auf dem bisherigen Knoten kann ein offenes Mapping bleiben. Beim nächsten Start auf demselben Knoten schließt Haben es nur, wenn es genau zum Loop-Gerät des Abbilds gehört. Kann `dmsetup` nicht starten oder bricht die Prüfung ab, bleibt Postgres gestoppt.
+- **Das erste Einrichten schlägt fehl:** Der Dienst löscht das Angefangene, der nächste Start beginnt mit dem leeren Volume.
+- **Harter Abbruch beim ersten Einrichten:** Die Schlüsselplätze können fehlen. Der Dienst startet dann nicht und braucht ein neues, leeres Volume.
+
+In einer Wegwerf-VM mit Docker Compose, OpenSSL, curl und geladenem `dm_crypt` prüft der erste Lauf den ersten Start, falsche Zugangsdaten, SIGKILL, das Wachsen des Abbilds und das Wiederlesen einer bestätigten Buchung, der zweite offene Verbindungen, ein belegtes Loop-Gerät und SIGKILL beim Einrichten. Beide verwenden ein eigenes Compose-Projekt und entfernen dessen Volume anschließend.
 
 ```sh
 docker build -t haben-db:probe -f deploy/db/Containerfile deploy/db
 deploy/tests/db-sperre.sh haben-db:probe
+deploy/tests/db-sperre-stoerungen.sh haben-db:probe
 ```
 
 ### Mit Podman Quadlets
@@ -48,7 +55,7 @@ Rootless geht der Testbetrieb nicht: Loop- und Device-Mapper-Geräte öffnet der
 
 Nötig ist Podman 5.0 oder neuer, ältere Versionen übergehen das Drop-in.
 
-Richte die Testinstanz in einer Root-Shell (`sudo -i`) nach [Podman Quadlets](https://haben.app/installation.html#podman-quadlets) ein, mit diesen Unterschieden:
+Richte die Testinstanz in einer Root-Shell (`sudo -i`) nach [Podman Quadlets](https://haben.app/installation-quadlets.html#podman-quadlets) ein, mit diesen Unterschieden:
 
 - Die Quadlets liegen in `/etc/containers/systemd/`, `haben-backup.timer` in `/etc/systemd/system/`. `%h` und `~` sind `/root`.
 - `systemctl` und `journalctl` laufen ohne `--user`. `loginctl enable-linger` und die Freigabe der Ports unter 1024 entfallen.
@@ -72,7 +79,7 @@ Liefert die letzte Zeile nichts, fehlt das Drop-in. Starte `haben-db` dann nicht
 
 Nach dem Start von `haben-db` steht im Log „wartet auf den Datenbankschlüssel“. Lege `haben_app` erst an, wenn Postgres läuft, und starte dann `haben-app`. Solange die Datenbank gesperrt ist, auch nach einem Neustart des Hosts, startet die App nicht und gibt nach einigen Versuchen auf; nach dem Entsperren hilft `systemctl start haben-app`. Auch das tägliche Backup schlägt so lange fehl.
 
-Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, trag die Nummer aus `/proc/devices` im Drop-in ein, dann `systemctl daemon-reload` und `systemctl restart haben-db`. Schlug schon das erste Einrichten fehl, ist das Volume halb eingerichtet und noch ohne Daten. Lösche es vor dem neuen Versuch: `systemctl stop haben-db`, dann `podman volume rm haben-db`.
+Die Nummer von `device-mapper` kann sich mit einem Neustart ändern. Scheitert das Entsperren danach, trag die Nummer aus `/proc/devices` im Drop-in ein, dann `systemctl daemon-reload` und `systemctl restart haben-db`. Fehlen nach einem harten Abbruch des ersten Einrichtens die Schlüsselplätze, lösche das Volume vor dem neuen Versuch: `systemctl stop haben-db`, dann `podman volume rm haben-db`.
 
 Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet AppArmor und SELinux für diesen Container ab und öffnet alle Loop- und Device-Mapper-Geräte des Hosts. Gegenüber rootless gibst du damit auf:
 
@@ -89,7 +96,7 @@ Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet Ap
   ufw route allow out on "$bridge" to any port 443 proto udp     # Caddy, HTTP/3
   ```
 
-Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
+Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen-werkzeug.html#mit-podman-quadlets) kennt den Testbetrieb nicht.
 
 Wie für Compose gibt es einen Lauf für eine Wegwerf-VM. Er legt die Quadlets mit ihren festen Namen an, entfernt sie danach und bricht ab, wenn es dort schon eine Installation gibt.
 

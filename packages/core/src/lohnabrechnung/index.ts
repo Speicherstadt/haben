@@ -21,7 +21,7 @@ export { lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoMitarbeiter, typ
  * `lohnsteuer` (PAP des BMF), `lohnkirchensteuer` und `sozialversicherung`; hier entstehen nur deren Eingaben aus den
  * Stammdaten und die Summen der Abrechnung nach § 1 Abs. 2 der Entgeltbescheinigungsverordnung (EBV,
  * https://www.gesetze-im-internet.de/entgbv/__1.html). Was Haben nicht sicher kann, kommt als Fehlerwert zurück
- * und wird nicht gerechnet (docs/lohn-plan.md, „Vorgehen“).
+ * und wird nicht gerechnet (docs/lohn.md, „Was Haben abrechnet“).
  */
 
 type Fehler = Extract<LohnabrechnungErgebnis, { ok: false }>;

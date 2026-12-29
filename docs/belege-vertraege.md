@@ -104,7 +104,7 @@ Außerdem gilt:
 
 **Als Vorlage anlegen:** Das geht, solange ein Beleg mit dem Hinweis „Angekündigter Abschlag, keine abgerechnete Leistung“ oder „Laut KI kein Beleg“ offen ist und an keiner Vorlage mit derselben Datei hängt.
 
-1. Wähle im Menü **⋯** **Als Vorlage anlegen** (nur bei [eingeblendeten](einrichtung.md#bereiche-ausblenden) Dauerbelegen).
+1. Wähle im Menü **⋯** **Als Vorlage anlegen** (nur bei [eingeblendeten](einrichtung-fragen.md#bereiche-ausblenden) Dauerbelegen).
 2. Haben öffnet das Formular eines Dauerbelegs, vorbelegt aus der Auslesung. Speichere es. Der Beleg ist dann **In Vorlage übernommen**.
 
 Dabei gilt:

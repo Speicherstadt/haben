@@ -1,7 +1,7 @@
 import { ACCOUNT_PURPOSES, PAYMENT_PROVIDERS, geldkonto, type Geldkontowahl } from "@haben/core";
 import { amazonZugaenge, etsyZugaenge } from "../../lib/kontenkarten-marktplatz.ts";
 import { storeZugaenge } from "../../lib/kontenkarten-store.ts";
-import { anbieterZugaenge } from "../../lib/kontenkarten-zugaenge.ts";
+import { anbieterZugaenge, vividZugaenge } from "../../lib/kontenkarten-zugaenge.ts";
 import { type KontoEingabe, type KontoZugang, kontenkarten } from "../../lib/kontenkarten.ts";
 import {
   callbackUrl,
@@ -11,6 +11,7 @@ import {
   fintsConfigured,
   listConnections,
   listFintsConnections,
+  listVividConnections,
   openConflicts,
   RENEW_WARNING_DAYS,
   sachkontoAuswahl,
@@ -23,7 +24,7 @@ import { verbindungenUebersicht } from "../modules/zahlungsdienstleister/index.t
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 
 /*
- * Zugänge der Kartenleiste auf der Bankseite (#1951) aus den Tabellen je Weg: Enable Banking, FinTS und die
+ * Zugänge der Kartenleiste auf der Bankseite (#1951) aus den Tabellen je Weg: Enable Banking, FinTS, Vivid und die
  * Zahlungsdienstleister mit Adapter (psp_connections, #1729), deren Verbindung ihr Konto selbst nennt, und App Store, Google
  * Play (store_connections, #2900), Etsy Payments (etsy_connections) und Amazon (amazon_sp_connections, #3138), deren Konto über
  * den Anbieter des Kontos gefunden wird.
@@ -62,9 +63,10 @@ function bankZugaenge(connections: Awaited<ReturnType<typeof listConnections>>, 
 
 /** Stand des Kontoabrufs für die Bankseite und daraus die Karten aller Konten */
 export async function abrufUndKarten(accounts: readonly Konto[], alleKonten = accounts) {
-  const [connections, fintsConnections, konflikte, zahlungsdienstleister, stores, etsy, amazon, quellen, test] = await Promise.all([
+  const [connections, fintsConnections, vividConnections, konflikte, zahlungsdienstleister, stores, etsy, amazon, quellen, test] = await Promise.all([
     listConnections(),
     listFintsConnections(),
+    listVividConnections(),
     openConflicts(),
     verbindungenUebersicht(),
     storeConnectionsSummary(),
@@ -76,6 +78,7 @@ export async function abrufUndKarten(accounts: readonly Konto[], alleKonten = ac
   const jetzt = new Date();
   const zugaenge = [
     ...bankZugaenge(connections, fintsConnections),
+    ...vividZugaenge(vividConnections),
     ...anbieterZugaenge(zahlungsdienstleister, jetzt, RENEW_WARNING_DAYS),
     ...storeZugaenge(stores, alleKonten),
     ...etsyZugaenge(etsy && { ...etsy, konflikt: konflikte.some((k) => k.provider === "etsy") }, accounts),
@@ -91,6 +94,7 @@ export async function abrufUndKarten(accounts: readonly Konto[], alleKonten = ac
       stichtage: await cutoverDates(),
     },
     fints: { configured: fintsConfigured(), connections: fintsConnections },
+    vivid: { connections: vividConnections },
     /** Verbindungen zu Zahlungsdienstleistern mit Abruf (#1729), für die Aktionen am gewählten Konto und die Einrichtung */
     zahlungsdienstleister,
     karten: kontenkarten({ accounts, alleKonten, zugaenge, konflikte, externe: quellen.map((q) => q.accountId), testkonten: test, jetzt }),

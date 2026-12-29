@@ -272,6 +272,7 @@ export const MIT_DATEN_DATEIEN = [
   "bestaetigung.spec.ts",
   "bwa.spec.ts",
   "csp.spec.ts",
+  "darlehen-unterlagen.spec.ts",
   "dateiauswahl.spec.ts",
   "datumsfelder.spec.ts",
   "einstellungen-export.spec.ts",

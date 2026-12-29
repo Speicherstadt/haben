@@ -27,7 +27,7 @@ Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun ka
 
 | Status | Wann |
 | --- | --- |
-| Fehlgeschlagen | Der letzte Abruf über FinTS, Enable Banking, Stripe, PayPal, Google Play, den App Store, Etsy oder Amazon ist fehlgeschlagen. |
+| Fehlgeschlagen | Der letzte Abruf über FinTS, Enable Banking, Vivid, Stripe, PayPal, Google Play, den App Store, Etsy oder Amazon ist fehlgeschlagen. |
 | Abgelaufen, Läuft ab | Die Zustimmung bei der Bank ist abgelaufen oder läuft in den nächsten 14 Tagen ab, ab 7 Tagen vorher hervorgehoben. |
 | Freigabe nötig | Die Bank wartet bei FinTS auf eine TAN oder Freigabe in der App. |
 | Konflikt | Der Abruf hat [Konflikte](bank-abruf.md#konflikt-klären), die auf deine Entscheidung warten. |
@@ -42,7 +42,7 @@ Für **Veraltet** gilt bei Stores und Marktplätzen:
 
 Die Zugänge zu Banken und Zahlungsdienstleistern verwaltest du unter **Einstellungen › Bank**. Die Verbindungen dort zeigen vorhandene Konten und eingerichtete Dienste, dazu Banken, deren Freigabe fehlschlug oder deren Konten du noch nicht gewählt hast; ohne Verbindungen bleibt die Liste leer.
 
-Unter **Konten hinzufügen › Bank hinzufügen** findest du auch Vivid Business. Google Play, App Store, Etsy und Amazon stehen unter **Zahlungsdienstleister hinzufügen**.
+Google Play, App Store, Etsy und Amazon stehen unter **Zahlungsdienstleister hinzufügen**.
 
 ### Alle abrufen
 

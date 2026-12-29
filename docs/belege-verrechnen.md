@@ -38,8 +38,8 @@ Danach:
 Im Monat der Aufrechnung wirkt der verrechnete Anteil auch auf geparkte Steuer:
 
 - **Gutschrift mit Erstattet bereits Bezahltes:** Die Vorsteuer mindert sich (§ 17 Abs. 1 Satz 2 UStG, [Gutschrift für schon Bezahltes](belege-buchen.md#gutschrift-für-schon-bezahltes)).
-- **Rechnung mit Leistung nach dem Belegdatum:** Die Vorsteuer wird abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer.md#vorsteuer-kz-66)).
-- **§ 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat:** Die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+- **Rechnung mit Leistung nach dem Belegdatum:** Die Vorsteuer wird abziehbar ([Vorsteuer (Kz 66)](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66)).
+- **§ 13b aus dem EU-Ausland mit Leistung nach dem Belegmonat:** Die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger)).
 
 ## Mit einer Aufladung verrechnen
 
@@ -55,7 +55,7 @@ Der Aufwand zählt damit einmal, im Jahr der Aufladung, auch wenn die Rechnung e
 - **Privatanteil:** Trägt der Beleg einen [Privatanteil](belege-privatanteil.md), steht im Jahr der Aufladung trotzdem der volle Betrag; gekürzt wird erst mit der Verrechnung.
 - **Vorsteuer und Kostenstelle** kommen aus der Rechnung; bis dahin steht die Aufladung unter **Ohne Kostenstelle**.
 - **Aufheben** geht wie oben; die Aufladung aufheben oder den Beleg stornieren kannst du erst danach.
-- **Restguthaben:** Wie viel bleibt, zeigt der [Kontakt des Anbieters](kontakte.md#restguthaben-beim-anbieter).
+- **Restguthaben:** Wie viel bleibt, zeigt der [Kontakt des Anbieters](kontakte-rechnungen.md#restguthaben-beim-anbieter).
 
 Nicht möglich ist das für Belege mit einem Anlagegut, auch mit Hardware bis 800 € (GWG), weil ihre Kosten nicht mit der Zahlung zählen, und wenn du bilanzierst (GmbH, UG, [Einzelunternehmen mit Bilanz](einzelunternehmen-bilanz.md)).
 

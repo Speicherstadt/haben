@@ -6,7 +6,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /**
  * Degressive AfA (§ 7 Abs. 2 und 3 EStG), Elektrofahrzeuge (§ 7 Abs. 2a EStG) und Erinnerungswert, gebucht in SKR03
- * und SKR04, Ist und Soll, Einzelunternehmen und GmbH (docs/anlagen.md).
+ * und SKR04, Ist und Soll, Einzelunternehmen und GmbH (docs/anlagen-abschreibung.md).
  */
 describe.skipIf(!testDatabaseUrl)("Weitere AfA-Methoden (Postgres)", () => {
   let sql: postgres.Sql;

@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("bun run dev:daten auf einer Datenbank mit Kon
   }, 60_000);
 });
 
-// Der Weg aus docs/entwicklung.md, Testdaten: `createdb`, dann `bun run dev:daten` migriert und füllt
+// Der Weg aus docs/entwicklung-umgebung.md, Testdaten: `createdb`, dann `bun run dev:daten` migriert und füllt
 describe.skipIf(!testDatabaseUrl)("bun run dev:daten auf einer leeren Datenbank (Postgres)", () => {
   let admin: postgres.Sql;
   let leer: URL;

@@ -35,7 +35,7 @@ export const MELDUNGEN_OPTIONEN = [
 const wirkungVon = (id: FunktionId) => FUNKTIONEN.find((f) => f.id === id)!.wirkung;
 
 /**
- * Was ein Menüpunkt außer sich selbst ausblendet; steht unter Einstellungen › Bereiche und in docs/einrichtung.md
+ * Was ein Menüpunkt außer sich selbst ausblendet; steht unter Einstellungen › Bereiche und in docs/einrichtung-fragen.md
  * („Bereiche ausblenden“). Ein Knopf, der `useBereichAktiv` mit einem Pfad fragt, gehört hierher.
  */
 export const MENUEPUNKT_WIRKUNG: Readonly<Record<string, string>> = {

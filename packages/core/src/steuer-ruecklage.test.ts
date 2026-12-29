@@ -11,7 +11,7 @@ describe("steuerRuecklage", () => {
 
   it("rechnet nur den Rest der Gewerbesteuer dazu, getrennt von Einkommen- und Umsatzsteuer", () => {
     const mit = (gezahlt: number) => steuerRuecklage({ ...BEISPIEL, gewinn: 6_000_000, gewerbe: { betrag: 509_220, gezahlt } });
-    // Beispiel aus docs/liquiditaet.md: 18.000 − 6.000 + 2.092,20 + 1.900 = 15.992,20 €
+    // Beispiel aus docs/liquiditaet-ruecklage.md: 18.000 − 6.000 + 2.092,20 + 1.900 = 15.992,20 €
     expect(mit(300_000)).toEqual({ anteil: 1_800_000, einkommensteuer: 1_200_000, gewerbesteuer: 209_220, bedarf: 1_599_220, fehlt: 899_220 });
     expect(mit(600_000)).toMatchObject({ gewerbesteuer: 0, bedarf: 1_390_000, fehlt: 690_000 });
     expect(mit(-1_000)).toMatchObject({ gewerbesteuer: 510_220, bedarf: 1_900_220 });

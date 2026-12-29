@@ -1,7 +1,17 @@
-import { type Browser, expect, type Locator, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
-import { aktionenEinzeln, aufrufScheitert, editor, gestaltungEinrichten, neueDatenSpaeter } from "./gestaltung.ts";
+import {
+  aktionenEinzeln,
+  aufrufScheitert,
+  editor,
+  gesetzt,
+  gestaltungEinrichten,
+  gestaltungOeffnen,
+  neueDatenSpaeter,
+  panel,
+  ruhigesBlatt,
+} from "./gestaltung.ts";
 import {
   datei,
   dateiWaehlen,
@@ -329,5 +339,56 @@ test("Muster: „Gespeichert, außer für …“ kommt ins Bild, auch wenn man s
   await expect(hex).toBeFocused();
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await loeschen(page, "Hausstil");
+  await page.context().close();
+});
+
+test("Ein Layout, das sich selbst beschreibt: „Mitte“ ist aus, seine Option lässt sich wählen und bleibt gespeichert (#1472)", async ({ browser }) => {
+  const page = await layouts(browser);
+  const angabe = `#metadata((logo: ("links", "rechts"), optionen: ((id: "marke", name: "Marke", werte: ((id: "ohne", name: "Ohne"), (id: "mit", name: "Mit")))))) <haben-layout>
+#if d.look.at("options", default: (:)).at("marke", default: "ohne") == "mit" { place(top + left, rect(width: 20mm, height: 5mm, fill: rgb("#ab12cd"))) }`;
+  const vorlage = await startvorlage(page);
+  const stelle = (bereich: Page | Locator, name: string) => bereich.getByRole("group", { name: "Stelle des Logos" }).getByRole("button", { name, exact: true });
+  const marke = (bereich: Page | Locator, name: string) => bereich.getByRole("group", { name: "Marke (Hausstil)" }).getByRole("button", { name, exact: true });
+  try {
+    await datei(page, "Hausstil", `${vorlage}\n#metadata((logo: ("oben",))) <haben-layout>`);
+    await expect(meldung(page)).toContainText("Die Angabe <haben-layout> des Layouts stimmt nicht.");
+
+    await datei(page, "Hausstil", `${vorlage}\n${angabe}`);
+    await expect(meldung(page)).toContainText("Geprüft und gespeichert");
+    await kachel(page, "Hausstil").getByRole("button", { name: "Verwenden" }).click();
+    await marke(karte(page), "Mit").click();
+    await karte(page).getByRole("button", { name: "Übernehmen" }).click();
+    await expect(gespeichert(page)).toBeVisible();
+    await gehe(page, EINSTELLUNGEN);
+    await expect(marke(karte(page), "Mit")).toHaveAttribute("aria-pressed", "true");
+    // Die Mahnung behält Klar, dort geht „Mitte“ weiter; der Hinweis nennt die übrigen Belege
+    const hinweis = "Das Layout „Hausstil“ setzt das Logo nur links oder rechts.";
+    await expect(page.getByText(`Betrifft Rechnungen, Angebote, Auftragsbestätigungen und Lieferscheine: ${hinweis}`)).toBeVisible();
+    await expect(stelle(page, "Mitte")).toBeEnabled();
+
+    // Die Optionen des Layouts der Mahnung stehen daneben
+    await expect(karte(page).getByRole("group", { name: "Fassung (Klar)" })).toBeVisible();
+
+    // Neben der Rechnung zählt nur ihr Layout; scheitert das Laden seiner Angabe, geht es auf Klick noch einmal
+    await gehe(page, "/rechnungen/neu");
+    const mitId = (route: Route) => route.request().method() === "GET" && /[0-9a-f]{8}-[0-9a-f]{4}-/.test(route.request().url());
+    await page.route("**/_serverFn/**", (route) => (mitId(route) ? route.abort() : route.fallback()));
+    await gestaltungOeffnen(page);
+    await expect(panel(page).getByRole("alert")).toContainText("ließen sich nicht laden");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await panel(page).getByRole("button", { name: "Erneut versuchen" }).click();
+    await expect(panel(page).getByRole("heading", { name: "Layout: Hausstil" })).toBeFocused();
+    await expect(stelle(panel(page), "Mitte")).toBeDisabled();
+    await expect(stelle(panel(page), "Rechts")).toBeEnabled();
+    await expect(panel(page).getByText(hinweis)).toBeVisible();
+    await expect(marke(panel(page), "Mit")).toHaveAttribute("aria-pressed", "true");
+    expect(await ruhigesBlatt(page)).toContain("#ab12cd");
+    await marke(panel(page), "Ohne").click();
+    await expect.poll(() => gesetzt(page)).not.toContain("#ab12cd");
+  } finally {
+    await page.goto(EINSTELLUNGEN);
+    await loeschen(page, "Hausstil");
+    await expect(kachel(page, "Klar").locator(".layout-kachel-aktuell")).toHaveText("Aktuell: alle Belegarten");
+  }
   await page.context().close();
 });

@@ -2,7 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../test-db.ts";
 
-/** Versiegelte Tabellen (docs/architektur.md, Manipulationserkennung; die Dokumentfunktionen in `seal_formats` ab #2780) */
+/** Versiegelte Tabellen (docs/architektur-sicherheit.md, Manipulationserkennung; die Dokumentfunktionen in `seal_formats` ab #2780) */
 const versiegelt = [
   "journal_entries",
   "journal_lines",
@@ -115,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("TRUNCATE auf festgeschriebenen und nur anhän
     expect(problems!.n).toBe(0);
   });
 
-  /** Tabellen, deren DELETE der Audit-Trigger aufzeichnet; TRUNCATE feuert ihn nicht (docs/architektur.md: „Lückenlos“) */
+  /** Tabellen, deren DELETE der Audit-Trigger aufzeichnet; TRUNCATE feuert ihn nicht (docs/architektur-entscheidungen.md: „Lückenlos“) */
   async function protokollierteTabellen(): Promise<string[]> {
     const rows = await sql<{ name: string }[]>`select distinct c.relname as name from pg_trigger t join pg_class c on c.oid = t.tgrelid
       join pg_proc p on p.oid = t.tgfoid

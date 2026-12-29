@@ -206,7 +206,10 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   // exact: Mit Schlüssel kommt die Karte „Grenzen der Belegauslesung“ dazu
   const auslesung = page.getByRole("region", { name: "Belegauslesung", exact: true });
   await expect(auslesung).toContainText("Die KI-Auslesung ist aus.");
-  await expect(auslesung.getByRole("link", { name: "Belegauslesung einrichten" })).toHaveAttribute("href", /einrichtung\.html#ki-auslesung-von-belegen/);
+  await expect(auslesung.getByRole("link", { name: "Belegauslesung einrichten" })).toHaveAttribute(
+    "href",
+    /einrichtung-vorgaben\.html#ki-auslesung-von-belegen/,
+  );
   // Gibt die Umgebung keinen Anbieter vor, trägt der Inhaber den Anthropic-Schlüssel selbst ein; er kommt nie zurück in den Browser
   const schluessel = auslesung.getByLabel("Anthropic-API-Schlüssel");
   await schluessel.fill("kein-schluessel");

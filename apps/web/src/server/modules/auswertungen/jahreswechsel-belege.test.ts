@@ -16,7 +16,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
  *   Betriebsausgabe (§ 4 Abs. 4, § 12 Nr. 1 EStG).
  * - Bareinnahmen am Tag der Einnahme, auch über den 31.12.
  * - Übernommene Lexoffice-Posten: Steuer und Vorsteuer sind in Lexoffice gemeldet, außer der Umsatzsteuer einer
- *   offenen Rechnung bei Ist; die EÜR sieht die Zahlung (docs/umsatzsteuer.md „Übernahmen aus Lexoffice“).
+ *   offenen Rechnung bei Ist; die EÜR sieht die Zahlung (docs/umsatzsteuer-rundung.md „Übernahmen aus Lexoffice“).
  */
 
 function dkbCsv(rows: string[][]) {

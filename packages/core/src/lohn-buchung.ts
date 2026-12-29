@@ -4,7 +4,7 @@ import type { Kontenrahmen, PostingLine } from "./posting.ts";
 import { isKapitalgesellschaft, type Rechtsform } from "./rechtsform.ts";
 
 /*
- * Buchung einer festgeschriebenen Lohnabrechnung (docs/lohn-plan.md, PR 4): Aufwand brutto und Aufwand des Arbeitgebers
+ * Buchung einer festgeschriebenen Lohnabrechnung (docs/lohn-buchung.md): Aufwand brutto und Aufwand des Arbeitgebers
  * an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Einzugsstelle. Bezahlt werden sie im Bankabgleich
  * (Zuordnungen „Lohn/Gehalt“, „Lohnsteuer an das Finanzamt“, „SV-Beiträge“, posting.ts).
  *

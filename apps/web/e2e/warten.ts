@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type Request } from "@playwright/test";
 
 /*
- * Warten auf Ereignisse statt auf feste Zeit (docs/entwicklung.md, Tests). Für Prüfungen, dass etwas nicht passiert:
+ * Warten auf Ereignisse statt auf feste Zeit (docs/entwicklung-e2e.md, Ende-zu-Ende-Tests mit Playwright). Für Prüfungen, dass etwas nicht passiert:
  * erst abwarten, was es auslösen würde, dann sofort prüfen.
  */
 
