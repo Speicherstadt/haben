@@ -140,4 +140,20 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /offene-posten mit nicht abgerec
     expect(schemas.openItemsSchema.parse(await jeKontakt.json()).receivables).toEqual(posten.receivables);
     expect(posten.receivables.data.map((p) => p.contactId)).toEqual([contactId, contactId]);
   });
+
+  it("ordnet auch Belege nach dem ersten Block ihrem Kontakt zu (#4254)", async () => {
+    // 5.010 Belege, nur die zehn mit der spätesten Fälligkeit gehören zum Kontakt
+    await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, supplier_contact_id, invoice_number, document_date, due_date, net, tax, gross)
+      select 'm' || g || '.pdf', 'sha-m' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Lieferant', case when g > 5000 then ${contactId}::uuid end, 'M-' || g,
+        '2026-03-01'::date, case when g > 5000 then '2026-04-30'::date else '2026-03-31'::date end, 100, 0, 100
+      from generate_series(1, 5010) g returning id, net, tax)
+      insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
+
+    const { token } = await mcp.createMcpToken({ name: "Auftragssoftware", days: 30, scopes: ["uebersicht:lesen"] }, new Date(), actor);
+    const response = await api.handleApiRequest(
+      new Request(`http://localhost:3000/api/v1/offene-posten?contactId=${contactId}`, { headers: { Authorization: `Bearer ${token}` } }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ payables: { total: 10, sum: 1_000 } });
+  }, 60_000);
 });
