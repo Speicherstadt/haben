@@ -196,8 +196,9 @@ stammdaten/kostenstellen.csv
                            Gegenbeleg-ID): am Tag der Verrechnung wie eine Zahlung
                            auf beide Belege, dem Betrieb der KOST1 des jeweiligen
                            Belegs, bei mehreren anteilig. Die Beleg-ID ist im Journal
-                           die Quell-ID des Belegs. Bei einem Beleg aus einem früheren
-                           Jahr steht seine KOST1 im Journal des damaligen Jahresarchivs.
+                           die Quell-ID des Belegs. Die KOST1 steht im Journal des
+                           Jahres, in dem Haben den Beleg gebucht hat. Das kann vor
+                           dem Belegjahr liegen.
                            Die Gegenzeile („Hebt auf“) wirkt mit umgekehrtem Vorzeichen
                            am Tag der Aufhebung.
                            Bucht die Verrechnung Vorsteuer vom Zwischenkonto um,
