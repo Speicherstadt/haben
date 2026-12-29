@@ -135,6 +135,29 @@ describe("EnableBankingClient", () => {
     expect((error as Error).message).toBe("Zugriff abgelehnt: Session expired");
   });
 
+  it.each([
+    [
+      "den Code aus dem Feld error",
+      { code: 422, error: "WRONG_TRANSACTIONS_PERIOD", message: "Wrong transactions period requested" },
+      "WRONG_TRANSACTIONS_PERIOD",
+    ],
+    ["keinen Code, wenn die Antwort keinen nennt", { code: 422, message: "Unprocessable Entity" }, null],
+    ["keinen Code, wenn error kein Text ist", { error: { name: "WRONG_TRANSACTIONS_PERIOD" } }, null],
+    ["keinen Code bei JSON ohne Objekt", null, null],
+  ])("nennt am Fehler %s", async (_name, antwort, code) => {
+    const { client } = setup(() => json(antwort, 422));
+    await expect(client.transactions("uid-1", "2026-01-01")).rejects.toMatchObject({ status: 422, code });
+  });
+
+  it("nennt keinen Code, wenn die Antwort kein JSON ist oder keine kam", async () => {
+    const { client } = setup(() => new Response("<html>Bad Gateway</html>", { status: 422 }));
+    await expect(client.balances("uid-1")).rejects.toMatchObject({ status: 422, code: null, message: "HTTP 422: <html>Bad Gateway</html>" });
+    const stumm = setup(() => {
+      throw new TypeError("fetch failed");
+    });
+    await expect(stumm.client.balances("uid-1")).rejects.toMatchObject({ status: 0, code: null });
+  });
+
   it("wiederholt lesende Abrufe bei 429/5xx mit Retry-After oder Backoff", async () => {
     const sleeps: number[] = [];
     const answers = [new Response("", { status: 429, headers: { "retry-after": "7" } }), new Response("", { status: 503 }), json({ balances: [] })];

@@ -91,7 +91,7 @@ function fakeApi() {
     if (match?.[2] === "transactions") {
       const from = url.searchParams.get("date_from")!;
       if (match[1]!.startsWith("uid-b") && state.failUntilFallback && from.endsWith("-01-01"))
-        return json({ message: "Wrong transactions period requested" }, 422);
+        return json({ error: "WRONG_TRANSACTIONS_PERIOD", message: "Wrong transactions period requested" }, 422);
       const all = match[1]!.startsWith("uid-c")
         ? []
         : match[1]!.startsWith("uid-a")
