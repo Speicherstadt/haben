@@ -29,7 +29,7 @@ Nach einer echten Übermittlung:
 - Die Voranmeldung bzw. Erklärung ist festgeschrieben und ändert sich nicht mehr.
 - Die [Frist](fristen.md) ist erledigt.
 - Im **Verlauf** steht jeder Versuch, auch ein fehlgeschlagener, ein [unklarer](elster-fehler.md#unklare-übermittlung-klären) erst nach der Klärung, mit Ergebnis, Transfer-Ticket, gesendetem XML und Protokoll-PDF. Die Einträge lassen sich nur ergänzen, nicht ändern oder löschen; im [Jahresexport](exporte-jahresarchiv.md#jahresexport) liegen die Protokolle bei.
-- Eine Korrektur der Voranmeldung ist eine [berichtigte Anmeldung](umsatzsteuer.md#berichtigte-anmeldung) aus Haben; eine berichtigte Jahreserklärung gibst du meist in Mein ELSTER ab (Ausnahmen unter [Jahreserklärungen](jahreserklaerung.md#übermitteln-und-berichtigen)).
+- Eine Korrektur der Voranmeldung ist eine [berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) aus Haben; eine berichtigte Jahreserklärung gibst du meist in Mein ELSTER ab (Ausnahmen unter [Jahreserklärungen](jahreserklaerung.md#übermitteln-und-berichtigen)).
 
 Nur dieser Weg kann außerdem Bescheide aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) holen, dem Finanzamt [Nachrichten](finanzamt.md#freie-nachricht) schicken, die [Vorauszahlungen herabsetzen](finanzamt.md#vorauszahlungen-herabsetzen) und die [Bankverbindung ändern](finanzamt.md#bankverbindung-ändern).
 

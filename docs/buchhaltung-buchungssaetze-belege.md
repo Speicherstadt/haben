@@ -15,7 +15,7 @@ Beim Buchen eines Eingangsbelegs. Beschreibung: `Beleg <Rechnungsnummer> · <Lie
 
 Gebucht wird auf das Belegdatum. Abweichend davon:
 
-- **§ 13b und innergemeinschaftlicher Erwerb:** auf den Tag, an dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer.md#innergemeinschaftlicher-erwerb)).
+- **§ 13b und innergemeinschaftlicher Erwerb:** auf den Tag, an dem die Steuer entsteht ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger), [Innergemeinschaftlicher Erwerb](umsatzsteuer-vorsteuer.md#innergemeinschaftlicher-erwerb)).
 - **EU-Leistung nach dem Belegmonat:** auf das Belegdatum, siehe [§ 13b mit Leistung nach dem Belegmonat](#-13b-mit-leistung-nach-dem-belegmonat).
 
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
@@ -79,7 +79,7 @@ In der EÜR (Einzelunternehmen, GbR) zählt die Ausgabe im Jahr der Zahlung (§ 
 
 ## § 13b mit Leistung nach dem Belegmonat
 
-Eine EU-Leistung nach § 13b, die in einem Monat nach dem Belegmonat ausgeführt wird, bucht Haben über die Bank zum Belegdatum mit geparkter Steuer ([§ 13b als Leistungsempfänger](umsatzsteuer.md#-13b-als-leistungsempfänger)).
+Eine EU-Leistung nach § 13b, die in einem Monat nach dem Belegmonat ausgeführt wird, bucht Haben über die Bank zum Belegdatum mit geparkter Steuer ([§ 13b als Leistungsempfänger](umsatzsteuer-vorsteuer.md#-13b-als-leistungsempfänger)).
 
 Aufwand und ein privater Teil auf den Entnahmen tragen dabei keinen Steuerschlüssel. Die Bemessungsgrundlage für Kz 46 trägt erst die Umbuchung an 1787/3837.
 

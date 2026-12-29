@@ -33,21 +33,21 @@ Zu Kleinunternehmern unter der Schwelle sagt die Verwaltung nichts ausdrücklich
 
 ## Nach dem Wechsel zur Regelbesteuerung
 
-Nach dem [Wechsel zur Regelbesteuerung](einrichtung.md#wechsel-zur-regelbesteuerung) bleibt § 19 für eine Rechnung wählbar, wenn du am Ende des Jahres der Leistung Kleinunternehmer warst ([Abschn. 19.7 Abs. 1 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
+Nach dem [Wechsel zur Regelbesteuerung](einrichtung-kleinunternehmer.md#wechsel-zur-regelbesteuerung) bleibt § 19 für eine Rechnung wählbar, wenn du am Ende des Jahres der Leistung Kleinunternehmer warst ([Abschn. 19.7 Abs. 1 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
 Nach einem Wechsel mitten im Jahr gilt das also nur für Leistungen aus den Vorjahren ([Abschn. 19.7 Abs. 1 Satz 2 und 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
-Es zählt der [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), auch bei Ist; ein Zeitraum über den Wechsel hinweg fällt also unter die Regelbesteuerung.
+Es zählt der [Leistungstag](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung), auch bei Ist; ein Zeitraum über den Wechsel hinweg fällt also unter die Regelbesteuerung.
 
 Storno und Korrektur folgen nach dem Wechsel der Rechnung, die Korrektur einer Rechnung nach § 19 bleibt also steuerfrei ([§ 19 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html), [Abschn. 19.7 Abs. 3 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)); Angebote und Serienvorlagen folgen dem Stand heute.
 
 ## Nach dem Wechsel zum Kleinunternehmer
 
-Nach dem [Wechsel zum Kleinunternehmer](einrichtung.md#wechsel-zum-kleinunternehmer) unterliegt eine Leistung aus einem Jahr davor weiter der Regelbesteuerung, auch wenn du die Rechnung erst danach schreibst ([Abschn. 19.7 Abs. 5 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
+Nach dem [Wechsel zum Kleinunternehmer](einrichtung-kleinunternehmer.md#wechsel-zum-kleinunternehmer) unterliegt eine Leistung aus einem Jahr davor weiter der Regelbesteuerung, auch wenn du die Rechnung erst danach schreibst ([Abschn. 19.7 Abs. 5 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)).
 
 Wähle dann eine Behandlung wie ohne Kleinunternehmerregelung, meist „Regulär“; § 19 lässt Haben dafür nicht zu.
 
-Die Steuer auf diese Leistung meldet Haben bei Soll im Zeitraum der [Leistung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), bei Ist in dem der Zahlung ([Abschn. 19.7 Abs. 5 Satz 2 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Das gilt auch, wenn du dann schon Kleinunternehmer bist.
+Die Steuer auf diese Leistung meldet Haben bei Soll im Zeitraum der [Leistung](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung), bei Ist in dem der Zahlung ([Abschn. 19.7 Abs. 5 Satz 2 UStAE](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-03-18-sonderregelung-kleinunternehmer.pdf?__blob=publicationFile&v=3)). Das gilt auch, wenn du dann schon Kleinunternehmer bist.
 
 ### Korrektur nach dem Wechsel
 

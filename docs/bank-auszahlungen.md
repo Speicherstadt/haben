@@ -32,7 +32,7 @@ Ein Dienstleister nennt beim Import keinen Kontostand. Ohne Anfangsbestand ist d
 
 Unter **⋯ › Name und Zweck …** trägst du den **Anfangsbestand** ein: den Stand beim Anbieter am Ende des **Stichtags**, etwa aus seinem Kontoauszug. Vorgeschlagen ist der Tag vor dem ersten Umsatz.
 
-Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos und in der [Liquiditätsvorschau](liquiditaet.md). Ein beim [Umzug aus sevDesk](sevdesk.md#anfangsbestand-der-bankkonten) bestätigter Anfangsbestand gilt ebenso.
+Der Saldo ist dann dieser Stand plus die Umsätze danach, auf der Kachel des Kontos und in der [Liquiditätsvorschau](liquiditaet.md). Ein beim [Umzug aus sevDesk](sevdesk-zahlungen.md#anfangsbestand-der-bankkonten) bestätigter Anfangsbestand gilt ebenso.
 
 Haben bucht dabei nichts: Für die EÜR braucht es keine Buchung.
 

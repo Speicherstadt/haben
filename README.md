@@ -79,9 +79,9 @@ Außerdem: [Fristen](https://haben.app/fristen.html) mit Kalender-Feed,
 [Anlagen und AfA](https://haben.app/anlagen.html), [CSV-Import](https://haben.app/csv-import.html),
 [REST-API](https://haben.app/api.html), [Webhooks](https://haben.app/webhooks.html), [Dokumentenarchiv](https://haben.app/dokumentenarchiv.html),
 [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html), [eigene Seiten](https://haben.app/eigene-seiten.html) im Menü,
-Anmeldung mit [Passkey](https://haben.app/einrichtung.html#konto-anlegen) oder [Single Sign-on](https://haben.app/installation-sso.html),
+Anmeldung mit [Passkey](https://haben.app/einrichtung-konto.html#konto-anlegen) oder [Single Sign-on](https://haben.app/installation-sso.html),
 Lesezugang für die [Steuerberatung](https://haben.app/steuerberatung.html),
-installierbar als [App](https://haben.app/einrichtung.html#als-app-installieren);
+installierbar als [App](https://haben.app/einrichtung-oberflaeche.html#als-app-installieren);
 [Barrierefreiheit](https://haben.app/barrierefreiheit.html): per Tastatur bedienbar, in der CI gegen WCAG 2.2 AA geprüft.
 
 ### Rechnungen aus Online-Portalen
@@ -165,7 +165,7 @@ Die Software ist kostenlos (AGPL). Du brauchst nur einen Server, etwa einen VPS 
 <summary><b>Woher weiß ich, dass die Zahlen stimmen?</b></summary>
 
 Du kannst nachrechnen: Vor dem Umzug rechnet Haben deine alten Jahre nach, zum Vergleich mit deinen Voranmeldungen
-und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/umzug.html#schritt-5-abgleich-je-jahr)).
+und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/umzug-abgleich.html#schritt-5-abgleich-je-jahr)).
 Danach führt jede Kennzahl zu den Rechnungen, Belegen und Zahlungen dahinter
 ([Abgleich im Journal](https://haben.app/buchhaltung-abgleich.html)), und das Änderungsprotokoll ist eine
 versiegelte Hashkette ([Hash-Kette und Siegel](https://haben.app/buchhaltung-siegel.html)).

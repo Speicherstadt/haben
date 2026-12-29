@@ -27,7 +27,7 @@ Kurzform: **Inland: Bauleistung, Kunde schuldet die Steuer (Reverse Charge)**
 - **Wann:** Bauleistung ([§ 13b Abs. 2 Nr. 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html)) an einen Unternehmer, der selbst nachhaltig Bauleistungen erbringt; Nachweis ist die Bescheinigung USt 1 TG seines Finanzamts (§ 13b Abs. 5 Satz 2 UStG; Hinweis nach § 14a Abs. 5 UStG)
 - **Hinweis auf der Rechnung (Standard):** Steuerschuldnerschaft des Leistungsempfängers.
 - **Prüfen und aufbewahren:** USt-IdNr. des Kunden am Kontakt (die E-Rechnung verlangt sie), Kunde in Deutschland; die Bescheinigung USt 1 TG des Kunden bewahrst du auf, Haben prüft sie nicht. Deine eigene USt-IdNr. braucht es nicht.
-- **Meldung:** [Kz 60](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) und Zeile 76 (Kz 209) der Jahreserklärung, nicht in der ZM
+- **Meldung:** [Kz 60](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60) und Zeile 76 (Kz 209) der Jahreserklärung, nicht in der ZM
 
 ### Steuerfreie Leistung {#steuerfreie-leistung}
 
@@ -72,7 +72,7 @@ Kurzform: **EU: Dienstleistung, Kunde schuldet die Steuer (Reverse Charge)**
 - **Wann:** Dienstleistung oder Nutzungsrecht (sonstige Leistung, § 3 Abs. 9 UStG) an ein Unternehmen mit USt-IdNr. in einem anderen EU-Land (§ 3a Abs. 2 UStG)
 - **Hinweis auf der Rechnung (Standard):** Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge, Art. 196 MwStSystRL).
 - **Prüfen und aufbewahren:** Deine USt-IdNr. und eine gültige USt-IdNr. des Kunden aus einem anderen EU-Land; Bestätigung beim BZSt (unten)
-- **Meldung:** Kz 21 und [Zusammenfassende Meldung](umsatzsteuer.md#zusammenfassende-meldung)
+- **Meldung:** Kz 21 und [Zusammenfassende Meldung](umsatzsteuer-zm.md#zusammenfassende-meldung)
 
 ### Dienstleistung ohne Reverse Charge {#ohne-reverse-charge}
 
@@ -92,7 +92,7 @@ Kurzform: **EU: Ware, steuerfrei (innergemeinschaftliche Lieferung)**
 - **Prüfen und aufbewahren:** Deine und die USt-IdNr. des Kunden aus einem anderen EU-Land (§ 14a Abs. 3 UStG).
 
     Dazu der Nachweis, dass die Ware ins andere EU-Land gelangt ist (§ 6a Abs. 3 UStG, § 17a UStDV), etwa Gelangensbestätigung oder Versandbeleg, zum Beispiel als [Anhang](rechnungen-versenden.md#zusätzliche-anhänge).
-- **Meldung:** [Kz 41 und ZM mit Umsatzart L](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48)
+- **Meldung:** [Kz 41 und ZM mit Umsatzart L](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60)
 
 ## Nicht-EU-Ausland
 
@@ -114,7 +114,7 @@ Kurzform: **Nicht-EU-Ausland: Ware, steuerfrei (Ausfuhrlieferung)**
 
 ## Prüfungen und Grenzen
 
-- Bei Reverse Charge und innergemeinschaftlicher Lieferung prüft Haben die USt-IdNr. des Kunden vor dem Festschreiben wie bei der [Vorprüfung der ZM](umsatzsteuer.md#vorprüfung-der-zm), samt Aufbau je Land; nordirische Nummern (XI) gehen nur bei Lieferungen, Monaco zählt zu Frankreich.
+- Bei Reverse Charge und innergemeinschaftlicher Lieferung prüft Haben die USt-IdNr. des Kunden vor dem Festschreiben wie bei der [Vorprüfung der ZM](umsatzsteuer-zm.md#vorprüfung-der-zm), samt Aufbau je Land; nordirische Nummern (XI) gehen nur bei Lieferungen, Monaco zählt zu Frankreich.
 - Für die Steuerbehandlung und die Angabe am Kontakt oder Leistungsort siehe [Umsatzsteuerliche Sondergebiete](umsatzsteuer-sondergebiete.md).
 - Bauleistung mit Abschlags- und Schlussrechnung geht noch nicht, siehe [Grenzen](rechnungen-grenzen.md#grenzen-bei-rechnungen).
 

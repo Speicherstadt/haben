@@ -67,7 +67,7 @@ Hat ein Artikel ein [Bild](rechnungen-artikel.md#artikelbild), kommt es beim Ein
 - **Bild ausblenden** im Menü `⋯` der Position nimmt es vom Angebot, **Bild einblenden** holt es zurück.
 - Ein neues Bild am Artikel gilt für Positionen, die du danach einfügst. Entwürfe und festgeschriebene Angebote behalten ihres, auch wenn du das Bild am Artikel löschst.
 - Rechnung, Auftragsbestätigung und Lieferschein aus dem Angebot zeigen keine Bilder.
-- Ein [eigenes Layout](belegvorlagen.md) zeigt Bilder erst, wenn es das Feld `image` der Position setzt.
+- Ein [eigenes Layout](belegvorlagen-felder.md#felder) zeigt Bilder erst, wenn es das Feld `image` der Position setzt.
 - Die sichtbaren Bilder eines Angebots sind zusammen höchstens 10 MB groß; sind es mehr, blende einige aus.
 
 ## Zahlungsplan
@@ -83,7 +83,7 @@ Bei größeren Aufträgen legst du im Abschnitt **Zahlungsplan** fest, in welche
 - Je Zahlung ein **Prozentsatz** des Angebotsbetrags oder ein **fester Betrag** im Preismodus des Angebots.
 - Die letzte Zahlung ist immer der **Rest**; ihn rechnet die Schlussrechnung ab. Höchstens 12 Zahlungen.
 - Die **Fälligkeit** ist Text, etwa „Lieferung“.
-- **Vorlage übernehmen** setzt einen Plan aus den [Vorlagen](einrichtung.md#vorlagen-für-den-zahlungsplan) ein, ab Werk 30/40/30 und 50/50.
+- **Vorlage übernehmen** setzt einen Plan aus den [Vorlagen](einrichtung-vorgaben.md#vorlagen-für-den-zahlungsplan) ein, ab Werk 30/40/30 und 50/50.
 - Der Plan steht im Angebots-PDF unter den Summen; mit **Zahlungsplan auch in der Auftragsbestätigung** auch dort. Auf einer [Bestätigung über eine Teilmenge](auftragsbestaetigungen.md#positionen-und-teilmengen-bestätigen) fehlt er, wenn er feste Beträge hat.
 
 Bei mehreren Steuersätzen teilt sich jede Zahlung anteilig auf: Bei 7.000 € zu 19 % und 3.000 € zu 7 % ergeben 30 % also 2.100 € und 900 €.
@@ -94,6 +94,6 @@ Ist das Angebot angenommen, rechnet die [Liquiditätsvorschau](liquiditaet-absch
 
 PDF-Dateien wie AGB, Widerrufsbelehrung oder eine Leistungsbeschreibung hängst du im Entwurf an, genau wie [an einer Rechnung](rechnungen-versenden.md#zusätzliche-anhänge), höchstens zehn je Angebot. Beim Versand wählst du, welche mitgehen.
 
-- Was mit fast jedem Angebot mitgeht, hinterlegst du einmal als [Standardanhang](einrichtung.md#standardanhänge-für-angebote). Neue Angebote haben ihn dann schon; bestehende Entwürfe bekommen ihn nicht.
+- Was mit fast jedem Angebot mitgeht, hinterlegst du einmal als [Standardanhang](einrichtung-vorgaben.md#standardanhänge-für-angebote). Neue Angebote haben ihn dann schon; bestehende Entwürfe bekommen ihn nicht.
 - Mit dem Festschreiben sind die Anhänge gesperrt.
 - In die Rechnung aus dem Angebot gehen sie nicht über.

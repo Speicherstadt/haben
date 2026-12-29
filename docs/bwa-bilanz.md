@@ -32,4 +32,4 @@ Vorläufig ist es, weil Abschlussbuchungen (Rückstellungen, Abgrenzungen) erst 
 
 Ein Klick auf eine Zeile zeigt ihre Konten mit Betrag und die Anlagen mit ihrem Betrag darin, ohne „Warum?“; die Kontonummer öffnet das Kontenblatt für den Zeitraum der BWA.
 
-Beim [Wechsel von EÜR zur Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) darf ein Zeitraum nicht beide Verfahren umfassen. Ein Vergleich mit einem anders ermittelten Vorjahr entfällt mit Hinweis; die Jahre bleiben einzeln auswertbar.
+Beim [Wechsel von EÜR zur Bilanz](einrichtung-rechtsform.md#gewinnermittlung-eür-oder-bilanz) darf ein Zeitraum nicht beide Verfahren umfassen. Ein Vergleich mit einem anders ermittelten Vorjahr entfällt mit Hinweis; die Jahre bleiben einzeln auswertbar.

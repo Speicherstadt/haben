@@ -1,8 +1,8 @@
 ---
-title: "Lohnabrechnung: Lohnsteuer, Sozialversicherung, Minijob"
+title: "Lohnabrechnung: Lohnsteuer, Minijob, Geschäftsführer"
 description: >-
-  Mitarbeiter anlegen und monatlich abrechnen: Lohnsteuer, Soli, Kirchensteuer und
-  Sozialversicherung, Lohnsteuer-Anmeldung per ELSTER, Buchungen im Journal.
+  Was Haben beim Lohn abrechnet und was nicht, für Gesellschafter-Geschäftsführer und Minijobs, und wo du zu
+  jedem Schritt die Anleitung findest.
 ---
 
 # Lohn
@@ -12,12 +12,48 @@ Unter **Personal › Lohn** legst du Mitarbeiter an, rechnest jeden Monat ab und
 - rechnet Lohnsteuer, Solidaritätszuschlag, Kirchensteuer und die Abgaben für Minijobs,
 - erzeugt die Entgeltabrechnung als PDF und bucht die Abrechnung ins Journal,
 - führt das Lohnkonto je Mitarbeiter und Jahr,
-- übermittelt die [Lohnsteuer-Anmeldung](#lohnsteuer-anmeldung) über ELSTER und erstellt die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung).
+- übermittelt die [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md#lohnsteuer-anmeldung) über ELSTER und erstellt die [Lohnsteuerbescheinigung](lohn-bescheinigung.md#lohnsteuerbescheinigung).
 
 Den Stand der Abrechnungen, Anmeldungen und Meldungen liest auch ein KI-Assistent, über die Werkzeuge `lohn` und `sv_meldungen` ([KI-Assistenten](ki-assistenten.md#datenschutz)).
 
 > [!IMPORTANT]
-> Haben übermittelt nicht an die Sozialversicherung. Beitragsnachweise und Meldungen für Minijobs gibst du selbst im SV-Meldeportal ab; Haben liefert die Werte dafür Feld für Feld. Die [Lohnsteuerbescheinigung](#lohnsteuerbescheinigung) übermittelst du ab 2026 in Mein ELSTER.
+> Haben übermittelt nicht an die Sozialversicherung. Beitragsnachweise und Meldungen für Minijobs gibst du selbst im SV-Meldeportal ab; Haben liefert die Werte dafür Feld für Feld. Die [Lohnsteuerbescheinigung](lohn-bescheinigung.md#lohnsteuerbescheinigung) übermittelst du ab 2026 in Mein ELSTER.
+
+Was Haben nicht sicher kann, meldet es als „nicht unterstützt“ und rechnet es nicht still falsch; der Lohn wird dann außerhalb von Haben abgerechnet.
+
+## Wobei brauchst du Hilfe?
+
+<div class="grid cards" markdown>
+
+- :material-domain: **[Mitarbeiter anlegen](lohn-mitarbeiter.md)**
+
+    Auch Geschäftsführer und externe Abrechnung.
+
+- :material-file-document-edit-outline: **[Monat abrechnen](lohn-abrechnung.md)**
+
+    Festschreiben, Storno, Lohnkonto.
+
+- :material-book-edit-outline: **[Buchen und zahlen](lohn-buchung.md)**
+
+    Journal, Bank, SEPA-Datei.
+
+- :material-rocket-launch-outline: **[Lohnsteuer-Anmeldung](lohn-steueranmeldung.md)**
+
+    Zeitraum, Senden, Berichtigung.
+
+- :material-receipt-text-outline: **[SV-Meldeportal](lohn-sv.md)**
+
+    Beitragsnachweise und Meldungen.
+
+- :material-file-certificate-outline: **[Lohnsteuerbescheinigung](lohn-bescheinigung.md)**
+
+    Jahresende und Austritt.
+
+- :material-shield-check-outline: **[Pflichten und Quellen](lohn-pflichten.md)**
+
+    Was eine Lohnsoftware leisten muss.
+
+</div>
 
 ## Was Haben abrechnet
 
@@ -26,358 +62,19 @@ Den Stand der Abrechnungen, Anmeldungen und Meldungen liest auch ein KI-Assisten
 | A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers |
 | B | Minijob im gewerblichen Bereich mit Pauschsteuer | Der Arbeitgeber zahlt Pauschalen zur Kranken- und Rentenversicherung, 2 % Pauschsteuer und die Umlagen einschließlich Insolvenzgeldumlage. Ohne Befreiung gehen 3,6 % für die Rentenversicherung vom Lohn ab, bei weniger als 175 € kann der [Mindestbeitrag](https://www.minijob-zentrale.de/DE/die-minijobs/rentenversicherungspflicht/detailseite.html) den Eigenanteil erhöhen. Haben rundet wie der Minijob-Rechner der Minijob-Zentrale. |
 
-**Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
+**Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](lohn-mitarbeiter.md#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
 
 Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammdaten, PDFs, Lohnkonten, Steueranmeldungen, Bescheinigungen und Buchungen erhalten. Eine festgeschriebene Abrechnung kannst du noch nachbuchen, wenn die Buchung fehlt. Stornieren kannst du sie nicht mehr. Auch alte Entwürfe bleiben lesbar. Du kannst sie weder neu berechnen noch festschreiben oder löschen. Sie zählen im Jahresabschluss nicht als offene Abrechnungen.
 
 Nicht unterstützt sind:
 
+- Stundenlohn (Haben rechnet mit dem Monatsgehalt),
 - sonstige Bezüge (Einmalzahlungen, Abfindungen), Sachbezüge und Dienstwagen, Betriebsrente,
 - Kurzarbeit, Pfändungen, Teilmonate (Eintritt oder Austritt im Monat), Mehrfachbeschäftigung,
 - Steuerklasse VI, das Faktorverfahren, Freibeträge aus den ELStAM,
 - ein Zuschuss zur privaten Krankenversicherung des Geschäftsführers,
 - Minijobs mit Lohnsteuer nach den ELStAM und im Privathaushalt.
 
-Kirchensteuer rechnet Haben für die Merkmale ev, rk, lt, rf und ak, mit 8 % in Baden-Württemberg und Bayern, sonst 9 %; maßgeblich ist das Bundesland in den [Firmendaten](einrichtung.md#firmendaten).
+Kirchensteuer rechnet Haben für die Merkmale ev, rk, lt, rf und ak, mit 8 % in Baden-Württemberg und Bayern, sonst 9 %; maßgeblich ist das Bundesland in den [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 
-Du kannst auch Monate aus **2025** nachholen und [buchen](#buchung). Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat](https://www.bundesanzeiger.de/pub/publication/PmjQpsETXHxRXIbrk8c/content/PmjQpsETXHxRXIbrk8c/BAnz%20AT%2007.12.2023%20B1.pdf?inline+=) und [1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Fehlen die [Jahreswerte](entwicklung.md#jahreswerte), bleibt die Abrechnung gesperrt.
-
-## Mitarbeiter anlegen
-
-**Mitarbeiter anlegen** fragt ab, was Abrechnung, Entgeltbescheinigung und Lohnkonto brauchen:
-
-- **Person:** Name, Anschrift, Geburtsdatum, IBAN für die Auszahlung.
-- **Beschäftigung:** Art (Stufe A oder B), Monatsgehalt brutto, Eintritt und Austritt.
-    - Den Gesellschafter-Geschäftsführer gibt es nur in GmbH und UG; im Einzelunternehmen ist der Lohn des Inhabers eine Entnahme. Ein Gesellschafter-Geschäftsführer aus der Zeit vor der Wahl der Rechtsform bleibt änderbar, etwa für den Austritt, gebucht wird er nicht.
-    - Beim Gesellschafter-Geschäftsführer zusätzlich der Stand der Statusfeststellung (§ 7a SGB IV): Solange sie keine Versicherungsfreiheit ergeben hat, steht ein Hinweis an der Abrechnung; hat sie Versicherungspflicht ergeben, rechnet Haben ihn nicht mehr ohne Sozialversicherung.
-- **Lohnsteuerabzugsmerkmale (ELStAM):** Steuer-ID, Steuerklasse, Kinderfreibeträge und Kirchensteuermerkmal. Den Abruf über ELSTER gibt es noch nicht; du überträgst die Merkmale aus dem ELSTER-Portal (Arbeitgeber › ELStAM).
-- **Kranken- und Pflegeversicherung** für die Lohnsteuer des Geschäftsführers. Trag bei gesetzlicher Versicherung den Zusatzbeitrag der Kasse ein, bei privater Versicherung den Monatsbeitrag zur Basisabsicherung. Für die Pflegeversicherung zählen der Zuschlag für Kinderlose und die Kinder unter 25.
-- **Meldedaten der Sozialversicherung** (Stufe B): Versicherungsnummer, Personengruppe und Beitragsgruppenschlüssel stehen auf der Entgeltbescheinigung. Für das SV-Meldeportal brauchst du zusätzlich den Tätigkeitsschlüssel. Im Minijob zusätzlich Pauschsteuer, Befreiung von der Rentenversicherung und die Teilnahme am U1-Verfahren; die Sätze sind die der Minijob-Zentrale.
-
-Personalnummern vergibt Haben fortlaufend. Die Stammdaten in Stufe A und B lassen sich jederzeit ändern; eine Abrechnung hält den Stand fest, mit dem sie gerechnet ist.
-
-### Kein Lohn in Haben
-
-Rechnet Haben für eine Person einige Monate nicht ab, vermerkst du das auf ihrer Seite unter **Kein Lohn in Haben**: je Zeitraum den Grund, den ersten Monat und den letzten oder **Ohne Ende**; die Zeiträume dürfen sich nicht überschneiden.
-
-- **Extern abgerechnet** gilt etwa nach dem Wechsel zur Kanzlei.
-- **Ruhend, ohne Lohn** gilt für Elternzeit oder unbezahlten Urlaub.
-
-Im [Jahresabschluss](gmbh-abschluss-abschliessen.md#offene-punkte) der GmbH und UG sperren diese Monate nicht, wenn Haben dort keine gültige Abrechnung hat; stattdessen steht ein Hinweis mit dem Vermerk unter **Offene Punkte**. Ein bearbeitbarer Entwurf oder eine ungebuchte Abrechnung im Zeitraum sperrt weiter. Eine externe Abrechnung prüft Haben nicht.
-
-## Monat abrechnen
-
-Schon vor dem Abrechnen steht bei Stufe A und B, was voraussichtlich brutto und netto herauskommt.
-
-1. Monat und Jahr rechts im Kopf wählen (‹ und › blättern nach Monaten).
-2. Den **Zahltag** eintragen.
-3. **Monat abrechnen** klicken.
-
-Für jeden Mitarbeiter der Stufen A und B, der im ganzen Monat beschäftigt ist und noch keine Abrechnung hat, entsteht ein Entwurf. Ein geänderter Zahltag gilt auch für die bearbeitbaren Entwürfe des Monats. Frühere Entwürfe sozialversicherungspflichtig Beschäftigter und festgeschriebene Abrechnungen behalten ihren Zahltag. Wer sich nicht rechnen lässt, bekommt keinen Entwurf; der Grund steht an seinem Namen:
-
-| Grund | Bedeutung |
-| --- | --- |
-| nicht hinterlegt | Für das Jahr fehlen Programmablaufplan oder Werte für Minijobs |
-| nicht unterstützt | Ein Fall aus der Liste oben, etwa ein Teilmonat |
-| ungültig | Eine Angabe passt nicht, etwa ein Minijob über der Verdienstgrenze des jeweiligen Jahres oder ein Monat außerhalb der Beschäftigung |
-
-Im Entwurf kannst du für diesen Monat ein anderes Entgelt eintragen und **Neu berechnen**.
-
-## Prüfen und festschreiben
-
-Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Auszahlung und was der Arbeitgeber zusätzlich trägt. **Entwurf ansehen (PDF)** zeigt die Entgeltabrechnung mit dem Vermerk „Entwurf“ im Kopf und groß und schräg über jeder Seite, wie bei [Rechnungsentwürfen](rechnungen-entwurf.md#entwurf-als-pdf). Ändern sich danach die Stammdaten, rechnest du den Entwurf neu; ein Entwurf lässt sich nach einer Rückfrage auch löschen.
-
-**Festschreiben** (mit einer Rückfrage im Dialog) setzt das PDF, speichert es mit der Abrechnung und sperrt beides. Haben lehnt das Festschreiben ab,
-
-- solange Anschrift oder Steuer-ID fehlen, im Minijob zusätzlich Versicherungsnummer, Personengruppe oder Beitragsgruppen,
-- wenn die Stammdaten seit dem Entwurf geändert sind;
-- wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen).
-
-Im letzten Fall rechnest du den Entwurf neu.
-
-Mit dem Festschreiben bucht Haben die Abrechnung ins Journal (siehe [Buchung](#buchung)). Lässt sie sich nicht buchen, etwa weil das Jahr abgeschlossen ist, bleibt sie ein Entwurf.
-
-Festgeschriebene Abrechnungen sind wie Rechnungen und Buchungen in der Datenbank gesperrt und versiegelt; jede Änderung an Stammdaten, Lohnlauf und Abrechnung steht im Änderungsprotokoll (siehe [GoBD](buchhaltung-unveraenderbar.md)).
-
-## Storno und Korrektur
-
-Eine festgeschriebene Abrechnung der Stufe A oder B korrigierst du mit **Stornieren**. Haben
-
-- hält das Storno mit Tag und Grund in einer eigenen, versiegelten Zeile fest und lässt die Abrechnung selbst unverändert,
-- bucht gegen,
-- legt einen neuen Entwurf für denselben Monat an, wenn sich der Lohn mit den aktuellen Stammdaten berechnen lässt. Der neue Entwurf verweist auf die stornierte Abrechnung; gebucht wird er erst, wenn du ihn festschreibst.
-
-## Buchung
-
-Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze-lohn.md#buchung-der-lohnabrechnung).
-
-**Bezahlen** ordnest du im [Bankabgleich](bank-direkt-buchen.md) mit **Direkt buchen** zu:
-
-- „Lohn/Gehalt an Mitarbeiter“,
-- „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“,
-- „SV-Beiträge an Krankenkasse oder Minijob-Zentrale“.
-
-Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine festgeschriebene Abrechnung gibt; ein Ausgang geht höchstens über den offenen Betrag, ein Eingang höchstens über eine Überzahlung auf dem Konto. Was offen ist und an den nächsten Zahltagen kommt, zeigt die [Liquiditätsvorschau](liquiditaet.md#liquiditätsvorschau).
-
-**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung-manuell.md) darauf lehnt Haben ab. Ausnahme ist die Eröffnung: Offene Lohnverbindlichkeiten aus der bisherigen Buchhaltung, etwa die Lohnsteuer für Dezember, übernimmst du dort und bezahlst sie im neuen Jahr über die Bank.
-
-**Einzelunternehmen:** Die [EÜR](auswertungen-euer.md) zählt den Lohn bei Zahlung, nicht bei der Abrechnung.
-
-- Was du als Lohn, Lohnsteuer oder SV-Beiträge im Bankabgleich zuordnest, zählt am Tag der Zahlung als „Löhne und Gehälter einschließlich Lohnsteuer und Sozialversicherung“, in der Anlage EÜR in der Zeile „Ausgaben für eigenes Personal“.
-- Liegt eine Lohnzahlung zwischen 22. Dezember und 10. Januar, weist die Jahreserklärung darauf hin: Regelmäßig wiederkehrende Ausgaben gehören dann in das Jahr, zu dem sie wirtschaftlich gehören (§ 11 Abs. 2 Satz 2 EStG). Haben ordnet sie nicht selbst um.
-- Einen Gesellschafter-Geschäftsführer gibt es im Einzelunternehmen nicht; seine Abrechnung lässt sich dort nicht festschreiben.
-
-Nicht gebucht werden die Beiträge zur Berufsgenossenschaft (jährlich nach Bescheid, als Beleg der Kategorie „Beiträge“ oder von der Steuerberatung auf SKR03 4138 bzw. SKR04 6120) und ein Zuschuss zur privaten Krankenversicherung, den Haben nicht abrechnet.
-
-## Zahlungen vorbereiten
-
-Sobald eine Abrechnung festgeschrieben ist, erzeugst du unter **Personal › Lohn** im abgerechneten Monat eine SEPA-Datei (pain.001) für dein Online-Banking: Konto und Ausführungsdatum wählen, Personen ankreuzen, **SEPA-Datei erzeugen**. Überwiesen wird die Auszahlung an die IBAN aus den Stammdaten, mit dem Verwendungszweck „Lohn“ samt Monat. Haben bucht dabei nichts; die Abbuchung ordnest du wie oben im Bankabgleich zu. Die Datei liegt auch unter [Überweisungen](belege-ueberweisen.md#überweisen-sepa-datei) bei den erzeugten Dateien. Zahlungen ans Finanzamt und an die Minijob-Zentrale stehen nicht darin.
-
-Gegen doppeltes Zahlen steht an der Person **Überweisung erzeugt am …**, auch wenn die damalige Abrechnung inzwischen storniert ist; **Alle ohne Datei auswählen** lässt sie aus. Gesperrt wird sie nicht: Ob die Bank die Datei ausgeführt hat, weiß Haben nicht.
-
-Ist für den Monat auf dem Konto der Lohnverbindlichkeiten weniger offen, als seine Abrechnungen ergeben, etwa weil du ohne Datei bezahlt hast, steht das über der Liste. Haben rechnet dabei die ältesten Monate als zuerst bezahlt. Was von früheren Monaten noch offen ist, zählt deshalb mit und kann den Hinweis verdecken.
-
-## Lohnsteuer-Anmeldung
-
-Für Zahltage im Jahr 2025 kannst du die Lohnsteuer-Anmeldung in Haben nicht senden. Nachgeholte Abrechnungen mit diesen Zahltagen erzeugen keinen Eintrag in der [Fristenliste](fristen.md) für die Anmeldung.
-
-Die einbehaltene Lohnsteuer meldest du dem Finanzamt bis zum 10. nach Ablauf jedes Anmeldungszeitraums an und zahlst sie (§ 41a Abs. 1 EStG). Unter **Personal › Lohn › Lohnsteuer-Anmeldung** rechnet Haben die Anmeldung aus den festgeschriebenen Abrechnungen, prüft und sendet sie wie unter [Abgabe an ELSTER](elster-direkt.md#direkt-aus-haben); danach ist die [Frist](fristen.md) erledigt.
-
-### Anmeldungszeitraum
-
-Der Zeitraum richtet sich nach der Lohnsteuer des Vorjahres (§ 41a Abs. 2 EStG):
-
-| Lohnsteuer des Vorjahres | Anmeldungszeitraum |
-| --- | --- |
-| höchstens 1.080 € | Kalenderjahr |
-| mehr als 1.080 €, höchstens 5.000 € | Kalendervierteljahr |
-| mehr als 5.000 € | Kalendermonat |
-
-Die Pauschsteuer im Minijob zählt dabei nicht mit; sie geht an die Minijob-Zentrale.
-
-- **Vorschlag:** Haben schlägt den Zeitraum vor und nennt den Grund. Bestand der Betrieb nicht das ganze Vorjahr, rechnet es die Lohnsteuer auf ein Jahr um (§ 41a Abs. 2 Satz 3 und 4 EStG); ohne Grundlage gilt der Kalendermonat (§ 41a Abs. 2 Satz 1 EStG).
-- **Beginn des Betriebs:** die erste Buchung in Haben. Beginnen deine Buchungen mit einer [Eröffnungsbuchung](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug), bestand er schon vorher. Eine stornierte Eröffnung und die Eröffnungsbilanz beim [Wechsel von der EÜR zur Bilanz](einrichtung.md#gewinnermittlung-eür-oder-bilanz) zählen nicht. Das Gründungsdatum zählt hier auch nicht, denn das Gesetz stellt auf die Betriebsstätte ab, nicht auf das Unternehmen (§ 41a Abs. 2 Satz 3 und 4 EStG).
-- **Festlegen:** Maßgeblich ist, was das Finanzamt festlegt: Unter **Anmeldungszeitraum** stellst du ihn je Jahr ein. Passt eine schon gesendete Anmeldung nicht zum neuen Zeitraum, lehnt Haben die Änderung ab.
-
-### Was in die Anmeldung geht
-
-Haben ordnet jede festgeschriebene, nicht stornierte Abrechnung nach ihrem **Zahltag** dem Anmeldungszeitraum zu, denn angemeldet wird die bei der Lohnzahlung einbehaltene Lohnsteuer (§ 41a Abs. 1 Satz 1, § 38 Abs. 3 EStG). Getrennt wird nach dem Jahr, in dem der Abrechnungsmonat endet (§ 38a Abs. 1 Satz 2 EStG): Bei monatlicher Anmeldung steht der Dezemberlohn 2025 mit Zahltag am 5. Januar 2026 in der Januar-Anmeldung 2026 in der Spalte „Vorjahr“.
-
-| Kz | Inhalt |
-| --- | --- |
-| 42 | Lohnsteuer, aufgeteilt nach Vorjahr und laufendem Jahr (Folgejahr bleibt leer) |
-| 48 | Verbleiben, hier gleich Kz 42 |
-| 49 | Solidaritätszuschlag, aufgeteilt wie Kz 42 |
-| 61 | Evangelische Kirchensteuer (Merkmale ev, lt, rf) |
-| 62 | Römisch-katholische Kirchensteuer |
-| 63 | Alt-katholische Kirchensteuer |
-| 83 | Gesamtbetrag |
-| 86 | Zahl der Arbeitnehmer: jeder Mitarbeiter mit einer Abrechnung im Zeitraum einmal, auch Minijobber |
-
-Die **Pauschsteuer von 2 % im Minijob** gehört nicht in die Lohnsteuer-Anmeldung: Sie geht mit den Beiträgen an die Minijob-Zentrale (§ 40a Abs. 6 EStG). Der Minijobber zählt aber als Arbeitnehmer (Kz 86); laut Vordruck gehören die an die Knappschaft-Bahn-See gemeldeten geringfügig Beschäftigten dazu. Hat ein Zeitraum nur Minijobber, ist die Anmeldung eine mit 0 € und der Zahl der Arbeitnehmer.
-
-Die Lohnsteuer-Anmeldung 2027 braucht ERiC ab Version 45; mit einem älteren lehnt Haben sie mit einem Hinweis ab.
-
-### Berichtigung
-
-Nach der ersten Echtübermittlung geht jede weitere als **berichtigte Anmeldung** (Kz 10) mit allen Werten des Zeitraums.
-
-- Haben vergleicht die zuletzt gesendeten Kennzahlen mit den aktuellen Abrechnungen: Nach einem [Storno](#storno-und-korrektur) weichen sie ab, die Frist ist wieder offen, und die Seite bietet die Berichtigung an.
-- Schreibst du die neue Abrechnung mit denselben Werten fest, gibt es nichts zu berichtigen.
-- Gesendete Anmeldungen bleiben in der Datenbank unverändert (nur anhängen) und stehen im Änderungsprotokoll.
-
-### Nicht unterstützt
-
-Haben meldet diese Fälle als Fehler, statt falsch anzumelden:
-
-- Lohn des Vorjahres mit Zahltag später als drei Wochen nach Jahresende und Lohn des Folgejahres, der im Voraus gezahlt ist: Beides ist ein sonstiger Bezug (R 39b.2 Abs. 2 Satz 2 Nr. 8 LStR), Lohn anderer Jahre ebenso.
-- Alt-katholische Kirchensteuer in Bremen, Mecklenburg-Vorpommern, Sachsen, Sachsen-Anhalt und Thüringen: Dort sieht die Anmeldung Kz 63 nicht vor.
-- Pauschale Lohnsteuer (Kz 41, 44), pauschale Kirchensteuer (Kz 47), der Förderbetrag zur betrieblichen Altersversorgung (Kz 45, 90) und die Kürzung für Handelsschiffe (Kz 33): Solche Bezüge rechnet Haben nicht ab.
-- Echt senden vor Ablauf des Zeitraums.
-
-Die Steuernummer ist die aus den Firmendaten; meldet das Finanzamt die Lohnsteuer unter einer eigenen Steuernummer der Betriebsstätte an, gibst du in Mein ELSTER ab.
-
-### Ohne Hersteller-ID: Mein ELSTER
-
-Ohne eigene Hersteller-ID zeigt die Seite eine **Ausfüllliste**: jedes Feld mit Bezeichnung, Kennzahl und dem Wert so, wie du ihn in Mein ELSTER eintippst, aus denselben Daten, die Haben senden würde.
-
-1. In Mein ELSTER das Formular Lohnsteuer-Anmeldung des Jahres öffnen.
-2. Den Zeitraum wählen und die Werte eintragen.
-3. Prüfen und dort senden.
-
-Haben erfährt davon nichts; die Frist bleibt offen (siehe [Abgabe an ELSTER](elster-mein-elster.md#über-mein-elster)).
-
-### Zahlen
-
-Die Lohnsteuer zahlst du mit Soli und Kirchensteuer in einer Summe, den Gesamtbetrag Kz 83. Im [Bankabgleich](bank-direkt-buchen.md) ordnest du die Zahlung als „Lohnsteuer-Anmeldung (Zahlung oder Erstattung)“ zu; eine Lastschrift des Finanzamts über genau den Gesamtbetrag einer übermittelten Anmeldung schlägt Haben so vor.
-
-## Entgeltabrechnung
-
-Das PDF ist die Abrechnung in Textform nach § 108 Abs. 1 GewO und als Bescheinigung nach § 108 Abs. 3 Satz 1 GewO gekennzeichnet (§ 1 Abs. 4 EntgBV). Es enthält die Angaben aus § 1 der Entgeltbescheinigungsverordnung:
-
-- Arbeitgeber, Beschäftigter mit Anschrift und Geburtsdatum, Versicherungsnummer, Beginn und im letzten Monat Ende der Beschäftigung, Abrechnungszeitraum mit Steuer- und SV-Tagen;
-- Steuerklasse, Kinderfreibeträge, Kirchensteuermerkmal und Steuer-ID; Beitragsgruppenschlüssel, Einzugsstelle, Kennziffer der Pflegeversicherung;
-- jeden Bezug mit Art und Wirkung auf Steuer-, SV- und Gesamtbrutto, die Bruttoentgelte, die gesetzlichen Abzüge, Netto und Auszahlungsbetrag;
-- zur Information, was der Arbeitgeber zusätzlich trägt.
-
-Das Kirchensteuermerkmal darf der Beschäftigte schwärzen (§ 2 Abs. 2 EntgBV).
-
-Die Datei heißt `Entgeltabrechnung-<Jahr>-<Monat>-<Nachname>-<Vorname>-<Firma>.pdf`, mit dem heutigen Namen aus den Firmendaten; ein Entwurf endet auf `-Entwurf.pdf`, ohne die Firma.
-
-## Lohnkonto
-
-Für jeden Mitarbeiter und jedes Jahr führt Haben das Lohnkonto (§ 41 Abs. 1 EStG) aus den festgeschriebenen Abrechnungen, als **PDF** oder **CSV** in der Mitarbeiterliste und auf der Seite des Mitarbeiters. Es enthält die Angaben nach § 4 LStDV:
-
-- Name, Geburtstag, Wohnung;
-- die Besteuerungsmerkmale, je Abrechnung, so ist eine Änderung im Jahr zu sehen;
-- je Lohnzahlung Tag, Zeitraum, Arbeitslohn, Lohnsteuer, Soli, Kirchensteuer, pauschal besteuerte Bezüge mit Pauschsteuer und die Beiträge zur Sozialversicherung.
-
-Die Spalte der Arbeitgeberbeiträge enthält Anteile und Umlagen, die Pauschsteuer steht nur in ihrer eigenen Spalte. Ein Storno steht mit negativen Beträgen am Tag des Stornos.
-
-Die Datei heißt `Lohnkonto-<Jahr>-<Nachname>-<Vorname>-<Firma>.pdf` bzw. `.csv`, mit dem heutigen Namen aus den Firmendaten.
-
-Aufbewahren musst du das Lohnkonto bis zum Ablauf des sechsten Kalenderjahres nach der letzten Lohnzahlung (§ 41 Abs. 1 Satz 9 EStG); das PDF nennt das Datum.
-
-## SV-Meldeportal
-
-Meldungen und Beitragsnachweise an die Sozialversicherung gehen nur aus systemgeprüften Programmen oder Ausfüllhilfen wie dem [SV-Meldeportal](https://info.sv-meldeportal.de/) der ITSG (§ 95b SGB IV). Haben ist keines davon und übermittelt nichts. Das Portal kennt keinen Datei-Import und verbietet, seine Formulare durch andere Programme zu füllen (Fragen und Antworten 9.7).
-
-**Personal › SV-Meldeportal** zeigt deshalb für Minijobs je Monat jedes Feld zum Abtippen, in der Reihenfolge der Formulare (Benutzerhandbuch, Kap. 4.1 und 4.2), mit Hinweisen und dem, was fehlt.
-
-Den Menüpunkt gibt es erst, wenn unter **Personal › Lohn** ein Mitarbeiter angelegt ist; ausgetretene zählen mit, weil ihre Ab- und Jahresmeldungen noch anstehen können. Vorher verweist die Seite auf Lohn.
-
-> [!TIP]
-> Mit aktiviertem Online-Speicher legst du Firma und Mitarbeiter einmal im Portal an. Der Stammdaten-Assistent übernimmt dann Name, Anschrift und Versicherungsnummer ins Formular, und du tippst je Monat nur die Beträge. Die Betriebsnummer deiner Firma nimmt das Portal aus deinen Firmen-Basisdaten; in Haben steht sie deshalb nicht.
-
-Unter **Weitere Abgaben** findest du im Monat der Abgabe auch frühere Vermerke und ihre Protokolle, etwa zu sozialversicherungspflichtig Beschäftigten. Sie bleiben lesbar, wenn es dazu keine Ausfüllliste mehr gibt.
-
-### Beitragsnachweis
-
-Für bereits abgerechnete Monate zählt die Beschäftigungsart der Festschreibung. Ein späterer Wechsel zum Minijob erzeugt für einen früheren Monat mit sozialversicherungspflichtiger Abrechnung weder einen Beitragsnachweis noch eine Minijob-Meldung.
-
-Der Beitragsnachweis für die Minijob-Zentrale (Betriebsnummer 98000006, Formular „Beitragsnachweis geringfügig Beschäftigte“) summiert die festgeschriebenen, nicht stornierten Minijob-Abrechnungen des Monats.
-
-- 6000 Pauschalbeiträge zur Krankenversicherung
-- 0100 Rentenversicherung, voller Beitrag, oder 0500 Pauschalbeiträge bei Befreiung
-- Umlagen U1 und U2, 0050 Insolvenzgeldumlage
-- Einheitliche Pauschsteuer mit der Steuernummer der Firma (§ 28f Abs. 3 Satz 4 SGB IV)
-
-Dazu die Gesamtsumme, den Zeitraum und die Termine. Hinweise am Nachweis:
-
-- Wer im Monat einen Minijob hat, aber noch keine festgeschriebene Abrechnung, fehlt in der Summe.
-- Beitragsgruppen- oder Personengruppenschlüssel in den Stammdaten passen nicht zu dem, womit Haben gerechnet hat (6100, 6500, 0100 oder 0500 und 109 im Minijob). Haben ändert die Schlüssel nicht selbst.
-
-**Termine:** Fälligkeit der Beiträge und Frist des Nachweises stehen unter [Fristen](fristen.md#welche-fristen). Den Sitz der Kasse kennt Haben nicht und nimmt die Feiertage aller Länder; der Termin ist so nie zu spät, in manchen Monaten einen Tag früher als bei der Kasse.
-
-### Meldungen
-
-Die Liste zeigt für jeden Minijob die DEÜV-Meldungen im Monat ihres Anlasses.
-
-| Meldung | Meldegrund | Frist (der frühere Termin) |
-| --- | --- | --- |
-| Anmeldung | 10 | Zahltag der ersten Abrechnung ab Beginn, spätestens sechs Wochen nach Beginn (§ 6 DEÜV) |
-| Abmeldung | 30 | nächster Zahltag nach dem Ende, spätestens sechs Wochen nach dem Ende (§ 8 DEÜV) |
-| Jahresmeldung | 50 | erster Zahltag im neuen Jahr, spätestens 15. Februar (§ 10 DEÜV); entfällt bei Abmeldung zum 31. Dezember |
-| Sofortmeldung | 20 | spätestens bei Aufnahme der Beschäftigung, nur in den Branchen nach § 28a Abs. 4 SGB IV (Bau, Gastronomie, Transport, Gebäudereinigung, Friseure und weitere); Haben kennt die Branche nicht und führt keine Frist |
-
-- **An-, Ab- und Jahresmeldung** zeigen Einzugsstelle, Versicherungsnummer, Name, Anschrift, Zeitraum, Personengruppe, Beitragsgruppe und Tätigkeitsschlüssel aus den Stammdaten.
-- **Ab- und Jahresmeldung** zeigen das in der Rentenversicherung beitragspflichtige Entgelt des Kalenderjahres in vollen Euro (§ 5 Abs. 4 DEÜV), die Steuer-ID, die Steuernummer der Firma und die Art der Besteuerung. Das Entgelt bleibt leer, wenn eine Abrechnung fehlt oder der Lohn in einem Monat unter der Mindestbemessungsgrundlage für die Rentenversicherung lag und Haben deshalb mit dem Mindestbeitrag gerechnet hat.
-- Enthält der Meldezeitraum eine Festschreibung für eine andere Beschäftigungsart, lässt Haben den Beginn und das Entgelt offen. Kläre beides mit der Minijob-Zentrale.
-- Bei der **Anmeldung** wählst du die Staatsangehörigkeit im Portal.
-
-Den Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht meldet Haben nicht.
-
-Meldungen früherer Monate mit Frist, die noch nicht als abgegeben vermerkt sind, stehen oben unter „Offene Meldungen aus anderen Monaten“, mit Frist und Link zu ihrem Monat.
-
-### Abgabe vermerken
-
-Hast du einen Nachweis oder eine Meldung im Portal abgegeben, trägst du das mit **Im Portal abgegeben** ein: Tag der Abgabe, auf Wunsch das Protokoll aus dem Portal (PDF, PNG oder JPEG) und eine Notiz. Mit dem Vermerk ist die Frist unter [Fristen](fristen.md) erledigt.
-
-- Der Vermerk hält die Werte der Liste fest. Ändern sie sich danach, etwa durch ein Storno, zeigt Haben „geändert seit Abgabe“; du korrigierst im Portal und vermerkst **Erneut abgegeben**.
-- Vermerke lassen sich nicht ändern oder löschen, nur mit **Vermerk zurücknehmen** und einem Grund; der alte bleibt sichtbar und steht im Änderungsprotokoll.
-- Fristen nennt Haben ab dem ersten Lohnlauf in Haben; was davor liegt, hat die bisherige Lohnabrechnung gemeldet.
-
-## Lohnsteuerbescheinigung
-
-Nach dem Abschluss des Lohnkontos, am Ende des Jahres oder mit dem Austritt, übermittelt der Arbeitgeber für jeden Arbeitnehmer die elektronische Lohnsteuerbescheinigung (§ 41b Abs. 1 EStG) und gibt ihm einen Ausdruck nach amtlichem Muster. Übermitteln musst du bis zum letzten Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO; fällt er auf ein Wochenende, der nächste Werktag).
-
-**Lohnsteuerbescheinigungen** in der Mitarbeiterliste unter **Personal › Lohn** führt zur Seite des Jahres.
-
-**Werte:** Haben nimmt sie aus den festgeschriebenen, nicht stornierten Abrechnungen des Jahres (Lohnzahlungszeitraum, § 38a Abs. 1 Satz 2 EStG). Die Seite zeigt sie mit den Zeilen des Musters; das ist zugleich die Ausfüllliste für Mein ELSTER:
-
-| Zeile | Inhalt | Aus den Abrechnungen |
-| --- | --- | --- |
-| 1 | Bescheinigungszeitraum | Eintritt bzw. 1. Januar bis Austritt bzw. 31. Dezember |
-| 3 | Bruttoarbeitslohn | steuerpflichtiger Arbeitslohn |
-| 4 bis 6 | Lohnsteuer, Soli, Kirchensteuer des Arbeitnehmers | einbehaltene Beträge |
-| 22a, 23a | Arbeitgeber- und Arbeitnehmeranteil zur Rentenversicherung | Anteile aus früheren Abrechnungen |
-| 25 bis 27 | Arbeitnehmerbeiträge zur Kranken- (mit Zusatzbeitrag), Pflege- und Arbeitslosenversicherung | Anteile aus früheren Abrechnungen |
-| 28 (2025) | Private Basiskranken- und Pflege-Pflichtversicherung des Geschäftsführers | Summe der Monatsbeträge aus dem Lohnsteuerabzug. Für Monate mit höherer [Mindestvorsorgepauschale](https://ao.bundesfinanzministerium.de/lsth/2025/B-Anhaenge/Anhang-23/I/inhalt.html) zählt diese. |
-| links | Steuerklasse, Kinderfreibeträge und Kirchensteuermerkmal | Stand der letzten Abrechnung, Änderungen im Jahr mit Datum |
-| links (ab 2026) | Privater Basisbeitrag im Monat | Betrag der letzten Abrechnung |
-
-Der Gesellschafter-Geschäftsführer ohne Sozialversicherung hat keine Beiträge in den Zeilen 22 bis 27: Seine Kranken- und Pflegeversicherung zahlt er selbst, einen Zuschuss rechnet Haben nicht. Die Identifikation läuft über die Steuer-ID; die eTIN gibt es seit 2023 nicht mehr (§ 41b Abs. 2 EStG). Als Personalnummer steht die Personalnummer aus Haben auf der Bescheinigung.
-
-**Wann sie fertig ist:** Für jeden Monat der Beschäftigung im Jahr braucht es eine festgeschriebene Abrechnung, bearbeitbare Entwürfe dürfen keine mehr offen sein, und das Lohnkonto muss abgeschlossen sein: nach dem 31. Dezember oder nach dem Austritt. Bis dahin steht der Grund an der Karte des Mitarbeiters.
-
-| Stand | Bedeutung |
-| --- | --- |
-| keine Bescheinigung | Nur Minijob mit Pauschsteuer: pauschal besteuerter Arbeitslohn wird nicht bescheinigt (§ 41b Abs. 6 EStG) |
-| noch nicht fertig | Lohnkonto noch nicht abgeschlossen, ein Monat ohne festgeschriebene Abrechnung oder ein bearbeitbarer Entwurf |
-| nicht unterstützt | Ein Fall, den Haben nicht sicher bescheinigt, siehe unten |
-| bereit zur Übermittlung | Die Werte stehen fest |
-| übermittelt | Die zuletzt übermittelte Bescheinigung passt zu den Abrechnungen |
-| Korrektur nötig | Seit der Übermittlung ergeben die Abrechnungen andere Werte, etwa nach einem Storno |
-| storniert | Die zuletzt übermittelte Bescheinigung ist storniert; danach lässt sich eine neue übermitteln |
-
-**Nicht unterstützt** sind außer dem, was Haben schon bei der Abrechnung nicht rechnet:
-
-- Monate ohne Arbeitslohn (Großbuchstabe U),
-- ein Wechsel zwischen Minijob mit Pauschsteuer und Lohnsteuer nach den ELStAM im selben Jahr,
-- Eintritt oder Austritt im Lauf eines Monats,
-- bei früheren Abrechnungen sozialversicherungspflichtig Beschäftigter ein Entgelt über der Beitragsbemessungsgrenze der Krankenversicherung, weil dann andere Regeln für die Zeilen 24 bis 26 gelten,
-- Lohn, der als sonstiger Bezug eines anderen Jahres gilt, wie [bei der Anmeldung](#nicht-unterstützt).
-
-### Übermitteln
-
-Für 2025 übermittelst du die Bescheinigung in Haben über ERiC. Ab 2026 gibst du sie in Mein ELSTER ab. Die Schnittstelle dafür liegt nicht im ERiC-Paket (ERiC-Entwicklerhandbuch, Kap. 9.8). Haben liefert die Werte:
-
-1. In Mein ELSTER das Formular **Lohnsteuerbescheinigung (Neu / Korrektur) ab 2026** öffnen und die Werte von der Seite eintragen.
-2. Absenden und aus der Bestätigung Tag und Transferticket notieren.
-3. In Haben an der Karte des Mitarbeiters **Übermittlung vermerken** mit Tag und Transferticket. Haben hält fest, was es beim Vermerk hat: die Werte, die [Firmendaten](einrichtung.md#firmendaten) und die Angaben zur Person aus der letzten festgeschriebenen Abrechnung des Jahres. Prüfe vor dem Vermerk, ob das zu deinem Eintrag in Mein ELSTER passt; der Vermerk lässt sich danach nicht ändern.
-
-### Ausdruck
-
-**Entwurf des Ausdrucks (PDF)** zeigt die Werte vor der Übermittlung, quer mit „Entwurf“ beschriftet. Nach der Übermittlung oder dem Vermerk gibst du dem Arbeitnehmer den **Ausdruck für den Arbeitnehmer** mit Tag der Übermittlung und Transferticket (§ 41b Abs. 1 Satz 3 EStG).
-
-Die Datei heißt `Lohnsteuerbescheinigung-<Jahr>-<Vorname>-<Nachname>-<Firma>.pdf`, mit den Namen von Person und Firma, die auch im Ausdruck stehen, selbst wenn eine davon inzwischen anders heißt; ein Entwurf endet auf `-Entwurf.pdf`, ohne die Firma.
-
-### Korrektur und Storno
-
-- **Korrektur:** Wird eine Abrechnung des Jahres nach der Übermittlung storniert und neu festgeschrieben, steht die Bescheinigung auf „Korrektur nötig“. Nach Ablauf der Frist ist eine Korrektur nur für falsch übermittelte Daten gedacht. Den Lohnsteuerabzug selbst darf der Arbeitgeber nach der Übermittlung nicht mehr ändern (§ 41c Abs. 3 Satz 1 EStG).
-- **Stornierung:** für Bescheinigungen, die nie hätten übermittelt werden dürfen, etwa für den falschen Arbeitnehmer (§ 93c Abs. 3 AO).
-
-Hast du die Bescheinigung über Haben gesendet, sendest du auch die Korrektur oder Stornierung direkt in Haben. Hast du sie in Mein ELSTER abgegeben, korrigierst oder stornierst du sie dort und vermerkst in Haben den Tag und das Transferticket. Eine Korrektur und eine neue Bescheinigung nach einem Storno halten die Angaben fest wie der erste Vermerk, ein Storno die der stornierten Bescheinigung.
-
-Jede Übermittlung, jeder Vermerk und jede Prüfung steht im Verlauf der Karte. Die Einträge lassen sich nicht ändern oder löschen und stehen im Änderungsprotokoll. In den [Fristen](fristen.md) steht die Lohnsteuerbescheinigung je Jahr, bis für jeden Arbeitnehmer eine passende übermittelt oder sie storniert ist.
-
-Das Finanzamt, an das die Lohnsteuer abgeführt wird, steht auf der Bescheinigung; Haben nimmt es aus den [Firmendaten](einrichtung.md#firmendaten).
-
-## Quellen
-
-??? info "Gesetze, Formate und Handbücher"
-
-    - DATEV-Kontenrahmen 2026 SKR 03 (Art.-Nr. 11174) und SKR 04 (Art.-Nr. 11175), siehe [Plan](lohn-plan.md#quellen)
-    - Datenart LStA: Schemas `LStA-2026.xsd` und `LStA-2027.xsd`, Jahresdokumentationen LStA_2026 und LStA_2027 und Beispiel `lsta_2026_ok.xml` in der Dokumentation zu ERiC 45.1.5.0 (`Datenarten/ElsterAnmeldung/LStA`); Muster der Lohnsteuer-Anmeldung 2026, BMF-Schreiben vom 14. August 2025
-    - § 38 und § 38a EStG: <https://www.gesetze-im-internet.de/estg/__38.html>, <https://www.gesetze-im-internet.de/estg/__38a.html>
-    - § 11 Abs. 2 EStG: <https://www.gesetze-im-internet.de/estg/__11.html>; § 40a Abs. 6 EStG: <https://www.gesetze-im-internet.de/estg/__40a.html>; § 41a EStG: <https://www.gesetze-im-internet.de/estg/__41a.html>
-    - § 108 GewO: <https://www.gesetze-im-internet.de/gewo/__108.html>
-    - Entgeltbescheinigungsverordnung §§ 1 und 2: <https://www.gesetze-im-internet.de/entgbv/__1.html>, <https://www.gesetze-im-internet.de/entgbv/__2.html>
-    - § 41 EStG: <https://www.gesetze-im-internet.de/estg/__41.html>; § 4 LStDV: <https://www.gesetze-im-internet.de/lstdv/__4.html>
-    - § 41b EStG: <https://www.gesetze-im-internet.de/estg/__41b.html>; § 41c EStG: <https://www.gesetze-im-internet.de/estg/__41c.html>; § 93c AO: <https://www.gesetze-im-internet.de/ao_1977/__93c.html>
-    - Ausdruck der elektronischen Lohnsteuerbescheinigung für 2026, BMF-Schreiben vom 29.8.2025: <https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Lohnsteuer/2025-08-29-ausdruck-elektr-lstbesch-2026.html>
-    - ERiC-Entwicklerhandbuch 45.1.5.0, Kap. 9.5 (Lohnsteuerbescheinigung bis 2025) und 9.8 (ElsterKMV, LSTMitteilung ab 2026); Schemas `lstb202501.xsd` und `lstb_storno_000002.xsd` im ERiC-Dokumentationspaket
-    - SV-Meldeportal: Benutzerhandbuch (Stand 01.12.2025), Kap. 4.1 und 4.2: <https://info.sv-meldeportal.de/wp-content/uploads/de-benutzerhandbuch.pdf>; Fragen und Antworten: <https://info.sv-meldeportal.de/fragen-antworten/>
-    - § 23 SGB IV (Fälligkeit): <https://www.gesetze-im-internet.de/sgb_4/__23.html>; § 28a SGB IV (Meldungen): <https://www.gesetze-im-internet.de/sgb_4/__28a.html>; § 28f SGB IV (Beitragsnachweis): <https://www.gesetze-im-internet.de/sgb_4/__28f.html>
-    - DEÜV §§ 5, 6, 8, 10: <https://www.gesetze-im-internet.de/de_v/__5.html>, <https://www.gesetze-im-internet.de/de_v/__6.html>, <https://www.gesetze-im-internet.de/de_v/__8.html>, <https://www.gesetze-im-internet.de/de_v/__10.html>
-    - TK-Beratungsblatt „Beitragsnachweis“ (07/2026) mit Fälligkeitsterminen 2026: <https://www.tk.de/resource/blob/2032950/db10bad9264a10f8b84f84a1edd9ee10/beratungsblatt-beitragsnachweis-data.pdf>; Bankarbeitstage, 24. und 31. Dezember: <https://www.tk.de/firmenkunden/versicherung/beitraege-faq-und-mehr/angaben-beitragszahlung/zu-welchem-zeitpunkt-sind-die-beitraege-faellig-2031324>
+Du kannst auch Monate aus **2025** nachholen und [buchen](lohn-buchung.md#buchung). Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat](https://www.bundesanzeiger.de/pub/publication/PmjQpsETXHxRXIbrk8c/content/PmjQpsETXHxRXIbrk8c/BAnz%20AT%2007.12.2023%20B1.pdf?inline+=) und [1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Fehlen die [Jahreswerte](entwicklung.md#jahreswerte), bleibt die Abrechnung gesperrt.

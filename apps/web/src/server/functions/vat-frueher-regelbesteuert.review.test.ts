@@ -17,7 +17,7 @@ vi.mock("../middleware.ts", () => ({ authMiddleware: {}, readMiddleware: {} }));
 /*
  * Review, Runde 2: bis Ende 2025 regelbesteuert, seit Januar 2026 Kleinunternehmer; die Voranmeldung für Dezember 2025 fehlt noch.
  * Die Aufgaben zum ELSTER-Zertifikat und zu den Firmendaten entfallen nur, solange „keine frühere Voranmeldung überfällig ist“
- * (docs/einrichtung.md, Kleinunternehmer, Zeile „Übersicht“).
+ * (docs/einrichtung-kleinunternehmer.md, Zeile „Übersicht“).
  */
 describe.skipIf(!testDatabaseUrl)("Review, Runde 2: Kleinunternehmer mit überfälliger Voranmeldung aus der Regelbesteuerung (Postgres)", () => {
   let sql: postgres.Sql;

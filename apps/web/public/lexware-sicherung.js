@@ -8,7 +8,7 @@
  * Kontaktsuche ist technisch ein POST, liest aber nur).
  *
  * Die Endpunkte sind nicht dokumentiert; sie sind die, die die Web-Oberfläche im November 2026 aufruft.
- * Welche das sind und wie Haben sie liest, steht in docs/lexoffice.md („Umzug über die Web-Oberfläche“).
+ * Welche das sind und wie Haben sie liest, steht in docs/lexoffice-sicherung.md.
  *
  * Inhalt jeder ZIP-Datei:
  *   manifest.json            Format, Version, Teil, Zeitpunkt, weggelassene Vorgänge der gesamten Sicherung

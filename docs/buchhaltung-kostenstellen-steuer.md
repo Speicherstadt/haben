@@ -18,7 +18,7 @@ Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank-direkt-buchen.md) und Bare
 - **Normale Rechnungen mit Leistungsdatum** (keine Abschlags- oder Schlussrechnung), bei Bilanzierung: „Umsatzsteuer nicht fällig“ trägt keine KOST1, die fällige Umsatzsteuer schon.
 - **DATEV:** Wie der Stapel damit umgeht, beschreibt der [DATEV-Export](exporte-datev.md#datev-export-für-die-steuerberatung).
 
-Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer.md#vorsteuer-kz-66) je KOST1 im Verhältnis des Zwischenkontos: zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift. Das gilt auch für die Steuer nach § 13b.
+Bei Belegen teilen die Umbuchungen vom [Zwischenkonto](umsatzsteuer-vorsteuer.md#vorsteuer-kz-66) je KOST1 im Verhältnis des Zwischenkontos: zum Leistungsdatum, bei Erstattung oder Verrechnung einer Gutschrift. Das gilt auch für die Steuer nach § 13b.
 
 Das Skonto teilt ebenso, solange auf dem Zwischenkonto Vorsteuer steht, sonst im Verhältnis der gebuchten Vorsteuer je KOST1.
 

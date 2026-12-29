@@ -43,7 +43,7 @@ Compose und Quadlets holen die Dateien per `curl`; das Repository brauchst du nu
 
 - Ein Linux-Server (x86_64, wenn du ERiC nutzen willst; auf arm64 geht ELSTER emuliert, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64)) mit Docker und Compose 2.23 oder neuer, oder mit Podman und systemd. Die Quadlets sind für den Betrieb als normaler Nutzer (rootless) geschrieben, die Pfade nutzen `%h` bzw. `~/.config`.
 - Eine Domain, die auf den Server zeigt, und erreichbare Ports 80 und 443. Caddy holt das TLS-Zertifikat selbst. Gib Port 443 in der Firewall auch für UDP frei: Darüber spricht Caddy HTTP/3, das auf dem Handy und in schlechten Netzen schneller lädt. Ist UDP gesperrt, bleibt es ohne Fehler bei HTTP/2. 0-RTT von HTTP/3 schaltet der mitgelieferte Caddy ab (`servers { 0rtt off }`, ab Caddy 2.11): Solche Anfragen ließen sich wiederholen, und eine Anfrage an Haben kann buchen oder an ELSTER senden. Hast du schon einen Reverse Proxy (Apache, nginx, Nginx Proxy Manager, Traefik, HAProxy, Caddy), nutzt du den, siehe [Eigener Reverse Proxy](#eigener-reverse-proxy).
-- HTTPS ist Pflicht: Passkeys und die [Installation als App](einrichtung.md#als-app-installieren) funktionieren nur über eine sichere Verbindung. <a id="passkeys-und-domain"></a>Passkeys hängen an der Domain aus `BETTER_AUTH_URL`; nach einem Umzug auf eine andere Domain siehe [Häufige Probleme](installation-probleme.md#passkeys-und-domain).
+- HTTPS ist Pflicht: Passkeys und die [Installation als App](einrichtung-oberflaeche.md#als-app-installieren) funktionieren nur über eine sichere Verbindung. <a id="passkeys-und-domain"></a>Passkeys hängen an der Domain aus `BETTER_AUTH_URL`; nach einem Umzug auf eine andere Domain siehe [Häufige Probleme](installation-probleme.md#passkeys-und-domain).
 - Für ELSTER ERiC für Linux x86_64; Haben lädt es auf Wunsch selbst herunter (siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden)). Auf arm64 (Raspberry Pi, Ampere, Jetson) zusätzlich ein statisches QEMU ab Version 9 und rund 750 MB Platz, siehe [ELSTER auf arm64](installation-anbindungen.md#elster-auf-arm64).
 
 > [!NOTE]
@@ -119,7 +119,7 @@ docker compose up -d
 docker compose logs -f app   # „Migrationen angewendet“, „Einrichtungscode …“, dann „Listening on …“
 ```
 
-Den Einrichtungscode aus dem Log brauchst du beim ersten Aufruf, um das Konto anzulegen (siehe [Konto anlegen](einrichtung.md#konto-anlegen)).
+Den Einrichtungscode aus dem Log brauchst du beim ersten Aufruf, um das Konto anzulegen (siehe [Konto anlegen](einrichtung-konto.md#konto-anlegen)).
 
 Die Caddy-Konfiguration steckt in `compose.yml` selbst (mit Sicherheits-Headern und Upload-Grenze wie im `Caddyfile`). ERiC lädst du unter **Einstellungen › ELSTER › ERiC** herunter oder mit `ERIC_AUTO_INSTALL=ja` in `.env` beim Start, siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
 
@@ -460,7 +460,7 @@ Läuft Haben auf einem Server im Internet, liegen Rechnungen, Belege und Bankdat
 
 - **Einrichtung sofort abschließen.** Bis das erste Konto angelegt ist, steht `/setup` jedem offen, der den Einrichtungscode kennt, und der steht im Log. Beschränke den Zugriff auf Port 443 (TCP und UDP) bis dahin auf deine Adresse (Firewall des Anbieters, etwa die Cloud Firewall bei Hetzner, oder eine Regel im Reverse Proxy), und öffne ihn erst danach für alle.
 - **Nur 80 und 443 freigeben** (443 auch über UDP für HTTP/3). Datenbank und App veröffentlichen keine Ports; das sollte so bleiben. SSH nur mit Schlüssel, Anmeldung per Passwort abschalten, Sicherheitsupdates des Betriebssystems automatisch einspielen.
-- **Ein langes, nur hier verwendetes Passwort und Passkeys.** Solange die Anmeldung mit Passwort offen ist, entscheidet ihre Güte; sichere sie zusätzlich mit einer [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app) ab (Passkeys benötigen keinen weiteren Code), oder schalte die Passwort-Anmeldung ab zwei Passkeys je Zugang ab ([Nur mit Passkey anmelden](einrichtung.md#konto-anlegen)). Fehlversuche begrenzt Haben je IP-Adresse. Für den Dauerbetrieb im Internet lohnt zusätzlich ein Werkzeug wie fail2ban oder CrowdSec, das wiederholte Fehlschläge auf `/api/auth/sign-in/` am Proxy sperrt.
+- **Ein langes, nur hier verwendetes Passwort und Passkeys.** Solange die Anmeldung mit Passwort offen ist, entscheidet ihre Güte; sichere sie zusätzlich mit einer [Authenticator-App](einrichtung-konto.md#anmeldung-mit-authenticator-app) ab (Passkeys benötigen keinen weiteren Code), oder schalte die Passwort-Anmeldung ab zwei Passkeys je Zugang ab ([Nur mit Passkey anmelden](einrichtung-konto.md#konto-anlegen)). Fehlversuche begrenzt Haben je IP-Adresse. Für den Dauerbetrieb im Internet lohnt zusätzlich ein Werkzeug wie fail2ban oder CrowdSec, das wiederholte Fehlschläge auf `/api/auth/sign-in/` am Proxy sperrt.
 - **Getrennte Datenbankrollen** einrichten, falls die Installation noch mit einer einzigen Rolle läuft: Dann kann die App selbst die GoBD-Sperren nicht abschalten, auch nicht nach einer Lücke im Code. Siehe [Getrennte Datenbankrollen](installation-konfiguration.md#getrennte-datenbankrollen).
 - **Speicher begrenzen**, damit eine Überlast nur die App trifft und nicht die Datenbank auf demselben Rechner. Mit Compose etwa in einer `compose.override.yml` neben der `compose.yml`:
 

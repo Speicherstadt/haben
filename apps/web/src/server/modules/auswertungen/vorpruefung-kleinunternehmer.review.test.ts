@@ -6,7 +6,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
 /*
  * Review: Kleinunternehmer hat das 3. Quartal mit 190 € selbst geschuldeter Steuer abgegeben, danach kommt die Gutschrift über
  * denselben Betrag mit Datum im September. Die Voranmeldung ist zu berichtigen (§ 153 AO); der Monatscheck nennt sonst jede
- * Kennzahl, die „nach der Abgabe nicht mehr zu den Buchungen passt“ (docs/umsatzsteuer.md, Vorprüfung).
+ * Kennzahl, die „nach der Abgabe nicht mehr zu den Buchungen passt“ (docs/umsatzsteuer-abgeben.md, Vorprüfung).
  */
 describe.skipIf(!testDatabaseUrl)("Review: Abgegebene Voranmeldung eines Kleinunternehmers passt nicht mehr (Postgres)", () => {
   let sql: postgres.Sql;

@@ -103,7 +103,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     Mitarbeiter monatlich abrechnen, Lohnsteuer-Anmeldung per ELSTER, Buchungen im Journal.
 
-    [Plan und offene Punkte](lohn-plan.md)
+    [Monat abrechnen](lohn-abrechnung.md) · [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md) · [SV-Meldeportal](lohn-sv.md)
 
 - :material-domain:{ .lg .middle } **[Rechtsformen](gmbh.md)**
 

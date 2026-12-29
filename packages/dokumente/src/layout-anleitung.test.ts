@@ -18,7 +18,7 @@ describe("Anleitung für eigene Belegvorlagen", () => {
     expect(readFileSync(SKILL, "utf8"), hinweis).toBe(layoutAnleitung());
   });
 
-  it("die Feldtabellen in docs/belegvorlagen.md sind aktuell", () => {
+  it("die Feldtabellen in docs/belegvorlagen-felder.md sind aktuell", () => {
     const doku = readFileSync(DOKU, "utf8");
     expect(doku, hinweis).toBe(mitFeldern(doku));
   });

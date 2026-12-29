@@ -62,7 +62,7 @@ Ohne bestimmbare Adresse zählt Better Auth alle Anfragen eines Pfads zusammen. 
 
 ### Authenticator-App
 
-Die optionale [Authenticator-App](einrichtung.md#anmeldung-mit-authenticator-app) schützt nur die Passwort-Anmeldung: Better Auth fordert nach dem Passwort einen TOTP- oder Wiederherstellungscode. Die Passkey-Anmeldung bleibt ohne zusätzlichen Schritt. Der Sitzungs-Hook setzt `twoFactorVerified` nach erfolgreich geprüftem Passkey oder Code; die Anfrage kann dieses Feld nicht setzen. Bei aktivierter 2FA verweigert die zentrale Rollenprüfung jede lokale Sitzung ohne diesen Nachweis, auch eine verspätet angelegte alte Passwort-Sitzung. `user_logins` erfasst die abgeschlossene Anmeldung als Passkey, Authenticator oder Wiederherstellungscode, nicht den noch unvollständigen Passwort-Schritt.
+Die optionale [Authenticator-App](einrichtung-konto.md#anmeldung-mit-authenticator-app) schützt nur die Passwort-Anmeldung: Better Auth fordert nach dem Passwort einen TOTP- oder Wiederherstellungscode. Die Passkey-Anmeldung bleibt ohne zusätzlichen Schritt. Der Sitzungs-Hook setzt `twoFactorVerified` nach erfolgreich geprüftem Passkey oder Code; die Anfrage kann dieses Feld nicht setzen. Bei aktivierter 2FA verweigert die zentrale Rollenprüfung jede lokale Sitzung ohne diesen Nachweis, auch eine verspätet angelegte alte Passwort-Sitzung. `user_logins` erfasst die abgeschlossene Anmeldung als Passkey, Authenticator oder Wiederherstellungscode, nicht den noch unvollständigen Passwort-Schritt.
 
 ### Passwortwechsel und neues Passwort
 

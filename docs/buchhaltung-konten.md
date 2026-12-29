@@ -13,7 +13,7 @@ Unter **Konten** stehen oben Kacheln, darunter die [Saldenliste](#saldenliste). 
 
 - Bankstand laut Buchungen.
 - Forderungen und Verbindlichkeiten.
-- Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen, auch nach der [Umbuchung im Abschluss](umsatzsteuer.md#umbuchung-der-steuerkonten-im-abschluss) auf 1789 bzw. 3840.
+- Fällige Umsatzsteuer nach Vorsteuer und Vorauszahlungen, auch nach der [Umbuchung im Abschluss](umsatzsteuer-rundung.md#umbuchung-der-steuerkonten-im-abschluss) auf 1789 bzw. 3840.
 - Erlöse minus Aufwand im Zeitraum.
 
 Womit Bank, Forderungen, Verbindlichkeiten und Umsatzsteuer beginnen, hängt von der Gewinnermittlung ab.

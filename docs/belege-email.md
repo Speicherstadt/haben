@@ -80,13 +80,13 @@ Wählst du später etwas anderes, gilt das auch für die Mails, die noch ungeles
 
 Microsoft 365 nimmt keine Anmeldung per IMAP mit Passwort mehr an ([Microsoft](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online)). Haben holt die Mails dort über Microsoft Graph ab.
 
-1. Richte zuerst den [Versand über Microsoft 365](einrichtung-email.md#e-mail-über-microsoft-365) ein. Haben meldet sich für den Abruf mit derselben App an.
+1. Richte zuerst den [Versand über Microsoft 365](einrichtung-email-microsoft.md#e-mail-über-microsoft-365) ein. Haben meldet sich für den Abruf mit derselben App an.
 2. Wähle unter **Zugang** **Microsoft 365 (Graph)** und trage die Adresse des Postfachs ein.
 
 Für das Postfach gilt:
 
 - **Freigegebenes Postfach:** Am besten ein eigenes wie `rechnungen@…` ohne Lizenz. Wer nicht Mitglied ist, sieht es nicht in Outlook; Haben braucht keine Mitgliedschaft.
-- **Berechtigung:** Die App braucht `Mail.ReadWrite` für dieses Postfach, damit sie Mails lesen, als gelesen markieren, verschieben und löschen kann ([Einrichtung](einrichtung-email.md#belege-aus-microsoft-365-abholen)).
+- **Berechtigung:** Die App braucht `Mail.ReadWrite` für dieses Postfach, damit sie Mails lesen, als gelesen markieren, verschieben und löschen kann ([Einrichtung](einrichtung-email-microsoft.md#belege-aus-microsoft-365-abholen)).
 - **Ordner:** „INBOX“ oder „Posteingang“ ist der Posteingang, Unterordner trennst du mit „/“, etwa „Posteingang/Rechnungen“. Ein anderer Name oben ist ein Ordner neben dem Posteingang.
 - **Löschen** legt die Mail in „Gelöschte Elemente“.
 - **Mails ohne möglichen Beleg:** Haben prüft die Typen der Anhänge wie bei IMAP. Ein PDF, das nur „inline“ an der Mail hängt (manche Mailprogramme schicken es so), zählt Microsoft 365 nicht als Anhang; solche Mails bleiben ungelesen liegen.

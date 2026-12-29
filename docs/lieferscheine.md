@@ -22,7 +22,7 @@ Entwürfe legt auch eine Integration über die [REST-API](api.md#lieferscheine) 
 - **Entwurf speichern** und **Festschreiben** stehen im Seitenkopf, am Handy in der Leiste unten, **Entwurf löschen** im Menü **⋯** daneben.
 
     **Vorschau** zeigt den Lieferschein, wie du ihn gerade eingibst, angeheftet oder als Überblendung wie bei der [Rechnung](rechnungen-entwurf.md#vorschau), ohne Gestaltung. **Entwurf speichern** geht erst mit Änderungen. Bei [ungespeicherten Änderungen](rechnungen-entwurf.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach.
-- **Festschreiben** gibt die nächste Nummer, ab Werk `LS-2026-001` ([Nummernformat](einrichtung.md#nummernformat)), und speichert das PDF.
+- **Festschreiben** gibt die nächste Nummer, ab Werk `LS-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)), und speichert das PDF.
 
 ## Stornieren und korrigieren
 
@@ -126,8 +126,8 @@ Getrennt abrechnen musst du Lieferscheine
 
 - deren Bestätigungen sich in Währung, Preisart, Umsatzsteuer, Art der Leistung an [Privatkunden in anderen EU-Ländern](rechnungen-eu-privatkunden.md), Sprache oder Gesamtrabatt unterscheiden;
 - ohne Bestätigung neben einer mit Gesamtrabatt oder mit einer anderen Umsatzsteuer, als eine neue Rechnung an den Kunden [vorschlägt](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden);
-- mit verschiedenen [Markenprofilen](beleggestaltung.md#markenprofile);
-- bei [Soll-Versteuerung](umsatzsteuer.md#leistungstag-bei-soll-versteuerung) aus verschiedenen [Voranmeldungszeiträumen](umsatzsteuer.md#voranmeldungszeitraum), ohne Voranmeldung aus verschiedenen Jahren: Die Steuer entsteht mit Ablauf des Zeitraums, in dem du lieferst ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Als Kleinunternehmer entfällt das;
+- mit verschiedenen [Markenprofilen](beleggestaltung-marken.md#markenprofile);
+- bei [Soll-Versteuerung](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung) aus verschiedenen [Voranmeldungszeiträumen](umsatzsteuer-zeitraum.md#voranmeldungszeitraum), ohne Voranmeldung aus verschiedenen Jahren: Die Steuer entsteht mit Ablauf des Zeitraums, in dem du lieferst ([§ 13 Abs. 1 Nr. 1 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Als Kleinunternehmer entfällt das;
 - aus einem Jahr als Kleinunternehmer und einem mit Regelbesteuerung.
 
 Überschneiden sich zwei Bestätigungen als [Fassungen derselben Bestellung](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung), rechnest du nur eine davon ab.

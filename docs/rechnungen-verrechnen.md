@@ -58,7 +58,7 @@ Ist das genannte Jahr abgeschlossen, lies zuerst [Abgeschlossenes Jahr](#abgesch
 
 - **„Umsatzsteuer … aus der Steuerumbuchung“:** Die nächste Änderung an der Rechnung berichtigt die Umsatzsteuer am Tag der alten Zahlung oder Ausbuchung mit, etwa eine Zahlung, Ausbuchung, Korrektur oder die Schlussrechnung.
 
-    Steht keine an, hebst du die alte Zahlung oder Ausbuchung auf und buchst sie neu. War die Voranmeldung für den alten Monat schon gesendet, gibst du sie [berichtigt](umsatzsteuer.md#berichtigte-anmeldung) ab.
+    Steht keine an, hebst du die alte Zahlung oder Ausbuchung auf und buchst sie neu. War die Voranmeldung für den alten Monat schon gesendet, gibst du sie [berichtigt](umsatzsteuer-abgeben.md#berichtigte-anmeldung) ab.
 - **„(Zahlung nach der Verrechnung): Entgelt zu …“**, bei Soll „(Ausbuchung nach der Korrektur)“:
     - Die Beträge gelten für alle Zahlungen bzw. Ausbuchungen der Rechnung in diesem Jahr, der Monat für die letzte falsche.
     - Heb alle seit der Verrechnung auf, bei Soll die erste Ausbuchung nach der Korrektur und alle Zahlungen und Ausbuchungen danach.

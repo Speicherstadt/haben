@@ -10,32 +10,32 @@ description: >-
 Die Erklärung entsteht aus den Buchungen des Jahres.
 
 > [!IMPORTANT]
-> [Vermerke Voranmeldungen](umsatzsteuer.md#abgabe-außerhalb-von-haben-vermerken), die du in einem anderen Programm abgegeben hast. Sonst fehlen sie im Vorauszahlungssoll und die Abschlusszahlung stimmt nicht. Haben weist dich darauf hin.
+> [Vermerke Voranmeldungen](umsatzsteuer-abgeben.md#abgabe-außerhalb-von-haben-vermerken), die du in einem anderen Programm abgegeben hast. Sonst fehlen sie im Vorauszahlungssoll und die Abschlusszahlung stimmt nicht. Haben weist dich darauf hin.
 
-Auch beim Wechsel unter dem Jahr ohne übernommenes Journal verhindert der Haken [Schon außerhalb von Haben bezahlt](umsatzsteuer.md#schon-außerhalb-von-haben-bezahlt) einen offenen Posten.
+Auch beim Wechsel unter dem Jahr ohne übernommenes Journal verhindert der Haken [Schon außerhalb von Haben bezahlt](umsatzsteuer-zahlung.md#schon-außerhalb-von-haben-bezahlt) einen offenen Posten.
 
 ## Woher die Zeilen kommen
 
 | Zeile | Woher |
 | --- | --- |
 | Umsätze zu 19 % und 7 % | Summe der zwölf Monate aus den Buchungen, wie in der Voranmeldung ([Umsätze zu 19 % und 7 %](#umsätze-zu-19--und-7-)) |
-| Umsätze zu 0 % (§ 12 Abs. 3 UStG, Photovoltaik) | Summe der zwölf Monate aus den Buchungen wie [Kz 87](umsatzsteuer.md#umsatzsteuer-kz-81-und-86), in vollen Euro ([von Hand in Kz 87](#umsätze-zu-0-)) |
+| Umsätze zu 0 % (§ 12 Abs. 3 UStG, Photovoltaik) | Summe der zwölf Monate aus den Buchungen wie [Kz 87](umsatzsteuer-kennzahlen.md#umsatzsteuer-kz-81-86-und-87), in vollen Euro ([von Hand in Kz 87](#umsätze-zu-0-)) |
 | Steuerfreie innergemeinschaftliche Lieferungen (Kz 41) und weitere steuerfreie Umsätze mit Vorsteuerabzug (Kz 43 der Voranmeldung) | Summe der zwölf Monate, in vollen Euro ([Kz 43 geteilt](#kz-43-in-der-erklärung)) |
 | Innergemeinschaftliche Erwerbe zu 19 % (Kz 89) und 7 % (Kz 93) | Bemessungsgrundlage in vollen Euro und die Erwerbsteuer daraus |
 | Steuerfreie Umsätze ohne Vorsteuerabzug (§ 4 UStG) | Haben summiert drei Gruppen getrennt ([Umsätze ohne Vorsteuerabzug](#steuerfreie-umsätze-ohne-vorsteuerabzug)) |
 | §-13b-Leistungen aus dem EU-Ausland (Kz 46/47) sowie aus dem Drittland und Bauleistungen im Inland (Kz 84/85) | Bemessungsgrundlage in vollen Euro und die Steuer, die du als Leistungsempfänger schuldest, nur gemeinsam |
 | Nicht steuerbare Leistungen, Ort im EU-Ausland (Kz 21), und nicht steuerbare Umsätze (Drittland, Kz 45) | Summe der zwölf Monate; ergänzende Angaben ohne Steuer |
-| Bauleistungen im Inland als Leistender (Kz 209) | Summe der [Kz 60](umsatzsteuer.md#umsätze-ohne-steuer-kz-21-41-43-45-und-48) der zwölf Monate; ergänzende Angabe ohne Steuer |
-| Minderung der Bemessungsgrundlage bei Forderungsausfall (Kz 650) | Summe der [Kz 50](umsatzsteuer.md#umsatzsteuer-kz-81-und-86) des Jahres, nie negativ. Die Umsätze sind schon gemindert, die Steuer ändert sich nicht ([Anleitung zur Umsatzsteuererklärung 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf?__blob=publicationFile)) |
+| Bauleistungen im Inland als Leistender (Kz 209) | Summe der [Kz 60](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60) der zwölf Monate; ergänzende Angabe ohne Steuer |
+| Minderung der Bemessungsgrundlage bei Forderungsausfall (Kz 650) | Summe der [Kz 50](umsatzsteuer-kennzahlen.md#umsatzsteuer-kz-81-86-und-87) des Jahres, nie negativ. Die Umsätze sind schon gemindert, die Steuer ändert sich nicht ([Anleitung zur Umsatzsteuererklärung 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-muster-USt-erklaerung-2026.pdf?__blob=publicationFile)) |
 | Abziehbare Vorsteuer (Kz 66) | Summe der Vorsteuer aus gebuchten Belegen |
 | Vorsteuer aus innergemeinschaftlichem Erwerb (Kz 61), Einfuhrumsatzsteuer (Kz 62) und aus §-13b-Leistungen (Kz 67) | Summe der zwölf Monate |
 | Nachträglich abziehbare und zurückzuzahlende Vorsteuer nach § 15a UStG (Kz 357 und 359) | von Hand, siehe [Berichtigung nach § 15a](#berichtigung-nach--15a) |
-| Vorauszahlungssoll | Summe der gesendeten oder vermerkten Voranmeldungen des Jahres, je Zeitraum die zuletzt abgegebene, dazu eine [Sondervorauszahlung](umsatzsteuer.md#sondervorauszahlung-berechnen) |
+| Vorauszahlungssoll | Summe der gesendeten oder vermerkten Voranmeldungen des Jahres, je Zeitraum die zuletzt abgegebene, dazu eine [Sondervorauszahlung](umsatzsteuer-dauerfrist.md#sondervorauszahlung-berechnen) |
 | Abschlusszahlung bzw. Erstattung | Umsatzsteuer einschließlich § 13b und Erwerbsteuer minus Vorsteuer einschließlich Kz 61, 62 und 67, minus nachträglich abziehbare und plus zurückzuzahlende Vorsteuer nach § 15a, minus Vorauszahlungssoll |
 
 ### Umsätze zu 19 % und 7 %
 
-Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung-versteuerung.md)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Nutzung von Firmenwagen und Fahrrädern ist in den 19 % enthalten.
+Ist nach Zahlungseingang, Soll nach dem [Leistungstag](umsatzsteuer-kennzahlen.md#leistungstag-bei-soll-versteuerung), mit der Versteuerung des Jahres ([Ist- und Soll-Versteuerung](buchhaltung-versteuerung.md)). Bemessungsgrundlage in vollen Euro, die Steuer daraus; die private Nutzung von Firmenwagen und Fahrrädern ist in den 19 % enthalten.
 
 ### Umsätze zu 0 %
 
@@ -65,7 +65,7 @@ Haben summiert Vermietung, übrige Umsätze außerhalb des Gesamtumsatzes und Um
 
 ## Monate ohne Voranmeldung
 
-Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt der erste Eintrag unter [Voranmeldungszeitraum](umsatzsteuer.md#voranmeldungszeitraum), wenn kein früheres Jahr einen hat.
+Monate vor dem Beginn der Tätigkeit zählen nicht als fehlend; als Beginn gilt der erste Eintrag unter [Voranmeldungszeitraum](umsatzsteuer-zeitraum.md#voranmeldungszeitraum), wenn kein früheres Jahr einen hat.
 
 Wechselt das Finanzamt mitten im Jahr und hast du bisher nichts eingestellt, stell auch das Vorjahr ein, sonst gilt der Wechsel als Beginn.
 
@@ -73,7 +73,7 @@ Wechselt das Finanzamt mitten im Jahr und hast du bisher nichts eingestellt, ste
 
 Die Berichtigung des Vorsteuerabzugs nach [§ 15a UStG](https://www.gesetze-im-internet.de/ustg_1980/__15a.html) rechnet Haben nicht.
 
-Unter **Umsatzsteuererklärung** trägst du im Block **Berichtigung nach § 15a** ein, was die Steuerberatung für das Jahr gerechnet hat: alle Berichtigungen des Jahres, auch die schon in einer Voranmeldung gemeldeten ([Kz 64](umsatzsteuer.md#berichtigung-nach--15a-kz-64)).
+Unter **Umsatzsteuererklärung** trägst du im Block **Berichtigung nach § 15a** ein, was die Steuerberatung für das Jahr gerechnet hat: alle Berichtigungen des Jahres, auch die schon in einer Voranmeldung gemeldeten ([Kz 64](umsatzsteuer-abgeben.md#berichtigung-nach--15a-kz-64)).
 
 Fehlt die Eingabe, obwohl eine gesendete oder vermerkte Voranmeldung des Jahres eine Kz 64 hat, weist Haben darauf hin.
 

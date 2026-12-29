@@ -33,7 +33,7 @@ export const AKTIONEN: readonly Aktion[] = [
   {
     key: "wiederkehrende-rechnung",
     label: "Neue wiederkehrende Rechnung",
-    // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung.md, Bereiche ausblenden)
+    // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung-fragen.md, Bereiche ausblenden)
     seite: "/rechnungen",
     to: "/rechnungen/wiederkehrend/neu",
     woerter: `rechnung serienrechnung abo vorlage ${NEU}`,

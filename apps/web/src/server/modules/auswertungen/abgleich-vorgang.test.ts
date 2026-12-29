@@ -5,7 +5,7 @@ import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 /*
  * Vorgang gegen Buchung (#1116), Randfälle: Jede Buchung trägt den Kontenrahmen, mit dem sie entstand; eine Zahlung im
- * neuen Jahr bucht nach einem Wechsel zum Jahresbeginn im neuen Rahmen (docs/einrichtung.md, Kontenrahmen).
+ * neuen Jahr bucht nach einem Wechsel zum Jahresbeginn im neuen Rahmen (docs/einrichtung-versteuerung.md, Kontenrahmen).
  */
 describe.skipIf(!testDatabaseUrl)("Vorgang gegen Buchung, Randfälle (Postgres)", () => {
   let vorgang: typeof import("./abgleich-vorgang.ts");
