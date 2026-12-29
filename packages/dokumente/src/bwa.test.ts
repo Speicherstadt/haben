@@ -156,6 +156,7 @@ describe("BWA als PDF", () => {
     expect(result.status, result.stderr).toBe(0);
     const text = result.stdout.replace(/\s+/g, " ");
     expect(text).toContain("Planherkunft");
+    expect(text).toContain("Zeile Herkunft Bezeichnung Plan (EUR)");
     expect(text).toMatch(/Umsatzerlöse Bisherige Buchungen 2025 – 7\.000,00/);
     expect(text).toMatch(/Umsatzerlöse Dauerbelege Wartungsvertrag 3\.000,00/);
     expect(text).toMatch(/Raumkosten Von Hand – 500,00/);
