@@ -12,7 +12,16 @@ export const nav: Nav = [
   {
     label: "Installation",
     items: [
-      ["installation", "Anleitung"],
+      {
+        label: "Installation",
+        collapsed: true,
+        items: [
+          ["installation", "Anleitung"],
+          ["installation-docker", "Docker Compose"],
+          ["installation-quadlets", "Podman Quadlets"],
+          ["installation-reverse-proxy", "Reverse Proxy"],
+        ],
+      },
       ["compose-generator", "Compose-Generator"],
       {
         label: "Plattformen",
@@ -31,11 +40,39 @@ export const nav: Nav = [
         collapsed: true,
         items: [
           ["installation-konfiguration", "Konfiguration"],
-          ["installation-anbindungen", "Anbindungen"],
+          {
+            label: "Anbindungen",
+            collapsed: true,
+            items: [
+              ["installation-anbindungen", "Überblick"],
+              ["installation-eric", "ERiC"],
+              ["installation-ki", "KI-Auslesung"],
+              {
+                label: "Kontoabruf",
+                collapsed: true,
+                items: [
+                  ["installation-bankabruf", "Enable Banking und eBay"],
+                  ["installation-fints", "FinTS und Vivid"],
+                ],
+              },
+            ],
+          },
           ["installation-sso", "Single Sign-on"],
         ],
       },
-      ["installation-instanzen", "Mehrere Instanzen"],
+      {
+        label: "Mehrere Instanzen",
+        collapsed: true,
+        items: [
+          ["installation-instanzen", "Überblick"],
+          ["installation-instanzen-werkzeug", "Mit dem Werkzeug"],
+          ["installation-instanzen-uebergabe", "Übergeben und löschen"],
+          ["installation-instanzen-von-hand", "Von Hand"],
+          ["installation-firmenportal", "Firmenportal"],
+          ["installation-marke", "Eigene Marke"],
+          ["installation-fuer-andere", "Für andere betreiben"],
+        ],
+      },
     ],
   },
   {
@@ -729,7 +766,26 @@ export const nav: Nav = [
           ["ki-assistenten-aufgaben", "Entwürfe und Bankabgleich"],
         ],
       },
-      ["api", "REST-API"],
+      {
+        label: "REST-API",
+        collapsed: true,
+        items: [
+          ["api", "Überblick"],
+          ["api-grundlagen", "Grundlagen"],
+          ["api-beispiele", "Beispiele"],
+          ["api-kontakte", "Kontakte"],
+          ["api-rechnungen", "Rechnungsentwürfe"],
+          ["api-abschlaege", "Rabatt und Abschläge"],
+          ["api-festschreiben", "Festschreiben"],
+          ["api-weitere-rechnungen", "Fremdsystem und Vorlagen"],
+          ["api-angebote", "Angebote und Aufträge"],
+          ["api-lieferscheine", "Lieferscheine"],
+          ["api-leistungen", "Artikel und Zeiten"],
+          ["api-belege", "Belege"],
+          ["api-archiv", "Dokumentenarchive"],
+          ["api-bankimporte", "Bankimporte"],
+        ],
+      },
       ["api-uebersicht", "REST-API, Übersicht"],
       ["api-bankumsaetze", "REST-API, Bankumsätze"],
       ["api-buchen", "REST-API, Belege buchen"],
@@ -742,7 +798,16 @@ export const nav: Nav = [
   {
     label: "Betrieb",
     items: [
-      ["installation-backup", "Backup und Updates"],
+      {
+        label: "Backup und Updates",
+        collapsed: true,
+        items: [
+          ["installation-backup", "Backup"],
+          ["installation-backup-ziel", "Zweites System"],
+          ["installation-wiederherstellen", "Wiederherstellen"],
+          ["installation-updates", "Updates"],
+        ],
+      },
       ["installation-ueberwachung", "Überwachung"],
       ["installation-probleme", "Häufige Probleme"],
     ],
@@ -760,14 +825,44 @@ export const nav: Nav = [
   {
     label: "Entwicklung",
     items: [
-      ["entwicklung", "Umgebung und Regeln"],
+      {
+        label: "Umgebung und Regeln",
+        collapsed: true,
+        items: [
+          ["entwicklung", "Überblick und Regeln"],
+          ["entwicklung-umgebung", "Lokale Umgebung"],
+          ["entwicklung-befehle", "Befehle"],
+          ["entwicklung-tests", "Tests"],
+          ["entwicklung-e2e", "Ende-zu-Ende-Tests"],
+          ["entwicklung-migrationen", "Migrationen"],
+          ["entwicklung-erweitern", "Erweitern"],
+          ["entwicklung-jahreswerte", "Jahreswerte"],
+          ["entwicklung-veroeffentlichen", "Veröffentlichen"],
+          ["entwicklung-sso", "SSO"],
+        ],
+      },
       {
         label: "Architektur",
         collapsed: true,
         items: [
           ["architektur", "Überblick"],
+          ["architektur-module", "Module im Server"],
+          ["architektur-ablauf", "Daten und Abläufe"],
+          ["architektur-dateien", "Dateien und Hintergrund"],
+          ["architektur-elster", "ELSTER und E-Rechnung"],
+          ["architektur-sicherheit", "Unveränderbarkeit"],
+          ["architektur-entscheidungen", "Entscheidungen"],
+          ["architektur-suche", "Suche und Webhooks"],
           ["architektur-datenmodell", "Datenmodell"],
-          ["architektur-anmeldung", "Anmeldung und SSO-Modus"],
+          {
+            label: "Anmeldung und SSO",
+            collapsed: true,
+            items: [
+              ["architektur-anmeldung", "Anmeldung"],
+              ["architektur-zugriff", "Zugriffsschutz"],
+              ["architektur-sso", "SSO-Modus"],
+            ],
+          },
         ],
       },
     ],

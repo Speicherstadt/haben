@@ -28,15 +28,15 @@ Ein Fehler hält den Pull Request auf, ein Hinweis nicht. Wie du die Prüfungen 
 | Kein `as Cents`, `as BasisPoints`, `as Millis` oder `as Prozent` ([Einheit im Typ](entwicklung.md#konventionen)) | `scripts/einheiten/kein-as-einheit.grit` (Biome-Regel) in `bun run lint` | Fehler |
 | Jede Spalte vom Typ `Cents` ist `bigint` mit `mode: "number"` ([Einheit im Typ](entwicklung.md#konventionen)) | `scripts/einheiten/pruefen.ts` in `bun run lint` | Fehler |
 | Kein natives Aufklappen: `<details>` nur in `EinklappAbschnitt`, kein Dreieck (`▶`, `▸`, `▾` …) in TSX-Dateien ([DESIGN.md](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md#aufklappen)), außer den alten Stellen in `scripts/aufklappen/altstellen.json` | `scripts/aufklappen/` in `bun run lint` | Fehler |
-| Kein `waitForTimeout` in Playwright-Tests ([Ende-zu-Ende-Tests](entwicklung.md#ende-zu-ende-tests-mit-playwright)) | `scripts/warten/keine-feste-wartezeit.grit` (Biome-Regel) in `bun run lint` | Fehler |
-| Dateien aus dem Formular einer Server Function über `formDateien`, nicht über `getAll` mit Filter auf `File` ([Dateiablage](architektur.md#dateiablage)) | `scripts/uploads/dateien-ueber-formdateien.grit` (Biome-Regel) in `bun run lint` | Fehler |
+| Kein `waitForTimeout` in Playwright-Tests ([Ende-zu-Ende-Tests](entwicklung-e2e.md#ende-zu-ende-tests-mit-playwright)) | `scripts/warten/keine-feste-wartezeit.grit` (Biome-Regel) in `bun run lint` | Fehler |
+| Dateien aus dem Formular einer Server Function über `formDateien`, nicht über `getAll` mit Filter auf `File` ([Dateiablage](architektur-dateien.md#dateiablage)) | `scripts/uploads/dateien-ueber-formdateien.grit` (Biome-Regel) in `bun run lint` | Fehler |
 | Kein `void` vor einer Abfrage über `db` oder `tx` ([Server, Module und Abfragen](entwicklung.md#server-module-und-abfragen)) | `scripts/abfragen/kein-void-vor-abfrage.grit` (Biome-Regel) in `bun run lint` | Fehler |
 | Der gemeinsame Code, den jede Seite beim ersten Aufruf zusätzlich zu ihrem eigenen lädt, bleibt bei höchstens 280 KB (brotli, [Oberfläche](entwicklung.md#oberfläche-und-belegvorlagen)) | `scripts/startcode/` nach dem Build im CI-Job `e2e-teil` | Fehler |
 | Alte große Datei wächst um 20 Zeilen oder mehr (außer `schema.ts`) | PR-Regeln der Werkbank | Hinweis |
 | Eine Komponente überschreitet die [Richtgröße für Props](entwicklung.md#oberfläche-und-belegvorlagen) neu oder wächst darüber hinaus | `checks pr` in der CI | Hinweis |
 | Funktion über 80 Zeilen neu oder gewachsen, außer in Tests | PR-Regeln der Werkbank, gezählt wie die Biome-Regel | Hinweis |
-| Seite unter `docs/` wächst über 8.000 Wörter oder darüber um 300 und mehr ([Seiten der Doku](entwicklung.md#befehle)) | PR-Regeln der Werkbank | Hinweis |
-| Absatz oder Listenpunkt unter `docs/` (ohne ADRs) mit mehr als 100 Wörtern, neu oder geändert ([Befehle](entwicklung.md#befehle), „Kurz halten“) | PR-Regeln der Werkbank | Hinweis |
+| Seite unter `docs/` wächst über 8.000 Wörter oder darüber um 300 und mehr ([Seiten der Doku](entwicklung-befehle.md#befehle)) | PR-Regeln der Werkbank | Hinweis |
+| Absatz oder Listenpunkt unter `docs/` (ohne ADRs) mit mehr als 100 Wörtern, neu oder geändert ([Befehle](entwicklung-befehle.md#befehle), „Kurz halten“) | PR-Regeln der Werkbank | Hinweis |
 | Titel `Bereich: was sich ändert`, `(#Issue)` für jedes Issue aus `Umgesetzt` (fehlt eins aus `Refs`: Hinweis) | PR-Regeln der Werkbank | Fehler |
 | Issues mit `Umgesetzt #…` oder `Refs #…`, nicht `Closes` oder `Fixes` | PR-Regeln der Werkbank | Fehler |
 | Doku zum geänderten Verhalten | PR-Regeln der Werkbank: Code unter `apps/web/src`, `apps/firmenportal/src` oder `packages/*/src` ohne Änderung in `docs/` | Hinweis |
@@ -45,7 +45,7 @@ Ein Fehler hält den Pull Request auf, ein Hinweis nicht. Wie du die Prüfungen 
 | Neue Abhängigkeit nur mit Begründung ([Konventionen](entwicklung.md#konventionen), „Wenige Abhängigkeiten“) | PR-Regeln der Werkbank: neues Paket in einer `package.json` (auch von `devDependencies` nach `dependencies`); ohne den Paketnamen unter `## Neue Abhängigkeiten` in der Beschreibung Fehler | Hinweis, ohne Begründung Fehler |
 | [Sicherheitsprüfung](mitwirken.md#welche-prüfungen-nötig-sind) | PR-Regeln der Werkbank: Workflows, Container, neue Pakete und die Pfade aus `sicherheit` in `.github/werkbank.json`; Rechte und Geheimnisse erkennen sie nicht | Hinweis |
 | Fachlich heikle Pfade: Merge erst nach „OK“ des Maintainers ([Wer mergt was](mitwirken.md#wer-mergt-was)) | PR-Regeln der Werkbank: `heikel` und `heiklePakete` in `.github/werkbank.json` | Hinweis |
-| Skills: Beschreibung höchstens 320 Zeichen, Hauptteil höchstens 1.500 Wörter (außer erzeugten), jede Datei unter `references/` in `SKILL.md` genannt und vorhanden; `CLAUDE.md` und `AGENTS.md` höchstens 10.000 Zeichen, jeder Skill in `AGENTS.md` genannt ([Befehle](entwicklung.md#befehle), „Skills“) | `scripts/skills/` in `bun run lint` | Fehler |
+| Skills: Beschreibung höchstens 320 Zeichen, Hauptteil höchstens 1.500 Wörter (außer erzeugten), jede Datei unter `references/` in `SKILL.md` genannt und vorhanden; `CLAUDE.md` und `AGENTS.md` höchstens 10.000 Zeichen, jeder Skill in `AGENTS.md` genannt ([Befehle](entwicklung-befehle.md#befehle), „Skills“) | `scripts/skills/` in `bun run lint` | Fehler |
 | Jedes Feld der Belegvorlagen im Feldvertrag, mit Beschreibung | `layout-schema.test.ts` in `bun run test` | Fehler |
 | Kein Feld einer Version fällt weg, wird umbenannt oder wechselt den Typ | `layout-schema.test.ts` gegen `layout-schema.v<n>.json` | Fehler |
 | Alte Layouts ergeben mit heutigen Daten ein PDF | `layout-kompatibel.test.ts` mit `templates/kompatibel/` | Fehler |
@@ -53,6 +53,6 @@ Ein Fehler hält den Pull Request auf, ein Hinweis nicht. Wie du die Prüfungen 
 | Eyebrow der Menüseiten ist `menueGruppe(…)`, nicht von Hand getippt | `menue-gruppe.test.ts` in `bun run test` | Fehler |
 | Doku baut ohne Warnung | Workflow „Docs“ auch im Pull Request | Fehler |
 | Jede Seite in `docs/` mit `description:` im Front Matter | Workflow „Docs“ (`docs.yml`) | Fehler |
-| Keine Markdown-Zeichen oder Listenpunkte, die als Text auf der Website stehen ([Seiten der Doku](entwicklung.md#befehle), „Listen“); keine kaputten Links und Anker | `bun run check:dist` in `website/` im Workflow „Docs“ | Fehler |
+| Keine Markdown-Zeichen oder Listenpunkte, die als Text auf der Website stehen ([Seiten der Doku](entwicklung-befehle.md#befehle), „Listen“); keine kaputten Links und Anker | `bun run check:dist` in `website/` im Workflow „Docs“ | Fehler |
 | Jede versiegelte, nur anhängbare oder gegen Löschen gesperrte Tabelle und jede, deren Löschen das Audit-Log aufzeichnet, hat einen Trigger vor `TRUNCATE` | `apps/web/src/server/db/truncate.test.ts` in `bun run test` (mit Postgres) | Fehler |
 | Jede nur anhängbare Tabelle hat ein Siegel oder steht mit Audit-Trigger in `haben_audited_append_only_tables()` | `apps/web/src/server/modules/auswertungen/integrity-anhaengbar.test.ts` in `bun run test` (mit Postgres) | Fehler |

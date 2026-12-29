@@ -37,7 +37,7 @@ Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gespe
 
 Sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert.
 
-Eigene Werkzeuge hängen PDFs über die [REST-API](api.md#anhänge-an-rechnungsentwürfen) an Entwürfe.
+Eigene Werkzeuge hängen PDFs über die [REST-API](api-abschlaege.md#anhänge-an-rechnungsentwürfen) an Entwürfe.
 
 ### Anhänge in der E-Rechnung
 

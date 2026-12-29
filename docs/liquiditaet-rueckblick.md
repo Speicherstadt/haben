@@ -51,4 +51,4 @@ Einmal je Woche, ab Montag, speichert Haben, was die Vorschau für die nächsten
 - Die erste entsteht kurz nach dem Update. Lief Haben am Montag nicht, holt es die Aufnahme in derselben Woche nach, eine ganz verpasste Woche nicht.
 - Ohne Kontostand gibt es keine Aufnahme; einer nur für Kreditkarten oder Rücklagen genügt nicht.
 - Ohne Zeitplaner ([`HABEN_SCHEDULER=off`](installation-konfiguration.md#umgebungsvariablen)) entstehen keine Aufnahmen und damit kein Rückblick.
-- Nach zwei Jahren löscht Haben sie; das [Änderungsprotokoll](architektur.md#unveränderbarkeit-und-manipulationserkennung) behält ihren Inhalt.
+- Nach zwei Jahren löscht Haben sie; das [Änderungsprotokoll](architektur-sicherheit.md#unveränderbarkeit-und-manipulationserkennung) behält ihren Inhalt.

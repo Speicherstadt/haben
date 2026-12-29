@@ -3,7 +3,7 @@
 {{- fail "networkPolicy.ingressFrom fehlt: die Pods des Ingress-Controllers oder Gateways, die an die App dürfen" }}
 {{- end }}
 # Wie das eigene Netz in Compose: An Port 3000 kommt nur der Proxy, sonst könnte jeder Pod im Cluster X-Forwarded-For
-# setzen (https://haben.app/installation.html#eigener-reverse-proxy). Ausgehend bleibt alles offen, wie in Compose.
+# setzen (https://haben.app/installation-reverse-proxy.html#eigener-reverse-proxy). Ausgehend bleibt alles offen, wie in Compose.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

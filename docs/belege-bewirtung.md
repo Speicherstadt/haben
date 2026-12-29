@@ -31,7 +31,9 @@ Die früheren Fassungen bleiben unter **Frühere Fassungen** lesbar und stehen i
 Fehlt etwas oder ist es nicht bestätigt, warnt der Dialog **Beleg buchen?**. Buchen geht trotzdem.
 
 > [!IMPORTANT]
-> Haben prüft nur, ob die Angaben da sind, nicht ob das Finanzamt den Nachweis anerkennt. Trag sie zeitnah ein und heb die Rechnung der Gaststätte auf ([BMF-Schreiben vom 19.11.2025](https://lsth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/II/anhang-16-II.html), Rn. 1). Sie muss maschinell erstellt und elektronisch aufgezeichnet sein, eine handgeschriebene Quittung reicht im Inland nicht (Rn. 1 und 13). Über 250 € muss auch dein Name darauf stehen (Rn. 12).
+> Haben prüft nur, ob die Angaben da sind, nicht ob das Finanzamt den Nachweis anerkennt. Trag sie zeitnah ein und heb die Rechnung der Gaststätte auf ([BMF-Schreiben vom 19.11.2025](https://lsth.bundesfinanzministerium.de/esth/2025/B-Anhaenge/Anhang-16/II/anhang-16-II.html), Rn. 1).
+>
+> Die Rechnung der Gaststätte muss maschinell erstellt und elektronisch aufgezeichnet sein, eine handgeschriebene Quittung reicht im Inland nicht (Rn. 1 und 13). Über 250 € muss auch dein Name darauf stehen (Rn. 12).
 
 ## Trinkgeld
 

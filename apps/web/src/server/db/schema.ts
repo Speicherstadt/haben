@@ -492,7 +492,7 @@ export const vatReturns = pgTable(
     kz39: bigint("kz39", { mode: "number" }).$type<Cents>().notNull().default(0),
     /**
      * Berichtigung des Vorsteuerabzugs nach § 15a UStG, nur von Hand (#3144): positiv nachträglich abziehbar, negativ
-     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung.md, Versiegelte
+     * zurückzuzahlen. Ohne Standardwert, damit gesendete Anmeldungen von vorher leer bleiben (docs/entwicklung-migrationen.md, Versiegelte
      * Tabellen ändern); leer zählt wie 0.
      */
     kz64: bigint("kz64", { mode: "number" }).$type<Cents>(),

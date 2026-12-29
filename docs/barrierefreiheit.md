@@ -87,7 +87,7 @@ Die CI prüft:
 - Anmelden nur mit der Tastatur, den Sprunglink, den Fokus nach einem Seitenwechsel und einen sichtbaren Fokusrahmen von mindestens 2 px
 - Handy-Menü und Schnellsuche: `Esc` schließt sie und gibt den Fokus an den Auslöser zurück
 
-Wie die Tests laufen, steht unter [Entwicklung](entwicklung.md#ende-zu-ende-tests-mit-playwright).
+Wie die Tests laufen, steht unter [Entwicklung](entwicklung-e2e.md#ende-zu-ende-tests-mit-playwright).
 
 Für neue Oberflächen gelten die Regeln aus [`DESIGN.md`](https://github.com/Speicherstadt/haben/blob/main/DESIGN.md#barrierefreiheit) (Felder, Auswahllisten, Fokusring, Reihenfolge der Knöpfe), dazu:
 

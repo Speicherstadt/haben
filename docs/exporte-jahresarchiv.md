@@ -13,7 +13,7 @@ Unter **Einstellungen › Export › Jahresarchiv** wählst du ein Jahr und läd
 
 Ein guter Zeitpunkt ist, wenn das Jahr abgeschlossen ist: alle Umsätze zugeordnet, alle Belege gebucht, die Dezember-Voranmeldung abgegeben. Du kannst den Export jederzeit wiederholen; spätere Änderungen, etwa eine berichtigte Voranmeldung, stehen dann im neuen ZIP.
 
-Wer Haben selbst betreibt, schreibt mit [`haben export`](installation-instanzen.md#alle-jahre-exportieren) alle Jahre auf einmal in einen Ordner.
+Wer Haben selbst betreibt, schreibt mit [`haben export`](installation-fuer-andere.md#alle-jahre-exportieren) alle Jahre auf einmal in einen Ordner.
 
 ## Welche Jahre zur Auswahl stehen
 

@@ -10,7 +10,7 @@ Eigene Werkzeuge, etwa für Bestellungen aus Etsy oder eBay, legen über die [RE
 
 ## Woher die Entwürfe kommen
 
-Selbst schreibt nur ein Token mit dem Recht zum Festschreiben Entwürfe seiner Quelle fest ([Festschreiben und versenden](api.md#festschreiben-und-versenden)):
+Selbst schreibt nur ein Token mit dem Recht zum Festschreiben Entwürfe seiner Quelle fest ([Festschreiben und versenden](api-festschreiben.md#festschreiben-und-versenden)):
 
 - bereits bezahlte Entwürfe schreibt es fest und versendet sie,
 - unbezahlte nur mit dem Haken dafür am Token,

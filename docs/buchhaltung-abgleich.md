@@ -166,4 +166,4 @@ Bei Verrechnung vergleicht der Abgleich davon nur, was unter [Bei Rechnungen mit
 
 - **Bank:** private, ausgeschlossene Bankkonten und Zahlungsdienstleister sowie Auszüge und Abrufe ohne Salden (manche CSV, manche Banken über FinTS, die API von Vivid).
 - **Eröffnungen:** Was eine Eröffnung (etwa aus dem DATEV-Stapel) auf Umsatz- und Vorsteuer vorträgt, ist schon angemeldet. Die bisherige Buchhaltung hat es gemeldet; es gehört nicht zum Januar.
-- **Befunde beim [Update auf das Journal](installation-backup.md#update-auf-das-journal):** Genau die übernommenen meldet der Abgleich nicht wieder und sagt das als Hinweis. Jede neue Abweichung im selben Jahr meldet er.
+- **Befunde beim [Update auf das Journal](installation-updates.md#update-auf-das-journal):** Genau die übernommenen meldet der Abgleich nicht wieder und sagt das als Hinweis. Jede neue Abweichung im selben Jahr meldet er.

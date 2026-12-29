@@ -62,7 +62,7 @@ const archiveFields = (t: typeof schema.lexofficeVouchers | typeof schema.legacy
 
 /**
  * Bedingung eines Teils: die kurzen Felder und ab drei Zeichen Text der PDFs; die PDFs als `id in (… union …)`, nicht im
- * `OR`, damit die Trigramm-Indizes greifen (docs/architektur.md, „Schnellsuche“)
+ * `OR`, damit die Trigramm-Indizes greifen (docs/architektur-suche.md, „Schnellsuche“)
  */
 function archivTreffer(
   ziel: keyof typeof PDF_QUELLEN,

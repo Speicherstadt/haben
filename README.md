@@ -133,8 +133,8 @@ Keinen eigenen Server oder keine eigene IT? Dann hosten wir es für dich bei [Ha
 Such dir den Weg aus, der zu deinem Server passt:
 
 - **Docker Compose:** `compose.yml` und `.env` aus dem aktuellen Release holen, `.env` ausfüllen, dann
-  `docker compose up -d`. Die Befehle stehen unter [Docker Compose](https://haben.app/installation.html#docker-compose).
-- **Podman Quadlets:** Dateien, Secrets und Start unter [Podman Quadlets](https://haben.app/installation.html#podman-quadlets).
+  `docker compose up -d`. Die Befehle stehen unter [Docker Compose](https://haben.app/installation-docker.html#docker-compose).
+- **Podman Quadlets:** Dateien, Secrets und Start unter [Podman Quadlets](https://haben.app/installation-quadlets.html#podman-quadlets).
 - **Vorlagen:** [Synology](https://haben.app/synology.html) und [TrueNAS](https://haben.app/truenas.html) (beide ohne
   Kommandozeile), [Unraid](https://haben.app/unraid.html), [Coolify](https://haben.app/coolify.html) und ein Helm-Chart
   für [Kubernetes](https://haben.app/kubernetes.html).
@@ -143,8 +143,8 @@ Such dir den Weg aus, der zu deinem Server passt:
 
 Danach öffnest du **https://deine-domain**, legst dein Konto an und richtest Firmendaten, Nummernkreis und ELSTER ein,
 wie in [Erste Schritte](https://haben.app/einrichtung.html) beschrieben. ERiC für die ELSTER-Übermittlung steht in
-[Anbindungen](https://haben.app/installation-anbindungen.html), Backup und Updates in
-[Backup und Updates](https://haben.app/installation-backup.html), alle Umgebungsvariablen in
+[ERiC einbinden](https://haben.app/installation-eric.html), Backup in
+[Backup](https://haben.app/installation-backup.html), Updates in [Updates](https://haben.app/installation-updates.html), alle Umgebungsvariablen in
 [Konfiguration](https://haben.app/installation-konfiguration.html).
 
 > [!IMPORTANT]
@@ -276,7 +276,7 @@ bun run dev                               # http://localhost:3000
 
 Oder ohne Bun und PostgreSQL auf dem Rechner, mit Docker: `docker compose up` im Hauptordner startet Datenbank,
 Migrationen und Dev-Server mit Neuladen beim Speichern
-([Mit Docker Compose](https://haben.app/entwicklung.html#mit-docker-compose)).
+([Mit Docker Compose](https://haben.app/entwicklung-umgebung.html#mit-docker-compose)).
 
 Aufbau und Abläufe beschreibt die [Architektur](https://haben.app/architektur.html), alles Weitere [Entwicklung](https://haben.app/entwicklung.html).
 
@@ -289,7 +289,7 @@ Aufbau und Abläufe beschreibt die [Architektur](https://haben.app/architektur.h
 | `packages/import` | Kontoauszüge und Zahlungsdienstleister, Kontoabruf (Enable Banking, FinTS), DATEV, Umzug aus Lexware Office und sevDesk, CSV-Import |
 | [bausteine](https://github.com/Speicherstadt/bausteine) | Mit anderen Apps geteilt: Format der E-Rechnung, unveränderbare Ablage nach GoBD, Bausteine für Anmeldung, Mail und MCP |
 | `apps/elster-helfer` | Browser-Erweiterung „Haben für Mein ELSTER“ (TypeScript, Vite): trägt die Werte aus Haben in die Formulare ein |
-| `apps/firmenportal` | [Firmenportal](https://haben.app/installation-instanzen.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |
+| `apps/firmenportal` | [Firmenportal](https://haben.app/installation-firmenportal.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |
 
 ## Mitwirken
 

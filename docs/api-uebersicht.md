@@ -7,9 +7,9 @@ description: >-
 
 # Übersicht und offene Posten
 
-Ein eigenes Programm, etwa eine Praxis- oder Auftragssoftware, zeigt damit, was in Haben offen ist, ohne dass du Haben öffnest. Beide Endpunkte lesen nur und brauchen das Recht `uebersicht:lesen`.
+Adresse, Fehler und Grenzen: [Grundlagen](api-grundlagen.md). Rechte: [Einrichten](api.md#einrichten). `HABEN`, `TOKEN` sowie Ändern und Löschen: [Beispiele](api-beispiele.md#beispiele).
 
-Adresse und Token stehen wie in den [Beispielen der REST-API](api.md#beispiele) in `HABEN` und `TOKEN`.
+Ein eigenes Programm, etwa eine Praxis- oder Auftragssoftware, zeigt damit, was in Haben offen ist, ohne dass du Haben öffnest. Beide Endpunkte lesen nur und brauchen das Recht `uebersicht:lesen`.
 
 ```sh
 curl -s "$HABEN/uebersicht" -H "Authorization: Bearer $TOKEN"
@@ -35,6 +35,8 @@ curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
 
 ## Was das Recht `uebersicht:lesen` sieht
 
-Nur den Firmennamen und Hinweise auf fehlende Firmendaten, Summen, die Namen der Bankkonten mit der Anzahl offener Umsätze, Fristen mit dem Namen des Bescheids, das Ablaufdatum des ELSTER-Zertifikats und die einzelnen offenen Rechnungen und Belege mit Kunde oder Lieferant, Nummer und Betrag. Keine PDFs und keine einzelnen Bankumsätze. Wie du ein Token anlegst und was für alle Tokens gilt, steht unter [REST-API](api.md#einrichten) und [Sicherheit](api.md#sicherheit).
+Nur den Firmennamen und Hinweise auf fehlende Firmendaten, Summen, die Namen der Bankkonten mit der Anzahl offener Umsätze, Fristen mit dem Namen des Bescheids, das Ablaufdatum des ELSTER-Zertifikats und die einzelnen offenen Rechnungen und Belege mit Kunde oder Lieferant, Nummer und Betrag.
+
+Keine PDFs und keine einzelnen Bankumsätze. Wie du ein Token anlegst und was für alle Tokens gilt, steht unter [REST-API](api.md#einrichten) und [Sicherheit](api-grundlagen.md#sicherheit).
 
 [Zurück zur REST-API](api.md)

@@ -17,7 +17,7 @@ Welcher Anbieter gilt und wie du ihn einrichtest, steht unter [KI-Auslesung von 
 - **OpenAI-kompatibel:** standardmäßig die ersten vier Seiten als Bilder und der auslesbare Text aller Seiten in Reihenfolge, insgesamt bis zu 40.000 Zeichen. So kann etwa der Endbetrag auf Seite 6 mitkommen.
 - **Scan ohne Textschicht:** Dann fehlt eine Seite wie diese, wenn sie außerhalb der [Bildgrenze](installation-konfiguration.md#umgebungsvariablen) (`EXTRACTION_MAX_PAGES`) liegt.
 - **Hinweise:** Haben weist am Beleg auf fehlende Seiten und auf gekürzten oder nicht rechtzeitig gelesenen Text hin.
-- **OCR-Text:** Hat ein Dokumentenarchiv zum Scan oder Foto seinen [OCR-Text mitgeschickt](api.md#ocr-text-mitschicken), geht auch der mit.
+- **OCR-Text:** Hat ein Dokumentenarchiv zum Scan oder Foto seinen [OCR-Text mitgeschickt](api-belege.md#ocr-text-mitschicken), geht auch der mit.
 
 Mit dem Beleg gehen eine feste Anweisung und die Liste der Ausgabenkategorien an den Dienst, sonst nichts aus deiner Buchhaltung. HEIC-Fotos und XML-Dateien gehen nicht an die KI.
 

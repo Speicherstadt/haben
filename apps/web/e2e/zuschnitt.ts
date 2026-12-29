@@ -131,7 +131,7 @@ function mitQuellen(einheiten: readonly Projekt[]): Projekt[] {
 /**
  * Die kürzeste Dauer, die ein Teil haben kann: die der längsten Einheit allein, ein Abschnitt mit seinem Durchlauf, eine
  * Gruppe von „mit-daten“ mit „grundbestand“. Die Tests eines Abschnitts laufen nacheinander; liegt sie über dem Budget,
- * hilft kein weiterer Teil, nur ein neuer Abschnitt (docs/entwicklung.md, Laufzeiten der Tests).
+ * hilft kein weiterer Teil, nur ein neuer Abschnitt (docs/entwicklung-e2e.md, Laufzeiten der Tests).
  */
 export function untergrenze(laufzeiten: Laufzeiten, gruppen: Readonly<Record<Gruppe, readonly string[]>>): number {
   const einheiten: Projekt[][] = [

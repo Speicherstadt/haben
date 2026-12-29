@@ -9,7 +9,7 @@ description: >-
 
 Haben läuft auf TrueNAS SCALE als eigene App aus einer Datei,
 `deploy/truenas/compose.yml` aus dem [letzten Release](https://github.com/Speicherstadt/haben/releases/latest), mit denselben
-Images wie mit [Docker Compose](installation.md#docker-compose): App, Datenbank und das tägliche Backup, dazu der kurze
+Images wie mit [Docker Compose](installation-docker.md#docker-compose): App, Datenbank und das tägliche Backup, dazu der kurze
 Dienst `schluessel`, der beim ersten Start die Schlüssel erzeugt. Du änderst darin nur eine Zeile, die Adresse.
 
 ## Voraussetzungen
@@ -47,19 +47,19 @@ Sichere dort auch `BETTER_AUTH_SECRET`: In einer Shell des laufenden App-Contain
 
 Im Proxy einen Eintrag für deine Domain anlegen, Ziel `IP-DES-SERVERS`, Port `3000`, mit einem Let's-Encrypt-Zertifikat.
 Er muss Uploads bis 50 MB annehmen; die Einträge für Nginx Proxy Manager
-und andere stehen unter [Eigener Reverse Proxy](installation.md#beispiele). Port 3000 gibst du im Router nicht frei.
+und andere stehen unter [Eigener Reverse Proxy](installation-reverse-proxy.md#beispiele). Port 3000 gibst du im Router nicht frei.
 
 ## Konto anlegen
 
 Im Log des Containers `haben-app` steht nach „Listening on …“ der Einrichtungscode. Ruf deine Adresse auf, gib ihn ein und
 leg dein Konto an; weiter geht es in [Erste Schritte](einrichtung.md). ERiC für ELSTER lädst du unter
-**Einstellungen › ELSTER › ERiC** per Knopf herunter, siehe [ERiC einbinden](installation-anbindungen.md#eric-einbinden).
+**Einstellungen › ELSTER › ERiC** per Knopf herunter, siehe [ERiC einbinden](installation-eric.md#eric-einbinden).
 
 ## Backup
 
 Der Container `haben-backup` sichert jeden Tag in das Volume `backups` auf demselben Server ([Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen)). Gegen den Verlust des Servers trägst du in der App (**Edit**) bei `RESTIC_REPOSITORY` ein zweites System
 ein, für S3 dazu `AWS_ACCESS_KEY_ID` und `AWS_SECRET_ACCESS_KEY` (bei Cloudflare R2 auch `AWS_DEFAULT_REGION`), siehe
-[Repository auf einem zweiten System](installation-backup.md#repository-auf-einem-zweiten-system).
+[Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system).
 
 Ein Backup von Hand, etwa vor einem Update: in der Shell des Containers `haben-backup` (**Workloads**) `backup.sh`
 ausführen.
@@ -72,9 +72,9 @@ sudo docker exec -it haben-backup restore.sh latest
 sudo docker start haben-app
 ```
 
-Was dabei passiert, steht unter [Wiederherstellen](installation-backup.md#wiederherstellen).
+Was dabei passiert, steht unter [Wiederherstellen](installation-wiederherstellen.md#wiederherstellen).
 
 ## Updates
 
 Erst ein Backup von Hand wie oben, dann unter **Apps › haben** mit **Update** bzw. **Pull Images** die aktuellen Images
-holen. Migrationen laufen beim Start der App, siehe [Updates](installation-backup.md#updates).
+holen. Migrationen laufen beim Start der App, siehe [Updates](installation-updates.md#updates).

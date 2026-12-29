@@ -9,13 +9,17 @@ description: >-
 
 ## Health
 
-Für Uptime-Monitore und Load-Balancer meldet `GET /api/health` ohne Anmeldung `200` mit `{"status":"pass"}`, sobald die Datenbank erreichbar und alle Migrationen angewendet sind, sonst `503` mit `{"status":"fail"}` und dem Grund in `reason` (`database` oder `migrations`). Beim Start antwortet er erst, wenn Haben die [Sperre der laufenden App](architektur-anmeldung.md#sperre-der-laufenden-app) hält, wie jede andere Anfrage auch. Denselben Endpunkt fragt der Healthcheck des Containers ab. Version, ERiC, letzte Sicherung und Speicher meldet `haben status`, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
+Für Uptime-Monitore und Load-Balancer meldet `GET /api/health` ohne Anmeldung `200` mit `{"status":"pass"}`, sobald die Datenbank erreichbar und alle Migrationen angewendet sind, sonst `503` mit `{"status":"fail"}` und dem Grund in `reason` (`database` oder `migrations`).
+
+Beim Start antwortet er erst, wenn Haben die [Sperre der laufenden App](architektur-sso.md#sperre-der-laufenden-app) hält, wie jede andere Anfrage auch. Denselben Endpunkt fragt der Healthcheck des Containers ab. Version, ERiC, letzte Sicherung und Speicher meldet `haben status`, siehe [Backup und Wiederherstellen](installation-backup.md#backup-und-wiederherstellen).
 
 ## Metriken
 
 Ob der Kontoabruf oder der Abruf des Belegpostfachs seit Tagen scheitert, zeigen die Metriken.
 
-Mit gesetztem `HABEN_METRICS_TOKEN` ([Konfiguration](installation-konfiguration.md)) liefert `GET /api/metrics` Metriken im Textformat von [Prometheus](https://prometheus.io/docs/instrumenting/exposition_formats/). Das Format liest nicht nur Prometheus, sondern auch VictoriaMetrics, Grafana Alloy, der OpenTelemetry Collector und andere Systeme; die Beispiele unten sind für Prometheus. Ohne die Variable antwortet der Endpunkt mit `404`, ohne oder mit falschem Token mit `401`. Sitzungen und API-Tokens aus der Oberfläche gelten hier nicht, der Scraper bekommt so keinen Zugriff auf die Buchhaltung. Die Metriken zeigen nur, ob Haben läuft: keine Beträge, Namen, IBANs oder IDs.
+Mit gesetztem `HABEN_METRICS_TOKEN` ([Konfiguration](installation-konfiguration.md)) liefert `GET /api/metrics` Metriken im Textformat von [Prometheus](https://prometheus.io/docs/instrumenting/exposition_formats/). Das Format liest nicht nur Prometheus, sondern auch VictoriaMetrics, Grafana Alloy, der OpenTelemetry Collector und andere Systeme; die Beispiele unten sind für Prometheus. Ohne die Variable antwortet der Endpunkt mit `404`, ohne oder mit falschem Token mit `401`.
+
+Sitzungen und API-Tokens aus der Oberfläche gelten hier nicht, der Scraper bekommt so keinen Zugriff auf die Buchhaltung. Die Metriken zeigen nur, ob Haben läuft: keine Beträge, Namen, IBANs oder IDs.
 
 | Metrik | Inhalt |
 | --- | --- |

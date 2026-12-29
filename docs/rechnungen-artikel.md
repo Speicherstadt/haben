@@ -67,7 +67,7 @@ Braucht jede Rechnung über einen Artikel eine bestimmte Angabe, etwa die Serien
 - Jede Rechnungsposition mit dieser Artikelnummer zeigt das Feld unter der Bezeichnung.
 
     Auf der Rechnung und in der E-Rechnung steht die Angabe als Zeile „Seriennummer: ABC123“ unter der Beschreibung. Schreibst du die Zeile dort selbst, muss die Angabe direkt hinter dem Doppelpunkt stehen, nicht darunter.
-- Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api.md#festschreiben-und-versenden).
+- Fehlt sie, speicherst du den Entwurf trotzdem, aber er lässt sich nicht festschreiben, auch nicht über die [REST-API](api-festschreiben.md#festschreiben-und-versenden).
 - Auch eine [Abschlagsrechnung](rechnungen-abschlaege.md#abschlags--und-schlussrechnung) mit dieser Artikelnummer verlangt die Angabe, also schon vor der Lieferung.
 
     Kennst du sie noch nicht, trag den Abschlag als Position ohne Artikelnummer ein.

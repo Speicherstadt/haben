@@ -57,7 +57,7 @@ Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen.
 | Markenprofil | nur mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile), siehe unten |
 
 - **Referenznummern:** Eine neue Vorlage beginnt mit Bestellung und Vertrag des Kunden; änderst du sie später am Kontakt, trag sie auch in der Vorlage ein.
-- **Markenprofil:** **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte.
+- **Markenprofil:** **wie beim Kunden** (ab Werk, auch bei Vorlagen aus der [REST-API](api-weitere-rechnungen.md#wiederkehrende-rechnungen)) nimmt bei jedem Termin das Profil am Kontakt, sonst gilt das gewählte.
 
 ## Kostenstellen
 

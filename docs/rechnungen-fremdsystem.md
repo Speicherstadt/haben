@@ -15,7 +15,7 @@ Mehr dazu: [Sammelkontakt und erhaltene Gutschrift](rechnungen-fremdsystem-kunde
 
 ## Eine Rechnung übernehmen
 
-1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege-email.md) oder über die [REST-API](api.md#ausgangsrechnungen-aus-einem-fremdsystem).
+1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege-email.md) oder über die [REST-API](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem).
 2. [Angaben prüfen](#angaben-prüfen).
 3. Sind Kostenstellen angelegt, [KOST1 und KOST2 wählen](#kostenstellen).
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank-vorschlaege.md) die Zahlung. Die übrigen [Referenznummern](rechnungen-angaben.md#referenznummern) übernimmt Haben aus der E-Rechnung.
