@@ -1,6 +1,6 @@
 import { type Cents, ohneUnsichtbares, skontoOffer, tageBis } from "@haben/core";
 import { perLastschrift, readEInvoice } from "@haben/dokumente";
-import { and, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
 import { type TransferCandidate, transferCandidates } from "./sepa-transfers.ts";
@@ -45,29 +45,27 @@ async function zieht(sha256: string, datei: { mimeType: string; filename: string
 }
 
 /**
- * Nimmt die Belege heraus, die der Lieferant selbst abbucht. Haben weiß das nur aus der E-Rechnung; lässt sich deren
- * Datei nicht lesen, bleibt die Erinnerung.
+ * Nimmt die Belege heraus, die der Lieferant selbst abbucht. Haben weiß das nur aus der E-Rechnung; lässt sich die
+ * Datei nicht lesen, bleibt die Erinnerung. Gefragt wird die Datei selbst: `extractedBy` nennt nach einer Auslesung durch
+ * die KI und an Duplikaten keine E-Rechnung.
  */
 async function ohneLastschrift(zahlungen: FaelligeZahlung[]): Promise<FaelligeZahlung[]> {
   if (zahlungen.length === 0) return [];
-  const eRechnungen = await db
+  const dateien = await db
     .select({ id: schema.documents.id, sha256: schema.documents.sha256, filename: schema.documents.filename, mimeType: schema.documents.mimeType })
     .from(schema.documents)
     .where(
-      and(
-        inArray(
-          schema.documents.id,
-          zahlungen.map((z) => z.documentId),
-        ),
-        inArray(schema.documents.extractedBy, ["zugferd", "xrechnung"]),
+      inArray(
+        schema.documents.id,
+        zahlungen.map((z) => z.documentId),
       ),
     );
   const eingezogen = new Set<string>();
-  for (const { id, sha256, filename, mimeType } of eRechnungen) {
+  for (const { id, sha256, filename, mimeType } of dateien) {
     try {
       if (await zieht(sha256, { mimeType, filename })) eingezogen.add(id);
     } catch (error) {
-      console.warn(`Zahlungserinnerung: E-Rechnung zum Beleg ${id} nicht gelesen`, error);
+      console.warn(`Zahlungserinnerung: Datei zum Beleg ${id} nicht gelesen`, error);
     }
   }
   return zahlungen.filter((z) => !eingezogen.has(z.documentId));

@@ -60,24 +60,29 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
   });
 
   let counter = 0;
-  async function beleg(felder: { supplierName: string; dueDate: string | null; bytes?: Uint8Array; payment?: "bank" | "privat" }) {
+  interface Felder {
+    supplierName: string;
+    dueDate: string | null;
+    payment?: "bank" | "privat";
+  }
+
+  const felderFuer = ({ supplierName, dueDate, payment = "bank" }: Felder) =>
+    mitKontierung({
+      supplierName,
+      supplierUstId: "",
+      invoiceNumber: `R-${++counter}`,
+      documentDate: "2026-09-15",
+      dueDate,
+      category: "software",
+      payment,
+      note: "",
+      amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+    });
+
+  async function beleg(felder: Felder & { bytes?: Uint8Array }) {
     const bytes = felder.bytes ?? new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ++counter]);
     const { id } = await documents.uploadDocument(actor, { bytes, filename: felder.bytes ? "rechnung.xml" : "beleg.jpg" });
-    await documents.updateDocument(
-      actor,
-      id,
-      mitKontierung({
-        supplierName: felder.supplierName,
-        supplierUstId: "",
-        invoiceNumber: `R-${++counter}`,
-        documentDate: "2026-09-15",
-        dueDate: felder.dueDate,
-        category: "software",
-        payment: felder.payment ?? "bank",
-        note: "",
-        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
-      }),
-    );
+    await documents.updateDocument(actor, id, felderFuer(felder));
     await documents.bookDocument(actor, id);
     return id;
   }
@@ -124,6 +129,30 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     expect(await namen("2026-09-16")).toEqual(["Überweisen"]);
   });
 
+  it("lässt die Lastschrift auch am Duplikat mit neuer E-Rechnung weg", async () => {
+    const vorlage = await beleg({ supplierName: "Telefon", dueDate: null, payment: "privat" });
+    const { duplicateDocument } = await import("../belege/duplizieren.ts");
+    const { id } = await duplicateDocument(actor, vorlage, { bytes: eRechnung("D-1", "59"), filename: "rechnung.xml" });
+    await documents.updateDocument(actor, id, felderFuer({ supplierName: "Telefon", dueDate: "2026-09-16" }));
+    await documents.bookDocument(actor, id);
+    expect(await namen("2026-09-16")).toEqual([]);
+  });
+
+  it("lässt die Lastschrift auch nach einer Auslesung durch die KI weg (#4058)", async () => {
+    const id = await beleg({ supplierName: "KI", dueDate: "2026-09-16", bytes: eRechnung("K-1", "59") });
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update documents set extracted_by = 'ki', extraction = '{"eRechnung": true}'::jsonb where id = ${id}`;
+    });
+    expect(await namen("2026-09-16")).toEqual([]);
+  });
+
+  it("sortiert nach der Frist, nicht nach der Fälligkeit", async () => {
+    await beleg({ supplierName: "Fällig 24.", dueDate: "2026-09-24" });
+    await beleg({ supplierName: "Skonto 22.", dueDate: "2026-09-29", bytes: eRechnung("S-1", "58") });
+    expect(await namen("2026-09-21")).toEqual(["Skonto 22.", "Fällig 24."]);
+  });
+
   it("erinnert weiter, wenn sich die Datei der E-Rechnung nicht lesen lässt", async () => {
     const id = await beleg({ supplierName: "Ohne Datei", dueDate: "2026-09-16", bytes: eRechnung("F-1", "59") });
     await sql.begin(async (tx) => {
@@ -167,7 +196,8 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
     expect(await namen("2026-09-16")).toEqual([]);
   });
 
-  it("erinnert in der Fristen-Mail je Beleg und Anlass einmal, ohne offene Punkte gar nicht", async () => {
+  /** Lauf der Fristen-Mail am Morgen des Tages; nur die Zahlungen können eine Mail auslösen */
+  async function erinnerungenAn() {
     await mail.saveMailSettings(actor, {
       host: "smtp.example.com",
       port: 465,
@@ -179,9 +209,28 @@ describe.skipIf(!testDatabaseUrl)("Fällige Zahlungen (Postgres, #4377)", () => 
       remindersEnabled: true,
       reminderDays: [7, 1],
     });
-    // Erste Erklärungen erst später: nur die Zahlungen können eine Mail auslösen
+    // Erste Erklärungen erst später
     await sql`update company set erste_voranmeldung = '2030-01', erste_jahreserklaerung = 2030`;
-    const morgens = (tag: string) => erinnerung.runDueFristenMails(tag, new Date(`${tag}T07:00:00Z`));
+    return (tag: string) => erinnerung.runDueFristenMails(tag, new Date(`${tag}T07:00:00Z`));
+  }
+
+  it("erinnert an die nächste Skontostufe noch einmal und zählt mehrere Belege im Betreff", async () => {
+    const morgens = await erinnerungenAn();
+    // 3 % bis 22.09., 2 % bis 29.09.
+    const stufen = "#SKONTO#TAGE=7#PROZENT=3.00#\n#SKONTO#TAGE=14#PROZENT=2.00#";
+    const bytes = new TextEncoder().encode(new TextDecoder().decode(eRechnung("Z-1", "58")).replace("#SKONTO#TAGE=7#PROZENT=2.00#", stufen));
+    await beleg({ supplierName: "Hosting", dueDate: "2026-10-15", bytes });
+    await morgens("2026-09-20");
+    await morgens("2026-09-23");
+    expect(sent.map((m) => m.subject)).toEqual(["Skonto läuft in 2 Tagen ab: Hosting", "Skonto läuft in 6 Tagen ab: Hosting"]);
+    await beleg({ supplierName: "A", dueDate: "2026-09-24" });
+    await beleg({ supplierName: "B", dueDate: "2026-09-25" });
+    await morgens("2026-09-24");
+    expect(sent[2]!.subject).toBe("2 Belege zu überweisen");
+  });
+
+  it("erinnert in der Fristen-Mail je Beleg und Anlass einmal, ohne offene Punkte gar nicht", async () => {
+    const morgens = await erinnerungenAn();
     await morgens("2026-09-16");
     expect(sent).toEqual([]);
 
