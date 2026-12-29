@@ -133,6 +133,8 @@ Kommt das Geld über die Bank zurück oder [verrechnest](belege-verrechnen.md) d
 
 Kz 66 mindert sich im Zeitraum der Erstattung oder Verrechnung, bei einer Teilerstattung anteilig. Eine Gutschrift aus Dezember mit Erstattung im Januar mindert die Voranmeldung im Januar. Ausgebuchtes Skonto erstattet nichts und mindert die Vorsteuer nicht.
 
+Hebst du eine Erstattung auf und ordnest sie mit einem früheren Tag neu zu, zählt sie nicht doppelt: Bis zum Tag der [Aufhebung](bank-aufheben.md) gilt die alte Zuordnung, die neue mindert erst ab diesem Tag, was die Aufhebung zurücknimmt.
+
 | Konto SKR03 | Konto SKR04 | Soll | Haben |
 | --- | --- | ---: | ---: |
 | 1548 Vorsteuer in Folgeperiode/im Folgejahr abziehbar | 1434 Vorsteuer in Folgeperiode/im Folgejahr abziehbar | 19,00 | |
