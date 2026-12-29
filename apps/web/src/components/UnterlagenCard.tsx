@@ -214,7 +214,7 @@ function FileDialog({ file, today, beispiele, upload, save, onClose, onDone }: F
   const router = useRouter();
   const { busy, notice, setNotice, run } = useAction();
   const [label, setLabel] = useState(file?.label ?? "");
-  // Der letzte Vorschlag aus dem Dateinamen: Eine andere Datei ersetzt ihn, eine getippte Bezeichnung bleibt
+  // Der letzte Vorschlag aus dem Dateinamen: Eine andere Datei ersetzt ihn und füllt ein geleertes Feld, eine getippte Bezeichnung bleibt
   const suggested = useRef("");
   const labelInput = useRef<HTMLInputElement>(null);
   useFokusNachSperre(busy);
@@ -223,7 +223,7 @@ function FileDialog({ file, today, beispiele, upload, save, onClose, onDone }: F
     // Die Meldung zur vorigen Datei stünde sonst neben der neuen
     setNotice(null);
     const suggestion = labelFromFilename(event.target.files?.[0]?.name ?? "");
-    if (label === suggested.current) {
+    if (!label || label === suggested.current) {
       setLabel(suggestion);
       // „Bezeichnung fehlt.“ gilt mit dem Vorschlag nicht mehr
       if (suggestion) labelInput.current?.dispatchEvent(new Event(FELD_GUELTIG));

@@ -112,5 +112,5 @@ Die Rückbuchung ist nötig, weil Haben die Raten weiter auf das Konto des Darle
 Auf der Seite des Darlehens legst du in der Karte **Unterlagen** ab, was dazugehört, etwa Darlehensvertrag, Tilgungsplan oder eine Vertragsänderung.
 
 - **Wie am Kontakt:** Vom Hinzufügen bis zu Aufbewahrung, Änderungsprotokoll, Backup und Umzug gilt dasselbe wie bei den [Unterlagen am Kontakt](kontakte-notizen.md#unterlagen).
-- **Wer sie sieht:** in Haben nur Inhaber, nicht die Steuerberatung. Auch im [Jahresarchiv](exporte.md#jahresexport) liegen die Dateien nicht.
+- **Wer sie sieht:** in Haben nur Inhaber, nicht die Steuerberatung. Auch im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) liegen die Dateien nicht.
 - **Tilgungsplan:** Haben liest nichts daraus, auch nicht für die [Restlaufzeit im Jahresabschluss](#restlaufzeit-im-jahresabschluss).

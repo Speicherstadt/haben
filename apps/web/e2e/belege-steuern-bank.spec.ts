@@ -260,7 +260,7 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(karte.getByText("KOST1 · KREDIT", { exact: true })).toBeVisible();
   const neuesKonto = page.getByRole("form", { name: "Neues Konto" });
   for (const [eltern, nummer, name] of [
-    ["Zinsen für langfristige Verbindlichkeiten", "2121", "Zinsen Hausbank"],
+    ["Zinsen für langfristige Verbindlichkeiten", "2121", "Zinsen Immobilienfinanzierungsdarlehen"],
     ["Privatentnahmen", "1801", "Haushalt"],
   ] as const) {
     await neuesKonto.getByLabel("Elternkategorie").selectOption({ label: eltern });
@@ -278,7 +278,7 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" })).toBeFocused();
   await page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" }).click();
   await pickOption(dialog.getByRole("combobox", { name: "KOST1 (Vorgabe)" }), "KREDIT Finanzierung");
-  await dialog.getByLabel("Eigenes Zinskonto").selectOption({ label: "2121 Zinsen Hausbank" });
+  await dialog.getByLabel("Eigenes Zinskonto").selectOption({ label: "2121 Zinsen Immobilienfinanzierungsdarlehen" });
   // Escape schließt nicht, solange gespeichert wird; sonst sähe niemand einen Fehler
   const server = await serverAnhalten(page, buchungsabruf);
   server.anhalten();
@@ -289,9 +289,16 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await mitServerAufrufen(page, () => server.freigeben());
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ändern: Vorgaben von Hausbank Investitionskredit" })).toBeFocused();
-  await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText(/KREDIT.*2121 Zinsen Hausbank/);
+  await expect(page.getByRole("row", { name: /Hausbank Investitionskredit/ })).toContainText(/KREDIT.*2121 Zinsen Immobilienfinanzierungsdarlehen/);
   await page.getByRole("link", { name: "Hausbank Investitionskredit", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Bestand" })).toContainText(/Kostenstellen\s*KOST1 KREDIT\s*Eigenes Zinskonto\s*2121 Zinsen Hausbank/);
+  await expect(page.getByRole("region", { name: "Bestand" })).toContainText(
+    /Kostenstellen\s*KOST1 KREDIT\s*Eigenes Zinskonto\s*2121 Zinsen Immobilienfinanzierungsdarlehen/,
+  );
+  // Neben ihrem Begriff bleibt den Werten am Handy wenig Platz: Ein langes Wort bricht um (WCAG 1.4.10)
+  const fenster = page.viewportSize()!;
+  await page.setViewportSize({ width: 360, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(fenster);
 
   const csv =
     "\ufeff" +

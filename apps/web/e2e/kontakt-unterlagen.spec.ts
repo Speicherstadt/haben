@@ -33,6 +33,9 @@ test("Unterlage hochladen, öffnen, umbenennen und löschen", async ({ page }) =
   await neu.getByLabel("Datei").setInputFiles(pdf("Rahmenvertrag.pdf"));
   await expect(bezeichnung).toHaveValue("Rahmenvertrag");
   await expect(neu.getByText("Bezeichnung fehlt.")).toBeHidden();
+  await bezeichnung.fill("");
+  await neu.getByLabel("Datei").setInputFiles(pdf("Rahmenvertrag 2.pdf"));
+  await expect(bezeichnung).toHaveValue("Rahmenvertrag 2");
   await bezeichnung.fill("Wartungsvertrag");
   await neu.getByLabel("Datei").setInputFiles(pdf("Wartung 2026.pdf"));
   await expect(bezeichnung).toHaveValue("Wartungsvertrag");
