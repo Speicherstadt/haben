@@ -162,13 +162,12 @@ export interface BwaPlanHerkunftZeile {
   betrag: Cents;
 }
 
-/** Alle Planbestandteile in der Reihenfolge des Records, mit dem lesbaren Namen der BWA-Zeile */
+/** Alle Planbestandteile in der Reihenfolge der exportierten BWA-Zeilen; innerhalb einer Zeile bleibt ihre Reihenfolge erhalten */
 export function bwaPlanHerkunft(e: BwaExport): BwaPlanHerkunftZeile[] {
   if (!mitPlanvergleich(e)) return [];
-  const labels = new Map(e.zeilen.map((z) => [z.key, z.label]));
-  return Object.entries(e.planHerkunft ?? {}).flatMap(([key, teile]) =>
-    teile.map((teil) => ({
-      zeile: labels.get(key) ?? key,
+  return bwaExportZeilen(e).flatMap((z) =>
+    (e.planHerkunft?.[z.key] ?? []).map((teil) => ({
+      zeile: z.label,
       herkunft: teil.herkunft,
       bezeichnung: teil.bezeichnung || "–",
       betrag: teil.betrag,
