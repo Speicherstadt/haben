@@ -58,7 +58,7 @@ Die Liste reicht ein Jahr voraus; Offenes bleibt stehen, bis es erledigt ist, Er
 
 Ein Klick auf eine Frist führt zur Seite, auf der sie sich erledigen lässt.
 
-Ab drei Voranmeldungen, Lohnsteuer-Anmeldungen oder Zusammenfassenden Meldungen in den nächsten 30 Tagen oder später steht eine Zeile für alle (Überfälliges steht einzeln); ein Klick darauf zeigt sie einzeln.
+Ab drei Voranmeldungen, Lohnsteuer-Anmeldungen, Zusammenfassenden Meldungen oder Vorauszahlungen einer Steuer in den nächsten 30 Tagen oder später steht eine Zeile für alle (Überfälliges steht einzeln); ein Klick darauf zeigt sie einzeln.
 
 Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) hinterlegt sind. Die Fristen der Einkommen- und der Gewerbesteuererklärung stehen nicht im Kalender, weil Haben nicht erfährt, wann du sie in Mein ELSTER abgibst.
 
