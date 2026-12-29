@@ -108,7 +108,7 @@ describe("Abrechnung in der Maske: Kosten gegen die Kostensumme, Betrag gegen de
       ...m.positionen,
       {
         ...m.positionen[0]!,
-        key: 99,
+        key: -99,
         description: "Zähler",
         taxRate: 0,
         net: 1_200,

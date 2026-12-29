@@ -151,7 +151,7 @@ describe("Vorsteuervorschau mit Privatanteil (#1975, #1221)", () => {
 
   it("Review #2467: Entwurf mit 0,00-€-Position und „davon privat“ bleibt beim Speichern und Neuöffnen seine Kategorie", () => {
     const [pos] = positionenAusDetail([{ ...gespeichert("telefon", 1900, 0, 0), description: "Handy" }], [], false, "brutto");
-    const entwurf = [pos!, neuerAnteil(pos!.key, 997, "40", 1900)];
+    const entwurf = [pos!, neuerAnteil(pos!.key, -997, "40", 1900)];
     const gespeichertZeilen = positionenFuerSpeichern(entwurf, "brutto");
     // Keine leere 0/0-Privatentnahme erzeugen
     expect(gespeichertZeilen).toHaveLength(1);

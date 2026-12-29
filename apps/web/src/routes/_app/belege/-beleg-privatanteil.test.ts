@@ -165,11 +165,11 @@ describe("Privatanteil als Unterzeile (#1975)", () => {
     // auf das Telefonkonto wandern. 40 % von 12,04 € sind 4,816 €; 25 % von 12,02 € sind 3,005 €.
     const telefon = { ...neuePosition([], 1900, "12,04"), category: "telefon" as const, net: 1_012 };
     const miete = { ...neuePosition([], 1900, "12,02"), category: "miete" as const, net: 1_010 };
-    const positionen = [telefon, neuerAnteil(telefon.key, 9_001, "40"), miete, neuerAnteil(miete.key, 9_002, "25")];
+    const positionen = [telefon, neuerAnteil(telefon.key, -9_001, "40"), miete, neuerAnteil(miete.key, -9_002, "25")];
     const entnahmen = entnahmenVon(positionen, "brutto");
     // Je Anteil die eigene Summe: 4,82 € (4,05 € + 0,77 €) und 3,01 € (2,53 € + 0,48 €)
-    expect(entnahmen.get(9_001)).toEqual({ net: 405, tax: 77 });
-    expect(entnahmen.get(9_002)).toEqual({ net: 253, tax: 48 });
+    expect(entnahmen.get(-9_001)).toEqual({ net: 405, tax: 77 });
+    expect(entnahmen.get(-9_002)).toEqual({ net: 253, tax: 48 });
   });
 
   it("meldet einen ungültigen Prozentsatz, gerundete 0 Cent und einen Privatanteil an einer Anlage", () => {
@@ -239,7 +239,7 @@ describe("Ganz privat bei eingetragener Steuer laut Beleg (Codex #2467)", () => 
       false,
       "brutto",
     );
-    const p = [position!, neuerAnteil(position!.key, 50, "40", 1900)];
+    const p = [position!, neuerAnteil(position!.key, -50, "40", 1900)];
     const steuer = { 1900: "18,99" };
     const vorher = saetzeDerPositionen(p, steuer, "brutto");
     const ganz = aenderePositionen(p, position!.key, { category: "privatentnahme" }, "brutto", steuer);
@@ -366,7 +366,7 @@ describe("Satz mit Nachkommastellen im Formular (#2623)", () => {
   it("81,63 % gehen durch den Speicherweg des Editors: 183,70 € betrieblich, 816,30 € + 155,10 € Entnahme", () => {
     const miete = { category: "miete", ownAccountId: null, description: "Wohnung", taxRate: 1900, net: 100_000, tax: 19_000, originalNet: null };
     const [position] = positionenAusDetail([miete], [], false, "brutto");
-    const anteil = neuerAnteil(position!.key, 94, "81,63");
+    const anteil = neuerAnteil(position!.key, -94, "81,63");
     expect(anteilFehler(position!, anteil, "brutto")).toBeNull();
     expect(positionenFuerSpeichern([position!, anteil], "brutto").map((z) => [z.category, z.net, z.tax, z.parentId])).toEqual([
       ["miete", 18_370, null, null],

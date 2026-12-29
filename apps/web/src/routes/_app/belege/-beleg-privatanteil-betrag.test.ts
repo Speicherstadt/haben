@@ -144,17 +144,17 @@ describe("Fremdwährung und Gutschrift: der eingegebene Betrag kommt beim Öffne
 
   it("an einer Gutschrift gilt ein Betrag mit Minus; ohne Minus nennt der Fehler die Gutschrift", () => {
     const [position] = positionenAusDetail([{ ...telefon, net: -2_940, tax: -559 }], [], false, "brutto");
-    const zeile = [position!, neuerAnteil(position!.key, 600, "")];
-    const minus = aenderePositionen(zeile, 600, { privatBetrag: "-15,00" }, "brutto");
+    const zeile = [position!, neuerAnteil(position!.key, -600, "")];
+    const minus = aenderePositionen(zeile, -600, { privatBetrag: "-15,00" }, "brutto");
     expect(entnahme(minus[0]!, minus[1]!, "brutto")).toEqual({ net: -1_260, tax: -240 });
-    const plus = aenderePositionen(zeile, 600, { privatBetrag: "15,00" }, "brutto");
+    const plus = aenderePositionen(zeile, -600, { privatBetrag: "15,00" }, "brutto");
     expect(privatBetragFehler(plus[0], plus[1]!, "brutto")).toMatch(/^Der Privatanteil liegt bei einer Gutschrift zwischen 0 und -34,99\s€ brutto\./);
   });
 
   it("Review #2467: Betrag unter einer 0,00-€-Position meldet den fehlenden Positionsbetrag statt einer Gutschrift", () => {
     const [position] = positionenAusDetail([{ ...telefon, net: 0, tax: 0 }], [], false, "brutto");
-    const zeile = [position!, neuerAnteil(position!.key, 601, "", 1900)];
-    const mitBetrag = aenderePositionen(zeile, 601, { privatBetrag: "15,00" }, "brutto");
+    const zeile = [position!, neuerAnteil(position!.key, -601, "", 1900)];
+    const mitBetrag = aenderePositionen(zeile, -601, { privatBetrag: "15,00" }, "brutto");
     const fehler = privatBetragFehler(mitBetrag[0], mitBetrag[1]!, "brutto");
     expect(fehler).not.toBeNull();
     expect(fehler).not.toMatch(/Gutschrift/);
@@ -163,8 +163,8 @@ describe("Fremdwährung und Gutschrift: der eingegebene Betrag kommt beim Öffne
 
   it("Review #2467: prozentAnzeige rundet exakte .xx5-Werte kaufmännisch (2,01 € von 200,00 € = 1,01 %)", () => {
     const [position] = positionenAusDetail([{ ...telefon, net: 16_807, tax: 3_193 }], [], false, "brutto");
-    const zeile = [position!, neuerAnteil(position!.key, 602, "", 1900)];
-    const mitBetrag = aenderePositionen(zeile, 602, { privatBetrag: "2,01" }, "brutto");
+    const zeile = [position!, neuerAnteil(position!.key, -602, "", 1900)];
+    const mitBetrag = aenderePositionen(zeile, -602, { privatBetrag: "2,01" }, "brutto");
     expect(prozentAnzeige(mitBetrag[0]!, mitBetrag[1]!, "brutto")).toEqual({ text: "1,01", ganz: false });
   });
 });
