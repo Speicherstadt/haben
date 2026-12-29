@@ -218,8 +218,10 @@ describe.skipIf(!testDatabaseUrl)("Verrechnungen von Belegen je Betrieb (Postgre
     );
   });
 
-  it("Teilbetrag auf zwei KOST1 im Verhältnis 3 zu 1", async () => {
+  it("Teilbetrag auf zwei KOST1 im Verhältnis 3 zu 1, auch bei gleicher Kennung in KOST2", async () => {
     const { kost1Id, zweite } = await zweiKostenstellen(sql, "SKR03", "ist");
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    await createCostCenter(actor, { dimension: "kost2", code: "PV", name: "Standort" });
     const rechnung = await beleg("M-1", "2025-12-01", 20_000, {
       positions: [
         { category: "software", taxRate: 1900, net: 15_000, kost1Id },
