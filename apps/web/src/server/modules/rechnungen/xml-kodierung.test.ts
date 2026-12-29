@@ -117,6 +117,16 @@ describe.skipIf(!testDatabaseUrl)("Kodierungsangabe ausgegebener E-Rechnungen (#
     expect(dateien.find(([name]) => name.endsWith(".xml"))![1]).toEqual(bytes);
   });
 
+  it("behält in der Ablage nach einem Fehlversuch den Namen, erkannt am Prüfwert der gesendeten Bytes", async () => {
+    const invoice = await xrechnung("RE-2026-0052", "ISO-8859-1");
+    const sha256 = createHash("sha256")
+      .update(await download(invoice.id))
+      .digest("hex");
+
+    const datei = await ablage.fileFor({ ...invoice, previous: { filename: "Rechnung-vom-ersten-Versuch.xml", sha256 } }, "original");
+    expect(datei!.filename).toBe("Rechnung-vom-ersten-Versuch.xml");
+  });
+
   it("lässt das XML mit UTF-8 Byte für Byte, wie es gespeichert ist", async () => {
     const invoice = await xrechnung("RE-2026-0051", "UTF-8");
     expect(await download(invoice.id)).toEqual(new TextEncoder().encode(invoice.xml!));
