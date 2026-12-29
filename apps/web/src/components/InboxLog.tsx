@@ -55,7 +55,6 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
   const load = useServerFn(getInboxLog);
   const { busy, notice, run } = useAction();
   const [{ mails, hasMore, total }, setShown] = useState(log);
-  // Nach einem Abruf oder einem Wechsel des Filters liefert die Seite den Anfang neu; er ersetzt das Nachgeladene
   useFokusNachSperre(busy);
   /** Die erste nachgeladene Mail: Mit der letzten Seite verschwindet „Mehr anzeigen“, dann bekommt sie den Fokus */
   const [firstNew, setFirstNew] = useState<string>();
@@ -63,10 +62,12 @@ export function InboxLog({ log, skipped }: { log: Log; skipped: boolean }) {
   useEffect(() => {
     if (firstNew && firstNewRow.current && !fokusWoanders(null)) firstNewRow.current.focus();
   }, [firstNew]);
+  // Nach einem Abruf oder einem Wechsel des Filters liefert die Seite den Anfang neu; er ersetzt das Nachgeladene
   const current = useRef(log);
   useEffect(() => {
     current.current = log;
     setShown(log);
+    setFirstNew(undefined);
   }, [log]);
   if (total === 0 && !skipped) return null;
   const onMore = () =>
