@@ -17,6 +17,7 @@ import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { EuSchwelleAbschnitt } from "../../../components/umsatzsteuer/EuSchwelleAbschnitt.tsx";
 import { FristenAbschnitt } from "../../../components/umsatzsteuer/FristenAbschnitt.tsx";
+import { useFristenOffen } from "../../../components/umsatzsteuer/use-fristen-offen.ts";
 import { VatStatus } from "../../../components/umsatzsteuer/VatStatus.tsx";
 import { JournalVergleich } from "../../../components/umsatzsteuer/JournalVergleich.tsx";
 import { formatLongDate } from "../../../lib/format.ts";
@@ -135,10 +136,9 @@ function VatPeriodPage() {
   const key = periodKey(data.period);
   // Meldungen überleben das Neuaufsetzen des Formulars nach dem Speichern; die Seite entsteht je Zeitraum neu
   const [notice, setNotice] = useState<Notice>(null);
-  // Passt der Zeitraum nicht zur Voranmeldung oder ist eine Dauerfristverlängerung unklar, lässt es sich dort beheben: Bis
-  // man selbst auf- oder zuklappt, steht der Bereich dann offen. Wie die Meldung gilt die Wahl nur für diesen Zeitraum
-  const [fristen, setFristen] = useState<boolean | null>(null);
-  const fristenOffen = fristen ?? Boolean(data.periodProblem || data.dauerfrist.unklar);
+  // Passt der Zeitraum nicht zur Voranmeldung oder ist eine Dauerfristverlängerung unklar, lässt es sich dort beheben. Wie die
+  // Meldung gilt die Wahl nur für diesen Zeitraum
+  const [fristenOffen, setFristenOffen] = useFristenOffen(Boolean(data.periodProblem || data.dauerfrist.unklar));
   // „Schon anders abgegeben?“: Ohne ERiC oder ohne eigene Hersteller-ID (`herstellerIdConfigured` false) ist Mein ELSTER der Hauptweg und der Vermerk der nächste Schritt, dann steht er offen.
   // Wie die Fristen hier, weil der Editor beim Speichern neu entsteht und die Wahl sonst verwürfe
   const [vermerk, setVermerk] = useState<boolean | null>(null);
@@ -184,7 +184,7 @@ function VatPeriodPage() {
       />
       <EuSchwelleAbschnitt key={`eu-${data.period.year}`} stand={data.euSchwelle} />
       {/* Außerhalb des Editors: der baut sich nach jedem Speichern der Anmeldung neu auf und verwürfe sonst die Auswahl hier */}
-      <FristenAbschnitt frequency={data.frequency} dauerfrist={data.dauerfrist} setup={data} offen={fristenOffen} onOffen={setFristen} />
+      <FristenAbschnitt frequency={data.frequency} dauerfrist={data.dauerfrist} setup={data} offen={fristenOffen} onOffen={setFristenOffen} />
     </>
   );
 }
