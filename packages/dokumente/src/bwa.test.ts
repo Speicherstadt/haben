@@ -110,12 +110,13 @@ describe("BWA als PDF", () => {
     expect(buildBwaPdf(mitPlan).length).toBeGreaterThan(1_000);
   });
 
+  // Absichtlich entgegen der exportierten Zeilen: raum vor umsatzerloese.
   const planHerkunft = {
+    raum: [{ herkunft: "Von Hand", bezeichnung: "", betrag: 50_000 }],
     umsatzerloese: [
       { herkunft: "Bisherige Buchungen 2025", bezeichnung: "", betrag: 700_000 },
       { herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300_000 },
     ],
-    raum: [{ herkunft: "Von Hand", bezeichnung: "", betrag: 50_000 }],
   };
   const mitHerkunft = {
     ...beispiel,
@@ -158,6 +159,7 @@ describe("BWA als PDF", () => {
     expect(text).toMatch(/Umsatzerlöse Bisherige Buchungen 2025 – 7\.000,00/);
     expect(text).toMatch(/Umsatzerlöse Dauerbelege Wartungsvertrag 3\.000,00/);
     expect(text).toMatch(/Raumkosten Von Hand – 500,00/);
+    expect(text.indexOf("Umsatzerlöse Bisherige Buchungen 2025")).toBeLessThan(text.indexOf("Raumkosten Von Hand"));
     expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain("Planherkunft");
   });
 

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { BWA_AFA_ANTEILIG, bwaHinweise, bwaKopf, bwaSpalten, bwaToCsv, type BwaExport, type BwaExportZeile, zeitraumImDateinamen } from "./bwa-export.ts";
+import {
+  BWA_AFA_ANTEILIG,
+  bwaExportZeilen,
+  bwaHinweise,
+  bwaKopf,
+  bwaPlanHerkunft,
+  bwaSpalten,
+  bwaToCsv,
+  type BwaExport,
+  type BwaExportZeile,
+  zeitraumImDateinamen,
+} from "./bwa-export.ts";
 import { bwaKumuliertText, bwaZeitraumText } from "./bwa-zeitraum.ts";
 
 /* Export der BWA (#1635): Zeitraum im Dateinamen, Kopf, CSV. Alle Daten sind erfunden. */
@@ -242,9 +253,54 @@ describe("BWA als CSV", () => {
     expect(csv).toContain("Raumkosten;Bisherige Buchungen 2025;–;300,00");
     expect(csv).toContain("Raumkosten;Dauerbelege;Büromiete;200,00");
     expect(csv).toContain("Erlöse aus betrieblicher Tätigkeit;Von Hand;–;100,00");
+    // Der Record steht absichtlich mit raum vor erloese; der Export folgt der Form.
+    const block = csv.slice(csv.indexOf("Planherkunft")).join("\n");
+    expect(block.indexOf("Erlöse aus betrieblicher Tätigkeit;Von Hand")).toBeLessThan(block.indexOf("Raumkosten;Bisherige Buchungen 2025"));
 
     const ohnePlan = { ...beispiel, planHerkunft };
     expect(bwaToCsv(ohnePlan)).toBe(bwaToCsv(beispiel));
+  });
+
+  it("Planherkunft folgt den exportierten BWA-Zeilen, mit Sichtbarkeit und Nullbeträgen", () => {
+    const e: BwaExport = {
+      ...beispiel,
+      vergleichArt: "plan",
+      vergleich: beispiel.zeitraum,
+      vergleichKumuliert: beispiel.kumuliert,
+      leer: false,
+      zeilen: [
+        zeile("erloese", "Erlöse", "zeile", 100, 100),
+        zeile("material", "Material", "zeile", 0, 0),
+        zeile("raum", "Raumkosten", "zeile", 20, 20),
+        zeile("summeKosten", "Summe der Kosten", "summe", 0, 0),
+      ],
+      // Absichtlich entgegen der Form: raum → material → erloese. Die Summe hat keine Herkunft.
+      planHerkunft: {
+        raum: [
+          { herkunft: "Raum null", bezeichnung: "", betrag: 0 },
+          { herkunft: "Raum positiv", bezeichnung: "Miete", betrag: 20 },
+        ],
+        material: [{ herkunft: "Ausgeblendet", bezeichnung: "", betrag: 0 }],
+        erloese: [{ herkunft: "Erlös", bezeichnung: "", betrag: 100 }],
+      },
+    };
+    const kompakt = (x: BwaExport) => bwaPlanHerkunft(x).map((z) => [z.zeile, z.herkunft, z.bezeichnung, z.betrag]);
+
+    expect(bwaExportZeilen(e).map((z) => z.key)).toEqual(["erloese", "raum", "summeKosten"]);
+    expect(kompakt(e)).toEqual([
+      ["Erlöse", "Erlös", "–", 100],
+      ["Raumkosten", "Raum null", "–", 0],
+      ["Raumkosten", "Raum positiv", "Miete", 20],
+    ]);
+
+    // Mit „Leere Zeilen anzeigen“ ist Material tatsächlich exportiert und steht in Formreihenfolge dazwischen.
+    expect(bwaExportZeilen({ ...e, leer: true }).map((z) => z.key)).toEqual(["erloese", "material", "raum", "summeKosten"]);
+    expect(kompakt({ ...e, leer: true })).toEqual([
+      ["Erlöse", "Erlös", "–", 100],
+      ["Material", "Ausgeblendet", "–", 0],
+      ["Raumkosten", "Raum null", "–", 0],
+      ["Raumkosten", "Raum positiv", "Miete", 20],
+    ]);
   });
 
   it("entfällt der gewählte Vergleich, steht im Kopf, welcher, und in den Hinweisen, warum", () => {

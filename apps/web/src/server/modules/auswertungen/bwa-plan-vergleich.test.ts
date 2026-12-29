@@ -129,6 +129,17 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
         raum: [{ herkunft: "Von Hand", bezeichnung: "", betrag: 50_000 }],
       },
     });
+    // Der Record folgt hier der Eingabe instandhaltung → raum, die Form 43 exportiert raum → instandhaltung.
+    const exportAuswahl = { zeitraum: MAERZ, vergleich: "plan" as const, leer: false };
+    const exportBericht = await auswertungen.bwaExport(exportAuswahl, "2026-04-03");
+    expect(exportBericht.planHerkunft).toEqual(b.plan!.herkunft);
+    const exportCsv = await auswertungen.bwaDatei(exportAuswahl, "csv", "2026-04-03");
+    const csv = exportCsv.format === "csv" ? exportCsv.csv : "";
+    const block = csv.slice(csv.indexOf("Planherkunft"));
+    const raum = block.indexOf("Raumkosten;Von Hand");
+    const instandhaltung = block.indexOf("Bisherige Buchungen 2025");
+    expect(raum).toBeGreaterThanOrEqual(0);
+    expect(instandhaltung).toBeGreaterThan(raum);
     // „Warum?“ zerlegt nach Kontakt; ein Plan hat keine Kontakte
     expect(await bwa.bwaWarum(MAERZ, "plan", "instandhaltung")).toBeNull();
     // Die anderen Vergleiche haben weder die Zeile noch die Spalten
