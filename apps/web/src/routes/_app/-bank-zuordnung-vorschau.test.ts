@@ -51,6 +51,7 @@ describe("Vorschau unter „Zugeordnet“ zeigt das richtige Ziel (#2187, Review
 
   it("übernommene Rechnung: erst die Antwort zur E-Rechnung, dann Darstellung oder PDF (#3902)", () => {
     const html = vorschau(zuordnung({ kind: "invoice", invoiceId: "r7", invoiceUebernommen: true }), "Rechnung SHOP-117");
+    expect(html).toContain("Übernommene Rechnung");
     expect(html).toContain("Vorschau wird geladen");
   });
 

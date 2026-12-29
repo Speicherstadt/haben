@@ -10,6 +10,7 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung einer übernommenen Rechnung (Post
   let foreign: typeof import("./fremdrechnung.ts");
   let modul: typeof import("./e-rechnung.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let bank: typeof import("../bank/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
   const xml = readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
@@ -18,6 +19,7 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung einer übernommenen Rechnung (Post
     sql = await setupTestDb();
     foreign = await import("./fremdrechnung.ts");
     modul = await import("./e-rechnung.ts");
+    bank = await import("../bank/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
   }, 30_000);
 
@@ -26,7 +28,9 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung einer übernommenen Rechnung (Post
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+    await leeren(
+      sql,
+    )`truncate journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company, bank_accounts, bank_imports, bank_transactions, allocations cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
                                    payment_term_days, skonto)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 1', '198/113/10010',
@@ -79,5 +83,20 @@ describe.skipIf(!testDatabaseUrl)("E-Rechnung einer übernommenen Rechnung (Post
       select contact_id, issue_date, due_date, ${xml} from invoices limit 1 returning id`;
     expect(await modul.rechnungERechnung(eigene!.id)).toEqual({ art: "keine" });
     expect(await modul.rechnungERechnungAnhang(eigene!.id, 0)).toBeNull();
+  });
+
+  it("sagt der Bankseite, welche zugeordnete Rechnung übernommen ist: nur dort steht die E-Rechnung", async () => {
+    const id = await uebernehmen(xml);
+    const [eigene] = await sql`insert into invoices (contact_id, issue_date, due_date)
+      select contact_id, issue_date, due_date from invoices limit 1 returning id`;
+    const [konto] = await sql`insert into bank_accounts (name, iban) values ('Konto', 'DE89370400440532013000') returning id`;
+    const [abruf] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'x.csv', 'x', 'csv', 1, 0) returning id`;
+    const [umsatz] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, dedup_hash)
+      values (${konto!.id}, ${abruf!.id}, '2026-09-26', 11900, 'EUR', 'x') returning id`;
+    await sql`insert into allocations (transaction_id, kind, invoice_id, amount, date) values
+      (${umsatz!.id}, 'invoice', ${id}, 100, '2026-09-26'), (${umsatz!.id}, 'invoice', ${eigene!.id}, 100, '2026-09-26')`;
+    const zuordnungen = (await bank.transactionDetail(umsatz!.id))!.allocations;
+    expect(Object.fromEntries(zuordnungen.map((z) => [z.invoiceId, z.invoiceUebernommen]))).toEqual({ [id]: true, [eigene!.id]: false });
   });
 });

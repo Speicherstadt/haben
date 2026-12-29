@@ -50,7 +50,7 @@ export function ZuordnungVorschau({ offen, onClose }: { offen: OffeneVorschau; o
   return (
     <PreviewDialog
       label={offen.titel}
-      caption={ziel.art === "rechnung" ? "Gespeichertes PDF" : ziel.filename}
+      caption={ziel.art === "beleg" ? ziel.filename : ziel.uebernommen ? "Übernommene Rechnung" : "Gespeichertes PDF"}
       onClosing={() => offen.knopf.focus()}
       onDismissed={() => {}}
       onClose={onClose}
