@@ -294,6 +294,9 @@ export async function lohnFristen(c: Kontext): Promise<Frist[]> {
   return fristen;
 }
 
+/** Ältere Abschlüsse stehen nicht in den Fristen: Haben führt die Hinterlegung erst seit 2026 dort, sie stünden sonst alle als überfällig da (#4378) */
+const HINTERLEGUNG_AB = 2025;
+
 /**
  * GmbH und UG: Jahresabschluss beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag
  * (§ 325 Abs. 1a HGB, #4378); erledigt mit dem Vermerk auf der Seite Jahresabschluss (#2174). Das Datum ist dasselbe wie dort und
@@ -302,7 +305,7 @@ export async function lohnFristen(c: Kontext): Promise<Frist[]> {
  */
 export function hinterlegungFristen(c: Kontext, vermerkt: number[]): Frist[] {
   if (!isKapitalgesellschaft(c.company.rechtsform)) return [];
-  const ab = Math.max(erstesWirtschaftsjahr(c), c.company.ersteJahreserklaerung ?? 0);
+  const ab = Math.max(HINTERLEGUNG_AB, erstesWirtschaftsjahr(c), c.company.ersteJahreserklaerung ?? 0);
   const jahre = Array.from({ length: Math.max(0, kalenderjahr(c.today) - ab + 1) }, (_, i) => ab + i);
   return jahre.flatMap((year): Frist[] => {
     const datum = hinterlegungFrist(wirtschaftsjahr(year, { beginnMonat: c.company.wirtschaftsjahrBeginn })!.bis);

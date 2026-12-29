@@ -145,17 +145,31 @@ describe("Hinterlegung des Jahresabschlusses (#4378)", () => {
   });
 
   it("beginnt mit dem Jahr, in dem das erste Wirtschaftsjahr endet, oder mit der ersten Jahreserklärung aus Haben", () => {
-    const ids = (company: Partial<Kontext["company"]>) => hinterlegungFristen(firma(company), []).map((f) => f.id);
-    expect(ids({})[0]).toBe("hinterlegung-2024");
-    expect(ids({ wirtschaftsjahrBeginn: 10 })[0]).toBe("hinterlegung-2025");
-    expect(ids({ ersteJahreserklaerung: 2025 })[0]).toBe("hinterlegung-2025");
-    expect(ids({ wirtschaftsjahrBeginn: 10, ersteJahreserklaerung: 2024, foundedOn: "2024-10-01" })[0]).toBe("hinterlegung-2025");
+    const erste = (company: Partial<Kontext["company"]>, start = "2025-10") =>
+      hinterlegungFristen({ ...firma(company, start), today: "2027-03-01" }, [])[0]?.id;
+    expect(erste({})).toBe("hinterlegung-2025");
+    expect(erste({ wirtschaftsjahrBeginn: 10 })).toBe("hinterlegung-2026");
+    expect(erste({ ersteJahreserklaerung: 2026 })).toBe("hinterlegung-2026");
+    expect(erste({ wirtschaftsjahrBeginn: 10, ersteJahreserklaerung: 2025, foundedOn: "2025-10-01" })).toBe("hinterlegung-2026");
+  });
+
+  it.each([
+    ["Buchungen seit 2022", {}],
+    ["erste Jahreserklärung aus Haben 2023", { ersteJahreserklaerung: 2023, foundedOn: "2020-05-01" }],
+  ])("%s: frühestens der Abschluss 2025, ältere stehen nicht als überfällig da", (_, company) => {
+    const c = { ...firma(company, "2022-01"), today: "2026-12-29" };
+    expect(termine(c)).toEqual([
+      ["hinterlegung-2025", "2026-12-31", "offen"],
+      ["hinterlegung-2026", "2027-12-31", "offen"],
+    ]);
+  });
+
+  it("frühestens der Abschluss 2025 heißt bei abweichendem Wirtschaftsjahr: das 2025 endende", () => {
+    const c = { ...firma({ wirtschaftsjahrBeginn: 10 }, "2022-01"), today: "2026-03-01" };
+    expect(termine(c)[0]).toEqual(["hinterlegung-2025", "2026-09-30", "offen"]);
   });
 
   it("nur im Fenster der Liste", () => {
-    expect(hinterlegungFristen({ ...firma({}), relevant: (datum) => datum <= "2026-12-31" }, []).map((f) => f.id)).toEqual([
-      "hinterlegung-2024",
-      "hinterlegung-2025",
-    ]);
+    expect(termine({ ...firma({}), relevant: (datum) => datum <= "2026-12-31" })).toEqual([["hinterlegung-2025", "2026-12-31", "offen"]]);
   });
 });

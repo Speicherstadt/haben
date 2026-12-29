@@ -68,7 +68,7 @@ function FristenHilfe() {
     <HilfeTipp name="Welche Fristen hier stehen">
       <ul>
         <li>Umsatzsteuer-Voranmeldungen (UStVA), Jahreserklärungen und Vorauszahlungen</li>
-        <li>Hinterlegung des Jahresabschlusses bei GmbH und UG</li>
+        <li>Hinterlegung des Jahresabschlusses bei GmbH und UG, ab dem Abschluss 2025</li>
         <li>
           Einspruchsfristen aus dem <Link to="/finanzamt">ELSTER-Postfach</Link> und der Ablauf des Zertifikats
         </li>

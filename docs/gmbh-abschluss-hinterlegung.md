@@ -12,7 +12,7 @@ Wo diese Seite 1. Januar und 31.12. nennt, gelten bei einem abweichenden [Wirtsc
 Eine Kleinstkapitalgesellschaft (§ 267a HGB) muss ihren Jahresabschluss nicht offenlegen, sondern kann nur die Bilanz beim Unternehmensregister hinterlegen (§ 326 Abs. 2 HGB). Dritte sehen sie dann nur auf Antrag und gegen Gebühr.
 
 > [!IMPORTANT]
-> Die Frist endet ein Jahr nach dem Bilanzstichtag, für 2025 also am 31.12.2026 (§ 325 Abs. 1a HGB); wer sie versäumt, riskiert ein Ordnungsgeld (§ 335 HGB). Sie steht auch unter [Fristen](fristen.md).
+> Die Frist endet ein Jahr nach dem Bilanzstichtag, für 2025 also am 31.12.2026 (§ 325 Abs. 1a HGB); wer sie versäumt, riskiert ein Ordnungsgeld (§ 335 HGB). Ab dem Abschluss 2025 steht sie auch unter [Fristen](fristen.md).
 
 ## So gehst du vor
 
