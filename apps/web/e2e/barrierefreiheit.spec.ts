@@ -891,7 +891,7 @@ test("Kontrollkästchen mit Hinweis am Desktop: Name, Beschreibung, Flucht des H
   await open(page, "/einstellungen");
   await firmaAufklappen(page);
   const faelle = [
-    { name: "Kleinunternehmer nach § 19 UStG", hinweis: /^Rechnungen ohne Umsatzsteuer, keine Voranmeldung/ },
+    { name: "Kleinunternehmer nach § 19 UStG", hinweis: /^Rechnungen ohne Umsatzsteuer, in der Regel keine Voranmeldung/ },
     { name: "Basiszinssatz automatisch abrufen", hinweis: /^Haben fragt die Bundesbank nur nach dem 1\. Januar/ },
     { name: TAGESKURS },
   ];

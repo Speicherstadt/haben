@@ -253,7 +253,7 @@ Die Regeln für Agenten stehen in [`AGENTS.md`](https://github.com/Speicherstadt
 Bevor ein Pull Request ins [Review](#review) geht, egal von wem, beantwortet ein Maintainer oder Collaborator, der ihn nicht geschrieben hat, vier Fragen. Ein Befund braucht hier keinen roten Test, aber einen Beleg: eine Stelle im Diff, einen Satz aus der Quelle oder eine Regel.
 
 1. **Wollen wir das?**
-    - Es passt zu Haben (Buchhaltung für Freiberufler und kleine GmbHs, nichts aus [Bewusst nicht](roadmap.md#bewusst-nicht), nichts, was ohne Zertifizierung nicht geht) und hat ein Issue, am besten eine zugewiesene Karte ([Etwas übernehmen](#etwas-übernehmen)); ohne Issue entscheidet der Maintainer zuerst, ob er die Änderung will.
+    - Es passt zu Haben (Buchhaltung für Freiberufler und kleine GmbHs, nichts aus [Bewusst nicht](roadmap.md#bewusst-nicht), nichts, was ohne Zertifizierung nicht geht) und hat ein Issue, am besten eine zugewiesene Karte ([Etwas übernehmen](#etwas-übernehmen)); ohne Issue entscheidet der Maintainer zuerst, ob er die Änderung will, außer beim Fix einer Sicherheitslücke.
     - Es gibt sie noch nicht, und sie wurde nicht mit Grund abgelehnt.
     - Der Nutzen ist größer als die dauerhafte Last: Jede Einstellung, Abhängigkeit, Tabelle, externe Verbindung und jeder Sonderfall muss gepflegt werden, eine Migration bleibt für immer; eine neue Abhängigkeit braucht eine zur AGPL-3.0 passende Lizenz und Pflege.
     - Ein Thema je Pull Request; vorhandene Daten bleiben beim Update richtig, geänderte Schnittstellen nennt die Beschreibung; jedes Akzeptanzkriterium ist erfüllt, sonst `Refs #…`.
@@ -319,7 +319,7 @@ Welche Prüfungen ein Pull Request vor dem Merge braucht, steht unter [Welche Pr
 | --- | --- |
 | Alles nach den [nötigen Prüfungen](#welche-prüfungen-nötig-sind) bei grüner CI auf dem aktuellen Stand | vom Maintainer oder, mit dessen Zustimmung, von einem Collaborator, selbst oder über einen Agenten, den sie dafür aufrufen (Skills `beitrag-pruefen`, `prs-abarbeiten`) |
 | Fachlich heikel: was gebucht, versteuert, an ELSTER oder die Sozialversicherung gemeldet, ausgewertet oder festgeschrieben wird, dazu Migrationen auf bestehenden Daten | erst nach einem „OK“ des Maintainers auf eine kurze Zusammenfassung mit Quelle und Gegenrechnung ([Beiträge annehmen](#beiträge-annehmen)); „PR-Regeln“ weist auf Pfade und Paketversionen aus `.github/werkbank.json` hin, Buchungslogik anderswo prüft der Reviewer |
-| Ohne Issue, grundsätzliche Entscheidung, Ablehnen | entscheidet der Maintainer zuerst |
+| Ohne Issue (außer beim Fix einer Sicherheitslücke, [SECURITY.md](https://github.com/Speicherstadt/haben/blob/main/SECURITY.md)), grundsätzliche Entscheidung, Ablehnen | entscheidet der Maintainer zuerst |
 | Release | nur nach ausdrücklichem „OK“ des Maintainers ([Veröffentlichen](entwicklung-veroeffentlichen.md#veröffentlichen)) |
 | Ein Check ist auf dem Pull Request rot und auf `main` genauso: derselbe Job mit demselben Fehler | trotzdem, wie oben, wenn der Pull Request die fehlschlagende Stelle nicht berührt und nicht fachlich heikel ist; der Merge-Kommentar verlinkt den roten Lauf auf `main` |
 | Reparatur eines roten `main` | direkt auf `main`, vom Maintainer oder auf seine Anweisung: nur was den Check wieder grün macht, nichts fachlich Heikles (sonst als Pull Request), kein Test abgeschwächt; die Commit-Nachricht verlinkt den roten Lauf. Danach prüft jemand anderes den Commit, Befunde kommen als Pull Request |

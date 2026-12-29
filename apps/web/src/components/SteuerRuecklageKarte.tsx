@@ -4,6 +4,7 @@ import {
   parsePercent,
   periodLabel,
   periodsLabel,
+  prozentText,
   RUECKLAGE_SATZ_MAX,
   type BasisPoints,
   type Cents,
@@ -23,8 +24,11 @@ import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ScrollTable } from "./ScrollTable.tsx";
 import { Status } from "./Status.tsx";
 
+const ANRECHNUNG =
+  "Die Gewerbesteuer kann die Einkommensteuer mindern (§ 35 EStG). Stammt dein Prozentsatz aus einem Bescheid mit dieser Ermäßigung, ist sie schon berücksichtigt. Stammt er aus einem Jahr ohne Gewerbesteuer, legst du womöglich zu viel zurück.";
+
 /**
- * Steuer-Rücklage (#1629) auf der Seite Liquidität, nur im Einzelunternehmen: was für Einkommensteuer und Umsatzsteuer
+ * Steuer-Rücklage (#1629) auf der Seite Liquidität, nur im Einzelunternehmen: was für Einkommen-, Gewerbe- und Umsatzsteuer
  * zurückzulegen ist und ob die Konten reichen. Der Inhaber stellt den Prozentsatz ein, die Steuerberatung sieht ihn nur.
  */
 export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: SteuerRuecklageBericht; heute: string; rolle: string }) {
@@ -33,12 +37,12 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
     <section className="card" aria-labelledby="liq-ruecklage-titel">
       <h2 id="liq-ruecklage-titel">Steuer-Rücklage {jahr}</h2>
       <p className="small muted" style={{ margin: 0, maxWidth: 760 }}>
-        Was du ungefähr für die Steuer zurücklegen solltest: dein Prozentsatz vom Gewinn, abzüglich gezahlter Vorauszahlungen, dazu die offene Umsatzsteuer.
-        Eine Schätzung, kein Steuerbescheid: Haben berechnet die Einkommensteuer nicht und bucht hier nichts.
+        Die Schätzung umfasst deinen Anteil vom Gewinn und die offene {bericht.gewerbe && typeof bericht.gewerbe === "object" && "Gewerbe- und "}Umsatzsteuer.
+        Gezahlte Vorauszahlungen sind abgezogen. Haben berechnet die Einkommensteuer nicht und bucht hier nichts.
       </p>
       {ergebnis && satz !== null && (
         <>
-          <Ergebnis fehlt={ergebnis.fehlt} />
+          <Ergebnis ergebnis={ergebnis} gewerbe={bericht.gewerbe} />
           <div className="liq-ruecklage">
             <Rechnung bericht={bericht} ergebnis={ergebnis} satz={satz} heute={heute} />
             <Konten bericht={bericht} fehlt={ergebnis.fehlt} rolle={rolle} />
@@ -51,20 +55,19 @@ export function SteuerRuecklageKarte({ bericht, heute, rolle }: { bericht: Steue
   );
 }
 
+function ergebnisZusatz(gewerbe: SteuerRuecklageBericht["gewerbe"]) {
+  return typeof gewerbe === "string" ? "(ohne Gewerbesteuer)" : "";
+}
+
 /** „Gedeckt“ oder „Es fehlen …“; ohne bekannten Kontostand steht unter den Konten, was zu tun ist */
-function Ergebnis({ fehlt }: Pick<Ruecklage, "fehlt">) {
+function Ergebnis({ ergebnis, gewerbe }: { ergebnis: Ruecklage; gewerbe: SteuerRuecklageBericht["gewerbe"] }) {
+  const { fehlt } = ergebnis;
   if (fehlt === null) return null;
   return (
     <p className="liq-ruecklage-ergebnis" style={{ margin: 0 }}>
-      {fehlt > 0 ? (
-        <Status tone="warn" emphasis="notice" inline>
-          Es fehlen {formatEuro(fehlt)}
-        </Status>
-      ) : (
-        <Status tone="ok" inline>
-          Gedeckt
-        </Status>
-      )}
+      <Status tone={fehlt > 0 ? "warn" : "ok"} emphasis={fehlt > 0 ? "notice" : undefined} detail={ergebnisZusatz(gewerbe)} inline>
+        {ergebnisText(ergebnis)}
+      </Status>
     </p>
   );
 }
@@ -80,14 +83,22 @@ function Zeile({ name, betrag, stand = false }: { name: ReactNode; betrag: Cents
 }
 
 function Rechnung({ bericht, ergebnis, satz, heute }: { bericht: SteuerRuecklageBericht; ergebnis: Ruecklage; satz: BasisPoints; heute: string }) {
-  const { jahr, gewinn, gezahlt, umsatzsteuer, sondervorauszahlungen } = bericht;
+  const { jahr, gewinn, gezahlt, gewerbe, umsatzsteuer, sondervorauszahlungen } = bericht;
+  const gewst = typeof gewerbe === "object" ? gewerbe : null;
   return (
     <ScrollTable className="report-table" aria-label="Zurückzulegen">
       <tbody>
         <Zeile name={`Gewinn ${formatZeitraumAbJahresanfang(heute)}`} betrag={gewinn} />
         <Zeile name={`Davon ${formatPercent(satz)}`} betrag={ergebnis.anteil} />
-        <Zeile name={`Gezahlte Vorauszahlungen ${jahr}`} betrag={-gezahlt} />
+        <Zeile name={gewst ? `Vorauszahlungen ${jahr} für Einkommensteuer, Soli und Kirchensteuer` : `Gezahlte Vorauszahlungen ${jahr}`} betrag={-gezahlt} />
         <Zeile name="Noch für die Einkommensteuer" betrag={ergebnis.einkommensteuer} />
+        {gewst && (
+          <>
+            <Zeile name={`Gewerbesteuer (Hebesatz ${prozentText(gewst.hebesatz)} %)`} betrag={gewst.betrag} />
+            <Zeile name="Gezahlte Gewerbesteuer-Vorauszahlungen" betrag={-gewst.gezahlt} />
+            <Zeile name="Noch für die Gewerbesteuer" betrag={ergebnis.gewerbesteuer} />
+          </>
+        )}
         <Zeile name={umsatzsteuer.bis ? `Offene Umsatzsteuer bis ${periodLabel(umsatzsteuer.bis)}` : "Offene Umsatzsteuer"} betrag={umsatzsteuer.betrag} />
         {sondervorauszahlungen.map((s) => (
           <Zeile key={s.jahr} name={`USt-Sondervorauszahlung ${s.jahr}`} betrag={s.betrag} />
@@ -150,15 +161,35 @@ export function ruecklageHinweise({ jahr, gezahlt, keineVorauszahlungen, gewerbe
       : []),
     ...(ergebnis && gezahlt > ergebnis.anteil ? ["Du hast mehr vorausgezahlt als deinen Anteil vom Gewinn. Die Umsatzsteuer mindert das nicht."] : []),
     ...konten.filter((k) => k.stand === null).map((k) => `Für ${k.name} kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.`),
-    "Abgezogen sind nur Einkommensteuer, Soli und Kirchensteuer, die im Bankabgleich zugeordnet sind. Was du von einem Privatkonto gezahlt hast, fehlt, auch wenn das Konto in Haben steht.",
-    ...(gewerbe ? ["Gewerbesteuer ist nicht eingerechnet. Liegt dein Gewerbeertrag über dem Freibetrag, leg auch dafür etwas zurück."] : []),
+    `Abgezogen sind nur Vorauszahlungen, die du im Bankabgleich für ${jahr} zugeordnet hast. Einkommensteuer, Soli und Kirchensteuer vom Privatkonto fehlen.`,
+    ...(gewerbe === "mehrereBetriebe" ? ["Bei mehreren Betrieben ist die Gewerbesteuer nicht eingerechnet. Leg dafür gesondert etwas zurück."] : []),
     `Stehen für ${jahr - 1} noch der Steuerbescheid oder die Umsatzsteuer-Jahreserklärung aus, leg auch dafür etwas zurück.`,
   ];
 }
 
 function Hinweise({ bericht, rolle }: { bericht: SteuerRuecklageBericht; rolle: string }) {
+  const jahreserklaerung = siehtSeite(rolle, `/jahreserklaerung/${bericht.jahr}`);
+  const { gewerbe } = bericht;
   return (
     <ul className="small muted liq-hinweise">
+      {gewerbe === "ohneHebesatz" && (
+        <li>
+          Die Gewerbesteuer ist nicht eingerechnet, weil der Hebesatz der Gemeinde fehlt.{" "}
+          {jahreserklaerung && (
+            <Link to="/jahreserklaerung/$jahr" params={{ jahr: String(bericht.jahr) }} hash="gewerbesteuer">
+              Hebesatz in der Jahreserklärung {bericht.jahr} eintragen
+            </Link>
+          )}
+        </li>
+      )}
+      {gewerbe && typeof gewerbe === "object" && gewerbe.vorgeschlagen && (
+        <li>
+          {jahreserklaerung
+            ? "Haben rechnet mit dem Vorschlag aus dem Vorjahr. Prüfe Hebesatz und Gewerbeverlust in der Jahreserklärung."
+            : "Für Hebesatz und Gewerbeverlust gilt der Vorschlag aus dem Vorjahr."}
+        </li>
+      )}
+      {gewerbe && !darf(rolle, "inhaber") && <li>{ANRECHNUNG}</li>}
       {ruecklageHinweise(bericht).map((h, i) => (
         <li key={h}>
           {h}
@@ -194,7 +225,8 @@ export function ruecklageMeldung(satz: BasisPoints | null, bericht: SteuerRueckl
   if (satz === null) return "Prozentsatz entfernt.";
   const { ergebnis } = bericht;
   if (!ergebnis) return "Prozentsatz gespeichert.";
-  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis)}.`;
+  const zusatz = ergebnisZusatz(bericht.gewerbe);
+  return `Prozentsatz gespeichert. ${ergebnisText(ergebnis)}${zusatz ? ` ${zusatz}` : ""}.`;
 }
 
 function SatzForm({ bericht }: { bericht: SteuerRuecklageBericht }) {
@@ -228,7 +260,12 @@ function SatzForm({ bericht }: { bericht: SteuerRuecklageBericht }) {
       <div className="form-row liq-ruecklage-satz">
         <Field
           label="Anteil vom Gewinn (%)"
-          hint="Für Einkommensteuer, Soli und Kirchensteuer. Anhaltspunkt: die Steuer aus dem letzten Bescheid geteilt durch den Gewinn jenes Jahres, wenn du keine anderen Einkünfte hattest. Leer heißt keine Berechnung."
+          hint={
+            <>
+              Für Einkommensteuer, Soli und Kirchensteuer. Ohne weitere Einkünfte kannst du die Steuer laut Bescheid durch den damaligen Gewinn teilen. Leer
+              heißt keine Berechnung.{bericht.gewerbe && ` ${ANRECHNUNG}`}
+            </>
+          }
           error={error("ruecklageSatz")}
         >
           {(control) => <input {...control} name="ruecklageSatz" inputMode="decimal" className="num" value={wert} onChange={(e) => setWert(e.target.value)} />}

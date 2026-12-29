@@ -13,7 +13,6 @@ import {
 } from "@haben/core";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { EuSchwelleAbschnitt } from "../../../components/umsatzsteuer/EuSchwelleAbschnitt.tsx";
 import { FristenAbschnitt } from "../../../components/umsatzsteuer/FristenAbschnitt.tsx";
@@ -27,7 +26,7 @@ import type { Aufklappen } from "../../../components/firma/EinklappAbschnitt.tsx
 import type { PageData } from "./-zeitraum-quellen.tsx";
 import { type FieldKey, KennzahlenLinks, KennzahlenTabelle } from "./-zeitraum-kennzahlen.tsx";
 import { AbgabeSpalte, anmeldbar, useVoranmeldungAktionen, ZeitraumAblauf } from "./-zeitraum-abgabe.tsx";
-import { ZeitraumHinweise } from "./-zeitraum-hinweise.tsx";
+import { KleinunternehmerHinweis, ZeitraumHinweise } from "./-zeitraum-hinweise.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { ZeitraumAuswahl, Zeitraumwahl } from "../../../components/Zeitraumwahl.tsx";
 import { IM_KALENDERJAHR, zeitraumSchritt } from "../../../lib/jahre.ts";
@@ -266,14 +265,7 @@ function VatReturnEditor({
         <form ref={pruefung.form} noValidate className="card" onSubmit={speichern} aria-labelledby="kz-heading">
           <h2 id="kz-heading">Kennzahlen</h2>
           {data.kleinunternehmer && (
-            <div className="banner banner-info" role="status">
-              <Icon name="info" />
-              <span>
-                Du bist als Kleinunternehmer (§ 19 UStG) eingetragen und gibst in der Regel keine Voranmeldung ab. Nötig ist sie nur, wenn du selbst Steuer
-                schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge), für Ware aus der EU (innergemeinschaftlicher Erwerb) oder bei
-                Ist-Versteuerung für eine Leistung aus der Zeit vor deinem Wechsel, die dir jetzt bezahlt wird.
-              </span>
-            </div>
+            <KleinunternehmerHinweis pflichtig={data.pflichtig} schuldetSelbst={data.schuldetSelbst} gesendet={locked || current?.berichtigt === true} />
           )}
           {drift && (
             <div className="banner" role="alert">

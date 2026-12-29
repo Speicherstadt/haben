@@ -53,7 +53,7 @@ Filter, Suche, Zeitraum und Sortierung stehen in der Adresse; ein Link zeigt die
 - **Ohne Steuer und Betrag:** Bei § 13b und innergemeinschaftlichem Erwerb steht dort wie auf dem Beleg keine Steuer; abgelegte Belege und Verträge stehen ohne Betrag da.
 - **Ungebuchte** kommen mit; ohne Belegdatum beginnt der Name mit `ohne-Datum`.
 
-Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für XML und HEIC zeigt Haben keine Vorschau, sondern einen Link zum Öffnen der Datei.
+Mit **Original herunterladen** im Menü **⋯** bekommst du die Datei so zurück, wie du sie hochgeladen hast. Für HEIC und für XML, das Haben nicht [als E-Rechnung anzeigen](belege-e-rechnung.md#e-rechnung-ansehen) kann, zeigt es keine Vorschau, sondern einen Link zum Öffnen der Datei.
 
 ## Status
 

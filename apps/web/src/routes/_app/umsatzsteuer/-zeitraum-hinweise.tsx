@@ -92,3 +92,23 @@ export function ZeitraumHinweise({ data }: { data: PageData }) {
     </>
   );
 }
+
+/**
+ * Ob ein Kleinunternehmer den Zeitraum meldet: `pflichtig` wie bei den Fristen. Schuldet er darin Steuer und ist er trotzdem
+ * nicht zu melden, passt er nicht zur Einstellung (`periodProblem` sagt es) oder liegt vor der ersten Voranmeldung aus Haben;
+ * „keine Voranmeldung“ stünde dann neben einer Zahllast. Eine gesendete (`gesendet`, auch im Entwurf ihrer Berichtigung) ist
+ * zu berichtigen, auch wenn eine Gutschrift die Steuer danach aufhebt
+ */
+export function KleinunternehmerHinweis({ pflichtig, schuldetSelbst, gesendet }: { pflichtig: boolean; schuldetSelbst: boolean; gesendet: boolean }) {
+  if (!pflichtig && (schuldetSelbst || gesendet)) return null;
+  return (
+    <div className="banner banner-info" role="status">
+      <Icon name="info" />
+      <span>
+        {pflichtig
+          ? "Auch als Kleinunternehmer (§ 19 UStG) gibst du für diesen Zeitraum eine Voranmeldung ab, weil du darin selbst Umsatzsteuer schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder für Ware aus der EU (innergemeinschaftlicher Erwerb). Das verlangt §\u00a018 Abs.\u00a04a UStG."
+          : "Für diesen Zeitraum ist keine Steuer gebucht, die du selbst schuldest, etwa für Leistungen ausländischer Unternehmer an dich (Reverse Charge) oder für Ware aus der EU (innergemeinschaftlicher Erwerb). Dann gibst du als Kleinunternehmer (§ 19 UStG) in der Regel keine Voranmeldung ab. Nötig ist sie bei Ist-Versteuerung für eine Leistung aus der Zeit vor deinem Wechsel, die dir jetzt bezahlt wird."}
+      </span>
+    </div>
+  );
+}

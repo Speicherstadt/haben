@@ -86,7 +86,7 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
     - Storno und Privatkennzeichnung prüfen erst in einer zweiten Abfrage, ob der Umsatz noch offen ist. Das Storno prüft dabei auch die Privatkennzeichnung. So sehen sie auch Änderungen, die während des Wartens auf die Umsatzsperre abgeschlossen wurden.
     - Wer an vorhandene Kontakte Debitoren oder Kreditoren vergibt (DATEV-Export, DATEV-Stammdaten, Umzug), sperrt mit `lockLedgerAccounts` erst alle diese Kontakte nach ID (`FOR NO KEY UPDATE`), dann die Firmenzeile. `updateContact` hält seinen Kontakt schon und nimmt die Firmenzeile danach.
     - Die SEPA-Datei sperrt die gewählten Belege, dann mit `lockContacts` ihre Lieferanten, und prüft danach, dass jede Überweisung noch an die gezeigte IBAN geht.
-    - Verbindet jemand eine Bank oder wählt Konten, sperrt `verbindungenSperren` zuerst alle Bankverbindungen: Dabei kann ein Konto neu entstehen und ein anderes aus einer bestehenden Verbindung fallen.
+    - Verbindet jemand eine Bank oder wählt Konten, kann ein Konto neu entstehen und ein anderes aus einer bestehenden Verbindung fallen. Deshalb nimmt `verbindungenSperren` vor allem anderen eine gemeinsame Sperre (Advisory Lock), dann alle Bankverbindungen; vor der ersten Verbindung gibt es noch keine Zeile zum Sperren.
 - **Webhooks.** `melden` nimmt die Hash-Kette, bevor es die Webhooks sperrt, auch wenn die Aktion noch nichts Protokolliertes geschrieben hat. Deshalb nimmt auch das Löschen eines Webhooks die Kette vor seiner Zeile.
 
 ### Bankumsatz zuordnen

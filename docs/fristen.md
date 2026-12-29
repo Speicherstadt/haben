@@ -31,9 +31,9 @@ Ausnahmen und Einzelheiten:
 - **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet.
 
     Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
-- **Voranmeldung:** keine, wenn du befreit bist, und keine für Monate als Kleinunternehmer (Stand am Ende des Zeitraums).
+- **Voranmeldung:** keine, wenn du befreit bist. Als Kleinunternehmer (Stand am Ende des Zeitraums) zeigt Haben sie bei jeder Einstellung, aber nur für Zeiträume, in denen du [selbst Umsatzsteuer schuldest](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer); die Frist erscheint, sobald der erste solche Beleg gebucht ist.
 - **Zusammenfassende Meldung:** keine Dauerfristverlängerung; sie geht an das BZSt und verschiebt sich daher nur bei Wochenende und bundesweiten Feiertagen.
-- **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung keine für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist, auch wenn du sie [wegen selbst geschuldeter Steuer](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung) abgeben musst.
+- **Jahreserklärungen:** für 2020 bis 2023 die verlängerten Fristen (1.11.2021, 31.10.2022, 2.10.2023, 2.9.2024); die Umsatzsteuererklärung für Jahre ab 2024, in denen du am 31.12. Kleinunternehmer bist, nur mit [selbst geschuldeter Steuer](jahreserklaerung-umsatzsteuer.md#umsatzsteuererklärung).
 - **Lohn:** Lohnsteuer-Anmeldung und Lohnsteuerbescheinigung erst für Zeiträume mit festgeschriebenen Abrechnungen, die SV-Meldungen ab dem ersten Lohnlauf in Haben.
 
     Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn-steueranmeldung.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.

@@ -70,11 +70,11 @@ function FristZeile({ frist, today, inSerie }: { frist: Frist; today: string; in
     <Zeile frist={frist} today={today} inSerie={inSerie}>
       <span className="fristen-titel">
         <a href={frist.link}>{titel}</a>
-        {/* Die Voranmeldung kehrt ständig wieder und ist im Seitenkopf erklärt */}
-        {!VORANMELDUNG.test(frist.titel) && (
+        {/* Die Voranmeldung kehrt ständig wieder und ist im Seitenkopf erklärt; Kleinunternehmer brauchen den Grund */}
+        {(frist.grund || !VORANMELDUNG.test(frist.titel)) && (
           <Erklaerung name={`Erklärung zu ${titel}`}>
             {ART[frist.art].klartext}
-            {frist.detail && `: ${frist.detail}`}
+            {frist.detail && `: ${frist.grund ?? frist.detail}`}
           </Erklaerung>
         )}
       </span>

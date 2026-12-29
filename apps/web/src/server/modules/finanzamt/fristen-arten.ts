@@ -6,6 +6,7 @@ import {
   gewinnermittlungImJahr,
   isKapitalgesellschaft,
   kapestFrist,
+  lastMonthOfPeriod,
   lstaFrist,
   lstaLabel,
   lstbFrist,
@@ -13,16 +14,18 @@ import {
   periodKey,
   periodLabel,
   sondervorauszahlungTermin,
+  ustErklaerungGeschuldet,
   zaehlendeZeitraeume,
   vorauszahlungstermine,
   isZmJahr,
   zmFristVon,
   type Bundesland,
+  type VatPeriod,
 } from "@haben/core";
 import { type kleinunternehmerHistory, lastDayOfMonth, type loadCompany } from "../stammdaten/index.ts";
 import { kapestAnmeldungen } from "../ausschuettung/index.ts";
 import { lstaZeitraeume, lstbJahre } from "../lohn/index.ts";
-import { type loadDauerfrist, type loadFrequencies, voranmeldungenAb, zmZeitraeume } from "../umsatzsteuer/index.ts";
+import { type loadDauerfrist, type loadFrequencies, type SelbstGeschuldet, voranmeldungenAb, zmZeitraeume } from "../umsatzsteuer/index.ts";
 import { svFristen } from "../sv-meldungen/index.ts";
 import type { Frist } from "./fristen.ts";
 
@@ -48,22 +51,27 @@ export interface Kontext {
   /** Im Fenster: Erledigtes der letzten 60 Tage, Offenes ohne Grenze */
   relevant: (datum: string, offen: boolean) => boolean;
   kleinunternehmerAm: Awaited<ReturnType<typeof kleinunternehmerHistory>>;
+  /** Zeiträume und Jahre, für die auch ein Kleinunternehmer Umsatzsteuer erklärt */
+  selbstGeschuldet: SelbstGeschuldet;
 }
 
 export type Frequencies = Awaited<ReturnType<typeof loadFrequencies>>;
 export type Dauerfrist = Awaited<ReturnType<typeof loadDauerfrist>>;
 
+const GRUND_KLEINUNTERNEHMER =
+  "auch als Kleinunternehmer nötig, weil du in diesem Zeitraum selbst Umsatzsteuer schuldest, etwa für Leistungen aus dem Ausland oder Ware aus der EU (§ 18 Abs. 4a UStG)";
+
 /**
  * Umsatzsteuer-Voranmeldungen: jeder Zeitraum, der zählt (`zaehlendeZeitraeume`: ab `voranmeldungenAb`, nicht
- * befreit, nicht als Kleinunternehmer), bis zum letzten mit Fälligkeit im Fenster. Dieselbe Regel nehmen /umsatzsteuer
- * und die Voranmeldung (#2103).
+ * befreit, als Kleinunternehmer nur mit selbst geschuldeter Steuer), bis zum letzten mit Fälligkeit im Fenster. Dieselbe
+ * Regel nehmen /umsatzsteuer und die Voranmeldung (#2103).
  */
 export function ustvaFristen(c: Kontext, sentReturns: { year: number; month: number }[], frequencies: Frequencies, dauerfrist: Dauerfrist): Frist[] {
   const fristen: Frist[] = [];
   const sent = new Set(sentReturns.map((r) => periodKey(r)));
-  const periods = zaehlendeZeitraeume(frequencies, parsePeriodKey(voranmeldungenAb(c.company, c.start))!, parsePeriodKey(c.bis.slice(0, 7))!, (m) =>
-    c.kleinunternehmerAm(lastDayOfMonth(m.year, m.month)),
-  );
+  const start = parsePeriodKey(voranmeldungenAb(c.company, c.start))!;
+  const kleinunternehmer = (letzterMonat: VatPeriod) => c.kleinunternehmerAm(lastDayOfMonth(letzterMonat.year, letzterMonat.month));
+  const periods = zaehlendeZeitraeume(frequencies, start, parsePeriodKey(c.bis.slice(0, 7))!, kleinunternehmer, c.selbstGeschuldet.imZeitraum);
   for (const period of periods) {
     // Mit Dauerfristverlängerung einen Monat später (§ 46 UStDV)
     const datum = dueDate(period, c.bundesland, dauerfristActive(dauerfrist, period.year));
@@ -74,7 +82,9 @@ export function ustvaFristen(c: Kontext, sentReturns: { year: number; month: num
       art: "ustva",
       datum,
       titel: `Umsatzsteuer-Voranmeldung ${periodLabel(period)}`,
-      detail: "Abgabe und Zahlung der Zahllast",
+      ...(kleinunternehmer(lastMonthOfPeriod(period))
+        ? { detail: `Abgabe und Zahlung der Zahllast; ${GRUND_KLEINUNTERNEHMER}`, grund: GRUND_KLEINUNTERNEHMER }
+        : { detail: "Abgabe und Zahlung der Zahllast" }),
       status: erledigt ? "erledigt" : "offen",
       link: `/umsatzsteuer/${periodKey(period)}`,
     });
@@ -146,8 +156,9 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
   const erstesWirtschaftsjahr = ab === null ? gewinnAb(buchungAb) : foundedOn ? gewinnAb(foundedOn < buchungAb ? foundedOn : buchungAb) : ab;
   for (let year = ab ?? kalenderjahr(c.start); year <= kalenderjahr(c.today); year++) {
     const datum = abgabefrist(year, c.bundesland);
-    // Kleinunternehmer geben erst ab 2024 keine Umsatzsteuererklärung mehr ab (§ 18 Abs. 3 UStG); Stand im Jahr selbst
-    const ust = !c.kleinunternehmerAm(kalenderjahrZeitraum(year).bis) || year < 2024;
+    // Stand im Jahr selbst, nicht heute
+    const kleinunternehmer = c.kleinunternehmerAm(kalenderjahrZeitraum(year).bis);
+    const ust = ustErklaerungGeschuldet(kleinunternehmer, year, c.selbstGeschuldet.imJahr(year));
     // GmbH und UG: keine EÜR, dafür Körperschaft- und Gewerbesteuer und die E-Bilanz mit der Frist der Steuererklärung
     // (§ 5b EStG, § 149 Abs. 2 AO). Die Einkommensteuererklärung gibt man in Mein ELSTER ab; Haben führt ihre Frist nicht (#2739)
     const kapitalgesellschaft = isKapitalgesellschaft(c.company.rechtsform);
@@ -167,7 +178,10 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
         art: "erklaerung",
         datum,
         titel: `${FORM_LABEL[form]} ${year}`,
-        detail: "Abgabefrist ohne Steuerberater",
+        detail:
+          form === "ust" && kleinunternehmer && year >= 2024
+            ? "Abgabefrist ohne Steuerberater; auch als Kleinunternehmer nötig, weil du in diesem Jahr selbst Umsatzsteuer schuldest (§ 18 Abs. 4a UStG)"
+            : "Abgabefrist ohne Steuerberater",
         status: erledigt ? "erledigt" : "offen",
         link: form === "ebilanz" ? `/abschluss/${year}` : `/jahreserklaerung/${year}`,
       });

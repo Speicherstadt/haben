@@ -12,7 +12,15 @@ import { gewaehltesZiel, type WortZiel } from "./-beleg-wort.ts";
  * `saetze` sind die Steuersätze des Formulars; nur für sie gibt es ein Feld „Umsatzsteuer laut Beleg“.
  * Gesperrte Belege zeigen die Vorschau ohne Wahl.
  */
-export function BelegWortVorschau({ beleg, saetze, api }: { beleg: Detail["document"]; saetze: readonly number[]; api: RefObject<BelegFormApi | null> }) {
+export function BelegWortVorschau({
+  beleg,
+  saetze,
+  api,
+}: {
+  beleg: Detail["document"] & { eRechnung: boolean };
+  saetze: readonly number[];
+  api: RefObject<BelegFormApi | null>;
+}) {
   const [gewaehlt, setZiel] = useState<WortZiel>("nummer");
   const [stand, setStand] = useState<string | null>(null);
   const optionen = [

@@ -19,6 +19,8 @@ import {
   computedValues,
   ersterBuchungsmonat,
   ersterVoranmeldungszeitraum,
+  kleinunternehmerAmMonatsende,
+  ladeSelbstGeschuldet,
   loadDauerfrist,
   loadFrequencies,
 } from "../umsatzsteuer/index.ts";
@@ -27,7 +29,8 @@ import { ladeKontext, type Kontext } from "./kontext.ts";
 /*
  * Umsatzsteuer der noch nicht abgegebenen Zeiträume (#1381): Kz 83, wie die Voranmeldung des Zeitraums heute
  * stünde (`computedValues`, auch für künftige Zeiträume), plus die Steuer der erwarteten Posten, die im Zeitraum entsteht (`umsatzsteuerPosten` im Kern).
- * Abgegebene Voranmeldungen kommen als offene Posten (offene-posten.ts). Kleinunternehmer geben keine ab.
+ * Abgegebene Voranmeldungen kommen als offene Posten (offene-posten.ts). Kleinunternehmer geben nur für Zeiträume eine ab, in
+ * denen sie selbst Steuer schulden (§ 18 Abs. 4a UStG).
  */
 
 /**
@@ -36,17 +39,20 @@ import { ladeKontext, type Kontext } from "./kontext.ts";
  * Konto ab, wer auch meldet.
  */
 async function zeitraeume(k: Kontext): Promise<(UstZeitraum & { gebucht: Cents })[]> {
-  const [frequencies, dauerfrist, abgegeben, buchungsmonat, erster] = await Promise.all([
+  const [frequencies, dauerfrist, abgegeben, buchungsmonat, erster, kleinunternehmerAm, { imZeitraum: schuldetSelbst }] = await Promise.all([
     loadFrequencies(),
     loadDauerfrist(),
     abgegebeneZeitraeume(),
     ersterBuchungsmonat(k.heute),
     ersterVoranmeldungszeitraum(k.heute),
+    kleinunternehmerAmMonatsende(),
+    ladeSelbstGeschuldet(),
   ]);
   const beginn = periodKey(erster);
   const ab = parsePeriodKey([beginn, buchungsmonat, k.heute.slice(0, 7)].sort()[0]!)!;
-  const liste = offeneUstZeitraeume({ ab, bis: k.bis, frequencies, dauerfrist, abgegeben, bundesland: k.bundesland }).filter(
-    (z) => !k.kleinunternehmer(z.von) && (z.faellig >= k.heute || periodKey(lastMonthOfPeriod(z.zeitraum)) >= beginn),
+  const { bis, bundesland } = k;
+  const liste = offeneUstZeitraeume({ ab, bis, frequencies, dauerfrist, abgegeben, bundesland, kleinunternehmerAm, schuldetSelbst }).filter(
+    (z) => z.faellig >= k.heute || periodKey(lastMonthOfPeriod(z.zeitraum)) >= beginn,
   );
   const ergebnis: (UstZeitraum & { gebucht: Cents })[] = [];
   // Nacheinander: jede Rechnung liest das ganze Journal des Zeitraums

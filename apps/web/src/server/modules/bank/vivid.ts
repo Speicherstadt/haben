@@ -6,7 +6,7 @@ import { accountForIban } from "./accounts.ts";
 import { BankError } from "./bank-error.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
 import { kontenOhneAbruf } from "./konto-stilllegen.ts";
-import { accountFetchFrom, fremdwaehrung, kontenUebernehmen, neuAngelegt, verbindungenSperren } from "./konto-uebernahme.ts";
+import { accountFetchFrom, ersterAbruf, fremdwaehrung, kontenUebernehmen, neuAngelegt, verbindungenSperren } from "./konto-uebernahme.ts";
 import { type VividErgebnis, vividAbrufen, vividClientFor } from "./vivid-abruf.ts";
 import { uebernommeneVormerkungenLoeschen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { encrypt } from "../../crypto.ts";
@@ -99,7 +99,12 @@ export async function vividVerbinden(actor: string, input: z.input<typeof vividV
   await zustimmungenBeenden(beenden);
   const ergebnis = abrufLaeuft(id)
     ? { ok: true, meldung: `${einleitung}. ${SCHON_IM_ABRUF}`, hinweise: [], neu: 0 }
-    : await vividAbrufen(actor, id, now, einleitung);
+    : await ersterAbruf(
+        schema.vividConnections,
+        id,
+        () => vividAbrufen(actor, id, now, einleitung),
+        (e) => e.ok,
+      );
   const ohneIban = euro.length - abrufbar.length;
   return {
     ...ergebnis,

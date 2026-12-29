@@ -58,7 +58,43 @@ docker compose exec db rm -rf /var/lib/postgresql/data/16   # Compose
 podman exec haben-db rm -rf /var/lib/postgresql/data/16     # Quadlets
 ```
 
-Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder.
+Schlägt das Upgrade fehl, bricht der Container mit der Meldung von `pg_upgrade` ab und lässt alles, wie es war: Mit dem bisherigen Image (`image: postgres:16` beim Dienst `db` in `compose.override.yml`, `Image=docker.io/library/postgres:16` im Quadlet) startet die alte Datenbank wieder. Endet der Container mitten im Upgrade, beginnt es beim nächsten Start von vorn.
+
+Ältere Fassungen von `haben-db` hielten nach einem solchen Abbruch den halben neuen Bestand für fertig: Haben startet dann nicht, oder es fehlen Daten. Das aktuelle Image meldet das beim Start:
+
+```text
+haben-db: In /var/lib/postgresql/data/19/docker liegt vermutlich der Rest eines abgebrochenen Upgrades, es können Daten fehlen.
+haben-db: Der alte Bestand liegt in /var/lib/postgresql/data/16/docker. Was zu tun ist: docs/installation-updates.md, Abschnitt PostgreSQL-Update.
+```
+
+Nur bei dieser Meldung gehst du so vor. Nennt sie eine ältere Version als die des Images, etwa 18, startet die Datenbank erst danach wieder; nimm dann in den Befehlen diese Version statt 19.
+
+- **Haben läuft nicht, oder es fehlen Daten:** Schieb den halben Bestand beiseite, dann läuft das Upgrade aus dem alten noch einmal. Dafür muss noch einmal so viel Platz frei sein, wie die Datenbank braucht. Was seit dem Abbruch gebucht wurde, fehlt danach in Haben und liegt nur noch in `19/halb`. Backups aus dieser Zeit bekommen einen [anderen Tag](installation-wiederherstellen.md#wenn-der-vergleich-abweicht).
+
+    ```sh
+    # Compose
+    docker compose stop app db
+    docker compose run --rm db mv /var/lib/postgresql/data/19/docker /var/lib/postgresql/data/19/halb
+    docker compose up -d
+
+    # Quadlets
+    systemctl --user stop haben-app haben-db
+    podman run --rm -v haben-db:/var/lib/postgresql/data docker.io/tristanteu/haben-db:latest mv /var/lib/postgresql/data/19/docker /var/lib/postgresql/data/19/halb
+    systemctl --user start haben-app
+
+    # Kubernetes
+    kubectl -n haben scale deploy/haben --replicas=0
+    kubectl -n haben exec haben-db-0 -- mv /var/lib/postgresql/19/docker /var/lib/postgresql/19/halb
+    kubectl -n haben delete pod haben-db-0
+    kubectl -n haben scale deploy/haben --replicas=1
+    ```
+
+    - **Unraid:** `haben` und `haben-db` stoppen, `/mnt/user/appdata/haben/db/19/docker` in `halb` umbenennen, erst `haben-db` starten, dann `haben`.
+    - **Kubernetes, wenn der Pod der Datenbank nicht läuft:** `sts/haben-db` auf 0 setzen, den Claim `haben-db` zum Umbenennen in einen Hilfs-Pod einhängen, den Hilfs-Pod löschen und `sts/haben-db` wieder auf 1 setzen.
+
+    Läuft Haben danach einwandfrei und fehlt nichts, was du seit dem Abbruch gebucht hast, kann `19/halb` weg.
+
+- **Alle Daten sind da**, etwa weil du danach ein Backup eingespielt hast: Lösch auf demselben Weg nur `/var/lib/postgresql/data/19/docker/pg_upgrade_output.d` (in Kubernetes ohne `data/`), dann entfällt die Meldung.
 
 Steht in deiner `compose.yml` bzw. `haben-db.container` noch `postgres:16` (Installationen bis Haben 0.2), ändert ein Update der Images daran nichts: Setz das Image des Dienstes `db` auf `tristanteu/haben-db:latest` oder hol die Datei einmal neu, mit Backup vorher.
 
