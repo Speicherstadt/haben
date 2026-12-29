@@ -206,13 +206,13 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     expect(await stand()).toEqual({ a: "Abgelaufen", b: "Abgelaufen" });
   });
 
-  it("läuft die Zustimmung nach einem Fehlschlag ab, führt der Knopf zu „Neu anmelden“, schon vor dem nächsten Abruf", async () => {
+  it("läuft die Zustimmung nach einem Fehlschlag ab, heißt es „Abgelaufen“ mit „Neu anmelden“, schon vor dem nächsten Abruf", async () => {
     const id = await verbinden();
     stoerung.set("a", 503);
     await bank.syncConnection(ACTOR, id);
-    const knoepfe = async () => (await karten.abrufUndKarten(await bank.listAccounts())).karten.karten.map((k) => loesungFuer(k)?.label);
-    expect(await knoepfe()).toEqual(["Jetzt abrufen", "Jetzt abrufen"]);
+    const status = async () => (await karten.abrufUndKarten(await bank.listAccounts())).karten.karten.map((k) => `${k.status?.text}: ${loesungFuer(k)?.label}`);
+    expect(await status()).toEqual(Array(2).fill("Fehlgeschlagen: Jetzt abrufen"));
     await sql`update bank_connections set valid_until = now() - interval '1 hour'`;
-    expect(await knoepfe()).toEqual(["Neu anmelden", "Neu anmelden"]);
+    expect(await status()).toEqual(Array(2).fill("Abgelaufen: Neu anmelden"));
   });
 });

@@ -335,6 +335,26 @@ describe("Meldungen von „Alle abrufen“ (#4046)", () => {
     await act(async () => abruf.alleAbrufen());
     expect(zeige()).toBe(alle);
   });
+
+  it("Enable Banking: „Jetzt abrufen“ gibt den Fokus an das Ergebnis, „Alle abrufen“ an keine Meldung", async () => {
+    bank.eb = [{ id: "n", aspspName: "Nordbank", psuType: "business", status: "aktiv", accounts: [] }];
+    bank.fints = [];
+    await act(async () => bank.neuLaden());
+    const mitFokus = () => {
+      const html = renderToStaticMarkup(createElement("div", null, abruf.bereich));
+      return [...html.matchAll(/<li tabindex="-1"[^>]*>([^<]*)/g)].map((m) => m[1]);
+    };
+    for (const [error, ergebnis] of [
+      [null, "Nordbank: 2 neue Umsätze."],
+      ["Bank nicht erreichbar", "Nordbank: Bank nicht erreichbar"],
+    ]) {
+      bank.ebSync = async () => ({ added: 2, gaps: ["Lücke zum vorigen Import"], error });
+      await act(async () => abruf.abrufen({ art: "enablebanking", verbindungId: "n" }));
+      expect(mitFokus()).toEqual([ergebnis]);
+      await act(async () => abruf.alleAbrufen());
+      expect(mitFokus()).toEqual([]);
+    }
+  });
 });
 
 describe("Sperren rund um „Alle abrufen“ (#3863)", () => {
