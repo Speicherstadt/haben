@@ -40,8 +40,8 @@ const cO = { ...sampleSeller, adresszusatz: "c/o Musterbüro#12" };
 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
-  ...SCHLUSSRECHNUNGEN,
   ...UNTERLAGEN,
+  ...SCHLUSSRECHNUNGEN,
   ...NAMENSZUSAETZE,
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
   "rechnung-19-xr-cii": sampleDocument({ format: "xrechnung-cii" }),
