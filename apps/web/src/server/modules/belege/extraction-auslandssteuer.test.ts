@@ -98,6 +98,17 @@ describe("Ausländische Steuer zu einem deutschen Satz (#4480)", () => {
     }
   });
 
+  it("19 % neben 0,00 € Steuer ohne Vorschlag zu § 13b: kein Hinweis, es ist keine Steuer ausgewiesen", () => {
+    const gelesen = felder({ lieferantUstId: "CY12345678X", betraege: [zeile("19", "1000.00", "0.00")], brutto: "1000.00" });
+    expect(gelesen).toMatchObject({ reverseCharge: null, amounts: [{ taxRate: 1900, net: 100_000, tax: 0 }], warnings: [] });
+  });
+
+  it("Gutschrift aus Zypern: Auch die Steuer mit Minus bekommt den Hinweis", () => {
+    const gelesen = felder({ ...zu19, betraege: [{ ...zu19.betraege[0]!, vorzeichen: "minus" }], istGutschrift: true, lieferantLand: "CY" });
+    expect(gelesen.amounts).toEqual([{ taxRate: 1900, net: -100_000, tax: -19_000 }]);
+    expect(gelesen.warnings).toEqual([hinweis("Zypern")]);
+  });
+
   it("20 % aus Österreich behalten den einen Hinweis zum eigenen Satz", () => {
     const gelesen = warnungen({ lieferantUstId: "ATU12345678", lieferantLand: "AT", betraege: [zeile("20", "100.00", "20.00")], brutto: "120.00" });
     expect(gelesen).toEqual([expect.stringMatching(/^20\u00a0%: Vorsteuer gibt es nur, wenn/)]);
