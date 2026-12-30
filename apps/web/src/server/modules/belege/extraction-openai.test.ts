@@ -340,6 +340,16 @@ describe("OpenAI-kompatibler Dienst", () => {
     expect(service.requests[1]!.headers["x-openrouter-title"]).toBeUndefined();
   });
 
+  it.each(["gpt-6-luna", "gpt-6.1-terra"])("sendet für %s keine voreingestellte Temperatur", async (model) => {
+    await extract({ model });
+    expect(service.requests[0]!.body).not.toHaveProperty("temperature");
+  });
+
+  it("behält die voreingestellte Temperatur für andere Modelle", async () => {
+    await extract();
+    expect(service.requests[0]!.body).toHaveProperty("temperature", 0);
+  });
+
   it("nimmt zusätzliche Body-Felder aus EXTRACTION_EXTRA_BODY mit, etwa reasoning_effort", async () => {
     await extract({ extraBody: { reasoning_effort: "none", temperature: 0, max_tokens: 400 } });
     const body = service.requests[0]!.body as Record<string, unknown>;
