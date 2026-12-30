@@ -50,7 +50,7 @@ Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn 
 
 Soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen.
 
-Was ein Test bucht, datiert er mit `day()` und `YEAR` aus `e2e/daten.ts`. Beide liegen bis zum 19. Februar im Vorjahr, Seiten öffnen aber im laufenden Jahr: Die Adresse bekommt deshalb `?jahr=${YEAR}`. Was Haben ab heute rechnet, etwa Fristen, Fälligkeit und Kündigungstermine, rechnet auch der Test mit `currentDay()` und `currentYear()`.
+Was ein Test bucht, datiert er mit `day()` und `YEAR` aus `e2e/daten.ts`. Bis zum 19. Februar ist `day(0)` der 20. Dezember und `YEAR` das Vorjahr, Seiten öffnen aber im laufenden Jahr: Die Adresse bekommt deshalb `?jahr=${YEAR}`. Was Haben ab heute rechnet, etwa Fälligkeit, Kündigungsfristen und wiederkehrende Termine (versäumte holt es nach), datiert auch der Test mit `currentDay()`.
 
 Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEigenenServer` und `warteAufServer` aus `e2e/eigener-server.ts`: Endet der Server vorzeitig, scheitert das Warten sofort mit Exit-Code und Ausgabe.
 

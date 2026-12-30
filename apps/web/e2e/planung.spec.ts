@@ -62,7 +62,7 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
 
 /**
  * Kursverlust und -gewinn, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt.
- * Gebucht wird im Monat vor den Testdaten: Im Januar und Februar nimmt der Vorschlag nur das Vorjahr als Grundlage.
+ * Gebucht wird im Monat vor den Testdaten: Bis zum 19. Februar ist die Grundlage des Vorschlags nur das Vorjahr.
  */
 async function betriebsfremdesBuchen(page: Page, text: string, aufwand: string) {
   const [jahr, monat] = day(0).split("-").map(Number) as [number, number];
