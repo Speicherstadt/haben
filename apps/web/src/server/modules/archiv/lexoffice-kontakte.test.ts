@@ -97,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
     expect(await notes()).toEqual([]);
   });
 
-  it("ergänzt einen Kontakt aus einem Umzug vor dieser Version und einen gleichnamigen, ohne Vorhandenes zu ändern", async () => {
+  it("ergänzt vorhandene Kontakte nur in leeren Feldern; was dort nicht hineinpasst, steht in der Notiz", async () => {
     await sql`insert into contacts (name, lexoffice_id, email) values ('Stadt Beispiel', ${AMT.id}, 'rechnung@amt.example')`;
     contacts = [AMT, { ...AMT, id: "00000000-0000-4000-8000-000000000002", company: { ...AMT.company, name: "Kreis Beispiel" } }];
     const [kreis] = await sql`insert into contacts (name, leitweg_id, telefon) values ('kreis beispiel', '991-01234-44', '040 7') returning id`;
@@ -105,12 +105,26 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
     await run();
     const rows = await sql`select name, leitweg_id, telefon, email from contacts order by name desc`;
     expect([...rows]).toEqual([
-      { name: "Stadt Beispiel", leitweg_id: "04011000-1234512345-35", telefon: "030 1", email: "rechnung@amt.example, info@amt.example" },
+      { name: "Stadt Beispiel", leitweg_id: "04011000-1234512345-35", telefon: "030 1", email: "rechnung@amt.example" },
       { name: "kreis beispiel", leitweg_id: "991-01234-44", telefon: "040 7", email: "rechnung@amt.example, info@amt.example" },
     ]);
-    const atKreis = await sql`select name from contact_persons where contact_id = ${kreis!.id as string} and is_default`;
+    const atKreis = await sql`select name from contact_persons where contact_id = ${kreis!.id as string}`;
     expect(atKreis.map((p) => p.name)).toEqual(["Eva Eigen"]);
-    expect(await notes()).toHaveLength(2);
+    const tax = "lexoffice: Nur vormittags\nSteuernummer: 12/345/67890";
+    const expected = [
+      "lexoffice: Weiterer Ansprechpartner: Mia Muster, mia@amt.example, 030 5\nWeiterer Ansprechpartner: Ole Probe",
+      `${tax}\nWeitere E-Mail-Adresse: info@amt.example`,
+      `${tax}\nWeitere Telefonnummer: 030 1\nWeitere Telefonnummer: 0170 1\nWeitere Telefonnummer: 030 99`,
+    ].sort();
+    expect((await notes()).sort()).toEqual(expected);
+    await run();
+    expect((await notes()).sort()).toEqual(expected);
+  });
+
+  it("ändert ein gefülltes Feld auch dann nicht, wenn darin eine ungültige Adresse steht", async () => {
+    await sql`insert into contacts (name, lexoffice_id, email) values ('Stadt Beispiel', ${AMT.id}, 'eigene@amt.example, kaputt')`;
+    await run();
+    expect((await contact()).email).toBe("eigene@amt.example, kaputt");
   });
 
   it("schreibt Telefonnummern über fünf in die Notiz", async () => {

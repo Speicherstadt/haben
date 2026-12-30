@@ -16,7 +16,7 @@ import { kommunikationSchema } from "../stammdaten/index.ts";
 /*
  * E-Mail-Adressen, Telefonnummern und Webseiten der Kontakte aus sevDesk (#916) und Lexware Office (#4517), Zuordnung in
  * packages/import. Haben ergänzt nur: Was am Kontakt steht, bleibt mit seinem Zweck, und was dort einmal stand und in
- * Haben geändert oder entfernt wurde, kommt nicht wieder. Das zeigen die früheren Stände in contact_versions.
+ * Haben geändert oder entfernt wurde, kommt nicht wieder. Aus Lexware Office kommen Werte nur in ein leeres Feld (`onlyEmpty`). Das zeigen die früheren Stände in contact_versions.
  */
 
 const TYPE_LABELS: Record<KommunikationArt, string> = { email: "E-Mail-Adresse", telefon: "Telefonnummer", webseite: "Webseite" };
@@ -63,14 +63,15 @@ export type OfferRecipient = { before: string; after: string };
  * Ergänzt die Kontaktwege eines Kontakts. Gibt zurück, was fehlt und warum, und `hint`, wenn Belege danach an andere
  * Adressen gehen als vorher: Eine zweite allgemeine Adresse bekommt sie mit, auch beim automatischen Versand. Was Haben nicht
  * annimmt, steht nur da, wenn dieser Lauf den Kontakt ergänzt oder dem Kontakt diese Art ganz fehlt: Sonst bliebe der Abruf für
- * immer offen, auch wenn der richtige Wert längst in Haben steht. `overflow` sind gültige Werte über der Höchstzahl je Art.
+ * immer offen, auch wenn der richtige Wert längst in Haben steht. `overflow` sind gültige Werte, die nicht an den Kontakt
+ * kommen: über der Höchstzahl je Art und mit `onlyEmpty` alle einer Art, die der Kontakt schon hat. Die bleibt dann, wie sie ist.
  */
 export async function addContactWays(
   tx: Tx,
   contactId: string,
   ways: readonly KommunikationEintrag[],
   history: readonly Record<string, unknown>[],
-  offerRecipient: OfferRecipient = { before: "", after: "" },
+  { offerRecipient = { before: "", after: "" }, onlyEmpty = false }: { offerRecipient?: OfferRecipient; onlyEmpty?: boolean } = {},
 ): Promise<{ problems: string[]; hint: string | null; overflow: KommunikationEintrag[] }> {
   const c = schema.contacts;
   const [contact] = await tx.select({ kommunikation: c.kommunikation, email: c.email, telefon: c.telefon }).from(c).where(eq(c.id, contactId));
@@ -84,15 +85,17 @@ export async function addContactWays(
     else reject(way, checked.error.issues[0]!.message);
   }
   const before = kontaktwege(contact!);
-  const current = currentWays(contact!, incoming);
+  const current = onlyEmpty ? before : currentWays(contact!, incoming);
+  const isFilled = (art: KommunikationArt) => onlyEmpty && before.some((e) => e.art === art);
   const known = new Set(history.flatMap((version) => kontaktwege(version as Parameters<typeof kontaktwege>[0]).map(keyOf)));
   const fresh = incoming.filter((way) => !known.has(keyOf(way)));
-  const invalid = invalidMails(current, fresh);
+  const invalid = onlyEmpty ? [] : invalidMails(current, fresh);
   for (const way of invalid) reject(way, "ungültig, deshalb am Kontakt entfernt");
   const added = current.filter((way) => !invalid.includes(way));
   const overflow: KommunikationEintrag[] = [];
   for (const way of fresh) {
-    if (added.filter((e) => e.art === way.art).length < MAX_KOMMUNIKATION_JE_ART) added.push(way);
+    if (isFilled(way.art)) overflow.push(way);
+    else if (added.filter((e) => e.art === way.art).length < MAX_KOMMUNIKATION_JE_ART) added.push(way);
     else {
       reject(way, `höchstens ${MAX_KOMMUNIKATION_JE_ART} je Kontakt`);
       overflow.push(way);
@@ -123,9 +126,7 @@ function recipientHint(before: KommunikationEintrag[], after: KommunikationEintr
     const recipients = (ways: KommunikationEintrag[], person: string) => (versand === "angebot" && person ? [person] : empfaengerFuer(ways, versand));
     const [old, now] = [recipients(before, offer.before), recipients(after, offer.after)];
     if (joinEmails(old).toLowerCase() === joinEmails(now).toLowerCase() || (old.length === 0 && now.length < 2)) continue;
-    const previous = old.length > 0 ? ` statt an ${joinEmails(old)}` : "";
-    // Kommen Personen zu einer einzigen dazu, ist keine mehr vorausgewählt
-    const change = now.length > 0 ? `gehen an ${joinEmails(now)}${previous}.` : `haben keinen vorausgewählten Empfänger mehr, bisher ${joinEmails(old)}.`;
+    const change = `gehen an ${joinEmails(now)}${old.length > 0 ? ` statt an ${joinEmails(old)}` : ""}.`;
     changes.set(change, [...(changes.get(change) ?? []), DISPATCH_LABELS[versand]]);
   }
   if (changes.size === 0) return null;

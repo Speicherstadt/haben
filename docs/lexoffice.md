@@ -55,7 +55,7 @@ Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprech
 | Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form wird eine eigene Notiz. Mit Leitweg-ID schlägt Haben neue Rechnungen als XRechnung vor, wenn der Kontakt kein eigenes Format hat |
 | Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
 
-Schon vorhandene Kontakte, auch gleichnamige, ergänzt der Abruf um die Angaben aus der Tabelle. Was am Kontakt steht, bleibt, nur eine ungültige E-Mail-Adresse entfällt, sobald der Kontakt eine gültige hat. Was du daran geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück; einen ganz gelöschten Kontakt legt er neu an. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach.
+Bei schon vorhandenen Kontakten, auch gleichnamigen, füllt der Abruf nur leere Felder. Hat der Kontakt schon eine E-Mail-Adresse, eine Telefonnummer oder einen Ansprechpartner, bleibt es dabei, und die übrigen aus Lexware Office stehen in einer Notiz am Kontakt. Was du daran geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück; einen ganz gelöschten Kontakt legt er neu an. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach dieser Regel nach.
 
 Eine ungültige E-Mail-Adresse oder Telefonnummer nennt der erste Abruf bei den offenen Punkten; trag sie vor der Kündigung nach. Ungültige Lieferanschriften und Ansprechpartner ohne Namen entfallen ohne Hinweis.
 

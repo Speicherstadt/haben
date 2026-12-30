@@ -79,11 +79,12 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten, Prüfung (Postg
     expect((await notes()).sort()).toEqual(["Hinterhof", "Käuferreferenz: Einkauf 9"]);
   });
 
-  it("nennt keinen leeren Empfänger, wenn neue Ansprechpartner die Vorauswahl der einzigen Person aufheben", async () => {
+  it("lässt den Empfänger der Angebote bei der Person, die schon in Haben steht", async () => {
     const [row] = await sql`insert into contacts (name, lexoffice_id) values ('Stadt Beispiel', ${ID}) returning id`;
     await stammdaten.createContactPerson(actor, row!.id as string, { name: "Eva Eigen", email: "eva@amt.example" });
     contacts = [{ id: ID, company: { name: "Stadt Beispiel", contactPersons: [{ firstName: "Ole", lastName: "Probe" }] } }];
-    expect(await run()).toEqual([expect.stringContaining("Angebote haben keinen vorausgewählten Empfänger mehr, bisher eva@amt.example. Passt")]);
+    expect(await run()).toEqual([]);
+    expect(await notes()).toEqual(["Weiterer Ansprechpartner: Ole Probe"]);
   });
 
   it("verklemmt sich nicht mit einem Vorgang, der schon geschrieben hat und dann auf den Kontakt verweist", async () => {

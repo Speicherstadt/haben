@@ -37,7 +37,7 @@ export async function importLexofficeContacts(
     const raw = storableText(source);
     const contact = mapContact(raw);
     const details = mapLexContactDetails(raw);
-    const { id, problems, hint, missing, overflow } = await withActor(actor, async (tx) => {
+    const { id, problems, hint, missing, overflow, morePersons } = await withActor(actor, async (tx) => {
       const contactId = await findOrCreate(tx, contact, progress);
       return { id: contactId, ...(await supplement(tx, actor, contactId, details, isKnownPerson)) };
     });
@@ -50,6 +50,14 @@ export async function importLexofficeContacts(
         contactId: id,
         externalId: `${contact.lexofficeId}/kaeuferreferenz`,
         text: `Käuferreferenz: ${details.kaeuferreferenz}`,
+        createdAt: new Date(),
+      });
+    // Ebenso die Ansprechpartner, die nicht an den Kontakt kommen: Die Sicherung liest Haben noch ohne sie
+    if (morePersons.length > 0)
+      notes.push({
+        contactId: id,
+        externalId: `${contact.lexofficeId}/ansprechpartner`,
+        text: morePersons.map((p) => `Weiterer Ansprechpartner: ${[p.name, p.email, p.telefon].filter(Boolean).join(", ")}`).join("\n"),
         createdAt: new Date(),
       });
     for (const kind of raw.unreadInBackup ?? []) if (missing[kind]) unread[kind].push(contact.name);
@@ -140,13 +148,19 @@ async function supplement(tx: Tx, actor: string, contactId: string, details: Lex
   const { contacts: c, contactPersons: p } = schema;
   const history = await contactHistory(tx, contactId);
   const before = await offerPersonEmail(tx, contactId);
-  const personProblems = await addPersons(tx, actor, contactId, details.persons, isKnownPerson);
+  const persons = await addPersons(tx, actor, contactId, details.persons, isKnownPerson);
   const offerRecipient = { before, after: await offerPersonEmail(tx, contactId) };
-  const { problems, hint, overflow } = await addContactWays(tx, contactId, details.ways, history, offerRecipient);
+  const { problems, hint, overflow } = await addContactWays(tx, contactId, details.ways, history, { offerRecipient, onlyEmpty: true });
   const numberProblems = await fillEmpty(tx, contactId, details, history);
   const [contact] = await tx.select({ iban: c.iban }).from(c).where(eq(c.id, contactId));
   const [person] = await tx.select({ id: p.id }).from(p).where(eq(p.contactId, contactId)).limit(1);
-  return { problems: [...numberProblems, ...problems, ...personProblems], hint, overflow, missing: { personen: !person, bankverbindung: !contact!.iban } };
+  return {
+    problems: [...numberProblems, ...problems, ...persons.problems],
+    hint,
+    overflow,
+    morePersons: persons.more,
+    missing: { personen: !person, bankverbindung: !contact!.iban },
+  };
 }
 
 /** An wen ein neues Angebot geht: E-Mail-Adresse des vorausgewählten Ansprechpartners (rechnungen/mail-empfaenger.ts) */
@@ -191,17 +205,24 @@ async function knownPersons(): Promise<IsKnownPerson> {
 }
 
 /**
- * Ansprechpartner am Kontakt. Der Hauptansprechpartner steht in Lexware Office auf den Belegen und wird deshalb der
- * Standard (#3880), außer der Kontakt hat in Haben schon Personen. Gibt zurück, was an einer neuen Person fehlt.
+ * Ansprechpartner für einen Kontakt, der in Haben noch keine Personen hat; sonst kommen sie als `more` zurück und bleiben
+ * unangelegt. Der Hauptansprechpartner steht in Lexware Office auf den Belegen und wird deshalb der Standard (#3880).
+ * `problems` ist, was an einer neuen Person fehlt.
  */
-async function addPersons(tx: Tx, actor: string, contactId: string, persons: readonly LexContactPerson[], isKnownPerson: IsKnownPerson): Promise<string[]> {
+async function addPersons(
+  tx: Tx,
+  actor: string,
+  contactId: string,
+  persons: readonly LexContactPerson[],
+  isKnownPerson: IsKnownPerson,
+): Promise<{ problems: string[]; more: LexContactPerson[] }> {
   const p = schema.contactPersons;
   // Gleichnamige sind verschiedene Personen, wenn sich E-Mail oder Telefon unterscheiden; bei gleichen gewinnt der Hauptansprechpartner
   const candidates = persons.filter(({ name }) => !isKnownPerson(contactId, name)).sort((a, b) => Number(a.primary) - Number(b.primary));
   const fresh = [...new Map(candidates.map((person) => [[person.name, person.email, person.telefon].join("\n").toLowerCase(), person])).values()];
-  if (fresh.length === 0) return [];
   const [existing] = await tx.select({ id: p.id }).from(p).where(eq(p.contactId, contactId)).limit(1);
-  const defaultPerson = existing ? undefined : fresh.find((person) => person.primary);
+  if (existing) return { problems: [], more: fresh.sort((a, b) => Number(b.primary) - Number(a.primary)) };
+  const defaultPerson = fresh.find((person) => person.primary);
   const problems: string[] = [];
   for (const person of fresh) {
     const { name, email, telefon } = person;
@@ -213,5 +234,5 @@ async function addPersons(tx: Tx, actor: string, contactId: string, persons: rea
     if (contactPersonInputSchema.safeParse(input).success) await insertContactPerson(tx, actor, contactId, input);
     else problems.push(`Ansprechpartner „${name}“: Name zu lang`);
   }
-  return problems;
+  return { problems, more: [] };
 }
