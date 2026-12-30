@@ -243,6 +243,38 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect(im2027).toContainEqual(expect.objectContaining({ akAnfang: 0, zugaenge: 0, umbuchungen: 1_800_000, afaAnfang: 0, afaJahr: 275_000 }));
   });
 
+  it("GmbH: Fertigstellung im Jahr der Kosten, die Umbuchung hebt die Zugänge im Bau im selben Jahr auf", async () => {
+    await reset("SKR04", { art: "soll", rechtsform: "gmbh" });
+    const { id } = await imBau();
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-11-01" }, SPAETER);
+    const spiegel = (await ebilanz.ebilanzDaten(2026, await stammdaten.loadCompany())).daten.anlagen;
+    const leer = { abgaenge: 0, afaAnfang: 0, afaAbgaenge: 0 };
+    expect(spiegel).toEqual([
+      { position: "bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr", akAnfang: 0, zugaenge: 1_800_000, umbuchungen: -1_800_000, afaJahr: 0, ...leer },
+      // November und Dezember: 18.000 € / 72 × 2
+      { position: "bs.ass.fixAss.tan.otherEquipm.otherTransportMeans", akAnfang: 0, zugaenge: 0, umbuchungen: 1_800_000, afaJahr: 50_000, ...leer },
+    ]);
+    expect(await zeileIm(id, 2026)).toMatchObject({ account: "0560", acquisitionDate: "2026-11-01", construction: null });
+  });
+
+  it("Wirtschaftsjahr ab Juli: Kosten in zwei Wirtschaftsjahren, Umbuchung und AfA im Wirtschaftsjahr der Fertigstellung", async () => {
+    await reset("SKR04", { art: "soll", rechtsform: "gmbh" });
+    await sql`update company set wirtschaftsjahr_beginn = 7`;
+    const { id } = await imBau();
+    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
+    const spiegel = async (jahr: number) => (await ebilanz.ebilanzDaten(jahr, await stammdaten.loadCompany())).daten.anlagen;
+    const IM_BAU = "bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr";
+    const leer = { abgaenge: 0, afaAnfang: 0, afaAbgaenge: 0 };
+    // Juli 2025 bis Juni 2026: März und Juni
+    expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 1_500_000, afaJahr: 0, ...leer }]);
+    expect(await zeileIm(id, 2026)).toMatchObject({ account: "0785", acquisitionDate: "2026-03-05", construction: { closing: 1_500_000 } });
+    // Juli 2026 bis Juni 2027: September, Fertigstellung im Februar, AfA Februar bis Juni (18.000 € / 72 × 5)
+    expect(await spiegel(2027)).toEqual([
+      { position: IM_BAU, akAnfang: 1_500_000, zugaenge: 300_000, umbuchungen: -1_800_000, afaJahr: 0, ...leer },
+      { position: "bs.ass.fixAss.tan.otherEquipm.otherTransportMeans", akAnfang: 0, zugaenge: 0, umbuchungen: 1_800_000, afaJahr: 125_000, ...leer },
+    ]);
+  });
+
   it("IAB: Zuordnung im Bau, Hinzurechnung und Herabsetzung im Jahr der Fertigstellung, AfA auf die herabgesetzte Basis", async () => {
     await reset();
     const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
