@@ -143,7 +143,8 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
 
       // Storno in Haben: derselbe Käuferstand, also derselbe Empfänger
       await invoices.cancelInvoice(actor, id, today);
-      expect((await buchungstexte()).at(-1)).toMatch(/· Webshop-Kunden \(Erika Muster\)$/);
+      // Das Storno bucht mehrere Zeilen mit demselben Zeitstempel; welche die letzte ist, steht nicht fest
+      expect(await buchungstexte()).toContainEqual(expect.stringMatching(/^Storno.*· Webshop-Kunden \(Erika Muster\)$/));
     });
   }
 
