@@ -417,7 +417,7 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   await alleFristenZeigen(page);
   // Die Liste reicht ein Jahr voraus: Im Februar liegt die Frist im nächsten Februar noch dahinter
   const inDerListe = lstbFrist(lohnJahr, "HB") <= addDays(currentDay(), 365);
-  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toHaveCount(inDerListe ? 1 : 0);
+  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible({ visible: inDerListe });
   expect(await axe(), "/fristen mit Lohnsteuerbescheinigung").toEqual([]);
 
   // Stornierung im Portal vermerken: danach wieder bereit für eine neue Bescheinigung
