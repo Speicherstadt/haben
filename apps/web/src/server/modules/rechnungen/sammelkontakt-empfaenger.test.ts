@@ -34,6 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
   let invoices: typeof import("./index.ts");
   let bank: typeof import("../bank/index.ts");
   let storno: typeof import("./fremdstorno.ts");
+  let korrektur: typeof import("./fremdkorrektur-uebernommen.ts");
   let umsatzsteuer: typeof import("../umsatzsteuer/index.ts");
   let datev: typeof import("../auswertungen/datev-export.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
@@ -49,6 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
     invoices = await import("./index.ts");
     bank = await import("../bank/index.ts");
     storno = await import("./fremdstorno.ts");
+    korrektur = await import("./fremdkorrektur-uebernommen.ts");
     umsatzsteuer = await import("../umsatzsteuer/index.ts");
     datev = await import("../auswertungen/datev-export.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -180,6 +182,54 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
     const vorschlag = await foreign.foreignInvoiceProposal({ bytes: pdf, filename: "WS-2001.pdf", mimeType: "application/pdf" }, { buyerContact: erika });
     expect(vorschlag).toMatchObject({ from: null, buyerContact: erika });
   });
+
+  it("nennt den Empfänger beim Storno aus dem Fremdsystem, auch wenn der Kontakt kein Sammelkontakt mehr ist", async () => {
+    const contactId = await setup("SKR03", "ist");
+    const { id } = await uebernehmen(contactId);
+    await sql`update contacts set is_sammelkontakt = false where id = ${contactId}`;
+    const stornoDoc = sampleDocument({ kind: "storno", number: "WS-2002", buyer: erika });
+    const { pdf: bytes } = await buildEInvoice({ ...stornoDoc, corrects: { number: "WS-2001", issueDate: "2026-10-02" } });
+    await storno.adoptForeignCancellationFile(
+      actor,
+      { invoiceId: id, number: "WS-2002", issueDate: "2026-10-02" },
+      { bytes, filename: "WS-2002.pdf", mimeType: "application/pdf" },
+    );
+    expect(await buchungstexte()).toContain("Storno WS-2002 aus dem Fremdsystem · Webshop-Kunden (Erika Muster)");
+  }, 30_000);
+
+  it("nennt bei der Korrektur aus dem Fremdsystem deren Empfänger im Buchungstext", async () => {
+    const contactId = await setup("SKR04", "soll");
+    const { id } = await uebernehmen(contactId);
+    const lines = [{ description: "Rückgabe", quantity: 1000, unit: "Psch.", unitPrice: 1_000, taxRate: 1900 as const }];
+    const doc = sampleDocument({ kind: "korrektur", number: "WS-2003", lines, buyer: { ...erika, name: "Max Muster" } });
+    const { pdf: bytes } = await buildEInvoice({
+      ...doc,
+      issueDate: "2026-10-09",
+      dueDate: "2026-10-09",
+      corrects: { number: "WS-2001", issueDate: "2026-10-02" },
+    });
+    await korrektur.adoptForeignCorrectionFile(
+      actor,
+      { invoiceId: id, number: "WS-2003", issueDate: "2026-10-09" },
+      { bytes, filename: "WS-2003.pdf", mimeType: "application/pdf" },
+    );
+    expect(await buchungstexte()).toContain("Korrektur WS-2003 zu Rechnung WS-2001 aus dem Fremdsystem · Webshop-Kunden (Max Muster)");
+  }, 30_000);
+
+  it("nennt den Empfänger bei der Barzahlung im Buchungstext und in den Umsätzen bei Ist", async () => {
+    const contactId = await setup("SKR03", "ist");
+    const { id } = await uebernehmen(contactId);
+    await bank.createCashInvoiceEntry(actor, { invoiceId: id, date: "2026-10-12", amount: 11_900 }, today);
+    expect(await buchungstexte()).toContain("Rechnung WS-2001 · Webshop-Kunden (Erika Muster)");
+    const { revenue } = await umsatzsteuer.computeVatFigures({ year: 2026, month: 10 });
+    expect(revenue.map((q) => q.customer)).toContain("Webshop-Kunden (Erika Muster)");
+  }, 30_000);
+
+  it("findet den Empfänger auch bei der Auswahl auf dem Server (lange Liste, ZIP)", async () => {
+    const contactId = await setup("SKR03", "ist");
+    const { id } = await uebernehmen(contactId);
+    expect((await invoices.rechnungstreffer({ suche: "Erika Muster" }, today)).map((r) => r.id)).toEqual([id]);
+  }, 30_000);
 
   it("ändert ohne Sammelkontakt nichts, auch mit Empfänger in der Datei", async () => {
     const contactId = await setup("SKR03", "ist", false, "Erika Muster");
