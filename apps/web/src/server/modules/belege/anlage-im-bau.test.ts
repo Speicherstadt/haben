@@ -386,6 +386,36 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await iab.iabZuordnungen()).find((z) => z.assetId === id)!.entfaelltMitRest).toBe(false);
   });
 
+  it("Rückfrage zum IAB-Rest: Nach der Frist fällt nur die Zuordnung zu einer Anlage im Bau weg, nicht die zu fertigen Anlagen", async () => {
+    await reset();
+    // Kosten und Fertigstellung liegen innerhalb der Frist des Abzugs 2020 (bis 2023, § 7g Abs. 3 EStG)
+    const anlage = async (name: string, asset: Partial<Angaben>) => {
+      const beleg = await gebucht("2022-03-05", 1_000_000, { ...ANHAENGER, name, ...asset });
+      return (await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`)[0]!.id;
+    };
+    const gekauft = await anlage("Gekaufter Anhänger", { underConstruction: false });
+    const fertig = await anlage("Fertiger Anhänger", {});
+    const offenerBau = await anlage("Anhänger im Bau", {});
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    for (const id of [gekauft, fertig, offenerBau]) {
+      await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 300_000, herabsetzung: 0, nutzungBestaetigt: true });
+    }
+    await buchhaltung.completeAsset(actor, fertig, { ...FERTIG, date: "2023-11-01" }, "2023-11-01");
+
+    const faellt = async () => (await iab.iabZuordnungen()).map((z) => [z.name, z.entfaelltMitRest]).sort();
+    expect(await faellt()).toEqual([
+      ["Anhänger im Bau", true],
+      ["Fertiger Anhänger", false],
+      ["Gekaufter Anhänger", false],
+    ]);
+    // Was die Rückfrage nennt, fällt weg, alles andere bleibt
+    await expect(iab.iabRestZuruecknehmen(actor, abzug.id)).resolves.toBe(300_000);
+    expect(await faellt()).toEqual([
+      ["Fertiger Anhänger", false],
+      ["Gekaufter Anhänger", false],
+    ]);
+  });
+
   it("IAB-Formular: Die Zeile einer Anlage, die noch im Bau ist, bietet es für jedes Abzugsjahr an", async () => {
     await reset();
     const { passtZurZuordnung } = await import("../../../routes/_app/anlagen/-iab-zuordnen.tsx");
