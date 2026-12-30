@@ -133,7 +133,8 @@ export const BWA_TOOLS: McpTool[] = [
       "Betriebswirtschaftliche Auswertung eines Monats, Quartals oder Jahres wie die Seite Auswertungen › BWA, mit Vergleich und seit Jahresbeginn " +
       "kumuliert. form nennt den Aufbau: 43 bei Einnahmen-Überschuss-Rechnung (nach Zahlung, Einnahmen mit Umsatzsteuer), 01 bei Bilanzierung, etwa " +
       "GmbH und UG (periodengerecht). Jahr und Quartal zählen im Wirtschaftsjahr der Firma, ein Monat nach dem Kalender. abweichung ist Zeitraum " +
-      "minus Vergleich; abweichung.prozent ist null bei Vergleich 0, Ist-Betrag 0 mit Vergleich ungleich 0 oder Vorzeichenwechsel; anteil und Kennzahlen in Prozent. " +
+      "minus Vergleich; abweichung.prozent ist null bei Vergleich 0 oder Vorzeichenwechsel, mit vergleich plan auch bei Ist-Betrag 0 mit Vergleich ungleich 0; " +
+      "bei Vorjahr und Vorperiode bleiben es dann ±100 %; anteil und Kennzahlen in Prozent. " +
       "Zeilen ohne Beträge fehlen. Mit zeile dazu warum: die Abweichung dieser Zeile nach Kunde, " +
       "Lieferant oder Anlage, die fünf größten einzeln, nur in Form 43 und mit Vorjahr oder Vorperiode; mit dem Plan stattdessen planHerkunft. Mit " +
       "vergleich plan sind vergleich und vergleichKumuliert Planwerte (null: nicht geplant), dazu zumPlan, bewertung (besser oder schlechter für das " +

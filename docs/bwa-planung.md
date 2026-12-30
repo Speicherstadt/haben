@@ -48,6 +48,7 @@ Unter **Nicht eingeplant** steht mit Grund, was nicht zählt:
 
 - **Zum Plan:** „Über Plan“, „Unter Plan“ oder „Im Plan“. Die Farbe sagt, ob das dem Ergebnis hilft: Mehr Erlöse sind besser, mehr Kosten schlechter.
 - **Noch offen im Jahr:** Jahresplan minus kumuliertes Ist; negativ, wenn der Jahresplan schon überschritten ist.
+- Bei Ist-Betrag 0 und einem Plan ungleich 0 steht bei der Abweichung kein Prozentwert. Im Vergleich mit dem Vorjahr und der Vorperiode bleiben es dagegen ±100 %.
 
 Ein Klick auf eine Zeile zeigt, woher ihr Planbetrag kommt, etwa „Dauerbelege“, „Bisherige Buchungen 2025, +5,0 %“ oder „Von Hand“.
 
