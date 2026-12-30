@@ -128,7 +128,7 @@ describe("mapLexRecurring", () => {
   it("verpasste Termine legt Haben nicht nach: der erste ab heute, am Monatsletzten", () => {
     const mapped = ok({}, { startDate: "2029-10-31", nextExecutionDate: "2030-02-28" });
     expect(mapped.template).toMatchObject({ nextDate: "2030-03-31", anchorDay: 31 });
-    expect(mapped.hints).toEqual([expect.stringContaining("2030-02-28")]);
+    expect(mapped.hints).toEqual([expect.stringContaining("28.02.2030")]);
   });
 
   it("pausiert ohne Termin: ab der letzten Ausführung weitergerechnet, sonst heute, beides zu prüfen", () => {
@@ -148,7 +148,7 @@ describe("mapLexRecurring", () => {
     );
     expect(mapped.template.endDate).toBe("2031-12-31");
     expect(mapped.paymentTermDays).toBeNull();
-    for (const text of ["Enddatum", "E-Mail", "Leistungszeitraum", "Skonto 2 % in 7 Tagen", "Sprache", "Zahlungsziel", "fehlgeschlagen"])
+    for (const text of ["Enddatum 31.12.2031", "E-Mail", "Leistungszeitraum", "Skonto 2 % in 7 Tagen", "Sprache", "Zahlungsziel", "fehlgeschlagen"])
       expect(
         mapped.hints.some((hint) => hint.includes(text)),
         text,

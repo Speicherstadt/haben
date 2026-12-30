@@ -79,6 +79,8 @@ const TAX_TYPES = new Map<string, TaxTreatment>([
 
 const PAYMENT_TERM_MAX = 120;
 const text = (value: string | null | undefined) => value?.trim() ?? "";
+/** Für Hinweise: 2031-12-31 → 31.12.2031 */
+const germanDate = (date: string) => date.split("-").reverse().join(".");
 const decimal = (value: number) => String(value).replace(".", ",");
 
 const clip = (value: string, max: number, hints: string[], what: string) => {
@@ -173,7 +175,7 @@ function scheduleOf(settings: Settings, recurrence: Recurrence, today: string, h
   const nextDate = terminAbStichtag({ nextDate: base, recurrence, anchorDay }, today);
   if (!next) hints.push("In Lexware Office pausiert und ohne nächsten Termin. „Nächste Rechnung am“ setzen.");
   else if (nextDate !== next)
-    hints.push(`Nächster Termin in Lexware Office ${next}; „Nächste Rechnung am“ ist der erste Termin ab heute. Prüfen, ob schon abgerechnet ist.`);
+    hints.push(`Nächster Termin in Lexware Office ${germanDate(next)}; „Nächste Rechnung am“ ist der erste Termin ab heute. Prüfen, ob schon abgerechnet ist.`);
   return { nextDate, anchorDay };
 }
 
@@ -181,7 +183,7 @@ function scheduleOf(settings: Settings, recurrence: Recurrence, today: string, h
 function settingHints(raw: LexRecurringTemplate, settings: Settings, endDate: string | null): string[] {
   const hints: string[] = [];
   // Die Doku nennt endDate „the end date of the first recurring invoice“
-  if (endDate) hints.push(`Enddatum ${endDate} aus Lexware Office übernommen. Prüfen.`);
+  if (endDate) hints.push(`Enddatum ${germanDate(endDate)} aus Lexware Office übernommen. Prüfen.`);
   if (settings.finalize)
     hints.push("Lexware Office schreibt diese Rechnungen fest und verschickt sie per E-Mail. In Haben entstehen Entwürfe, bis du es umstellst.");
   const shipping = text(settings.shippingType);
