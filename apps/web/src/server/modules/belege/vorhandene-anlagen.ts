@@ -1,5 +1,5 @@
 import type { Db, Tx } from "../../db/index.ts";
-import { additionProblems, assetsForDocument } from "../buchhaltung/index.ts";
+import { additionProblems, assetsForDocument, imBau } from "../buchhaltung/index.ts";
 import type { Company } from "../stammdaten/index.ts";
 import { anlagenDesBelegs } from "./anlagen-des-belegs.ts";
 import { DocumentError } from "./document-error.ts";
@@ -26,7 +26,8 @@ export async function mitVorhandenenAnlagen<A extends Angaben>(q: Db | Tx, angab
     const anlage = anlagen.get(asset.assetId);
     if (!anlage) throw new DocumentError(`Die Anlage „${asset.name}“ gibt es nicht mehr. Wähle am Beleg eine andere.`, { felder: ["asset"] });
     const { id: assetId, name, kind, method, usefulLifeMonths } = anlage;
-    return { ...asset, name, kind, method, usefulLifeMonths, assetId };
+    // Solange die Anlage im Bau ist, bucht der Beleg auf das Konto im Bau (#3466); danach auf ihr Anlagekonto
+    return { ...asset, name, kind, method, usefulLifeMonths, assetId, underConstruction: imBau(anlage) || undefined };
   };
   return { ...angaben, asset: aktuell(angaben.asset), furtherAssets: angaben.furtherAssets?.map((a) => aktuell(a)) ?? null };
 }

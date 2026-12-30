@@ -1,0 +1,268 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { DocumentInput } from "./beleg-schema.ts";
+
+/*
+ * Anlage im Bau (#3466), Beispiel aus dem Issue: Rechnungen über 10.000 € (März 2026), 5.000 € (Juni 2026) und 3.000 €
+ * (September 2026) für einen Spezialanhänger, fertig im Februar 2027, linear über 6 Jahre. Bis zur Fertigstellung stehen die
+ * Kosten auf dem Konto im Bau, ohne AfA und ohne Zeile in der AVEÜR; danach 2.750 € AfA 2027, je 3.000 € bis 2032 und 250 €
+ * 2033. Den Rechenweg prüft packages/core/src/afa-herstellung.test.ts.
+ */
+
+type Angaben = NonNullable<DocumentInput["asset"]>;
+type Position = NonNullable<DocumentInput["positions"]>[number];
+
+const ANHAENGER: Angaben = { name: "Spezialanhänger", kind: "transport", method: "linear", usefulLifeMonths: 72, underConstruction: true };
+const FERTIG = { date: "2027-02-15", kind: "transport", method: "linear", usefulLifeMonths: 72 } as const;
+const SPAETER = "2034-01-15";
+const AFA = [
+  [2027, 275_000],
+  [2028, 300_000],
+  [2029, 300_000],
+  [2030, 300_000],
+  [2031, 300_000],
+  [2032, 300_000],
+  [2033, 25_000],
+];
+
+describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
+  let sql: postgres.Sql;
+  let documents: typeof import("./documents.ts");
+  let buchhaltung: typeof import("../buchhaltung/index.ts");
+  let iab: typeof import("../buchhaltung/iab.ts");
+  let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  let figuren: typeof import("../jahreserklaerung/euer-figuren.ts");
+  let exporte: typeof import("../archiv/export-bookings.ts");
+  const actor = "anlage-im-bau";
+  let seq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./documents.ts");
+    buchhaltung = await import("../buchhaltung/index.ts");
+    iab = await import("../buchhaltung/iab.ts");
+    ebilanz = await import("../jahreserklaerung/ebilanz.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+    figuren = await import("../jahreserklaerung/euer-figuren.ts");
+    exporte = await import("../archiv/export-bookings.ts");
+  }, 30_000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", { art = "ist", rechtsform = "einzelunternehmen" } = {}) {
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
+      cash_entries, iab_zuordnungen, iab_abzuege, asset_additions, asset_depreciations, assets, journal_lines, journal_entries, document_splits,
+      document_amounts, documents, cost_centers, betriebe, year_closings, company cascade`;
+    await sql`insert into company(id,name,strasse,plz,ort,email,steuernummer,bundesland,versteuerung,kontenrahmen,kleinunternehmer,rechtsform)
+      values(1,'Testfirma','Testweg 1','93047','Regensburg','test@example.com','198/113/10010','BY',${art},${kontenrahmen},false,${rechtsform})`;
+  }
+
+  const position = (net: number): Position => ({
+    category: "anlage",
+    taxRate: 1900 as Position["taxRate"],
+    net: net as Position["net"],
+    description: "",
+    assetNumber: null,
+  });
+
+  async function gebucht(datum: string, net: number, asset: Angaben) {
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ++seq % 256, seq >> 8, 66]),
+      filename: `bau-${seq}.jpg`,
+    });
+    await documents.updateDocument(actor, id, {
+      ...{ supplierName: "Fahrzeugbau GmbH", supplierUstId: "", invoiceNumber: `B-${seq}`, documentDate: datum, dueDate: null, payment: "bank", note: "" },
+      ...{ asset, amounts: [], positions: [position(net)] },
+    });
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  /** Angaben, wie sie das Formular für eine vorhandene Anlage schickt; Art, Methode und „im Bau“ kommen vom Server */
+  const zu = (assetId: string): Angaben => ({ name: "egal", kind: "edv", method: "digital", usefulLifeMonths: null, assetId });
+
+  /** Die drei Rechnungen des Beispiels; die Anlage entsteht mit der ersten */
+  async function imBau() {
+    const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    const belege = [erste, await gebucht("2026-06-10", 500_000, zu(row!.id)), await gebucht("2026-09-20", 300_000, zu(row!.id))];
+    return { id: row!.id, belege };
+  }
+
+  const saldo = async (konto: string, bis: string) =>
+    (
+      await sql<{ s: number }[]>`select coalesce(sum(l.debit - l.credit), 0)::int as s from journal_lines l join journal_entries e on e.id = l.entry_id
+        where l.account = ${konto} and e.date <= ${bis}`
+    )[0]!.s;
+  const zeileIm = async (id: string, jahr: number) => (await buchhaltung.listAssets(jahr)).find((a) => a.id === id)!;
+  const afaJeJahr = async (id: string) =>
+    (await sql<{ year: number; depreciation: number }[]>`select year, depreciation from asset_depreciations where asset_id = ${id} order by year`).map((r) => [
+      r.year,
+      r.depreciation,
+    ]);
+
+  it.each([
+    ["SKR03", "0498", "0380", "1576", "ist", "einzelunternehmen"],
+    ["SKR04", "0785", "0560", "1406", "soll", "einzelunternehmen"],
+  ] as const)(
+    "%s, %s: Konto im Bau, Vorsteuer je Beleg, Umbuchung ohne Gewinnwirkung, AfA ab Fertigstellung",
+    async (kontenrahmen, bauKonto, anlageKonto, vorsteuer, art, rechtsform) => {
+      await reset(kontenrahmen, { art, rechtsform });
+      const { id, belege } = await imBau();
+      const zeilen = await sql`select e.date, l.account, l.debit from journal_lines l join journal_entries e on e.id = l.entry_id
+      where e.source_id in ${sql(belege)} and l.debit > 0 order by e.date, l.account`;
+      // Vorsteuer im Zeitraum des Belegs wie bei jeder Anschaffung (§ 15 Abs. 1 UStG)
+      expect(zeilen).toEqual(
+        [
+          ["2026-03-05", 1_000_000, 190_000],
+          ["2026-06-10", 500_000, 95_000],
+          ["2026-09-20", 300_000, 57_000],
+        ].flatMap(([date, netto, steuer]) =>
+          [
+            { date, account: bauKonto, debit: netto },
+            { date, account: vorsteuer, debit: steuer },
+          ].sort((a, b) => a.account.localeCompare(b.account)),
+        ),
+      );
+
+      const imJahr2026 = await zeileIm(id, 2026);
+      expect(imJahr2026).toMatchObject({ account: bauKonto, bau: { opening: 0, addition: 1_800_000, closing: 1_800_000 }, closing: 1_800_000 });
+      expect(imJahr2026).toMatchObject({ year: null, schedule: [], pending: false, afaPlanFehler: null });
+      // Nichts zu buchen: Die Anlage im Bau hat noch keinen Plan
+      await expect(buchhaltung.bookDepreciation(actor, 2026, SPAETER)).rejects.toThrow(/keine AfA \(mehr\) zu buchen/);
+      expect(await afaJeJahr(id)).toEqual([]);
+      expect(await buchhaltung.depreciationForEuer(2026)).toMatchObject({ afa: 0 });
+      // Lesart A (docs/anlagen.md): In der AVEÜR erst im Jahr der Fertigstellung
+      expect(figuren.aveuerAnlagen(await buchhaltung.listAssets(2026))).toEqual([]);
+      expect(await saldo(bauKonto, "2026-12-31")).toBe(1_800_000);
+
+      await expect(buchhaltung.fertigstellen(actor, id, { ...FERTIG, date: "2026-08-31" })).rejects.toThrow(/vor den letzten Kosten vom 20\.09\.2026/);
+      await buchhaltung.fertigstellen(actor, id, FERTIG);
+      expect(
+        await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
+        where e.date = '2027-02-15' and e.source_type = 'asset' order by l.account`,
+      ).toEqual(
+        [
+          { account: anlageKonto, debit: 1_800_000, credit: 0 },
+          { account: bauKonto, debit: 0, credit: 1_800_000 },
+        ].sort((a, b) => a.account.localeCompare(b.account)),
+      );
+      expect(await saldo(bauKonto, SPAETER)).toBe(0);
+      // Das Verzeichnis 2026 bleibt, wie es war
+      expect(await zeileIm(id, 2026)).toMatchObject({ account: bauKonto, bau: { closing: 1_800_000 }, year: null });
+
+      for (let jahr = 2027; jahr <= 2033; jahr++) await buchhaltung.bookDepreciation(actor, jahr, SPAETER);
+      expect(await afaJeJahr(id)).toEqual(AFA);
+      expect(await saldo(anlageKonto, SPAETER)).toBe(0);
+      expect(figuren.aveuerAnlagen(await buchhaltung.listAssets(2027))).toMatchObject([
+        {
+          bezeichnung: "Spezialanhänger",
+          anschaffung: "2027-02-15",
+          anschaffungskosten: 1_800_000,
+          buchwertBeginn: 1_800_000,
+          afa: 275_000,
+          buchwertEnde: 1_525_000,
+        },
+      ]);
+      await expect(buchhaltung.fertigstellen(actor, id, FERTIG)).rejects.toThrow(/nicht im Bau/);
+    },
+  );
+
+  it("nimmt weitere Kosten bis zur Fertigstellung an, danach nur spätere; keine Sonder-AfA im Bau", async () => {
+    await reset();
+    await expect(gebucht("2026-02-01", 50_000, { ...ANHAENGER, method: "gwg", usefulLifeMonths: null })).rejects.toThrow(/nicht als GWG/);
+    const { id } = await imBau();
+    await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", specialDepreciation: [{ year: 2026, amount: 10_000 }] })).rejects.toThrow(
+      /keine Sonder-AfA/,
+    );
+    await buchhaltung.fertigstellen(actor, id, FERTIG);
+    await expect(gebucht("2027-02-10", 20_000, zu(id))).rejects.toThrow(/fertiggestellt/);
+    await gebucht("2028-04-01", 20_000, zu(id));
+    expect((await zeileIm(id, 2028)).anschaffungskosten).toBe(1_820_000);
+  });
+
+  it("Jahresexport 2026: Die Anlage im Bau steht mit ihren Kosten im Anlagenverzeichnis", async () => {
+    await reset();
+    const { id } = await imBau();
+    for await (const datei of exporte.bookingFiles(2026, false)) {
+      if (datei.path !== "anlagen/anlagenverzeichnis.csv") continue;
+      const zeile = new TextDecoder()
+        .decode(datei.content as Uint8Array)
+        .trim()
+        .split(/\r?\n/)[1]!;
+      expect(zeile).toContain(";0498;2026-03-05;18000,00;");
+      expect(zeile).toContain(id);
+      return;
+    }
+    throw new Error("Anlagenverzeichnis fehlt im Export");
+  });
+
+  it("GmbH: Die E-Bilanz zeigt die Kosten unter Anlagen im Bau und die Fertigstellung als Umbuchung", async () => {
+    await reset("SKR04", { art: "soll", rechtsform: "gmbh" });
+    const { id } = await imBau();
+    const spiegel = async (jahr: number) => (await ebilanz.ebilanzDaten(jahr, await stammdaten.loadCompany())).daten.anlagen;
+    const IM_BAU = "bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr";
+    expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 1_800_000, abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 }]);
+    await buchhaltung.fertigstellen(actor, id, FERTIG);
+    expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 1_800_000, abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 }]);
+    const im2027 = await spiegel(2027);
+    expect(im2027).toContainEqual({
+      position: IM_BAU,
+      akAnfang: 1_800_000,
+      zugaenge: 0,
+      abgaenge: 0,
+      umbuchungen: -1_800_000,
+      afaAnfang: 0,
+      afaJahr: 0,
+      afaAbgaenge: 0,
+    });
+    expect(im2027).toContainEqual(expect.objectContaining({ akAnfang: 0, zugaenge: 0, umbuchungen: 1_800_000, afaAnfang: 0, afaJahr: 275_000 }));
+  });
+
+  it("IAB: Zuordnung im Bau, Hinzurechnung und Herabsetzung im Jahr der Fertigstellung, AfA auf die herabgesetzte Basis", async () => {
+    await reset();
+    const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    const id = row!.id;
+    const abzug = await iab.iabErfassen(actor, { jahr: 2026, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
+    // Die Sperre „IAB und nachträgliche Kosten nicht zusammen“ gilt im Bau nicht
+    await gebucht("2026-06-10", 500_000, zu(id));
+    await gebucht("2026-09-20", 300_000, zu(id));
+    expect((await iab.iabEuerWerte(2026)).figures).toEqual({});
+    expect((await iab.iabBestand(undefined, 2026)).find((r) => r.id === abzug.id)!.offen).toBe(900_000);
+    await expect(buchhaltung.bookDepreciation(actor, 2026, SPAETER)).rejects.toThrow(/keine AfA \(mehr\) zu buchen/);
+
+    await buchhaltung.fertigstellen(actor, id, FERTIG);
+    expect((await iab.iabEuerWerte(2027)).figures).toMatchObject({ iabHinzurechnungVorjahr: 900_000, iabHerabsetzung: 900_000 });
+    for (let jahr = 2027; jahr <= 2033; jahr++) await buchhaltung.bookDepreciation(actor, jahr, SPAETER);
+    // Herabsetzung nach § 7g Abs. 2 Satz 2 EStG im Jahr der Fertigstellung (SKR03 4853)
+    expect(await saldo("4853", "2026-12-31")).toBe(0);
+    expect(await saldo("4853", "2027-12-31")).toBe(900_000);
+    expect(await afaJeJahr(id)).toEqual([
+      [2027, 137_500],
+      [2028, 150_000],
+      [2029, 150_000],
+      [2030, 150_000],
+      [2031, 150_000],
+      [2032, 150_000],
+      [2033, 12_500],
+    ]);
+    expect(await saldo("0380", SPAETER)).toBe(0);
+  });
+
+  it("lehnt die Fertigstellung ab, wenn der IAB nicht mehr passt", async () => {
+    await reset();
+    const { id } = await imBau();
+    const abzug = await iab.iabErfassen(actor, { jahr: 2023, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
+    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG)
+    await expect(buchhaltung.fertigstellen(actor, id, FERTIG)).rejects.toThrow(/IAB-Zuordnung zurück/);
+    await buchhaltung.fertigstellen(actor, id, { ...FERTIG, date: "2026-12-01" });
+  });
+});

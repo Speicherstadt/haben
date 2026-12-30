@@ -26,6 +26,7 @@ const anlage = (key: number, name: string, rest: Partial<AnlageAngabe> = {}): An
   kind: "sonstiges",
   method: "linear",
   years: "5",
+  imBau: false,
   ...rest,
 });
 
@@ -53,6 +54,16 @@ describe("Anlagegüter im Belegformular (#1469)", () => {
     const { asset, furtherAssets } = anlagenFuerSpeichern(anlagen, positionen, "Automaten GmbH");
     expect(asset).toMatchObject({ name: "Automat", assetId: "a1" });
     expect(furtherAssets[0]).not.toHaveProperty("assetId");
+  });
+
+  it("Anlage im Bau (#3466): gespeichert nur bei einer neuen Anlage, geladen wie gespeichert", () => {
+    const [geladen] = anlagenAusBeleg({ name: "Spezialanhänger", kind: "transport", method: "linear", usefulLifeMonths: 72, underConstruction: true }, null);
+    expect(geladen!.imBau).toBe(true);
+    const positionen = [position("Fahrgestell", "10000")];
+    expect(anlagenFuerSpeichern([geladen!], positionen, "Fahrzeugbau GmbH").asset).toMatchObject({ underConstruction: true });
+    const vorhanden = anlagenFuerSpeichern([{ ...geladen!, assetId: "a1" }], positionen, "Fahrzeugbau GmbH").asset;
+    expect(vorhanden).toMatchObject({ assetId: "a1" });
+    expect(vorhanden).not.toHaveProperty("underConstruction");
   });
 
   it("macht aus jeder Position ein Anlagegut mit ihrer Beschreibung und den Angaben des ersten", () => {

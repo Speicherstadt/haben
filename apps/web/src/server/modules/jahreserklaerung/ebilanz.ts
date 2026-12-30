@@ -1,7 +1,9 @@
 import { einzelBilanzgewinn } from "./bilanzgewinn.ts";
 import { abgabeNichtErsetzt } from "./abgabe-stand.ts";
 import {
+  anlagenspiegelBau,
   anlagenspiegelZeile,
+  assetAccount,
   depreciationAccount,
   ebilanzPosition,
   ebilanzZuordnung,
@@ -118,23 +120,27 @@ async function ebilanzAnlagen(year: number, company: Company, ueberleitungen: Aw
   for (const asset of verzeichnis) {
     const steuer = steueranlagen.get(asset.id);
     const minderung = asset.anschaffungskosten - (steuer ?? asset).steuerlicheAnschaffungskosten;
-    const zeile = anlagenspiegelZeile(
-      company.kontenrahmen,
-      {
-        account: asset.account,
-        acquisitionDate: asset.acquisitionDate,
-        // Ursprüngliche Kosten: Die nachträglichen zeigt der Spiegel aus `additions` im Jahr ihres Zugangs
-        cost: asset.cost - minderung,
-        additions: asset.additions,
-        beginnMonat: company.wirtschaftsjahrBeginn,
-        method: asset.method,
-        usefulLifeMonths: asset.usefulLifeMonths,
-        opening: asset.openingDate && asset.openingBookValue !== null ? { date: asset.openingDate, bookValue: asset.openingBookValue } : null,
-        disposalDate: asset.disposalDate,
-      },
-      steuer?.steuerplan ?? asset.schedule,
-      year,
-    );
+    const eingabe = {
+      // Das Anlagekonto der Art; listAssets nennt bis zur Fertigstellung das Konto im Bau
+      account: asset.constructionAccount && asset.completionEntryId ? assetAccount(asset.kind, asset.method, company.kontenrahmen) : asset.account,
+      acquisitionDate: asset.acquisitionDate,
+      // Ursprüngliche Kosten: Die nachträglichen zeigt der Spiegel aus `additions` im Jahr ihres Zugangs
+      cost: asset.cost - minderung,
+      additions: asset.additions,
+      beginnMonat: company.wirtschaftsjahrBeginn,
+      method: asset.method,
+      usefulLifeMonths: asset.usefulLifeMonths,
+      opening: asset.openingDate && asset.openingBookValue !== null ? { date: asset.openingDate, bookValue: asset.openingBookValue } : null,
+      disposalDate: asset.disposalDate,
+    };
+    const plan = steuer?.steuerplan ?? asset.schedule;
+    if (asset.constructionAccount && asset.constructionStart) {
+      // Anlage im Bau (#3466): Die Herabsetzung trifft erst die fertige Anlage
+      const bau = { constructionAccount: asset.constructionAccount, constructionStart: asset.constructionStart, fertig: asset.completionEntryId !== null };
+      anlagen.push(...anlagenspiegelBau(company.kontenrahmen, { ...eingabe, cost: asset.cost }, { ...bau, herabsetzung: minderung }, plan, year));
+      continue;
+    }
+    const zeile = anlagenspiegelZeile(company.kontenrahmen, eingabe, plan, year);
     if (zeile) anlagen.push(zeile);
   }
   // Der Steuerplan der Überleitung kann allein scheitern (Sonder-AfA); Spiegel und Werte wären dann falsch

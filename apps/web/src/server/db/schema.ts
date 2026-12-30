@@ -3928,9 +3928,17 @@ export const extractionKey = pgTable(
 
 /**
  * Angaben zu einer Anlage, die beim Buchen eines Belegs entsteht. Mit `assetId` erhöht der Beleg stattdessen die
- * Anschaffungskosten dieser vorhandenen (#3938); die übrigen Angaben sind dann ihre
+ * Anschaffungskosten dieser vorhandenen (#3938); die übrigen Angaben sind dann ihre. `underConstruction`: Anlage im Bau
+ * (#3466), Art, Methode und Nutzungsdauer gelten bis zur Fertigstellung nur vorläufig.
  */
-export type DocumentAsset = { name: string; kind: AssetKind; method: AssetMethod; usefulLifeMonths: number | null; assetId?: string | undefined };
+export type DocumentAsset = {
+  name: string;
+  kind: AssetKind;
+  method: AssetMethod;
+  usefulLifeMonths: number | null;
+  assetId?: string | undefined;
+  underConstruction?: boolean | undefined;
+};
 
 /**
  * Belege (Eingangsrechnungen, Quittungen). Die Datei liegt im Dateisystem unter ihrem SHA-256;
@@ -7105,7 +7113,10 @@ export const assets = pgTable(
     check("assets_completion_construction", sql`${t.completionEntryId} is null or ${t.constructionAccount} is not null`),
     check("assets_construction_start", sql`(${t.constructionAccount} is null) = (${t.constructionStart} is null)`),
     // Bis zur Fertigstellung stehen die Kosten auf dem Konto im Bau
-    check("assets_construction_account", sql`${t.completionEntryId} is not null or ${t.constructionAccount} is null or ${t.account} = ${t.constructionAccount}`),
+    check(
+      "assets_construction_account",
+      sql`${t.completionEntryId} is not null or ${t.constructionAccount} is null or ${t.account} = ${t.constructionAccount}`,
+    ),
     check("assets_document_asset_number", sql`${t.documentAssetNumber} is null or (${t.documentId} is not null and ${t.documentAssetNumber} >= 1)`),
     uniqueIndex("assets_document_asset_number_key").on(t.documentId, sql`coalesce(${t.documentAssetNumber}, 1)`),
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),

@@ -1,8 +1,10 @@
 import {
   additionParts,
+  ASSET_ACCOUNTS,
   assetAccount,
   assetIssues,
   type Cents,
+  datumDeutsch,
   depreciationSchedule,
   type ScheduleYear,
   wertgrenzenIssues,
@@ -11,7 +13,7 @@ import {
 import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { Company } from "../stammdaten/index.ts";
-import { scheduleInput } from "./asset-plan.ts";
+import { imBau, scheduleInput } from "./asset-plan.ts";
 import { belegNetto, nettoNachMinderung } from "./asset-wertgrenzen.ts";
 import { type Asset, type AssetRow, assetsOfDocument } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
@@ -87,8 +89,24 @@ export interface AdditionInput {
   kost2Id: string | null;
 }
 
+/**
+ * Warum die Anlage im Bau diese Kosten nicht annimmt (#3466): Bis zur Fertigstellung gibt es keinen Plan, keine Wertgrenze und
+ * keine Sperre durch einen Investitionsabzugsbetrag; der kommt erst im Jahr der Fertigstellung zum Zug (§ 7g Abs. 2 EStG).
+ */
+function bauProblems(company: Company, asset: Asset, input: AdditionInput): string[] {
+  const problems: string[] = [];
+  if (asset.constructionAccount !== ASSET_ACCOUNTS[company.kontenrahmen].imBau)
+    problems.push(`Die Anlage steht auf Konto ${asset.constructionAccount} eines früheren Kontenrahmens`);
+  if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");
+  return problems;
+}
+
 /** Warum die Anlage diese nachträglichen Kosten nicht annimmt; leer = in Ordnung */
 export async function additionProblems(q: Db | Tx, company: Company, asset: Asset, input: AdditionInput): Promise<string[]> {
+  if (imBau(asset)) return bauProblems(company, asset, input);
+  // Bis zur Fertigstellung sind es Herstellungskosten; sie stünden nach der Umbuchung noch auf dem Konto im Bau
+  if (asset.completionEntryId && input.date <= asset.acquisitionDate)
+    return [`Die Anlage ist am ${datumDeutsch(asset.acquisitionDate)} fertiggestellt; Kosten bis zu diesem Tag nimmt sie nicht mehr an`];
   const beginnMonat = company.wirtschaftsjahrBeginn;
   const jahr = wirtschaftsjahrNummer(input.date, beginnMonat);
   const d = schema.assetDepreciations;

@@ -1,5 +1,5 @@
 import { withAdditions } from "./asset-nachtrag.ts";
-import { planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
+import { bauZeile, imBau, imBauImJahr, planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   germanDay,
@@ -102,7 +102,8 @@ export function yearPlan(
   tax = false,
   herabsetzung = 0,
 ) {
-  const minderung = tax && wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) === year ? herabsetzung : 0;
+  // Die Herabsetzung nach § 7g Abs. 2 EStG gehört ins Jahr der Anschaffung, bei einer Anlage im Bau der Fertigstellung
+  const minderung = tax && !imBau(asset) && wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) === year ? herabsetzung : 0;
   const { schedule, fehler } = planDerAnlage(asset, year, { beginnMonat, tax, herabsetzung });
   const row = schedule.find((r) => r.year === year) ?? null;
   const privateUse = privateUseForYear(asset, year, kleinunternehmer);
@@ -160,17 +161,22 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     // Nach dem Plan: Buchwert 0 bzw. vor Beginn kein Eintrag; zur Anzeige den Stand am Jahresende
     const closing = row?.closing ?? (year < first ? null : 0);
     const years = booked.get(asset.id) ?? [];
+    const kosten = costUntil({ ...asset, beginnMonat }, year);
+    // Anlage im Bau (#3466): ohne Plan, auf dem Konto im Bau mit den Kosten bis zum Ende des Jahres
+    const bau = imBauImJahr(asset, year, beginnMonat) ? bauZeile(asset, year, beginnMonat) : null;
     return {
       ...asset,
+      ...(bau ? { account: asset.constructionAccount! } : {}),
       // Mit den nachträglichen Kosten bis zum Ende des Jahres
-      anschaffungskosten: costUntil({ ...asset, beginnMonat }, year),
-      steuerlicheAnschaffungskosten: costUntil({ ...asset, beginnMonat }, year) - minderung,
+      anschaffungskosten: kosten,
+      steuerlicheAnschaffungskosten: kosten - minderung,
       schedule,
       year: row,
+      bau,
       privateUseYear: privateUseAsBooked(plan.privateUse, gebucht.get(asset.id)),
       pending: plan.hasWork && !years.includes(year),
       afaPlanFehler: plan.afaPlanFehler,
-      closing,
+      closing: bau ? bau.closing : closing,
       bookedYears: years.sort((a, b) => a - b),
       editable: years.length === 0 && asset.openingEntryId === null,
     };
@@ -311,7 +317,11 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
-    await validateUpdatedAsset(tx, asset, next, company, booked, iab);
+    if (imBau(asset)) {
+      // Bis zur Fertigstellung kein Plan (asset-bau.ts); Art, Methode und Nutzungsdauer setzt erst die Fertigstellung fest
+      if (next.specialDepreciation.length > 0 || next.disposalDate !== null || next.privateUse !== null)
+        throw new AssetUserError("Eine Anlage im Bau hat bis zur Fertigstellung keine Sonder-AfA, keinen Abgang und keine Privatnutzung.");
+    } else await validateUpdatedAsset(tx, asset, next, company, booked, iab);
     const { id: _id, createdAt: _createdAt, additions, ...values } = next;
     const [updated] = await tx
       .update(schema.assets)

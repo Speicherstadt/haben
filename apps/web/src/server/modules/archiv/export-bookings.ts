@@ -182,7 +182,11 @@ async function journalFile(year: number, gbr: boolean): Promise<ArchiveFile> {
  * eine Anlage, die nach dem Ende ihres Plans entnommen wurde: Jede Buchung einer Anlage findet dort ihre KOST1 (#3924)
  */
 const inAssetsFile = (asset: Awaited<ReturnType<typeof listAssets>>[number], year: number) =>
-  asset.schedule.some((row) => row.year === year) || (privateUseForYear(asset, year)?.months.length ?? 0) > 0 || asset.bookedYears.includes(year);
+  asset.schedule.some((row) => row.year === year) ||
+  (privateUseForYear(asset, year)?.months.length ?? 0) > 0 ||
+  asset.bookedYears.includes(year) ||
+  // Eine Anlage im Bau steht mit ihren Kosten auf dem Konto im Bau (#3466)
+  asset.bau !== null;
 
 /**
  * anlagen/anlagenverzeichnis.csv, mit der KOST1 der Anlage (#3924): Alle Buchungen einer Anlage gehören zu deren Betrieb, auch die ohne
@@ -207,12 +211,12 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
       a.memoValue,
       a.openingDate,
       a.openingBookValue === null ? "" : money(a.openingBookValue),
-      money(a.year?.opening ?? 0),
-      money(a.year?.addition ?? 0),
+      money((a.year ?? a.bau)?.opening ?? 0),
+      money((a.year ?? a.bau)?.addition ?? 0),
       money(a.year?.depreciation ?? 0),
       money(a.year?.specialDepreciation ?? 0),
       money(a.year?.disposal ?? 0),
-      money(a.year?.closing ?? 0),
+      money((a.year ?? a.bau)?.closing ?? 0),
       a.disposalDate,
       // Beim Fahrrad keine Entnahme (#530), der Satz für die Einkommensteuer ist 0 %
       a.privateUse ? `${a.privateUse.vehicle === "fahrrad" ? 0 : a.privateUse.rate / 100} %`.replace(".", ",") : "",

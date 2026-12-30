@@ -1,7 +1,7 @@
-import { abziehbareSteuer, abziehbareSteuerJeZeile, assetAccount, type BasisPoints, buchungsAnteil } from "@haben/core";
+import { abziehbareSteuer, abziehbareSteuerJeZeile, type BasisPoints, buchungsAnteil } from "@haben/core";
 import { schema, type Tx } from "../../db/index.ts";
 import type { Company } from "../stammdaten/index.ts";
-import { anlagenDesBelegs } from "./anlagen-des-belegs.ts";
+import { anlagekontoDerAnlage, anlagenDesBelegs } from "./anlagen-des-belegs.ts";
 import { belegSummen } from "./belegbuchung.ts";
 import { documentAssetMethod } from "./buchungsreife.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
@@ -50,7 +50,9 @@ export async function anlagenAusBeleg(
       name: asset.name,
       kind: asset.kind,
       method: asset.method,
-      account: assetAccount(asset.kind, asset.method, company.kontenrahmen),
+      account: anlagekontoDerAnlage(asset, company.kontenrahmen),
+      // Anlage im Bau (#3466): bis zur Fertigstellung auf dem Konto im Bau
+      ...(asset.underConstruction ? { constructionAccount: anlagekontoDerAnlage(asset, company.kontenrahmen), constructionStart: buchungstag } : {}),
       // Mit der Buchung, damit Anlagenkonto und Anlagenverzeichnis im selben Jahr stehen (Erwerb mit später Rechnung, #2139)
       acquisitionDate: buchungstag,
       cost,

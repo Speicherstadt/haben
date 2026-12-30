@@ -1,4 +1,4 @@
-import { assetAccount, type Kontenrahmen } from "@haben/core";
+import { ASSET_ACCOUNTS, assetAccount, type Kontenrahmen } from "@haben/core";
 import type { DocumentAsset } from "../../db/schema.ts";
 import type { Document } from "./documents.ts";
 import { belegKategorie, type Belegposition } from "./positionen.ts";
@@ -26,12 +26,14 @@ export function anlagenDesBelegs(beleg: Angaben, positionen: readonly Belegposit
   return [beleg.asset, ...(beleg.furtherAssets ?? [])].map((asset, i) => ({ asset, positionen: positionen.filter((p) => anlagenNummer(p) === i + 1) }));
 }
 
+/** Anlagekonto der Angaben am Beleg; eine Anlage im Bau bucht auf das Konto im Bau (#3466) */
+export const anlagekontoDerAnlage = (asset: Pick<DocumentAsset, "kind" | "method" | "underConstruction">, kontenrahmen: Kontenrahmen): string =>
+  asset.underConstruction ? ASSET_ACCOUNTS[kontenrahmen].imBau : assetAccount(asset.kind, asset.method, kontenrahmen);
+
 /** Anlagekonto je Position */
 export function anlagekonten(beleg: Angaben, positionen: readonly Belegposition[], kontenrahmen: Kontenrahmen): Map<Belegposition, string> {
   return new Map(
-    anlagenDesBelegs(beleg, positionen).flatMap(({ asset, positionen: eigene }) =>
-      eigene.map((p) => [p, assetAccount(asset.kind, asset.method, kontenrahmen)] as const),
-    ),
+    anlagenDesBelegs(beleg, positionen).flatMap(({ asset, positionen: eigene }) => eigene.map((p) => [p, anlagekontoDerAnlage(asset, kontenrahmen)] as const)),
   );
 }
 

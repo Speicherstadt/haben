@@ -287,7 +287,12 @@ function anlagenIssues(doc: Document, positionen: readonly Belegposition[], bele
   return anlagen.flatMap(({ asset, positionen: eigene }) => {
     // Eine Abrechnung über einen Zeitraum bucht die Differenz, nicht ihre Positionen (#3005)
     const net = doc.abrechnung ? belegNetto : eigene.reduce((s, p) => s + p.net, 0);
-    const issues = [...assetIssues(documentScheduleAsset(asset, tag, net)), ...wertgrenzenIssues(asset.method, net)];
+    // Eine Anlage im Bau sammelt Kosten über mehrere Belege; die Wertgrenzen gelten für sie nicht (#3466)
+    const issues = asset.underConstruction
+      ? asset.method === "gwg" || asset.method === "sammelposten"
+        ? ["Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben"]
+        : assetIssues(documentScheduleAsset(asset, tag, net))
+      : [...assetIssues(documentScheduleAsset(asset, tag, net)), ...wertgrenzenIssues(asset.method, net)];
     return doc.furtherAssets?.length ? issues.map((issue) => `„${asset.name}“: ${issue}`) : issues;
   });
 }
