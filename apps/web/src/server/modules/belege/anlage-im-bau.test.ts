@@ -194,6 +194,18 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await zeileIm(id, 2028)).anschaffungskosten).toBe(1_820_000);
   });
 
+  it("Auswahl am Beleg: nennt die Anlage im Bau als solche, am gebuchten Beleg die gewählte", async () => {
+    await reset();
+    const { id, belege } = await imBau();
+    const wahl = async (beleg: string, gebuchtJa: boolean) =>
+      (await buchhaltung.documentPageAssets(beleg, gebuchtJa)).vorhandeneAnlagen.map(({ id, herstellung, imBau }) => ({ id, herstellung, imBau }));
+    expect(await wahl(belege[2]!, false)).toEqual([{ id, herstellung: true, imBau: true }]);
+    // Für den Satz am Feld des gebuchten Belegs; vorher kam dort nichts
+    expect(await wahl(belege[1]!, true)).toEqual([{ id, herstellung: true, imBau: true }]);
+    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
+    expect(await wahl(belege[1]!, true)).toEqual([{ id, herstellung: true, imBau: false }]);
+  });
+
   /** Die Zeile der Anlage im Anlagenverzeichnis des Jahresexports */
   async function exportZeile(jahr: number, id: string) {
     for await (const datei of exporte.bookingFiles(jahr, false)) {
