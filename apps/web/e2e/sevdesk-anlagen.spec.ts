@@ -122,6 +122,9 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
   await expect(karte.getByRole("button", { name: /Anlagen? übernehmen/ })).toHaveCount(0);
 
   await karte.getByRole("link", { name: "Zum Anlagenverzeichnis" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Anlagen \d{4}$/);
+  // Das Verzeichnis öffnet im laufenden Jahr; der Laserdrucker ist Ende 2026 abgeschrieben und steht nur bis dahin darin
+  await gehe(page, "/anlagen?jahr=2026");
   await expect(page.getByText("Laserdrucker")).toBeVisible();
   expect(pageErrors).toEqual([]);
 });

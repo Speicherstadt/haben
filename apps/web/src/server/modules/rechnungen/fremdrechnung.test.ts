@@ -6,6 +6,7 @@ import { pdfWithXml } from "../../test-pdf.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
+import { today as heute } from "../../today.ts";
 
 /**
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): fremde Nummer und Original-PDF bleiben, gebucht wird wie beim
@@ -598,7 +599,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
 
     // Kleinunternehmer: Umsatzgrenze wie beim Festschreiben
     await sql`update company set kleinunternehmer = true, versteuerung = 'ist' where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     await expect(
       foreign.adoptForeignInvoice(
         actor,
@@ -621,7 +622,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     await company("SKR03", "ist");
     const contactId = await customer();
     await sql`update company set kleinunternehmer = true where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     const verkauf = (number: string, assetDisposal: boolean) =>
       input(contactId, {
         number,
@@ -641,7 +642,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     await company("SKR03", "ist");
     const contactId = await customer();
     await sql`update company set kleinunternehmer = true where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     const big = input(contactId, {
       number: "K2",
       issueDate: `${year}-01-10`,

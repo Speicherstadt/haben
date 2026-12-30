@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ANONYMOUS, USER } from "./daten.ts";
+import { ANONYMOUS, currentYear, USER } from "./daten.ts";
 import { axeVerstoesse, bestaetigen } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 import { angemeldet, anmelden, inhaberEinladen, zugangAktion, zugangAnlegen, zugangEntfernen } from "./zugaenge.ts";
@@ -32,7 +32,7 @@ test("zweiter Inhaber: einladen, alle Rechte, sperren, freigeben, entfernen", as
   // Alle Rechte: die Buchhaltung und die Zugänge, dort der andere mit Menü und der eigene ohne
   const nav = page.getByRole("navigation", { name: "Hauptnavigation" });
   for (const name of ["Belege", "Bank", "Einstellungen"]) await expect(nav.getByRole("link", { name, exact: true }).first(), name).toBeVisible();
-  expect((await page.request.get(`/api/export/${new Date().getFullYear()}`)).status()).toBe(200);
+  expect((await page.request.get(`/api/export/${currentYear()}`)).status()).toBe(200);
   await gehe(page, "/einstellungen?bereich=sicherheit");
   await expect(page.getByRole("button", { name: "Aktionen für Max Mustermann" })).toBeVisible();
   await expect(page.getByRole("button", { name: `Aktionen für ${ZWEITE.name}` })).toHaveCount(0);

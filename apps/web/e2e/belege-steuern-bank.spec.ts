@@ -117,7 +117,7 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await expect(panel.getByText("Notiz: Säumnis Vorjahr")).toBeVisible();
 
   // Keine Betriebsausgabe: die EÜR nennt die Gewerbesteuer nur nachrichtlich
-  await go("/auswertungen");
+  await go(`/auswertungen?jahr=${YEAR}`);
   const nachrichtlich = page.getByRole("row", { name: /Nachrichtlich: Gewerbesteuer/ });
   await expect(nachrichtlich).toContainText("543,00");
 });

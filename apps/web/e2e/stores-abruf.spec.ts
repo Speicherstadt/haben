@@ -1,10 +1,11 @@
 import type { Server } from "node:http";
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, durchlaufSeite, einrichten, zahlungsdienstleisterKontoSchritt } from "./einrichtung.ts";
+import { monatWaehlen } from "./monat-waehlen.ts";
 import { anfragen, APPLE, appleBerichtAblegen, GOOGLE, googleBerichtAblegen, monatPlus, storesAttrappe } from "./stores-attrappe.ts";
 import { aufgeklappt, gehe, mitServerAufrufen } from "./warten.ts";
 
@@ -124,15 +125,6 @@ async function zumAbschnitt() {
   await gehe(page, "/einstellungen?bereich=bank");
   if ((await abschnitt().getAttribute("open")) === null) await abschnitt().locator("summary").click();
   await aufgeklappt(abschnitt());
-}
-
-async function monatWaehlen(feld: Locator, monat: string) {
-  await feld.click();
-  const wahl = page.getByRole("dialog", { name: "Monat wählen" });
-  const name = new Intl.DateTimeFormat("de-DE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${monat}-01T00:00:00Z`));
-  // Vorgewählt ist der Januar des laufenden Jahres
-  if (monat.slice(0, 4) < currentDay().slice(0, 4)) await wahl.getByRole("button", { name: "Vorheriges Jahr" }).click();
-  await wahl.getByRole("button", { name }).click();
 }
 
 async function zugangEintragen({ name, dateifeld, dateiname, angaben }: (typeof STORES)[number], schluessel: string) {

@@ -246,7 +246,7 @@ test("Buchungen öffnen auch in einem vertippten Jahr, damit sich eine solche Bu
 
 test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Folgejahr per Pfeil", async ({ page }) => {
   // Das Vorjahr von heute: Das laufende Jahr steht immer in der Liste und ist zugleich das Folgejahr
-  const jahr = new Date().getFullYear() - 1;
+  const jahr = currentYear() - 1;
   await page.goto(`/auswertungen?jahr=${jahr}`);
   const nav = page.getByRole("navigation", { name: "Jahr wählen" });
   await expect(nav.getByLabel("Jahr", { exact: true })).toHaveValue(String(jahr));

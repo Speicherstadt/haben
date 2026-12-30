@@ -41,14 +41,14 @@ test("GWG neben einem Sammelposten: Hinweis bei den Anlagen und in der Anlage EÃ
   try {
     await sql`insert into assets (name, kind, method, account, acquisition_date, cost)
       values ('Kaffeemaschine', 'sonstiges', 'gwg', '0480', ${`${YEAR}-02-10`}, 60000)`;
-    await go("/anlagen");
+    await go(`/anlagen?jahr=${YEAR}`);
     await expect(page.getByText("Kaffeemaschine").first()).toBeVisible();
     await expect(page.getByText(/Anders abgesetzt/)).toHaveCount(0);
     await sql`insert into assets (name, kind, method, account, acquisition_date, cost)
       values ('Schreibtisch', 'buero', 'sammelposten', '0485', ${`${YEAR}-03-05`}, 60000)`;
-    await go("/anlagen");
+    await go(`/anlagen?jahr=${YEAR}`);
     await expect(hinweis(page.getByRole("status"))).toBeVisible();
-    await ohneAxeVerstoesse(page, ["/anlagen"]);
+    await ohneAxeVerstoesse(page, [`/anlagen?jahr=${YEAR}`]);
     await go(`/jahreserklaerung/${YEAR}`);
     await page.locator("#euer .tax-return-head button").first().click();
     await expect(hinweis(page.locator("#euer"))).toBeVisible();
