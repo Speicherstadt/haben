@@ -1,7 +1,7 @@
 import { buildEInvoice } from "@haben/dokumente";
 import { sampleDocument } from "@haben/dokumente/samples";
 import { describe, expect, it } from "vitest";
-import { empfaengerAusXml } from "./sammelkontakt-empfaenger.ts";
+import { empfaengerAusXml, empfaengerSchema } from "./sammelkontakt-empfaenger.ts";
 
 /*
  * Angriff über die E-Rechnung (#4484): Name und Anschrift des Käufers bestimmt, wer im Webshop bestellt. Sie werden
@@ -24,5 +24,11 @@ describe("Empfänger aus fremder E-Rechnung", () => {
   it("lässt keine Steuer- und Richtungszeichen in den Käuferstand", async () => {
     const empfaenger = empfaengerAusXml(await xmlMitName("Erika&#10;=1+1&#13;&#9;Muster&#x202E;gnp"));
     expect(empfaenger!.name).not.toMatch(/[\p{Cc}\p{Cs}\p{Bidi_Control}]/u);
+  });
+});
+
+describe("Empfänger aus den Angaben der REST-API", () => {
+  it("kürzt eine zu lange Anschrift, statt die Übernahme abzulehnen", () => {
+    expect(empfaengerSchema.parse({ name: "Erika Muster", strasse: "A".repeat(300) }).strasse).toHaveLength(200);
   });
 });

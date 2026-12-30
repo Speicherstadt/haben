@@ -1,4 +1,4 @@
-import { formatEuro, kalenderjahr } from "@haben/core";
+import { formatEuro, kalenderjahr, kontaktMitEmpfaenger } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { fehlerFelder } from "../lib/format.ts";
@@ -12,6 +12,10 @@ import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormF
 import { NewContactDialog } from "./NewContactDialog.tsx";
 
 type Read = Awaited<ReturnType<typeof readForeignInvoice>>;
+/** Wie die Buchung: auf einem Sammelkontakt mit dem Käufer der E-Rechnung in Klammern (#4484) */
+const rueckfrageKunde = (kontakt: { name: string; isSammelkontakt?: boolean | undefined } | undefined, kaeufer: string | null) =>
+  kontaktMitEmpfaenger(kontakt?.name ?? "", kontakt?.isSammelkontakt ? kaeufer : null);
+
 type VorStart = NonNullable<Read["proposal"]["vorStart"]>;
 
 /**
@@ -132,7 +136,10 @@ export function ForeignCorrectionBeforeStartForm({
         number={p.number}
         rechnung={vorStart.number}
         issueDate={p.issueDate}
-        kunde={customers.find((c) => c.id === contactId)?.name ?? ""}
+        kunde={rueckfrageKunde(
+          customers.find((c) => c.id === contactId),
+          p.buyerName,
+        )}
         gross={vorStart.gross}
         onConfirm={absenden}
         onClose={() => setFrage(false)}

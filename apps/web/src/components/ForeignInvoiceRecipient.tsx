@@ -27,7 +27,7 @@ export function useEmpfaenger(proposal: Proposal) {
 export function EmpfaengerFeld({ empfaenger }: { empfaenger: ReturnType<typeof useEmpfaenger> }) {
   if (empfaenger.ausDatei) return null;
   return (
-    <Field label="Empfänger" hint="Freiwillig: an wen die Rechnung ging. Steht in den Listen in Klammern hinter dem Sammelkontakt.">
+    <Field label="Empfänger" hint="Freiwillig: an wen die Rechnung ging. Steht in Listen und Buchungstext in Klammern hinter dem Sammelkontakt.">
       {(control) => <input {...control} value={empfaenger.name} maxLength={200} onChange={(e) => empfaenger.setName(e.target.value)} />}
     </Field>
   );

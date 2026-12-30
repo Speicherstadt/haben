@@ -11,11 +11,18 @@ import type { TakenOverInvoice } from "./rechnung-uebernehmen.ts";
 
 const HOECHSTENS = 200;
 
-const feld = z.string().trim().max(HOECHSTENS).optional();
+/**
+ * Eine Zeile ohne Steuer- und Richtungszeichen, höchstens 200 Zeichen: Den Text der E-Rechnung bestimmt, wer bestellt hat,
+ * und festgeschrieben lässt er sich nicht mehr berichtigen
+ */
+const bereinigt = (wert = "") => gekuerzterDateiname(wert.replace(/\s+/g, " "), HOECHSTENS).trim();
+
+/** Gekürzt statt abgelehnt: `buyerContact` der REST-API kennt keine Länge, und die Anschrift steht nicht im Formular */
+const feld = z.string().transform(bereinigt).optional();
 
 /** Der Empfänger aus Formular oder REST-API, wenn die Datei keinen nennt */
 export const empfaengerSchema = z.strictObject({
-  name: z.string().trim().max(HOECHSTENS),
+  name: z.string().transform(bereinigt),
   strasse: feld,
   plz: feld,
   ort: feld,
@@ -33,12 +40,6 @@ function werte(element: Element, gefunden = new Map<string, Element>()): Map<str
   }
   return gefunden;
 }
-
-/**
- * Eine Zeile ohne Steuer- und Richtungszeichen, höchstens so lang wie aus dem Formular: Den Text der E-Rechnung bestimmt,
- * wer bestellt hat, und festgeschrieben lässt er sich nicht mehr berichtigen
- */
-const bereinigt = (wert = "") => gekuerzterDateiname(wert.replace(/\s+/g, " "), HOECHSTENS).trim();
 
 /** Nur die Angaben, die etwas enthalten; ohne Name gibt es keinen Empfänger */
 function ohneLeere({ name, ...rest }: Record<string, string | undefined>): Empfaenger | undefined {
