@@ -225,8 +225,8 @@ describe("Der gemeinsame Caddy", () => {
     expect(caddyfile).not.toContain("haben.example.de");
   });
 
-  it("lässt einen Caddy mit PublishPort aus 0.20.0 samt Caddyfile, wie er ist", async () => {
-    await neu();
+  /** Unit und Caddyfile des gemeinsamen Caddy, wie sie 0.20.0 geschrieben hat, ohne Socket */
+  const caddyWieIn0200 = () => {
     const caddyfile = join(t.basis, "proxy", "Caddyfile");
     const socket = join(t.dir, ".config/systemd/user/haben-proxy-caddy.socket");
     rmSync(socket);
@@ -238,11 +238,58 @@ describe("Der gemeinsame Caddy", () => {
         .replace(/^(Requires|After)=.*\n/gm, "")
         .replace("[Container]\n", "[Container]\nPublishPort=80:80\n"),
     );
+    return { caddyfile, socket };
+  };
+
+  it("lässt einen Caddy mit PublishPort aus 0.20.0 samt Caddyfile, wie er ist", async () => {
+    await neu();
+    const { caddyfile, socket } = caddyWieIn0200();
     expect((await neu("firma2")).status).toBe(0);
     expect(t.unit("haben-proxy-caddy")).toContain("PublishPort=80:80");
     expect(t.unit("haben-proxy-caddy")).not.toContain(".socket");
     expect(existsSync(socket)).toBe(false);
     expect(readFileSync(caddyfile, "utf8")).not.toContain("fd/");
+  });
+
+  it("schreibt ein fehlendes Caddyfile passend zur vorhandenen Unit mit PublishPort", async () => {
+    await neu();
+    const { caddyfile, socket } = caddyWieIn0200();
+    rmSync(caddyfile);
+    expect((await neu("firma2")).status).toBe(0);
+    expect(readFileSync(caddyfile, "utf8")).toContain("0rtt off");
+    expect(readFileSync(caddyfile, "utf8")).not.toContain("fd/");
+    expect(existsSync(socket)).toBe(false);
+  });
+
+  it("bricht vor dem Anlegen ab, wenn Unit und Caddyfile nur halb umgestellt sind", async () => {
+    await neu();
+    const caddyfile = join(t.basis, "proxy", "Caddyfile");
+    const mitSocket = readFileSync(caddyfile, "utf8");
+    t.schreiben(caddyfile, "import sites/*.caddy\n");
+    expect(await neu("firma2")).toMatchObject({ status: 1, stderr: expect.stringContaining("default_bind") });
+    caddyWieIn0200();
+    t.schreiben(caddyfile, mitSocket);
+    expect(await neu("firma2")).toMatchObject({ status: 1, stderr: expect.stringContaining("PublishPort") });
+    expect(t.dateien().join()).not.toContain("firma2");
+  });
+
+  it("ergänzt einen fehlenden Socket, wenn die Unit ihn braucht", async () => {
+    await neu();
+    const socket = join(t.dir, ".config/systemd/user/haben-proxy-caddy.socket");
+    rmSync(socket);
+    expect((await neu("firma2")).status).toBe(0);
+    expect(existsSync(socket)).toBe(true);
+  });
+
+  it("legt beim Entfernen keine Unit für den Caddy an, wenn sie fehlt", async () => {
+    await neu();
+    await neu("firma2");
+    rmSync(join(t.units, "haben-proxy-caddy.container"));
+    await t.lauf("sperren", "firma2");
+    await t.lauf("export", "firma2", join(t.dir, "export"));
+    await t.lauf("loeschen", "firma2", "--ja");
+    expect(t.dateien()).not.toContain("haben-proxy-caddy.container");
+    expect(existsSync(join(t.basis, "proxy", "sites", "firma2.caddy"))).toBe(false);
   });
 
   it("legt neben einem Caddyfile ohne die Ports von systemd nichts an, der Caddy hörte auf keinen", async () => {

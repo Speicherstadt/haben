@@ -82,21 +82,33 @@ async function kopfDerVorlage(k: Kontext): Promise<string> {
   return text.slice(0, ende);
 }
 
+/** Bekommt der Caddy seine Ports von systemd? Ein neuer immer; einer aus 0.20.0 hat stattdessen PublishPort= */
+const mitSocket = (unit: string | null | undefined) => unit === undefined || /^Requires=.*\.socket\b/m.test(unit ?? "");
+
 /**
- * Ein neuer Caddy hört nur auf die Ports von systemd. Ein Caddyfile von früher, dessen Unit fehlt, nennt sie nicht: Der
- * Caddy liefe, und keine Verbindung käme an. Eine vorhandene Unit mit PublishPort= passt dagegen zu ihrem Caddyfile.
+ * Unit und Caddyfile müssen zusammenpassen, sonst liefe der Caddy ohne Verbindungen oder startete nicht, für alle
+ * Instanzen. Auseinander geraten sie, wenn eine Datei fehlt oder nur eine umgestellt ist.
  */
 export async function pruefeCaddyfile(k: Kontext): Promise<void> {
   const datei = join(proxyDir(k), "Caddyfile");
-  if (existsSync(caddyDatei(k)) || !existsSync(datei) || /\bfd\/\d/.test(await readFile(datei, "utf8"))) return;
-  abbrechen(
-    `${datei} nennt die Ports von systemd nicht (default_bind fd/4), der gemeinsame Caddy bekäme keine Verbindungen; nichts angelegt. Die Datei umbenennen, das Werkzeug schreibt sie dann neu, oder mit --eigener-proxy den Block selbst eintragen.`,
-  );
+  if (!existsSync(datei)) return;
+  const unit = await caddyDerBasis(k);
+  const nenntSocket = /\bfd\/\d/.test(await readFile(datei, "utf8"));
+  if (mitSocket(unit) && !nenntSocket)
+    abbrechen(
+      `${datei} nennt die Ports von systemd nicht (default_bind fd/4), der gemeinsame Caddy bekäme keine Verbindungen; nichts angelegt. Die Datei umbenennen, das Werkzeug schreibt sie dann neu, oder mit --eigener-proxy den Block selbst eintragen.`,
+    );
+  if (!mitSocket(unit) && nenntSocket && /^PublishPort=/m.test(unit ?? ""))
+    abbrechen(
+      `${datei} erwartet die Ports von systemd (fd/4), ${caddyDatei(k)} öffnet sie aber mit PublishPort=, der gemeinsame Caddy startete nicht; nichts angelegt. Die Unit umstellen (docs/installation-probleme.md, „Alle Besucher haben dieselbe Adresse“) oder das Caddyfile von vorher zurücklegen.`,
+    );
 }
 
 export async function proxyEintragen(k: Kontext, name: string, domain: string): Promise<void> {
-  await caddyDateien(k, name, domain, await kopfDerVorlage(k));
-  if (!existsSync(caddyDatei(k))) await dateiErsetzen(join(timerDir(k), SOCKET), await vorlage(k, "quadlet/haben-caddy.socket"));
+  const socket = mitSocket(await caddyDerBasis(k));
+  await caddyDateien(k, name, domain, socket ? await kopfDerVorlage(k) : undefined);
+  const datei = join(timerDir(k), SOCKET);
+  if (socket && !existsSync(datei)) await dateiErsetzen(datei, await vorlage(k, "quadlet/haben-caddy.socket"));
   await writeFile(join(quadletDir(k), `${CADDY}.volume`), `[Volume]\nVolumeName=${CADDY}\n`);
   await unitSchreiben(k);
 }
@@ -146,7 +158,7 @@ export async function proxyEntfernen(k: Kontext, name: string): Promise<void> {
   await rm(eintrag, { force: true });
   await rm(unit, { force: true });
   try {
-    if (amCaddy) await unitSchreiben(k);
+    if (amCaddy && existsSync(caddyDatei(k))) await unitSchreiben(k);
     await unitsEinlesen(k);
     if (amCaddy && (await lauf(k, CADDY)) === "laeuft") {
       if ((await neuLesen(k)).code !== 0) abbrechen(`Der gemeinsame Caddy hat sites/ nicht neu eingelesen; siehe: ${LOGS}. Danach erneut: entfernen ${name}`);

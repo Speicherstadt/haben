@@ -68,10 +68,14 @@ Siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 **Alle Besucher haben dieselbe Adresse (Quadlets bis 0.20.0).** Podman nimmt die Verbindungen für `PublishPort` ohne root mit einem eigenen Prozess an, und Haben zählt die Anmeldeversuche aller Besucher zusammen. Mit `haben-caddy.socket` öffnet systemd die Ports. So stellst du um, beim [Werkzeug](installation-instanzen-werkzeug.md#mit-podman-quadlets) heißen die Units `haben-proxy-caddy` und das Caddyfile liegt in `~/haben/proxy`:
 
-1. `deploy/quadlet/haben-caddy.socket` aus dem aktuellen Release nach `~/.config/systemd/user/` legen, beim Werkzeug als `haben-proxy-caddy.socket`.
-2. In `haben-caddy.container` die drei Zeilen `PublishPort=` löschen und unter `[Unit]` `Requires=haben-caddy.socket`, `After=haben-caddy.socket` und `StartLimitIntervalSec=0` eintragen.
-3. Im `Caddyfile` die globalen Optionen durch alles ersetzen, was in `deploy/Caddyfile` vor `haben.example.de {` steht. Eigene Optionen übernehmen.
+1. `deploy/quadlet/haben-caddy.socket` aus dem aktuellen Release nach `~/.config/systemd/user/` legen, beim Werkzeug als `haben-proxy-caddy.socket`. Er öffnet 80 und 443 auf allen Adressen. Stehen in deiner `haben-caddy.container` bei `PublishPort=` andere Ports oder eine Adresse wie `127.0.0.1:443:443`, trag sie vorher bei `ListenStream=` und `ListenDatagram=` ein (`ListenStream=127.0.0.1:443`), sonst ist Caddy danach von außen erreichbar. Die Reihenfolge der drei Zeilen bleibt.
+2. `haben-caddy.container` und `Caddyfile` kopieren, für den Weg zurück. Dann in `haben-caddy.container` alle Zeilen `PublishPort=` löschen und unter `[Unit]` `Requires=haben-caddy.socket`, `After=haben-caddy.socket` und `StartLimitIntervalSec=0` eintragen, unter `[Service]` `RestartSec=2`.
+3. Im `Caddyfile` alles vor dem Block deiner Domain (beim Werkzeug vor `import sites/*.caddy`) durch das ersetzen, was in `deploy/Caddyfile` vor `haben.example.de {` steht. Eigene globale Optionen übernehmen. Der neue Anfang braucht Caddy 2.11: ohne das Werkzeug einmal `podman pull docker.io/library/caddy:2`.
 4. `systemctl --user daemon-reload`, dann `systemctl --user restart haben-caddy`. Haben ist dabei einige Sekunden nicht erreichbar.
+
+Zurück geht es mit den beiden Kopien, `systemctl --user daemon-reload`, `systemctl --user stop haben-caddy.socket haben-caddy` und `systemctl --user start haben-caddy`.
+
+**`ECONNREFUSED` bei einer Domain auf demselben Server (Quadlets).** Mit `haben-caddy.socket` erreicht Haben andere Domains hinter demselben Caddy nicht über die öffentliche Adresse des Servers, etwa eine eigene Anmeldung mit Authelia. Trag die Domain in `haben-app.container` ein, `AddHost=auth.example.de:host-gateway`, dann `systemctl --user daemon-reload` und `systemctl --user restart haben-app` (geprüft mit Podman 5.4).
 
 **„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA.
 

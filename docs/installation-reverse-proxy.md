@@ -83,7 +83,7 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
 
 **Caddy:** Den Block der Domain (ab `haben.example.de {`) aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen.
 
-Von den globalen Optionen am Anfang der Datei gehört nur `servers { 0rtt off }` in den globalen Block deines Caddyfile, falls es schon einen hat. Die Option braucht Caddy 2.11; ein älterer startet mit ihr nicht. Sie wirkt erst nach einem Neustart von Caddy, `caddy reload` behält den laufenden HTTP/3-Listener samt 0-RTT.
+Von den globalen Optionen am Anfang der Datei gehört nur `servers { 0rtt off }` in den globalen Block deines Caddyfile. Fehlt er, leg ihn ganz oben an. Die Option braucht Caddy 2.11; ein älterer startet mit ihr nicht. Sie wirkt erst nach einem Neustart von Caddy, `caddy reload` behält den laufenden HTTP/3-Listener samt 0-RTT.
 
 **nginx:** Zertifikat wie für deine anderen Seiten (etwa certbot). Wichtig sind `client_max_body_size` (Standard ist 1 MB) und die `proxy_set_header`-Zeilen:
 
@@ -204,6 +204,7 @@ Haben läuft hinter dem Proxy von Cloudflare (orangene Wolke) und hinter einem C
 		trusted_proxies static <NETZE_VON_CLOUDFLARE>
 		client_ip_headers CF-Connecting-IP
 	}
+	# … übrige Optionen unverändert
 }
 
 haben.example.de {

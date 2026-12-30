@@ -98,6 +98,6 @@ systemctl --user enable --now haben-backup.timer
 
 Die Container-Units starten über `[Install] WantedBy=default.target` beim nächsten Boot von selbst, sobald `daemon-reload` gelaufen ist. Logs liest du mit `journalctl --user -u haben-app` (bzw. `haben-db`, `haben-caddy`).
 
-Caddy hältst du mit `systemctl --user stop haben-caddy.socket haben-caddy` an. Ohne den Socket im Befehl startet ihn der nächste Besucher wieder. Meldet der nächste Start „Address already in use“, hält der DNS-Dienst von Podman die Ports noch: `pkill aardvark-dns`, dann `systemctl --user start haben-caddy`, das startet auch ihn neu.
+Caddy hältst du mit `systemctl --user stop haben-caddy.socket haben-caddy` an. Ohne den Socket im Befehl startet ihn der nächste Besucher wieder. Meldet der nächste Start „Address already in use“, zeigt `ss -ltnp`, wer Port 443 hält. Ist es `aardvark-dns`, der DNS-Dienst von Podman: `pkill aardvark-dns`, dann `systemctl --user start haben-caddy`. Das startet auch den DNS-Dienst wieder, bis dahin finden sich die Container nicht über ihre Namen.
 
 Danach rufst du die Domain im Browser auf und legst das Konto an, siehe [Erste Schritte](einrichtung.md). Den Einrichtungscode dafür zeigt `journalctl --user -u haben-app`.

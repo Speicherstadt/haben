@@ -38,7 +38,7 @@ Für die Jahresarchive im Backup braucht eine ältere Installation einmal [ein w
 - **Fester Stand:** Lade die Quadlet-Vorlagen mit `TAG=vx.y.z` und setze `Image=` in `haben-app.container`, `haben-db.container` und `haben-backup.container` jeweils auf den Image-Tag `x.y.z`.
 - **Selbst gebautes Image:** `git pull`, `podman build -t haben -f Containerfile .` und `systemctl --user restart haben-app`.
 
-`podman auto-update` tauscht nur das Image. Lädst du neue Quadlet-Dateien wie `haben-app.container`, hole auch die `.volume`-Dateien, auf die sie verweisen (etwa `haben-eric-log.volume`), und führe danach `systemctl --user daemon-reload` aus.
+`podman auto-update` tauscht nur das Image. Lädst du neue Quadlet-Dateien wie `haben-app.container`, hole auch die `.volume`-Dateien, auf die sie verweisen (etwa `haben-eric-log.volume`), und führe danach `systemctl --user daemon-reload` aus. Eine neue `haben-caddy.container` braucht auch `haben-caddy.socket` und den neuen Anfang des `Caddyfile`, siehe [Alle Besucher haben dieselbe Adresse](installation-probleme.md#netz-und-reverse-proxy).
 
 ### PostgreSQL-Update
 
