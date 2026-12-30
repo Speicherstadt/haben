@@ -170,12 +170,13 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   // Am gebuchten Beleg entscheiden: die IBAN der E-Rechnung nur für diesen Beleg
   await pruefen.getByRole("button", { name: "IBAN der E-Rechnung nur für diesen Beleg" }).click();
   await expect(pruefen).toContainText("Es gilt die IBAN der E-Rechnung, nur für diesen Beleg. Entschieden von");
-  // Danach der GiroCode an die entschiedene IBAN über den offenen Betrag, mit den Angaben zum Gegenlesen (#1967)
+  // Danach der GiroCode an die entschiedene IBAN, mit den Angaben zum Gegenlesen (#1967). Offen sind 215,63 €; die
+  // E-Rechnung nennt 15,63 € als gezahlt (BT-113) und fordert noch 200,00 € (BT-115)
   await page.reload();
   // Erst nach dem Laden klicken: Ein Klick vor der Hydrierung klappt den Bereich nicht auf
   await warteAufHydrierung(page);
   await ueberweisen.locator("summary").click();
-  await expect(ueberweisen.getByRole("img", { name: /^GiroCode: 215,63\s€ an Netzwerk Hosting GmbH$/ })).toBeVisible();
+  await expect(ueberweisen.getByRole("img", { name: /^GiroCode: 200,00\s€ an Netzwerk Hosting GmbH$/ })).toBeVisible();
   await expect(ueberweisen).toContainText("DE02 1203 0000 0000 2020 51");
   await expect(ueberweisen).toContainText("RE-2026/0815");
   await go("/ueberweisungen");
