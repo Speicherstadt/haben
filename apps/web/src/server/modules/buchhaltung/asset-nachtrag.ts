@@ -55,20 +55,31 @@ export async function withAdditions(q: Db | Tx, rows: readonly AssetRow[]): Prom
 export const totalCost =
   sql<Cents>`"assets"."cost" + coalesce((select sum(n.amount) from asset_additions n where n.asset_id = "assets"."id"), 0)::bigint`.mapWith(Number);
 
-/** Anlagen im Bestand für die Auswahl am Beleg, die jüngste zuerst */
-async function assetsForAdditions() {
+/**
+ * Anlagen für die Auswahl am Beleg, die jüngste zuerst: im Bestand, am gebuchten Beleg die, denen er Kosten gegeben hat.
+ * `herstellung`: Die Anlage hat ein Konto im Bau (#3466), ihre Kosten sind Herstellungskosten; `imBau`: sie ist noch nicht fertig.
+ */
+async function assetsForAdditions(gebuchterBeleg?: string) {
   const a = schema.assets;
+  const n = schema.assetAdditions;
   return db
-    .select({ id: a.id, name: a.name, acquisitionDate: a.acquisitionDate, cost: totalCost })
+    .select({
+      id: a.id,
+      name: a.name,
+      acquisitionDate: a.acquisitionDate,
+      cost: totalCost,
+      herstellung: sql<boolean>`"assets"."construction_account" is not null`,
+      imBau: sql<boolean>`"assets"."construction_account" is not null and "assets"."completion_entry_id" is null`,
+    })
     .from(a)
-    .where(isNull(a.disposalDate))
+    .where(gebuchterBeleg ? inArray(a.id, db.select({ id: n.assetId }).from(n).where(eq(n.documentId, gebuchterBeleg))) : isNull(a.disposalDate))
     .orderBy(desc(a.acquisitionDate), asc(a.name), asc(a.id));
 }
 
-/** Für die Seite des Belegs: seine Anlagen und, solange er nicht gebucht ist, die zur Auswahl */
+/** Für die Seite des Belegs: seine Anlagen und die zur Auswahl, am gebuchten nur die gewählten (für den Hinweis am Feld) */
 export const documentPageAssets = async (documentId: string, booked: boolean) => ({
   anlagen: await assetsOfDocument(documentId),
-  vorhandeneAnlagen: booked ? [] : await assetsForAdditions(),
+  vorhandeneAnlagen: await assetsForAdditions(booked ? documentId : undefined),
 });
 
 /** Die Anlagen zu den IDs mit nachträglichen Kosten; `lock` sperrt sie wie das Buchen der AfA, in derselben Reihenfolge */

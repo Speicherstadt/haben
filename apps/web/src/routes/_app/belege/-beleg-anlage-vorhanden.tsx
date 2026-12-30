@@ -12,12 +12,22 @@ type Vorhandene = Detail["vorhandeneAnlagen"][number];
 
 const NEU = { id: null, name: "Neues Anlagegut" };
 
-/** Unterscheidet Anlagen mit gleichem Namen */
-const merkmal = (a: Vorhandene) => `angeschafft am ${formatDate(a.acquisitionDate)}, ${formatEuro(a.cost)}`;
+/** Unterscheidet Anlagen mit gleichem Namen; eine Anlage im Bau (#3466) ist noch nicht angeschafft */
+const merkmal = (a: Vorhandene) =>
+  `${a.imBau ? "im Bau seit" : a.herstellung ? "fertiggestellt am" : "angeschafft am"} ${formatDate(a.acquisitionDate)}, ${formatEuro(a.cost)}`;
+
+/** Satz am Feld: Wohin die Kosten gehen und was bleibt */
+function wirkung(gewaehlt: Vorhandene | undefined, gebucht: boolean): { kosten: string; vorher: string; nachher: string } {
+  const kosten = gewaehlt?.herstellung ? "Herstellungskosten" : "Anschaffungskosten";
+  if (gebucht) return { kosten, vorher: "haben die", nachher: " erhöht." };
+  const zusatz = gewaehlt ? ` (${merkmal(gewaehlt)})` : "";
+  if (gewaehlt?.imBau) return { kosten, vorher: "kommen zu den", nachher: `${zusatz}. Abgeschrieben wird erst ab der Fertigstellung an der Anlage.` };
+  return { kosten, vorher: "erhöhen die", nachher: `${zusatz}. Art und Abschreibung bleiben.` };
+}
 
 /**
- * Ob die Positionen ein neues Anlagegut ergeben oder die Anschaffungskosten eines vorhandenen erhöhen (#3938). Ohne Anlagen im
- * Bestand gibt es nichts zu wählen, das Feld fehlt.
+ * Ob die Positionen ein neues Anlagegut ergeben oder die Anschaffungskosten eines vorhandenen erhöhen (#3938), bei einer Anlage
+ * im Bau ihre Herstellungskosten (#3466). Ohne Anlagen im Bestand gibt es nichts zu wählen, das Feld fehlt.
  */
 export function VorhandeneAnlage({
   anlage,
@@ -41,6 +51,7 @@ export function VorhandeneAnlage({
   const gewaehlt = vorhandene.find((a) => a.id === anlage.assetId);
   // Am gebuchten Beleg und nach einem Abgang steht die Anlage nicht mehr zur Wahl, ihr Name kommt dann vom Beleg
   const name = anlage.assetId ? (gewaehlt?.name ?? anlage.name) : NEU.name;
+  const satz = wirkung(gewaehlt, gebucht);
   const waehlen = (wahl: Vorhandene | typeof NEU) => {
     setQuery(null);
     if (wahl.id === anlage.assetId) return;
@@ -57,11 +68,11 @@ export function VorhandeneAnlage({
       hint={
         anlage.assetId && (
           <>
-            Die Positionen {gebucht ? "haben" : "erhöhen"} die Anschaffungskosten von{" "}
+            Die Positionen {satz.vorher} {satz.kosten} von{" "}
             <Link to="/anlagen/$id" params={{ id: anlage.assetId }}>
               {name}
             </Link>
-            {gebucht ? " erhöht." : `${gewaehlt ? ` (${merkmal(gewaehlt)})` : ""}. Art und Abschreibung bleiben.`}
+            {satz.nachher}
           </>
         )
       }
