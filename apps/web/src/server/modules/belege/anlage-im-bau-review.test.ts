@@ -140,6 +140,23 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     expect((await iab.iabEuerWerte(2020)).offeneIabReste).toBe(0);
   });
 
+  it("IAB-Formular: Im Jahr vor der Fertigstellung bietet es die fertige Anlage nur für IABs an, die iabZuordnen annimmt", async () => {
+    await reset();
+    const { passtZurZuordnung } = await import("../../../routes/_app/anlagen/-iab-zuordnen.tsx");
+    const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    await buchhaltung.completeAsset(actor, row!.id, { date: "2027-02-15", kind: "transport", method: "linear", usefulLifeMonths: 72 }, "2027-03-01");
+    // Frist des Abzugs 2020 endet 2023; Investitionsjahr ist 2027 (§ 7g Abs. 3 Satz 1 EStG)
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await expect(
+      iab.iabZuordnen(actor, row!.id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true }),
+    ).rejects.toThrow();
+    // Die Seite Anlagen für 2026 (etwa beim Jahresabschluss im Frühjahr 2027) zeigt die Anlage dort noch im Bau
+    const zeile2026 = (await buchhaltung.listAssets(2026)).find((a) => a.id === row!.id)!;
+    expect(zeile2026.construction).not.toBeNull();
+    expect(passtZurZuordnung(zeile2026 as never, 2020, false, 1)).toBe(false);
+  });
+
   it("IAB nach der Fertigstellung: Die Kosten aller Rechnungen bis zur Fertigstellung sind Herstellungskosten, keine nachträglichen", async () => {
     await reset();
     const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
