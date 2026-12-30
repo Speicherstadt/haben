@@ -55,7 +55,6 @@
 .euer-table .euer-zero td, .euer-table .euer-zero .euer-label { color: var(--muted); }
 .euer-table .euer-total th, .euer-table .euer-total td { font-weight: 600; border-top: 1px solid var(--line-strong); }
 .euer-table .euer-result th, .euer-table .euer-result td { font-weight: 600; font-size: 16px; border-top: 2px solid var(--ink); padding-top: 14px; }
-/* Nur die BWA-Planrichtung: Das Richtungswort steht auf der ersten Grundlinie neben Label und Zahl, die Auskunft darunter. */
 .euer-table .bwa-plan-richtung > .status { vertical-align: baseline; }
 
 .open-table { min-width: 720px; }
