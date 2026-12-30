@@ -39,8 +39,8 @@ const NICHT_LESBAR = "Steuersatz nicht lesbar";
 const KEINE_VORSTEUER = "Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer";
 /** Halbsatz im Hinweis zum eigenen Satz; ohne Vorsteuerabzug zeigt das Formular keinen Haken (`hinweiseAmBeleg`) */
 const HAKEN = "; dann setz den Haken unter den Positionen";
-/** Beginn des Hinweises zu ausländischer Steuer mit deutschem Satz; bei § 13b und Erwerb entfällt er (`hinweiseAmBeleg`) */
-const IM_AUSLAND = "Rechnungssteller im Ausland";
+/** Daran erkennt `hinweiseAmBeleg` den Hinweis zu ausländischer Steuer; der Anfang könnte auch in einer Anmerkung der KI stehen */
+const FRAGE_AUSLAND = "Ist das deutsche Umsatzsteuer? Ausländische ist keine Vorsteuer";
 /** Bei § 13b und Erwerb nimmt das Buchen nur 19 und 7 % an, unabhängig vom Datum (taxRatesOn) */
 const DEUTSCHER_SATZ = "Bei § 13b und innergemeinschaftlichem Erwerb gilt der deutsche Satz: Ergänze die Position mit dem Nettobetrag zu 19 oder 7 %";
 /**
@@ -144,7 +144,7 @@ function auslandssteuerHinweis(amounts: readonly SatzBetrag[], date: string, rec
   const deutsche = amounts.filter((a) => a.tax !== 0 && a.taxRate !== 0 && !isCustomRate(a.taxRate, date));
   if (deutsche.length === 0) return null;
   const saetze = [...new Set(deutsche.map((a) => formatTaxRate(a.taxRate)))];
-  return `${IM_AUSLAND} (${landName(land)}): Ist das deutsche Umsatzsteuer? Ausländische ist keine Vorsteuer: ${bruttoNull(saetze)}`;
+  return `Rechnungssteller im Ausland (${landName(land)}): ${FRAGE_AUSLAND}: ${bruttoNull(saetze)}`;
 }
 
 /** Die Hinweise zu den gelesenen Sätzen am Tag der Leistung (`date`), für KI-Auslesung und E-Rechnung gleich */
@@ -163,6 +163,6 @@ export function hinweiseAmBeleg(
   selbstGeschuldet = false,
 ): string[] {
   return fields.warnings
-    .filter((w) => !(mitKurs && w.startsWith(`Währung ${fields.currency}`)) && !(selbstGeschuldet && w.startsWith(IM_AUSLAND)))
+    .filter((w) => !(mitKurs && w.startsWith(`Währung ${fields.currency}`)) && !(selbstGeschuldet && w.includes(FRAGE_AUSLAND)))
     .map((w) => (vorsteuerAbzug ? w : w.replace(HAKEN, "")));
 }
