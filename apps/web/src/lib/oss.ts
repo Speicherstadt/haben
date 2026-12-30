@@ -39,6 +39,17 @@ export function mitErlaubtemSatz<P extends MitSatz>(lines: readonly P[], treatme
   return lines.map((line) => ({ ...line, taxRate: normalsatz ?? line.taxRate }));
 }
 
+/** Satz, mit dem eine Position beginnt: der feste der Behandlung, im One-Stop-Shop der Normalsatz des Landes; null = frei, etwa der des Artikels */
+export function satzVorgabe(editor: {
+  fixedRate: number | null;
+  taxTreatment: TaxTreatment;
+  taxDetails: OutgoingTaxDetails | null;
+  leistungstag: string;
+}): number | null {
+  if (!istOss(editor.taxTreatment)) return editor.fixedRate;
+  return ossSaetze(editor.taxDetails?.foreignPlace?.country, editor.leistungstag)[0] ?? null;
+}
+
 /** Sätze zur Auswahl an einer Position; ein gespeicherter, der am Leistungstag nicht mehr gilt, bleibt sichtbar */
 export function satzAuswahl(treatment: TaxTreatment, details: OutgoingTaxDetails | null, leistungstag: string, satz: number) {
   const saetze: readonly number[] = istOss(treatment) ? ossSaetze(details?.foreignPlace?.country, leistungstag) : TAX_RATES;

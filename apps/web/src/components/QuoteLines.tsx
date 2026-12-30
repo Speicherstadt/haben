@@ -1,4 +1,5 @@
 import {
+  istOss,
   alternativeInsertIndex,
   alternativeOutOrder,
   canOfferAsOptional,
@@ -10,6 +11,7 @@ import {
   withQuoteLineKind,
 } from "@haben/core";
 import { emptyLine, type LineState } from "../lib/editor-lines.ts";
+import { satzVorgabe } from "../lib/oss.ts";
 import { Icon } from "./Icon.tsx";
 import { AddLineButton } from "./LineFields.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "./MoreActionsMenu.tsx";
@@ -21,7 +23,8 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
  * angebotspositionen.ts.
  */
 
-type Editor = Pick<InvoiceEditorModel, "lines" | "setLines" | "setDirty" | "fixedRate" | "quote">;
+type SatzQuelle = "fixedRate" | "taxTreatment" | "taxDetails" | "leistungstag";
+type Editor = Pick<InvoiceEditorModel, "lines" | "setLines" | "setDirty" | "quote" | SatzQuelle>;
 
 const kindsOf = (lines: readonly LineState[]) => lines.map((l) => l.kind);
 const withKinds = (lines: LineState[], kinds: readonly (QuoteLineKind | null)[]) => lines.map((l, i) => (l.kind === kinds[i] ? l : { ...l, kind: kinds[i]! }));
@@ -32,7 +35,9 @@ export function positionNumbers(lines: readonly LineState[], quote: boolean, gro
 }
 
 function newLine(editor: Editor, kind: QuoteLineKind | null, like: LineState | undefined): LineState {
-  return { ...emptyLine(like?.unit ?? "Std.", editor.fixedRate ?? like?.taxRate ?? 1900), kind };
+  // Eine Kaution trägt nur den Ersatzwert aus dem Speichern, nicht den Satz einer Leistung
+  const vorbild = like?.kaution && istOss(editor.taxTreatment) ? undefined : like?.taxRate;
+  return { ...emptyLine(like?.unit ?? "Std.", editor.fixedRate ?? vorbild ?? satzVorgabe(editor) ?? 1900), kind };
 }
 
 /** Neue Position ans Ende, mit `patch` etwa als Beginn eines Abschnitts (Überschrift davor) */
@@ -112,12 +117,16 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
 }
 
 /** In der normalen Rechnung: eine Position zur Kaution machen (#1664) und zurück */
-export function kautionActions(
-  { kind, variant, fixedRate, updateLine }: Pick<InvoiceEditorModel, "kind" | "variant" | "fixedRate" | "updateLine">,
-  line: LineState,
-): ActionMenuItem[] {
+export function kautionActions(editor: Pick<InvoiceEditorModel, "kind" | "variant" | "updateLine" | SatzQuelle>, line: LineState): ActionMenuItem[] {
+  const { kind, variant, updateLine } = editor;
   if (line.kaution)
-    return [{ key: "kaution", label: "Als Leistung berechnen", onSelect: () => updateLine(line.key, { kaution: false, taxRate: fixedRate ?? line.taxRate }) }];
+    return [
+      {
+        key: "kaution",
+        label: "Als Leistung berechnen",
+        onSelect: () => updateLine(line.key, { kaution: false, taxRate: satzVorgabe(editor) ?? line.taxRate }),
+      },
+    ];
   if (kind !== "rechnung" || variant) return [];
   return [
     {

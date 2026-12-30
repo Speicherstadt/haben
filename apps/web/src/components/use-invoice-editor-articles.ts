@@ -2,6 +2,7 @@ import { deutscherSatz, parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { insertCatalogLine, lineWithArticle } from "../lib/artikel-position.ts";
 import { emptyLine, type LineState, type ParsedLine } from "../lib/editor-lines.ts";
+import { satzVorgabe } from "../lib/oss.ts";
 import { artikelAusPosition, ohneVorgaben } from "../lib/pflichtfelder-editor.ts";
 import { saveArticle } from "../server/functions/articles.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
@@ -14,7 +15,7 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
   const storeArticle = useServerFn(saveArticle);
   const mode = showsVat ? editor.priceMode : null;
   const uebernehmen = (line: LineState, article: ArticleOption) =>
-    lineWithArticle(ohneVorgaben(line, editor.articles, language), article, editor.contactId, language, mode, fixedRate);
+    lineWithArticle(ohneVorgaben(line, editor.articles, language), article, editor.contactId, language, mode, satzVorgabe(editor));
 
   function pickArticle(lineKey: number, article: ArticleOption) {
     setLines((prev) => prev.map((line) => (line.key === lineKey ? uebernehmen(line, article) : line)));
