@@ -5,6 +5,7 @@ import {
   fehlendeVoranmeldungen,
   monateMitTaetigkeit,
   sondervorauszahlung,
+  sondervorauszahlungEingetragen,
   sondervorauszahlungFor,
   sondervorauszahlungTermin,
   type DauerfristSetting,
@@ -121,6 +122,10 @@ describe("dauerfristActive", () => {
     expect(dauerfristActive(settings, 2025)).toBe(true);
     expect(dauerfristActive(settings, 2026)).toBe(true);
     expect(dauerfristActive(settings, 2027)).toBe(false);
+  });
+  it("auch 0 € erledigen die Anmeldung, ein übernommener Stand dagegen nicht", () => {
+    expect(sondervorauszahlungEingetragen(settings, 2026)).toBe(false);
+    expect(sondervorauszahlungEingetragen([{ year: 2026, active: true, sondervorauszahlung: 0, fromMonth: null }], 2026)).toBe(true);
   });
   it("Sondervorauszahlung nur für das Jahr, für das sie angemeldet ist", () => {
     expect(sondervorauszahlungFor(settings, 2025)).toBe(300_000);

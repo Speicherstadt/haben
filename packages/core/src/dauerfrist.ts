@@ -130,6 +130,11 @@ export function dauerfristActiveAt(settings: readonly DauerfristSetting[], perio
   return dauerfristActive(settings, period.year) && lastMonthOfPeriod(period).month >= (dauerfristFromMonth(settings, period.year) ?? 1);
 }
 
+/** Eine Anmeldung über 0 € zählt ebenso. Die Verlängerung gilt weiter, die Anmeldung nur für dieses Jahr (§ 48 Abs. 2 UStDV). */
+export function sondervorauszahlungEingetragen(settings: readonly DauerfristSetting[], year: number): boolean {
+  return settings.some((s) => s.year === year && s.active && s.sondervorauszahlung !== null);
+}
+
 /** Für das Jahr angemeldete Sondervorauszahlung, die in der letzten Voranmeldung abgezogen wird (Kz 39) */
 export function sondervorauszahlungFor(settings: readonly DauerfristSetting[], year: number): Cents {
   const own = settings.find((s) => s.year === year);

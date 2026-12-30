@@ -11,6 +11,7 @@ import {
   MONTHS,
   parsePeriodKey,
   periodKey,
+  sondervorauszahlungEingetragen,
   sondervorauszahlungTermin,
   VAT_FREQUENCY_LABEL,
   voranmeldungsGrenzen,
@@ -47,10 +48,14 @@ export async function monatswechselHinweis(heute: string, firma?: Company, einst
     ? sondervorauszahlungTermin([{ year, fromMonth: 1, frequency: "monatlich" }], year, bundesland, foundedOn, dauerfristFromMonth(dauerfrist, year))
     : null;
   const sonder = termin && periodKey(termin.zeitraum) >= ab ? termin : null;
+  const eingetragen = sondervorauszahlungEingetragen(dauerfrist, year);
   const detail = [
     `Steuer ${year - 1} laut Buchungen ${formatEuro(previousYearTax)} (Grenze ${formatEuroKurz(monthlyAbove)}).`,
     `Übernommen wurde „${VAT_FREQUENCY_LABEL[bisher]}“.`,
-    sonder && `Mit Dauerfristverlängerung die Sondervorauszahlung bis ${datumDeutsch(sonder.datum)} anmelden und zahlen.`,
+    sonder &&
+      (eingetragen
+        ? `Die Sondervorauszahlung zum ${datumDeutsch(sonder.datum)} ist bereits eingetragen.`
+        : `Mit Dauerfristverlängerung die Sondervorauszahlung bis ${datumDeutsch(sonder.datum)} anmelden und zahlen.`),
     // Kleinunternehmer nur bei eigener Steuerschuld (§ 18 Abs. 4a UStG).
     `Voranmeldung für ${MONTHS[ersterMonat.month - 1]} bis ${datumDeutsch(faellig)} abgeben${kleinunternehmer ? ", als Kleinunternehmer nur bei selbst geschuldeter Umsatzsteuer" : ""}.`,
     suggestion.unvollstaendig,
@@ -60,7 +65,7 @@ export async function monatswechselHinweis(heute: string, firma?: Company, einst
   return {
     titel: `Umsatzsteuer ${year} monatlich anmelden`,
     detail,
-    datum: sonder && sonder.datum < faellig ? sonder.datum : faellig,
+    datum: sonder && !eingetragen && sonder.datum < faellig ? sonder.datum : faellig,
     link: `/umsatzsteuer/${periodKey(ersterMonat)}#ust-fristen`,
   };
 }

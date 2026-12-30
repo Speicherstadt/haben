@@ -92,6 +92,17 @@ describe.skipIf(!testDatabaseUrl)("Monatliche Voranmeldung zum Jahreswechsel (#4
     expect(hinweis?.detail).not.toContain("Sondervorauszahlung");
   });
 
+  it("fordert nach einer Korrektur des Vorjahres nicht zur erneuten Anmeldung der Sondervorauszahlung auf", async () => {
+    await vorjahr("SKR03");
+    await ust.saveFrequency("test", { year: 2026, fromMonth: 1, frequency: "monatlich" });
+    await ust.saveDauerfrist("test", { year: 2027, active: true, sondervorauszahlung: 81_800, fromMonth: null });
+    await ust.saveFrequency("test", { year: 2026, fromMonth: 1, frequency: "vierteljaehrlich" });
+    const hinweis = await ust.monatswechselHinweis("2027-01-02");
+    expect(hinweis?.detail).toMatch(/Sondervorauszahlung.*10\.02\.2027.*eingetragen/);
+    expect(hinweis?.detail).not.toContain("anmelden und zahlen");
+    expect(hinweis?.datum).toBe("2027-03-10");
+  });
+
   it("bei Befreiung nur mit Monatsvorschlag, nie bei übernommenem Monat", async () => {
     await vorjahr("SKR03");
     await sql`update vat_frequencies set frequency = 'keine'`;
