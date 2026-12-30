@@ -120,22 +120,30 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
     return id;
   }
 
-  async function xmlMitAnzahlung(format: "xrechnung-cii" | "xrechnung-ubl", betraege: Parameters<typeof mitAnzahlung>[1]) {
+  async function xmlMitAnzahlung(
+    format: "xrechnung-cii" | "xrechnung-ubl",
+    betraege: Parameters<typeof mitAnzahlung>[1],
+    vorDemBuchen?: (id: string) => Promise<void>,
+  ) {
     const { xml } = await dokumente.buildEInvoice(rechnung(format));
-    return gebucht({ bytes: new TextEncoder().encode(mitAnzahlung(xml, betraege)), filename: "ZB-1.xml" });
+    return gebucht({ bytes: new TextEncoder().encode(mitAnzahlung(xml, betraege)), filename: "ZB-1.xml" }, vorDemBuchen);
   }
 
   const konto = () => bank.createAccount(actor, { name: "Geschäftskonto", iban: KONTO_IBAN });
 
-  async function abbuchung(documentId: string, cents: Cents) {
+  /** Je Betrag eine Abbuchung, im Bankabgleich dem Beleg zugeordnet */
+  async function abbuchungen(documentId: string, betraege: Cents[]) {
+    const zeilen = betraege.map(
+      (cents, i) => `<Ntry><Amt Ccy="EUR">${euro(cents)}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-09-12</Dt></BookgDt>
+<AcctSvcrRef>BANK-${i}</AcctSvcrRef><NtryDtls><TxDtls><RmtInf><Ustrd>Zahlung ${i}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`,
+    );
     const bytes = new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><GrpHdr><MsgId>T</MsgId><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm></GrpHdr>
 <Stmt><Id>1</Id><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm><Acct><Id><IBAN>${KONTO_IBAN}</IBAN></Id><Ccy>EUR</Ccy></Acct>
-<Ntry><Amt Ccy="EUR">${euro(cents)}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-09-12</Dt></BookgDt>
-<AcctSvcrRef>BANK-1</AcctSvcrRef><NtryDtls><TxDtls><RmtInf><Ustrd>Anzahlung</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`);
+${zeilen.join("\n")}</Stmt></BkToCstmrStmt></Document>`);
     await bank.importStatement(actor, { bytes, filename: "auszug.xml" }, null);
-    const [tx] = await sql`select id from bank_transactions`;
-    await bank.allocate(actor, { kind: "document", transactionId: tx!.id as string, documentId, amount: -cents });
+    for (const { id, amount } of await sql<{ id: string; amount: string }[]>`select id, amount from bank_transactions`)
+      await bank.allocate(actor, { kind: "document", transactionId: id, documentId, amount: Number(amount) });
   }
 
   it.each(["xrechnung-cii", "xrechnung-ubl"] as const)(
@@ -162,23 +170,41 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
   it("ist die Anzahlung zugeordnet, stimmen offener Betrag und Zahlbetrag überein und die Aufstellung entfällt", async () => {
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
     await konto();
-    await abbuchung(id, 50_000);
+    await abbuchungen(id, [50_000]);
     expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 69_000, zahlbetrag: 69_000, aufstellung: null, problem: null });
   }, 60_000);
 
-  it("ist erst ein Teil der Anzahlung zugeordnet, nennt die Aufstellung weiter die Beträge der E-Rechnung", async () => {
+  it("ist der Restbetrag bezahlt und zugeordnet, die Anzahlung aber nicht, wird sie nicht noch einmal überwiesen", async () => {
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
-    await konto();
-    await abbuchung(id, 30_000);
-    const aufstellung = { gesamt: 119_000, gezahlt: 50_000, rest: 69_000 };
-    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 89_000, zahlbetrag: 69_000, aufstellung });
+    const { id: bankAccountId } = await konto();
+    await abbuchungen(id, [69_000]);
+    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: die Anzahlung im Bankabgleich zuordnen";
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 50_000, zahlbetrag: 0, aufstellung: null, problem });
+    expect(await bank.belegGirocode(id, "2026-09-18")).toMatchObject({ problem, varianten: [] });
+    await expect(bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-18", items: [await sepaPosten(id)] }, now)).rejects.toThrow(problem);
   }, 60_000);
 
-  it("nach einer Zahlung über den Zahlbetrag hinaus gilt der kleinere offene Rest", async () => {
-    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
-    await konto();
-    await abbuchung(id, 80_000);
-    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 39_000, zahlbetrag: 39_000, aufstellung: null });
+  it.each([
+    { fall: "ein anderer Betrag zählt auf den Restbetrag", zahlungen: [30_000], open: 89_000, zahlbetrag: 39_000, gezahlt: 80_000 },
+    { fall: "Anzahlung und ein Teil des Rests", zahlungen: [50_000, 20_000], open: 49_000, zahlbetrag: 49_000, gezahlt: null },
+    { fall: "Anzahlung in zwei Teilen", zahlungen: [30_000, 20_000], open: 69_000, zahlbetrag: 69_000, gezahlt: null },
+  ])(
+    "Teilzahlungen: $fall",
+    async ({ zahlungen, open, zahlbetrag, gezahlt }) => {
+      const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+      await konto();
+      await abbuchungen(id, zahlungen);
+      const aufstellung = gezahlt === null ? null : { gesamt: 119_000, gezahlt, rest: zahlbetrag };
+      expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open, zahlbetrag, aufstellung, problem: null });
+    },
+    60_000,
+  );
+
+  it("Fremdwährung: Die Beträge der E-Rechnung stehen nicht in Euro und zählen nicht", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 }, async (beleg) => {
+      await sql`update documents set extraction = jsonb_set(extraction, '{currency}', '"GBP"') where id = ${beleg}`;
+    });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, aufstellung: null });
   }, 60_000);
 
   it.each(FORMATE)(
@@ -239,7 +265,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
 
   it("Beleg von Hand erfasst: Reste einer Auslesung zählen nicht als Zahlbetrag", async () => {
     const id = await gebucht({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]), filename: "foto.jpg" }, async (beleg) => {
-      await sql`update documents set extracted_by = 'manuell', extraction = '{"gross": 119000, "duePayable": 100}'::jsonb where id = ${beleg}`;
+      await sql`update documents set extracted_by = 'manuell', extraction = '{"currency": "EUR", "gross": 119000, "duePayable": 100}'::jsonb where id = ${beleg}`;
     });
     expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, aufstellung: null });
   }, 60_000);

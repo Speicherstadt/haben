@@ -14,7 +14,7 @@ export interface DocumentPayee {
   einvoiceIban: string | null;
   /** Zahlungsbedingungen der E-Rechnung (BT-20), darin ggf. Skonto */
   paymentTerms: string | null;
-  /** Gesamtbetrag (BT-112) und Zahlbetrag (BT-115) der E-Rechnung in Cent */
+  /** Gesamtbetrag (BT-112) und Zahlbetrag (BT-115) der E-Rechnung in Cent; null bei Fremdwährung, der Beleg steht in Euro */
   betraege: RechnungsBetraege | null;
   /** EndToEndIds der SEPA-Überweisungen, die Haben für den Beleg erzeugt hat */
   references: string[];
@@ -41,12 +41,10 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
       paymentTerms: sql<
         string | null
       >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then ${schema.documents.extraction} ->> 'paymentTerms' end`,
-      duePayable: sql<
-        number | null
-      >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then (${schema.documents.extraction} ->> 'duePayable')::float8 end`,
-      gross: sql<
-        number | null
-      >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then (${schema.documents.extraction} ->> 'gross')::float8 end`,
+      betraege: sql<RechnungsBetraege | null>`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung')
+        and ${schema.documents.currency} = 'EUR' and ${schema.documents.extraction} ->> 'currency' = 'EUR'
+        and ${schema.documents.extraction} ->> 'gross' is not null and ${schema.documents.extraction} ->> 'duePayable' is not null
+        then jsonb_build_object('gross', ${schema.documents.extraction} -> 'gross', 'duePayable', ${schema.documents.extraction} -> 'duePayable') end`,
     })
     .from(schema.documents)
     .leftJoin(schema.contacts, eq(schema.contacts.id, schema.documents.supplierContactId))
@@ -65,7 +63,7 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
           deaktivierteIbans: (r.bankverbindungen ?? []).filter((b) => !b.aktiv).map((b) => b.iban),
           einvoiceIban: blankToNull(r.einvoiceIban),
           paymentTerms: r.paymentTerms,
-          betraege: r.gross === null || r.duePayable === null ? null : { gross: r.gross, duePayable: r.duePayable },
+          betraege: r.betraege,
           references: own.map((i) => i.endToEndId),
           transferIbans: [...new Set(own.map((i) => i.iban))],
         },

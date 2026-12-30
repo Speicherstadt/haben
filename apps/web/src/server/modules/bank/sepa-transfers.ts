@@ -137,8 +137,9 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       ),
     );
   const found = documents.map((d) => d.id);
-  const [paid, payees, transfers, decisions, entnahme] = await Promise.all([
+  const [paid, einzeln, payees, transfers, decisions, entnahme] = await Promise.all([
     documentPayments(found),
+    zuordnungenJeBeleg(found),
     documentPayees(found),
     transfersByDocument(found),
     ibanDecisions(found),
@@ -150,7 +151,10 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       const open = -documentOpen(doc.gross, paidSoFar);
       const payee = payees.get(doc.id);
       const { konto, ...account } = payeeAccount(payee, decisions.get(doc.id) ?? []);
-      const { zahlbetrag, aufstellung, zahlbetragProblem } = zahlbetragVon(open, payee?.betraege ?? null);
+      const { zahlbetrag, aufstellung, zahlbetragProblem } = zahlbetragVon(open, payee?.betraege ?? null, {
+        summe: -paidSoFar,
+        einzeln: einzeln.get(doc.id) ?? [],
+      });
       const problem =
         doc.currency !== "EUR"
           ? `Rechnung in ${doc.currency}: SEPA überweist nur Euro`
@@ -190,6 +194,18 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
     })
     .filter((c) => c.open > 0)
     .sort((a, b) => (a.dueDate ?? a.documentDate ?? "").localeCompare(b.dueDate ?? b.documentDate ?? ""));
+}
+
+/** Einzelne Zuordnungen je Beleg, Zahlungen positiv */
+async function zuordnungenJeBeleg(ids: string[]): Promise<Map<string, Cents[]>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ documentId: schema.allocations.documentId, amount: schema.allocations.amount })
+    .from(schema.allocations)
+    .where(inArray(schema.allocations.documentId, ids));
+  const map = new Map<string, Cents[]>();
+  for (const r of rows) if (r.documentId) map.set(r.documentId, [...(map.get(r.documentId) ?? []), -r.amount]);
+  return map;
 }
 
 async function transfersByDocument(ids: string[]): Promise<Map<string, TransferCandidate["transfers"]>> {

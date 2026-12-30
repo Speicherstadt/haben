@@ -177,7 +177,7 @@ test("Abweichende IBAN der E-Rechnung: Warnung am Beleg, gesperrt unter Überwei
   await warteAufHydrierung(page);
   await ueberweisen.locator("summary").click();
   await expect(ueberweisen.getByRole("img", { name: /^GiroCode: 200,00\s€ an Netzwerk Hosting GmbH$/ })).toBeVisible();
-  const betraege = ueberweisen.getByRole("group", { name: "Beträge laut E-Rechnung" });
+  const betraege = ueberweisen.getByRole("group", { name: "Beträge der Rechnung" });
   await expect(betraege).toHaveText(/Gesamtbetrag215,63\s€Bereits gezahlt15,63\s€Restbetrag200,00\s€/);
   await expect(ueberweisen).toContainText("DE02 1203 0000 0000 2020 51");
   await expect(ueberweisen).toContainText("RE-2026/0815");

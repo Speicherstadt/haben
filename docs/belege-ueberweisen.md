@@ -44,7 +44,9 @@ Eine E-Rechnung nennt neben dem Gesamtbetrag (BT-112), was schon gezahlt ist (BT
 
 - **Zahlbetrag kleiner als der offene Betrag:** SEPA-Datei und GiroCode lauten über den Zahlbetrag. Daneben stehen Gesamtbetrag, bereits gezahlt und Restbetrag. Bei weniger als 1,00 € Unterschied fehlt „Bereits gezahlt“, denn das kann auch eine Rundung sein.
 - **Zahlbetrag 0,00 €:** Der Beleg ist nicht auswählbar, einen GiroCode gibt es nicht. Ordne die geleistete Zahlung zu.
-- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, die Aufstellung entfällt.
+- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, die Aufstellung entfällt. Haben erkennt sie am Betrag: Eine Zuordnung oder alle zusammen ergeben genau die Anzahlung.
+- **Andere Zahlung zugeordnet:** Sie zählt auf den Zahlbetrag. Ist er damit bezahlt, ist der Beleg nicht auswählbar, bis du die Anzahlung zuordnest. So überweist Haben sie nicht noch einmal.
+- **Fremdwährung:** Die Beträge der E-Rechnung zählen nur, wenn sie in Euro stehen.
 
 > [!WARNING]
 > Hast du die Anzahlung schon mit einer eigenen Rechnung gebucht, zählen Aufwand und Vorsteuer mit der Schlussrechnung über den Gesamtbetrag doppelt. Buche die Schlussrechnung dann nur über die Differenz (§ 14 Abs. 5 Satz 2 UStG).
@@ -69,7 +71,7 @@ Nicht überweisen kann Haben einen Beleg:
 - mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
 - mit einer IBAN, die Haben aus einem Zahlungseingang übernommen hat und die noch niemand [geprüft](kontakte-bankdaten.md#bankverbindungen) hat: Wähl im Kontakt an der Bankverbindung **Ändern**, prüf sie und speicher,
 - ohne Lieferant oder in Fremdwährung,
-- dessen E-Rechnung [nichts mehr fordert](#anzahlung-in-der-e-rechnung), weil sie schon bezahlt ist,
+- dessen E-Rechnung [nichts mehr fordert](#anzahlung-in-der-e-rechnung), weil sie oder ihr Restbetrag schon bezahlt ist,
 - solange über eine [abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
 
 Der Grund steht in der Zeile, der Haken ist gesperrt.
