@@ -82,6 +82,7 @@ describe("Hinweis am Beleg: Versicherungsteuer als Umsatzsteuer gelesen (#4478)"
     ["weder Satz noch Steuer lesbar", "", "1000.00", "?"],
     ["Netto zu 19 % nicht lesbar", "19", "1.000,00", "190.00"],
     ["Steuer zu 19 % nicht lesbar", "19", "1000.00", "?"],
+    ["Netto zu 0 % nicht lesbar, Steuer schon", "0", "1.000,00", "190.00"],
   ])("%s: Der Betrag fehlt am Beleg, der Hinweis sagt, wie er hineinkommt", (_name, satz, netto, steuer) => {
     const gelesen = felder({ betraege: [zeile(satz, netto, steuer)], brutto: "1190.00" });
     expect(gelesen.amounts).toEqual([]);

@@ -18,20 +18,26 @@ export const mitVorzeichen = (cents: Cents, sign: number): Cents => (cents === 0
  * (ältere Antworten), gilt das Vorzeichen des Belegkopfs; `ohneVorzeichen` zählt die gelesenen Zeilen ohne Feld, damit
  * `toFields` den Rückfall melden kann. Eine Zeile ohne lesbaren oder unterstützten Steuersatz wird ein Hinweis statt eines
  * Betrags (#2805); sie steht in `ohneSatz`, denn was der Hinweis rät, hängt an der Steuerbehandlung (`satzFehltHinweis`). `gesamt` ist
- * dann die Summe aller Zeilen mit ihr, falls der Beleg kein Gesamt nennt; sonst null. `ohneBetrag` sind die Sätze der Zeilen, deren
- * Betrag nicht lesbar ist.
+ * dann die Summe aller Zeilen mit ihr, falls der Beleg kein Gesamt nennt; sonst null. `ohneBetrag` sind die Zeilen mit Satz, deren
+ * Netto oder Steuer nicht lesbar ist.
  */
 export function betraegeLesen(
   extraction: Extraction,
   betrag: (cents: Cents) => string,
   warnings: string[],
-): { amounts: ExtractedFields["amounts"]; ohneVorzeichen: number; ohneSatz: ZeileOhneSatz[]; ohneBetrag: BasisPoints[]; gesamt: Cents | null } {
+): {
+  amounts: ExtractedFields["amounts"];
+  ohneVorzeichen: number;
+  ohneSatz: ZeileOhneSatz[];
+  ohneBetrag: { taxRate: BasisPoints; tax: Cents | null }[];
+  gesamt: Cents | null;
+} {
   // Vorzeichen für den Belegkopf (Zahlungsrichtung, Gesamtbetrag); die Beträge tragen ihr eigenes (#2485)
   const belegSign = extraction.istGutschrift ? -1 : 1;
   // let: gezählt neben den Zeilen, die flatMap zurückgibt
   let ohneVorzeichen = 0;
   const ohneSatz: ZeileOhneSatz[] = [];
-  const ohneBetrag: BasisPoints[] = [];
+  const ohneBetrag: { taxRate: BasisPoints; tax: Cents | null }[] = [];
   const amounts = extraction.betraege.flatMap((row) => {
     const net = decimalToCentsGerundet(row.netto);
     const tax = decimalToCentsGerundet(row.steuer);
@@ -46,7 +52,7 @@ export function betraegeLesen(
     const satz = satzText(taxRate);
     if (net === null || tax === null) {
       warnings.push(`Betrag zu ${satz} nicht lesbar`);
-      ohneBetrag.push(taxRate);
+      ohneBetrag.push({ taxRate, tax: tax?.cents ?? null });
       return [];
     }
     if (net.gerundet || tax.gerundet) {

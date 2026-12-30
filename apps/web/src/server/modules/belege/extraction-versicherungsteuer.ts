@@ -20,7 +20,7 @@ export const BEITRAGSRECHNUNG_ANWEISUNG =
 interface Gelesen {
   amounts: readonly { taxRate: BasisPoints; tax: Cents }[];
   ohneSatz: readonly { tax: Cents | null }[];
-  ohneBetrag: readonly BasisPoints[];
+  ohneBetrag: readonly { taxRate: BasisPoints; tax: Cents | null }[];
 }
 
 /** Was am Beleg zu tun ist, damit der Beitrag mit der Versicherungsteuer zu 0 % steht; null, wenn die KI keine Umsatzsteuer liest */
@@ -30,7 +30,9 @@ function schrittZuNullProzent({ amounts, ohneSatz, ohneBetrag }: Gelesen, positi
   // Die Steuer zu 0 % bliebe stehen, wenn sich nur der Betrag ändert
   if (amounts.some(({ tax }) => tax !== 0)) return "Leere in den Summen die Umsatzsteuer zu 0 % und tipp den Bruttobetrag der Position neu ein";
   // Hier rät ein anderer Hinweis, Satz oder Betrag am Beleg abzulesen, und dort steht der Satz der Versicherungsteuer
-  if (ohneSatz.some(({ tax }) => tax !== 0) || ohneBetrag.some((satz) => satz > 0)) return "Trag die Position mit dem Bruttobetrag zu 0 % ein";
+  if (ohneSatz.some(({ tax }) => tax !== 0) || ohneBetrag.some(({ taxRate, tax }) => taxRate > 0 || tax !== 0)) {
+    return "Trag die Position mit dem Bruttobetrag zu 0 % ein";
+  }
   return null;
 }
 
