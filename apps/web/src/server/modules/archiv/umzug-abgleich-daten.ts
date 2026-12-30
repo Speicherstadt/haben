@@ -22,6 +22,10 @@ import { ohneSevdeskExportBelegbildSql } from "./sevdesk-export-abgleich.ts";
 import type { SevVatTaxation } from "./sevdesk-versteuerung.ts";
 
 const TAX_TYPE = sql<string | null>`${taxTypeOf("lexoffice_vouchers")}`;
+/** Bezug einer Gutschrift aus dem Rechnungsmodul von Lexware Office (lexware-verrechnung.ts) */
+const RELATED_VOUCHERS = sql<
+  unknown[] | null
+>`case when lexoffice_vouchers.source = 'lexoffice' and lexoffice_vouchers.type = 'creditnote' then lexoffice_vouchers.raw->'relatedVouchers' end`;
 const TAX_SUB_TYPE = sql<string | null>`lexoffice_vouchers.raw->'taxConditions'->>'taxSubType'`;
 
 export async function reconciliationVoucherRows() {
@@ -45,6 +49,7 @@ export async function reconciliationVoucherRows() {
         payDate: effectivePayDate("lexoffice_vouchers"),
         taxType: TAX_TYPE,
         taxSubType: TAX_SUB_TYPE,
+        relatedVouchers: RELATED_VOUCHERS,
         taxSetId: customTaxSetId("lexoffice_vouchers"),
         ohneBeleg: WITHOUT_RECEIPT,
         fileState: latestFileStateSql("lexoffice_vouchers"),

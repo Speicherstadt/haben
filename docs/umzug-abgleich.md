@@ -49,7 +49,12 @@ Hat ein Jahr Belege, klappt in seiner Karte **Umsatzsteuer je Monat** die Kennza
 | Andere Sätze | 0 %, Altsätze und unbekannte Steuerarten, nur zur Information |
 | Andere Bezüge | Ausgaben mit eigener Steuerart (sevDesk), § 13b oder innergemeinschaftlichem Erwerb (Lexware Office), deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat; netto, nur zur Information |
 
-Bei Soll-Versteuerung zählen Einnahmen nach Belegdatum. Bei Ist-Versteuerung zählen sie im Monat der einzelnen Zahlungen; eine Teilzahlung lässt den Rest offen, Skonto, Mahnkosten und Forderungsausfälle zählen nicht, eine Zahlung an einer stornierten Rechnung ebenfalls nicht.
+Bei Soll-Versteuerung zählen Einnahmen nach Belegdatum. Bei Ist-Versteuerung zählen sie im Monat der einzelnen Zahlungen; eine Teilzahlung lässt den Rest offen, Skonto, Mahnkosten, Forderungsausfälle und die Verrechnung mit einer Gutschrift zählen nicht, eine Zahlung an einer stornierten Rechnung ebenfalls nicht.
+
+Rechnungen aus Lexware Office, die mit einer Gutschrift verrechnet sind, bei Ist-Versteuerung:
+
+- **Gutschrift zu dieser Rechnung:** Zahlungen verteilen sich auf die Steuersätze, die nach der Gutschrift übrig bleiben. Was davor bezahlt war, berichtigt der Abgleich im Monat der Verrechnung. War da schon mehr bezahlt, als übrig bleibt, gelten weiter die Steuersätze der Rechnung.
+- **Gutschrift ohne Bezug zur Rechnung:** Von der Verrechnung zählt keine der beiden Seiten. Bei verschiedenen Steuersätzen weicht der Abgleich ab.
 
 Kz 21, 41, 45 und 60 zählen auch bei Ist-Versteuerung im Monat der Rechnung. Gutschriften mindern die Umsätze.
 

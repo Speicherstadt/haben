@@ -1,7 +1,7 @@
 import {
   LEGACY_DISCOUNT_TYPES,
   LEGACY_PAYMENT_ADJUSTMENTS,
-  LEGACY_PAYMENT_TYPES,
+  LEGACY_RECEIPT_TYPES,
   legacySettlement,
   settlementTaxShares,
   type TaxShare,
@@ -99,7 +99,7 @@ function legacyItems(v: Voucher, year: number, cutoff: string | undefined): Gesa
   return (v.payment?.items ?? []).flatMap((payment, index) => {
     if (payment.amount === 0) return [];
     // Mahngebühr und Kursschwankung (sevDesk, #3629) berichtigen die Zahlung auf das Entgelt, mit Vorzeichen gegen sie
-    const monetary = (LEGACY_PAYMENT_TYPES.has(payment.type) && payment.type !== "partPaymentCreditNote") || LEGACY_PAYMENT_ADJUSTMENTS.has(payment.type);
+    const monetary = LEGACY_RECEIPT_TYPES.has(payment.type) || LEGACY_PAYMENT_ADJUSTMENTS.has(payment.type);
     const shares = monetary && totals.gross !== 0 && totals.taxes.length ? settlementTaxShares(totals, settled, recorded, payment.amount) : null;
     if (shares) {
       settled += payment.amount;
