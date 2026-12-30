@@ -90,10 +90,10 @@ jobs:
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           # Vitest-Jobs (test-teil, test-ohne-poppler, sollbestand-postgres) nur überspringen, wenn außer Doku
-          # ausschließlich E2E-Dateien geändert wurden, die kein Vitest-Test importiert (e2e-vorab, e2e-keep-alive, e2e-teile).
+          # ausschließlich E2E-Dateien geändert wurden, die kein Vitest-Test importiert oder liest.
           non_e2e="$(grep -Ev '\.md$|^docs/|^website/|^LICENSE$|^apps/web/e2e/' <<< "$changed" || true)"
-          e2e_vitest="$(grep -E '^apps/web/e2e/(vorab|keep-alive|durchlaeufe|zuschnitt)\.ts$|^apps/web/e2e/laufzeiten\.json$' <<< "$changed" || true)"
-          if [ "$code" = true ] && [ -z "$non_e2e" ] && [ -z "$e2e_vitest" ] && [ -z "$deleted" ]; then
+          e2e_vitest="$(grep -E '^apps/web/e2e/(vorab|keep-alive|durchlaeufe|zuschnitt|dauer-reporter|dauern|server-env|ustid-bestaetigung)\.ts$|^apps/web/e2e/(seiten|barrierefreiheit)\.spec\.ts$|^apps/web/e2e/laufzeiten\.json$' <<< "$changed" || true)"
+          if [ -n "$changed" ] && [ "$code" = true ] && [ "$drizzle" = false ] && [ -z "$non_e2e" ] && [ -z "$e2e_vitest" ] && [ -z "$deleted" ]; then
             tests=false
           else
             tests=true
