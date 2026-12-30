@@ -990,7 +990,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         expect.arrayContaining(["lines.0.quantity", "lines.0.taxRate"]),
       );
       // Auch die Meldungen von Zod selbst auf Deutsch
-      expect(badLine.json!.error!.message).toContain("lines.0.taxRate: Ungültige Option: erwartet eine von 1900|700|0");
+      expect(badLine.json!.error!.message).toContain("lines.0.quantity: Ungültige Eingabe: erwartet int");
+      expect(badLine.json!.error!.message).toContain("lines.0.taxRate: Steuersatz 19, 7 oder 0 %");
     });
 
     it("liest nur mit rechnungen:lesen und schreibt nichts", async () => {
