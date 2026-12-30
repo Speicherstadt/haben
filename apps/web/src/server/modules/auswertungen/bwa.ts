@@ -186,8 +186,7 @@ function zeilenWerte(
       kumuliert: kum,
       vergleich,
       vergleichKumuliert: vergleichbar ? spalte(werteVglKum, d.key) : null,
-      abweichung:
-        vergleich === null ? null : abweichung(betrag, vergleich, { istNullOhneProzent: jahresplan !== null }),
+      abweichung: vergleich === null ? null : abweichung(betrag, vergleich, { istNullOhneProzent: jahresplan !== null }),
       anteil: anteil(form, werte!, d.key),
       anteilKumuliert: anteil(form, werteKum!, d.key),
       ...(jahresplan
