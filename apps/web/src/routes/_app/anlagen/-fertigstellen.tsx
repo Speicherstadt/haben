@@ -3,6 +3,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { AnlageDatumFeld } from "../../../components/AnlageDatumFeld.tsx";
+import { kindPatch } from "../../../components/AssetForm.tsx";
 import { methodChoices } from "../../../components/AssetFormTeile.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -48,6 +49,13 @@ export function ConstructionCosts({ asset }: { asset: Asset }) {
       </div>
     </section>
   );
+}
+
+/** Wie kindPatch im AssetForm: Abschreibung und Nutzungsdauer laut AfA-Tabelle, nur mit Methoden, die die Fertigstellung anbietet */
+export function completionKindPatch(kind: AssetKind, elektroOffered: boolean): { kind: AssetKind; method: AssetMethod; years?: string } {
+  const { method, years } = kindPatch(kind);
+  const choices = methodChoices(kind, true, elektroOffered);
+  return { kind, method: method && choices.includes(method) ? method : choices[0]!, ...(years === undefined ? {} : { years }) };
 }
 
 /** Formular „Fertigstellen“ mit Rückfrage; die Umbuchung lässt sich nicht zurücknehmen */
@@ -102,7 +110,12 @@ export function CompleteAsset({
                   {...control}
                   value={kind}
                   options={Object.entries(ASSET_KINDS).map(([value, k]) => ({ value, label: k.label }))}
-                  onChange={(value) => setKind(value as AssetKind)}
+                  onChange={(value) => {
+                    const patch = completionKindPatch(value as AssetKind, elektroOffered);
+                    setKind(patch.kind);
+                    setMethod(patch.method);
+                    if (patch.years !== undefined) setYears(patch.years);
+                  }}
                 />
               )}
             </Field>
