@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -76,6 +76,51 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     const { final, drafts } = await rechnungen.invoicedByPosition((await import("../../db/index.ts")).db, confirmationId);
     return { final: Object.fromEntries(final), drafts: Object.fromEntries(drafts) };
   };
+
+  it.each([
+    { modus: "automatisch", automatisch: true, manuell: null, datum: "2026-10-12", faellig: "2026-10-26" },
+    { modus: "manuell", automatisch: true, manuell: "2026-10-07", datum: "2026-10-07", faellig: "2026-10-21" },
+    { modus: "Altentwurf", automatisch: undefined, manuell: null, datum: "2026-10-05", faellig: "2026-10-19" },
+  ])("Rechnungsdatum beim Festschreiben ($modus)", async ({ automatisch, manuell, datum, faellig }) => {
+    await sql`update company set payment_term_days = 14 where id = 1`;
+    const confirmation = await bestaetigung();
+    const entwurf = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { dateOnFinalize: automatisch });
+    if (manuell) {
+      const { invoice, lines } = (await rechnungen.getInvoice(entwurf.id))!;
+      await rechnungen.updateDraft(actor, entwurf.id, { ...rechnungen.draftInputOf(invoice, lines), issueDate: manuell, dateOnFinalize: false });
+    }
+    vi.setSystemTime(new Date("2026-10-12T10:00:00Z"));
+    try {
+      const final = await rechnungen.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+      expect(final).toMatchObject({ issueDate: datum, dueDate: faellig });
+      const { openPositions } = await import("../auswertungen/reports.ts");
+      expect((await openPositions("2026-10-12")).receivables).toContainEqual(expect.objectContaining({ id: final.id, dueDate: faellig }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Zeitwechsel in Fremdwährung: alter Monatskurs reicht nicht, gleicher neuer Kurs erhält sein Datum", async () => {
+    await sql`update company set versteuerung = 'soll' where id = 1`;
+    await sql`insert into exchange_rates (month, currency, rate, source) values ('2026-10', 'CHF', 1.1, 'bmf')`;
+    const confirmation = await bestaetigung();
+    const entwurf = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { dateOnFinalize: true });
+    const { invoice, lines } = (await rechnungen.getInvoice(entwurf.id))!;
+    await rechnungen.updateDraft(actor, entwurf.id, { ...rechnungen.draftInputOf(invoice, lines), currency: "CHF" });
+    vi.setSystemTime(new Date("2026-11-02T10:00:00Z"));
+    try {
+      expect(await rechnungen.finalizeIssues(entwurf.id)).toEqual(expect.arrayContaining([expect.stringMatching(/Umrechnungskurs/)]));
+      await expect(rechnungen.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand)).rejects.toThrow(/Umrechnungskurs/);
+      await sql`insert into exchange_rates (month, currency, rate, source) values ('2026-11', 'CHF', 1.1, 'bmf')`;
+      expect(await rechnungen.finalizeIssues(entwurf.id)).toEqual([]);
+      expect(await rechnungen.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand)).toMatchObject({
+        issueDate: "2026-11-02",
+        exchangeRateDate: "2026-11-01",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("Teilmenge, dann der Rest; Preis, Rabatt und Bezüge aus der Bestätigung", async () => {
     const confirmation = await bestaetigung();
