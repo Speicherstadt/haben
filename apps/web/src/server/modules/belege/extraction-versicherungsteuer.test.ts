@@ -77,8 +77,20 @@ describe("Hinweis am Beleg: Versicherungsteuer als Umsatzsteuer gelesen (#4478)"
   });
 
   // Ohne den Hinweis bliebe nur der Rat, den Satz am Beleg abzulesen, und dort stehen 19 % Versicherungsteuer
-  it.each(["", "0"])("Steuer ohne Satz („%s“): Hinweis ohne Zeile zum Entfernen", (satz) => {
-    expect(zurVersicherung(felder({ betraege: [zeile(satz, "1000.00", "190.00")], brutto: "1190.00" }))).toEqual([ohneZeile]);
+  it.each([
+    ["Steuer ohne Satz", "", "1000.00", "190.00"],
+    ["weder Satz noch Steuer lesbar", "", "1000.00", "?"],
+    ["Netto zu 19 % nicht lesbar", "19", "1.000,00", "190.00"],
+    ["Steuer zu 19 % nicht lesbar", "19", "1000.00", "?"],
+  ])("%s: Der Betrag fehlt am Beleg, der Hinweis sagt, wie er hineinkommt", (_name, satz, netto, steuer) => {
+    const gelesen = felder({ betraege: [zeile(satz, netto, steuer)], brutto: "1190.00" });
+    expect(gelesen.amounts).toEqual([]);
+    expect(zurVersicherung(gelesen)).toEqual([ohneZeile]);
+  });
+
+  it("Steuer zu 0 %: Sie bliebe stehen, also erst leeren", () => {
+    const gelesen = felder({ betraege: [zeile("0", "1000.00", "190.00")], brutto: "1190.00" });
+    expect(zurVersicherung(gelesen)).toEqual([`${ANLASS}: Leere in den Summen die Umsatzsteuer zu 0 % und tipp den Bruttobetrag der Position neu ein`]);
   });
 
   it("eine Beitragsabrechnung, bei der nur die Kostenzeilen 19 % tragen", () => {
@@ -104,6 +116,10 @@ describe("Ohne Hinweis zur Versicherungsteuer (#4478)", () => {
     expect(gelesen.positionen).toEqual([{ description: "Berufshaftpflichtversicherung", taxRate: 0, net: 119_000 }]);
     expect(gelesen.statedGross).toBe(119_000);
     expect(gelesen.warnings).toEqual([]);
+  });
+
+  it("ein Beitrag zu 0 %, dessen Betrag nicht lesbar ist", () => {
+    expect(zurVersicherung(felder({ betraege: [zeile("0", "1.190,00", "0.00")], brutto: "1190.00" }))).toEqual([]);
   });
 
   it("andere Kategorien bleiben, wie sie sind", () => {

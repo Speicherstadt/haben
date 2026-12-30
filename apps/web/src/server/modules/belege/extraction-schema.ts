@@ -327,7 +327,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     warnings,
   });
   // Wer 0 % nicht buchen kann (§ 13b, Erwerb), dem rät der Hinweis nicht dazu; bei einer Abrechnung zählen auch die Kostenzeilen
-  const versicherungsteuer = netto ? null : versicherungsteuerHinweis(extraction.kategorie, [...gelesen.amounts, ...gelesen.ohneSatz, ...(zeilen ?? [])]);
+  const versicherungsteuer = netto ? null : versicherungsteuerHinweis(extraction.kategorie, gelesen, zeilen);
   if (versicherungsteuer) warnings.push(versicherungsteuer);
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der
   // Abrechnung, nicht das Kennzeichen „Gutschrift zu unseren Gunsten“ (#3062). Ohne Abrechnung bleibt es beim Belegkopf.
