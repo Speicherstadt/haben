@@ -27,6 +27,7 @@ import { getCostCenters } from "../../../server/functions/kostenstellen.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { Status } from "../../../components/Status.tsx";
+import { Fertigstellen, KostenImBau } from "./-fertigstellen.tsx";
 
 export const Route = createFileRoute("/_app/anlagen/$id")({
   loader: async ({ params }) => {
@@ -59,6 +60,8 @@ function AssetPage() {
   const switchEditable = asset.method === "degressiv" && (lastBooked === null || asset.linearFromYear === null || asset.linearFromYear > lastBooked);
   // Abgang und Entnahme nur in ein Jahr ohne gebuchte AfA
   const disposalLocked = asset.disposalDate !== null && lastBooked !== null && wjahr(asset.disposalDate) <= lastBooked;
+  // Anlage im Bau (#3466): kein Plan bis zur Fertigstellung
+  const imBau = asset.constructionAccount !== null && asset.completionEntryId === null;
 
   return (
     <>
@@ -74,19 +77,28 @@ function AssetPage() {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <DepreciationPlan />
+        {imBau ? (
+          <div className="stack">
+            <KostenImBau asset={asset} />
+            <Fertigstellen asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} />
+          </div>
+        ) : (
+          <DepreciationPlan />
+        )}
         <section className="card stack" aria-labelledby="edit-heading">
           <h2 id="edit-heading">Angaben</h2>
           {(booked || withDocument) && (
             <p className="small muted" style={{ margin: 0 }}>
-              {booked
-                ? "Es ist schon gebucht; änderbar sind Bezeichnung und Notiz sowie für ungebuchte Jahre Abgang samt Entnahme, Sonder-AfA und der Wechsel von degressiver zu linearer AfA."
-                : !fromDocument
-                  ? "Mit nachträglichen Anschaffungskosten aus einem gebuchten Beleg stehen Art, Datum und Kosten fest; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
-                  : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
+              {imBau
+                ? "Art, Abschreibung und Nutzungsdauer legt die Fertigstellung fest; bis dahin lassen sich Bezeichnung, Notiz und Kostenstellen ändern."
+                : booked
+                  ? "Es ist schon gebucht; änderbar sind Bezeichnung und Notiz sowie für ungebuchte Jahre Abgang samt Entnahme, Sonder-AfA und der Wechsel von degressiver zu linearer AfA."
+                  : !fromDocument
+                    ? "Mit nachträglichen Anschaffungskosten aus einem gebuchten Beleg stehen Art, Datum und Kosten fest; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
+                    : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
             </p>
           )}
-          {(asset.method === "linear" || asset.method === "degressiv") && (
+          {!imBau && (asset.method === "linear" || asset.method === "degressiv") && (
             <SpecialDepreciationForm
               key={`${asset.id}-${firstYear}-${lastBooked}`}
               firstYear={firstYear}

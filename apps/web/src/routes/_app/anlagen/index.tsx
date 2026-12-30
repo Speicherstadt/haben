@@ -52,6 +52,9 @@ function AssetsPage() {
   const years = [...new Set([heute, year, ...assets.flatMap((a) => a.schedule.map((r) => r.year)).filter((y) => y <= heute + 1)])].sort((a, b) => b - a);
   const shown = sichtbareAnlagen(assets, year);
   const total = (pick: (a: (typeof assets)[number]) => number) => shown.reduce((s, a) => s + pick(a), 0);
+  // Eine Anlage im Bau (#3466) hat keinen Plan, aber ihre Kosten auf dem Konto im Bau
+  const anfang = (a: (typeof assets)[number]) => (a.year ?? a.bau)?.opening ?? a.closing ?? 0;
+  const zugang = (a: (typeof assets)[number]) => (a.year ?? a.bau)?.addition ?? 0;
 
   return (
     <>
@@ -126,7 +129,7 @@ function AssetsPage() {
                 <div>
                   {asset.name}
                   <div className="small muted">
-                    {ASSET_KINDS[asset.kind].label} · {ASSET_METHODS[asset.method]}
+                    {ASSET_KINDS[asset.kind].label} · {asset.bau ? "im Bau" : ASSET_METHODS[asset.method]}
                     {privatnutzungText(asset)}
                   </div>
                 </div>
@@ -134,13 +137,15 @@ function AssetsPage() {
                   {formatDate(asset.acquisitionDate)}
                   <div className="muted">{formatEuro(asset.anschaffungskosten)}</div>
                 </div>
-                <div className="num">{formatEuro(asset.year?.opening ?? asset.closing ?? 0)}</div>
-                <div className="num">{formatEuro(asset.year?.addition ?? 0)}</div>
+                <div className="num">{formatEuro(anfang(asset))}</div>
+                <div className="num">{formatEuro(zugang(asset))}</div>
                 <div className="num">{formatEuro((asset.year?.depreciation ?? 0) + (asset.year?.specialDepreciation ?? 0))}</div>
                 <div className="num">{formatEuro(asset.year?.disposal ?? 0)}</div>
                 <div className="num">{formatEuro(asset.year?.closing ?? asset.closing ?? 0)}</div>
                 <div>
-                  {asset.bookedYears.includes(year) ? (
+                  {asset.bau ? (
+                    <Status detail="ohne AfA bis zur Fertigstellung">Im Bau</Status>
+                  ) : asset.bookedYears.includes(year) ? (
                     <Status tone="ok">Gebucht</Status>
                   ) : offenGrund(asset) ? (
                     <Status detail={offenGrund(asset)!}>Offen</Status>
@@ -151,8 +156,8 @@ function AssetsPage() {
             <div className="table-row asset-cols" style={{ fontWeight: 600 }}>
               <div>Summe</div>
               <div />
-              <div className="num">{formatEuro(total((a) => a.year?.opening ?? a.closing ?? 0))}</div>
-              <div className="num">{formatEuro(total((a) => a.year?.addition ?? 0))}</div>
+              <div className="num">{formatEuro(total(anfang))}</div>
+              <div className="num">{formatEuro(total(zugang))}</div>
               <div className="num">{formatEuro(total((a) => (a.year?.depreciation ?? 0) + (a.year?.specialDepreciation ?? 0)))}</div>
               <div className="num">{formatEuro(total((a) => a.year?.disposal ?? 0))}</div>
               <div className="num">{formatEuro(total((a) => a.year?.closing ?? a.closing ?? 0))}</div>

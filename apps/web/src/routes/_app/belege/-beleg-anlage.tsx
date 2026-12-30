@@ -198,7 +198,28 @@ function NeueAnlage({
         )}
       </Field>
       {usesUsefulLife(anlage.method) && <Nutzungsdauer kind={anlage.kind} years={anlage.years} onYears={(years) => aendern({ years })} disabled={f.readOnly} />}
+      <AnlageImBau anlage={anlage} disabled={f.readOnly} aendern={aendern} />
     </>
+  );
+}
+
+/**
+ * Anlage im Bau (#3466): Entsteht die Anlage aus mehreren Rechnungen, sammeln sich die Kosten ohne AfA auf dem Konto im Bau;
+ * die weiteren Belege wählen sie als vorhandene Anlage, und an der Anlage stellt man sie fertig.
+ */
+function AnlageImBau({ anlage, disabled, aendern }: { anlage: AnlageAngabe; disabled: boolean; aendern: (patch: Partial<Omit<AnlageAngabe, "key">>) => void }) {
+  const hinweis = useId();
+  return (
+    <div style={{ gridColumn: "1 / -1" }}>
+      <label className="checkbox">
+        <input type="checkbox" checked={anlage.imBau} disabled={disabled} aria-describedby={hinweis} onChange={(e) => aendern({ imBau: e.target.checked })} />{" "}
+        Anlage im Bau
+      </label>
+      <p id={hinweis} className="field-hint">
+        Für eine Anlage, die aus mehreren Rechnungen entsteht: Abgeschrieben wird erst ab der Fertigstellung, die du an der Anlage einträgst. Weitere Rechnungen
+        ordnest du ihr als vorhandene Anlage zu.
+      </p>
+    </div>
   );
 }
 
