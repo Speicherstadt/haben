@@ -1,3 +1,4 @@
+import { germanDay } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -361,4 +362,18 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
     expect((await zeileIm(id, 2026)).steuerlicheAnschaffungskosten).toBe(1_800_000);
   });
+
+  it("Rest zurücknehmen vor dem Ende der Frist lässt die Zuordnung zu einer Anlage im Bau stehen, sie bindet ihren Betrag weiter", async () => {
+    await reset();
+    const { id } = await imBau();
+    // Abzug aus dem laufenden Jahr: Die Frist endet erst in drei Jahren (§ 7g Abs. 3 EStG), die Anlage kann bis dahin fertig werden
+    const jahr = Number(germanDay().slice(0, 4));
+    const abzug = await iab.iabErfassen(actor, { jahr, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 300_000, herabsetzung: 300_000, nutzungBestaetigt: true });
+    expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(100_000);
+    await expect(iab.iabRestZuruecknehmen(actor, abzug.id)).resolves.toBe(100_000);
+    expect((await iab.iabZuordnungen()).filter((z) => z.assetId === id).map((z) => z.hinzurechnung)).toEqual([300_000]);
+    expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(0);
+  });
+
 });
