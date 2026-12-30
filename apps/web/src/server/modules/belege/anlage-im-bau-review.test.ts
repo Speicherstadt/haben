@@ -125,4 +125,18 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     // Dann muss Haben den Abzug 2020 als offenen Rest melden, wie bei einem IAB ohne Zuordnung
     expect((await iab.iabEuerWerte(2020)).offeneIabReste).toBe(1);
   });
+
+  it("IAB nach der Fertigstellung: Die Kosten aller Rechnungen bis zur Fertigstellung sind Herstellungskosten, keine nachträglichen", async () => {
+    await reset();
+    const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    const id = row!.id;
+    await gebucht("2026-06-10", 500_000, zu(id));
+    await gebucht("2026-09-20", 300_000, zu(id));
+    await buchhaltung.completeAsset(actor, id, { date: "2027-02-15", kind: "transport", method: "linear", usefulLifeMonths: 72 }, "2034-01-15");
+    const abzug = await iab.iabErfassen(actor, { jahr: 2026, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    // 9.000 € sind genau 50 % der Herstellungskosten von 18.000 € (§ 7g Abs. 2 Satz 1 EStG), aber 90 % der ersten Rechnung
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
+    expect((await buchhaltung.listAssets(2027)).find((a) => a.id === id)!.steuerlicheAnschaffungskosten).toBe(900_000);
+  });
 });
