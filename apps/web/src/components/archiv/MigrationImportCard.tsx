@@ -283,6 +283,13 @@ function ImportProgress({
             <strong>{progress.nachgeladen}</strong>
           </div>
         )}
+        {/* Neuer Zahlungsstand oder inzwischen gebuchte Belege aus Lexware Office (#4516) */}
+        {(progress.nachgezogen ?? 0) > 0 && (
+          <div>
+            <span className="small muted">Belege aktualisiert</span>
+            <strong>{progress.nachgezogen}</strong>
+          </div>
+        )}
       </div>
       {running && <ImportWaitNotice waitingUntil={progress.waitingUntil} fastbill={source === "fastbill"} updatedAt={run.updatedAt} />}
       {source === "sevdesk" && (

@@ -76,6 +76,14 @@ function LegacyVoucherPage() {
               onChange={setSelected}
             />
           )}
+          {voucher.replacedBy && (
+            <p className="banner banner-info" role="status">
+              Frühere, ungeprüfte Fassung: Der Beleg ist in {source.name} inzwischen gebucht.{" "}
+              <Link to="/archiv/beleg/$id" params={{ id: voucher.replacedBy }}>
+                Gebuchte Fassung ansehen
+              </Link>
+            </p>
+          )}
           {reloadIssue && <div className={`banner ${fileState.status === "abruf_fehlgeschlagen" ? "banner-danger" : "banner-info"}`}>{reloadIssue}</div>}
           {file?.role === "vorlage" && (
             <p className="small muted" style={{ margin: 0 }}>

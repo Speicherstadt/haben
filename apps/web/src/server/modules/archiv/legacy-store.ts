@@ -37,7 +37,7 @@ export async function storeLegacyVoucher(
   const [row] = await tx
     .insert(schema.lexofficeVouchers)
     .values(voucher)
-    .onConflictDoNothing({ target: schema.lexofficeVouchers.lexofficeId })
+    .onConflictDoNothing({ target: [schema.lexofficeVouchers.lexofficeId, schema.lexofficeVouchers.replacesId] })
     .returning({ id: schema.lexofficeVouchers.id });
   if (!row) return null;
   const angehaengt = await attachVoucherFiles(tx, row.id, files);

@@ -18,4 +18,7 @@ export type LexofficeSource = Pick<
   | "voucher"
   | "file"
   | "payments"
->;
+> & {
+  /** Von wann die Angaben zum Beleg sind (ISO-Zeitpunkt), bei einer Sicherung ihr Beginn; die API antwortet mit dem Stand von jetzt */
+  standVom?(id: string): string;
+};

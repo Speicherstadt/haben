@@ -244,14 +244,14 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `fastbill_recurring_templates` | Aus FastBill übernommene Vorlagen wiederkehrender Rechnungen: Antwort der API ohne Bankdaten, Hinweise zum Prüfen und die pausierte Vorlage in `recurring_invoices` | Audit, TRUNCATE gesperrt |
 | `moco_recurring_templates` | Aus MOCO übernommene wiederkehrende Zusatzleistungen: Antwort der API, Hinweise zum Prüfen und die pausierte Vorlage in `recurring_invoices`, die sich gebündelte Zusatzleistungen teilen | Audit, TRUNCATE gesperrt |
 | `lexoffice_imports` | Läufe der Archivumzüge mit Fortschritt. Unter den in dieser Tabelle geführten Läufen kann höchstens einer den Status `laeuft` haben. Der JSON-Import steht getrennt in `external_imports`. | Audit beim Anlegen |
-| `lexoffice_vouchers` | Rechnungen und Belege aller Umzugsquellen mit vollständiger Quellantwort beziehungsweise Originalpaket | nur anhängen, Audit |
+| `lexoffice_vouchers` | Rechnungen und Belege aller Umzugsquellen mit vollständiger Quellantwort beziehungsweise Originalpaket; ein später gebuchter Beleg aus Lexware Office kommt als neue Zeile dazu und nennt in `replaces_id` die ungeprüfte Fassung, die er ablöst | nur anhängen, Audit |
 | `lexoffice_voucher_files` | Dateiverweise zu archivierten Belegen aller Umzugsquellen | nur anhängen, Audit |
 | `sevdesk_check_account_balances` | Stand je Zahlungskonto in sevDesk am Tag des Abrufs mit dem Konto (raw) | nur anhängen, Audit |
 | `bank_opening_balances` | Anfangsbestand eines Bankkontos zum Stichtag, von einer Person bestätigt oder festgelegt | nur anhängen, Audit |
 | `legacy_feed_entries` | Verlauf aus sevDesk: Notizen und Einträge des Systems je Objekt, mit unveränderter Antwort | nur anhängen, Audit, TRUNCATE gesperrt |
 | `legacy_bank_transactions` | Bankumsätze aus sevDesk und Papierkram (API oder Jahres-ZIP), auch ohne Zuordnung, mit unveränderter Quellantwort | nur anhängen, Audit |
 | `legacy_voucher_payments` | Belegte Einzelzahlungen aus sevDesk, lokalen Paketen oder Papierkram-Jahres-ZIPs mit Datum, Betrag, Konto und Herkunft | nur anhängen, Audit |
-| `legacy_payment_states` | Zahlungsstand eines sevDesk-Belegs, wenn ein späterer Abruf ihn anders nennt als Haben oder andere Zahlungen dazu liefert, mit den Zuordnungen aus `legacy_voucher_payments`, die dazu gehören; der jüngste gilt | nur anhängen, Audit, TRUNCATE gesperrt |
+| `legacy_payment_states` | Zahlungsstand eines Belegs aus sevDesk oder Lexware Office, wenn ein späterer Abruf ihn anders nennt als Haben oder andere Zahlungen dazu liefert, bei sevDesk mit den Zuordnungen aus `legacy_voucher_payments`, die dazu gehören; der jüngste gilt | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_list_snapshots` | Listen aus sevDesk je Abruf, unverändert: Tags, ihre Zuordnungen, eigene Kontaktfelder, Kontakte, Ordner der Dateiablage, versendete E-Mails mit ihren Anhängen, Zeiten und Textvorlagen | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_types` | Kontostamm der Buchungskonten aus sevDesk, unverändert | nur anhängen, Audit, TRUNCATE gesperrt |
 | `sevdesk_accounting_type_decisions` | Kontoart einer sevDesk-Gutschrift auf ein Buchungskonto, von Hand festgelegt (Erlös- oder Aufwandskonto) | nur anhängen, Audit, TRUNCATE gesperrt |

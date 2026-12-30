@@ -12,7 +12,7 @@ import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { latestFileStates } from "./dateistand.ts";
-import { effectivePayDate, effectivePayment, effectivePositions, effectiveStatus } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectivePositions, effectiveStatus, gueltigeFassung } from "../auswertungen/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { accountingTypeUnclear, effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 
@@ -101,6 +101,7 @@ async function openItemVouchers() {
       .where(
         and(
           ne(schema.lexofficeVouchers.source, "sevdesk-export"),
+          gueltigeFassung("lexoffice_vouchers"),
           or(inArray(effectiveType("lexoffice_vouchers"), [...LISTED_TYPES]), inArray(schema.lexofficeVouchers.type, [...LISTED_TYPES])),
         ),
       )

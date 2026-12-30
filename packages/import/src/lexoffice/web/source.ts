@@ -60,6 +60,8 @@ export interface WebExport {
   /** Was bei den Artikeln fehlt; die Quelle meldet es nach den lesbaren Artikeln */
   articlesProblem: string | null;
   entries: Map<string, WebEntry>;
+  /** Beginn der Sicherung, aus der der Beleg stammt */
+  entryDates: Map<string, string>;
   files: Map<string, Uint8Array>;
   failures: Map<string, WebExportFailure>;
 }
@@ -114,19 +116,40 @@ function articleCollector() {
   };
 }
 
+/** Zeitpunkt einer Sicherung in Millisekunden; ein unlesbarer gilt als ältester */
+const zeitpunkt = (createdAt: string) => Date.parse(createdAt) || 0;
+
 /**
  * Liest die Teile einer Sicherung. Teile dürfen einzeln oder zusammen kommen; doppelte Belege und Kontakte
  * zählen einmal. Ein Beleg, dessen JSON nicht passt, wird als fehlgeschlagen gemeldet statt alles abzulehnen.
  */
 export function readWebExport(parts: { name: string; bytes: Uint8Array }[]): WebExport {
-  const result: WebExport = { createdAt: "", contacts: [], articles: [], articlesProblem: null, entries: new Map(), files: new Map(), failures: new Map() };
+  const result: WebExport = {
+    createdAt: "",
+    contacts: [],
+    articles: [],
+    articlesProblem: null,
+    entries: new Map(),
+    entryDates: new Map(),
+    files: new Map(),
+    failures: new Map(),
+  };
   const contacts = new Map<string, WebContact>();
   const articles = articleCollector();
   // Ein Budget für alle Teile zusammen: Mehrere Teile dürfen zusammen nicht weiter wachsen als eine Datei ihrer Summe
   const budget = entpackBudget(parts.reduce((sum, part) => sum + part.bytes.length, 0));
-  for (const part of parts) {
+  const opened = parts.map((part) => {
     const files = unzip(part.bytes, part.name, budget);
-    const manifest = readJson(files, "manifest.json", webManifestSchema, part.name);
+    return { part, files, manifest: readJson(files, "manifest.json", webManifestSchema, part.name) };
+  });
+  // Zeitpunkt und Hinweis beziehen sich auf den letzten Teil der Eingabe. Die Teile einer Sicherung wiederholen dieselben
+  // Gesamtzahlen; Zahlen aus separaten Sicherungen dürfen nicht addiert werden.
+  const last = opened.at(-1)?.manifest;
+  result.createdAt = last?.createdAt ?? "";
+  result.omitted = last?.omitted;
+  // Aus mehreren Sicherungen gilt je Beleg die jüngste, egal in welcher Reihenfolge die Teile gewählt sind (#4516)
+  opened.sort((a, b) => zeitpunkt(a.manifest.createdAt) - zeitpunkt(b.manifest.createdAt));
+  for (const { part, files, manifest } of opened) {
     if (manifest.format !== WEB_EXPORT_FORMAT) {
       throw new LexwareWebExportError(`${part.name}: keine Sicherung aus dem Skript für Lexware Office.`);
     }
@@ -135,10 +158,6 @@ export function readWebExport(parts: { name: string; bytes: Uint8Array }[]): Web
         `${part.name}: Die Sicherung hat Version ${manifest.version}; diese Version von Haben liest bis Version ${WEB_EXPORT_VERSION}.`,
       );
     }
-    result.createdAt = manifest.createdAt;
-    // Wie createdAt bezieht sich der Hinweis auf den letzten Teil der Eingabe. Die Teile einer Sicherung
-    // wiederholen dieselben Gesamtzahlen. Zahlen aus separaten Sicherungen dürfen nicht addiert werden.
-    result.omitted = manifest.omitted;
     for (const c of readJson(files, "kontakte.json", webContactSchema.array(), part.name)) contacts.set(c.id, c);
     articles.add(files, manifest.articlesError, part.name);
     for (const failure of manifest.failed ?? []) {
@@ -163,6 +182,7 @@ export function readWebExport(parts: { name: string; bytes: Uint8Array }[]): Web
       }
       if (parsed?.success) {
         result.entries.set(id, parsed.data);
+        result.entryDates.set(id, manifest.createdAt);
         result.failures.delete(id);
       } else if (!result.entries.has(id)) {
         result.failures.set(id, { id, type: null, number: "", message: `${name} in ${part.name} hat ein unerwartetes Format` });
@@ -202,7 +222,10 @@ export function webExportSource(data: WebExport): LexofficeSource {
     return meta ? fileOf(id, meta.path) : null;
   };
 
+  const standVom = (id: string) => new Date(zeitpunkt(data.entryDates.get(id) ?? "")).toISOString();
+
   return {
+    standVom,
     async *articles() {
       for (const a of data.articles) yield webArticle(a);
       if (data.articlesProblem) throw new LexwareWebExportError(data.articlesProblem);
@@ -232,7 +255,7 @@ export function webExportSource(data: WebExport): LexofficeSource {
 
     async salesDocument(_type, id) {
       const e = entry(id);
-      return { ...webSalesDocument(e), quelle: "lexware-web", web: e };
+      return { ...webSalesDocument(e), quelle: "lexware-web", standVom: standVom(id), web: e };
     },
 
     async salesDocumentPdf(_type, id) {
@@ -254,7 +277,7 @@ export function webExportSource(data: WebExport): LexofficeSource {
 
     async voucher(id) {
       const e = entry(id);
-      return { ...webBookkeepingVoucher(e), quelle: "lexware-web", web: e };
+      return { ...webBookkeepingVoucher(e), quelle: "lexware-web", standVom: standVom(id), web: e };
     },
 
     async file(path) {

@@ -4971,6 +4971,13 @@
       "when": 1798701746878,
       "tag": "0709_rechnungsdatum_festschreiben",
       "breakpoints": true
+    },
+    {
+      "idx": 710,
+      "version": "7",
+      "when": 1798761835418,
+      "tag": "0710_lexware_beleg_abloesung",
+      "breakpoints": true
     }
   ]
 }

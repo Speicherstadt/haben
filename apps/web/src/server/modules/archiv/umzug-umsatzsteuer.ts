@@ -1,5 +1,5 @@
 import { accountingTypeKinds, type AccountingTypeKinds, taxTypeOf } from "../auswertungen/index.ts";
-import { effectivePayDate, effectivePayment, effectiveStatus, paymentHistoryIssue, unclearFrom } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus, gueltigeFassung, paymentHistoryIssue, unclearFrom } from "../auswertungen/index.ts";
 import { accountingTypeIssue } from "./sevdesk-kontoart.ts";
 import { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 import {
@@ -211,7 +211,7 @@ export async function legacyVouchersForPeriod(filter: {
           : sql``
       })
       -- Belege aus BuchhaltungsButler und der Export-ZIP von sevDesk gehen nicht in die Umsatzsteuer ein, wie im Abgleich (Summen aus dem DATEV-Stapel)
-      and v.source not in ('buchhaltungsbutler', 'sevdesk-export')
+      and v.source not in ('buchhaltungsbutler', 'sevdesk-export') and ${gueltigeFassung("v")}
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term})` : sql``}
     order by v.date, v.number, v.id`),

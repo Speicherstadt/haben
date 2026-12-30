@@ -215,7 +215,7 @@ async function importArchiveVoucher(
   const [row] = await tx
     .insert(schema.lexofficeVouchers)
     .values(archiveValues(voucher, importId, key, flags))
-    .onConflictDoNothing({ target: schema.lexofficeVouchers.lexofficeId })
+    .onConflictDoNothing({ target: [schema.lexofficeVouchers.lexofficeId, schema.lexofficeVouchers.replacesId] })
     .returning({ id: schema.lexofficeVouchers.id });
   if (!row) return false;
   if (receipt && sha256) await attachReceiptFile(tx, row.id, receipt, sha256);

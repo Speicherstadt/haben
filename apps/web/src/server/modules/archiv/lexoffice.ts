@@ -5,6 +5,7 @@ import {
   readWebExport,
   type LexofficeClientOptions,
   type LexofficeSource,
+  type LexVoucherListItem,
   type WebOmittedCounts,
   webExportSource,
 } from "@haben/import";
@@ -17,8 +18,9 @@ import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { importLexofficeArticles } from "./lexoffice-artikel.ts";
 import { importLexofficeOrders } from "./lexoffice-auftraege.ts";
-import { importVoucher, type ListedVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
+import { importVoucher, listedVoucher, nachladenDateien, type OffeneDatei, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
 import { importLexofficeContacts } from "./lexoffice-kontakte.ts";
+import { type BekannterBeleg, bekannteBelege, zieheNach } from "./lexoffice-nachziehen.ts";
 import { abzufragendeDateien, belegeOhneDatei } from "./lexoffice-spaetere-dateien.ts";
 import { LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
@@ -155,15 +157,15 @@ export function cancelImport(id: string): boolean {
  * verschwindet (#1504). Vorgänge ohne Belegart kommen über die API gar nicht erst in die Liste — die Sicherung aus der
  * Web-Oberfläche lässt sie schon beim Packen draußen (#183) und zählt sie dort; ihre Zahlen stehen in `webOmitted` (#1640).
  */
-async function sammleBelegliste(client: LexofficeSource, progress: LexofficeImportProgress, save: Save): Promise<ListedVoucher[]> {
-  const listed: ListedVoucher[] = [];
+async function sammleBelegliste(client: LexofficeSource, progress: LexofficeImportProgress, save: Save): Promise<LexVoucherListItem[]> {
+  const listed: LexVoucherListItem[] = [];
   let drafts = 0;
   for await (const item of client.voucherList([...SALES_TYPES, ...BOOKKEEPING_TYPES])) {
     if (item.voucherStatus === "draft") {
       drafts += 1;
       continue;
     }
-    listed.push(storableText({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "", contactName: item.contactName ?? "" }));
+    listed.push(storableText(item));
     progress.listed = listed.length;
     await save();
   }
@@ -185,8 +187,9 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
   progress.phase = "liste";
   await save(true);
   const categories = new Map((await client.postingCategories()).map((c) => [c.id, c.name]));
+  const listeVom = new Date();
   const listed = await sammleBelegliste(client, progress, save);
-  const done = new Set((await db.select({ id: schema.lexofficeVouchers.lexofficeId }).from(schema.lexofficeVouchers)).map((r) => r.id));
+  const bekannt = await bekannteBelege();
   // Belege mit fehlender Datei sind nicht abgeschlossen; eine spätere Sicherung kann die Datei enthalten (#1504)
   const nachzuladen = await offeneDateien();
   const ohneDatei = await belegeOhneDatei();
@@ -194,35 +197,21 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
   // 3. Je Beleg Details, Zahlungen und Dateien; Fehler einzelner Belege halten den Lauf nicht auf
   progress.phase = "belege";
   await save(true);
+  const lauf = { actor, importId, client, categories, progress, listeVom };
   for (const item of listed) {
     signal.throwIfAborted();
-    if (done.has(item.id)) {
-      try {
-        const offen = await abzufragendeDateien(client, item, nachzuladen.get(item.id) ?? [], ohneDatei.get(item.id));
-        if (offen.length === 0) {
-          progress.skipped += 1;
-          continue;
-        }
-        if (await nachladenDateien(actor, importId, client, item, offen, progress)) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
-        else progress.skipped += 1;
-      } catch (error) {
-        if (error instanceof LexofficeApiError && (error.status === 401 || error.status === 403)) throw error;
-        if (signal.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
-        progress.failed.push({ lexofficeId: item.id, number: item.number, message: progressMessage(error) });
-      }
-      await save();
-      continue;
-    }
+    const vorhanden = bekannt.get(item.id);
     try {
+      if (vorhanden) await aktualisiere(lauf, item, vorhanden, nachzuladen.get(item.id) ?? [], ohneDatei.get(item.id));
       // false: ein gleichzeitiger Lauf hat den Beleg schon übernommen
-      if (await importVoucher(actor, importId, client, item, categories, progress)) progress.imported += 1;
+      else if (await importVoucher(actor, importId, client, listedVoucher(item), categories, progress)) progress.imported += 1;
       else progress.skipped += 1;
     } catch (error) {
       // Schlüssel ungültig, Tarif gewechselt oder abgebrochen: weitermachen ist sinnlos
       if (error instanceof LexofficeApiError && (error.status === 401 || error.status === 403)) throw error;
       // Abgebrochen: der Client meldet das als eigenen Fehler, nicht als AbortError
       if (signal.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
-      progress.failed.push({ lexofficeId: item.id, number: item.number, message: progressMessage(error) });
+      progress.failed.push({ lexofficeId: item.id, number: item.voucherNumber ?? "", message: progressMessage(error) });
     }
     await save();
   }
@@ -230,4 +219,24 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
 
   // 4. Angebote, Auftragsbestätigungen und Lieferscheine ins Archiv; sie buchen nichts
   await importLexofficeOrders(actor, importId, client, progress, signal, save);
+}
+
+/** Schon übernommener Beleg: fehlende Dateien nachladen (#1504), Zahlungsstand oder gebuchte Fassung nachziehen (#4516) */
+async function aktualisiere(
+  lauf: Parameters<typeof zieheNach>[0],
+  item: LexVoucherListItem,
+  bekannt: BekannterBeleg,
+  vermerkt: OffeneDatei[],
+  ohneDateiId: string | undefined,
+) {
+  const { actor, importId, client, progress } = lauf;
+  const nachgezogen = await zieheNach(lauf, item, bekannt);
+  if (nachgezogen) progress.nachgezogen = (progress.nachgezogen ?? 0) + 1;
+  const beleg = listedVoucher(item);
+  // Eine neue Fassung bringt ihre Dateien selbst mit
+  const neueFassung = nachgezogen && bekannt.status === "unchecked";
+  const offen = neueFassung ? [] : await abzufragendeDateien(client, beleg, vermerkt, ohneDateiId);
+  const nachgeladen = offen.length > 0 && (await nachladenDateien(actor, importId, client, beleg, offen, progress));
+  if (nachgeladen) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
+  else progress.skipped += 1;
 }
