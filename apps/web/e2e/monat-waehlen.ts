@@ -3,7 +3,7 @@ import { currentYear } from "./daten.ts";
 
 /**
  * Einen Monat (JJJJ-MM) in der Monatsauswahl (components/MonthPicker.tsx) wählen. Ohne Wahl öffnet sie im laufenden Jahr,
- * der Monat kann davor liegen: Anfang Januar gilt das auch für YEAR aus daten.ts.
+ * der Monat kann davor liegen: Bis zum 19. Februar gilt das auch für YEAR aus daten.ts.
  */
 export async function monatWaehlen(feld: Locator, monat: string): Promise<void> {
   await feld.click();

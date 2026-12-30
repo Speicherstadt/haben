@@ -403,7 +403,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await kontonamePruefen(sachkonto, `Bank (${name})`);
 });
 
-/** Der Monat, in dem oben gebucht wird: Anfang Januar ist es nicht der laufende */
+/** Der Monat, in dem oben gebucht wird: bis zum 19. Februar ist es nicht der laufende */
 const BUCHUNGEN = `/buchungen?jahr=${YEAR}&monat=${Number(day(0).slice(5, 7))}`;
 
 /** Kontenblatt, Saldenliste, Journal, manuelle Buchung und Schnellsuche, dazu am Handy ohne seitliches Scrollen (#3761) */

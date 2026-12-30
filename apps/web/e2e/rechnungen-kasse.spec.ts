@@ -238,7 +238,7 @@ test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als P
 test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung aus, Storno der Bareinnahme", async ({ browser }) => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  // Von heute aus: day() läge Anfang Januar so weit zurück, dass die Rechnung überfällig wäre
+  // Von heute aus: day() läge bis zum 19. Februar so weit zurück, dass die Rechnung überfällig wäre
   await page.getByLabel("Rechnungsdatum").fill(addDays(currentDay(), -3));
   await bezeichnungFeld(page, 1).fill("Flyer gedruckt, bar bezahlt");
   await page.getByLabel("Menge Position 1").fill("1");

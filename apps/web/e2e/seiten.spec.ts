@@ -261,7 +261,7 @@ test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Fo
 test("Jahr im Seitenkopf: Auswahl und Pfeile wechseln das Jahr, Neu laden und Zurück behalten es (#2112)", async ({ page }) => {
   const kopf = page.locator(".page-head");
   const auswahl = kopf.getByRole("navigation", { name: "Zeitraum wählen" }).getByLabel("Jahr", { exact: true });
-  // Ohne Angabe das laufende Jahr, Anfang Januar also nicht das des Grundbestands (YEAR)
+  // Ohne Angabe das laufende Jahr, bis zum 19. Februar also nicht das des Grundbestands (YEAR)
   const jahr = currentYear();
   await gehe(page, "/kasse");
   await expect(auswahl).toHaveValue(String(jahr));
@@ -552,9 +552,9 @@ test("Übersicht: Rechnungsnummern und Status in „Letzte Rechnungen“ bleiben
         for (const row of rows) {
           const zellen = [...row.children] as HTMLElement[];
           for (const z of zellen) {
-            // In der schmalen Liste ragt die Fläche von „Überfällig“ absichtlich in den Rand (margin-right unter 0 in styles.css)
+            // In der schmalen Liste ragt die Fläche von „Überfällig“ absichtlich 8 px in den Rand (margin-right in styles.css)
             const wort = z.querySelector(".status-label");
-            const ueberstand = wort ? Math.max(0, -Number.parseFloat(getComputedStyle(wort).marginRight)) : 0;
+            const ueberstand = wort ? Math.min(8, Math.max(0, -Number.parseFloat(getComputedStyle(wort).marginRight))) : 0;
             if (z.scrollWidth > z.clientWidth + ueberstand + 1 && getComputedStyle(z).overflowX === "visible")
               probleme.push(`läuft über (${z.scrollWidth} > ${z.clientWidth}): ${z.textContent?.trim().slice(0, 40)}`);
           }

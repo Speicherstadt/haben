@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import { currentDay, currentYear, SESSION, YEAR } from "./daten.ts";
+import { currentYear, day, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
@@ -60,9 +60,12 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await expect(page.getByRole("button", { name: "Plan anlegen" })).toBeVisible();
 });
 
-/** Kursverlust und -gewinn im letzten vollen Monat, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt */
+/**
+ * Kursverlust und -gewinn, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt.
+ * Gebucht wird im Monat vor den Testdaten: Im Januar und Februar nimmt der Vorschlag nur das Vorjahr als Grundlage.
+ */
 async function betriebsfremdesBuchen(page: Page, text: string, aufwand: string) {
-  const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
+  const [jahr, monat] = day(0).split("-").map(Number) as [number, number];
   await gehe(page, "/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Datum").fill(new Date(Date.UTC(jahr, monat - 2, 15)).toISOString().slice(0, 10));
