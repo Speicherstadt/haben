@@ -188,7 +188,9 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
   );
 
   const quellen = vorlagen.map((v, nr): Quelle => {
-    const eigene = belege.filter((b) => b.vorlage === v.id);
+    // Eine Neuerfassung tritt in die Periode des stornierten Belegs ein (#4525): Beide tragen die Vorlage, der Termin zählt
+    // einmal, mit dem Beleg, der den stornierten ersetzt
+    const eigene = belege.filter((b) => b.vorlage === v.id && !ersatz.has(b.id));
     const ab = frueheste([v.startDate, ...eigene.map((b) => b.datum)], v.nextDate);
     const faellig = (termin: string) => (art === "euer" && v.payment === "bank" ? dauerbelegFaellig(termin, v.dueDays) : termin);
     const vorlage: Vorlage = {

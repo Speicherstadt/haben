@@ -84,6 +84,8 @@ Zu jedem Termin entsteht:
 
 Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornieren.md#löschen), etwa für einen mietfreien Monat; Haben legt ihn nicht neu an.
 
+Einen gebuchten Termin hebst du über [Stornieren und neu erfassen](belege-stornieren.md#stornieren-und-neu-erfassen) auf. Die Neuerfassung gehört weiter zur Vorlage und tritt in ihre Periode ein; der stornierte Beleg bleibt mit seinem Verweis stehen.
+
 ## Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
 
 - Vorsteuer ziehst du nur aus einer Rechnung ab, die die Umsatzsteuer gesondert ausweist (§ 15 Abs. 1 Satz 1 Nr. 1 und § 14 Abs. 4 Satz 1 Nr. 8 UStG).

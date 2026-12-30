@@ -1,0 +1,2 @@
+DROP INDEX "documents_recurring_period";--> statement-breakpoint
+CREATE UNIQUE INDEX "documents_recurring_period" ON "documents" USING btree ("recurring_document_id","recurring_period") WHERE "documents"."replaces_document_id" is null;

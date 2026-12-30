@@ -9,6 +9,7 @@ import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { openBooks, periodReported, post } from "../buchhaltung/index.ts";
 import { firmaDesBelegs, loadCompany } from "../stammdaten/index.ts";
 import { anteileGegenBetriebe, betriebeDerPositionen } from "./beleg-betriebe.ts";
+import { reentryValues, vorlagenPaar } from "./neuerfassung-werte.ts";
 import { belegZeilen } from "./belegbuchung.ts";
 import { copyHospitality } from "./bewirtung.ts";
 import { belegZahlungStornieren } from "./belegzahlung.ts";
@@ -272,64 +273,6 @@ export async function documentCancellation(id: string): Promise<{ cancellation: 
 }
 
 /**
- * Was die Neuerfassung von der Auslesung übernimmt: die Daten einer E-Rechnung, denn IBAN, Skonto, Bestell- und
- * Lieferscheinnummer stehen nur dort (#4121). Die Auslesung der KI bleibt am stornierten Beleg; was davon weiter gilt, lesen
- * ki-iban-abgleich.ts und auslesung-merker.ts dort.
- */
-function geleseneERechnung(d: typeof schema.documents.$inferSelect) {
-  const extraction = d.extractedBy === "zugferd" || d.extractedBy === "xrechnung" ? d.extraction : null;
-  return { extraction, extractionStatus: extraction ? ("fertig" as const) : ("keine" as const) };
-}
-
-function reentryValues(d: Document, id: string, positionen: readonly Belegposition[], nachBetrieb: boolean) {
-  return {
-    sha256: d.sha256,
-    filename: d.filename,
-    mimeType: d.mimeType,
-    size: d.size,
-    extractedBy: d.extractedBy,
-    ...geleseneERechnung(d),
-    supplierName: d.supplierName,
-    supplierUstId: d.supplierUstId,
-    supplierContactId: d.supplierContactId,
-    invoiceNumber: d.invoiceNumber,
-    documentDate: d.documentDate,
-    dueDate: d.dueDate,
-    // Mit dem Leistungszeitraum bleibt auch der Monat des Kurses (#2093) und die Zuordnung der Vorsteuer (#693)
-    serviceFrom: d.serviceFrom,
-    serviceTo: d.serviceTo,
-    payment: d.payment,
-    // Dieselbe Zahlung wie am stornierten Beleg: auch ihr „Bezahlt am“ (#3625)
-    paidAt: d.paidAt,
-    note: d.note,
-    currency: d.currency,
-    exchangeRate: d.exchangeRate,
-    exchangeRateSource: d.exchangeRateSource,
-    exchangeRateDate: d.exchangeRateDate,
-    net: d.net,
-    tax: d.tax,
-    gross: d.gross,
-    // Dieselbe Datei, dasselbe Gesamt laut Beleg (#1975)
-    statedGross: d.statedGross,
-    asset: d.asset,
-    furtherAssets: d.furtherAssets,
-    // Belege mit festgehaltenem Anteil je Position (#484): null am Beleg heißt Anteil je Betrieb, nicht „voll“.
-    // Nur der Altbestand ohne diese Angaben fällt auf seinen Boolean zurück.
-    vorsteuerAnteil: nachBetrieb ? null : (d.vorsteuerAnteil ?? (positionen.some((p) => p.vorsteuerAnteil != null) ? null : d.vorsteuerAbzug ? 10_000 : 0)),
-    reverseCharge: d.reverseCharge,
-    // Die Neuerfassung mindert dasselbe Entgelt; die Angabe „erstattet bereits Bezahltes“ bleibt (#786)
-    erstattetBezahltes: d.erstattetBezahltes,
-    // Mit dem Leistungszeitraum bleiben die Teilleistungen je Monat (#2182)
-    teilleistungen13b: d.teilleistungen13b,
-    // Dieselben Beträge und Daten: Die Bestätigung § 24 gilt weiter (#696)
-    averageTaxRateApplies: d.averageTaxRateApplies,
-    // Die Neuerfassung bleibt eine Abrechnung; ohne den Merker buchte sie die Kostensumme statt der Differenz
-    abrechnung: d.abrechnung,
-    replacesDocumentId: id,
-  };
-}
-
-/**
  * Neu erfassen: ein Entwurf mit derselben Datei und den Feldern des stornierten Belegs, mit Beträgen, Aufteilung und den
  * gelesenen Daten einer E-Rechnung, zum Korrigieren und neu Buchen.
  * Je storniertem Beleg einer; gibt es ihn schon, liefert Haben ihn.
@@ -367,7 +310,7 @@ export async function reenterDocument(actor: string, id: string): Promise<string
       const gegenBetriebe = mehrere ? anteileGegenBetriebe(firma, betriebe, positionen, d, amounts) : null;
       const [created] = await tx
         .insert(schema.documents)
-        .values(reentryValues(d, id, positionen, nachBetrieb))
+        .values(reentryValues(d, id, positionen, nachBetrieb, await vorlagenPaar(tx, d)))
         .returning({ id: schema.documents.id });
       // Den Anteil 0 eines Satzes mit nicht abziehbaren Geschenken setzt das Buchen (wirksameVorsteuer, #2474); geerbt hielte
       // er auch, wenn die Neuerfassung eine andere Kategorie bekommt (wie duplizieren.ts). Ebenso ein Satz mit dem Anteil des

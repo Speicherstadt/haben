@@ -4035,7 +4035,8 @@ export const documents = pgTable(
     replacesDocumentId: uuid("replaces_document_id"),
     /**
      * Aus einem Dauerbeleg angelegt: die Vorlage und die Periode (Monatserster des Termins, bei Wochen der Termin). Je Vorlage und Periode
-     * höchstens ein Beleg, auch bei gleichzeitigen Läufen. Die Datei ist der Vertrag der Vorlage, also dieselbe für
+     * höchstens ein Terminbeleg, auch bei gleichzeitigen Läufen; eine Neuerfassung trägt Vorlage und Periode des stornierten
+     * Belegs weiter (#4525). Die Datei ist der Vertrag der Vorlage, also dieselbe für
      * alle Belege der Vorlage. Nur beim Anlegen gesetzt, ab dem Buchen mit dem Beleg gesperrt und versiegelt.
      */
     recurringDocumentId: uuid("recurring_document_id").references(() => recurringDocuments.id),
@@ -4083,7 +4084,9 @@ export const documents = pgTable(
     // Dauerbelege nutzen alle die Datei ihrer Vorlage
     uniqueIndex("documents_sha256").on(t.sha256).where(sql`${t.replacesDocumentId} is null and ${t.recurringDocumentId} is null`),
     check("documents_recurring_pair", sql`(${t.recurringDocumentId} is null) = (${t.recurringPeriod} is null)`),
-    uniqueIndex("documents_recurring_period").on(t.recurringDocumentId, t.recurringPeriod),
+    // Eine Neuerfassung tritt in die Periode des stornierten Belegs ein (#4525) und trägt denselben Slot; eindeutig ist er
+    // unter den Terminbelegen, also ohne `replaces_document_id`
+    uniqueIndex("documents_recurring_period").on(t.recurringDocumentId, t.recurringPeriod).where(sql`${t.replacesDocumentId} is null`),
     uniqueIndex("documents_replaces").on(t.replacesDocumentId),
     foreignKey({ name: "documents_replaces_fk", columns: [t.replacesDocumentId], foreignColumns: [t.id] }),
   ],
