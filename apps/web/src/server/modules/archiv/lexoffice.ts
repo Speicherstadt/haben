@@ -22,6 +22,7 @@ import { importVoucher, listedVoucher, nachladenDateien, type OffeneDatei, offen
 import { importLexofficeContacts } from "./lexoffice-kontakte.ts";
 import { type BekannterBeleg, bekannteBelege, zieheNach } from "./lexoffice-nachziehen.ts";
 import { abzufragendeDateien, belegeOhneDatei } from "./lexoffice-spaetere-dateien.ts";
+import { importLexofficeRecurring } from "./lexoffice-vorlagen.ts";
 import { LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 
@@ -219,6 +220,9 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
 
   // 4. Angebote, Auftragsbestätigungen und Lieferscheine ins Archiv; sie buchen nichts
   await importLexofficeOrders(actor, importId, client, progress, signal, save);
+
+  // 5. Serienvorlagen als pausierte wiederkehrende Rechnungen
+  await importLexofficeRecurring(actor, importId, client, progress, signal);
 }
 
 /** Schon übernommener Beleg: fehlende Dateien nachladen (#1504), Zahlungsstand oder gebuchte Fassung nachziehen (#4516) */

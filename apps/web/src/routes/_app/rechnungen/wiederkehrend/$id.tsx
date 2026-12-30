@@ -74,6 +74,7 @@ function RecurringDetailPage() {
     sevdesk,
     fastbill,
     moco,
+    lexoffice,
     kostenstellen,
     markenprofile,
     contactPersons,
@@ -160,6 +161,7 @@ function RecurringDetailPage() {
             {sevdesk && <SevdeskOrigin origin={sevdesk} />}
             {fastbill && <ImportOrigin program="FastBill" stop="Stoppe die Vorlage vorher in FastBill" hints={fastbill.hints} />}
             {moco && <ImportOrigin program="MOCO" stop="Beende die Zusatzleistungen vorher in MOCO" hints={moco.hints} />}
+            {lexoffice && <ImportOrigin program="Lexware Office" stop="Beende die Serienvorlage vorher in Lexware Office" hints={lexoffice.hints} />}
             <section className="card stack" aria-labelledby="history-heading">
               <h2 id="history-heading">Erzeugte Rechnungen</h2>
               {recurring.lastRunAt && (
@@ -246,7 +248,7 @@ function SevdeskOrigin({ origin }: { origin: SevdeskOriginData }) {
   );
 }
 
-/** Herkunft aus dem Umzug aus FastBill oder MOCO: was vor dem Aktivieren zu prüfen ist */
+/** Herkunft aus dem Umzug aus FastBill, MOCO oder Lexware Office: was vor dem Aktivieren zu prüfen ist */
 function ImportOrigin({ program, stop, hints }: { program: string; stop: string; hints: string[] }) {
   return (
     <section className="card stack" aria-labelledby="import-origin-heading">

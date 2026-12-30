@@ -3179,6 +3179,20 @@
       "function": "public.haben_audit()"
     },
     {
+      "table": "public.lexoffice_recurring_templates",
+      "name": "lexoffice_recurring_templates_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER lexoffice_recurring_templates_audit AFTER INSERT OR DELETE OR UPDATE ON public.lexoffice_recurring_templates FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.lexoffice_recurring_templates",
+      "name": "lexoffice_recurring_templates_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER lexoffice_recurring_templates_no_truncate BEFORE TRUNCATE ON public.lexoffice_recurring_templates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.lexoffice_voucher_files",
       "name": "lexoffice_voucher_files_append_only",
       "enabled": "O",

@@ -56,6 +56,7 @@ function fakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unk
     }
     if (path === "/contacts")
       return json(page(url.searchParams.get("page") === "0" ? (options.contacts ?? [fixture("contact-company.json"), fixture("contact-person.json")]) : []));
+    if (path === "/recurring-templates") return json(page([]));
     if (path === "/voucherlist") {
       if (url.searchParams.get("archived") === "true") return json(page([]));
       return json(
