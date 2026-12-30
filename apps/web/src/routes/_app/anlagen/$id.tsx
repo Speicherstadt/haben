@@ -119,9 +119,10 @@ function AssetPage() {
             initial={initial}
             sperren={{
               locked: booked || withDocument,
-              privateUseLocked: booked,
-              disposalLocked,
-              lifeEditable: !booked,
+              // Im Bau gibt es bis zur Fertigstellung weder Privatnutzung noch Abgang (#3466)
+              privateUseLocked: booked || imBau,
+              disposalLocked: disposalLocked || imBau,
+              lifeEditable: !booked && !imBau,
               switchEditable,
               costCenterLocked: booked,
             }}
