@@ -51,6 +51,8 @@ export interface Zustaende {
   dbKaputt: Set<string>;
   /** Feld zeichen in `haben status --json` je Instanz (#1036); ohne Eintrag fehlt es, wie in einem älteren Image */
   zeichen: Map<string, unknown>;
+  /** Feld anstehend in `haben status --json` je Instanz (#4220); ohne Eintrag fehlt es, wie in einem älteren Image */
+  anstehend: Map<string, unknown>;
   /** Was `haben kennzeichen` je Instanz ausgibt; ohne Eintrag Exit-Code 3 (kein Logo als Zeichen) */
   logos: Map<string, Uint8Array>;
   /** `haben status --json` scheitert mit diesem Code und dieser Meldung, etwa -1 für ein Zeitlimit oder 1, wenn die Datenbank neu startet */
@@ -145,6 +147,7 @@ function habenBefehl(z: Zustaende, d: string, sub: string, binaer?: boolean): Er
               ...JSON.parse(STATUS_JSON),
               ...(z.versionen.has(d) ? { version: z.versionen.get(d) } : {}),
               ...(z.zeichen.has(d) ? { zeichen: z.zeichen.get(d) } : {}),
+              ...(z.anstehend.has(d) ? { anstehend: z.anstehend.get(d) } : {}),
             }),
           );
   if (sub === "exec -T app haben kennzeichen") {
@@ -247,6 +250,7 @@ function neuerZustand(): Zustaende {
     dbKaputt: new Set(),
     upKaputt: new Set(),
     zeichen: new Map(),
+    anstehend: new Map(),
     logos: new Map(),
     statusFehler: new Map(),
     kennzeichenFehler: new Map(),

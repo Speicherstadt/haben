@@ -15,6 +15,16 @@ import { adresse, nurMitGruppen, pruefeFirmenname } from "./firmen.ts";
 import { type Instanz, instanzen } from "./instanzen.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { tabelle } from "./liste.ts";
+import {
+  ANSTEHEND_ORDNER,
+  type Anstehend,
+  anstehendAus,
+  anstehendDatei,
+  anstehendMeldungen,
+  anstehendText,
+  anstehendZiel,
+  bisherAnstehend,
+} from "./portal-anstehend.ts";
 import { KEIN_ZEICHEN, logoPruefen, sha256, type Zeichen, zeichenAus } from "./portal-zeichen.ts";
 import { dienste, lauf, wartenAufApp } from "./zustand.ts";
 
@@ -40,6 +50,8 @@ interface Eintrag {
   zeichen: Zeichen;
   /** Dateiname in logos/, wenn das Logo da ist */
   logo: string | null;
+  /** Überfällige Rechnungen und nächste Frist (#4220); geschrieben nur, wenn das Firmenportal sie zeigen soll */
+  anstehend: Anstehend | null;
 }
 
 /** Was in eine Datei soll; `inhalt` null heißt löschen */
@@ -130,11 +142,13 @@ async function logoHolen(
 }
 
 /**
- * Die Einträge mit Zeichen; laufende Instanzen fragt er, gestoppte und nicht erreichte behalten Farbe und Logo von
- * bisher. `nichtErreicht` nennt die laufenden, die nicht antworteten (Fehler oder Zeitlimit), mit Warnung auf stderr.
+ * Die Einträge mit Zeichen; laufende Instanzen fragt er, gestoppte und nicht erreichte behalten Farbe, Logo und die Angaben
+ * zu Rechnungen und Fristen von bisher. `nichtErreicht` nennt die laufenden, die nicht antworteten (Fehler oder Zeitlimit),
+ * mit Warnung auf stderr.
  */
 async function eintraege(k: Kontext, portalDir: string, mitSso: { i: Instanz; laeuft: boolean }[], bisher: string, neueLogos: Map<string, Uint8Array>) {
   const alt = bisherige(bisher);
+  const altAnstehend = await bisherAnstehend(portalDir);
   const logos = join(portalDir, "logos");
   const liste: Eintrag[] = [];
   const nichtErreicht: string[] = [];
@@ -154,27 +168,29 @@ async function eintraege(k: Kontext, portalDir: string, mitSso: { i: Instanz; la
       gesehen.set(`${art}:${wert}`, i.name);
     }
     const vorher = behalten(logos, alt.get(url));
-    const eintrag = (zeichen: Zeichen, logo: string | null) => liste.push({ instanz: i, name, url, gruppe, zeichen, logo });
+    const eintrag = (zeichen: Zeichen, logo: string | null, anstehend: Anstehend | null) =>
+      liste.push({ instanz: i, name, url, gruppe, zeichen, logo, anstehend });
+    const wieBisher = (anstehend = altAnstehend.get(url) ?? null) => eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo, anstehend);
     const nichtDa = (grund: string) => {
       k.fehler(`Warnung: ${i.name} nicht erreicht (${grund}); Farbe und Logo bleiben, wie sie waren.`);
       nichtErreicht.push(i.name);
     };
     if (!laeuft) {
-      eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo);
+      wieBisher();
       continue;
     }
     const r = await compose(k, i.dir, ["exec", "-T", "app", "haben", "status", "--json"], false, { zeitlimit: ABFRAGE_ZEITLIMIT_MS });
     if (r.code !== 0 && !keinBefehl(r)) {
       nichtDa(grundVon("haben status", r.code));
-      eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo);
+      wieBisher();
       continue;
     }
     const zeichen = r.code === 0 ? zeichenAus(r.stdout) : KEIN_ZEICHEN;
     const { logo, fehler } = await logoHolen(k, logos, i, zeichen, neueLogos);
     if (fehler) {
       nichtDa(fehler);
-      eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo);
-    } else eintrag(zeichen, logo);
+      wieBisher(anstehendAus(r.stdout));
+    } else eintrag(zeichen, logo, anstehendAus(r.stdout));
   }
   return { liste, nichtErreicht };
 }
@@ -318,6 +334,7 @@ export async function abgleichen(k: Kontext, portalDir: string, erstmals: boolea
   if (envWerte(envAlt).get("PORTAL_FIRMEN_FILE"))
     abbrechen(`${envPfad} nennt PORTAL_FIRMEN_FILE. portal schreibt PORTAL_FIRMEN, und mit beidem startet das Firmenportal nicht; nichts geändert.`);
   const portalUrl = envWerte(envAlt).get("PORTAL_URL") ?? "";
+  const anstehend = anstehendZiel(envWerte(envAlt).get("PORTAL_ANSTEHEND_FILE"));
   const { mitSso, ohneSso } = await auswaehlen(k);
   const neueLogos = new Map<string, Uint8Array>();
   const { liste, nichtErreicht } = await eintraege(k, portalDir, mitSso, envWerte(envAlt).get("PORTAL_FIRMEN") ?? "", neueLogos);
@@ -336,11 +353,16 @@ export async function abgleichen(k: Kontext, portalDir: string, erstmals: boolea
     instanzen.map((d) => d.i),
     erstmals,
   );
-  await mkdir(logosDir, { recursive: true });
-  await chmod(logosDir, 0o755);
+  // Für den Container lesbar (USER bun), auch bei umask 027 oder 077
+  for (const dir of [logosDir, ...(anstehend === "an" ? [join(portalDir, ANSTEHEND_ORDNER)] : [])]) {
+    await mkdir(dir, { recursive: true });
+    await chmod(dir, 0o755);
+  }
   await schreiben([
     ...(envNeu !== envAlt ? [{ pfad: envPfad, inhalt: envNeu, geheim: true }] : []),
     ...logos,
+    // Zählt nicht als Änderung: Der Stand ist jedes Mal neu, und das Firmenportal liest die Datei ohne Neustart
+    ...(anstehend === "an" ? [{ pfad: anstehendDatei(portalDir), inhalt: anstehendText(liste), geheim: false }] : []),
     ...instanzen.map((d) => d.datei),
     offenDatei(portalDir, neustarts.offen),
   ]);
@@ -352,6 +374,7 @@ export async function abgleichen(k: Kontext, portalDir: string, erstmals: boolea
   if (geleert.length > 0) k.aus(`HABEN_FIRMEN geleert (die Liste kommt jetzt aus dem Firmenportal): ${geleert.join(" ")}`);
   if (ohneSso.length > 0) k.aus(`Ohne SSO, nicht im Firmenportal: ${ohneSso.map((i) => i.name).join(" ")}`);
   if (nichtErreicht.length > 0) k.aus(`Nicht erreicht, Farbe und Logo wie bisher: ${nichtErreicht.join(" ")}`);
+  for (const zeile of anstehendMeldungen(anstehend, liste)) k.aus(zeile);
   if (gestoppt.length > 0) k.aus(`Gestoppt, nur die .env geändert: ${gestoppt.join(" ")}`);
   if (portalGestoppt) k.aus(`Das Firmenportal ist gestoppt; die Änderungen gelten nach: cd ${portalDir} && docker compose up -d`);
   k.aus(gestartet.length > 0 ? `Neu gestartet: ${gestartet.join(" ")}` : geaendert ? "Keine Neustarts nötig." : "Nichts geändert.");

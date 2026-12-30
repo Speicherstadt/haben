@@ -2,8 +2,8 @@ import { ACCENT_PATTERN } from "./accent.ts";
 
 /*
  * Firmen wechseln (#504): Jede Firma ist eine eigene Instanz von Haben mit eigener Adresse. Haben (HABEN_FIRMEN) und das
- * Firmenportal (PORTAL_FIRMEN, apps/firmenportal) kennen dabei nur Namen, Adressen und Gruppen, keine Daten der Firmen. Ohne
- * Serverbezug, damit beide dieselben Regeln prüfen.
+ * Firmenportal (PORTAL_FIRMEN, apps/firmenportal) kennen hier nur Namen, Adressen und Gruppen. Ohne Serverbezug, damit beide
+ * dieselben Regeln prüfen.
  */
 
 export interface Firma {

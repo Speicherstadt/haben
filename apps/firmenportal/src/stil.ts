@@ -16,7 +16,7 @@ export const STIL = `${schriften}
   color-scheme: light dark;
   --ink: #16211c; --muted: #56625c; --ground: #f4f5f2; --surface: #ffffff; --line: #dde2de; --line-soft: #eef0ee;
   --accent: #1f6f5c; --accent-hover: #174f42; --accent-ink: #17574a; --accent-soft: #e5f1ec; --accent-fg: #fff;
-  --brand: #3fa284; --info-ink: #1d4e89; --info-soft: #e6eef8; --danger-ink: #9b1c1c; --danger-soft: #fbe4e4;
+  --brand: #3fa284; --info-ink: #1d4e89; --info-soft: #e6eef8; --danger-ink: #9b1c1c; --danger-soft: #fbe4e4; --warn-ink: #8a3f05;
   /* Rahmen des Suchfelds wie --control-border in Haben (Wald): 3 : 1 auf --surface, stil.test.ts (WCAG 1.4.11, #2234) */
   --control-border: #87908b;
   --firma-hover: var(--line-soft); --sans: "IBM Plex Sans", system-ui, sans-serif; --control-h: 40px; --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.05); --fade: 0.15s ease;
@@ -25,7 +25,7 @@ export const STIL = `${schriften}
   :root {
     --ink: #f4f4f5; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d; --line: #2c2c31; --line-soft: #232327; --control-border: #66666b;
     --accent: #4cc29a; --accent-hover: #6dd0ad; --accent-ink: #7fd3b5; --accent-soft: #193a2f; --accent-fg: #111113;
-    --info-ink: #a3c4ee; --info-soft: #1a2536; --danger-ink: #f2a8a8; --danger-soft: #371d1e; --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+    --info-ink: #a3c4ee; --info-soft: #1a2536; --danger-ink: #f2a8a8; --danger-soft: #371d1e; --warn-ink: #f0bd8c; --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
     /* Ganze Zeilen sind der einzige Inhalt der Karte: #232327 auf #1a1a1d wäre kaum zu sehen (Rückmeldung in #1006) */
     --firma-hover: var(--line);
   }
@@ -60,6 +60,12 @@ p { margin: 0; line-height: 1.5; }
 /* Logo der Firma (#1036): das Bild selbst als Kachel wie .brand-logo in Haben (DESIGN.md), mit Kante gegen die weiße Karte */
 .firma-logo { display: block; padding: 3px; background: #fff; object-fit: contain; box-shadow: inset 0 0 0 1px var(--line); }
 .firma-name { flex: 1; min-width: 0; overflow-wrap: break-word; hyphens: auto; }
+/* Überfällige Rechnungen und nächste Frist unter dem Namen (#4220); die Kachel steht dann neben dem Namen statt in der Mitte */
+.firma-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; }
+.firma-zeichen:has(+ .firma-text) { align-self: flex-start; }
+.firma-angaben { display: flex; flex-direction: column; font-size: 13px; font-weight: 400; line-height: 1.5; overflow-wrap: break-word; text-wrap: pretty; }
+.firma-angabe { color: var(--muted); }
+.firma-warnung { color: var(--warn-ink); }
 .firma-pfeil { flex-shrink: 0; color: var(--muted); transition: transform var(--fade); }
 .firma:hover .firma-pfeil { transform: translateX(2px); color: var(--ink); }
 .fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-top: 16px; border-top: 1px solid var(--line-soft); }

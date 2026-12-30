@@ -11,6 +11,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 const VERSION = (JSON.parse(readFileSync(new URL("../../../../../../package.json", import.meta.url), "utf8")) as { version: string }).version;
 const COMMIT = "0123abc4567def890123abc4567def890123abcd";
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
+const STATUS_CLI = fileURLToPath(new URL("../instanzstatus/status-cli.ts", import.meta.url));
 
 describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   let status: typeof import("./status.ts");
@@ -66,10 +67,10 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
 
   it("meldet den eingeschalteten Nur-Lese-Modus in JSON und Text (#947)", () => {
     const env = { ...process.env, HABEN_READONLY: "true" };
-    const json = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env });
+    const json = spawnSync(process.execPath, [STATUS_CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env });
     expect(json.status, json.stderr).toBe(0);
     expect(JSON.parse(json.stdout).readonly).toBe(true);
-    const text = spawnSync(process.execPath, [CLI, "status"], { encoding: "utf8", timeout: 20_000, env });
+    const text = spawnSync(process.execPath, [STATUS_CLI, "status"], { encoding: "utf8", timeout: 20_000, env });
     expect(text.status, text.stderr).toBe(0);
     expect(text.stdout).toMatch(/Zugriff: +nur lesbar/);
   });
@@ -215,7 +216,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   it("gibt als Befehl JSON aus und liest ERiC aus ERIC_HOME der Umgebung", async () => {
     await run("backup", true, "2026-10-20T01:15:00Z");
     writeFileSync(join(eric, "HABEN_ERIC_VERSION"), "44.3.6.0\n");
-    const r = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, ERIC_HOME: eric } });
+    const r = spawnSync(process.execPath, [STATUS_CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, ERIC_HOME: eric } });
     expect(r.status, r.stderr).toBe(0);
     const s = JSON.parse(r.stdout);
     expect(s).toMatchObject({ version: VERSION, eric: { source: "env", version: "44.3.6.0" }, backup: { lastBackup: "2026-10-20T01:15:00.000Z" } });
@@ -224,7 +225,11 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   it("liest die Belege als Befehl aus DOCUMENTS_DIR der Umgebung", () => {
     writeFileSync(join(belege, "datei"), Buffer.alloc(4321));
     try {
-      const r = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, DOCUMENTS_DIR: belege } });
+      const r = spawnSync(process.execPath, [STATUS_CLI, "status", "--json"], {
+        encoding: "utf8",
+        timeout: 20_000,
+        env: { ...process.env, DOCUMENTS_DIR: belege },
+      });
       expect(r.status, r.stderr).toBe(0);
       const s = JSON.parse(r.stdout);
       expect(s.schema).toBe(1);
@@ -235,10 +240,18 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   });
 
   it("liest den Commit aus HABEN_COMMIT, wie ihn das Image setzt; leer heißt null", () => {
-    const mit = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, HABEN_COMMIT: COMMIT } });
+    const mit = spawnSync(process.execPath, [STATUS_CLI, "status", "--json"], {
+      encoding: "utf8",
+      timeout: 20_000,
+      env: { ...process.env, HABEN_COMMIT: COMMIT },
+    });
     expect(mit.status, mit.stderr).toBe(0);
     expect(JSON.parse(mit.stdout).commit).toBe(COMMIT);
-    const ohne = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, HABEN_COMMIT: "" } });
+    const ohne = spawnSync(process.execPath, [STATUS_CLI, "status", "--json"], {
+      encoding: "utf8",
+      timeout: 20_000,
+      env: { ...process.env, HABEN_COMMIT: "" },
+    });
     expect(ohne.status, ohne.stderr).toBe(0);
     expect(JSON.parse(ohne.stdout).commit).toBeNull();
   });
@@ -333,7 +346,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   });
 
   it("gibt ohne --json Text aus", () => {
-    const r = spawnSync(process.execPath, [CLI, "status"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, ERIC_HOME: "" } });
+    const r = spawnSync(process.execPath, [STATUS_CLI, "status"], { encoding: "utf8", timeout: 20_000, env: { ...process.env, ERIC_HOME: "" } });
     expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain(`Version:          ${VERSION}`);
     expect(r.stdout).toContain("Letzte Sicherung: keine");
@@ -350,7 +363,7 @@ describe("haben ohne Datenbank", () => {
   };
 
   it("meldet eine nicht erreichbare Datenbank ohne Verbindungsangaben und mit Exit-Code 1", () => {
-    const r = spawnSync(process.execPath, [CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: umgebung });
+    const r = spawnSync(process.execPath, [STATUS_CLI, "status", "--json"], { encoding: "utf8", timeout: 20_000, env: umgebung });
     expect(r.status).toBe(1);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("Der Stand konnte nicht gelesen werden");

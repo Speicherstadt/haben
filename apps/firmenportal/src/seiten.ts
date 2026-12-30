@@ -1,4 +1,5 @@
 import type { Firma } from "@haben/core";
+import type { AnstehendZeile } from "./anstehend.ts";
 
 /*
  * Die Seiten des Firmenportals, auf dem Server als HTML gerendert: kein Skript, damit die Content Security Policy nur
@@ -11,10 +12,11 @@ export const SUCHE_AB = 20;
 const ZEICHEN: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const html = (text: string) => text.replace(/[&<>"']/g, (z) => ZEICHEN[z]!);
 
-/** Eine Firma auf der Seite (#1036): `farbe` als #RRGGBB, `logo` als Adresse des Bildes im Firmenportal */
+/** Eine Firma auf der Seite (#1036): `farbe` als #RRGGBB, `logo` als Adresse des Bildes im Firmenportal, `anstehend` nur mit #4220 */
 export interface FirmaKachel extends Firma {
   farbe?: string | null;
   logo?: string | null;
+  anstehend?: readonly AnstehendZeile[];
 }
 
 function rahmen(titel: string, inhalt: string, farben?: string): string {
@@ -89,8 +91,12 @@ function kachel(firma: FirmaKachel): string {
 }
 
 /** Eine Firma als ganze Zeile; `ziel` ist der Einstieg in die Instanz */
-function firmaZeile(firma: FirmaKachel, ziel: string): string {
-  return `<li><a class="firma" href="${html(ziel)}">${kachel(firma)}<span class="firma-name">${html(firma.name)}</span>${PFEIL}</a></li>`;
+function firmaZeile(firma: FirmaKachel, ziel: string, nummer: number): string {
+  const link = `<a class="firma" href="${html(ziel)}"`;
+  if (!firma.anstehend?.length) return `<li>${link}>${kachel(firma)}<span class="firma-name">${html(firma.name)}</span>${PFEIL}</a></li>`;
+  // Der Link heißt weiter nur wie die Firma; was ansteht, liest ein Screenreader als Beschreibung dazu
+  const zeilen = firma.anstehend.map(({ text, warnung }) => `<span class="${warnung ? "firma-warnung" : "firma-angabe"}">${html(text)}</span>`);
+  return `<li>${link} aria-labelledby="firma-${nummer}" aria-describedby="angaben-${nummer}">${kachel(firma)}<span class="firma-text"><span class="firma-name" id="firma-${nummer}">${html(firma.name)}</span><span class="firma-angaben" id="angaben-${nummer}">${zeilen.join(" ")}</span></span>${PFEIL}</a></li>`;
 }
 
 /**
@@ -108,7 +114,7 @@ export function firmenSeite(firmen: readonly FirmaKachel[], suche: string, angem
       ? `<p>Du bist in keiner Firma als Inhaber eingetragen. Die Zuordnung kommt aus den Gruppen beim Anmeldedienst. Wende dich an die Person, die Haben für dich betreibt.</p>`
       : treffer.length === 0
         ? `<p role="status">Keine Firma gefunden.</p>`
-        : `${anzahl}<ul class="firmen">${treffer.map((f) => firmaZeile(f, einstieg(f.url))).join("")}</ul>`;
+        : `${anzahl}<ul class="firmen">${treffer.map((f, i) => firmaZeile(f, einstieg(f.url), i + 1)).join("")}</ul>`;
   const wer = angemeldet ? `<p class="muted klein">Angemeldet als ${html(angemeldet)}</p>` : "<span></span>";
   return rahmen(
     "Firma wählen",
