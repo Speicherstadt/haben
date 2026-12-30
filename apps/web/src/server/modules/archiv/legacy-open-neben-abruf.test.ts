@@ -96,4 +96,53 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten: Übernahme neben einem Abruf (
     await lex.startImport("test-user", { wait: true });
     expect(await lex.latestImport()).toMatchObject({ status: "fertig", error: null });
   });
+
+  const schreibe = <T>(work: (tx: postgres.TransactionSql) => Promise<T>) =>
+    sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test-user', true)`;
+      return work(tx);
+    });
+  const grund = (r: PromiseSettledResult<unknown>) => (r.status === "rejected" ? String((r.reason as Error).cause ?? r.reason) : "ok");
+
+  it("wartet auf einen Abruf, dessen Zahlungsstand noch nicht festgeschrieben ist, und sieht ihn danach", async () => {
+    const item = await rechnung(21);
+    const cutoff = await stichtag.legacyTakeoverCutoff("2025-12-31");
+    let los = () => {};
+    const begonnen = new Promise<void>((r) => (los = r));
+    const abruf = schreibe(async (tx) => {
+      await tx`insert into legacy_payment_states (voucher_id, import_id, as_of, status, payment, payment_ids, raw) values (${item.id}, ${importId}, now(), 'paid',
+        ${JSON.stringify({ status: "balanced", openAmount: 0, paidDate: "2025-06-02", items: [{ type: "manualPayment", date: "2025-06-02", amount: 119000 }] })}::text::jsonb, '{}', '{}')`;
+      los();
+      await warte(600);
+    });
+    await begonnen;
+    const [a, u] = await Promise.allSettled([abruf, uebernahme.takeOver("test-user", item, cutoff)]);
+    expect([grund(a), grund(u)]).toEqual(["ok", expect.stringContaining("hat sich inzwischen geändert")]);
+  });
+
+  it("Nachtrag wartet auf eine laufende Übernahme und schreibt danach keinen Stand", async () => {
+    const item = await rechnung(22);
+    state.list = [listItem(22, "invoice", "paid", { ...PAID, totalAmount: 1190 })];
+    state.payments.set(id(22), paid(1190, "2025-06-02"));
+    const { LexofficeClient } = await import("@haben/import");
+    let gebucht: Promise<unknown> = Promise.resolve();
+    const client = (f: typeof fetch) =>
+      lex.setLexofficeClientFactory((o) => new LexofficeClient({ ...o, fetch: f, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
+    client((async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/payments/"))
+        await new Promise<void>((los) => {
+          gebucht = schreibe(async (tx) => {
+            await tx`insert into documents (sha256, filename, mime_type, size, lexoffice_voucher_id) values ('nachtrag', 'b.pdf', 'application/pdf', 1, ${item.id})`;
+            los();
+            await warte(800);
+          });
+        });
+      return fetchFn(input, init);
+    }) as typeof fetch);
+    await lex.startImport("test-user", { wait: true });
+    await gebucht;
+    client(fetchFn);
+    expect(await sql`select 1 from legacy_payment_states where voucher_id = ${item.id}`).toHaveLength(0);
+    expect((await lex.latestImport())!.progress.failed).toMatchObject([{ message: expect.stringContaining("gerade in Haben übernommen") }]);
+  });
 });
