@@ -136,10 +136,18 @@ describe("BWA als PDF", () => {
     const pdf = buildBwaPdf(mitPlan);
     expect(pdf.length).toBeGreaterThan(1_000);
     const worte = worteErsteSeite(pdf);
+    const label = worte.find((wort) => wort.text === "Umsatzerlöse");
+    const zahl = worte.find((wort) => wort.text === "12.000,00");
     const ueber = worte.find((wort) => wort.text === "Über");
     const besser = worte.find((wort) => wort.text === "besser");
+    expect(label).toBeDefined();
+    expect(zahl).toBeDefined();
     expect(ueber).toBeDefined();
     expect(besser).toBeDefined();
+    // 0,75 pt decken nur Rundung und Schriftmetrik ab; der bisherige Versatz beträgt etwa 9,6 pt.
+    expect(Math.abs(label!.yMin - ueber!.yMin), "Richtungswort und Label auf der ersten Textzeile").toBeLessThanOrEqual(0.75);
+    expect(Math.abs(zahl!.yMin - ueber!.yMin), "Richtungswort und Zahl auf der ersten Textzeile").toBeLessThanOrEqual(0.75);
+    expect(besser!.yMin, "Bewertung unter der ersten Textzeile").toBeGreaterThan(label!.yMin + 0.75);
     expect(besser!.yMin).toBeGreaterThan(ueber!.yMin);
   });
 
