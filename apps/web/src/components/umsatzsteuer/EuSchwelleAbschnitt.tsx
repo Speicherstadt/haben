@@ -2,6 +2,7 @@ import { EU_SCHWELLE, type EuRechnung, type EuSchwellenStand, formatEuro, landNa
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { euErgebnis, euHinweisNoetig } from "../../lib/eu-kunde.ts";
+import { formatDate } from "../../lib/format.ts";
 import type { EuSchwellenStandMitRechnungen } from "../../server/modules/rechnungen/index.ts";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { ScrollTable } from "../ScrollTable.tsx";
@@ -51,14 +52,22 @@ function Stand({ stand, ungeklaert }: { stand: EuSchwellenStandMitRechnungen; un
   return (
     <div className="card">
       <p className="small muted" style={{ margin: 0 }}>
-        Verkaufst du Digitales oder Ware an Privatkunden in anderen EU-Ländern, gilt bis {formatEuro(EU_SCHWELLE)} netto im Jahr deutsche Umsatzsteuer, für alle
-        Länder zusammen. Darüber und im ganzen Jahr danach gilt die Umsatzsteuer im Land des Kunden. Es zählt der Tag der Leistung.
+        {stand.stufe === "verzicht" && stand.verzichtAb ? (
+          <>
+            Verkaufst du Digitales oder Ware an Privatkunden in anderen EU-Ländern, gilt ab {formatDate(stand.verzichtAb)} schon ab der ersten Rechnung die
+            Umsatzsteuer im Land des Kunden, weil du auf die Schwelle verzichtet hast. Es zählt der Tag der Leistung.
+          </>
+        ) : (
+          <>
+            Verkaufst du Digitales oder Ware an Privatkunden in anderen EU-Ländern, gilt bis {formatEuro(EU_SCHWELLE)} netto im Jahr deutsche Umsatzsteuer, für
+            alle Länder zusammen. Darüber und im ganzen Jahr danach gilt die Umsatzsteuer im Land des Kunden. Es zählt der Tag der Leistung.
+          </>
+        )}
       </p>
       {stand.laender.length > 0 && <Laender stand={stand} />}
       {ungeklaert.length > 0 && <Vorlaeufig stand={stand} ungeklaert={ungeklaert} />}
       <p className="small muted" style={{ margin: 0 }}>
-        Verkäufe ohne Rechnung in Haben fehlen hier, etwa aus Kasse, Marktplatz oder der Zeit vor dem Umzug. Ausländische Steuersätze rechnet Haben noch nicht
-        aus.
+        Verkäufe ohne Rechnung in Haben fehlen hier, etwa aus Kasse, Marktplatz oder der Zeit vor dem Umzug.
       </p>
       {stand.rechnungen.length > 0 && <EuSchwelleRechnungen stand={stand} />}
     </div>

@@ -102,6 +102,7 @@ const taxCodes = [
   "IGE7",
   "VStIGE",
   "EUSt",
+  "OSS",
 ] as const satisfies readonly TaxCode[];
 export const externalJournalSchema = z.strictObject({
   kind: z.literal("journal"),

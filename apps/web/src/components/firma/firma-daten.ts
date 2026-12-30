@@ -73,6 +73,9 @@ export function firmaDaten({
     kleinunternehmer: form.get("kleinunternehmer") === "on",
     // Nur, wo das Feld steht (useRegelbesteuerung); fehlt es, bleibt der gespeicherte Tag
     regelbesteuerungAb: form.has("regelbesteuerungAb") ? text("regelbesteuerungAb") || null : undefined,
+    // Nur, wo das Feld steht (Kleinunternehmer sehen es nicht); fehlt es, bleibt das Gespeicherte
+    ossSeit: form.has("ossSeit") ? text("ossSeit") || null : undefined,
+    ossOhneSchwelle: form.has("ossSeit") ? form.get("ossOhneSchwelle") === "on" : undefined,
     foundedOn: text("foundedOn") || null,
     // Nur GmbH und UG wählen ihn; jede andere Rechtsform rechnet im Kalenderjahr
     wirtschaftsjahrBeginn: gesellschaft ? Number(text("wirtschaftsjahrBeginn") || company.wirtschaftsjahrBeginn) : 1,

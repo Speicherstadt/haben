@@ -1,6 +1,7 @@
 import { sitzImInland } from "./laenderpaket.ts";
 import { TAX_RATES, type TaxRate } from "./invoice.ts";
 import type { BasisPoints } from "./money.ts";
+import { ossIssues } from "./oss-saetze.ts";
 import type { OutgoingTaxDetails } from "./outgoing-tax.ts";
 import { vatTerritory, type VatTerritory } from "./vat-territories.ts";
 import { isValidGermanUstId, normalizeUstId, ustIdAufbauProblem, ustIdProblem } from "./zm.ts";
@@ -8,8 +9,14 @@ import { isValidGermanUstId, normalizeUstId, ustIdAufbauProblem, ustIdProblem } 
 /** Nur 0 %: die Behandlung weist keine Steuer aus */
 const ZERO_RATE = [0] as const satisfies readonly TaxRate[];
 
-/** Ohne Steuerausweis und ohne eigene deutsche Steuer: alle Behandlungen außer „regulaer“ */
+/** Ohne Steuerausweis und ohne eigene deutsche Steuer: alle Behandlungen außer „regulaer“ und One-Stop-Shop */
 const WITHOUT_VAT = { showsVat: false, vatPayable: false, rates: ZERO_RATE } as const;
+
+/**
+ * One-Stop-Shop (§ 18j UStG, #3657): Die Rechnung weist die Steuer des Verbrauchslands aus, geschuldet wird sie dort und
+ * nicht in der Voranmeldung. Die Sätze hängen von Land und Leistungstag ab (oss-saetze.ts), Kategorie S nach dem Satz.
+ */
+const ONE_STOP_SHOP = { category: null, reasonCode: null, note: null, showsVat: true, vatPayable: false, rates: [] as readonly TaxRate[] } as const;
 
 /**
  * Umsatzsteuerliche Behandlung einer Ausgangsrechnung (#2557). Sie bestimmt Erlöskonto, Kennzahl der Voranmeldung, die
@@ -27,7 +34,7 @@ const WITHOUT_VAT = { showsVat: false, vatPayable: false, rates: ZERO_RATE } as 
  * - `vatPayable`: Das Unternehmen schuldet die Steuer selbst als deutsche Zahllast (Kz 81/86). Ausweisen und schulden fallen
  *   auseinander, etwa bei Durchschnittssätzen nach § 24 Abs. 1 Satz 1 Nr. 1 und 3 UStG (ausgewiesen, keine Zahllast, #689)
  *   oder bei der Differenzbesteuerung nach § 25a UStG (geschuldet, nicht ausgewiesen, § 14a Abs. 6 UStG).
- * - `rates`: die Sätze, die eine Position haben darf.
+ * - `rates`: die Sätze, die eine Position haben darf; leer = die des Verbrauchslands (One-Stop-Shop).
  * - `category`: Steuerkategorie der E-Rechnung (UNTDID 5305); null = nach dem Satz der Position (S oder Z).
  * - `note`: Standardhinweis auf der Rechnung; null = kein Hinweis.
  */
@@ -89,6 +96,19 @@ export const TAX_TREATMENTS = {
     note: "Im Inland nicht steuerbare sonstige Leistung (Leistungsort im EU-Ausland).",
     ...WITHOUT_VAT,
   },
+  // Fernverkauf (§ 3c Abs. 1 UStG) und elektronische Leistungen (§ 3a Abs. 5 UStG) an Privatkunden. Nicht die virtuelle Teilnahme
+  // an Veranstaltungen (§ 3a Abs. 3 Nr. 3 Satz 2 UStG): Für sie gilt keine Schwelle. Zwei Behandlungen, weil DATEV je Art eigene Konten
+  // führt und die Steuererklärung Waren und Leistungen trennt (#3658).
+  oss_lieferung: {
+    label: "Ware, Steuer des Kundenlands (OSS)",
+    kurz: "EU: Ware, Steuer des Kundenlands (OSS)",
+    ...ONE_STOP_SHOP,
+  },
+  oss_leistung: {
+    label: "Digitale Leistung, Steuer des Kundenlands (OSS)",
+    kurz: "EU: Digitale Leistung, Steuer des Kundenlands (OSS)",
+    ...ONE_STOP_SHOP,
+  },
   // Lieferung eines Gegenstands an einen Unternehmer in einem anderen EU-Mitgliedstaat (§ 4 Nr. 1 Buchst. b, § 6a UStG):
   // Steuerkategorie K „Intra-community supply“ mit Befreiungscode VATEX-EU-IC (EN 16931, Codeliste VATEX)
   ig_lieferung: {
@@ -140,6 +160,11 @@ export const TAX_TREATMENTS = {
 
 export type TaxTreatment = keyof typeof TAX_TREATMENTS;
 
+export type OssTreatment = "oss_lieferung" | "oss_leistung";
+
+/** Rechnung im One-Stop-Shop mit der Steuer des Verbrauchslands */
+export const istOss = (treatment: TaxTreatment | null | undefined): treatment is OssTreatment => treatment === "oss_lieferung" || treatment === "oss_leistung";
+
 /**
  * Steuerfreie Behandlungen, die die Voranmeldung im Zeitraum der Leistung meldet, auch bei Ist (Kz 48 bzw. 43, #1312;
  * Anleitung zur UStVA 2026: „Anzahlungen zu steuerfreien Umsätzen …“). Beim Festschreiben bekommen ihre Rechnungen das
@@ -147,7 +172,7 @@ export type TaxTreatment = keyof typeof TAX_TREATMENTS;
  */
 export const STEUERFREI_NACH_LEISTUNG: readonly TaxTreatment[] = ["steuerfrei", "ausfuhr", "steuerfrei_vorsteuer"];
 
-/** Der einzige Satz, den eine Position bei dieser Behandlung haben darf; null = Auswahl je Position */
+/** Der einzige Satz, den eine Position bei dieser Behandlung haben darf; null = Auswahl je Position, im One-Stop-Shop aus `ossSaetze` */
 export function fixedRate(treatment: TaxTreatment): TaxRate | null {
   const rates: readonly TaxRate[] = TAX_TREATMENTS[treatment].rates;
   return rates.length === 1 ? rates[0]! : null;
@@ -214,6 +239,16 @@ export function kundenUstIdSperre(treatment: "reverse_charge" | "ig_lieferung", 
   return ustIdProblem(buyerUstId, "L") ?? (correctsInvoice ? null : ustIdAufbauProblem(buyerUstId));
 }
 
+/** Behandlungen ohne One-Stop-Shop: für Angebote, Aufträge und Serien, die Land und Leistungstag der Rechnung nicht kennen (#3657) */
+export const TREATMENT_KEYS_OHNE_OSS = TAX_TREATMENT_KEYS.filter((key) => !istOss(key)) as typeof TAX_TREATMENT_KEYS;
+
+/** Deutscher Satz einer Position für Angebot und Katalog; einer aus dem One-Stop-Shop wird zum Normalsatz */
+export const deutscherSatz = (rate: number): TaxRate => TAX_RATES.find((satz) => satz === rate) ?? TAX_RATES[0];
+
+/** Passt der Satz einer Position zur Behandlung? Andere als 19, 7 und 0 % gibt es nur im One-Stop-Shop; welche dort, prüft ossIssues */
+export const lineRateProblem = (treatment: TaxTreatment, rate: BasisPoints): string | null =>
+  istOss(treatment) || (TAX_RATES as readonly number[]).includes(rate) ? null : "Steuersatz 19, 7 oder 0 %; andere gibt es nur im One-Stop-Shop";
+
 /** Was an einer Rechnung mit dieser Behandlung fehlt oder nicht passt; leer = in Ordnung. */
 export function treatmentIssues(
   treatment: TaxTreatment,
@@ -230,10 +265,14 @@ export function treatmentIssues(
     correctsInvoice?: boolean;
     /** Angebot: Die eigene USt-IdNr. darf noch fehlen (#3831); auf der Rechnung bleibt sie Pflicht (§ 14a Abs. 1 und 3 UStG, Ausfuhr: BR-G-02) */
     quote?: boolean;
+    /** Tag der Leistung, nur im One-Stop-Shop nötig: Nach ihm richten sich die Sätze */
+    serviceDate?: string | undefined;
   },
   /** Ländercode des Inlands (`land.inland`) */
   inland: string,
 ): string[] {
+  // Storno und Korrektur übernehmen Land und Sätze der festgeschriebenen Rechnung
+  if (istOss(treatment)) return input.correctsInvoice ? [] : ossIssues(input.foreignPlace, input.serviceDate, input.rates);
   const issues: string[] = [];
   const sellerUstIdMissing = !input.quote && !input.sellerUstId?.trim();
   // Die Auswahl je Position (19, 7, 0 %) begrenzt schon das Schema der Position; hier nur der feste Satz der Behandlung

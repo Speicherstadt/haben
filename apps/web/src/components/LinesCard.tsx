@@ -27,7 +27,7 @@ type LinesCardProps = {
   positionen: {
     lines: LineState[];
     setLines: (update: (prev: LineState[]) => LineState[]) => void;
-    parsed: ParsedLine[];
+    parsed: (Omit<ParsedLine, "taxRate"> & { taxRate: number })[];
   };
   /** mitRabatt: Positionen haben ein Feld für den Rabatt und übernehmen den Rabatt je Kunde */
   catalog: { articles: ArticleOption[]; language: "de" | "en"; mitRabatt: boolean };

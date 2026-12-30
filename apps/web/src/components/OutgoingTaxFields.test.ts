@@ -1,4 +1,4 @@
-import { type OutgoingTaxDetails, outgoingTaxIssues, section4Note, TAX_TREATMENTS, type TaxTreatment } from "@haben/core";
+import { type OutgoingTaxDetails, outgoingTaxIssues, section4Note, TAX_TREATMENTS, TREATMENT_KEYS_OHNE_OSS, type TaxTreatment } from "@haben/core";
 import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -68,14 +68,15 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
     expect(options(true).find((option) => option.value === "bauleistung_13b")?.disabledReason).toMatch(/bitte § 19 wählen$/);
   });
 
-  it("zeigt jede Behandlung genau einmal, gruppiert nach Inland, EU und außerhalb der EU", () => {
-    const groups = treatmentGroups(false);
+  it("zeigt jede Behandlung genau einmal, gruppiert nach Inland, EU und außerhalb der EU; den One-Stop-Shop nur, wenn er zur Wahl steht", () => {
+    const groups = treatmentGroups(false, undefined, null);
+    const werte = (oss?: null) =>
+      treatmentGroups(false, undefined, oss)
+        .flatMap((group) => group.options.map((option) => option.value))
+        .sort();
     expect(groups.map((group) => group.title)).toEqual(["Inland", "EU", "Außerhalb der EU"]);
-    expect(
-      options(false)
-        .map((option) => option.value)
-        .sort(),
-    ).toEqual(Object.keys(TAX_TREATMENTS).sort());
+    expect(werte(null)).toEqual(Object.keys(TAX_TREATMENTS).sort());
+    expect(werte()).toEqual(TREATMENT_KEYS_OHNE_OSS.toSorted());
     expect(groups[2]!.options.map((option) => option.value)).toEqual(["drittland", "ausfuhr"]);
   });
 

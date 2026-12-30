@@ -109,7 +109,11 @@ export const lineInputSchema = z
       z.describe("Einheit: Std., Tag, Monat, Stk., Psch., km oder die Bezeichnung einer eigenen Einheit (Einstellungen › Stammdaten › Einheiten)"),
     ),
     unitPrice: lineFields.unitPrice.check(z.describe("Einzelpreis in Cent, netto oder brutto je nach priceMode")),
-    taxRate: lineFields.taxRate.check(z.describe("Steuersatz in Basispunkten: 1900 = 19 %, 700 = 7 %, 0")),
+    taxRate: lineFields.taxRate.check(
+      z.describe(
+        "Steuersatz in Basispunkten: 1900 = 19 %, 700 = 7 %, 0; in Rechnungen mit taxTreatment oss_lieferung oder oss_leistung ein Satz des Verbrauchslands",
+      ),
+    ),
     detail: lineFields.detail.describe("Mehrzeiliger Text unter der Bezeichnung (BT-154)"),
     itemNumber: lineFields.itemNumber.describe(
       "Artikelnummer des Verkäufers (BT-155); leer = keine. Hat der Katalogartikel mit dieser Nummer Pflichtfelder (requiredFields), braucht die Position ihre Werte zum Festschreiben",

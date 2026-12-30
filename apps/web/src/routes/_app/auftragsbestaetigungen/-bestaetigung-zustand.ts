@@ -1,4 +1,4 @@
-import type { PriceMode } from "@haben/core";
+import { deutscherSatz, type PriceMode } from "@haben/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
@@ -73,7 +73,10 @@ export function directInput(fields: DirectFields, issueDate: string) {
     note: fields.note,
     // confirmationPosition gibt es nur an Rechnungszeilen (#2828), Bilder nur an Angebotszeilen (#3342); das Schema der Bestätigung ist streng
     lines: fields.parsed.map(
-      ({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, imageSha256: _bild, hideImage: _ohneBild, ...line }) => line,
+      ({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, imageSha256: _bild, hideImage: _ohneBild, ...line }) => ({
+        ...line,
+        taxRate: deutscherSatz(line.taxRate),
+      }),
     ),
   };
 }

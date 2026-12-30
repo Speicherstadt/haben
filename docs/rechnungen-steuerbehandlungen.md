@@ -94,6 +94,15 @@ Kurzform: **EU: Ware, steuerfrei (innergemeinschaftliche Lieferung)**
     Dazu der Nachweis, dass die Ware ins andere EU-Land gelangt ist (§ 6a Abs. 3 UStG, § 17a UStDV), etwa Gelangensbestätigung oder Versandbeleg, zum Beispiel als [Anhang](rechnungen-versenden.md#zusätzliche-anhänge).
 - **Meldung:** [Kz 41 und ZM mit Umsatzart L](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60)
 
+### Ware oder digitale Leistung mit der Steuer des Kundenlands (OSS) {#one-stop-shop}
+
+Kurzform: **EU: Ware, Steuer des Kundenlands (OSS)** oder **EU: Digitale Leistung, Steuer des Kundenlands (OSS)**
+
+- **Wann:** Ware oder digitale Leistung an einen [Privatkunden im EU-Ausland](rechnungen-eu-privatkunden.md), wenn du am One-Stop-Shop teilnimmst ([§ 3c Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__3c.html), [§ 3a Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)); wann sie wählbar ist, steht unter [Rechnung mit der Steuer des Kundenlands](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands)
+- **Hinweis auf der Rechnung (Standard):** –
+- **Prüfen und aufbewahren:** Land des Verbrauchs und den Steuersatz dieses Landes
+- **Meldung:** Entgelt in Kz 45, die Steuer nicht in der Voranmeldung, sondern in der Erklärung beim BZSt
+
 ## Nicht-EU-Ausland
 
 ### Dienstleistung ohne deutsche Umsatzsteuer {#dienstleistung-drittland}

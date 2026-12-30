@@ -1,4 +1,4 @@
-import { belegartWorte, describeExchangeRate, formatEuro, gruppierteIban, kaeuferAnzeige, TAX_TREATMENTS } from "@haben/core";
+import { belegartWorte, describeExchangeRate, formatEuro, formatTaxRate, gruppierteIban, istOss, kaeuferAnzeige, landName, TAX_TREATMENTS } from "@haben/core";
 import type { Buyer } from "@haben/dokumente";
 import { Link } from "@tanstack/react-router";
 import { LockedAndArchived } from "../../../components/ArchiveStatus.tsx";
@@ -95,6 +95,15 @@ export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: 
           <>
             <dt>Umsatzsteuer</dt>
             <dd>{TAX_TREATMENTS[invoice.taxTreatment].kurz}</dd>
+          </>
+        )}
+        {istOss(invoice.taxTreatment) && invoice.taxDetails?.foreignPlace && (
+          <>
+            <dt>Land des Verbrauchs</dt>
+            <dd>
+              {landName(invoice.taxDetails.foreignPlace.country)},{" "}
+              {[...new Set(data.lines.filter((line) => !line.kaution).map((line) => formatTaxRate(line.taxRate)))].join(" und ")}
+            </dd>
           </>
         )}
         <LockedAndArchived lockedAt={invoice.lockedAt} ablage={data.ablage} />

@@ -16,7 +16,7 @@ Eine Ausnahme gibt es bei der Lohnsteuer: Ordnet das BMF an, bis auf Weiteres na
 
 Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren.
 
-Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV, das Finanzamt zur Steuernummer an der Finanzamtsliste von ELSTER (`packages/core/src/finanzaemter.json`) und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
+Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV, das Finanzamt zur Steuernummer an der Finanzamtsliste von ELSTER (`packages/core/src/finanzaemter.json`), die Steuersätze der anderen EU-Länder an der Taxes in Europe Database (`packages/core/src/oss-saetze.ts`) und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
 
 Was davon neu erscheint, beobachtet der Workflow **Jahreswerte prüfen** (`.github/workflows/jahreswerte.yml`, montags, am 1. Dezember und auf Knopfdruck). Je Befund öffnet er ein Issue mit dem Label `jahreswerte` und einer Kennung im Titel, etwa `[jahreswerte:pap-2027]`; ein zweites zur selben Kennung gibt es nicht, ein geänderter Befund kommt als Kommentar.
 
@@ -31,6 +31,7 @@ Eine Quelle, die nicht antwortet oder sich nicht lesen lässt, ist nur eine Warn
 | `eric`, `eric-<Version>-entfernt` | Auf download.elster.de gibt es eine neuere Version als `DEFAULT_ERIC_VERSION`, die keine BETA ist, oder die eingestellte ist weg; mit ihr kommen auch neue Taxonomien der E-Bilanz |
 | `datev-skr03`, `datev-skr04` | Der Stand im DATEV-Shop ist ein anderer als `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` |
 | `finanzaemter` | Die Finanzamtsliste auf download.elster.de hat neue, entfallene oder umbenannte Finanzämter gegenüber `packages/core/src/finanzaemter.json`; ein neuer Stand ohne solche Änderung zählt nicht |
+| `oss-saetze` | Die [Taxes in Europe Database](https://ec.europa.eu/taxation_customs/tedb/) der EU-Kommission nennt für den Stand in 30 Tagen andere Umsatzsteuersätze eines EU-Lands als `OSS_SAETZE` in `packages/core/src/oss-saetze.ts` |
 | `norm-<id>` | Der Text einer Norm aus `scripts/jahreswerte/normen.json` hat einen anderen SHA-256, oder die Seite ist weg (Gesetzeswächter) |
 | `normen-unerreichbar` | Normen aus `normen.json` waren in diesem und im vorigen Lauf nicht abrufbar |
 

@@ -1,5 +1,5 @@
 import { sniff } from "../../storage.ts";
-import { addDays, belegartWorte, type EuConsumerDetails, leistungsdatum, SELF_BILLED_INVOICE, TAX_TREATMENT_KEYS, type TaxTreatment } from "@haben/core";
+import { addDays, belegartWorte, type EuConsumerDetails, leistungsdatum, SELF_BILLED_INVOICE, TREATMENT_KEYS_OHNE_OSS, type TaxTreatment } from "@haben/core";
 import { parseEInvoiceXml, readEInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -59,7 +59,7 @@ export const foreignInvoiceSchema = z.object({
   serviceFrom: z.iso.date().nullable().default(null),
   serviceTo: z.iso.date().nullable().default(null),
   contactId: z.uuid(),
-  taxTreatment: z.enum(TAX_TREATMENT_KEYS).default("regulaer"),
+  taxTreatment: z.enum(TREATMENT_KEYS_OHNE_OSS).default("regulaer"),
   /** Befreiungsvorschrift wie auf der Rechnung, z. B. „Steuerfrei nach § 4 Nr. 14 UStG“; bei steuerfreien Umsätzen Pflicht */
   exemptionReason: z.string().trim().max(500).default(""),
   /** Tatsächlicher Leistungsort wie im Rechnungseditor (#1392); null = ungeklärt, nie aus der Kundenanschrift abgeleitet */

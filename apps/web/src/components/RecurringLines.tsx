@@ -67,7 +67,7 @@ export function parseLine(line: LineState, special: boolean): ParsedLine {
     quantity: quantity ?? 0,
     unit: line.unit,
     unitPrice: unitPrice ?? 0,
-    taxRate: special ? (0 as Rate) : line.taxRate,
+    taxRate: (special ? 0 : line.taxRate) as Rate,
     ...kosten,
     heading: line.heading?.trim() ?? "",
     textAfter: line.textAfter?.trim() ?? "",
@@ -90,7 +90,7 @@ export type LineCatalog = {
 type RowProps = {
   zeile: {
     line: LineState;
-    parsed: ParsedLine;
+    parsed: Omit<ParsedLine, "taxRate"> & { taxRate: number };
     /** Nummer wie auf dem Blatt, gegliedert 2.1 (#2259) */
     nummer: string;
     /** Fehler je Feld der Position aus der Prüfung beim Speichern */

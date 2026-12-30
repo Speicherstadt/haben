@@ -9,6 +9,8 @@ export const AUCH_BEI_IST_NACH_RECHNUNG = [
   "ig_lieferung",
   "drittland",
   "eu_sonstige",
+  "oss_lieferung",
+  "oss_leistung",
 ] as const satisfies readonly TaxTreatment[];
 
 /** Cache und Leser der Steuerdaten für einen Leseaufruf (`vatFiguresContext`) */

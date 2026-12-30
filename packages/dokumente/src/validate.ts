@@ -1,4 +1,4 @@
-import { istKleinbetragsrechnung, nameMitZusatz, treatmentIssues } from "@haben/core";
+import { istOss, istKleinbetragsrechnung, nameMitZusatz, treatmentIssues } from "@haben/core";
 import { COUNTRY_CODES, CURRENCY_CODES, UNIT_CODES } from "@speicherstadt/einvoice/code-lists";
 import { unitCodeOf } from "./einheit-code.ts";
 import { activeFactoring, invoicePaymentAccount, isCreditNote, paidInvoicePayment } from "./format.ts";
@@ -55,7 +55,8 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
     if (!code) problems.push(`Einheit „${line.unit}“ hat keinen Code für die E-Rechnung`);
     else if (!UNIT_CODES.has(code)) problems.push(`Code „${code}“ der Einheit „${line.unit}“ steht nicht in UN/ECE Rec. 20/21`);
   }
-  if (doc.totals.taxes.some((t) => t.rate !== 1900 && t.rate !== 700 && t.rate !== 0)) {
+  // Im One-Stop-Shop prüft treatmentIssues die Sätze gegen das Verbrauchsland
+  if (!istOss(doc.taxTreatment ?? "regulaer") && doc.totals.taxes.some((t) => t.rate !== 1900 && t.rate !== 700 && t.rate !== 0)) {
     problems.push("Nur Steuersätze 19 %, 7 % und 0 % werden unterstützt");
   }
   if (isCreditNote(doc) && !doc.corrects) problems.push("Bezug zur ursprünglichen Rechnung fehlt");
@@ -72,6 +73,7 @@ export function validateForFormat(doc: InvoiceDocument): string[] {
         foreignPlace: doc.foreignPlace,
         exemptionReason: doc.exemptionReason,
         correctsInvoice: isCreditNote(doc),
+        serviceDate: doc.serviceTo ?? doc.serviceFrom ?? doc.issueDate,
       },
       seller.land,
     ),

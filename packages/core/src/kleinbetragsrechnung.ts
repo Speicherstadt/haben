@@ -6,10 +6,10 @@ export const KLEINBETRAG_GRENZE: Cents = 25_000;
 
 /**
  * Behandlungen, bei denen § 33 Satz 3 UStDV die Kleinbetragsrechnung ausschließt: innergemeinschaftliche Lieferung (§ 6a UStG)
- * und Leistungen, für die der Kunde die Steuer schuldet (§ 13b UStG). Fernverkäufe nach § 3c UStG kennt Haben nicht als Behandlung.
+ * und Leistungen, für die der Kunde die Steuer schuldet (§ 13b UStG), dazu Fernverkäufe (§ 3c UStG), auch im One-Stop-Shop.
  * https://www.gesetze-im-internet.de/ustdv_1980/__33.html
  */
-const OHNE_KLEINBETRAG: ReadonlySet<TaxTreatment> = new Set(["reverse_charge", "bauleistung_13b", "ig_lieferung"]);
+const OHNE_KLEINBETRAG: ReadonlySet<TaxTreatment> = new Set(["reverse_charge", "bauleistung_13b", "ig_lieferung", "oss_lieferung"]);
 
 /**
  * Ob ein Beleg als Kleinbetragsrechnung ohne Anschrift des Kunden auskommt (#3639): Gesamtbetrag bis einschließlich 250 € brutto

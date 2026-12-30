@@ -94,6 +94,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Erlöse 0 % USt (Photovoltaik, § 12 Abs. 3 UStG) | 8290 | 4290 |
 | Erlöse (ohne USt) | 8200 | 4200 |
 | Erlöse aus im anderen EU-Land steuerpflichtigen sonstigen Leistungen (Reverse Charge) | 8336 | 4336 |
+| Erlöse aus im anderen EU-Land steuerpflichtigen Lieferungen bzw. elektronischen Dienstleistungen ([One-Stop-Shop](rechnungen-buchungen.md#steuer-des-verbrauchslands-one-stop-shop)) | 8320 bzw. 8331 | 4320 bzw. 4331 |
 | Erlöse aus Leistungen, für die der Leistungsempfänger die Steuer nach § 13b UStG schuldet (Bauleistung im Inland) | 8337 | 4337 |
 | Erlöse aus im Drittland steuerbaren Leistungen | 8338 | 4338 |
 | Steuerfreie innergemeinschaftliche Lieferungen § 4 Nr. 1b UStG | 8125 | 4125 |
@@ -106,6 +107,7 @@ Hintergrund: [Entscheidung zum Kontenrahmen je Jahr](adr/kontenrahmen-ausgaben.m
 | Umsatzsteuer 7 % | 1771 | 3801 |
 | Umsatzsteuer nicht fällig 19 % | 1766 | 3816 |
 | Umsatzsteuer nicht fällig 7 % | 1761 | 3811 |
+| Umsatzsteuer des anderen EU-Lands auf Lieferungen bzw. elektronische Dienstleistungen | 1767 bzw. 1728 | 3817 bzw. 3798 |
 | Vorsteuer 19 % | 1576 | 1406 |
 | Vorsteuer 7 % | 1571 | 1401 |
 | Abziehbare Vorsteuer: [eigener Steuersatz](belege-betraege.md#eigener-steuersatz), ab Buchungsjahr 2024 auch 16 % und 5 % | 1570 | 1400 |

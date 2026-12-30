@@ -1,4 +1,4 @@
-import { ACCOUNTS, type Cents, kalenderjahrZeitraum, type Kontenrahmen } from "@haben/core";
+import { ACCOUNTS, type Cents, istSteuerkonto, kalenderjahrZeitraum, type Kontenrahmen } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 
@@ -13,7 +13,21 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
  */
 
 /** Steuerschlüssel einer Erlöszeile (revenueTaxCode) */
-const ERLOES_SCHLUESSEL = new Set(["USt19", "USt7", "USt0", "frei", "RC", "RC13bBau", "Drittland", "Steuerfrei", "IGL", "Ausfuhr", "SteuerfreiVSt", "KU"]);
+const ERLOES_SCHLUESSEL = new Set([
+  "USt19",
+  "USt7",
+  "USt0",
+  "frei",
+  "RC",
+  "RC13bBau",
+  "Drittland",
+  "Steuerfrei",
+  "IGL",
+  "Ausfuhr",
+  "SteuerfreiVSt",
+  "KU",
+  "OSS",
+]);
 
 export interface BelegZeile {
   zeitraum: string;
@@ -33,11 +47,11 @@ export interface BelegZeile {
  */
 function reineSteuerumbuchung(
   zeilen: readonly { account: string; debit: Cents; credit: Cents; basis: Cents | null }[],
-  steuerkonten: ReadonlySet<string>,
+  steuerkonto: (account: string) => boolean,
   forderungen: string,
 ): boolean {
   const meldezeile = (l: (typeof zeilen)[number]) => l.account === forderungen && l.debit === 0 && l.credit === 0 && l.basis !== null;
-  return zeilen.length > 0 && zeilen.every((l) => steuerkonten.has(l.account) || meldezeile(l));
+  return zeilen.length > 0 && zeilen.every((l) => steuerkonto(l.account) || meldezeile(l));
 }
 
 /** Rechnungen, deren Buchung im Jahr liegt, mit Abweichungen zwischen Rechnung und Buchung */
@@ -83,16 +97,17 @@ export async function belegZeilen(year: number, q: Db | Tx = db): Promise<BelegZ
     .where(inArray(schema.invoiceTaxes.invoiceId, [...new Set(entries.map((x) => x.invoiceId))]));
   const result: BelegZeile[] = [];
   for (const entry of entries) {
-    const a = ACCOUNTS[entry.kontenrahmen as Kontenrahmen];
-    const steuerkonten = new Set<string>([...Object.values(a.ust), ...Object.values(a.ustNichtFaellig)]);
+    const kontenrahmen = entry.kontenrahmen as Kontenrahmen;
+    const a = ACCOUNTS[kontenrahmen];
+    const steuerkonto = (account: string) => istSteuerkonto(kontenrahmen, account);
     const eigene = lines.filter((l) => l.entryId === entry.id);
-    if (reineSteuerumbuchung(eigene, steuerkonten, a.forderungen)) continue;
+    if (reineSteuerumbuchung(eigene, steuerkonto, a.forderungen)) continue;
     const haben = (l: (typeof eigene)[number]) => l.credit - l.debit;
     // Korrektur einer übernommenen Rechnung (legacyCorrectionPosting): das Netto auf dem Saldenvortrag, bei Ist ohne Schlüssel
     const netto = eigene
-      .filter((l) => (l.account === a.saldenvortrag || (l.taxCode !== null && ERLOES_SCHLUESSEL.has(l.taxCode))) && !steuerkonten.has(l.account))
+      .filter((l) => (l.account === a.saldenvortrag || (l.taxCode !== null && ERLOES_SCHLUESSEL.has(l.taxCode))) && !steuerkonto(l.account))
       .reduce((s, l) => s + haben(l), 0);
-    const steuer = eigene.filter((l) => steuerkonten.has(l.account)).reduce((s, l) => s + haben(l), 0);
+    const steuer = eigene.filter((l) => steuerkonto(l.account)).reduce((s, l) => s + haben(l), 0);
     const eigeneSteuern = taxes.filter((t) => t.invoiceId === entry.invoiceId);
     const rechnungNetto = eigeneSteuern.reduce((s, t) => s + t.base, 0);
     const rechnungSteuer = eigeneSteuern.reduce((s, t) => s + t.tax, 0);

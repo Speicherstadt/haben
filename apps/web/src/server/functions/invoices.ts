@@ -31,7 +31,7 @@ import { serviceEntriesOfInvoice } from "../modules/leistungen/index.ts";
 import { rechargesOfInvoice } from "../modules/weiterberechnung/index.ts";
 import { rechnungenAuswahl } from "../../lib/rechnungsliste.ts";
 import { siehtPruefhinweise, siehtRechnung } from "../../lib/rollen.ts";
-import { editorContext, kontaktFuerRolle } from "../modules/stammdaten/index.ts";
+import { editorContext, kontaktFuerRolle, loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware, readMiddleware, verkaufMiddleware, verkaufLesenMiddleware } from "../middleware.ts";
 import {
   cancelInvoice,
@@ -58,6 +58,7 @@ import {
   invoiceSettlementReversalSchema,
   invoiceSettlementSchema,
   invoiceSettlementView,
+  ossKontext,
   reverseInvoiceSettlement,
   settleInvoices,
   setNextNumber,
@@ -136,16 +137,19 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
 
 /** Editor-Daten samt offenen Abschlagsrechnungen für die Schlussrechnung */
 async function invoiceEditorContext(role: string, status: "draft" | "final") {
-  const [context, abschlaege, lastFinalized, quotes, kostenstellen, eigeneKonten] = await Promise.all([
+  const [context, abschlaege, lastFinalized, quotes, kostenstellen, eigeneKonten, oss] = await Promise.all([
     editorContext("rechnung", status, role),
     openAbschlaege(),
     lastFinalizedByCircle(),
     invoiceEditorQuotes(),
     kostenstellenZurWahl(),
     ownAccountsOverview(),
+    loadCompany().then((firma) => ossKontext(firma, today())),
   ]);
   return {
     ...context,
+    // Den Stand zur Schwelle, eine Umsatzsumme, sieht „vertrieb“ nicht (#607); ohne ihn steht One-Stop-Shop nur nach einem Verzicht zur Wahl
+    oss: oss && role === "vertrieb" ? { ...oss, stand: [] } : oss,
     kostenstellen,
     // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
     erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),
@@ -191,7 +195,10 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { found: result, attachments, version } = await invoiceWithVersion(data);
     if (!result || !siehtRechnung(context.user.role, result.invoice.status)) throw notFound();
-    const issues = result.invoice.status === "draft" && siehtPruefhinweise(context.user.role, result.invoice) ? await finalizeIssues(data) : [];
+    const issues =
+      result.invoice.status === "draft" && siehtPruefhinweise(context.user.role, result.invoice)
+        ? await finalizeIssues(data, db, context.user.role === "vertrieb")
+        : [];
     // Hinweis statt Sperre (#694): Der Leistungsmonat kann in einer schon übermittelten Voranmeldung liegen.
     const leistungsmonat = await leistungsmonatHinweisFuer(result.invoice);
     // Mahnungen und ob die Rechnung gerade überfällig ist (offen und Fälligkeit vorbei)

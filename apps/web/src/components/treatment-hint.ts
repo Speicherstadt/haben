@@ -45,6 +45,10 @@ export function treatmentHint(treatment: TaxTreatment, kleinunternehmer: boolean
       return "Ohne Reverse Charge: für geklärte Dienstleistungen und Nutzungsrechte mit Leistungsort im EU-Ausland (§ 3a UStG), auch an Privatkunden, ohne auszuweisende ausländische Umsatzsteuer. In Deutschland nicht steuerbar. Kein B2B-Reverse-Charge.";
     case "ig_lieferung":
       return `Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1 Buchst. b, § 6a UStG): nur für Ware an einen Kunden mit USt\u2011IdNr. in einem anderen EU-Land. Den Gelangensnachweis (§ 17a UStDV) zur ${wort} aufbewahren; Haben meldet Kz 41 und die Zusammenfassende Meldung.`;
+    case "oss_lieferung":
+      return `Die ${wort} zeigt die Umsatzsteuer des Landes, in das die Ware geht. Du meldest sie im One-Stop-Shop (§ 18j UStG); in der Voranmeldung steht nur das Entgelt in Kz 45. Nur für Fernverkäufe an Privatkunden (§ 3c Abs. 1 UStG).`;
+    case "oss_leistung":
+      return `Die ${wort} zeigt die Umsatzsteuer des Landes, in dem der Kunde wohnt. Du meldest sie im One-Stop-Shop (§ 18j UStG); in der Voranmeldung steht nur das Entgelt in Kz 45. Nur für elektronische Leistungen an Privatkunden (§ 3a Abs. 5 UStG).`;
     case "ausfuhr":
       return "Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1 Buchst. a, § 6 UStG): nur für Ware, die ins Drittland gelangt, mit Ausfuhrnachweis (§§ 8–11 UStDV). Dienstleistungen ins Drittland sind „Nicht-EU-Ausland: Dienstleistung, ohne deutsche Umsatzsteuer“.";
     case "steuerfrei_vorsteuer":

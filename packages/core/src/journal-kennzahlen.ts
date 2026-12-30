@@ -83,6 +83,9 @@ const BEMESSUNG: Record<string, Ziel> = {
   RC13bBau: { feld: "kz60", seite: "haben" },
   Drittland: { feld: "kz45", seite: "haben" },
   NichtSteuerbar: { feld: "kz45", seite: "haben" },
+  // Anleitung zur UStVA 2026, Kz 45: innergemeinschaftliche Fernverkäufe und elektronische Leistungen an Nichtunternehmer im
+  // übrigen Gemeinschaftsgebiet, https://www.elster.de/eportal/helpGlobal?themaGlobal=help_ustva_2026#kz45 (#3657)
+  OSS: { feld: "kz45", seite: "haben" },
   Steuerfrei: { feld: "kz48", seite: "haben" },
   IGL: { feld: "kz41", seite: "haben" },
   Ausfuhr: { feld: "kz43", seite: "haben" },
@@ -109,6 +112,9 @@ function steuerkonto(
       return { steuer: "tax86", seite: "haben", bemessung: "kz86" };
     case a.ustNichtFaellig[1900]:
     case a.ustNichtFaellig[700]:
+    // Steuer des Verbrauchslands: Steuererklärung im One-Stop-Shop beim BZSt (§ 18j UStG), nie in der Voranmeldung
+    case a.ustOss.oss_lieferung:
+    case a.ustOss.oss_leistung:
       return null;
     case a.vorsteuer[1900]:
     case a.vorsteuer[700]:

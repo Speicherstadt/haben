@@ -24,7 +24,7 @@ import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } 
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
-import { pruefeEuSchwelle } from "./eu-schwelle.ts";
+import { ossProbleme, pruefeEuSchwelle } from "./eu-schwelle.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
 import { belegKaeufer } from "./beleg-kaeufer.ts";
@@ -61,8 +61,8 @@ import { quoteIssues } from "./invoice-quote-issues.ts";
 
 export const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
-/** Prüft, ob ein Entwurf festgeschrieben werden kann; leere Liste = bereit. */
-export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<string[]> {
+/** Prüft, ob ein Entwurf festgeschrieben werden kann; leere Liste = bereit. `ohneStand`: siehe ossProbleme */
+export async function finalizeIssues(id: string, q: Db | Tx = db, ohneStand = false): Promise<string[]> {
   const data = await getInvoice(id, q);
   if (!data) return ["Rechnung nicht gefunden"];
   const { invoice, lines, contact } = data;
@@ -76,6 +76,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
     const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
     issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, land.inland, amLeistungstag));
+    issues.push(...(await ossProbleme(q, company, invoice, leistungstag, ohneStand)));
     issues.push(...(await pflichtfeldIssues(q, lines, invoice.groupedNumbering)));
   }
   issues.push(...kautionIssues(invoice, lines));

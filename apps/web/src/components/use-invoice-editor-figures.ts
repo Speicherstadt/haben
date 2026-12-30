@@ -1,7 +1,9 @@
-import { fixedRate, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe } from "@haben/core";
+import { istOss, fixedRate, type OutgoingTaxDetails, type TaxTreatment, zahlungsVorgabe } from "@haben/core";
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { POSITIONS_FELDER, positionsSchluessel } from "../lib/editor-lines.ts";
+import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
+import { mitErlaubtemSatz } from "../lib/oss.ts";
 import { euFrage, nurEuKundeGeaendert, ohneEuKunde } from "../lib/eu-kunde.ts";
 import { kostenNachWechsel, kostenstellenDesProfils } from "../lib/marken-kostenstellen.ts";
 import { referenzenNachKundenwechsel } from "../lib/referenzen.ts";
@@ -62,7 +64,7 @@ export function useInvoiceEditorFigures(state: InvoiceEditorState) {
     document.querySelector<HTMLElement>(`[data-line-key="${key}"] [aria-invalid="true"]`)?.focus();
     return false;
   };
-  const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number);
+  const choices = editorChoices(state, lineFigures.schluss, payment.lastschrift, number, payment.leistungstag);
 
   /** Unter „Kunde“: Seine Vorgabe passt nicht mehr zur Kleinunternehmerregelung (#3502); nicht, wenn die Umsatzsteuer feststeht */
   const vorgabeHinweis = state.steuerFest ? undefined : steuerVorgabeHinweis(contact?.taxTreatment, state.kleinunternehmer);
@@ -169,32 +171,10 @@ function referenzenWechseln({ contactId, contacts, initial, setReferences }: Inv
   setReferences((prev) => ({ ...prev, ...referenzenNachKundenwechsel(prev, bisher, chosen) }));
 }
 
-/** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
-function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift: boolean, zahlungsziel: { term: number; termValid: boolean }) {
-  const { abschlaege, bankverbindungen, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
-  const { markenprofile } = state;
-  const chooseMarkenprofil = markenprofilWahl(state);
-  const { aufklappen, kleinunternehmer, lines, steuerFest, taxDetails, taxTreatment } = state;
-  const {
-    setBankverbindungId,
-    setContactId,
-    setContactPersonId,
-    setDeducts,
-    setDelivery,
-    setFormat,
-    setLanguage,
-    setLines,
-    setMandateId,
-    setQuoteId,
-    setExemptionReason,
-    setSteuerFest,
-    setTaxDetails,
-    setTaxTreatment,
-  } = state;
-  const { choosePaymentTerm, zahlungNachKunde } = zahlungszielChoices(state, zahlungsziel);
-  /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
-  const suggestedDeducts = (forQuote: string, forContact = contactId) =>
-    abschlaege.filter((a) => a.contactId === forContact && (!forQuote || a.quoteId === forQuote)).map((a) => a.id);
+/** Umsatzsteuer der Rechnung: von Hand gewählt oder vom Kunden, mit den Sätzen der Positionen */
+function steuerWahl(state: InvoiceEditorState, leistungstag: string) {
+  const { aufklappen, contactId, contacts, kind, kleinunternehmer, lines, steuerFest, taxDetails, taxTreatment, touch } = state;
+  const { setExemptionReason, setLines, setSteuerFest, setTaxDetails, setTaxTreatment } = state;
 
   function chooseTreatment(value: TaxTreatment) {
     setSteuerFest(true);
@@ -202,6 +182,11 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     // Ein fester Satz der Behandlung (ohne Steuerausweis 0 %) gilt für alle Positionen
     const rate = fixedRate(value);
     if (rate !== null) setLines((prev) => prev.map((line) => ({ ...line, taxRate: rate })));
+    // In den One-Stop-Shop oder heraus (#3657); zwischen seinen beiden Behandlungen bleiben die Sätze
+    else if (istOss(value) !== istOss(taxTreatment)) {
+      const land = contacts.find((c) => c.id === contactId)?.land;
+      setLines((prev) => mitErlaubtemSatz(prev, value, land, leistungstag));
+    }
   }
 
   /**
@@ -211,6 +196,8 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
   function chooseTaxDetails(value: OutgoingTaxDetails) {
     if (!nurEuKundeGeaendert(taxDetails, value)) setSteuerFest(true);
     touch(setTaxDetails)(value);
+    const land = value.foreignPlace?.country;
+    if (istOss(taxTreatment) && land !== taxDetails?.foreignPlace?.country) setLines((prev) => mitErlaubtemSatz(prev, taxTreatment, land, leistungstag));
   }
 
   function chooseExemptionReason(value: string) {
@@ -225,6 +212,11 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     const kunde = chosen && { land: chosen.land ?? "", plz: chosen.plz, vatTerritory: chosen.vatTerritory };
     const steuer = neu ?? { taxTreatment, taxDetails: ohneEuKunde(taxDetails) };
     if (kind === "rechnung" && euFrage({ treatment: steuer.taxTreatment, details: steuer.taxDetails, kunde, kleinunternehmer })) aufklappen(["steuer"]);
+    if (!neu && istOss(taxTreatment) && kunde?.land) {
+      // Das Verbrauchsland und seine Sätze gehören zum bisherigen Kunden (#3657)
+      if (kunde.land !== taxDetails?.foreignPlace?.country) setLines((prev) => mitErlaubtemSatz(prev, taxTreatment, kunde.land, leistungstag));
+      return setTaxDetails({ ...EMPTY_DETAILS, ...steuer.taxDetails, foreignPlace: { country: kunde.land, noForeignVat: false } });
+    }
     if (!neu) return setTaxDetails(steuer.taxDetails);
     setTaxTreatment(neu.taxTreatment);
     setTaxDetails(neu.taxDetails);
@@ -232,6 +224,27 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
     // Auf den neuesten Stand: setLanguage hat die Positionen eben erst übersetzt (#2150)
     setLines((prev) => steuerBeiKundenwechsel(chosen, kleinunternehmer, taxTreatment, prev).lines);
   }
+
+  return { chooseExemptionReason, chooseTaxDetails, chooseTreatment, steuerNachKunde };
+}
+
+/** Auswahl, die weitere Felder mitsetzt: Steuer, Kunde, Art, Angebot und abgezogene Abschläge */
+function editorChoices(
+  state: InvoiceEditorState,
+  schluss: boolean,
+  lastschrift: boolean,
+  zahlungsziel: { term: number; termValid: boolean },
+  leistungstag: string,
+) {
+  const { abschlaege, bankverbindungen, contactId, contactPersons, contacts, deducts, delivery, kind, mandates, quoteId, quotes, touch } = state;
+  const { markenprofile } = state;
+  const chooseMarkenprofil = markenprofilWahl(state);
+  const { setBankverbindungId, setContactId, setContactPersonId, setDeducts, setDelivery, setFormat, setLanguage, setMandateId, setQuoteId } = state;
+  const { steuerNachKunde, ...steuer } = steuerWahl(state, leistungstag);
+  const { choosePaymentTerm, zahlungNachKunde } = zahlungszielChoices(state, zahlungsziel);
+  /** Schlussrechnung zu einem Angebot: dessen Abschläge vorschlagen, sonst alle offenen des Kunden */
+  const suggestedDeducts = (forQuote: string, forContact = contactId) =>
+    abschlaege.filter((a) => a.contactId === forContact && (!forQuote || a.quoteId === forQuote)).map((a) => a.id);
 
   /** saved: gerade im Dialog angelegt, steht also noch nicht in contacts */
   function chooseContact(value: string, saved?: SavedContact) {
@@ -275,13 +288,11 @@ function editorChoices(state: InvoiceEditorState, schluss: boolean, lastschrift:
 
   return {
     ...rechnungsartWahl(state, suggestedDeducts),
+    ...steuer,
     chooseContact,
-    chooseExemptionReason,
     chooseMarkenprofil,
     choosePaymentTerm,
     chooseQuote,
-    chooseTaxDetails,
-    chooseTreatment,
     toggleDeduct,
   };
 }

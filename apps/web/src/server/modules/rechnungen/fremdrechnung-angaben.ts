@@ -1,4 +1,4 @@
-import { belegartWorte, TAX_TREATMENT_KEYS, TAX_TREATMENTS } from "@haben/core";
+import { belegartWorte, TREATMENT_KEYS_OHNE_OSS, TAX_TREATMENTS } from "@haben/core";
 import { z } from "zod";
 import { kennungAngabe } from "../kostenstellen/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
@@ -60,7 +60,7 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
     .describe(
       "Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers, bei einem Sammelkontakt ohne E-Rechnung der Empfänger; unbekannte Felder ergänzt der Nutzer",
     ),
-  taxTreatment: z.enum(TAX_TREATMENT_KEYS).optional().describe("Umsatzsteuer-Behandlung wie bei Rechnungsentwürfen"),
+  taxTreatment: z.enum(TREATMENT_KEYS_OHNE_OSS).optional().describe("Umsatzsteuer-Behandlung wie bei Rechnungsentwürfen"),
   taxes: z
     .array(
       z.strictObject({

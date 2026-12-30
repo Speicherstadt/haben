@@ -160,7 +160,7 @@ Ganze Tage von 0 bis 120, leer gilt das Ziel aus den Einstellungen. Neue Rechnun
 
 „wie in den Einstellungen“ oder eine Behandlung wie im [Editor](rechnungen-umsatzsteuer.md#umsatzsteuer-auf-der-rechnung), etwa „Bauleistung, Kunde schuldet die Steuer“ für einen Bauträger; bei „Steuerfreie Leistung“ dazu die Befreiungsvorschrift.
 
-„Schadensersatz oder Mahnkosten“ betrifft einen einzelnen Vorgang und steht hier gesperrt, den Grund bei „Steuerfrei mit Vorsteuerabzug“ wählst du im Beleg.
+„Schadensersatz oder Mahnkosten“ und die Behandlungen im One-Stop-Shop hängen vom einzelnen Vorgang ab und stehen hier nicht zur Wahl, den Grund bei „Steuerfrei mit Vorsteuerabzug“ wählst du im Beleg.
 
 Neue Rechnungen, Angebote und wiederkehrende Rechnungen an diesen Kunden beginnen damit (siehe [Umsatzsteuer vom Kunden](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden)).
 

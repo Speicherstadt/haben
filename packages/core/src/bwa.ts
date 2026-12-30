@@ -274,7 +274,7 @@ export function form43Anteile(p: BwaEuerPosten): Form43Anteil[] {
     const zeile = form43Zeile(p.kontenrahmen, key);
     const konten = kontenVon(key);
     // Die EÜR enthält die EU-Steuer in Zeile 12 oder 16. Form 43 trennt sie für die Nettoerlöse und die Umsatzrendite.
-    const eu = zeile === "erloese" && p.quelle.sourceType === "import" ? konten?.filter((k) => istEuUstKonto(k.kontenrahmen, k.konto)) : undefined;
+    const eu = zeile === "erloese" ? konten?.filter((k) => istEuUstKonto(k.kontenrahmen, k.konto)) : undefined;
     if (eu?.length) {
       const steuer = eu.reduce((summe, k) => summe + k.betrag, 0);
       add("umsatzsteuer", key, steuer, eu);

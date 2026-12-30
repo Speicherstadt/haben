@@ -33,11 +33,11 @@ describe("kontaktSteuerVorgabe (#2512)", () => {
     expect(kontaktSteuerVorgabe({ taxTreatment: "drittland", taxExemption: null }, true)).toEqual({ taxTreatment: "drittland", exemption: null });
   });
 
-  it("Schadensersatz gilt nicht als Vorgabe, auch wenn er schon gespeichert ist", () => {
-    // Ein einzelner Vorgang ohne Leistungsaustausch, keine Vorgabe je Kunde; im Beleg bleibt er wählbar
-    expect(KEINE_KONTAKT_VORGABE).toEqual(["nicht_steuerbar"]);
-    for (const kleinunternehmer of [false, true])
-      expect(kontaktSteuerVorgabe({ taxTreatment: "nicht_steuerbar", taxExemption: null }, kleinunternehmer)).toBeNull();
+  it("Schadensersatz und One-Stop-Shop gelten nicht als Vorgabe, auch wenn sie schon gespeichert sind", () => {
+    // Schadensersatz ist ein einzelner Vorgang, der One-Stop-Shop braucht Land und Leistungstag; im Beleg bleiben sie wählbar
+    expect(KEINE_KONTAKT_VORGABE).toEqual(["nicht_steuerbar", "oss_lieferung", "oss_leistung"]);
+    for (const taxTreatment of KEINE_KONTAKT_VORGABE)
+      for (const kleinunternehmer of [false, true]) expect(kontaktSteuerVorgabe({ taxTreatment, taxExemption: null }, kleinunternehmer)).toBeNull();
   });
 
   it("nach dem Wechsel zur Regelbesteuerung gilt eine Vorgabe § 19 nicht mehr", () => {

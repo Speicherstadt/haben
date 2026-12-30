@@ -1,3 +1,4 @@
+import { TAX_TREATMENTS } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { abzugEinspielen } from "./abzug.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen } from "./editor-abschnitte.ts";
@@ -9,12 +10,14 @@ import {
   editorMenue,
   enterFreeText,
   kundeWaehlen,
+  landWaehlen,
   neuenLieferantenOeffnen,
   ohneAxeVerstoesse,
 } from "./einrichtung.ts";
 import { NACHT } from "./nacht.ts";
+import { pickOption } from "./pick-option.ts";
 import { bezeichnungFeld } from "./positionen.ts";
-import { gehe, warteAufHydrierung } from "./warten.ts";
+import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
 /**
  * Positionskopien in den drei Editoren, die Gutschrift an einen Lieferanten und Zeiteinträge mit ihrer Abrechnung, mit eigenem Server und dem Abzug aus
@@ -658,6 +661,66 @@ test("Leistungen: Eine alte Meldung des Formulars bleibt nicht neben der Meldung
   await neu.getByRole("button", { name: "Anlegen" }).click();
   await expect(neu.getByLabel("Bis", { exact: true })).toHaveAccessibleDescription(/zwei Einträge/);
   await expect(neu.getByRole("alert")).toHaveCount(0);
+});
+
+test("One-Stop-Shop: ohne eingetragene Teilnahme gesperrt mit Grund, Satz des Kundenlands bis zum Festschreiben (#3657)", async () => {
+  await go("/kontakte/neu");
+  await page.getByLabel("Name oder Firma").fill("Anna Beispiel");
+  await page.getByLabel("Straße und Hausnummer").fill("Beispielweg 7");
+  await page.getByLabel("PLZ", { exact: true }).fill("1010");
+  await page.getByLabel("Ort", { exact: true }).fill("Wien");
+  await landWaehlen(page, "AT");
+  await page.getByRole("button", { name: "Kontakt anlegen", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
+
+  const umsatzsteuer = page.getByRole("combobox", { name: "Umsatzsteuer", exact: true });
+  const oss = page.getByRole("option", { name: TAX_TREATMENTS.oss_lieferung.label, exact: true });
+  await go("/rechnungen/neu");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await umsatzsteuer.click();
+  await expect(page.getByRole("option", { name: TAX_TREATMENTS.ig_lieferung.label, exact: true })).toBeVisible();
+  await expect(oss).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await kundeWaehlen(page, "Anna Beispiel · Wien");
+  await umsatzsteuer.click();
+  await expect(oss).toHaveAttribute("aria-disabled", "true");
+  await expect(oss).toHaveAccessibleDescription(/Trag zuerst unter Einstellungen › Firma ein/);
+  await page.keyboard.press("Escape");
+
+  await go("/einstellungen?bereich=firma");
+  await page.getByLabel("Teilnahme am One-Stop-Shop seit").fill("2021-07-01");
+  const verzicht = page.getByLabel("Steuer des Kundenlands auch unter 10.000 €");
+  await verzicht.check();
+  // Ohne Datum verschwindet der Haken; mit dem Datum kommt er zurück, wie er war
+  await page.getByLabel("Teilnahme am One-Stop-Shop seit").fill("");
+  await expect(verzicht).toHaveCount(0);
+  await page.getByLabel("Teilnahme am One-Stop-Shop seit").fill("2021-07-01");
+  await expect(verzicht).toBeChecked();
+  await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
+
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page, "Anna Beispiel · Wien");
+  await beschreibung(page, "1").fill("Blumentopf");
+  await preis(page, "1").fill("100,00");
+  await editorAbschnittOeffnen(page, "Steuer und Währung");
+  await pickOption(umsatzsteuer, TAX_TREATMENTS.oss_lieferung.label);
+  const verbrauch = page.getByRole("combobox", { name: "Land des Verbrauchs", exact: true });
+  await expect(verbrauch).toHaveText("Österreich");
+  await pickOption(verbrauch, "Slowakei");
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/123,00\s*€/);
+  await expect(verbrauch).toHaveAccessibleDescription(/Normalsatz 23\s%/);
+  await pickOption(verbrauch, "Österreich");
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/120,00\s*€/);
+
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/120,00\s*€/).first()).toBeVisible();
+  await expect(page.getByText(/Österreich, 20\s%/)).toBeVisible();
 });
 
 test("Keine Fehler im Browser", async () => {

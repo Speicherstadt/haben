@@ -18,6 +18,7 @@ import type {
 import type { ReactNode, RefObject } from "react";
 import type { useAction } from "../lib/use-action.ts";
 import type { EditorLine } from "../lib/editor-lines.ts";
+import type { OssKontext } from "../lib/oss.ts";
 import type { ProfilKostenstellen } from "../lib/marken-kostenstellen.ts";
 import type { OwnAccountChoice } from "./EigenesKontoWahl.tsx";
 import type { KostenstellenWahlwert } from "./KostenstelleWahl.tsx";
@@ -164,6 +165,8 @@ type EditorKontext = {
   kleinunternehmer: boolean;
   /** Verlauf der Kleinunternehmerregelung, damit eine Rechnung nach dem Wechsel § 19 für frühere Leistungen wählt (#2014) */
   kleinunternehmerStand?: KleinunternehmerStand;
+  /** One-Stop-Shop (#3657); null oder fehlt = keine Teilnahme, dann steht er nicht zur Wahl */
+  oss?: OssKontext | null;
   /** Artikelkatalog zum Einfügen von Positionen */
   articles: ArticleOption[];
   kostenstellen?: readonly KostenstellenWahlwert[];

@@ -110,8 +110,9 @@ export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel })
  * Schließen den Fokus an „Festschreiben“ zurück (#4135)
  */
 function Rueckfragen({ editor }: { editor: InvoiceEditorModel }) {
-  const { euSchwellenfrage, festschreibenRef, finalizeSaved, nullsatzfrage, run, setEuSchwellenfrage, setNullsatzfrage, setUmsatzwarnung, umsatzwarnung } =
-    editor;
+  const { currencyCode, euSchwellenfrage, festschreibenRef, finalizeSaved, nullsatzfrage, previewTaxes, run } = editor;
+  const { setEuSchwellenfrage, setNullsatzfrage, setUmsatzwarnung, umsatzwarnung } = editor;
+  const steuer = previewTaxes.reduce((summe, t) => summe + t.tax, 0);
   return (
     <>
       {nullsatzfrage && (
@@ -136,6 +137,9 @@ function Rueckfragen({ editor }: { editor: InvoiceEditorModel }) {
       {euSchwellenfrage && (
         <EuSchwelleDialog
           jahr={euSchwellenfrage.jahr}
+          verzicht={euSchwellenfrage.verzicht}
+          teilnahme={euSchwellenfrage.teilnahme}
+          steuer={currencyCode === "EUR" ? formatEuro(steuer) : `${formatDecimal(steuer)} ${currencyCode}`}
           stand={euSchwellenfrage.stand}
           fokusDanach={festschreibenRef}
           onClose={() => setEuSchwellenfrage(null)}

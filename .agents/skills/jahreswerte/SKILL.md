@@ -1,6 +1,6 @@
 ---
 name: "jahreswerte"
-description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, Auslandspauschalen der Verpflegung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Finanzamtsliste, Steuersätze nach § 12/§ 28 UStG). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
+description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, Auslandspauschalen der Verpflegung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Finanzamtsliste, Steuersätze § 12/§ 28 UStG und EU-Länder). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
 ---
 
 # Jahreswerte nachziehen
@@ -99,6 +99,10 @@ Kein eigener Befund: Anlass ist ein Gesetz, das einen Satz nach § 12 UStG ände
 2. Steuerschlüssel und Konto des neuen Satzes in `inputTaxCode` und `inputTaxAccount` (`packages/core/src/posting.ts`) festlegen, das Konto in `ACCOUNTS.vorsteuer` (`kontenplan.ts`) mit Namen in `EXTRA_NAMES` (`buchhaltung/journal.ts`), mit Quelle zu Konto und DATEV-Steuerschlüssel (für 2020: DATEV-Serviceinformation Dok.-Nr. 1018040, Konten nach Buchungsjahr: DATEV Dok.-Nr. 1029365 und `input-tax-2020.ts`). Jede Stelle, die einen Schlüssel kennt, nennt `git grep -n VSt16`: Kz 66, Sperre für Sachbuchungen, Verprobung, `satzZumSchluessel`, Gesamtumsatz und Datenimport; jede zieht mit.
 3. Tests an den Grenzen (letzter alter, erster neuer Tag) in `tax-rate.test.ts` und `tax-rate-field.test.ts`, eine Buchung in SKR03 und SKR04 gegen Postgres (`average-tax-rate.test.ts`).
 4. Den Durchschnittssatz nach § 24 UStG pflegt Haben nicht als Vorgabe: Er ist ein eigener Satz mit Bestätigung.
+
+## Steuersätze der EU-Länder
+
+Befund `oss-saetze` (One-Stop-Shop): Schritte in [references/oss-saetze.md](references/oss-saetze.md).
 
 ## Abschlussbericht
 

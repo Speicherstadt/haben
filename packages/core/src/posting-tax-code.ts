@@ -5,7 +5,7 @@
  * RC13bEU (46/47), RC13bDrittland (84/85), RC13bInland (84/85, Bauleistung im Inland als Empfänger), VSt13b (67), IGL (41, innergemeinschaftliche Lieferung),
  * Ausfuhr (43), SteuerfreiVSt (43, § 4 Nr. 2 bis 7), IGE19/IGE7 (89/93, innergemeinschaftlicher Erwerb), VStIGE (61), EUSt (62, Einfuhrumsatzsteuer),
  * VSt16/VSt5 (66, Vorsteuer 1.7.–31.12.2020, § 28 UStG), VStAndere (66, Vorsteuer zu einem eigenen Satz am Eingangsbeleg,
- * #696; je Beleg höchstens ein solcher Satz)
+ * #696; je Beleg höchstens ein solcher Satz), OSS (45, Steuer des Verbrauchslands im One-Stop-Shop, § 18j UStG, #3657)
  */
 export type TaxCode =
   | "USt19"
@@ -34,7 +34,8 @@ export type TaxCode =
   | "IGE19"
   | "IGE7"
   | "VStIGE"
-  | "EUSt";
+  | "EUSt"
+  | "OSS";
 
 /**
  * Zeilen zu einer Rechnung aus der Vorgänger-Buchhaltung (Lexoffice, sevDesk, Datenimport): Haben übernimmt sie als „regulär“

@@ -56,6 +56,8 @@ export const FELDER = {
       "versteuerung",
       "kleinunternehmer",
       "regelbesteuerungAb",
+      "ossSeit",
+      "ossOhneSchwelle",
       "ohneVorsteuerabzug",
       "kontenrahmen",
       "rechtsform",

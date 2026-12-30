@@ -29,19 +29,9 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
+import { ossFelder } from "./oss-felder.ts";
+import { prozentZweiStellen } from "./prozent-feld.ts";
 import { belegtexteSchema, satzSchema } from "./belegtexte.ts";
-
-/**
- * Anteil in Prozent mit höchstens zwei Nachkommastellen (#2623): Haben nimmt zwei Stellen an und rundet nicht selbst — die
- * Zusage aus docs/einrichtung-vorgaben.md gilt auch für die API. 81,639 wird abgelehnt, nicht zu 81,64.
- */
-const prozentZweiStellen = z
-  .number()
-  .min(0)
-  .max(100)
-  .refine((wert) => Math.abs(wert * 100 - Math.round(wert * 100)) < 1e-9, {
-    message: "Höchstens zwei Nachkommastellen; Haben rundet eine Vorgabe nicht selbst.",
-  });
 
 const firmenPlzSchema = z.string().trim().regex(land.firmenPlz.muster, land.firmenPlz.meldung);
 
@@ -124,6 +114,7 @@ export const companySchema = z
       .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
       .nullable()
       .optional(),
+    ...ossFelder,
     foundedOn: z.iso
       .date()
       .refine((date) => date >= "0001-01-01", "Das Gründungsdatum ist ungültig.")

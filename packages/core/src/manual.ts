@@ -96,6 +96,7 @@ export function ledgerManagedAccounts(kontenrahmen: Kontenrahmen): Map<string, s
       a.ust[700],
       a.ustNichtFaellig[1900],
       a.ustNichtFaellig[700],
+      ...Object.values(a.ustOss),
       a.vorsteuer[1900],
       a.vorsteuer[1600],
       a.vorsteuer[700],

@@ -201,11 +201,12 @@ describe("Festschreiben mit dem Stand, den der Editor zeigt (draft-version.ts)",
 
   it("gibt die Rückfrage zur EU-Schwelle mit allen früheren Bestätigungen weiter, sonst käme die frühere wieder (#3656)", async () => {
     const { persist, fragen } = useOffen();
-    finalizeInvoiceDraft.mockResolvedValue({ status: "euSchwelle", id: "r1", jahr: 2026, vorjahr: 0, laufend: 824_000, rechnung: 249_000 });
+    finalizeInvoiceDraft.mockResolvedValue({ status: "euSchwelle", id: "r1", jahr: 2026, vorjahr: 0, laufend: 824_000, rechnung: 249_000, verzicht: false });
     await persist.finalizeSaved("r1", "geladen", { nullsatz: true });
     expect(finalizeInvoiceDraft).toHaveBeenCalledWith({ data: { id: "r1", version: "geladen", bestaetigt: { nullsatz: true } } });
     expect(fragen.setEuSchwellenfrage).toHaveBeenCalledWith({
       id: "r1",
+      verzicht: false,
       version: "geladen",
       jahr: 2026,
       stand: { vorjahr: 0, laufend: 824_000, rechnung: 249_000 },

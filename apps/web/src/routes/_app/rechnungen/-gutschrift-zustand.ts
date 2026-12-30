@@ -1,4 +1,4 @@
-import type { ExpenseCategory, PriceMode } from "@haben/core";
+import { deutscherSatz, type ExpenseCategory, type PriceMode } from "@haben/core";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
@@ -128,7 +128,10 @@ export function useSelfBilling(data: NewSelfBilling) {
             note: fields.note,
             // Felder nur für Rechnungen und Angebote, das Schema ist streng (wie directInput der Auftragsbestätigung)
             lines: parsed.map(
-              ({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, imageSha256: _image, hideImage: _hide, ...line }) => line,
+              ({ valid: _valid, kind: _kind, discountError: _error, confirmationPosition: _position, imageSha256: _image, hideImage: _hide, ...line }) => ({
+                ...line,
+                taxRate: deutscherSatz(line.taxRate),
+              }),
             ),
           },
         },

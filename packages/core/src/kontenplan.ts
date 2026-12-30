@@ -1,4 +1,5 @@
 import { INPUT_TAX_2020_ACCOUNTS } from "./input-tax-2020.ts";
+import { OSS_KONTEN } from "./oss-konten.ts";
 
 /*
  * Kontenrahmen, die bebuchten Konten je Rahmen, die Ausgabenkategorien und die Kontenbezeichnungen. Teil von
@@ -29,9 +30,11 @@ export const ACCOUNTS = {
       steuerfrei_vorsteuer: "8150",
       steuerfrei: "8100",
       kleinunternehmer: "8192",
+      ...OSS_KONTEN.SKR03.erloese,
     },
     ust: { 1900: "1776", 700: "1771" },
     ustNichtFaellig: { 1900: "1766", 700: "1761" },
+    ustOss: OSS_KONTEN.SKR03.ust,
     /**
      * Vorsteuer je Satz; `custom` für einen eigenen Satz am Eingangsbeleg (#696), etwa den Durchschnittssatz eines Land- oder
      * Forstwirts (§ 24 UStG): DATEV-Kontenrahmen SKR03 2026, 1570 „Abziehbare Vorsteuer“, kein Automatikkonto, Kz 66.
@@ -140,9 +143,11 @@ export const ACCOUNTS = {
       steuerfrei_vorsteuer: "4150",
       steuerfrei: "4100",
       kleinunternehmer: "4184",
+      ...OSS_KONTEN.SKR04.erloese,
     },
     ust: { 1900: "3806", 700: "3801" },
     ustNichtFaellig: { 1900: "3816", 700: "3811" },
+    ustOss: OSS_KONTEN.SKR04.ust,
     /**
      * Wie SKR03; `custom`: DATEV-Kontenrahmen SKR04 2026, 1400 „Abziehbare Vorsteuer“ (#696). 16 % und 5 %: bis
      * Buchungsjahr 2023 auf 1405 und 1403, ab 2024 auf 1400 (DATEV Dok.-Nr. 1029365, Kap. 4.1)

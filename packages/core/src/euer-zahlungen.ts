@@ -2,6 +2,7 @@ import { paidTaxShares, type ExpenseCategory } from "./posting.ts";
 import type { Cents } from "./money.ts";
 import { addDocumentEffects, documentEuer } from "./euer-beleg.ts";
 import { steuerEuerWirkung } from "./steuerzahlung.ts";
+import { istOss } from "./treatment.ts";
 import { darlehenEuerZeile } from "./darlehen.ts";
 import { istNichtSteuerbareDirekteinnahme, kategorieAnteil, kategorieArt, type DirektKategorie } from "./direkt-kategorie.ts";
 import {
@@ -156,6 +157,12 @@ export function computeEuer(
     switch (p.kind) {
       case "invoice":
         for (const { rate, base, tax } of p.shares ?? paidTaxShares(p.totals, p.sum)) {
+          // Steuer des Verbrauchslands im One-Stop-Shop: Teil der im Inland nicht steuerbaren Einnahme (Zeile 16, #3657)
+          if (istOss(p.treatment)) {
+            s.add(steuerfrei, base + tax);
+            s.monthlyIn[month]! += base;
+            continue;
+          }
           // Anleitung EÜR 2025, Zeile 12: vollständige KU-Einnahmen, auch bei eigener Befreiung oder ausländischem Leistungsort.
           // Vor dem KU-Wechsel regelbesteuerte Leistungen behalten dagegen Zeilen 15/17.
           // https://www.elster.de/eportal/helpGlobal?themaGlobal=help_euer_ufa_77_2025

@@ -4,6 +4,7 @@ import {
   discountSchema,
   documentDiscountProblem,
   kautionProblem,
+  lineRateProblem,
   INVOICE_PAYMENT_METHODS,
   lineDiscountProblem,
   parseExchangeRate,
@@ -16,7 +17,7 @@ import {
 } from "@haben/core";
 import { z } from "zod";
 import { today } from "../../today.ts";
-import { arbeitsanteilIssues, invoiceDraftLineSchema } from "./draft-line.ts";
+import { arbeitsanteilIssues, invoiceDraftLineMitOss } from "./draft-line.ts";
 import { referenceFieldsSchema } from "./order-references.ts";
 import { deliveryAddressField } from "./delivery-address.ts";
 import { factoringPaymentProblem, factoringSchema } from "./factoring.ts";
@@ -91,7 +92,7 @@ export const draftSchema = z
     exchangeRateDate: isoDate.nullable().default(null),
     lines: z
       .array(
-        invoiceDraftLineSchema.extend({
+        invoiceDraftLineMitOss.extend({
           /** Position der Auftragsbestätigung, die diese Zeile berechnet (#2828); nur an einer Rechnung zur Bestätigung, der Editor führt sie mit */
           confirmationPosition: z.int().min(1).max(10_000).nullable().default(null),
           /** Lieferschein, den diese Zeile abrechnet (#3546); der Editor führt ihn mit */
@@ -124,6 +125,8 @@ export const draftSchema = z
   })
   .superRefine((d, ctx) => {
     d.lines.forEach((line, i) => {
+      const satz = lineRateProblem(d.taxTreatment, line.taxRate);
+      if (satz) ctx.addIssue({ code: "custom", message: `Position ${i + 1}: ${satz}`, path: ["lines", i, "taxRate"] });
       const problem = lineDiscountProblem(line);
       if (problem) ctx.addIssue({ code: "custom", message: `Position ${i + 1}: ${problem}`, path: ["lines", i, "discount"] });
     });

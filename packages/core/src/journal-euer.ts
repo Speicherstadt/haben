@@ -112,14 +112,17 @@ function zuordnungMitHinweis(
     const steuer = importSteuer(kr, konto, kleinunternehmer);
     if (steuer) return steuer;
   }
-  return { zuordnung: kontoZuordnung(kr, konto, herkunft, kleinunternehmer, taxCode) };
+  return { zuordnung: kontoZuordnung(kr, konto, herkunft, kleinunternehmer, taxCode), euUst: istOssSteuer(kr, konto, taxCode) };
 }
 
 /** Für Teilzahlungen auch ausländische Umsatzsteuer getrennt vom Nettoerlös runden. */
 export function istEuerSteueranteil(kr: Kontenrahmen, zeile: Pick<JournalZeile, "account" | "taxCode">, herkunft: EuerHerkunft): boolean {
   const { zuordnung, euUst } = zuordnungMitHinweis(kr, zeile.account, herkunft, false, zeile.taxCode);
-  return zuordnung === "vereinnahmteUst" || zuordnung === "vorsteuer" || euUst === true;
+  return zuordnung === "vereinnahmteUst" || zuordnung === "vorsteuer" || euUst === true || istOssSteuer(kr, zeile.account, zeile.taxCode);
 }
+
+/** Steuer des Verbrauchslands aus einer eigenen Rechnung im One-Stop-Shop; ohne Schlüssel (freie Buchung, Import) bleibt das Konto ohne Zeile */
+const istOssSteuer = (kr: Kontenrahmen, konto: string, taxCode?: string | null): boolean => taxCode === "OSS" && istEuUstKonto(kr, konto);
 
 function kontoZuordnung(
   kontenrahmen: Kontenrahmen,
@@ -155,6 +158,8 @@ function kontoZuordnung(
   if (account === a.erloeseSonder.kleinunternehmer) return "einnahmenKleinunternehmer";
   // 0 % nach § 12 Abs. 3 UStG (#3407): Zeile 16 wie steuerfreie Umsätze, Zeile 15 nimmt diese Umsätze laut Anleitung zur EÜR aus
   if (account === a.erloese[0] || account === a.erloeseNullsatz || Object.values(a.erloeseSonder).includes(account as never)) return steuerfrei;
+  // Wie bei übernommenen Journalen (importSteuer): Teil der im Inland nicht steuerbaren Einnahme, Zeile 16 (#3657)
+  if (istOssSteuer(kontenrahmen, account, taxCode)) return steuerfrei;
   if (account === a.mahnerloes) return steuerfrei;
   // Echter Schadenersatz, nicht steuerbar (UStAE 1.3 Abs. 1): Anleitung EÜR 2025, Zeile 16 „nicht umsatzsteuerbare
   // Betriebseinnahmen (zum Beispiel Entschädigungen …)“, bei KU Zeile 12
@@ -270,7 +275,7 @@ export interface EuerAusJournal {
   importOhneGegenprobe?: Cents;
   /** Erlöse aus dem Import vom Tag des Saldenvortrags, die eine vorgetragene Rechnung doppelt zählen können */
   importVomVortragstag?: Cents;
-  /** Gesondert gebuchte EU-Umsatzsteuer in den Einnahmen, die in den monatlichen Nettowerten entfällt. */
+  /** Gesondert gebuchte EU-Umsatzsteuer in den Einnahmen, aus Importen und eigenen Rechnungen im One-Stop-Shop, die in den monatlichen Nettowerten entfällt. */
   importEuUst?: Cents;
   /** Im Inland nicht steuerbarer Anteil aus Importen, in Zeile 12 enthalten und in Zeile 13 nachrichtlich. */
   importKuAbzuege?: Cents;

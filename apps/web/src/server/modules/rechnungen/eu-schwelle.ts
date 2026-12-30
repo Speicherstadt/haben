@@ -9,16 +9,23 @@ import {
   type EuSchwellenStand,
   euSchwelleUeberschritten,
   formatEuro,
+  istOss,
   kalenderjahr,
   kalenderjahrZeitraum,
   kleinunternehmerRegelnGelten,
   leistungsdatum,
   kaeuferAnzeige,
+  type OssFirma,
+  ossBelegProbleme,
+  ossTeilnahmeProblem,
+  schwelleVerzichtet,
 } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { EuSchwelleBestaetigung } from "../../../lib/festschreib-bestaetigung.ts";
 import { land } from "../../../lib/land.ts";
+import type { OssKontext } from "../../../lib/oss.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import type { Invoice } from "./invoices.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
@@ -29,7 +36,7 @@ import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
  */
 
 /** Behandlungen, die hier zählen können. § 19 UStG steht für Jahre vor einem Wechsel zur Regelbesteuerung dabei: ungeklärt */
-const BEHANDLUNGEN = ["regulaer", "eu_sonstige", "steuerfrei", "kleinunternehmer"] as const;
+const BEHANDLUNGEN = ["regulaer", "eu_sonstige", "steuerfrei", "kleinunternehmer", "oss_lieferung", "oss_leistung"] as const;
 
 /** Folgt tax-details.ts (§ 19 UStG), copyInvoice (Abschlags- und Schlussrechnungen) und replacementProblem (Korrektur) */
 function ohneErsatz(rechnung: Pick<Invoice, "taxTreatment" | "variant"> & { korrigiert: boolean }): EuRechnung["ohneErsatz"] {
@@ -75,7 +82,7 @@ export async function euSchwellenStand(jahr: number, q: Db | Tx = db): Promise<E
         gte(leistungstag, kalenderjahrZeitraum(jahr - 1).von),
         lte(leistungstag, kalenderjahrZeitraum(jahr).bis),
         // Das Inland gleich in der Datenbank weglassen; ob das Land zählt, entscheidet euLand
-        sql`(${i.buyer} ->> 'land' <> ${land.inland} or ${i.taxTreatment} = 'eu_sonstige')`,
+        sql`(${i.buyer} ->> 'land' <> ${land.inland} or ${i.taxTreatment} in ('eu_sonstige', 'oss_lieferung', 'oss_leistung'))`,
       ),
     );
   const rechnungen = zeilen
@@ -97,13 +104,14 @@ export async function euSchwellenStand(jahr: number, q: Db | Tx = db): Promise<E
     })
     .filter((r) => r.einordnung !== "zaehlt_nicht")
     .toSorted((a, b) => b.leistungstag.localeCompare(a.leistungstag) || b.nummer.localeCompare(a.nummer, "de", { numeric: true }));
-  return { ...euSchwelle(rechnungen, jahr), rechnungen };
+  const { ossSeit, ossOhneSchwelle } = await loadCompany(q);
+  return { ...euSchwelle(rechnungen, jahr, ossOhneSchwelle ? ossSeit : null), rechnungen };
 }
 
 /** Stand des laufenden Jahres für die Übersicht, ohne die einzelnen Rechnungen */
-export async function euSchwelleLaufendesJahr(heute: string): Promise<{ stand: EuSchwellenStand; heute: string }> {
-  const { rechnungen: _rechnungen, ...stand } = await euSchwellenStand(kalenderjahr(heute));
-  return { stand, heute };
+export async function euSchwelleLaufendesJahr(heute: string): Promise<{ stand: EuSchwellenStand; heute: string; ossSeit: string | null }> {
+  const [{ rechnungen: _rechnungen, ...stand }, { ossSeit }] = await Promise.all([euSchwellenStand(kalenderjahr(heute)), loadCompany()]);
+  return { stand, heute, ossSeit };
 }
 
 export class EuSchwelleError extends InvoiceError {
@@ -112,11 +120,16 @@ export class EuSchwelleError extends InvoiceError {
     readonly vorjahr: Cents,
     readonly laufend: Cents,
     readonly rechnung: Cents,
+    readonly verzicht: boolean,
+    /** Nimmt die Firma am Tag der Leistung am One-Stop-Shop teil? */
+    readonly teilnahme: boolean,
   ) {
     super(
-      vorjahr > EU_SCHWELLE
-        ? `Deine Umsätze an Privatkunden in anderen EU-Ländern lagen ${jahr - 1} über ${formatEuro(EU_SCHWELLE)}. Prüfe die ausländische Umsatzsteuer und schreibe die Rechnung von Hand fest.`
-        : `Mit dieser Rechnung liegen deine Umsätze an Privatkunden in anderen EU-Ländern ${jahr} über ${formatEuro(EU_SCHWELLE)}. Prüfe die ausländische Umsatzsteuer und schreibe die Rechnung von Hand fest.`,
+      verzicht
+        ? "Du hast auf die Schwelle für Privatkunden in anderen EU-Ländern verzichtet, dort gilt ab der ersten Rechnung die Umsatzsteuer im Land des Kunden. Wähle eine Behandlung mit der Steuer des Kundenlands (OSS) oder schreibe die Rechnung von Hand fest."
+        : vorjahr > EU_SCHWELLE
+          ? `Deine Umsätze an Privatkunden in anderen EU-Ländern lagen ${jahr - 1} über ${formatEuro(EU_SCHWELLE)}. Prüfe die ausländische Umsatzsteuer und schreibe die Rechnung von Hand fest.`
+          : `Mit dieser Rechnung liegen deine Umsätze an Privatkunden in anderen EU-Ländern ${jahr} über ${formatEuro(EU_SCHWELLE)}. Prüfe die ausländische Umsatzsteuer und schreibe die Rechnung von Hand fest.`,
     );
     this.name = "EuSchwelleError";
   }
@@ -126,16 +139,18 @@ export class EuSchwelleError extends InvoiceError {
  * Rückfrage vor der Rechnung, mit der die Schwelle überschritten wird, und danach vor jeder weiteren: Ihr Leistungsort liegt
  * im Land des Kunden (Abschn. 3a.9a Abs. 1 Satz 1 Nr. 1 Satz 3 UStAE). Ist bei „EU: Dienstleistung ohne Reverse Charge“ der
  * Ort schon im Ausland bestätigt, fragt Haben nach der Überschreitung nicht mehr. Bestätigt gilt nur für dieselben Beträge.
+ * Nach einem Verzicht (§ 3a Abs. 5 Satz 4, § 3c Abs. 4 Satz 2 UStG) gilt dasselbe ab der ersten Rechnung.
  */
 export async function pruefeEuSchwelle(
   tx: Tx,
   invoice: Pick<Invoice, "kind" | "taxTreatment" | "taxDetails" | "issueDate" | "serviceFrom" | "serviceTo" | "serviceDate">,
   kunde: EuKunde,
   rechnung: Cents,
-  firma: { kleinunternehmer: boolean },
+  firma: { kleinunternehmer: boolean } & OssFirma,
   bestaetigt?: EuSchwelleBestaetigung,
 ): Promise<void> {
-  if (invoice.kind !== "rechnung" || rechnung <= 0) return;
+  // Im One-Stop-Shop gilt die Steuer des Verbrauchslands schon; seine Voraussetzungen prüft ossProbleme
+  if (invoice.kind !== "rechnung" || rechnung <= 0 || istOss(invoice.taxTreatment)) return;
   // Der Leistungstag, den das Festschreiben einfriert; beim Rechnungsaustausch der des Vorgängers
   const tag = invoice.serviceDate ?? leistungsdatum({ belegdatum: invoice.issueDate, leistungVon: invoice.serviceFrom, leistungBis: invoice.serviceTo });
   if (!euLand(invoice.taxTreatment, invoice.taxDetails, kunde, land.inland)) return;
@@ -146,9 +161,47 @@ export async function pruefeEuSchwelle(
   const jahr = kalenderjahr(tag);
   const stand = await euSchwellenStand(jahr, tx);
   const { vorjahr, laufend } = { vorjahr: stand.vorjahr.schwelle, laufend: stand.laufend.schwelle };
-  if (!euSchwelleUeberschritten({ vorjahr, laufend }, rechnung)) return;
-  const schonDarueber = euSchwelleUeberschritten({ vorjahr, laufend }, 0);
+  const verzicht = schwelleVerzichtet(firma, tag);
+  if (!verzicht && !euSchwelleUeberschritten({ vorjahr, laufend }, rechnung)) return;
+  const schonDarueber = verzicht || euSchwelleUeberschritten({ vorjahr, laufend }, 0);
   if (schonDarueber && invoice.taxTreatment === "eu_sonstige") return;
   if (bestaetigt?.vorjahr === vorjahr && bestaetigt.laufend === laufend && bestaetigt.rechnung === rechnung) return;
-  throw new EuSchwelleError(jahr, vorjahr, laufend, rechnung);
+  throw new EuSchwelleError(jahr, vorjahr, laufend, rechnung, verzicht, firma.ossSeit !== null && tag >= firma.ossSeit);
+}
+
+/** Für den Editor (OssKontext in lib/oss.ts); null ohne Teilnahme */
+export async function ossKontext(firma: OssFirma, heute: string): Promise<OssKontext | null> {
+  if (!firma.ossSeit) return null;
+  const jahr = kalenderjahr(heute);
+  const staende = await Promise.all([jahr - 1, jahr, jahr + 1].map((j) => euSchwellenStand(j)));
+  return {
+    ossSeit: firma.ossSeit,
+    ossOhneSchwelle: firma.ossOhneSchwelle,
+    stand: staende.map((s) => ({ jahr: s.jahr, vorjahr: s.vorjahr.schwelle, laufend: s.laufend.schwelle })),
+  };
+}
+
+/**
+ * Was eine Rechnung im One-Stop-Shop (#3657) sperrt: Teilnahme und Schwelle am Leistungstag und was Haben dort nicht abbildet
+ * (ossBelegProbleme). `ohneStand`: für Rollen, die keine Umsätze sehen (#607). Ob die Schwelle
+ * überschritten ist, bleibt dann offen, sonst ließe sich die Summe mit wechselnden Beträgen eingrenzen.
+ */
+export async function ossProbleme(
+  q: Db | Tx,
+  firma: OssFirma,
+  invoice: Pick<Invoice, "taxTreatment" | "variant" | "currency" | "net">,
+  leistungstag: string,
+  ohneStand = false,
+): Promise<string[]> {
+  if (!istOss(invoice.taxTreatment)) return [];
+  const { vorjahr, laufend } = await euSchwellenStand(kalenderjahr(leistungstag), q);
+  const ueber = ohneStand || euSchwelleUeberschritten({ vorjahr: vorjahr.schwelle, laufend: laufend.schwelle }, invoice.net);
+  const teilnahme = ossTeilnahmeProblem(firma, leistungstag, ueber);
+  return [
+    ...(teilnahme ? [teilnahme] : []),
+    ...(ohneStand && !teilnahme && !firma.ossOhneSchwelle
+      ? ["Ob die Umsätze über der Schwelle von 10.000 € liegen und der One-Stop-Shop gilt, prüft Haben beim Festschreiben"]
+      : []),
+    ...ossBelegProbleme(invoice),
+  ];
 }

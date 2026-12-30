@@ -3,9 +3,9 @@ import { LAND_DE } from "./laenderpaket.ts";
 import type { Cents } from "./money.ts";
 import type { OutgoingTaxDetails } from "./outgoing-tax.ts";
 import { monthIndex, monthOfDate, monthOfIndex, periodKey } from "./period.ts";
-import { inEuVatArea, type TaxTreatment } from "./treatment.ts";
+import { inEuVatArea, istOss, type TaxTreatment } from "./treatment.ts";
 import { vatTerritory, type VatTerritory } from "./vat-territories.ts";
-import { kalenderjahr } from "./wirtschaftsjahr.ts";
+import { kalenderjahr, kalenderjahrZeitraum } from "./wirtschaftsjahr.ts";
 
 /*
  * Umsätze an Privatkunden im EU-Ausland (#3656): Bis zur Schwelle bleibt der Leistungsort in Deutschland, darüber liegt er
@@ -50,14 +50,14 @@ export function euKundenland(
   return mitEuFrage(treatment) ? euLand(treatment, details, kunde, inland) : null;
 }
 
-/** Land des Kunden im übrigen Gemeinschaftsgebiet, bei „EU: Sonstige“ des bestätigten Leistungsorts; sonst null */
+/** Land des Kunden im übrigen Gemeinschaftsgebiet, bei „EU: Sonstige“ und im One-Stop-Shop des bestätigten Leistungsorts; sonst null */
 export function euLand(
   treatment: TaxTreatment,
   details: OutgoingTaxDetails | null | undefined,
   kunde: EuKunde | null | undefined,
   inland: string = LAND_DE.inland,
 ): string | null {
-  const place = treatment === "eu_sonstige" ? details?.foreignPlace : null;
+  const place = treatment === "eu_sonstige" || istOss(treatment) ? details?.foreignPlace : null;
   const ort = place?.country ? { land: place.country, plz: place.postalCode, vatTerritory: place.vatTerritory } : kunde;
   const code = ort?.land.trim().toUpperCase();
   if (!ort || !code || code === inland || !inEuVatArea(code)) return null;
@@ -68,6 +68,8 @@ export type EuEinordnung = "schwelle" | "ohne_schwelle" | "zaehlt_nicht" | "unge
 
 /** Wie eine Rechnung an einen Kunden im EU-Ausland zählt; Rechnungen nach § 19 UStG haben die Frage nie gesehen */
 export function euEinordnung(treatment: TaxTreatment, details: OutgoingTaxDetails | null | undefined, leistungstag: string): EuEinordnung {
+  // Im One-Stop-Shop steht die Art der Leistung schon mit der Behandlung fest; sie zählt für die Schwelle des Folgejahres (#3657)
+  if (istOss(treatment)) return "schwelle";
   const angaben = treatment === "kleinunternehmer" ? undefined : details?.euConsumer;
   if (!angaben) return "ungeklaert";
   if (!angaben.isPrivateCustomer) return "zaehlt_nicht";
@@ -112,9 +114,12 @@ export interface EuSchwellenStand {
   laender: { einordnung: Gezeigt; land: string; vorjahr: Cents; laufend: Cents }[];
   /**
    * `vorjahr`: schon im Vorjahr über der Schwelle, also das ganze Jahr im Land des Kunden. `ueberschritten`: im laufenden
-   * Jahr, ab `ueberschreitend`. `keine`: nichts, was zur Schwelle zählt
+   * Jahr, ab `ueberschreitend`. `verzicht`: Ab `verzichtAb` gilt die Schwelle nicht mehr, vorher war sie nicht überschritten.
+   * `keine`: nichts, was zur Schwelle zählt
    */
-  stufe: "keine" | "darunter" | "ueberschritten" | "vorjahr";
+  stufe: "verzicht" | "keine" | "darunter" | "ueberschritten" | "vorjahr";
+  /** Beginn der Teilnahme mit Verzicht auf die Schwelle; null = kein Verzicht in diesem Jahr */
+  verzichtAb: string | null;
   /** Ab vier Fünfteln der Schwelle, 8.000 € */
   nahe: boolean;
   ueberschreitend: EuRechnung | null;
@@ -125,8 +130,8 @@ const summe = (rechnungen: readonly EuRechnung[]): Cents => rechnungen.reduce((s
 const nachLeistungstag = (a: EuRechnung, b: EuRechnung) =>
   a.leistungstag.localeCompare(b.leistungstag) || a.nummer.localeCompare(b.nummer, "de", { numeric: true });
 
-/** Stand zur Schwelle im Kalenderjahr `jahr`, aus den Rechnungen dieses und des vorangegangenen Jahres */
-export function euSchwelle(rechnungen: readonly EuRechnung[], jahr: number): EuSchwellenStand {
+/** Stand zur Schwelle im Kalenderjahr `jahr`, aus den Rechnungen dieses und des vorangegangenen Jahres; ab `verzicht` gilt sie für die Firma nicht mehr */
+export function euSchwelle(rechnungen: readonly EuRechnung[], jahr: number, verzicht: string | null = null): EuSchwellenStand {
   const im = (einordnung: Gezeigt, imJahr: number) =>
     rechnungen.filter((r) => r.netto !== 0 && r.einordnung === einordnung && kalenderjahr(r.leistungstag) === imJahr);
   const summen = (imJahr: number): EuSummen => ({
@@ -147,23 +152,30 @@ export function euSchwelle(rechnungen: readonly EuRechnung[], jahr: number): EuS
   });
   const vorjahr = summen(jahr - 1);
   const laufend = summen(jahr);
-  const stufe = stufeVon(
+  const { von, bis } = kalenderjahrZeitraum(jahr);
+  const verzichtAb = verzicht !== null && verzicht <= bis ? verzicht : null;
+  // Vor dem Verzicht galt die Schwelle noch: Nur diese Rechnungen können sie überschreiten
+  const mitSchwelle = im("schwelle", jahr).filter((r) => verzichtAb === null || r.leistungstag < verzichtAb);
+  const ohneVerzicht = stufeVon(
     vorjahr.schwelle,
-    laufend.schwelle,
+    summe(mitSchwelle),
     laender.some((l) => l.einordnung === "schwelle"),
   );
+  const ueberschritten = ohneVerzicht === "vorjahr" || ohneVerzicht === "ueberschritten";
+  const stufe = verzichtAb !== null && (verzichtAb <= von || !ueberschritten) ? "verzicht" : ohneVerzicht;
   return {
     jahr,
     vorjahr,
     laufend,
     laender,
     stufe,
-    nahe: umsatzgrenzeNahe(laufend.schwelle, EU_SCHWELLE),
-    ueberschreitend: stufe === "ueberschritten" ? ersteUeberDerSchwelle(im("schwelle", jahr).toSorted(nachLeistungstag)) : null,
+    verzichtAb,
+    nahe: stufe !== "verzicht" && umsatzgrenzeNahe(laufend.schwelle, EU_SCHWELLE),
+    ueberschreitend: stufe === "ueberschritten" ? ersteUeberDerSchwelle(mitSchwelle.toSorted(nachLeistungstag)) : null,
   };
 }
 
-function stufeVon(vorjahr: Cents, laufend: Cents, zaehltEtwas: boolean): EuSchwellenStand["stufe"] {
+function stufeVon(vorjahr: Cents, laufend: Cents, zaehltEtwas: boolean): Exclude<EuSchwellenStand["stufe"], "verzicht"> {
   if (vorjahr > EU_SCHWELLE) return "vorjahr";
   if (laufend > EU_SCHWELLE) return "ueberschritten";
   return zaehltEtwas ? "darunter" : "keine";

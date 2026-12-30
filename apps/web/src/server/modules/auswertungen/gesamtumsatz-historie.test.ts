@@ -167,4 +167,27 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: historische Zahlungsquellen (Po
     expect(result).toMatchObject({ included: 0, complete: false });
     expect(result.items).toContainEqual(expect.objectContaining({ source: "journal", sourceId: payment, occurredOn: "2026-11-05", net: 10_000 }));
   });
+  it("trennt auch die Steuer des Verbrauchslands vom Entgelt (One-Stop-Shop, #3657)", async () => {
+    const original = await f.journal(
+      "import",
+      crypto.randomUUID(),
+      [
+        { account: "1400", debit: 12_000, credit: 0, taxCode: null },
+        { account: "8320", debit: 0, credit: 10_000, taxCode: "OSS" },
+        { account: "1767", debit: 0, credit: 2_000, taxCode: "OSS" },
+      ],
+      "2025-10-01",
+    );
+    const payment = await f.journal("import", crypto.randomUUID(), [
+      { account: "1200", debit: 12_000, credit: 0, taxCode: null },
+      { account: "1400", debit: 0, credit: 12_000, taxCode: null },
+    ]);
+    const [o] = await sql`insert into external_imports (source, external_id, kind, payload_hash, entry_id, payload)
+      values ('test', 'invoice', 'journal', 'a', ${original}, '{}') returning id`;
+    const [p] = await sql`insert into external_imports (source, external_id, kind, payload_hash, entry_id, payload)
+      values ('test', 'payment', 'journal', 'b', ${payment}, '{}') returning id`;
+    await sql`insert into external_import_settlements (payment_import_id, original_import_id) values (${p!.id}, ${o!.id})`;
+    const result = await read.gesamtumsatzForYear(2026);
+    expect(result.items).toContainEqual(expect.objectContaining({ source: "journal", sourceId: payment, occurredOn: "2026-11-05", net: 10_000 }));
+  });
 });
