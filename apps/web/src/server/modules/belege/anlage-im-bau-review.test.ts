@@ -148,9 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     await buchhaltung.completeAsset(actor, row!.id, { date: "2027-02-15", kind: "transport", method: "linear", usefulLifeMonths: 72 }, "2027-03-01");
     // Frist des Abzugs 2020 endet 2023; Investitionsjahr ist 2027 (§ 7g Abs. 3 Satz 1 EStG)
     const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
-    await expect(
-      iab.iabZuordnen(actor, row!.id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true }),
-    ).rejects.toThrow();
+    await expect(iab.iabZuordnen(actor, row!.id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true })).rejects.toThrow();
     // Die Seite Anlagen für 2026 (etwa beim Jahresabschluss im Frühjahr 2027) zeigt die Anlage dort noch im Bau
     const zeile2026 = (await buchhaltung.listAssets(2026)).find((a) => a.id === row!.id)!;
     expect(zeile2026.construction).not.toBeNull();
