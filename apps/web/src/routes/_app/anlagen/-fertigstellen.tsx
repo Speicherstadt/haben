@@ -1,5 +1,15 @@
-import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, formatEuro, constructionCost, lastCostDate, usesUsefulLife } from "@haben/core";
-import { Link, useRouter } from "@tanstack/react-router";
+import {
+  ASSET_KINDS,
+  ASSET_METHODS,
+  type AssetKind,
+  type AssetMethod,
+  assetAccount,
+  formatEuro,
+  constructionCost,
+  lastCostDate,
+  usesUsefulLife,
+} from "@haben/core";
+import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { AnlageDatumFeld } from "../../../components/AnlageDatumFeld.tsx";
@@ -71,6 +81,7 @@ export function CompleteAsset({
   run: ReturnType<typeof useAction>["run"];
 }) {
   const router = useRouter();
+  const { kontenrahmen } = useRouteContext({ from: "/_app" });
   const completeAsset = useServerFn(completeAssetFn);
   const [date, setDate] = useState("");
   const [kind, setKind] = useState<AssetKind>(asset.kind);
@@ -145,6 +156,7 @@ export function CompleteAsset({
         confirmLabel="Fertigstellen"
         facts={[
           { label: "Fertiggestellt am", value: date ? formatDate(date) : "" },
+          { label: "Art", value: `${ASSET_KINDS[kind].label} (${assetAccount(kind, method, kontenrahmen)})` },
           { label: "Herstellungskosten", value: formatEuro(kosten), strong: true },
           { label: "Abschreibung", value: `${ASSET_METHODS[method]}${usefulLifeMonths ? `, ${years.replace(".", ",")} Jahre` : ""}` },
         ]}
@@ -157,8 +169,9 @@ export function CompleteAsset({
         onClose={() => setFragen(false)}
       >
         <p>
-          Haben bucht {formatEuro(kosten)} vom Konto {asset.constructionAccount} auf das Anlagekonto der Art um. Die Umbuchung lässt sich nicht zurücknehmen;
-          bis zur ersten AfA kannst du Abschreibung und Nutzungsdauer noch ändern.
+          Haben bucht {formatEuro(kosten)} vom Konto {asset.constructionAccount} auf das Anlagekonto {assetAccount(kind, method, kontenrahmen)} um. Die
+          Umbuchung lässt sich nicht zurücknehmen; bis zur ersten Abschreibung (AfA) kannst du Abschreibung und Nutzungsdauer noch ändern.
+          {method === "degressiv" && " Degressiv gilt der Höchstsatz; den Satz änderst du ebenso bis zur ersten Abschreibung an der Anlage."}
         </p>
       </ConfirmDialog>
     </section>
