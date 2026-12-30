@@ -4957,6 +4957,13 @@
       "when": 1798655388936,
       "tag": "0707_anders_versendet_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 708,
+      "version": "7",
+      "when": 1798665754336,
+      "tag": "0708_dauerbeleg_neuerfassung",
+      "breakpoints": true
     }
   ]
 }
