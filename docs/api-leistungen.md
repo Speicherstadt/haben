@@ -94,7 +94,7 @@ Ohne `hourlyRateCents` gilt der Satz des Kunden in Haben. Weil `externalId` die 
 
 Ein Programm für Projekte oder Warenwirtschaft liest das [Anlagenverzeichnis](anlagen.md): was eine Anlage gekostet hat, wie sie abgeschrieben wird und welcher Beleg dazugehört. Anlegen, ändern und abschreiben lässt sich eine Anlage nur in Haben.
 
-- **`GET /anlagen?year=2026`** liefert dieselben Anlagen und Zahlen wie die Seite **Anlagen** für das Jahr. `fiscalYear` ist die Zeile des Jahres: Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang und Restbuchwert am Jahresende. `privateUse` nennt die private Nutzung des Jahres, `pending`, ob im Jahr noch etwas zu buchen ist.
+- **`GET /anlagen?year=2026`** liefert dieselben Anlagen und Zahlen wie die Seite **Anlagen** für das Jahr. `fiscalYear` ist die Zeile des Jahres: Buchwert am Jahresanfang, Zugang, AfA, Sonder-AfA, Abgang und Restbuchwert am Jahresende. `privateUse` nennt die private Nutzung des Jahres, `pending`, ob im Jahr noch etwas zu buchen ist. Eine [Anlage im Bau](anlagen.md#anlage-im-bau) steht bis zur Fertigstellung mit dem Konto im Bau in `account` und ihren Kosten als Zugang, ohne AfA.
 
   Ohne `year` gilt das laufende Wirtschaftsjahr. `status=active` zeigt nur Anlagen im Bestand, `status=disposed` nur abgegangene.
 - **`GET /anlagen/{id}`** liefert die Stammdaten, den Stand von heute (`status`) und den ganzen Abschreibungsplan bis zum Ende der Nutzungsdauer oder bis zum Abgang (`schedule`). Steht nur noch der Erinnerungswert, reicht der Plan bis zum laufenden Jahr.

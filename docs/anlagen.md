@@ -47,6 +47,22 @@ Im Abschnitt **Anlage** kannst du eingerichtete Kostenstellen für KOST1 und KOS
 
 Außerdem: [Degressive AfA und Elektrofahrzeuge](anlagen-degressiv.md), [Investitionsabzugsbetrag und Sonder-AfA](anlagen-iab.md), [Gemietete und geleaste Fahrzeuge](anlagen-leasing.md), [Fahrräder und E-Bikes](anlagen-fahrrad.md).
 
+## Anlage im Bau
+
+Entsteht eine Anlage über Monate aus mehreren Rechnungen, etwa ein Spezialanhänger mit Fahrgestell, Aufbau und Ausstattung, ist sie bis zur Fertigstellung **im Bau**. Ihre Kosten sammeln sich ohne AfA auf dem Konto im Bau, SKR03 0498, SKR04 0785 („Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau“).
+
+1. **Erste Rechnung:** Buche sie als Anlagegut und setze das Häkchen **Anlage im Bau**. Art, Abschreibung und Nutzungsdauer sind bis zur Fertigstellung nur ein Vorschlag.
+2. **Weitere Rechnungen:** Wähle am Beleg die Anlage unter den vorhandenen ([Nachträgliche Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten)). Die Vorsteuer zieht jede Rechnung in ihrem eigenen Zeitraum.
+3. **Fertigstellen:** An der Anlage trägst du den Tag ein, ab dem du sie wie vorgesehen nutzen kannst, dazu Art, Abschreibung und Nutzungsdauer. Haben bucht die Herstellungskosten auf das Anlagekonto der Art um, etwa SKR03 0380 oder SKR04 0560. Das ändert den Gewinn nicht und lässt sich nicht zurücknehmen.
+
+Abgeschrieben wird ab dem Monat der Fertigstellung ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html), [§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)). Bei 10.000 € im März, 5.000 € im Juni und 3.000 € im September 2026, fertig im Februar 2027, linear über 6 Jahre: 2026 keine AfA, 2027 2.750 €, 2028 bis 2032 je 3.000 €, 2033 250 €.
+
+Bis zur Fertigstellung steht die Anlage im Verzeichnis mit **Im Bau** und ihren bisherigen Kosten; **AfA … buchen** lässt sie aus. In der Anlage AVEÜR erscheint sie erst im Jahr der Fertigstellung, als Zugang mit allen Herstellungskosten. Dieser Ausweis ist eine Lesart des Vordrucks: **mit Steuerberatung abstimmen**. In der E-Bilanz stehen die Kosten unter „Geleistete Anzahlungen und Anlagen im Bau“, die Fertigstellung im Anlagenspiegel als Umbuchung.
+
+Ein [Investitionsabzugsbetrag](anlagen-iab.md) lässt sich der Anlage schon im Bau zuordnen. Hinzurechnung und Herabsetzung zählen erst im Jahr der Fertigstellung ([§ 7g Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__7g.html)); dann prüft Haben auch die Frist von drei Jahren und die Grenze von 50 % der Herstellungskosten.
+
+Nicht dabei: Anzahlungen vor der Lieferung (SKR03 0499, SKR04 0795), eigene Arbeitszeit und Gemeinkosten. Im Bau gibt es keine Sonder-AfA, keinen Abgang und keine Privatnutzung, und die Anlage wird kein GWG und kein Sammelposten. Nach der Fertigstellung nimmt sie nur noch Kosten mit einem späteren Tag an, als nachträgliche Herstellungskosten.
+
 ## In der EÜR
 
 Die [EÜR](auswertungen-euer.md) bekommt je nach Bedarf diese Zeilen:

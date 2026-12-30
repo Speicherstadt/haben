@@ -72,7 +72,7 @@ Auf die restlichen 54 Monate verteilen sich 2.700,00 € + 600,00 € = 3.300,00
 - Sie wird nach der Staffel für Elektrofahrzeuge, mit Sonder-AfA oder mit einem Jahr Nutzungsdauer abgeschrieben, und die Kosten fallen nach dem Jahr der Anschaffung an oder du hast die Anlage übernommen.
 - Die Positionen haben eine andere Kostenstelle als die Anlage, oder die Anlage steht auf einem Konto eines früheren Kontenrahmens.
 
-Investitionsabzugsbetrag und nachträgliche Anschaffungskosten gehen an derselben Anlage nicht zusammen, egal in welcher Reihenfolge. Nach Kosten aus einem späteren Jahr nimmt die Anlage auch keine Sonder-AfA mehr an.
+Investitionsabzugsbetrag und nachträgliche Anschaffungskosten gehen an derselben Anlage nicht zusammen, egal in welcher Reihenfolge. Ausgenommen sind die Kosten einer [Anlage im Bau](anlagen.md#anlage-im-bau) bis zu ihrer Fertigstellung. Nach Kosten aus einem späteren Jahr nimmt die Anlage auch keine Sonder-AfA mehr an.
 
 ## Mehrere Anlagegüter auf einer Rechnung
 
