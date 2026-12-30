@@ -1,20 +1,20 @@
 [Unit]
 Description=Haben – Caddy (TLS)
-After=haben-app.service
+Requires=haben-caddy.socket
+After=haben-caddy.socket haben-app.service
+# Nach fünf Fehlstarts, etwa mit einem Tippfehler im Caddyfile, gäbe systemd sonst auch den Socket auf
+StartLimitIntervalSec=0
 
 [Container]
 ContainerName=haben-caddy
 Image=docker.io/library/caddy:2
 Network=haben.network
-PublishPort=80:80
-PublishPort=443:443
-# HTTP/3 (QUIC); ohne fällt der Browser auf HTTP/2 zurück
-PublishPort=443:443/udp
 Volume=%h/.config/haben/Caddyfile:/etc/caddy/Caddyfile:ro
 Volume=haben-caddy.volume:/data
 
 [Service]
 Restart=always
+RestartSec=2
 
 [Install]
 WantedBy=default.target

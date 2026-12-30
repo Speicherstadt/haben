@@ -96,6 +96,7 @@ Es braucht Podman 5.0 oder neuer und die Ports 80 und 443 für einen normalen Nu
 | Units | `haben-firma1-*` in `~/.config/containers/systemd`, der Timer des Backups in `~/.config/systemd/user` |
 | Schlüssel | Podman-Secrets `haben-firma1-*`, nicht in Dateien. Anzeigen: `podman secret inspect --showsecret haben-firma1-encryption-key` |
 | Protokoll | `journalctl --user -u haben-firma1-app` |
+| Ports 80 und 443 | `haben-proxy-caddy.socket` in `~/.config/systemd/user` |
 
 Die Befehle sind dieselben, mit diesen Unterschieden:
 
@@ -106,6 +107,7 @@ Die Befehle sind dieselben, mit diesen Unterschieden:
 - `backup-zeit` und `--backup-zeit` ändern den Timer, nicht `BACKUP_TIME`.
 - `update` ändert in den Units nur die Version. Neues aus den Vorlagen in `deploy/quadlet` überträgst du selbst.
 - In den übrigen Anleitungen für Quadlets, etwa zum [Zurücknehmen eines Updates](installation-updates.md#update-zurücknehmen), heißt `haben-…` hier `haben-<name>-…` und `~/.config/haben` hier `~/haben/<name>`. Statt `:latest` nimmst du in den Befehlen die Version aus `Image=` der Unit, statt `podman auto-update` den Befehl `update`.
+- Einen gemeinsamen Caddy aus 0.20.0 lässt das Werkzeug, wie er ist. Er zeigt Haben [für alle Besucher dieselbe Adresse](installation-probleme.md#netz-und-reverse-proxy), bis du ihn umstellst.
 - [Von Hand](installation-instanzen-von-hand.md#von-hand) angelegte Quadlets erfasst das Werkzeug nicht.
 
 ## Ausgabe für Programme

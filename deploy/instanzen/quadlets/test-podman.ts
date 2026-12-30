@@ -46,6 +46,8 @@ const zustand = () => ({
   /** Befehle, die scheitern: Anfang der Zeile */
   kaputt: new Set<string>(),
   aenderung: false,
+  /** network-online.target des Systems */
+  netzBereit: true,
 });
 
 /** Antwort von systemctl show auf ActiveState und Co. */
@@ -139,6 +141,7 @@ function nachbau(dir: string, basis: string, units: string) {
     const aufruf = [programm, ...args].join(" ");
     aufrufe.push(aufruf);
     if ([...z.kaputt].some((k) => aufruf.startsWith(k))) return fehler();
+    if (aufruf === "systemctl is-active network-online.target") return z.netzBereit ? ok("active\n") : { code: 3, stdout: "inactive\n", stderr: "" };
     if (programm === "systemctl") return systemctl(args.slice(1));
     if (programm === "podman") return podman(args, optionen.env, optionen.eingabe);
     if (programm === "unzip") return bunAusfuehren([programm, ...args], optionen);

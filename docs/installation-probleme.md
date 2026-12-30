@@ -14,6 +14,8 @@ description: >-
 
 Die Zeile im Log trägt dieselbe Fehler-ID: Mit `docker compose logs app | grep -A 20 3f9a1c07` bzw. `journalctl --user -u haben-app | grep -A 20 3f9a1c07` findest du sie, im Textformat mit Fehlermeldung und Stack in den Zeilen darunter. Beides gehört in ein Issue, wenn du den Fehler meldest.
 
+**Quadlets starten erst nach 90 Sekunden.** Sie warten auf `network-online.target`, und kein Dienst des Systems fordert es an. Einmal als root: `systemctl add-wants multi-user.target network-online.target && systemctl start network-online.target`.
+
 **`haben-app` startet nicht, Fehler beim Mount von `/opt/eric`.** Podman bricht ab, wenn das Quellverzeichnis eines Bind-Mounts fehlt. Lege ERiC dort ab oder lass die `Volume`-Zeile auskommentiert.
 
 **„DATABASE_URL fehlt“ oder Verbindungsfehler beim Start.** Prüfe die Adresse und das Passwort der darin genannten Datenbankrolle. Bei Quadlets enthält `haben-database-url` den App-Zugang; bei getrennten Rollen enthält `haben-migration-database-url` den Eigentümerzugang mit dem Passwort aus `haben-db-password`. Beachte: Postgres übernimmt `POSTGRES_PASSWORD` nur beim ersten Anlegen des Volumes. Ein später geändertes Secret ändert das Passwort in der Datenbank nicht.
@@ -63,6 +65,13 @@ Siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 **Die Vorschau von Rechnungen, Angeboten, Lieferscheinen oder Dateien im Archiv bleibt leer oder zeigt „Verbindung abgelehnt“.** Die Vorschau ist ein eingebettetes Fenster (iframe) auf derselben Adresse. Setzt der Reverse Proxy `X-Frame-Options DENY`, verbietet das auch diese Einbettung. Stell den Header auf `SAMEORIGIN` um, so steht es im mitgelieferten `Caddyfile` und in `compose.yml`; vor fremden Seiten schützt die App selbst.
 
 **Eine Änderung am `Caddyfile` wirkt nicht (Quadlets).** Editoren und `sed -i` legen eine neue Datei an, der Bind-Mount zeigt weiter auf die alte; `caddy reload` reicht deshalb nicht. Starte den Container neu: `systemctl --user restart haben-caddy`.
+
+**Alle Besucher haben dieselbe Adresse (Quadlets bis 0.20.0).** Podman nimmt die Verbindungen für `PublishPort` ohne root mit einem eigenen Prozess an, und Haben zählt die Anmeldeversuche aller Besucher zusammen. Mit `haben-caddy.socket` öffnet systemd die Ports. So stellst du um, beim [Werkzeug](installation-instanzen-werkzeug.md#mit-podman-quadlets) heißen die Units `haben-proxy-caddy` und das Caddyfile liegt in `~/haben/proxy`:
+
+1. `deploy/quadlet/haben-caddy.socket` aus dem aktuellen Release nach `~/.config/systemd/user/` legen, beim Werkzeug als `haben-proxy-caddy.socket`.
+2. In `haben-caddy.container` die drei Zeilen `PublishPort=` löschen und unter `[Unit]` `Requires=haben-caddy.socket`, `After=haben-caddy.socket` und `StartLimitIntervalSec=0` eintragen.
+3. Im `Caddyfile` die globalen Optionen durch alles ersetzen, was in `deploy/Caddyfile` vor `haben.example.de {` steht. Eigene Optionen übernehmen.
+4. `systemctl --user daemon-reload`, dann `systemctl --user restart haben-caddy`. Haben ist dabei einige Sekunden nicht erreichbar.
 
 **„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA.
 

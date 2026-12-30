@@ -41,7 +41,7 @@ git fetch --depth 1 origin "refs/tags/$TAG" && git switch --detach FETCH_HEAD
 
 Auch der gemeinsame Caddy behält seine `proxy/compose.yml` und sein `proxy/Caddyfile`. Fehlt in `compose.yml` unter `ports` die Zeile `- "443:443/udp"`, bleibt der Browser bei HTTP/2.
 
-Für HTTP/3 trägst du die Zeile ein, setzt in `Caddyfile` vor `import sites/*.caddy` die globalen Optionen vom Anfang von `deploy/Caddyfile` (`servers { 0rtt off }`, braucht Caddy 2.11) und hebst den Caddy auf die Version des Checkouts an; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
+Für HTTP/3 trägst du die Zeile ein, setzt in `Caddyfile` vor `import sites/*.caddy` die globalen Optionen aus `deploy/compose.yml` (`servers { 0rtt off }`, braucht Caddy 2.11) und hebst den Caddy auf die Version des Checkouts an; alle Instanzen sind dabei einige Sekunden nicht erreichbar:
 
 ```sh
 bun deploy/instanzen/haben-instanzen.ts update --caddy

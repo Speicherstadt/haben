@@ -1,7 +1,8 @@
 /**
  * Der gemeinsame Caddy als Quadlet haben-proxy-caddy: Caddyfile und sites/ liegen wie bei Compose unter <basis>/proxy,
  * die Unit nennt je Instanz deren Netz haben-proxy-<name>. Den laufenden Container hängt das Werkzeug mit podman network
- * connect ein, damit die anderen Instanzen erreichbar bleiben (#1013); beim nächsten Start gilt die Unit.
+ * connect ein, damit die anderen Instanzen erreichbar bleiben (#1013); beim nächsten Start gilt die Unit. Die Ports
+ * bekommt er von systemd (deploy/quadlet/haben-caddy.socket), damit er die Adressen der Besucher sieht.
  */
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -10,31 +11,34 @@ import { abbrechen, type Kontext } from "../kontext.ts";
 import { caddyDateien, netzFuer, proxyDir } from "../proxy.ts";
 import { pruefeName } from "../pruefen.ts";
 import { CADDY_IMAGE } from "../version.ts";
-import { caddyDatei, caddyDerBasis, dateiErsetzen, imageAus, quadletDir } from "./ablage.ts";
+import { caddyDatei, caddyDerBasis, dateiErsetzen, imageAus, quadletDir, timerDir } from "./ablage.ts";
 import { bilderLaden, namen, podman, systemctl, unitsEinlesen } from "./podman.ts";
 import { lauf } from "./zustand.ts";
 
 const CADDY = "haben-proxy-caddy";
-const LOGS = `journalctl --user -u ${CADDY}`;
+const SOCKET = `${CADDY}.socket`;
+const LOGS = `journalctl --user -u ${CADDY} -u ${SOCKET}`;
 export const CADDY_VOLL = `docker.io/library/${CADDY_IMAGE}`;
 
 export function caddyUnit(dir: string, netze: string[], image: string): string {
   return `# Gemeinsamer Caddy für alle Instanzen von Haben, geschrieben von haben-instanzen.ts
 [Unit]
 Description=Haben – gemeinsamer Caddy (TLS)
+Requires=${SOCKET}
+After=${SOCKET}
+# Nach fünf Fehlstarts, etwa mit einem Tippfehler im Caddyfile, gäbe systemd sonst auch den Socket auf
+StartLimitIntervalSec=0
 
 [Container]
 ContainerName=${CADDY}
 Image=${image}
-${netze.map((n) => `Network=${n}.network\n`).join("")}PublishPort=80:80
-PublishPort=443:443
-PublishPort=443:443/udp
-Volume=${dir}/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+${netze.map((n) => `Network=${n}.network\n`).join("")}Volume=${dir}/Caddyfile:/etc/caddy/Caddyfile:ro,Z
 Volume=${dir}/sites:/etc/caddy/sites:ro,Z
 Volume=${CADDY}.volume:/data
 
 [Service]
 Restart=always
+RestartSec=2
 
 [Install]
 WantedBy=default.target
@@ -52,7 +56,7 @@ export async function caddyImage(k: Kontext): Promise<string | undefined> {
   return imageAus((await caddyDerBasis(k)) ?? "");
 }
 
-/** Tauscht in der vorhandenen Unit nur Image und Netze der Instanzen, der Rest bleibt (etwa ein von Hand geänderter Port) */
+/** Tauscht in der vorhandenen Unit nur Image und Netze der Instanzen, der Rest bleibt (etwa eine von Hand gesetzte Grenze) */
 function unitAnpassen(text: string, netze: string[], image: string): string {
   const zeilen = text.split("\n").filter((z) => !/^Network=haben-proxy-[a-z0-9-]+\.network$/.test(z));
   return zeilen.flatMap((z) => (z.startsWith("Image=") ? [`Image=${image}`, ...netze.map((n) => `Network=${n}.network`)] : [z])).join("\n");
@@ -67,8 +71,32 @@ async function unitSchreiben(k: Kontext, image?: string): Promise<string[]> {
   return liste;
 }
 
+/** Eine Vorlage für den Caddy einer einzelnen Installation mit dem Namen des gemeinsamen */
+const vorlage = async (k: Kontext, datei: string) => (await readFile(join(k.vorlagen, datei), "utf8")).replaceAll("haben-caddy", CADDY);
+
+/** Globale Optionen und Umleitung aus deploy/Caddyfile, ohne den Block der Domain */
+async function kopfDerVorlage(k: Kontext): Promise<string> {
+  const text = await vorlage(k, "Caddyfile");
+  const ende = text.indexOf("\nhaben.example.de {");
+  if (ende === -1) throw new Error("deploy/Caddyfile hat einen Aufbau, den das Werkzeug nicht kennt.");
+  return text.slice(0, ende);
+}
+
+/**
+ * Ein neuer Caddy hört nur auf die Ports von systemd. Ein Caddyfile von früher, dessen Unit fehlt, nennt sie nicht: Der
+ * Caddy liefe, und keine Verbindung käme an. Eine vorhandene Unit mit PublishPort= passt dagegen zu ihrem Caddyfile.
+ */
+export async function pruefeCaddyfile(k: Kontext): Promise<void> {
+  const datei = join(proxyDir(k), "Caddyfile");
+  if (existsSync(caddyDatei(k)) || !existsSync(datei) || /\bfd\/\d/.test(await readFile(datei, "utf8"))) return;
+  abbrechen(
+    `${datei} nennt die Ports von systemd nicht (default_bind fd/4), der gemeinsame Caddy bekäme keine Verbindungen; nichts angelegt. Die Datei umbenennen, das Werkzeug schreibt sie dann neu, oder mit --eigener-proxy den Block selbst eintragen.`,
+  );
+}
+
 export async function proxyEintragen(k: Kontext, name: string, domain: string): Promise<void> {
-  await caddyDateien(k, name, domain);
+  await caddyDateien(k, name, domain, await kopfDerVorlage(k));
+  if (!existsSync(caddyDatei(k))) await dateiErsetzen(join(timerDir(k), SOCKET), await vorlage(k, "quadlet/haben-caddy.socket"));
   await writeFile(join(quadletDir(k), `${CADDY}.volume`), `[Volume]\nVolumeName=${CADDY}\n`);
   await unitSchreiben(k);
 }
