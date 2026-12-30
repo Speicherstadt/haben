@@ -72,7 +72,7 @@ docker compose cp backup:/backups "$kopie"
 ls "$kopie/snapshots"
 ```
 
-Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an:
+Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an. Mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) hältst du vorher genauso `podman-auto-update.timer` an, denn er startet das Backup mit.
 
 ```sh
 systemctl --user disable --now haben-backup.timer
@@ -80,8 +80,6 @@ kopie="haben-repository-$(date +%Y-%m-%d-%H%M%S).tar"
 podman volume export haben-backups --output "$kopie"
 tar -tf "$kopie" | grep 'snapshots/.'
 ```
-
-Mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) hältst du genauso vorher `podman-auto-update.timer` an, denn er startet das Backup mit.
 
 In Kubernetes läuft das Backup im Pod der App. `restore.enabled` stoppt beide und hängt das Repository in einem eigenen Pod ein, [mit Flux](kubernetes.md#mit-flux) setzt du es per Commit:
 

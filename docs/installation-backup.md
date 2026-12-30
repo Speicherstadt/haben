@@ -126,7 +126,7 @@ systemctl --user restart haben-backup.timer
 systemctl --user list-timers haben-backup.timer
 ```
 
-`list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht.
+`list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht. Mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) muss `podman-auto-update.timer` am selben Tag nach dem Backup laufen.
 
 ### Dokumentenspeicher prüfen und aufräumen
 
