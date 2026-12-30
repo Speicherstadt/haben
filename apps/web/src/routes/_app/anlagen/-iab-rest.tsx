@@ -7,9 +7,10 @@ import { correctIabFn } from "../../../server/functions/assets.ts";
 import type { Aendern, Position, Zuordnung } from "./-iab.tsx";
 
 /**
- * Was „Rest zurücknehmen“ außer dem Betrag noch ändert: Ist die zugeordnete Anlage am Ende der Frist noch im Bau, fällt die
- * Zuordnung mit weg (iabRestZuruecknehmen, #3466). Das lässt sich nicht rückgängig machen; Rückfrage und Meldung nennen es. Die
- * Zeile nennt die Anlagen, der Satz darunter nur den Grund.
+ * Was „Rest zurücknehmen“ außer dem Betrag noch ändert: Ist für die zugeordnete Anlage nach der Frist keine Fertigstellung
+ * eingetragen, fällt die Zuordnung mit weg (iabRestZuruecknehmen, #3466). Das lässt sich nicht rückgängig machen; Rückfrage und
+ * Meldung nennen es. Die Zeile nennt die Anlagen, der Satz darunter, was vorher zu tun wäre: Haben weiß nur, dass nichts
+ * eingetragen ist, nicht, ob die Anlage in der Frist fertig wurde.
  */
 export function restFolgen(
   iabId: string,
@@ -22,7 +23,9 @@ export function restFolgen(
   const eine = anlagen.length === 1;
   return {
     facts: [{ label: eine ? "Zuordnung fällt weg" : "Zuordnungen fallen weg", value: liste }],
-    satz: `${eine ? "Die Anlage war" : "Die Anlagen waren"} am Ende der Frist noch im Bau; ihr Betrag wurde nicht hinzugerechnet.`,
+    satz: eine
+      ? "Für die Anlage ist noch keine Fertigstellung eingetragen. Wurde sie bis zum Ende der Frist fertig, brich ab und stelle sie zuerst fertig."
+      : "Für die Anlagen ist noch keine Fertigstellung eingetragen. Wurde eine davon bis zum Ende der Frist fertig, brich ab und stelle sie zuerst fertig.",
     meldung: `IAB-Rest für ${abzugsjahr} korrigiert, ${eine ? `die Zuordnung zu ${liste} ist` : `die Zuordnungen zu ${liste} sind`} aufgehoben.`,
   };
 }
