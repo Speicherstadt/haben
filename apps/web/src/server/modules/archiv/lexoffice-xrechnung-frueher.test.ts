@@ -147,4 +147,57 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML früherer Belege nachlade
     await lauf();
     expect(asked).toEqual(["a", "a"]);
   });
+
+  it("nennt am XML den Lauf, der es brachte, auch wenn das PDF schon früher nachgeladen wurde", async () => {
+    await frueher(["a"], () => json({}, 500));
+    // Zweiter Lauf der alten Fassung: nur das PDF kam nach, nach dem XML hat niemand gefragt
+    answer = (file, accept) => (accept === "application/xml" ? json({}, 404) : pdf(file));
+    await lauf();
+    await sql`update lexoffice_imports set progress = progress - 'xmlGefragt'`;
+    await new Promise((r) => setTimeout(r, 50));
+    const vorher = new Date();
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : pdf(file));
+    await lauf();
+    const file = (await detail()).files.find((f) => f.mimeType.endsWith("xml"))!;
+    expect(file.reloadedAt!.getTime()).toBeGreaterThanOrEqual(vorher.getTime());
+  });
+
+  it("XML aus Lauf 2 bleibt als nachgeladen gekennzeichnet, wenn seine PDF-Ansicht erst in Lauf 3 kommt", async () => {
+    await frueher(["a"], () => json({}, 500));
+    answer = (file, accept) => (accept === "application/pdf" ? json({}, 500) : xml(file));
+    await lauf();
+    answer = (file, accept) => (accept === "application/pdf" ? pdf(file) : xml(file));
+    await lauf();
+    expect((await detail()).files.map((f) => [f.mimeType, f.reloadedAt !== null])).toEqual([
+      ["application/xml", true],
+      ["application/pdf", true],
+    ]);
+  });
+
+  it("Nachreichen von Hand verklemmt sich nicht mit einem Abruf derselben Kette", async () => {
+    await frueher(["a"]);
+    const [row] = await sql`select id, import_id from lexoffice_vouchers where lexoffice_id = ${VOUCHER.id}`;
+    const { attachLexofficeXml } = await import("./lexoffice-xrechnung.ts");
+    let los = () => {};
+    const begonnen = new Promise<void>((r) => (los = r));
+    const [z] =
+      await sql`insert into lexoffice_vouchers (lexoffice_id, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      select 'zweiter', import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw from lexoffice_vouchers where id = ${row!.id} returning id`;
+    const stand = (tx: postgres.TransactionSql, id: string) =>
+      tx`insert into legacy_file_states (voucher_id, import_id, state, role, message, created_by) values (${id}, ${row!.import_id}, 'kein_anhang', 'xml', 'x', 'test-user')`;
+    const abruf = sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'test-user', true)`;
+      await stand(tx, z!.id);
+      los();
+      await new Promise((r) => setTimeout(r, 500));
+      await stand(tx, row!.id);
+    });
+    await begonnen;
+    const r = await Promise.allSettled([
+      abruf,
+      attachLexofficeXml(actor, row!.id, { filename: "x.xml", bytes: new TextEncoder().encode(UBL.replace(/(<cbc:ID>)[^<]*/, `$1${VOUCHER.voucherNumber}`)) }),
+    ]);
+    const fehler = r.flatMap((x) => (x.status === "rejected" ? [String((x.reason as Error).cause ?? x.reason)] : []));
+    expect(fehler).toEqual([]);
+  });
 });

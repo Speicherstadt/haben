@@ -181,15 +181,15 @@ export async function legacyVoucherDetail(id: string) {
       accountingTypeDecidable: accountingTypeDecidable(voucher.accountingType),
       tags,
     },
-    // Von einem späteren Abruf angehängt: Zeitpunkt des Stands „nachgeladen“ zu Rolle und Quell-ID der Datei. Das PDF neben einem
-    // nachgeladenen XML trägt dieselbe Kennung, lag aber schon vorher im Archiv
+    // Von einem späteren Abruf angehängt: Ein Stand „nachgeladen“ nennt Rolle und Quell-ID. PDF und XML eines Anhangs teilen sich
+    // beides, deshalb gilt der Zeitpunkt der Datei und nicht der des Stands
     files: files.map(({ createdAt, ...f }) => ({
       ...f,
       reloadedAt:
-        fileState.history.find(
-          (s) =>
-            s.state === "nachgeladen" && s.role === f.role && s.sourceFileId === (f.role === "anhang" ? f.lexofficeFileId : null) && s.createdAt <= createdAt,
-        )?.createdAt ?? null,
+        createdAt > voucher.createdAt &&
+        fileState.history.some((s) => s.state === "nachgeladen" && s.role === f.role && s.sourceFileId === (f.role === "anhang" ? f.lexofficeFileId : null))
+          ? createdAt
+          : null,
     })),
     dunnings,
     fileState,
