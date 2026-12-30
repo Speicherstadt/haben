@@ -93,7 +93,7 @@ export interface AdditionInput {
  * Warum die Anlage im Bau diese Kosten nicht annimmt (#3466): Bis zur Fertigstellung gibt es keinen Plan, keine Wertgrenze und
  * keine Sperre durch einen Investitionsabzugsbetrag; der kommt erst im Jahr der Fertigstellung zum Zug (§ 7g Abs. 2 EStG).
  */
-function bauProblems(company: Company, asset: Asset, input: AdditionInput): string[] {
+function constructionProblems(company: Company, asset: Asset, input: AdditionInput): string[] {
   const problems: string[] = [];
   if (asset.constructionAccount !== ASSET_ACCOUNTS[company.kontenrahmen].imBau)
     problems.push(`Die Anlage steht auf Konto ${asset.constructionAccount} eines früheren Kontenrahmens`);
@@ -103,7 +103,7 @@ function bauProblems(company: Company, asset: Asset, input: AdditionInput): stri
 
 /** Warum die Anlage diese nachträglichen Kosten nicht annimmt; leer = in Ordnung */
 export async function additionProblems(q: Db | Tx, company: Company, asset: Asset, input: AdditionInput): Promise<string[]> {
-  if (imBau(asset)) return bauProblems(company, asset, input);
+  if (imBau(asset)) return constructionProblems(company, asset, input);
   // Bis zur Fertigstellung sind es Herstellungskosten; sie stünden nach der Umbuchung noch auf dem Konto im Bau
   if (asset.completionEntryId && input.date <= asset.acquisitionDate)
     return [`Die Anlage ist am ${datumDeutsch(asset.acquisitionDate)} fertiggestellt; Kosten bis zu diesem Tag nimmt sie nicht mehr an`];

@@ -20,7 +20,7 @@ export interface AnlageAngabe {
   /** Text im Feld „Nutzungsdauer in Jahren“ */
   years: string;
   /** Neue Anlage im Bau (#3466): Kosten auf dem Konto im Bau, AfA erst ab der Fertigstellung */
-  imBau: boolean;
+  underConstruction: boolean;
 }
 
 /** Anlagen und Positionen des Formulars nach einer Änderung an beiden */
@@ -36,7 +36,7 @@ const ausGespeichert = (asset: Gespeichert | null, key: number): AnlageAngabe =>
   kind: asset?.kind ?? "edv",
   method: asset?.method ?? "digital",
   years: asset?.usefulLifeMonths ? String(asset.usefulLifeMonths / 12) : "",
-  imBau: asset?.underConstruction === true && !asset.assetId,
+  underConstruction: asset?.underConstruction === true && !asset.assetId,
 });
 
 /**
@@ -113,7 +113,7 @@ export function anlagenFuerSpeichern(anlagen: readonly AnlageAngabe[], positione
     kind: a.kind,
     method: a.method,
     usefulLifeMonths: usesUsefulLife(a.method) ? parseUsefulLifeMonths(a.years) : null,
-    ...(a.assetId ? { assetId: a.assetId } : a.imBau ? { underConstruction: true } : {}),
+    ...(a.assetId ? { assetId: a.assetId } : a.underConstruction ? { underConstruction: true } : {}),
   }));
   const nummern = new Map(
     mehrere ? positionen.filter((p) => p.category === "anlage").map((p) => [p.key, anlagen.indexOf(anlageDerPosition(p, anlagen)!) + 1] as const) : [],

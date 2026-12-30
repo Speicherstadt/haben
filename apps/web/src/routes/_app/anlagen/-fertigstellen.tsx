@@ -1,4 +1,4 @@
-import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, formatEuro, herstellungskosten, letzteKosten, usesUsefulLife } from "@haben/core";
+import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, formatEuro, constructionCost, lastCostDate, usesUsefulLife } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
@@ -11,7 +11,7 @@ import { Select } from "../../../components/Select.tsx";
 import { formatDate, parseUsefulLifeMonths } from "../../../lib/format.ts";
 import type { useAction } from "../../../lib/use-action.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
-import { fertigstellenFn, type getAssetDetail } from "../../../server/functions/assets.ts";
+import { completeAssetFn, type getAssetDetail } from "../../../server/functions/assets.ts";
 
 /*
  * Anlage im Bau (#3466): Statt des Abschreibungsplans zeigt die Seite die Kosten bis heute und das Fertigstellen. Art,
@@ -21,7 +21,7 @@ import { fertigstellenFn, type getAssetDetail } from "../../../server/functions/
 type Asset = Awaited<ReturnType<typeof getAssetDetail>>["asset"];
 
 /** Die Kosten der Anlage im Bau mit ihren Belegen */
-export function KostenImBau({ asset }: { asset: Asset }) {
+export function ConstructionCosts({ asset }: { asset: Asset }) {
   const kosten = [{ date: asset.constructionStart!, amount: asset.cost, documentId: asset.documentId }, ...asset.additions];
   return (
     <section className="card stack" aria-labelledby="bau-heading">
@@ -30,7 +30,7 @@ export function KostenImBau({ asset }: { asset: Asset }) {
         Die Kosten stehen bis zur Fertigstellung auf Konto {asset.constructionAccount} und werden noch nicht abgeschrieben.
       </p>
       <div className="small">
-        Herstellungskosten bisher {formatEuro(herstellungskosten(asset.cost, asset.additions))}:
+        Herstellungskosten bisher {formatEuro(constructionCost(asset.cost, asset.additions))}:
         <ul style={{ margin: 0, paddingLeft: 20 }}>
           {kosten.map((k) => (
             <li key={`${k.documentId}-${k.date}-${k.amount}`}>
@@ -51,7 +51,7 @@ export function KostenImBau({ asset }: { asset: Asset }) {
 }
 
 /** Formular „Fertigstellen“ mit Rückfrage; die Umbuchung lässt sich nicht zurücknehmen */
-export function Fertigstellen({
+export function CompleteAsset({
   asset,
   elektroOffered,
   busy,
@@ -63,7 +63,7 @@ export function Fertigstellen({
   run: ReturnType<typeof useAction>["run"];
 }) {
   const router = useRouter();
-  const fertigstellen = useServerFn(fertigstellenFn);
+  const completeAsset = useServerFn(completeAssetFn);
   const [date, setDate] = useState("");
   const [kind, setKind] = useState<AssetKind>(asset.kind);
   const [method, setMethod] = useState<AssetMethod>(asset.method);
@@ -74,7 +74,7 @@ export function Fertigstellen({
     date: date ? null : "Trag den Tag ein, ab dem die Anlage genutzt werden kann.",
     years: usesUsefulLife(method) && !usefulLifeMonths ? "Trag die Nutzungsdauer in Jahren ein, etwa 3 oder 2,5." : null,
   });
-  const kosten = herstellungskosten(asset.cost, asset.additions);
+  const kosten = constructionCost(asset.cost, asset.additions);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -92,7 +92,7 @@ export function Fertigstellen({
         <fieldset className="stack fieldset-plain" disabled={busy}>
           <Field label="Fertiggestellt am" error={error("date")}>
             {(control) => (
-              <AnlageDatumFeld {...control} value={date} onChange={setDate} min={letzteKosten(asset.constructionStart!, asset.additions)} required />
+              <AnlageDatumFeld {...control} value={date} onChange={setDate} min={lastCostDate(asset.constructionStart!, asset.additions)} required />
             )}
           </Field>
           <div className="form-row cols-2">
@@ -137,7 +137,7 @@ export function Fertigstellen({
         ]}
         onConfirm={() =>
           run(async () => {
-            await fertigstellen({ data: { id: asset.id, fertigstellung: { date, kind, method, usefulLifeMonths } } });
+            await completeAsset({ data: { id: asset.id, completion: { date, kind, method, usefulLifeMonths } } });
             await router.invalidate({ sync: true });
           }, "Fertiggestellt und umgebucht.")
         }

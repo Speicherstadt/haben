@@ -1,5 +1,5 @@
 import { depreciationSchedule, type ScheduleAsset, type ScheduleYear } from "./afa.ts";
-import { alsHergestellt } from "./afa-herstellung.ts";
+import { asCompleted } from "./afa-herstellung.ts";
 import { additionParts, additionsIn, costUntil, hasSeparateAdditions, withFirstYearAdditions } from "./afa-nachtrag.ts";
 import { afaJahr as wirtschaftsjahrVon } from "./afa-stufenplan.ts";
 import { EBILANZ_KONTEN } from "./ebilanz.ts";
@@ -74,7 +74,7 @@ export function anlagenspiegelZeile(
 
 /**
  * Eine Anlage im Bau (#3466): `constructionStart` ist der Tag der ersten Kosten, `fertig` ob `acquisitionDate` schon die
- * Fertigstellung ist; `herabsetzung` nach § 7g Abs. 2 EStG mindert wie bei jeder Anlage den Zugang ihres Anlagekontos.
+ * AssetCompletion ist; `herabsetzung` nach § 7g Abs. 2 EStG mindert wie bei jeder Anlage den Zugang ihres Anlagekontos.
  */
 export interface AnlagenspiegelBau {
   constructionAccount: string;
@@ -84,8 +84,8 @@ export interface AnlagenspiegelBau {
 }
 
 /**
- * Anlagenspiegel einer Anlage im Bau: bis zum Jahr der Fertigstellung ihre Kosten als Zugang unter der Position des Kontos im
- * Bau („Anlagen im Bau“, § 266 Abs. 2 A.II.4 HGB), im Jahr der Fertigstellung die Herstellungskosten als Umbuchung auf die
+ * Anlagenspiegel einer Anlage im Bau: bis zum Jahr der AssetCompletion ihre Kosten als Zugang unter der Position des Kontos im
+ * Bau („Anlagen im Bau“, § 266 Abs. 2 A.II.4 HGB), im Jahr der AssetCompletion die Herstellungskosten als Umbuchung auf die
  * Position des Anlagekontos (§ 284 Abs. 3 HGB), danach wie jede Anlage. `eingabe.cost` sind die Kosten des ersten Belegs, ohne
  * Herabsetzung. Leer vor den ersten Kosten.
  */
@@ -100,7 +100,7 @@ export function anlagenspiegelBau(
   const start = jahr(bau.constructionStart);
   const fertig = bau.fertig ? jahr(eingabe.acquisitionDate) : Number.POSITIVE_INFINITY;
   if (year < start) return [];
-  const hergestellt = alsHergestellt(eingabe);
+  const hergestellt = asCompleted(eingabe);
   const anlage = { ...hergestellt, cost: hergestellt.cost - (bau.herabsetzung ?? 0), account: eingabe.account };
   if (year > fertig) {
     const zeile = anlagenspiegelZeile(kontenrahmen, anlage, schedule, year);

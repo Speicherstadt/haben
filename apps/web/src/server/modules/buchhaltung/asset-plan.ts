@@ -1,5 +1,5 @@
 import {
-  alsHergestellt,
+  asCompleted,
   AssetError,
   costUntil,
   depreciationSchedule,
@@ -17,13 +17,13 @@ type Bau = Pick<AssetRow, "constructionAccount" | "constructionStart" | "complet
 export const imBau = (asset: Pick<Bau, "constructionAccount" | "completionEntryId">): boolean => Boolean(asset.constructionAccount) && !asset.completionEntryId;
 
 /** Ob die Anlage am Ende des Wirtschaftsjahres im Bau stand: nach den ersten Kosten und vor dem Jahr der Fertigstellung */
-export function imBauImJahr(asset: Bau, year: number, beginnMonat: number): boolean {
+export function underConstructionIn(asset: Bau, year: number, beginnMonat: number): boolean {
   if (!asset.constructionStart || wirtschaftsjahrNummer(asset.constructionStart, beginnMonat) > year) return false;
   return !asset.completionEntryId || wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) > year;
 }
 
 /** Zeile einer Anlage im Bau im Verzeichnis: Kosten zu Beginn des Wirtschaftsjahres, Zugang des Jahres und Kosten am Ende */
-export function bauZeile(asset: Asset, year: number, beginnMonat: number): { opening: Cents; addition: Cents; closing: Cents } {
+export function constructionRow(asset: Asset, year: number, beginnMonat: number): { opening: Cents; addition: Cents; closing: Cents } {
   const opening = wirtschaftsjahrNummer(asset.constructionStart!, beginnMonat) < year ? costUntil({ ...asset, beginnMonat }, year - 1) : 0;
   const closing = costUntil({ ...asset, beginnMonat }, year);
   return { opening, addition: closing - opening, closing };
@@ -31,7 +31,7 @@ export function bauZeile(asset: Asset, year: number, beginnMonat: number): { ope
 
 /**
  * Plan einer Anlage; `beginnMonat` ist der Beginn des Wirtschaftsjahres der Firma (#2880), die Jahre im Plan Wirtschaftsjahre.
- * Bei einer fertiggestellten Anlage im Bau sind alle Kosten bis zur Fertigstellung Herstellungskosten (alsHergestellt).
+ * Bei einer fertiggestellten Anlage im Bau sind alle Kosten bis zur Fertigstellung Herstellungskosten (asCompleted).
  */
 export function scheduleInput(asset: Asset, { beginnMonat, herabsetzung = 0 }: { beginnMonat: number; herabsetzung?: number | undefined }): ScheduleAsset {
   const input: ScheduleAsset = {
@@ -48,7 +48,7 @@ export function scheduleInput(asset: Asset, { beginnMonat, herabsetzung = 0 }: {
     disposalDate: asset.disposalDate,
     additions: asset.additions,
   };
-  return asset.completionEntryId ? alsHergestellt(input) : input;
+  return asset.completionEntryId ? asCompleted(input) : input;
 }
 
 type PlanOptionen = { beginnMonat: number; tax?: boolean; herabsetzung?: number | undefined };

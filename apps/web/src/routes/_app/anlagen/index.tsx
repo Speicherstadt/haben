@@ -53,8 +53,8 @@ function AssetsPage() {
   const shown = sichtbareAnlagen(assets, year);
   const total = (pick: (a: (typeof assets)[number]) => number) => shown.reduce((s, a) => s + pick(a), 0);
   // Eine Anlage im Bau (#3466) hat keinen Plan, aber ihre Kosten auf dem Konto im Bau
-  const anfang = (a: (typeof assets)[number]) => (a.year ?? a.bau)?.opening ?? a.closing ?? 0;
-  const zugang = (a: (typeof assets)[number]) => (a.year ?? a.bau)?.addition ?? 0;
+  const anfang = (a: (typeof assets)[number]) => (a.year ?? a.construction)?.opening ?? a.closing ?? 0;
+  const zugang = (a: (typeof assets)[number]) => (a.year ?? a.construction)?.addition ?? 0;
 
   return (
     <>
@@ -129,7 +129,7 @@ function AssetsPage() {
                 <div>
                   {asset.name}
                   <div className="small muted">
-                    {ASSET_KINDS[asset.kind].label} · {asset.bau ? "im Bau" : ASSET_METHODS[asset.method]}
+                    {ASSET_KINDS[asset.kind].label} · {asset.construction ? "im Bau" : ASSET_METHODS[asset.method]}
                     {privatnutzungText(asset)}
                   </div>
                 </div>
@@ -143,7 +143,7 @@ function AssetsPage() {
                 <div className="num">{formatEuro(asset.year?.disposal ?? 0)}</div>
                 <div className="num">{formatEuro(asset.year?.closing ?? asset.closing ?? 0)}</div>
                 <div>
-                  {asset.bau ? (
+                  {asset.construction ? (
                     <Status detail="ohne AfA bis zur Fertigstellung">Im Bau</Status>
                   ) : asset.bookedYears.includes(year) ? (
                     <Status tone="ok">Gebucht</Status>

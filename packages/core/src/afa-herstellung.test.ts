@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { depreciationSchedule, type ScheduleAsset } from "./afa.ts";
-import { alsHergestellt, fertigstellungIssues, herstellungskosten } from "./afa-herstellung.ts";
+import { asCompleted, completionIssues, constructionCost } from "./afa-herstellung.ts";
 
 /*
  * Beispiel aus #3466: Rechnungen über 10.000 € (März 2026), 5.000 € (Juni 2026) und 3.000 € (September 2026), fertig im
@@ -18,11 +18,11 @@ const anlage: ScheduleAsset = {
   ],
 };
 
-const afaJeJahr = (asset: ScheduleAsset) => depreciationSchedule(alsHergestellt(asset)).map(({ year, depreciation }) => [year, depreciation]);
+const afaJeJahr = (asset: ScheduleAsset) => depreciationSchedule(asCompleted(asset)).map(({ year, depreciation }) => [year, depreciation]);
 
 describe("Anlage im Bau (#3466)", () => {
   it("rechnet alle Kosten bis zur Fertigstellung als Herstellungskosten und schreibt ab deren Monat ab", () => {
-    const plan = depreciationSchedule(alsHergestellt(anlage));
+    const plan = depreciationSchedule(asCompleted(anlage));
     expect(plan[0]).toMatchObject({ year: 2027, opening: 0, addition: 1_800_000, depreciation: 275_000, closing: 1_525_000 });
     expect(afaJeJahr(anlage)).toEqual([
       [2027, 275_000],
@@ -34,12 +34,12 @@ describe("Anlage im Bau (#3466)", () => {
       [2033, 25_000],
     ]);
     expect(plan.reduce((s, r) => s + r.depreciation, 0)).toBe(1_800_000);
-    expect(herstellungskosten(anlage.cost, anlage.additions!)).toBe(1_800_000);
+    expect(constructionCost(anlage.cost, anlage.additions!)).toBe(1_800_000);
   });
 
   it("schreibt nach einer Herabsetzung um den IAB von 9.000 € nur die übrige Hälfte ab (§ 7g Abs. 2 EStG)", () => {
     // Die Herabsetzung mindert die Herstellungskosten; scheduleInput zieht sie im Server von den gesamten Kosten ab
-    const hergestellt = alsHergestellt(anlage);
+    const hergestellt = asCompleted(anlage);
     const gemindert = { ...hergestellt, cost: hergestellt.cost - 900_000 };
     expect(depreciationSchedule(gemindert).map(({ year, depreciation }) => [year, depreciation])).toEqual([
       [2027, 137_500],
@@ -54,17 +54,17 @@ describe("Anlage im Bau (#3466)", () => {
 
   it("lässt Kosten nach der Fertigstellung nachträgliche Herstellungskosten bleiben", () => {
     const mitSpaeteren = { ...anlage, additions: [...anlage.additions!, { date: "2028-03-01", amount: 120_000 }] };
-    const hergestellt = alsHergestellt(mitSpaeteren);
+    const hergestellt = asCompleted(mitSpaeteren);
     expect(hergestellt.cost).toBe(1_800_000);
     expect(hergestellt.additions).toEqual([{ date: "2028-03-01", amount: 120_000 }]);
   });
 
   it("lehnt eine Fertigstellung vor den letzten Kosten und GWG oder Sammelposten ab", () => {
     const basis = { ersteKosten: "2026-03-05", additions: anlage.additions!, method: "linear" as const };
-    expect(fertigstellungIssues({ ...basis, datum: "2027-02-15" })).toEqual([]);
-    expect(fertigstellungIssues({ ...basis, datum: "2026-09-20" })).toEqual([]);
-    expect(fertigstellungIssues({ ...basis, datum: "2026-08-31" })).toEqual(["Die Fertigstellung liegt vor den letzten Kosten vom 20.09.2026"]);
-    expect(fertigstellungIssues({ ...basis, datum: "2027-02-15", method: "gwg" })).toEqual([
+    expect(completionIssues({ ...basis, datum: "2027-02-15" })).toEqual([]);
+    expect(completionIssues({ ...basis, datum: "2026-09-20" })).toEqual([]);
+    expect(completionIssues({ ...basis, datum: "2026-08-31" })).toEqual(["Die Fertigstellung liegt vor den letzten Kosten vom 20.09.2026"]);
+    expect(completionIssues({ ...basis, datum: "2027-02-15", method: "gwg" })).toEqual([
       "Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben",
     ]);
   });

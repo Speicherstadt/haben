@@ -212,7 +212,13 @@ function AnlageImBau({ anlage, disabled, aendern }: { anlage: AnlageAngabe; disa
   return (
     <div style={{ gridColumn: "1 / -1" }}>
       <label className="checkbox">
-        <input type="checkbox" checked={anlage.imBau} disabled={disabled} aria-describedby={hinweis} onChange={(e) => aendern({ imBau: e.target.checked })} />{" "}
+        <input
+          type="checkbox"
+          checked={anlage.underConstruction}
+          disabled={disabled}
+          aria-describedby={hinweis}
+          onChange={(e) => aendern({ underConstruction: e.target.checked })}
+        />{" "}
         Anlage im Bau
       </label>
       <p id={hinweis} className="field-hint">

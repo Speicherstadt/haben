@@ -51,7 +51,7 @@ export async function anlagenAusBeleg(
       kind: asset.kind,
       method: asset.method,
       account: anlagekontoDerAnlage(asset, company.kontenrahmen),
-      // Anlage im Bau (#3466): bis zur Fertigstellung auf dem Konto im Bau
+      // Anlage im Bau (#3466): bis zur AssetCompletion auf dem Konto im Bau
       ...(asset.underConstruction ? { constructionAccount: anlagekontoDerAnlage(asset, company.kontenrahmen), constructionStart: buchungstag } : {}),
       // Mit der Buchung, damit Anlagenkonto und Anlagenverzeichnis im selben Jahr stehen (Erwerb mit später Rechnung, #2139)
       acquisitionDate: buchungstag,

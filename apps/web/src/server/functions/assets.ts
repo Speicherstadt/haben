@@ -9,8 +9,8 @@ import {
   canBookYear,
   createAsset,
   deleteAsset,
-  fertigstellen,
-  fertigstellungSchema,
+  completeAsset,
+  assetCompletionSchema,
   getAsset,
   listAssets,
   listLeasedVehicles,
@@ -69,11 +69,11 @@ export const updateAssetFn = createServerFn({ method: "POST" })
   });
 
 /** Stellt eine Anlage im Bau fertig (#3466): Umbuchung auf das Anlagekonto, AfA ab dem Monat der Fertigstellung */
-export const fertigstellenFn = createServerFn({ method: "POST" })
+export const completeAssetFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), fertigstellung: fertigstellungSchema }))
+  .validator(z.object({ id: z.uuid(), completion: assetCompletionSchema }))
   .handler(async ({ data, context }) => {
-    await fertigstellen(context.user.id, data.id, data.fertigstellung);
+    await completeAsset(context.user.id, data.id, data.completion);
     return { ok: true };
   });
 

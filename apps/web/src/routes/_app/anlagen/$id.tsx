@@ -27,7 +27,7 @@ import { getCostCenters } from "../../../server/functions/kostenstellen.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { Status } from "../../../components/Status.tsx";
-import { Fertigstellen, KostenImBau } from "./-fertigstellen.tsx";
+import { CompleteAsset, ConstructionCosts } from "./-fertigstellen.tsx";
 
 export const Route = createFileRoute("/_app/anlagen/$id")({
   loader: async ({ params }) => {
@@ -79,8 +79,8 @@ function AssetPage() {
       <div className="grid-main">
         {imBau ? (
           <div className="stack">
-            <KostenImBau asset={asset} />
-            <Fertigstellen asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} />
+            <ConstructionCosts asset={asset} />
+            <CompleteAsset asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} />
           </div>
         ) : (
           <DepreciationPlan />

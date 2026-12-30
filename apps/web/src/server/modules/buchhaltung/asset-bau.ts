@@ -5,8 +5,8 @@ import {
   AssetError,
   assetAccount,
   assetIssues,
-  fertigstellungIssues,
-  herstellungskosten,
+  completionIssues,
+  constructionCost,
   iabAnlagenbasis,
   inBasisPoints,
   wirtschaftsjahrNummer,
@@ -29,7 +29,7 @@ import { openBooks, post } from "./ledger.ts";
  * @haben/core, den Ausweis in AVEÜR und E-Bilanz docs/anlagen.md („Anlage im Bau“).
  */
 
-export const fertigstellungSchema = z.object({
+export const assetCompletionSchema = z.object({
   /** Tag, ab dem die Anlage ihrer Zweckbestimmung entsprechend genutzt werden kann (H 7.4 „Fertigstellung“ EStH) */
   date: z.iso.date(),
   kind: z.enum(ASSET_KIND_KEYS),
@@ -38,13 +38,13 @@ export const fertigstellungSchema = z.object({
   degressiveRate: inBasisPoints(z.number().int().min(1).max(3000)).nullable().optional(),
 });
 
-export type Fertigstellung = z.infer<typeof fertigstellungSchema>;
+export type AssetCompletion = z.infer<typeof assetCompletionSchema>;
 
 /**
  * Was gegen die Hinzurechnung der zugeordneten IAB im Jahr der Fertigstellung spricht (§ 7g Abs. 2 EStG): Erst jetzt stehen
  * Investitionsjahr und Herstellungskosten fest, iabZuordnen prüft bei einer Anlage im Bau nur den Betrag.
  */
-async function iabProbleme(tx: Tx, asset: Asset, jahr: number, kosten: number): Promise<string[]> {
+async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number): Promise<string[]> {
   const z = schema.iabZuordnungen;
   const a = schema.iabAbzuege;
   const zuordnungen = await tx
@@ -69,8 +69,8 @@ async function iabProbleme(tx: Tx, asset: Asset, jahr: number, kosten: number): 
 }
 
 /** Stellt eine Anlage im Bau fertig: Umbuchung auf das Anlagekonto der Art, Art, Methode und Nutzungsdauer stehen ab dann */
-export async function fertigstellen(actor: string, id: string, input: Fertigstellung): Promise<Asset> {
-  const data = fertigstellungSchema.parse(input);
+export async function completeAsset(actor: string, id: string, input: AssetCompletion): Promise<Asset> {
+  const data = assetCompletionSchema.parse(input);
   return withActor(actor, async (tx) => {
     const [asset] = await withAdditions(tx, await tx.select().from(schema.assets).where(eq(schema.assets.id, id)).for("update"));
     if (!asset) throw new AssetUserError("Anlage nicht gefunden.");
@@ -78,7 +78,7 @@ export async function fertigstellen(actor: string, id: string, input: Fertigstel
     const books = await openBooks(tx);
     const company = await loadCompany(tx);
     const beginnMonat = company.wirtschaftsjahrBeginn;
-    const kosten = herstellungskosten(asset.cost, asset.additions);
+    const kosten = constructionCost(asset.cost, asset.additions);
     const next: Asset = {
       ...asset,
       kind: data.kind,
@@ -90,13 +90,13 @@ export async function fertigstellen(actor: string, id: string, input: Fertigstel
       completionEntryId: asset.id,
     };
     const issues = [
-      ...fertigstellungIssues({ datum: data.date, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
+      ...completionIssues({ datum: data.date, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
       ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(scheduleInput(next, { beginnMonat }))),
       ...elektroIssues(next, company.rechtsform),
       ...(asset.constructionAccount === ASSET_ACCOUNTS[company.kontenrahmen].imBau
         ? []
         : [`Die Anlage steht auf Konto ${asset.constructionAccount} eines früheren Kontenrahmens`]),
-      ...(await iabProbleme(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten)),
+      ...(await iabProblems(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten)),
     ];
     if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
     // Aktivtausch ohne Gewinnwirkung: Anlagekonto der Art an Konto im Bau, zum Tag der Fertigstellung

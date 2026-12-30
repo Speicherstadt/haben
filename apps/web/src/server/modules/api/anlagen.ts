@@ -152,8 +152,8 @@ async function listAssetsHandler(request: ApiRequest): Promise<ApiResult> {
       // Wie die Zeile der Seite Anlagen: ohne Zeile im Plan steht der Buchwert, sonst 0; im Bau die Kosten (#3466)
       fiscalYear: asset.year
         ? scheduleYearOut(asset.year)
-        : asset.bau
-          ? { year, ...asset.bau, depreciation: 0, specialDepreciation: 0, disposal: 0 }
+        : asset.construction
+          ? { year, ...asset.construction, depreciation: 0, specialDepreciation: 0, disposal: 0 }
           : { year, opening: asset.closing ?? 0, addition: 0, depreciation: 0, specialDepreciation: 0, disposal: 0, closing: asset.closing ?? 0 },
       privateUse:
         asset.privateUseYear && asset.privateUseYear.months.length > 0

@@ -15,7 +15,7 @@ import { datumDeutsch } from "./period.ts";
  * Plan einer fertiggestellten Anlage im Bau: `acquisitionDate` ist der Tag der Fertigstellung, alle Kosten bis dahin sind
  * Herstellungskosten. Erst Kosten danach sind nachträgliche (afa-nachtrag.ts).
  */
-export function alsHergestellt(asset: ScheduleAsset): ScheduleAsset {
+export function asCompleted(asset: ScheduleAsset): ScheduleAsset {
   const additions = asset.additions ?? [];
   const bis = additions.filter((a) => a.date <= asset.acquisitionDate);
   if (bis.length === 0) return asset;
@@ -23,17 +23,17 @@ export function alsHergestellt(asset: ScheduleAsset): ScheduleAsset {
 }
 
 /** Herstellungskosten bis heute: die Kosten des ersten Belegs und aller weiteren */
-export const herstellungskosten = (cost: Cents, additions: readonly Pick<AssetAddition, "amount">[]): Cents => additions.reduce((s, a) => s + a.amount, cost);
+export const constructionCost = (cost: Cents, additions: readonly Pick<AssetAddition, "amount">[]): Cents => additions.reduce((s, a) => s + a.amount, cost);
 
 /** Letzter Tag mit Kosten an der Anlage im Bau */
-export const letzteKosten = (erster: string, additions: readonly Pick<AssetAddition, "date">[]): string =>
+export const lastCostDate = (erster: string, additions: readonly Pick<AssetAddition, "date">[]): string =>
   [erster, ...additions.map((a) => a.date)].sort().at(-1)!;
 
 /**
  * Was gegen die Fertigstellung spricht; leer = in Ordnung. GWG und Sammelposten setzen Haben bei der Belegbuchung fest
  * (Konto und Wertgrenze je Beleg); eine Anlage im Bau sammelt dagegen Kosten über mehrere Belege.
  */
-export function fertigstellungIssues({
+export function completionIssues({
   datum,
   ersteKosten,
   additions,
@@ -45,7 +45,7 @@ export function fertigstellungIssues({
   method: AssetMethod;
 }): string[] {
   const issues: string[] = [];
-  const letzte = letzteKosten(ersteKosten, additions);
+  const letzte = lastCostDate(ersteKosten, additions);
   // Kosten nach der Fertigstellung wären nachträgliche Herstellungskosten; sie stehen aber schon auf dem Konto im Bau
   if (datum < letzte) issues.push(`Die Fertigstellung liegt vor den letzten Kosten vom ${datumDeutsch(letzte)}`);
   if (method === "gwg" || method === "sammelposten") issues.push("Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben");

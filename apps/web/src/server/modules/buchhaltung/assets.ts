@@ -1,5 +1,5 @@
 import { withAdditions } from "./asset-nachtrag.ts";
-import { bauZeile, imBau, imBauImJahr, planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
+import { constructionRow, imBau, underConstructionIn, planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   germanDay,
@@ -163,20 +163,20 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     const years = booked.get(asset.id) ?? [];
     const kosten = costUntil({ ...asset, beginnMonat }, year);
     // Anlage im Bau (#3466): ohne Plan, auf dem Konto im Bau mit den Kosten bis zum Ende des Jahres
-    const bau = imBauImJahr(asset, year, beginnMonat) ? bauZeile(asset, year, beginnMonat) : null;
+    const construction = underConstructionIn(asset, year, beginnMonat) ? constructionRow(asset, year, beginnMonat) : null;
     return {
       ...asset,
-      ...(bau ? { account: asset.constructionAccount! } : {}),
+      ...(construction ? { account: asset.constructionAccount! } : {}),
       // Mit den nachträglichen Kosten bis zum Ende des Jahres
       anschaffungskosten: kosten,
       steuerlicheAnschaffungskosten: kosten - minderung,
       schedule,
       year: row,
-      bau,
+      construction,
       privateUseYear: privateUseAsBooked(plan.privateUse, gebucht.get(asset.id)),
       pending: plan.hasWork && !years.includes(year),
       afaPlanFehler: plan.afaPlanFehler,
-      closing: bau ? bau.closing : closing,
+      closing: construction ? construction.closing : closing,
       bookedYears: years.sort((a, b) => a - b),
       editable: years.length === 0 && asset.openingEntryId === null,
     };
