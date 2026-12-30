@@ -104,7 +104,7 @@ async function applyFields(
     );
     // Mit dem Kurs des Monats ist der Hinweis auf den fehlenden Kurs erledigt, ohne Vorsteuerabzug der auf den Haken § 24
     const firma = await firmaDesBelegs(tx, company, { documentDate, serviceFrom, serviceTo });
-    const rateWarnings = hinweiseAmBeleg(fields, Boolean(rate.exchangeRate), abziehbarerAnteil(firma, doc.vorsteuerAnteil) > 0);
+    const rateWarnings = hinweiseAmBeleg(fields, Boolean(rate.exchangeRate), abziehbarerAnteil(firma, doc.vorsteuerAnteil) > 0, Boolean(reverseCharge));
     const warnings = hint ? [hint, ...rateWarnings.filter((w) => !w.startsWith(KEIN_BELEG_HINWEIS))] : rateWarnings;
     // Der Beleg weist bei § 13b 0 % aus; gebucht wird mit dem Satz, den der Leistungsempfänger schuldet (§ 12 Abs. 1
     // UStG, 19 %; einen ermäßigten Satz stellt der Nutzer von Hand ein). Die Zeilen ziehen mit, sonst passten sie nicht
