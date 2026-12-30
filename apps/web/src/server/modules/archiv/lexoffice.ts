@@ -17,7 +17,7 @@ import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { importLexofficeArticles } from "./lexoffice-artikel.ts";
 import { importLexofficeOrders } from "./lexoffice-auftraege.ts";
-import { importVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
+import { importVoucher, type ListedVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
 import { importLexofficeContacts } from "./lexoffice-kontakte.ts";
 import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
@@ -154,19 +154,15 @@ export function cancelImport(id: string): boolean {
  * verschwindet (#1504). Vorgänge ohne Belegart kommen über die API gar nicht erst in die Liste — die Sicherung aus der
  * Web-Oberfläche lässt sie schon beim Packen draußen (#183) und zählt sie dort; ihre Zahlen stehen in `webOmitted` (#1640).
  */
-async function sammleBelegliste(
-  client: LexofficeSource,
-  progress: LexofficeImportProgress,
-  save: Save,
-): Promise<{ id: string; type: string; number: string }[]> {
-  const listed: { id: string; type: string; number: string }[] = [];
+async function sammleBelegliste(client: LexofficeSource, progress: LexofficeImportProgress, save: Save): Promise<ListedVoucher[]> {
+  const listed: ListedVoucher[] = [];
   let drafts = 0;
   for await (const item of client.voucherList([...SALES_TYPES, ...BOOKKEEPING_TYPES])) {
     if (item.voucherStatus === "draft") {
       drafts += 1;
       continue;
     }
-    listed.push({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "" });
+    listed.push({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "", contactName: item.contactName ?? "" });
     progress.listed = listed.length;
     await save();
   }

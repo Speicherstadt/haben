@@ -16,6 +16,8 @@ function isSalesType(type: string): type is SalesType {
 
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
 type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null };
+/** Eintrag der Belegliste, soweit der Lauf ihn braucht */
+export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
 
 /**
  * Belege mit einer offenen Datei, je Datei der jüngste Stand. Der Stand nennt Rolle und Kennung in der Quelle; offen ist
@@ -183,7 +185,7 @@ export async function importVoucher(
   actor: string,
   importId: string,
   client: LexofficeSource,
-  item: { id: string; type: string },
+  item: ListedVoucher,
   categories: Map<string, string>,
   progress: LexofficeImportProgress,
 ): Promise<boolean> {
@@ -213,7 +215,10 @@ export async function importVoucher(
 
   return withActor(actor, async (tx) => {
     const [contact] = voucher.contactLexofficeId
-      ? await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.lexofficeId, voucher.contactLexofficeId))
+      ? await tx
+          .select({ id: schema.contacts.id, name: schema.contacts.name })
+          .from(schema.contacts)
+          .where(eq(schema.contacts.lexofficeId, voucher.contactLexofficeId))
       : [];
     const row = await storeLegacyVoucher(
       tx,
@@ -229,7 +234,8 @@ export async function importVoucher(
         serviceTo: voucher.serviceTo,
         status: voucher.status,
         contactId: contact?.id ?? null,
-        contactName: voucher.contactName,
+        // /vouchers nennt den Namen laut API-Doku nur beim Sammelkontakt, sonst gilt der verknüpfte Kontakt (#4520)
+        contactName: voucher.contactName || (contact?.name ?? item.contactName),
         currency: voucher.currency,
         net: voucher.net,
         tax: voucher.tax,
