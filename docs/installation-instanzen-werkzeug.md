@@ -105,7 +105,7 @@ Die Befehle sind dieselben, mit diesen Unterschieden:
 - `loeschen` lässt neben dem Backup auch das Secret `haben-<name>-restic-password` stehen, alle anderen Secrets der Instanz löscht es, auch selbst angelegte wie `haben-<name>-storage-key`. Das Backup nützt dir nur zusammen mit deiner Kopie der Schlüssel.
 - `backup-zeit` und `--backup-zeit` ändern den Timer, nicht `BACKUP_TIME`.
 - `update` ändert in den Units nur die Version. Neues aus den Vorlagen in `deploy/quadlet` überträgst du selbst.
-- In den übrigen Anleitungen für Quadlets, etwa zum [Zurücknehmen eines Updates](installation-updates.md#update-zurücknehmen), heißt `haben-…` hier `haben-<name>-…` und `~/.config/haben` hier `~/haben/<name>`. Statt `:latest` nimmst du in den Befehlen die Version aus `Image=` der Unit, statt `podman auto-update` den Befehl `update`.
+- In den übrigen Anleitungen für Quadlets, etwa zum [Zurücknehmen eines Updates](installation-updates.md#update-zurücknehmen), heißt `haben-…` hier `haben-<name>-…` und `~/.config/haben` hier `~/haben/<name>`. Statt `:latest` nimmst du in den Befehlen die Version aus `Image=` der Unit. Zum Aktualisieren nimmst du den Befehl `update`.
 - [Von Hand](installation-instanzen-von-hand.md#von-hand) angelegte Quadlets erfasst das Werkzeug nicht.
 
 ## Ausgabe für Programme
