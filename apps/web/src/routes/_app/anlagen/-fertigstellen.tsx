@@ -10,7 +10,7 @@ import {
   lastCostDate,
   usesUsefulLife,
 } from "@haben/core";
-import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
+import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
 import { kindPatch } from "../../../components/AssetForm.tsx";
@@ -26,6 +26,7 @@ import type { useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { completeAssetFn, type getAssetDetail } from "../../../server/functions/assets.ts";
+import { KostenTabelle, type KostenZeile } from "./-kosten-tabelle.tsx";
 
 /*
  * Anlage im Bau (#3466): Statt des Abschreibungsplans zeigt die Seite die Kosten bis heute und das Fertigstellen. Art,
@@ -34,33 +35,8 @@ import { completeAssetFn, type getAssetDetail } from "../../../server/functions/
 
 type Asset = Awaited<ReturnType<typeof getAssetDetail>>["asset"];
 
-/** Die Kosten der Anlage im Bau mit ihren Belegen */
-type Kosten = { date: string; amount: number; documentId: string | null; documentAssetNumber?: number };
-
 /** Kosten der Anlage im Bau: erster Beleg und weitere */
-const alleKosten = (asset: Asset): Kosten[] => [{ date: asset.constructionStart!, amount: asset.cost, documentId: asset.documentId }, ...asset.additions];
-
-function KostenListe({ titel, kosten }: { titel: string; kosten: Kosten[] }) {
-  return (
-    <div className="small">
-      {titel}:
-      <ul style={{ margin: 0, paddingLeft: 20 }}>
-        {kosten.map((k) => (
-          <li key={`${k.documentId}-${k.documentAssetNumber ?? 0}-${k.date}`}>
-            {formatEuro(k.amount)},{" "}
-            {k.documentId ? (
-              <Link to="/belege/$id" params={{ id: k.documentId }}>
-                Beleg vom {formatDate(k.date)}
-              </Link>
-            ) : (
-              formatDate(k.date)
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
+const alleKosten = (asset: Asset): KostenZeile[] => [{ date: asset.constructionStart!, amount: asset.cost, documentId: asset.documentId }, ...asset.additions];
 
 export function ConstructionCosts({ asset }: { asset: Asset }) {
   return (
@@ -69,7 +45,7 @@ export function ConstructionCosts({ asset }: { asset: Asset }) {
       <p className="small muted" style={{ margin: 0 }}>
         Die Kosten stehen bis zur Fertigstellung auf Konto {asset.constructionAccount} und werden noch nicht abgeschrieben.
       </p>
-      <KostenListe titel={`Herstellungskosten bisher ${formatEuro(constructionCost(asset.cost, asset.additions))}`} kosten={alleKosten(asset)} />
+      <KostenTabelle label="Herstellungskosten bisher" kosten={alleKosten(asset)} summe="Herstellungskosten bisher" />
     </section>
   );
 }
@@ -82,11 +58,22 @@ export function CompletedCosts({ asset }: { asset: Asset }) {
   const kosten = alleKosten(asset);
   const bis = kosten.filter((k) => k.date <= asset.acquisitionDate);
   const danach = kosten.filter((k) => k.date > asset.acquisitionDate);
-  const summe = (liste: Kosten[]) => formatEuro(liste.reduce((s, k) => s + k.amount, 0));
+  const summe = (liste: KostenZeile[]) => formatEuro(liste.reduce((s, k) => s + k.amount, 0));
+  // Die Summe steht im Satz darüber, weil er auch den Tag der Fertigstellung nennt; eine Summenzeile wiederholte sie
   return (
     <>
-      <KostenListe titel={`Herstellungskosten ${summe(bis)}, fertiggestellt am ${formatDate(asset.acquisitionDate)}`} kosten={bis} />
-      {danach.length > 0 && <KostenListe titel={`Nachträgliche Herstellungskosten ${summe(danach)}`} kosten={danach} />}
+      <p className="small" style={{ margin: 0 }}>
+        Herstellungskosten {summe(bis)}, fertiggestellt am {formatDate(asset.acquisitionDate)}
+      </p>
+      <KostenTabelle label="Herstellungskosten" kosten={bis} />
+      {danach.length > 0 && (
+        <>
+          <p className="small" style={{ margin: 0 }}>
+            Nachträgliche Herstellungskosten {summe(danach)}
+          </p>
+          <KostenTabelle label="Nachträgliche Herstellungskosten" kosten={danach} />
+        </>
+      )}
     </>
   );
 }

@@ -93,7 +93,11 @@ const seite = (asset: object, underConstruction: boolean, schedule: object[] = [
 describe("Seite einer Anlage im Bau (#3466)", () => {
   it("zeigt in den Angaben nur Bezeichnung, Kostenstellen und Notiz", () => {
     const html = seite(bau, true);
-    expect(html).toContain("Herstellungskosten bisher 18.000,00");
+    // Herstellungskosten als Tabelle: Datum, Beleg, Betrag und die Summenzeile
+    const tabelle = html.slice(html.indexOf('aria-label="Herstellungskosten bisher"'), html.indexOf("</table>"));
+    expect(tabelle).toContain('<td>10.03.2026</td><td><a>Beleg</a></td><td class="num">10.000,00\u00a0€</td>');
+    expect(tabelle).toContain('<td>20.09.2026</td><td><a>Beleg</a></td><td class="num">3.000,00\u00a0€</td>');
+    expect(tabelle).toMatch(/<tfoot><tr><th scope="row" colSpan="2">Herstellungskosten bisher<\/th><td class="num">18\.000,00\u00a0€<\/td>/i);
     const angaben = html.slice(html.indexOf('id="edit-heading"'));
     expect(angaben).toContain("Bezeichnung");
     expect(angaben).toContain("Notiz");
@@ -136,5 +140,25 @@ describe("Seite einer fertiggestellten Anlage im Bau, Review (#3466)", () => {
     const html = seite(fertig, false);
     expect(html).toContain("Herstellungskosten 18.000,00\u00a0€, fertiggestellt am 20.09.2026");
     expect(html).not.toContain("Nachträgliche Herstellungskosten");
+  });
+});
+
+describe("Nachträgliche Anschaffungskosten einer gekauften Anlage (#3938, #3466)", () => {
+  it("stehen als Tabelle wie die Herstellungskosten einer Anlage im Bau, die Summe im Satz darüber", () => {
+    const gekauft = {
+      ...bau,
+      name: "Werkbank",
+      account: "0490",
+      method: "linear",
+      usefulLifeMonths: 72,
+      constructionAccount: null,
+      constructionStart: null,
+      additions: [{ documentId: "00000000-0000-4000-8000-0000000000b2", documentAssetNumber: 1, date: "2026-06-15", amount: 50_000 }],
+    };
+    const html = seite(gekauft, false);
+    expect(html).toContain("Anschaffungskosten zusammen 10.500,00\u00a0€, davon nachträglich");
+    const tabelle = html.slice(html.indexOf('aria-label="Nachträgliche Anschaffungskosten"'));
+    expect(tabelle).toContain('<td>15.06.2026</td><td><a>Beleg</a></td><td class="num">500,00\u00a0€</td>');
+    expect(tabelle.slice(0, tabelle.indexOf("</table>"))).not.toContain("<tfoot>");
   });
 });

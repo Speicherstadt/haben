@@ -28,6 +28,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { CompletedCosts, CompleteAsset, ConstructionCosts } from "./-fertigstellen.tsx";
+import { KostenTabelle } from "./-kosten-tabelle.tsx";
 
 export const Route = createFileRoute("/_app/anlagen/$id")({
   loader: async ({ params }) => {
@@ -202,19 +203,12 @@ function DepreciationPlan() {
         <CompletedCosts asset={asset} />
       ) : (
         asset.additions.length > 0 && (
-          <div className="small">
-            Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:
-            <ul style={{ margin: 0, paddingLeft: 20 }}>
-              {asset.additions.map((a) => (
-                <li key={`${a.documentId}-${a.documentAssetNumber}`}>
-                  {formatEuro(a.amount)},{" "}
-                  <Link to="/belege/$id" params={{ id: a.documentId }}>
-                    Beleg vom {formatDate(a.date)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <>
+            <p className="small" style={{ margin: 0 }}>
+              Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich
+            </p>
+            <KostenTabelle label="Nachträgliche Anschaffungskosten" kosten={asset.additions} />
+          </>
         )
       )}
       <ScrollBox label="Jahresbeträge der Anlage">
