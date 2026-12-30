@@ -93,6 +93,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       status: "draft",
       orderConfirmationId: null,
       orderConfirmationNumber: null,
+      cancelledOn: null,
+      replacedById: null,
+      replacesId: null,
       customer: "Lieferung Gamma",
       lines: [{ position: 1, description: "Leihgerät", unit: "Stk.", quantity: 1_000, detail: "Seriennummer 4711" }],
       warnings: [],
@@ -499,6 +502,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     expect(await wieder.json()).toMatchObject({ id: storniert, status: "final", cancelledOn: "2026-10-10" });
     const suche = await (await call("GET", "/lieferscheine?externalSource=versand&externalId=PAKET-2", undefined, reader)).json();
     expect(suche.data).toEqual([expect.objectContaining({ id: ersetzt, replacedById: korrektur })]);
+
+    // Auch wenn die Korrektur selbst storniert wird, bleibt der alte ersetzt
+    await rechnungen.cancelDeliveryNote(actor, korrektur, "2026-10-12");
+    expect(await lesen(korrektur)).toEqual({ cancelledOn: "2026-10-12", replacedById: null, replacesId: ersetzt });
+    expect(await lesen(ersetzt)).toEqual({ ...gueltig, replacedById: korrektur });
   });
 
   it("Liste blättert von den Entwürfen in die festgeschriebenen, ohne einen auszulassen oder doppelt zu nennen", async () => {
