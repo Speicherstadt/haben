@@ -113,9 +113,8 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
       ...{ kumuliert: 65_000, vergleichKumuliert: 60_000 },
       plan: { richtung: { text: "Über Plan", bewertung: "schlechter" }, offen: 175_000 },
     });
-    // Nur geplant: Der ganze Jahresplan ist noch offen. Die frühere −100%-Erwartung
-    // wird durch die direkte Fachentscheidung für PR 7 ersetzt: Ist-Betrag 0 bei
-    // Vergleich ungleich 0 hat keine Prozentabweichung.
+    // Nur geplant: Der ganze Jahresplan ist noch offen. Nur dieser Plan-Vergleich
+    // lässt bei Ist-Betrag 0 und Vergleich ungleich 0 die Prozentabweichung entfallen.
     expect(wert(b, "raum")).toMatchObject({ betrag: 0, vergleich: 50_000, abweichung: { prozent: null }, plan: { offen: 600_000 } });
     // 0 − 250 € statt des Ergebnisses mit 47,50 € Vorsteuer
     expect(wert(b, "ergebnisOhneUst")).toMatchObject({ betrag: -25_000, vergleich: -70_000, plan: { richtung: { text: "Über Plan", bewertung: "besser" } } });
@@ -147,6 +146,33 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
     expect(wert(vorjahr, "ergebnisOhneUst")).toBeUndefined();
     expect(vorjahr.plan).toBeNull();
     expect(wert(vorjahr, "raum")).not.toHaveProperty("plan");
+  }, 60_000);
+
+  it("Ist-Betrag 0: ohne Prozent nur im Plan, Vorjahr und Vorperiode bleiben bei −100 %", async () => {
+    await firma("einzelunternehmen", "SKR04");
+    await beleg("2025-02-05", 50_000);
+    await beleg("2026-01-10", 40_000);
+    await planen(2026, [zeile("instandhaltung", jeMonat(20_000))]);
+    const februar = { von: "2026-02-01", bis: "2026-02-28" };
+
+    const planBericht = await bericht(februar);
+    expect(wert(planBericht, "instandhaltung")).toMatchObject({
+      betrag: 0,
+      vergleich: 20_000,
+      abweichung: { betrag: -20_000, prozent: null },
+    });
+    const vorjahr = await bwa.bwaBericht(februar, "vorjahr");
+    expect(wert(vorjahr, "instandhaltung")).toMatchObject({
+      betrag: 0,
+      vergleich: 50_000,
+      abweichung: { betrag: -50_000, prozent: -10_000 },
+    });
+    const vorperiode = await bwa.bwaBericht(februar, "vorperiode");
+    expect(wert(vorperiode, "instandhaltung")).toMatchObject({
+      betrag: 0,
+      vergleich: 40_000,
+      abweichung: { betrag: -40_000, prozent: -10_000 },
+    });
   }, 60_000);
 
   it("ohne Plan und bei angebrochenem Monat: ein Hinweis, keine Spalten mit Nullen, auch im Export", async () => {
