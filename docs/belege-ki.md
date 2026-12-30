@@ -34,6 +34,8 @@ Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkei
 
 Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 16 % aus dem zweiten Halbjahr 2020, 7,8 % eines Landwirts oder 20 % aus Österreich. War der Satz am Tag der Leistung keine Vorgabe, ist er ein [eigener Satz](belege-betraege.md#eigener-steuersatz), und ein Hinweis sagt, was dann gilt.
 
+Versicherungsteuer ist keine Umsatzsteuer und keine Vorsteuer: Der Beitrag steht mit ihr zu 0 % am Beleg ([§ 4 Nr. 10 Buchst. a UStG](https://www.gesetze-im-internet.de/ustg_1980/__4.html)). Liest die KI bei der Kategorie **Versicherungen** trotzdem Umsatzsteuer, nennt ein Hinweis die Schritte dorthin; **Buchen** sperrt er nicht.
+
 Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand.
 
 - **Über 25 %:** Auch so einen Betrag übernimmt Haben nicht; ist es ausländische Umsatzsteuer, ergänzt du ihn mit dem Bruttobetrag zu 0 %.
