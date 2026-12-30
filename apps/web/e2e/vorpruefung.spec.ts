@@ -1,6 +1,6 @@
 import { currentMonth, periodKey, periodLabel, previousPeriod } from "@haben/core";
 import { expect, test } from "@playwright/test";
-import { SESSION, YEAR } from "./daten.ts";
+import { currentYear, SESSION, YEAR } from "./daten.ts";
 import { gehe } from "./warten.ts";
 
 /*
@@ -15,18 +15,20 @@ test("Vorprüfung: aus den Auswertungen öffnen, Monat wechseln, einem Hinweis f
   await page.getByRole("link", { name: /Vorprüfung/ }).click();
   await expect(page).toHaveURL(/\/auswertungen\/vorpruefung/);
 
-  const januar = { year: YEAR, month: 1 };
-  const dezember = previousPeriod(januar);
-  await gehe(page, `/auswertungen/vorpruefung?monat=${periodKey(januar)}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(periodLabel(januar));
-  await page.getByRole("link", { name: `Vormonat ${periodLabel(dezember)}` }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(periodLabel(dezember));
-  await page.getByLabel("Monat", { exact: true }).selectOption(periodKey(januar));
-  await expect(page).toHaveURL(new RegExp(`monat=${periodKey(januar)}`));
+  // Zur Auswahl stehen der laufende und die zwölf Monate davor (lib/vorpruefung-monat.ts): der Januar, und solange YEAR das
+  // Vorjahr ist, der laufende Monat ein Jahr zuvor
+  const monat = { year: YEAR, month: YEAR < currentYear() ? currentMonth(new Date()).month : 1 };
+  const vormonat = previousPeriod(monat);
+  await gehe(page, `/auswertungen/vorpruefung?monat=${periodKey(monat)}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(periodLabel(monat));
+  await page.getByRole("link", { name: `Vormonat ${periodLabel(vormonat)}` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(periodLabel(vormonat));
+  await page.getByLabel("Monat", { exact: true }).selectOption(periodKey(monat));
+  await expect(page).toHaveURL(new RegExp(`monat=${periodKey(monat)}`));
 
-  // Der Grundbestand gibt keine Voranmeldung für Januar ab
-  await page.getByRole("link", { name: /Voranmeldung Januar .* noch nicht abgegeben|Voranmeldung Januar .* überfällig/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/umsatzsteuer/${periodKey(januar)}$`));
+  // Der Grundbestand gibt für diesen Monat keine Voranmeldung ab
+  await page.getByRole("link", { name: new RegExp(`Voranmeldung ${periodLabel(monat)} ist (noch nicht abgegeben|überfällig)`) }).click();
+  await expect(page).toHaveURL(new RegExp(`/umsatzsteuer/${periodKey(monat)}$`));
 });
 
 test("Vorprüfung: am laufenden Monat bleibt der Fokus beim Blättern in der Auswahl, ein künftiger Monat bleibt neutral", async ({ page }) => {

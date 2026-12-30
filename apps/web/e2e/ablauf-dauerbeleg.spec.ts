@@ -225,7 +225,8 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
 
 /** Drei Abbuchungen im Abstand von einem Monat, die letzte vor drei Tagen; `monate` verschiebt alle weiter zurück */
 function monatlich(gegenpartei: string, iban: string, betrag: string, monate = [2, 1, 0]): string[][] {
-  const letzte = day(-3);
+  // Von heute aus wie die Miete oben: Sie zeigt, bis wann das Konto eingelesen ist, und eine Reihe ohne nächste Abbuchung gilt als beendet
+  const letzte = addDays(currentDay(), -3);
   return monate
     .map((n) => dkb(addMonthsAnchored(letzte, -n, Number(letzte.slice(8)))))
     .map((tag) => [tag, tag, "Gebucht", "Max Mustermann", gegenpartei, "Monatsabo", "Ausgang", iban, betrag, "", "", ""]);

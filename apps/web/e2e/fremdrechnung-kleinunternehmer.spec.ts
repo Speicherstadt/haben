@@ -1,9 +1,9 @@
-import { periodKey, quarterOfMonth } from "@haben/core";
+import { dueDate, periodKey, quarterOfMonth } from "@haben/core";
 import { expect, type Page, test } from "@playwright/test";
 import { direktBuchen } from "./bank-panel.ts";
 import { nettoEintragen, positionsKarte, umsatzsteuerFeld, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
 import { receiptJpeg } from "./belegbild.ts";
-import { day, YEAR } from "./daten.ts";
+import { currentDay, day, YEAR } from "./daten.ts";
 import { bestaetigen, CUSTOMERS, dkb, durchlaufSeite, einrichten, fristenOeffnen, kontaktAnlegen, kundeWaehlen, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { waehleKategorie } from "./kategorie.ts";
@@ -143,7 +143,8 @@ test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit�
   await mitServerAufrufen(page, () => bestaetigen(page, "Buchen"));
   await expect(page.getByText(/Der Beleg ist festgeschrieben/)).toBeVisible();
 
-  const quartal = `/umsatzsteuer/${periodKey({ year: YEAR, month: quarterOfMonth(Number(day(0).slice(5, 7))) })}`;
+  const zeitraum = { year: YEAR, month: quarterOfMonth(Number(day(0).slice(5, 7))) };
+  const quartal = `/umsatzsteuer/${periodKey(zeitraum)}`;
   await gehe(page, quartal);
   await fristenOeffnen(page);
   const karte = page.getByRole("form", { name: `Voranmeldungszeitraum ${YEAR}` });
@@ -158,7 +159,9 @@ test("Kleinunternehmer: Ware aus der EU als Erwerb buchen und trotz „befreit�
   await gehe(page, quartal);
   await expect(page.locator("#kz-89")).toHaveText(/1\.000,00/);
   await expect(page.locator("#kz-61")).toHaveText(/^0,00/);
-  await expect(page.getByText(/^Du zahlst 190,00\s€ bis /)).toBeVisible();
+  // Bis zum 19. Februar ist es das letzte Quartal des Vorjahres (daten.ts), seine Frist läuft Mitte Januar ab
+  const vorbei = dueDate(zeitraum, "BY") < currentDay();
+  await expect(page.getByText(vorbei ? /^Die Zahllast von 190,00\s€ war am .* fällig/ : /^Du zahlst 190,00\s€ bis /)).toBeVisible();
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
 });
