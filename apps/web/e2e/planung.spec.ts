@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import { currentDay, SESSION, YEAR } from "./daten.ts";
+import { currentDay, currentYear, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
@@ -29,8 +29,8 @@ async function loeschen(page: Page) {
 test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", async ({ page }) => {
   await gehe(page, "/auswertungen");
   await page.locator(".page-head").getByRole("link", { name: "Planung" }).click();
-  await expect(page).toHaveURL(new RegExp(`/auswertungen/planung\\?jahr=${YEAR}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Planung ${YEAR}`);
+  await expect(page).toHaveURL(new RegExp(`/auswertungen/planung\\?jahr=${currentYear()}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Planung ${currentYear()}`);
 
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
   await plan(page, "Vorschlag").getByRole("link", { name: "Raumkosten" }).click();
