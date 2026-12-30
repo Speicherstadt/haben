@@ -9,6 +9,7 @@ import { SendMailForm } from "../../../components/SendMail.tsx";
 import { UndeliveredMails } from "../../../components/UndeliveredMails.tsx";
 import { VersendetDialog } from "../../../components/VersendetDialog.tsx";
 import { type Notice, useAction } from "../../../lib/use-action.ts";
+import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { versandwegText } from "../../../lib/versandweg.ts";
 import { unmarkDispatchedFn } from "../../../server/functions/invoice-mail.ts";
 import { beimKunden, type Detail, titleOf, versendet } from "./-rechnung-daten.ts";
@@ -19,6 +20,7 @@ function Markierung({ data, inhaber, onNotice }: { data: Detail; inhaber: boolea
   const router = useRouter();
   const unmark = useServerFn(unmarkDispatchedFn);
   const { busy, notice, run } = useAction();
+  useFokusNachSperre(busy);
   if (!manualDispatch) return null;
   const aufheben = () =>
     run(async () => {

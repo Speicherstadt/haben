@@ -487,7 +487,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       await rechnungen.markDispatched(actor, { invoiceId: id, sentOn: "2026-09-02", channel: "email" }, "2026-09-02");
       expect(await freigabe.freigabeLaeufe()).toEqual([]);
       expect((await freigabe.freigabeLauf(LAUF)).ohneMail).toEqual([]);
-      expect(await freigabe.sendeFreigegebene(actor, [id], LAUF)).toMatchObject([{ versand: { status: "fehlgeschlagen" } }]);
+      expect(await freigabe.sendeFreigegebene(actor, [id], LAUF)).toMatchObject([{ versand: { status: "schon_gesendet" } }]);
       expect(sent).toEqual([]);
     }, 30_000);
 
