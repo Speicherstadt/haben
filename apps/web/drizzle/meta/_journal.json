@@ -4901,13 +4901,6 @@
       "when": 1798549295847,
       "tag": "0699_zustellberichte_trigger",
       "breakpoints": true
-    },
-    {
-      "idx": 700,
-      "version": "7",
-      "when": 1798552518017,
-      "tag": "0700_lohn_dienstwagen",
-      "breakpoints": true
     }
   ]
 }
