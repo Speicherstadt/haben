@@ -2,25 +2,23 @@ import { isUniqueViolation } from "../../errors.ts";
 import {
   LexofficeApiError,
   LexofficeClient,
-  mapContact,
   readWebExport,
   type LexofficeClientOptions,
   type LexofficeSource,
   type WebOmittedCounts,
   webExportSource,
 } from "@haben/import";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { decrypt, encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
 import { env } from "../../env.ts";
 import { db, schema } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
-import { MAX_LIEFERANSCHRIFTEN } from "../../../lib/invoice.ts";
-import { deliveryAddressSchema } from "../stammdaten/index.ts";
 import { importLexofficeArticles } from "./lexoffice-artikel.ts";
 import { importLexofficeOrders } from "./lexoffice-auftraege.ts";
 import { importVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
+import { importLexofficeContacts } from "./lexoffice-kontakte.ts";
 import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 
@@ -180,8 +178,8 @@ async function sammleBelegliste(
 async function runImport(actor: string, importId: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal) {
   const save = progressSaver(db, importId, progress);
 
-  // 1. Kontakte: vorhandene über die Lexoffice-ID überspringen, gleichnamige ohne ID verknüpfen
-  await importContacts(actor, client, progress, signal, save);
+  // 1. Kontakte: vorhandene über die Lexoffice-ID ergänzen, gleichnamige ohne ID verknüpfen
+  await importLexofficeContacts(actor, client, progress, signal, save);
 
   // 1b. Artikel in den Artikelkatalog, verknüpft über die ID aus Lexware Office
   await importLexofficeArticles(actor, client, progress, signal);
@@ -233,58 +231,4 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
 
   // 4. Angebote, Auftragsbestätigungen und Lieferscheine ins Archiv; sie buchen nichts
   await importLexofficeOrders(actor, importId, client, progress, signal, save);
-}
-
-async function importContacts(actor: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal, save: () => Promise<void>) {
-  for await (const raw of client.contacts()) {
-    // Die Sicherung aus der Web-Oberfläche liest ohne Netz und kennt das Signal nicht: selbst prüfen
-    signal.throwIfAborted();
-    const contact = mapContact(raw);
-    await withActor(actor, async (tx) => {
-      const [known] = await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.lexofficeId, contact.lexofficeId));
-      if (known) return;
-      const [sameName] = await tx
-        .select({ id: schema.contacts.id })
-        .from(schema.contacts)
-        .where(and(isNull(schema.contacts.lexofficeId), sql`lower(${schema.contacts.name}) = lower(${contact.name})`))
-        .limit(1);
-      if (sameName) {
-        // Rollen nur ergänzen: Lieferant in Lexoffice wird auch hier Lieferant, die Kundenrolle bleibt
-        await tx
-          .update(schema.contacts)
-          .set({
-            lexofficeId: contact.lexofficeId,
-            ...(contact.isVendor
-              ? { isSupplier: true, lieferantennummer: sql`coalesce(${schema.contacts.lieferantennummer}, ${contact.lieferantennummer})` }
-              : {}),
-          })
-          .where(eq(schema.contacts.id, sameName.id));
-        progress.contactsLinked += 1;
-        return;
-      }
-      await tx.insert(schema.contacts).values({
-        lexofficeId: contact.lexofficeId,
-        kundennummer: contact.kundennummer,
-        // Ohne Rolle in Lexoffice gilt der Kontakt wie bisher als Kunde
-        isCustomer: contact.isCustomer || !contact.isVendor,
-        isSupplier: contact.isVendor,
-        lieferantennummer: contact.lieferantennummer,
-        name: contact.name,
-        adresszusatz: contact.adresszusatz,
-        strasse: contact.strasse,
-        plz: contact.plz,
-        ort: contact.ort,
-        land: contact.land,
-        email: contact.email,
-        ustId: contact.ustId,
-        // Lieferadressen aus Lexware Office als gespeicherte Lieferanschriften, ohne Vorgabe (#913). Lexware Office gibt keine
-        // Form der PLZ und keine Längen vor; nur gültige und höchstens so viele, wie die Liste fasst, sonst scheitert jedes
-        // spätere Speichern der Liste und die Übernahme in eine andere Instanz
-        lieferanschriften: contact.lieferanschriften.filter((a) => deliveryAddressSchema.safeParse(a).success).slice(0, MAX_LIEFERANSCHRIFTEN),
-        archivedAt: contact.archived ? new Date() : null,
-      });
-      progress.contacts += 1;
-    });
-    await save();
-  }
 }

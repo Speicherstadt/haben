@@ -22,6 +22,7 @@ export {
   type LexPayments,
   type LexFile,
 } from "./types.ts";
+export { mapLexContactDetails, type LexContactDetails, type LexContactPerson } from "./kontakt-angaben.ts";
 export { mapLexArticle, type ImportedArticle, type ImportedArticleResult } from "./artikel.ts";
 export type { LexofficeSource } from "./source.ts";
 export { LexwareWebExportError, readWebExport, webExportSource, type WebExport, type WebExportFailure } from "./web/source.ts";

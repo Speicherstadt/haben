@@ -22,10 +22,7 @@ export interface ImportedContact {
   ort: string;
   /** ISO-Ländercode, Standard "DE" */
   land: string;
-  /** erste Adresse aus business, office, private, other */
-  email: string;
   ustId: string;
-  steuernummer: string;
   isCustomer: boolean;
   isVendor: boolean;
   archived: boolean;
@@ -151,13 +148,6 @@ export function mapContact(c: LexContact): ImportedContact {
     .filter((a) => a.strasse && a.plz && a.ort && !(rechnung && gleich(a, rechnung)))
     .map((a) => ({ name, ...a, vorgabe: false as const }));
 
-  const mails = c.emailAddresses;
-  const email =
-    [mails?.business, mails?.office, mails?.private, mails?.other]
-      .flatMap((list) => list ?? [])
-      .map((m) => m.trim())
-      .find(Boolean) ?? "";
-
   const number = (n: number | string | null | undefined) => (n == null || n === "" ? null : String(n));
 
   return {
@@ -170,9 +160,7 @@ export function mapContact(c: LexContact): ImportedContact {
     plz: addr?.zip?.trim() ?? "",
     ort: addr?.city?.trim() ?? "",
     land: addr?.countryCode?.trim().toUpperCase() || "DE",
-    email,
     ustId: c.company?.vatRegistrationId?.trim() ?? "",
-    steuernummer: c.company?.taxNumber?.trim() ?? "",
     isCustomer: c.roles?.customer != null,
     isVendor: c.roles?.vendor != null,
     archived: c.archived ?? false,

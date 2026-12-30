@@ -23,7 +23,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 | Tarif | XL | jeder, auch S, M und L | jeder |
 | So geht es | API-Schlüssel in Haben eintragen, **Alles abrufen** | Skript aus Haben in der Browser-Konsole von `app.lexware.de` starten, die ZIP-Dateien in Haben hochladen | DATEV-Buchungsstapel und Belegexport aus Lexware Office hochladen |
 | Schritte | 1 bis 5 | 2 bis 5 | 4 und 5 |
-| Kontakte | ✓ | ✓ | – |
+| [Kontakte](#kontakte) | ✓ | ✓, ohne Ansprechpartner und Leitweg-ID | per [CSV-Import](csv-import-kontakte.md#kontakte) |
 | Artikel | ✓ | ✓ | per [CSV-Import](csv-import-artikel.md#artikel) |
 | Rechnungen und Belege mit Positionen, Zahlungen und Steuerart | ✓ | ✓, Steuer je Position nachgerechnet | – |
 | Original-PDF und E-Rechnungs-XML je Beleg | ✓ | ✓ | nur als ZIP im Archiv, ohne Suche nach Nummer |
@@ -41,6 +41,23 @@ Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberf
 Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import-anlagen.md#anlagen)). Mahnungen übernimmt Haben nicht.
 
 Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege in der [Seitenansicht](belege-pruefen.md#seitenansicht-im-archiv).
+
+### Kontakte
+
+Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprechpartner.md#lieferanschriften) und USt-IdNr. kommen mit:
+
+| In Lexware Office | In Haben |
+| --- | --- |
+| Alle E-Mail-Adressen | [E-Mail](kontakte-felder.md#e-mail) mit Zweck Allgemein. Hat ein Kontakt danach mehrere, gehen Rechnungen, Mahnungen und Angebote an alle; der Abruf nennt ihn bei den offenen Punkten, den Zweck änderst du am Kontakt |
+| Alle Telefon-, Mobil- und Faxnummern | [Telefon](kontakte-felder.md#telefon) mit Zweck Arbeit, Mobil, Privat oder Fax |
+| Notiz und Steuernummer | [Notiz am Kontakt](kontakte-notizen.md#notizen); für die Steuernummer hat der Kontakt kein eigenes Feld |
+| Ansprechpartner mit Name, E-Mail und Telefon, nur Public API | [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), der Hauptansprechpartner als Standard, wenn der Kontakt noch keine Personen hat |
+| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form steht in der Notiz |
+| Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
+
+Schon vorhandene Kontakte, auch gleichnamige, ergänzt der Abruf um diese Angaben. Was am Kontakt steht, bleibt, und was du in Haben geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach.
+
+**Nicht übernommen** werden weitere Rechnungsadressen, die Anrede, Tags, Dateien am Kontakt und das Kennzeichen für steuerfreie Rechnungen. Aus der Sicherung der Web-Oberfläche liest Haben auch Ansprechpartner und Bankverbindungen noch nicht: Bei welchen Kontakten welche fehlen, steht bei den offenen Punkten. Eine Leitweg-ID trägst du dort von Hand nach, Haben erkennt sie in der Sicherung nicht.
 
 ### Angebote, Auftragsbestätigungen und Lieferscheine
 

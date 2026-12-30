@@ -37,7 +37,7 @@ Gleich ausgewählt ist der Standard, ohne Standard der einzige aktive Ansprechpa
     Sonst fehlt der Knopf, und du deaktivierst sie.
 
     Im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll) bleibt ihr letzter Stand mit Name, E-Mail und Telefon stehen.
-- **Umzug:** Aus [FastBill](fastbill.md), [MOCO](moco.md) und [Papierkram](papierkram.md) kommen Ansprechpartner mit, ohne Standard.
+- **Umzug:** Aus [FastBill](fastbill.md), [MOCO](moco.md) und [Papierkram](papierkram.md) kommen Ansprechpartner mit, ohne Standard, aus [Lexware Office](lexoffice.md#kontakte) über die Public API mit dem Hauptansprechpartner als Standard.
 - **Nicht dabei:** die REST-API.
 
 ## Lieferanschriften

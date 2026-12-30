@@ -69,6 +69,9 @@ export const webContactSchema = z.looseObject({
   /** emailAddressType "BUSINESS" | "OFFICE" | "PRIVATE" | "OTHER" */
   emailAddresses: z.array(z.looseObject({ emailAddressType: str, emailAddress: str })).nullish(),
   phoneNumbers: z.array(z.looseObject({ phoneNumberType: str, number: str })).nullish(),
+  /** Beobachtet sind nur leere Listen; welche Felder ein Eintrag hat, ist unbekannt */
+  contactPersons: z.array(z.unknown()).nullish(),
+  bankAccounts: z.array(z.unknown()).nullish(),
 });
 export type WebContact = z.infer<typeof webContactSchema>;
 

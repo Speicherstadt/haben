@@ -23,7 +23,7 @@ Entferne den Zugang nach dem Umzug in Haben. Das löscht ihn nur in Haben; wider
 
 Es läuft immer nur ein Abruf, gleich aus welcher Quelle. Der Abruf hält die Grenzen der API ein und dauert bei einigen hundert Belegen eine Weile.
 
-- **Kontakte:** Gibt es in Haben schon einen Kontakt mit demselben Namen (Groß- und Kleinschreibung egal), der nicht aus derselben Quelle stammt, verknüpft Haben ihn, statt einen zweiten anzulegen; er behält seine Angaben. Der Fortschritt zählt das unter „verknüpft“.
+- **Kontakte:** Gibt es in Haben schon einen Kontakt mit demselben Namen (Groß- und Kleinschreibung egal), der nicht aus derselben Quelle stammt, verknüpft Haben ihn, statt einen zweiten anzulegen; er behält seine Angaben, je nach Programm kommen fehlende dazu. Der Fortschritt zählt das unter „verknüpft“.
 - **Belege:** Beträge rechnet Haben in Cent um; maßgeblich sind Brutto und Steuer des Belegs, Netto ergibt sich daraus. Entwürfe bleiben draußen.
 - **Fortsetzen:** Ein neuer Abruf überspringt alles, was schon im Archiv liegt, und holt fehlende Belege und Dateien nach. Bei sevDesk trägt er auch den [Zahlungsstand](sevdesk-zahlungen.md#zahlungen) nach.
 

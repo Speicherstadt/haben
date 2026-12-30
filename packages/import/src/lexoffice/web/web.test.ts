@@ -156,7 +156,7 @@ describe("Umrechnung der Web-Oberfläche in die Form der Public API", () => {
     expect(webStatus(undefined)).toBe("");
   });
 
-  it("Kontakte: Firma und Person, Rollen, Adresszusatz, E-Mail und Archiv", () => {
+  it("Kontakte: Firma und Person, Rollen, Adresszusatz und Archiv", () => {
     expect(mapContact(webContact(CONTACTS[0]!))).toMatchObject({
       name: "Musterbau GmbH",
       kundennummer: "10001",
@@ -165,7 +165,6 @@ describe("Umrechnung der Web-Oberfläche in die Form der Public API", () => {
       adresszusatz: "Hinterhaus",
       plz: "10115",
       ort: "Berlin",
-      email: "rechnung@musterbau.example",
       ustId: "DE123456789",
       isCustomer: true,
       isVendor: false,
@@ -175,7 +174,6 @@ describe("Umrechnung der Web-Oberfläche in die Form der Public API", () => {
       name: "Erika Beispiel",
       kundennummer: null,
       lieferantennummer: "70001",
-      email: "erika@beispiel.example",
       isCustomer: false,
       isVendor: true,
       archived: true,

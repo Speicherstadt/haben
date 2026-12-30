@@ -103,6 +103,7 @@ export const lexContactSchema = z.looseObject({
             salutation: str,
             firstName: str,
             lastName: str,
+            /** Steht laut Doku auf den Belegen ("Primary contact persons are shown on vouchers") */
             primary: bool,
             emailAddress: str,
             phoneNumber: str,
@@ -124,8 +125,12 @@ export const lexContactSchema = z.looseObject({
       other: stringList,
     })
     .nullish(),
+  /** Leitweg-ID des Kunden und unsere Lieferantennummer bei ihm (developers.lexware.io, Contacts, XRechnung) */
+  xRechnung: z.looseObject({ buyerReference: str, vendorNumberAtCustomer: str }).nullish(),
   note: str,
   archived: bool,
+  /** Nicht von der API: Angaben, die nur in der Sicherung aus der Web-Oberfläche stehen und die Haben dort nicht liest */
+  unreadInBackup: z.array(z.enum(["personen", "bankverbindung"])).nullish(),
 });
 export type LexContact = z.infer<typeof lexContactSchema>;
 

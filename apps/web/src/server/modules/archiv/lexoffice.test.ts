@@ -135,7 +135,10 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Übernahme (Postgres)", () => {
     const run = await lexoffice.latestImport();
     expect(run).toMatchObject({ id, status: "fertig" });
     expect(run!.progress).toMatchObject({ contacts: 1, contactsLinked: 1, listed: 3, imported: 2, files: 2 });
-    expect(run!.progress.failed).toEqual([expect.objectContaining({ number: "2023-4711", message: expect.stringContaining("500") })]);
+    expect(run!.progress.failed).toEqual([
+      expect.objectContaining({ number: "10308", message: expect.stringContaining("gehen an office@kindl.de, other@kindl.de") }),
+      expect.objectContaining({ number: "2023-4711", message: expect.stringContaining("500") }),
+    ]);
 
     const contacts = await sql`select name, lexoffice_id from contacts order by name`;
     expect(contacts.every((c) => c.lexoffice_id)).toBe(true);
