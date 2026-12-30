@@ -378,6 +378,15 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect(fehler).not.toContain("deadlock detected");
   });
 
+  it("Fertigstellung: Die Hinzurechnung darf 50 % der Herstellungskosten nicht übersteigen", async () => {
+    await reset();
+    const { id } = await imBau();
+    const abzug = await iab.iabErfassen(actor, { jahr: 2024, betrag: 1_000_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    // Herstellungskosten 18.000 €, höchstens 9.000 € (§ 7g Abs. 2 Satz 1 EStG); im Bau stehen die Kosten noch nicht fest
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 1_000_000, herabsetzung: 0, nutzungBestaetigt: true });
+    await expect(buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-11-01" }, "2026-12-15")).rejects.toThrow(/IAB-Zuordnung zurück/);
+  });
+
   it("Rest zurücknehmen nach der Frist hebt die Zuordnung zu einer Anlage auf, die noch im Bau ist", async () => {
     await reset();
     const { id } = await imBau();
