@@ -24,6 +24,7 @@ import {
   zeroRateLines,
 } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
+import { SCHLUSSRECHNUNGEN } from "./beispielrechnungen-schluss.ts";
 import { REFERENZEN } from "./beispielrechnungen-referenzen.ts";
 import { UNTERLAGEN } from "./beispielrechnungen-unterlagen.ts";
 
@@ -39,6 +40,7 @@ const cO = { ...sampleSeller, adresszusatz: "c/o Musterbüro#12" };
 
 /** Name → Rechnung; der Name endet auf das Format (zugferd, xr-cii, xr-ubl oder das Format selbst) */
 export const BEISPIELRECHNUNGEN: Record<string, InvoiceDocument> = {
+  ...SCHLUSSRECHNUNGEN,
   ...UNTERLAGEN,
   ...NAMENSZUSAETZE,
   "rechnung-19-zugferd": sampleDocument({ note: "Vielen Dank für die gute Zusammenarbeit." }),
