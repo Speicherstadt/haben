@@ -204,7 +204,7 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
           continue;
         }
         if (await nachladenDateien(actor, importId, client, item, offen, progress)) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
-        else if (!offen[0]!.vermerkt) progress.skipped += 1;
+        else progress.skipped += 1;
       } catch (error) {
         if (error instanceof LexofficeApiError && (error.status === 401 || error.status === 403)) throw error;
         if (signal.aborted || (error instanceof Error && error.name === "AbortError")) throw error;

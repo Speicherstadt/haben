@@ -16,6 +16,8 @@ const account = {
   payments: {} as Record<string, Obj>,
   files: new Set<string>(),
   broken: new Set<string>(),
+  xml: new Set<string>(),
+  sameAs: {} as Record<string, string>,
 };
 
 const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -28,9 +30,11 @@ const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (resource === "voucherlist") return json({ content: url.searchParams.get("archived") === "false" ? account.list : [], last: true });
   if (resource === "payments") return account.payments[id] ? json(account.payments[id]) : json({ message: "not found" }, 404);
   const isFile = resource === "files" || sub === "file";
-  if (isFile && new Headers(init?.headers).get("accept") === "application/xml") return json({}, 406);
+  if (isFile && account.broken.has(`${id}/xml`) && new Headers(init?.headers).get("accept") === "application/xml") return json({}, 500);
+  if (isFile && new Headers(init?.headers).get("accept") === "application/xml")
+    return account.xml.has(id) ? new Response(`<Invoice>${id}</Invoice>`, { headers: { "content-type": "application/xml" } }) : json({}, 406);
   if (isFile && account.broken.has(id)) return json({}, 500);
-  if (isFile) return account.files.has(id) ? pdf(id) : json({}, 404);
+  if (isFile) return account.files.has(id) ? pdf(account.sameAs[id] ?? id) : json({}, 404);
   return account.docs[id] && !sub ? json(account.docs[id]) : json({ message: "not found" }, 404);
 }) as typeof fetch;
 
@@ -90,6 +94,8 @@ describe.skipIf(!testDatabaseUrl)("Umzug aus Lexware Office: kleinere Lücken (P
       payments: {},
       files: new Set(),
       broken: new Set(),
+      xml: new Set(),
+      sameAs: {},
     });
   });
   afterAll(async () => {
@@ -199,6 +205,80 @@ describe.skipIf(!testDatabaseUrl)("Umzug aus Lexware Office: kleinere Lücken (P
     expect(await sql`select 1 from legacy_file_states s join lexoffice_vouchers v on v.id = s.voucher_id where v.number = 'OP-1'`).toHaveLength(0);
     account.broken = new Set();
     expect(await run()).toMatchObject({ skipped: 1, failed: [] });
+  });
+
+  it("hängt keine spätere Datei an, wenn sich nur die Steuer geändert hat", async () => {
+    account.list = [listItem("ST-1", "purchaseinvoice")];
+    account.docs["ST-1"] = purchase("ST-1");
+    await run();
+    account.docs["ST-1"] = purchase("ST-1", {
+      totalTaxAmount: 7.79,
+      voucherItems: [{ amount: 119, taxAmount: 7.79, taxRatePercent: 7, categoryId: "k1" }],
+      files: ["datei-st"],
+    });
+    account.files = new Set(["datei-st"]);
+    expect(await run()).toMatchObject({ files: 0, failed: [{ number: "ST-1" }] });
+  });
+
+  it("holt das PDF einer Rechnung auch, nachdem die Abfrage der E-Rechnung gescheitert ist", async () => {
+    account.list = [listItem("XM-1", "invoice"), listItem("XM-2", "invoice")];
+    account.docs["XM-1"] = sales("XM-1");
+    account.docs["XM-2"] = sales("XM-2");
+    // XM-2 scheitert schon beim ersten Abruf, XM-1 erst beim zweiten
+    account.broken = new Set(["XM-2/xml"]);
+    expect(await run()).toMatchObject({ imported: 2, files: 0 });
+    account.broken = new Set(["XM-1/xml", "XM-2/xml"]);
+    expect(await run()).toMatchObject({ files: 0, failed: [{ number: "XM-1" }, { number: "XM-2" }] });
+    account.files = new Set(["XM-1", "XM-2"]);
+    expect(await run()).toMatchObject({ nachgeladen: 2, files: 2, failed: [] });
+    account.broken = new Set();
+    await run();
+    expect(await run()).toMatchObject({ skipped: 2, failed: [] });
+  });
+
+  it("löst von mehreren Anhängen den ersetzten ab, auch wenn schon eine Datei da ist", async () => {
+    const lastState = async () =>
+      (
+        await sql`select s.state from legacy_file_states s join lexoffice_vouchers v on v.id = s.voucher_id where v.number = 'MA-1' order by s.created_at desc, s.id desc limit 1`
+      )[0]!.state;
+    account.list = [listItem("MA-1", "purchaseinvoice")];
+    account.docs["MA-1"] = purchase("MA-1", { files: ["ma-a", "ma-b"] });
+    await run();
+    account.docs["MA-1"] = purchase("MA-1", { files: ["ma-c", "ma-b"] });
+    account.files = new Set(["ma-c"]);
+    expect(await run()).toMatchObject({ nachgeladen: 1, files: 1 });
+    expect(await lastState()).toBe("abruf_fehlgeschlagen");
+    account.files.add("ma-b");
+    expect(await run()).toMatchObject({ nachgeladen: 1, files: 1 });
+    expect(await lastState()).toBe("nachgeladen");
+    expect(await run()).toMatchObject({ skipped: 1, files: 0, failed: [] });
+  });
+
+  it("lädt eine Datei, die schon unter einer anderen Kennung da ist, nur einmal nach", async () => {
+    account.list = [listItem("QW-1", "purchaseinvoice")];
+    account.docs["QW-1"] = purchase("QW-1", { files: ["qw-1", "qw-2"] });
+    account.files = new Set(["qw-1"]);
+    await run();
+    // Wie nach einem Wechsel zwischen Sicherung und API: andere Kennungen, die erste Datei mit demselben Inhalt
+    account.docs["QW-1"] = purchase("QW-1", { files: ["qw-a", "qw-b"] });
+    account.files = new Set(["qw-a", "qw-b"]);
+    account.sameAs = { "qw-a": "qw-1" };
+    expect(await run()).toMatchObject({ nachgeladen: 1, files: 1 });
+    expect(await run()).toMatchObject({ skipped: 1, files: 0, failed: [] });
+  });
+
+  it("holt das PDF einer Rechnung auch, wenn die E-Rechnung zuerst da war", async () => {
+    account.list = [listItem("XP-1", "invoice")];
+    account.docs["XP-1"] = sales("XP-1");
+    await run();
+    account.xml = new Set(["XP-1"]);
+    expect(await run()).toMatchObject({ files: 1 });
+    account.files = new Set(["XP-1"]);
+    expect(await run()).toMatchObject({ nachgeladen: 1, files: 1 });
+    expect(await run()).toMatchObject({ skipped: 1, files: 0 });
+    expect(
+      await sql`select role from legacy_file_states s join lexoffice_vouchers v on v.id = s.voucher_id where v.number = 'XP-1' order by s.created_at, s.id`,
+    ).toEqual([{ role: "xml" }, { role: "pdf" }]);
   });
 
   it("übernimmt Kontakte und Belege mit einem Zeichen, das Postgres nicht speichert", async () => {

@@ -73,9 +73,13 @@ async function ladeBeleg(client: LexofficeSource, item: { id: string; type: stri
 async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; type: string }, voucherId: string): Promise<void> {
   const { voucher } = await ladeBeleg(client, item);
   const v = schema.lexofficeVouchers;
-  const [stored] = await db.select({ number: v.number, date: v.date, currency: v.currency, gross: v.gross }).from(v).where(eq(v.id, voucherId));
-  const fields = ["number", "date", "currency", "gross"] as const;
-  if (fields.some((field) => stored?.[field] !== voucher[field]))
+  const [stored] = await db
+    .select({ number: v.number, date: v.date, currency: v.currency, gross: v.gross, tax: v.tax, type: v.type })
+    .from(v)
+    .where(eq(v.id, voucherId));
+  const fields = ["number", "date", "currency", "gross", "type"] as const;
+  // Die Sicherung nennt je Position keine Steuer, Haben rechnet sie aus: einige Cent Abstand zur API sind Rundung
+  if (!stored || fields.some((field) => stored[field] !== voucher[field]) || Math.abs(stored.tax - voucher.tax) > 5)
     throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
 }
 
@@ -107,11 +111,13 @@ export async function nachladenDateien(
   const ohneAnhang: ("pdf" | "xml" | "anhang")[] = [];
   await ladeDateien(files, weiterhin, anfragen, ohneAnhang);
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
-  const vermerkt = offen.every((o) => o.vermerkt);
-  // Ohne Vermerk hat die Quelle nie ein PDF genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
-  const pdf = weiterhin.find((w) => w.role === "pdf");
-  if (!vermerkt && pdf) throw new LexofficeError(pdf.message);
-  if (files.length === 0 && (vermerkt ? ohneAnhang : weiterhin).length === 0) return false;
+  const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
+  const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
+  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null);
+  // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
+  const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
+  if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);
+  if (files.length === 0 && !keinXml && neu.length === 0) return false;
   const voucherId = offen[0]!.voucherId;
   const number = offen[0]!.number || item.id;
   if (files.length > 0) await pruefeUnveraendert(client, item, voucherId);
@@ -137,7 +143,7 @@ export async function nachladenDateien(
       );
     // Die Quelle nennt ohne Fehler kein XML: nichts mehr offen, auch wenn nichts ankam. Sonst bliebe die Rechnung für
     // immer gesperrt, weil jeder weitere Lauf dasselbe „kein XML“ hört (#1624)
-    if (vermerkt && ohneAnhang.length > 0)
+    if (keinXml)
       await recordFileState(
         tx,
         voucherId,
