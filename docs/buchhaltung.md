@@ -73,7 +73,7 @@ Eröffnung, Jahresabschluss, Hinterlegung, Körperschaft- und Gewerbesteuer, Gew
 - **Einfuhrumsatzsteuer** nur aus dem Bescheid des Zolls als Beleg ([Belege](belege-einfuhr.md)).
 - **Innergemeinschaftliche Lieferungen und Erwerbe** nur mit den Grenzen unter [Rechnungen](rechnungen-grenzen.md#grenzen-bei-rechnungen) und [Belege aus dem Ausland](belege-ausland.md#grenzen).
 - **§ 13b als Leistungsempfänger** nur für sonstige Leistungen ausländischer Unternehmer.
-- **Lohn** nur aus der [Lohnabrechnung](lohn-buchung.md#buchung), mit deren Grenzen (keine Sachbezüge, kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft).
+- **Lohn** nur aus der [Lohnabrechnung](lohn-buchung.md#buchung), mit deren Grenzen (als Sachbezug nur der [Dienstwagen](lohn-dienstwagen.md), kein Zuschuss zur privaten Krankenversicherung, keine Beiträge zur Berufsgenossenschaft).
 - **Fremdwährung** nur für Belege und Rechnungen (siehe [Belege](belege-fremdwaehrung.md) und [Rechnungen](rechnungen-ausland.md#rechnungen-in-fremdwährung)), nicht für Bank- und Verrechnungskonten.
 - **Abschluss im Einzelunternehmen:** keine Abschlussbuchungen und Saldenvorträge zum Jahreswechsel (außer für übernommene offene Posten).
 - **Abschluss in GmbH und UG:** Haben trägt die Salden [vor](gmbh-abschluss-eroeffnung.md#saldenvortrag-und-eröffnung-gmbh-und-ug), einzelne Abschlussbuchungen lassen sich [manuell](buchhaltung-manuell.md) erfassen.

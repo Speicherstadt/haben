@@ -1,5 +1,7 @@
 import {
   BESCHAEFTIGUNGSARTEN,
+  CAR_DRIVE_KEYS,
+  DIENSTWAGEN_LISTENPREIS_MIN,
   isKapitalgesellschaft,
   KONFESSIONEN,
   type Beschaeftigungsart,
@@ -51,6 +53,20 @@ const digits = (n: number, label: string) =>
     .trim()
     .refine((s) => s === "" || new RegExp(`^\\d{${n}}$`).test(s), `${label} hat ${n} Ziffern`);
 
+/**
+ * Dienstwagen für den Sachbezug (#2293). Welche Fälle Haben rechnet, entscheidet die Abrechnung (`lohnabrechnung` in
+ * @haben/core): Ein Elektroauto oder ein Dienstwagen im Minijob lässt sich speichern, die Abrechnung lehnt ihn mit Grund ab.
+ */
+const dienstwagenSchema = z
+  .object({
+    listenpreis: cents("Listenpreis des Dienstwagens").min(DIENSTWAGEN_LISTENPREIS_MIN, "Der Listenpreis des Dienstwagens beträgt mindestens 100 €"),
+    antrieb: z.enum(CAR_DRIVE_KEYS),
+    entfernungKm: z.number().int("Entfernung zur ersten Tätigkeitsstätte in vollen Kilometern").min(0).max(1000).default(0),
+    ab: isoDate,
+    bis: isoDate.nullable().default(null),
+  })
+  .refine((d) => d.bis === null || d.bis >= d.ab, { message: "Der Dienstwagen endet vor seinem Beginn", path: ["bis"] });
+
 export const employeeSchema = z
   .object({
     vorname: z.string().trim().min(1, "Vorname fehlt").max(100),
@@ -81,6 +97,7 @@ export const employeeSchema = z
       .enum(Object.keys(BESCHAEFTIGUNGSARTEN) as [Beschaeftigungsart, ...Beschaeftigungsart[]])
       .refine((art) => art !== "beschaeftigt", "Bitte extern abrechnen."),
     monatsgehalt: cents("Monatsgehalt").min(1, "Monatsgehalt fehlt"),
+    dienstwagen: dienstwagenSchema.nullable().default(null),
     krankenversicherung: z.enum(["gesetzlich", "privat"]).default("gesetzlich"),
     krankenkasse: z.string().trim().max(100).default(""),
     krankenkasseBetriebsnummer: digits(8, "Die Betriebsnummer der Krankenkasse").default(""),
@@ -195,11 +212,16 @@ export async function saveLohnVermerke(actor: string, id: string, input: z.input
   });
 }
 
-/** Was die Rechnung aus den Stammdaten braucht (`lohnabrechnung` in @haben/core) */
+/**
+ * Was die Rechnung aus den Stammdaten braucht (`lohnabrechnung` in @haben/core). Den Dienstwagen gibt es darin nur, wenn
+ * einer eingetragen ist: So bleibt der Stand ohne Dienstwagen derselbe wie in Entwürfen aus der Zeit davor, und
+ * `veraltet` (payroll.ts) hält sie nicht für geändert.
+ */
 export function lohnStammdaten(e: Employee): LohnStammdaten {
   return {
     art: e.art,
     monatsgehalt: e.monatsgehalt,
+    ...(e.dienstwagen ? { dienstwagen: e.dienstwagen } : {}),
     eintritt: e.eintritt,
     austritt: e.austritt,
     steuerklasse: e.steuerklasse as LohnStammdaten["steuerklasse"],

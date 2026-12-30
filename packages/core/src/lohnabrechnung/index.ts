@@ -1,7 +1,8 @@
-import { lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe } from "../lohnsteuer/index.ts";
+import { lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe, lohnsteuerVorlaeufig } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
-import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnStammdaten } from "./typen.ts";
+import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
+import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnDienstwagen, LohnStammdaten } from "./typen.ts";
 
 export { BESCHAEFTIGUNGSARTEN, KONFESSIONEN } from "./typen.ts";
 export type {
@@ -11,10 +12,12 @@ export type {
   Lohnabrechnung,
   LohnabrechnungEingabe,
   LohnabrechnungErgebnis,
+  LohnDienstwagen,
   LohnKrankenversicherung,
   LohnStammdaten,
 } from "./typen.ts";
-export { lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
+export { DIENSTWAGEN_LISTENPREIS_MIN, dienstwagenSachbezug, sachbezugKfzAus } from "./dienstwagen.ts";
+export { lohnkonto, lohnkontoCsv, lohnkontoSachbezug, type Lohnkonto, type LohnkontoMitarbeiter, type LohnkontoZeile } from "./lohnkonto.ts";
 
 /*
  * Lohnabrechnung eines Monats aus den Stammdaten eines Mitarbeiters. Gerechnet wird nur mit den Rechenkernen
@@ -57,27 +60,29 @@ function pruefeZeitraum(e: LohnabrechnungEingabe): Fehler | null {
   return null;
 }
 
-/** Fälle, die Haben je Beschäftigungsart nicht rechnet; gibt die erste Beanstandung zurück */
-function nichtUnterstuetzt(s: LohnStammdaten): string | null {
+/** Fälle, die Haben je Beschäftigungsart nicht rechnet; gibt die erste Beanstandung zurück. `wagen` ist der Dienstwagen des Monats */
+function nichtUnterstuetzt(s: LohnStammdaten, wagen: LohnDienstwagen | null): string | null {
   const pruefungen: [boolean, string][] = [
     [s.steuerklasse === 6, "Steuerklasse VI (weiteres Dienstverhältnis)"],
     [s.art === "ggf" && s.kv.art === "privat" && s.kv.arbeitgeberzuschuss > 0, "einem Zuschuss zur Krankenversicherung für Gesellschafter-Geschäftsführer"],
     [s.art === "minijob" && !s.minijob.pauschsteuer, "einem Minijob mit Lohnsteuer nach den ELStAM statt Pauschsteuer"],
+    [s.art === "minijob" && wagen !== null, "einem Dienstwagen im Minijob"],
+    [wagen !== null && wagen.antrieb !== "verbrenner", "einem Elektro- oder Hybridfahrzeug als Dienstwagen"],
   ];
   const offen = pruefungen.find(([gilt]) => gilt)?.[1];
   return offen ? `Die Abrechnung mit ${offen} ist nicht unterstützt.` : null;
 }
 
-function pruefeBetraege(s: LohnStammdaten, entgelt: Cents): string | null {
+function pruefeBetraege(s: LohnStammdaten, barlohn: Cents): string | null {
   const pruefungen: [boolean, string][] = [
     [ganzNichtNegativ(s.monatsgehalt) && s.monatsgehalt > 0, "Das Monatsgehalt muss ein positiver Betrag in Cent sein"],
-    [ganzNichtNegativ(entgelt) && entgelt > 0, "Das Entgelt des Monats muss ein positiver Betrag in Cent sein"],
+    [ganzNichtNegativ(barlohn) && barlohn > 0, "Das Entgelt des Monats muss ein positiver Betrag in Cent sein"],
     [
       s.kv.art === "gesetzlich" || (ganzNichtNegativ(s.kv.basisbeitrag) && ganzNichtNegativ(s.kv.arbeitgeberzuschuss)),
       "Die Beiträge zur privaten Versicherung müssen ganze Beträge in Cent sein",
     ],
   ];
-  return pruefungen.find(([gilt]) => !gilt)?.[1] ?? null;
+  return pruefungen.find(([gilt]) => !gilt)?.[1] ?? (s.dienstwagen ? dienstwagenUngueltig(s.dienstwagen) : null);
 }
 
 /** Zahl der Beitragsabschläge in der Pflegeversicherung für das 2. bis 5. Kind unter 25 (PVA im PAP) */
@@ -122,11 +127,11 @@ function svEingabe(e: LohnabrechnungEingabe, entgelt: Cents): SvEingabe {
   };
 }
 
-function bestandteil(s: LohnStammdaten, entgelt: Cents): Bestandteil {
+function bestandteil(s: LohnStammdaten, barlohn: Cents): Bestandteil {
   const pauschal = s.art === "minijob";
   return {
     bezeichnung: pauschal ? "Lohn Minijob" : "Geschäftsführergehalt",
-    betrag: entgelt,
+    betrag: barlohn,
     laufend: true,
     steuerpflichtig: !pauschal,
     pauschalBesteuert: pauschal,
@@ -145,19 +150,25 @@ function steuern(e: LohnabrechnungEingabe, entgelt: Cents): Fehler | { lohnsteue
 }
 
 /**
- * Abrechnung eines ganzen Monats mit laufendem Entgelt. Sonstige Bezüge, Sachbezüge, Dienstwagen, Teilmonate und die
+ * Abrechnung eines ganzen Monats mit laufendem Entgelt: Barlohn und, beim Gesellschafter-Geschäftsführer, der Sachbezug
+ * für einen Dienstwagen (dienstwagen.ts). Der Sachbezug zählt zum Gesamtbrutto und zum steuerpflichtigen Arbeitslohn und
+ * geht nach dem Netto wieder ab, weil er nicht ausgezahlt wird. Sonstige Bezüge, andere Sachbezüge, Teilmonate und die
  * übrigen Fälle aus `nichtUnterstuetzt` gibt es nicht; die Rechenkerne lehnen ihre eigenen Fälle selbst ab.
  */
 export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis {
   const s = e.stammdaten;
   if (s.art === "beschaeftigt") return fehler("nicht-unterstuetzt", "Bitte sozialversicherungspflichtig Beschäftigte extern abrechnen.");
-  const entgelt = e.entgelt ?? s.monatsgehalt;
+  const barlohn = e.entgelt ?? s.monatsgehalt;
   const zeitraum = pruefeZeitraum(e);
   if (zeitraum) return zeitraum;
-  const ungueltig = pruefeBetraege(s, entgelt);
+  const ungueltig = pruefeBetraege(s, barlohn);
   if (ungueltig) return fehler("ungueltig", `${ungueltig}.`);
-  const offen = nichtUnterstuetzt(s);
+  const wagen = dienstwagenImMonat(s.dienstwagen, monatsgrenzen(e.jahr, e.monat));
+  const offen = nichtUnterstuetzt(s, wagen);
   if (offen) return fehler("nicht-unterstuetzt", offen);
+  const sachbezuege = wagen ? dienstwagenBestandteile(wagen) : [];
+  const sachbezugKfz = sachbezugKfzAus(sachbezuege);
+  const entgelt = barlohn + sachbezugKfz;
   const sv = sozialversicherung(e.jahr, svEingabe(e, entgelt));
   if (!sv.ok) return sv;
   const st = steuern(e, entgelt);
@@ -166,20 +177,29 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   const pauschal = s.art === "minijob";
   const netto = entgelt - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
   const zuschuss = s.kv.art === "privat" ? s.kv.arbeitgeberzuschuss : 0;
+  const auszahlung = netto + zuschuss - sachbezugKfz;
+  if (auszahlung < 0) {
+    return fehler(
+      "nicht-unterstuetzt",
+      "Der Sachbezug für den Dienstwagen ist höher als das Netto; eine Abrechnung mit negativer Auszahlung ist nicht unterstützt.",
+    );
+  }
+  const vorlaeufig = pauschal ? null : lohnsteuerVorlaeufig(e.jahr);
   return {
     ok: true,
     stufe: pauschal ? "B" : "A",
-    bestandteile: [bestandteil(s, entgelt)],
+    bestandteile: [bestandteil(s, barlohn), ...sachbezuege],
     brutto: entgelt,
     steuerBrutto: pauschal ? 0 : entgelt,
     svBrutto: s.art === "ggf" ? 0 : entgelt,
     pauschalBrutto: pauschal ? entgelt : 0,
+    sachbezugKfz,
     ...st,
     sv: beitraege,
     netto,
-    auszahlung: netto + zuschuss,
+    auszahlung,
     steuertage: 30,
     svTage: s.art === "ggf" ? 0 : 30,
-    hinweise: [],
+    hinweise: vorlaeufig ? [vorlaeufig] : [],
   };
 }

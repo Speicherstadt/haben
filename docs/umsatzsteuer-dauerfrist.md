@@ -15,12 +15,14 @@ Mit der Dauerfristverlängerung gibst du jede Voranmeldung einen Monat später a
 | nur vierteljährlich | einmal, gilt bis zur Rücknahme oder zum Widerruf | keine |
 | befreit | nicht nötig | keine |
 
-- **Erst monatlich, dann vierteljährlich:** wie ganz monatlich, denn wer monatlich abgibt, bekommt die Verlängerung nur mit Sondervorauszahlung ([§ 47 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__47.html)).
+- **Erst monatlich, dann vierteljährlich:** wie ganz monatlich, denn wer monatlich abgibt, bekommt die Verlängerung nur mit Sondervorauszahlung ([§ 47 Abs. 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__47.html)). Gilt sie erst ab einem der Quartale, etwa bei vierteljährlicher Abgabe ab Juli und einem Antrag im August, verlangt Haben keine, denn ab dann gibst du nur noch vierteljährlich ab. Ausdrücklich geregelt ist das nicht; klär es im Zweifel mit dem Finanzamt.
 - **Erst vierteljährlich, dann monatlich,** etwa ab April: Haben setzt die Sondervorauszahlung zum Termin der ersten monatlichen Voranmeldung an, hier am 10. Mai, denn erst für sie gilt die Verlängerung mit Sondervorauszahlung ([§ 48 Abs. 1 Satz 1 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__48.html)).
 
     Ausdrücklich regeln das weder UStDV noch Umsatzsteuer-Anwendungserlass; klär den Termin im Zweifel mit dem Finanzamt, auch hier gibt es Verspätungs- und Säumniszuschläge (Abschnitt 18.4 Abs. 3 UStAE).
 - **Gründungsjahr:** Die Sondervorauszahlung meldest du mit dem Antrag an,
-    zum Termin der ersten monatlichen Voranmeldung ab dem **Gründungsdatum** aus den Firmendaten, bei Beginn im Juni am 10. Juli ([§ 48 Abs. 1 Satz 1, 4 und 5 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__48.html)). Auch ob das Jahr als monatlich zählt, entscheiden die Zeiträume ab der Gründung. Ohne Gründungsdatum nimmt Haben das ganze Jahr.
+    zum Termin der ersten monatlichen Voranmeldung ab dem **Gründungsdatum** aus den Firmendaten, bei Beginn im Juni am 10. Juli ([§ 48 Abs. 1 Satz 1, 4 und 5 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__48.html)). Auch ob das Jahr als monatlich zählt, entscheiden die Zeiträume ab der Gründung. Ohne Gründungsdatum rechnet Haben wie in jedem anderen Jahr.
+- **Antrag im Lauf des Jahres:** Die Verlängerung gilt ab der ersten Voranmeldung, deren gesetzlicher Termin am Tag des Antrags noch nicht vorbei ist. Bei monatlicher Abgabe meldest du mit dem Antrag die Sondervorauszahlung an und zahlst sie gleichzeitig; fällig ist sie spätestens zum Termin der ersten monatlichen Voranmeldung mit Verlängerung (§ 48 Abs. 1 Satz 1, 4 und 5 UStDV). Beispiel, monatlich, Antrag am 2. Juli: Sie gilt ab Juni, möglich bis zum 10. Juli. Fällig ist die Voranmeldung für Mai am 10. Juni, die für Juni am 10. August. Ab dem Folgejahr gilt sie das ganze Jahr.
+- **Zu spät für einen Antrag:** Nach dem Termin der letzten Voranmeldung nimmt Haben für das Jahr keinen ersten Antrag mehr an. Besteht die Verlängerung schon, geht eine verspätete oder berichtigte Anmeldung der Sondervorauszahlung weiter.
 
 Auf der Seite **Umsatzsteuer** steht dafür in **Fristen und Zeitraum ändern** der Bereich **Dauerfristverlängerung &lt;Jahr&gt;**.
 
@@ -52,9 +54,11 @@ Im ersten Jahr der Tätigkeit gibt es keinen Vorschlag: Es zählen die zu erwart
 
 Den Antrag sendest du wie die Voranmeldung ([Abgabe an ELSTER](elster-direkt.md#direkt-aus-haben)): bei monatlicher Abgabe als Anmeldung der Sondervorauszahlung (Kz 38), bei nur vierteljährlicher ohne Betrag.
 
-Nach der echten Übermittlung trägt Haben die Verlängerung für das Jahr ein. Eine geänderte Sondervorauszahlung sendest du mit dem Haken **Berichtigte Anmeldung (Kz 10)**.
+Nach der echten Übermittlung trägt Haben die Verlängerung für das Jahr ein, bei einem ersten Antrag im Lauf des Jahres mit dem Beginn, den der Bereich schon vor dem Senden nennt. Hat sich dieser seit dem Laden der Seite geändert, weil ein Termin verstrichen ist, sendet Haben nicht und bittet dich, die Seite neu zu laden. Eine geänderte Sondervorauszahlung sendest du mit dem Haken **Berichtigte Anmeldung (Kz 10)**.
 
-Hast du die Verlängerung außerhalb von Haben beantragt, setzt du unter **Außerhalb von Haben** den Haken **Dauerfristverlängerung besteht für &lt;Jahr&gt;** und, bei monatlicher Abgabe, die angemeldete Sondervorauszahlung.
+Hast du die Verlängerung schon länger, etwa von vor dem Umzug zu Haben, trag sie vor dem ersten Senden unter **Außerhalb von Haben** ein; sonst gilt sie erst ab dem genannten Beginn. Ist für das Jahr noch keine Sondervorauszahlung angemeldet, trag die Verlängerung für das Vorjahr ein und sende die Anmeldung danach.
+
+Hast du die Verlängerung außerhalb von Haben beantragt, setzt du unter **Außerhalb von Haben** den Haken **Dauerfristverlängerung besteht für &lt;Jahr&gt;**, wählst bei **Gilt ab der Voranmeldung für** den ersten Zeitraum mit Verlängerung und trägst bei monatlicher Abgabe die angemeldete Sondervorauszahlung ein. Vorgewählt ist der erste Zeitraum des Jahres, im Gründungsjahr der der Gründung.
 
 Nimmst du den Antrag zurück oder widerruft ihn das Finanzamt, entfernst du den Haken ab dem Jahr, ab dem sie nicht mehr gilt. Ein Jahr ohne eigenen Eintrag übernimmt den Stand des Vorjahres.
 
@@ -64,7 +68,7 @@ Betrifft die Änderung eine schon übermittelte EÜR oder Einkommensteuererklär
 
 ## Was sich ändert
 
-- **Fälligkeit und Fristen:** einen Monat später. Bei monatlicher Abgabe steht ab dem zweiten Jahr mit Buchungen, oder ab dem [eingestellten Beginn](fristen.md#beginn-nach-einem-umzug), die **Sondervorauszahlung** unter [Fristen](fristen.md#welche-fristen), bis sie für das Jahr eingetragen ist.
+- **Fälligkeit und Fristen:** einen Monat später, ab dem ersten Zeitraum mit Verlängerung. Bei monatlicher Abgabe steht ab dem zweiten Jahr mit Buchungen, oder ab dem [eingestellten Beginn](fristen.md#beginn-nach-einem-umzug), die **Sondervorauszahlung** unter [Fristen](fristen.md#welche-fristen), bis sie für das Jahr eingetragen ist.
 - **Kz 39:** In der letzten Voranmeldung des Jahres zieht Haben die angemeldete Sondervorauszahlung ab; Kz 83 sinkt um den Betrag und kann negativ werden. Trägst du sie erst nach dem Senden ein, legst du eine berichtigte Anmeldung an.
 - **Umsatzsteuererklärung:** Das Vorauszahlungssoll enthält die Sondervorauszahlung.
 

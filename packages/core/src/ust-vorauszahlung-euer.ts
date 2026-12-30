@@ -14,7 +14,7 @@ export interface UstVorauszahlung {
   buchungstag: string;
   /** Zeitraum der Voranmeldung wie in vat_returns: Monat 1–12, Quartal 41–44 */
   zeitraum: VatPeriod;
-  /** Dauerfristverlängerung im Jahr des Zeitraums */
+  /** Gilt die Dauerfristverlängerung für den Zeitraum (`dauerfristActiveAt`)? */
   dauerfrist: boolean;
   /** Zahlung an das Finanzamt (Abfluss); false bei einer Erstattung */
   abfluss: boolean;

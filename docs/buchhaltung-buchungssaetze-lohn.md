@@ -7,7 +7,7 @@ description: >-
 
 # Buchung der Lohnabrechnung
 
-Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel. Beschreibung: `Lohn <Monat> · <Name>`.
+Beim Festschreiben einer [Lohnabrechnung](lohn-buchung.md#buchung) bucht Haben auf den letzten Tag des abgerechneten Monats, ohne Steuerschlüssel außer am Erlös aus dem [Sachbezug](#mit-dienstwagen). Beschreibung: `Lohn <Monat> · <Name>`.
 
 Die Konten stehen so im DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175; `LOHN_KONTEN` in `packages/core/src/lohn-buchung.ts`).
 
@@ -36,6 +36,30 @@ Nachbuchung einer früheren Abrechnung eines sozialversicherungspflichtig Besch�
 
 > [!WARNING]
 > Achtung bei 3730: Im SKR04 ist das die Lohnsteuer, im SKR03 „Erhaltene Skonti“.
+
+## Mit Dienstwagen
+
+Mit [Dienstwagen](lohn-dienstwagen.md) geht der Sachbezug auf ein eigenes Konto, das Lohnkonto der Beschäftigungsart bekommt den Barlohn (`LOHN_SACHBEZUG_KONTEN`). Der Sachbezug ist zugleich ein Erlös mit Steuerschlüssel USt 19 %, die Steuer aus dem Sachbezug herausgerechnet; als Kleinunternehmer ohne Steuer. Die Auszahlung ist das Netto ohne den Sachbezug. Ein Storno tauscht die Seiten und behält Steuerschlüssel und Bemessung.
+
+| Konto SKR03 | Konto SKR04 | Soll | Haben |
+| --- | --- | --- | --- |
+| 4153 Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer | 6073 | Sachbezug Dienstwagen | |
+| 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | 4947 | | Sachbezug ohne Umsatzsteuer, Steuerschlüssel USt 19 % |
+| 1776 Umsatzsteuer 19 % | 3806 | | herausgerechnete Umsatzsteuer, Steuerschlüssel USt 19 % |
+| 8614 Verrechnete sonstige Sachbezüge ohne Umsatzsteuer | 4949 | | als Kleinunternehmer der ganze Sachbezug |
+
+Beispiel Gesellschafter-Geschäftsführerin mit 5.500,00 € Barlohn und Dienstwagen zu 50.000,00 € Listenpreis im Oktober 2026 (Sachbezug 500,00 €, Steuerklasse I, evangelisch in Bremen mit 9 % Kirchensteuer, Zusatzbeitrag 2,9 %, kinderlos), SKR03:
+
+| Konto | Soll | Haben |
+| --- | --- | --- |
+| 4124 Geschäftsführergehälter der GmbH-Gesellschafter | 5.500,00 | |
+| 4153 Sachzuwendungen und Dienstleistungen an Gesellschafter-Geschäftsführer | 500,00 | |
+| 1740 Verbindlichkeiten aus Lohn und Gehalt | | 4.094,64 |
+| 1741 Verbindlichkeiten aus Lohn- und Kirchensteuer | | 1.405,36 |
+| 8611 Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt | | 420,17 |
+| 1776 Umsatzsteuer 19 % | | 79,83 |
+
+In der E-Bilanz gehen die Sachzuwendungen auf die Sachbezüge unter Löhne und Gehälter (`staff.salaries.inKind`), der Erlös auf den Sachbezug aus Kfz-Gestellung unter den sonstigen Erträgen (`otherOpRevenue.ownConsumption.nonCashBenefitsCompCar`).
 
 ## Storno und Zahlung
 

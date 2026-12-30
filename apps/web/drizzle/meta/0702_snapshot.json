@@ -1,5 +1,5 @@
 {
-  "id": "2b723002-820e-488f-be5f-416b18412988",
+  "id": "fe02cb90-5a78-4402-89c7-6265d734c48a",
   "prevId": "0238c8cc-57e8-47ac-b96a-224a692aa83f",
   "version": "7",
   "dialect": "postgresql",
@@ -6676,19 +6676,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "oss_seit": {
-          "name": "oss_seit",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "oss_ohne_schwelle": {
-          "name": "oss_ohne_schwelle",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
           "type": "boolean",
@@ -12523,6 +12510,12 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
+        },
+        "dienstwagen": {
+          "name": "dienstwagen",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         },
         "krankenversicherung": {
           "name": "krankenversicherung",

@@ -1,5 +1,4 @@
 import {
-  ACCOUNTS,
   lastMonthOfPeriod,
   offeneUstZeitraeume,
   parsePeriodKey,
@@ -9,10 +8,8 @@ import {
   type Cents,
   type LiquiditaetsPosten,
   type UstZeitraum,
-  kalenderjahrZeitraum,
   kalenderjahr,
 } from "@haben/core";
-import { sql } from "drizzle-orm";
 import { db } from "../../db/index.ts";
 import {
   abgegebeneZeitraeume,
@@ -20,6 +17,7 @@ import {
   ersterBuchungsmonat,
   ersterVoranmeldungszeitraum,
   kleinunternehmerAmMonatsende,
+  ladeGezahlteSondervorauszahlungen,
   ladeSelbstGeschuldet,
   loadDauerfrist,
   loadFrequencies,
@@ -64,20 +62,11 @@ async function zeitraeume(k: Kontext): Promise<(UstZeitraum & { gebucht: Cents }
   return ergebnis;
 }
 
-/** Jahre, für die eine Sondervorauszahlung auf dem Konto „Umsatzsteuer-Vorauszahlungen 1/11“ gebucht ist */
-async function sondervorauszahlungGezahlt(k: Kontext): Promise<Set<number>> {
-  const konto = ACCOUNTS[k.kontenrahmen].sondervorauszahlung;
-  // Kalenderjahr: Umsatzsteuer (SQL)
-  const rows = await db.execute<{ jahr: number }>(sql`
-    select distinct extract(year from e.date)::int as jahr from journal_lines l join journal_entries e on e.id = l.entry_id
-    where l.account = ${konto} and l.debit > 0 and e.date >= ${kalenderjahrZeitraum(kalenderjahr(k.heute)).von}`);
-  return new Set([...rows].map((r) => Number(r.jahr)));
-}
-
 /** Sondervorauszahlungen im Horizont, die noch nicht gezahlt sind; Kleinunternehmer haben keine */
 async function sondervorauszahlungen(k: Kontext): Promise<LiquiditaetsPosten[]> {
   if (k.kleinunternehmer(k.heute)) return [];
-  const [frequencies, dauerfrist, gezahlt] = await Promise.all([loadFrequencies(), loadDauerfrist(), sondervorauszahlungGezahlt(k)]);
+  const [frequencies, dauerfrist] = await Promise.all([loadFrequencies(), loadDauerfrist()]);
+  const gezahlt = await ladeGezahlteSondervorauszahlungen(kalenderjahr(k.heute), dauerfrist, db);
   const { heute, bis, bundesland, bankdatenAb, foundedOn } = k;
   return sondervorauszahlungsPosten({ heute, bis, frequencies, dauerfrist, gezahlt, bundesland, bankdatenAb, foundedOn });
 }

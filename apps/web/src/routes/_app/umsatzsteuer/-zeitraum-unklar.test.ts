@@ -70,6 +70,8 @@ function seite({ unklar = null, dauerfristUnklar = null }: { unklar?: typeof UNK
       submissions: [],
       unklar: dauerfristUnklar,
       termin: { datum: "2026-02-10", zeitraum: { year: 2026, month: 1 } },
+      beginn: { year: 2026, month: 1 },
+      zeitraeume: [{ period: { year: 2026, month: 1 }, fromMonth: null, termin: "2026-02-10" }],
     },
     mode: "eric",
     herstellerIdConfigured: false,

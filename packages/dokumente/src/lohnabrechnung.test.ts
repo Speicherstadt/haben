@@ -1,4 +1,4 @@
-import { lohnabrechnung, lohnkonto, type LohnStammdaten } from "@haben/core";
+import { lohnabrechnung, lohnkonto, type LohnStammdaten, lohnsteuerVorlaeufig } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildLohnabrechnungPdf, type LohnabrechnungDocument, lohnabrechnungPdfData } from "./lohnabrechnung.ts";
 import { buildLohnkontoPdf, lohnkontoPdfData } from "./lohnkonto.ts";
@@ -49,7 +49,8 @@ function dokument(stammdaten: LohnStammdaten, mehr: Partial<LohnabrechnungDocume
     steuer: { steuerklasse: 1, faktor: 1000, kinderfreibetraege: stammdaten.kinderfreibetraege, konfession: stammdaten.konfession ? "evangelisch" : null },
     sv: stammdaten.art === "ggf" ? null : { personengruppe: "109", beitragsgruppen: "6500", einzugsstelle: "Minijob-Zentrale", pflegeKennziffer: "–" },
     bestandteile: r.bestandteile,
-    betraege: { ...r, zuschuss: 0 },
+    betraege: { ...r, zuschuss: 0, sachbezug: r.sachbezugKfz },
+    vorlaeufig: null,
     entwurf: false,
     ...mehr,
   };
@@ -106,6 +107,34 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(data.arbeitgeber).toContainEqual({ label: "Pauschsteuer (§ 40a Abs. 2 EStG)", value: "12,06 €" });
   });
 
+  // Der Text im fertigen PDF: apps/web/src/server/modules/lohn/vorlaeufig.test.ts
+  it("nennt eine vorläufige Lohnsteuer, sonst nichts dazu (#2327)", () => {
+    const vorlaeufig = lohnsteuerVorlaeufig(2027);
+    expect(vorlaeufig).not.toBeNull();
+    expect(lohnabrechnungPdfData(dokument(GGF, { vorlaeufig })).vorlaeufig).toBe(vorlaeufig);
+    expect(lohnabrechnungPdfData(dokument(GGF)).vorlaeufig).toBeNull();
+  });
+
+  it("Dienstwagen: Bezug im Gesamtbrutto, nach dem Netto abgezogen, weil er nicht ausgezahlt wird (§ 1 Abs. 2 Nr. 1, 6 und 7 EntgBV, #2293)", () => {
+    const d = dokument({ ...GGF, dienstwagen: { listenpreis: 42_000_00, antrieb: "verbrenner", entfernungKm: 15, ab: "2026-01-01", bis: null } });
+    const data = lohnabrechnungPdfData(d);
+    expect(data.bezuege.map((b) => [b.label, b.gesamt, b.value])).toEqual([
+      ["Geschäftsführergehalt", "ja", "6.000,00 €"],
+      ["Dienstwagen, private Nutzung (1 %)", "ja", "420,00 €"],
+      ["Dienstwagen, Fahrten zur ersten Tätigkeitsstätte (0,03 % je km, 15 km)", "ja", "189,00 €"],
+    ]);
+    expect(data.brutto.at(-1)).toEqual({ label: "Gesamtbrutto", value: "6.609,00 €" });
+    expect(data.sachbezug).toEqual({ label: "Sachbezug Dienstwagen (im Gesamtbrutto enthalten, nicht ausgezahlt)", value: "-609,00 €" });
+    // Der Auszahlungsbetrag ist der Saldo aus Netto und dem Abzug (Nr. 7); einen Zuschuss gibt es hier nicht
+    expect(data.zuschuss).toBeNull();
+    expect(d.betraege.auszahlung).toBe(d.betraege.netto - 609_00);
+    expect(Buffer.from(buildLohnabrechnungPdf(d)).toString("latin1").slice(0, 5)).toBe("%PDF-");
+  });
+
+  it("ohne Dienstwagen steht kein Sachbezug zwischen Netto und Auszahlungsbetrag", () => {
+    expect(lohnabrechnungPdfData(dokument(GGF)).sachbezug).toBeNull();
+  });
+
   it("kennzeichnet Entwürfe", () => {
     expect(lohnabrechnungPdfData(dokument(GGF, { entwurf: true })).entwurf).toBe("Entwurf – nicht festgeschrieben");
   });
@@ -152,6 +181,7 @@ describe("Lohnkonto als PDF", () => {
         storno: false,
         merkmale: "StKl I, Kfb 0,5, ev",
         brutto: 6000_00,
+        sachbezug: 0,
         steuerBrutto: 6000_00,
         steuerfrei: 0,
         pauschalBrutto: 0,
@@ -176,6 +206,34 @@ describe("Lohnkonto als PDF", () => {
 
   it("erzeugt ein PDF/A-3b", () => {
     expect(Buffer.from(buildLohnkontoPdf(doc)).toString("latin1").slice(0, 5)).toBe("%PDF-");
+  });
+
+  it("kein Spaltenkopf ist je Zeile länger als elf Zeichen: bei 16 Spalten bleibt sonst für die Merkmale keine Breite (#2293)", () => {
+    // Die Betragsspalten sind so breit wie ihr längster Inhalt, einzeilig wäre das der Kopf („Pauschal versteuert“).
+    // Elf Zeichen sind „Dienstwagen“ und etwa so breit wie ein sechsstelliger Betrag in der Summe
+    const zeilen = lohnkontoPdfData(doc).spalten.flatMap((s) => s.split("\n"));
+    expect(zeilen.filter((s) => s.length > 11)).toEqual([]);
+  });
+
+  it("Sachbezug Dienstwagen in eigener Spalte neben dem Brutto, mit Hinweis zu Zeitraum, Wert und Entgelt (§ 4 Abs. 2 Nr. 3 LStDV, #2293)", () => {
+    const ohne = lohnkontoPdfData(doc);
+    expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nDienstwagen"]);
+    expect(ohne.zeilen[0]?.slice(4, 6)).toEqual(["6.000,00", "0,00"]);
+    expect(ohne.hinweise.join(" ")).not.toContain("Sachbezug Dienstwagen:");
+    const zeile = { ...konto.zeilen[0]!, brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 };
+    const mit = lohnkontoPdfData({ ...doc, lohnkonto: lohnkonto(2026, konto.mitarbeiter, [zeile]) });
+    expect(mit.zeilen[0]?.slice(4, 6)).toEqual(["6.609,00", "609,00"]);
+    expect(mit.summe.slice(4, 6)).toEqual(["6.609,00", "609,00"]);
+    expect(mit.zeilen[0]).toHaveLength(mit.spalten.length);
+    expect(mit.summe).toHaveLength(mit.spalten.length);
+    expect(mit.hinweise).toContain(
+      "Sachbezug Dienstwagen: laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers.",
+    );
+    expect(
+      Buffer.from(buildLohnkontoPdf({ ...doc, lohnkonto: lohnkonto(2026, konto.mitarbeiter, [zeile]) }))
+        .toString("latin1")
+        .slice(0, 5),
+    ).toBe("%PDF-");
   });
 
   it("Titel und Untertitel aus einer Zeile zusammen als Überschrift H1, der Titel im Fenster (#2399, #2497)", async () => {

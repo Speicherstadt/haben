@@ -1,10 +1,10 @@
-import { dueDate } from "@haben/core";
+import { dauerfristActiveAt, dueDate } from "@haben/core";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/pg-core";
 import { db, schema } from "../../db/index.ts";
 import { firstHits, partsFor, runSearchParts, searchPart } from "../../db/search-parts.ts";
 import { loadCompany } from "../stammdaten/index.ts";
-import { dauerfristFor } from "./dauerfrist.ts";
+import { loadDauerfrist } from "./dauerfrist.ts";
 
 function parsePeriodQuery(raw: string): { year: number; month?: number } | null {
   const q = raw.trim();
@@ -61,8 +61,9 @@ function vatReturnsPart(period: Period, limit: number) {
       const hits = rows.slice(0, limit);
       if (hits.length === 0) return { hits: [], more: false };
       const f = schema.vatReturnFilings;
-      const [company, filings] = await Promise.all([
+      const [company, dauerfrist, filings] = await Promise.all([
         loadCompany(),
+        loadDauerfrist(),
         db
           .select({ vatReturnId: f.vatReturnId, filedOn: f.filedOn })
           .from(f)
@@ -73,12 +74,11 @@ function vatReturnsPart(period: Period, limit: number) {
             ),
           ),
       ]);
-      const dauerfrist = new Map(await Promise.all([...new Set(hits.map((h) => h.year))].map(async (year) => [year, await dauerfristFor(year)] as const)));
       return {
         hits: hits.map((h) => ({
           ...h,
           filedOn: filings.find((x) => x.vatReturnId === h.id)?.filedOn ?? null,
-          dueDate: dueDate({ year: h.year, month: h.month }, company.bundesland, dauerfrist.get(h.year) ?? false),
+          dueDate: dueDate(h, company.bundesland, dauerfristActiveAt(dauerfrist, h)),
         })),
         more: rows.length > limit,
       };

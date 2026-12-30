@@ -2,12 +2,18 @@ import { BESCHAEFTIGUNGSARTEN, type Beschaeftigungsart } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
 import { type AbschnittProps, Beschaeftigung, KrankenPflege, Lohnsteuermerkmale, Meldedaten, Person } from "./MitarbeiterAbschnitte.tsx";
-import { auswerten, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.ts";
+import { MitarbeiterDienstwagen } from "./MitarbeiterDienstwagen.tsx";
+import { auswerten, type MitarbeiterFeld, type MitarbeiterWerte, texte } from "./mitarbeiter-pruefung.ts";
 
 /*
  * Stammdaten eines Mitarbeiters für die Lohnabrechnung. Felder, die zur Beschäftigungsart nicht gehören, bleiben ausgeblendet
- * und behalten ihren Wert. Ungültige Angaben meldet useSubmitCheck am Feld (#1277, DESIGN.md, Gesperrte Knöpfe).
+ * und behalten ihren Wert. Ungültige Angaben meldet useSubmitCheck am Feld (#1277, DESIGN.md, Gesperrte Knöpfe). Der
+ * Dienstwagen gehört zum Gesellschafter-Geschäftsführer; im Minijob steht der Abschnitt nur da, wenn einer eingetragen ist,
+ * damit er sich entfernen lässt.
  */
+
+/** Felder des Dienstwagens: Hat eines einen Fehler, bekommt der Abschnitt keinen gelesenen Wert und rechnet nichts vor */
+const DIENSTWAGEN_FELDER = ["dienstwagenListenpreis", "dienstwagenKm", "dienstwagenAb", "dienstwagenBis"] as const satisfies readonly MitarbeiterFeld[];
 
 /**
  * Arten der Beschäftigung, die es in der Rechtsform gibt: einen Gesellschafter-Geschäftsführer nur in GmbH und UG, im
@@ -53,6 +59,9 @@ export function MitarbeiterForm({
     <form ref={pruefung.form} noValidate onSubmit={absenden} aria-label="Stammdaten des Mitarbeiters" className="card form-card">
       <Person {...abschnitt} />
       <Beschaeftigung {...abschnitt} arten={arten} />
+      {(w.art === "ggf" || w.dienstwagen !== null) && (
+        <MitarbeiterDienstwagen {...abschnitt} gelesen={DIENSTWAGEN_FELDER.some((feld) => fehler[feld]) ? null : werte.dienstwagen} />
+      )}
       <Lohnsteuermerkmale {...abschnitt} />
       <KrankenPflege {...abschnitt} />
       {w.art === "minijob" && <Meldedaten {...abschnitt} />}

@@ -12,6 +12,8 @@ search:
 
 Haben verwendet für die Lohnsteuer den Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und für gewerbliche Minijobs die Sätze und Grenzen des jeweiligen Kalenderjahres in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`).
 
+Eine Ausnahme gibt es bei der Lohnsteuer: Ordnet das BMF an, bis auf Weiteres nach dem PAP des Vorjahres zu rechnen, steht das Jahr mit Fundstelle in `PAP_UEBERGANG` (`lohnsteuer/index.ts`), und die Abrechnung nennt ihre Lohnsteuer vorläufig. Den PAP des Jahres meldet der Workflow unten trotzdem, sobald er erscheint.
+
 Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren.
 
 Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV, das Finanzamt zur Steuernummer an der Finanzamtsliste von ELSTER (`packages/core/src/finanzaemter.json`) und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).
@@ -24,7 +26,7 @@ Eine Quelle, die nicht antwortet oder sich nicht lesen lässt, ist nur eine Warn
 | --- | --- |
 | `pap-<Jahr>`, `pap-<Jahr>-geaendert` | Der [BMF-Steuerrechner](https://www.bmf-steuerrechner.de/) hat einen PAP für ein Jahr ohne PAP in Haben oder eine geänderte Fassung (anderer SHA-256) |
 | `sv-<Jahr>` | Die Sozialversicherungsrechengrößen-Verordnung ist erschienen und die Werte für Minijobs fehlen noch |
-| `pap-<Jahr>-fehlt`, `sv-<Jahr>-fehlt` | Im Dezember fehlen in Haben PAP oder Minijob-Werte des nächsten Jahres, ob schon veröffentlicht oder nicht |
+| `pap-<Jahr>-fehlt`, `sv-<Jahr>-fehlt` | Im Dezember fehlen in Haben PAP oder Minijob-Werte des nächsten Jahres, ob schon veröffentlicht oder nicht; ein Jahr in `PAP_UEBERGANG` zählt nicht als fehlend |
 | `ausland-<Jahr>-fehlt` | Im Dezember fehlen in Haben die Auslandspauschalen des nächsten Jahres, ob schon veröffentlicht oder nicht |
 | `eric`, `eric-<Version>-entfernt` | Auf download.elster.de gibt es eine neuere Version als `DEFAULT_ERIC_VERSION`, die keine BETA ist, oder die eingestellte ist weg; mit ihr kommen auch neue Taxonomien der E-Bilanz |
 | `datev-skr03`, `datev-skr04` | Der Stand im DATEV-Shop ist ein anderer als `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` |

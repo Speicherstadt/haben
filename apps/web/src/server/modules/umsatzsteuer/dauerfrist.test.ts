@@ -18,6 +18,8 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   let crypto: typeof import("../../crypto.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
+  /** Vor dem ersten Termin des Jahres 2026: Der Antrag gilt für das ganze Jahr; ein Beginn im Jahr steht in dauerfrist-beginn.test.ts */
+  const ANTRAGSTAG = "2026-01-15";
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -78,39 +80,59 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
       },
     };
     await expect(
-      dauerfrist.submitDauerfrist(actor, spy, { kind: "validate", herstellerId: "12345", year: 2026, sondervorauszahlung: null, berichtigt: false }),
+      dauerfrist.submitDauerfrist(
+        actor,
+        spy,
+        { kind: "validate", herstellerId: "12345", year: 2026, sondervorauszahlung: null, berichtigt: false },
+        ANTRAGSTAG,
+      ),
     ).rejects.toThrow("Bei monatlicher Abgabe gehört zum Antrag die Sondervorauszahlung");
-    const check = await dauerfrist.submitDauerfrist(actor, spy, {
-      kind: "validate",
-      herstellerId: "12345",
-      year: 2026,
-      sondervorauszahlung: 400_000,
-      berichtigt: false,
-    });
+    const check = await dauerfrist.submitDauerfrist(
+      actor,
+      spy,
+      {
+        kind: "validate",
+        herstellerId: "12345",
+        year: 2026,
+        sondervorauszahlung: 400_000,
+        berichtigt: false,
+      },
+      ANTRAGSTAG,
+    );
     expect(check.ok).toBe(true);
     expect(xml).toContain("<Umsatzsteuersondervorauszahlung>");
     expect(xml).toContain("<Kz38>4000</Kz38>");
-    expect(await dauerfrist.dauerfristFor(2026)).toBe(false);
+    expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(false);
 
-    const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
-      kind: "send",
-      year: 2026,
-      sondervorauszahlung: 400_000,
-      berichtigt: false,
-      pin: "1234",
-      herstellerId: "12345",
-    });
-    expect(sent.ok, sent.message).toBe(true);
-    expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 400_000 }]);
-    await expect(
-      dauerfrist.submitDauerfrist(actor, liveClient(), {
+    const sent = await dauerfrist.submitDauerfrist(
+      actor,
+      liveClient(),
+      {
         kind: "send",
         year: 2026,
-        sondervorauszahlung: 410_000,
+        sondervorauszahlung: 400_000,
         berichtigt: false,
-        pin: "1",
+        pin: "1234",
         herstellerId: "12345",
-      }),
+      },
+      ANTRAGSTAG,
+    );
+    expect(sent.ok, sent.message).toBe(true);
+    expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 400_000, fromMonth: null }]);
+    await expect(
+      dauerfrist.submitDauerfrist(
+        actor,
+        liveClient(),
+        {
+          kind: "send",
+          year: 2026,
+          sondervorauszahlung: 410_000,
+          berichtigt: false,
+          pin: "1",
+          herstellerId: "12345",
+        },
+        ANTRAGSTAG,
+      ),
     ).rejects.toThrow("berichtigte Anmeldung");
 
     // Fristen: Oktober am 10. Dezember statt 10. November; die Sondervorauszahlung 2027 steht als offene Frist
@@ -136,35 +158,45 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   it("eine geklärte Übermittlung trägt die Verlängerung mit der gesendeten Sondervorauszahlung ein (#2941)", async () => {
     await startAt("2025-01-02");
     const antrag = { kind: "send" as const, year: 2026, sondervorauszahlung: 400_000, berichtigt: false, pin: "1", herstellerId: "12345" };
-    const { id } = await beimSendenBeendet(sql, (client) => dauerfrist.submitDauerfrist(actor, client, antrag));
-    await expect(dauerfrist.submitDauerfrist(actor, liveClient(), { ...antrag, sondervorauszahlung: 410_000 })).rejects.toThrow(
+    const { id } = await beimSendenBeendet(sql, (client) => dauerfrist.submitDauerfrist(actor, client, antrag, ANTRAGSTAG));
+    await expect(dauerfrist.submitDauerfrist(actor, liveClient(), { ...antrag, sondervorauszahlung: 410_000 }, ANTRAGSTAG)).rejects.toThrow(
       /\(Dauerfristverlängerung 2026 mit Sondervorauszahlung\) angekommen ist, ist unklar/,
     );
-    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null })).rejects.toThrow("ist unklar");
+    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null })).rejects.toThrow("ist unklar");
     expect(await dauerfrist.loadDauerfrist()).toEqual([]);
     expect(await klaeren(id, "angekommen")).toBeNull();
-    expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 400_000 }]);
-    await expect(dauerfrist.submitDauerfrist(actor, liveClient(), antrag)).rejects.toThrow("Für 2026 ist schon übermittelt.");
+    expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 400_000, fromMonth: null }]);
+    await expect(dauerfrist.submitDauerfrist(actor, liveClient(), antrag, ANTRAGSTAG)).rejects.toThrow("Für 2026 ist schon übermittelt.");
   });
 
   it("vierteljährlich: Antrag ohne Sondervorauszahlung, gilt auch in den Folgejahren", async () => {
     await startAt("2025-01-02");
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "vierteljaehrlich" });
     await expect(
-      dauerfrist.submitDauerfrist(actor, liveClient(), { kind: "validate", herstellerId: "12345", year: 2026, sondervorauszahlung: 100, berichtigt: false }),
+      dauerfrist.submitDauerfrist(
+        actor,
+        liveClient(),
+        { kind: "validate", herstellerId: "12345", year: 2026, sondervorauszahlung: 100, berichtigt: false },
+        ANTRAGSTAG,
+      ),
     ).rejects.toThrow("keine Sondervorauszahlung");
-    const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
-      kind: "send",
-      year: 2026,
-      sondervorauszahlung: null,
-      berichtigt: false,
-      pin: "1234",
-      herstellerId: "12345",
-    });
+    const sent = await dauerfrist.submitDauerfrist(
+      actor,
+      liveClient(),
+      {
+        kind: "send",
+        year: 2026,
+        sondervorauszahlung: null,
+        berichtigt: false,
+        pin: "1234",
+        herstellerId: "12345",
+      },
+      ANTRAGSTAG,
+    );
     expect(sent.ok, sent.message).toBe(true);
     const [row] = await sql`select request_xml from vat_extension_submissions where kind = 'send'`;
     expect(row?.request_xml).toContain("<Dauerfristverlaengerung>");
-    expect(await dauerfrist.dauerfristFor(2027)).toBe(true);
+    expect(await dauerfrist.dauerfristFor({ year: 2027, month: 12 })).toBe(true);
     const list = await fristen.listFristen("2026-11-04");
     // 3. Quartal: 10. November statt 10. Oktober; keine Sondervorauszahlung als Frist
     expect(list.find((f) => f.id === "ustva-2026-Q3")?.datum).toBe("2026-11-10");
@@ -184,27 +216,37 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
       await setCompany(kontenrahmen, versteuerung);
       await startAt("2025-01-02", kontenrahmen);
       // Verlängerung seit 2025 bei vierteljährlicher Abgabe; 2026 legt das Finanzamt ab April die monatliche fest
-      await dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: null });
+      await dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: null, fromMonth: null });
       await zeitraum.saveFrequency(actor, { year: 2025, fromMonth: 1, frequency: "vierteljaehrlich" });
       await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 4, frequency: "monatlich" });
 
-      const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: null });
+      const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: null }, "2026-03-02");
       // Der 10.05.2026 ist ein Sonntag
       expect(overview).toMatchObject({ frequency: "monatlich", termin: { zeitraum: { year: 2026, month: 4 }, datum: "2026-05-11" } });
       const offen = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
       expect(offen).toMatchObject({ datum: "2026-05-11", status: "offen", link: "/umsatzsteuer/2026-04" });
       expect(offen?.detail).toContain("April 2026");
 
-      const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
-        kind: "send",
-        year: 2026,
-        sondervorauszahlung: 120_000,
-        berichtigt: false,
-        pin: "1234",
-        herstellerId: "12345",
-      });
+      const sent = await dauerfrist.submitDauerfrist(
+        actor,
+        liveClient(),
+        {
+          kind: "send",
+          year: 2026,
+          sondervorauszahlung: 120_000,
+          berichtigt: false,
+          pin: "1234",
+          herstellerId: "12345",
+        },
+        ANTRAGSTAG,
+      );
       expect(sent.ok, sent.message).toBe(true);
-      expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2026)).toEqual({ year: 2026, active: true, sondervorauszahlung: 120_000 });
+      expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2026)).toEqual({
+        year: 2026,
+        active: true,
+        sondervorauszahlung: 120_000,
+        fromMonth: null,
+      });
       expect((await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026")?.status).toBe("erledigt");
 
       expect((await vat.computedValues({ year: 2026, month: 11 })).kz39).toBe(0);
@@ -218,7 +260,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   // Voranmeldung für Januar gibt es nicht. Den Beginn nennt das Gründungsdatum der Firmendaten.
   it("Beginn im Juni, monatlich: Termin der Sondervorauszahlung zur Voranmeldung für Juni, nicht zum 10. Februar (Review #2648)", async () => {
     await startAt("2026-06-01");
-    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" }, "2026-06-20");
     expect(overview.frequency).toBe("monatlich");
     expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
   }, 30_000);
@@ -226,7 +268,9 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   // Wer im Lauf des Jahres zu Haben wechselt, bucht erst ab dann; die Sondervorauszahlung war trotzdem im Februar fällig
   it("erste Buchung im Juni ohne Gründungsdatum im Jahr: Termin bleibt der 10. Februar (#2648)", async () => {
     await startAt("2026-06-01");
-    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2019-03-15" });
+    // Die Verlängerung bestand schon; ein erster Antrag im Juni gälte erst ab Mai (#2788)
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2019-03-15" }, "2026-06-02");
     expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 1 }, datum: "2026-02-10" });
   }, 30_000);
 
@@ -237,8 +281,8 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   it("Gründung im Juni, erste Buchung im Vorjahr: Frist der Sondervorauszahlung zum Termin aus dem Gründungsdatum (Review #2648, Runde 2)", async () => {
     await sql`update company set founded_on = '2026-06-01'`;
     await startAt("2025-12-15");
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null });
-    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" });
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-06-01" }, "2026-06-20");
     expect(overview.termin).toEqual({ zeitraum: { year: 2026, month: 6 }, datum: "2026-07-10" });
     const frist = (await fristen.listFristen("2026-03-02")).find((f) => f.id === "svz-2026");
     expect(frist).toMatchObject({ datum: "2026-07-10", status: "offen", link: "/umsatzsteuer/2026-06" });
@@ -252,48 +296,63 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
     await sql`update company set founded_on = '2026-08-03'`;
     await startAt("2026-08-03");
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 7, frequency: "vierteljaehrlich" });
-    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-08-03" });
+    const overview = await dauerfrist.dauerfristOverview(2026, await zeitraum.loadFrequencies(), { bundesland: "BY", foundedOn: "2026-08-03" }, "2026-08-20");
     expect(overview).toMatchObject({ frequency: "vierteljaehrlich", termin: null });
-    const sent = await dauerfrist.submitDauerfrist(actor, liveClient(), {
-      kind: "send",
-      year: 2026,
-      sondervorauszahlung: null,
-      berichtigt: false,
-      pin: "1234",
-      herstellerId: "12345",
-    });
+    const sent = await dauerfrist.submitDauerfrist(
+      actor,
+      liveClient(),
+      {
+        kind: "send",
+        year: 2026,
+        sondervorauszahlung: null,
+        berichtigt: false,
+        pin: "1234",
+        herstellerId: "12345",
+      },
+      ANTRAGSTAG,
+    );
     expect(sent.ok, sent.message).toBe(true);
   }, 30_000);
 
   it("befreit: kein Antrag", async () => {
     await zeitraum.saveFrequency(actor, { year: 2026, fromMonth: 1, frequency: "keine" });
     await expect(
-      dauerfrist.submitDauerfrist(actor, liveClient(), { kind: "validate", herstellerId: "12345", year: 2026, sondervorauszahlung: null, berichtigt: false }),
+      dauerfrist.submitDauerfrist(
+        actor,
+        liveClient(),
+        { kind: "validate", herstellerId: "12345", year: 2026, sondervorauszahlung: null, berichtigt: false },
+        ANTRAGSTAG,
+      ),
     ).rejects.toThrow("keine Voranmeldung eingestellt");
   });
 
   it("von Hand eingetragen und beendet, mit Audit-Log; Übermittlungen sind nur anhängbar", async () => {
-    await dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: 120_000 });
-    await expect(dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: 120_050 })).rejects.toThrow("vollen Euro");
-    expect(await dauerfrist.dauerfristFor(2026)).toBe(true);
-    await dauerfrist.saveDauerfrist(actor, { year: 2027, active: false, sondervorauszahlung: 999_900 });
+    await dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: 120_000, fromMonth: null });
+    await expect(dauerfrist.saveDauerfrist(actor, { year: 2025, active: true, sondervorauszahlung: 120_050, fromMonth: null })).rejects.toThrow("vollen Euro");
+    expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(true);
+    await dauerfrist.saveDauerfrist(actor, { year: 2027, active: false, sondervorauszahlung: 999_900, fromMonth: null });
     expect(await dauerfrist.loadDauerfrist()).toEqual([
-      { year: 2025, active: true, sondervorauszahlung: 120_000 },
-      { year: 2027, active: false, sondervorauszahlung: null },
+      { year: 2025, active: true, sondervorauszahlung: 120_000, fromMonth: null },
+      { year: 2027, active: false, sondervorauszahlung: null, fromMonth: null },
     ]);
-    expect(await dauerfrist.dauerfristFor(2027)).toBe(false);
+    expect(await dauerfrist.dauerfristFor({ year: 2027, month: 12 })).toBe(false);
     const audit = await sql`select action, actor, new_value from audit_log where table_name = 'vat_extensions' order by seq desc limit 2`;
     expect(audit.map((r) => [r.action, r.actor, r.new_value.year])).toEqual([
       ["INSERT", actor, 2027],
       ["INSERT", actor, 2025],
     ]);
-    await dauerfrist.submitDauerfrist(actor, liveClient(), {
-      kind: "validate",
-      herstellerId: "12345",
-      year: 2026,
-      sondervorauszahlung: 100_000,
-      berichtigt: false,
-    });
+    await dauerfrist.submitDauerfrist(
+      actor,
+      liveClient(),
+      {
+        kind: "validate",
+        herstellerId: "12345",
+        year: 2026,
+        sondervorauszahlung: 100_000,
+        berichtigt: false,
+      },
+      ANTRAGSTAG,
+    );
     await expect(sql`delete from vat_extension_submissions`).rejects.toThrow();
   });
 
@@ -301,23 +360,23 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
   // Ein Ende im Lauf des Jahres bildet Haben nicht ab: Ist sie echt angemeldet oder gezahlt, fiele sie beim Beenden aus
   // Kz 39 und dem Vorauszahlungssoll. Ein nur von Hand eingetragener Stand lässt sich dagegen zurücknehmen.
   it("von Hand eingetragen lässt sich zurücknehmen; echt angemeldet erst ab dem Folgejahr beenden", async () => {
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 120_000 });
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: false, sondervorauszahlung: null });
-    expect(await dauerfrist.dauerfristFor(2026)).toBe(false);
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 120_000, fromMonth: null });
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: false, sondervorauszahlung: null, fromMonth: null });
+    expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(false);
 
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 120_000 });
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 120_000, fromMonth: null });
     await sql`insert into vat_extension_submissions (year, kz38, kind, ok, code, message, request_xml, response_xml, server_response_xml)
       values (2026, 120000, 'send', true, 0, 'ok', '', '', '')`;
-    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: false, sondervorauszahlung: null })).rejects.toThrow("Folgejahr");
-    expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 120_000 }]);
-    await dauerfrist.saveDauerfrist(actor, { year: 2027, active: false, sondervorauszahlung: null });
-    expect(await dauerfrist.dauerfristFor(2027)).toBe(false);
+    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: false, sondervorauszahlung: null, fromMonth: null })).rejects.toThrow("Folgejahr");
+    expect(await dauerfrist.loadDauerfrist()).toEqual([{ year: 2026, active: true, sondervorauszahlung: 120_000, fromMonth: null }]);
+    await dauerfrist.saveDauerfrist(actor, { year: 2027, active: false, sondervorauszahlung: null, fromMonth: null });
+    expect(await dauerfrist.dauerfristFor({ year: 2027, month: 12 })).toBe(false);
   });
 
   it("gezahlte Sondervorauszahlung: Verlängerung erst ab dem Folgejahr beenden", async () => {
     const { withActor } = await import("../../db/actor.ts");
     const ledger = await import("../buchhaltung/ledger.ts");
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 120_000 });
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 120_000, fromMonth: null });
     await withActor(actor, async (tx) =>
       ledger.post(tx, await ledger.openBooks(tx), {
         date: "2026-02-10",
@@ -330,7 +389,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfristverlängerung (Postgres)", () => {
         ],
       }),
     );
-    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: false, sondervorauszahlung: null })).rejects.toThrow("Folgejahr");
+    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: false, sondervorauszahlung: null, fromMonth: null })).rejects.toThrow("Folgejahr");
   });
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {

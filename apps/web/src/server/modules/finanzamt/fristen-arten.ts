@@ -1,6 +1,8 @@
 import {
   abgabefrist,
   dauerfristActive,
+  dauerfristActiveAt,
+  dauerfristFromMonth,
   dueDate,
   gewerbesteuertermine,
   gewinnermittlungImJahr,
@@ -81,7 +83,7 @@ export function ustvaFristen(c: Kontext, sentReturns: { year: number; month: num
   const periods = zaehlendeZeitraeume(frequencies, start, parsePeriodKey(c.bis.slice(0, 7))!, kleinunternehmer, c.selbstGeschuldet.imZeitraum);
   for (const period of periods) {
     // Mit Dauerfristverlängerung einen Monat später (§ 46 UStDV)
-    const datum = dueDate(period, c.bundesland, dauerfristActive(dauerfrist, period.year));
+    const datum = dueDate(period, c.bundesland, dauerfristActiveAt(dauerfrist, period));
     const erledigt = sent.has(periodKey(period));
     if (!c.relevant(datum, !erledigt)) continue;
     fristen.push({
@@ -104,12 +106,13 @@ export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies,
   const fristen: Frist[] = [];
   // Sondervorauszahlung: Bei monatlicher Abgabe mit Dauerfristverlängerung jedes Jahr neu, zum Termin aus
   // `sondervorauszahlungTermin` (§ 48 UStDV, #2648), im Gründungsjahr wie im Bereich Dauerfristverlängerung ab dem
-  // Gründungsdatum. Erledigt, sobald sie für das Jahr eingetragen ist.
+  // Gründungsdatum und mit einem Beginn im Lauf des Jahres zu dessen Termin (#2788). Erledigt, sobald sie für das Jahr
+  // eingetragen ist.
   // Ohne Angabe zur ersten Voranmeldung (#3662) ab dem zweiten Buchungsjahr, sonst ab dem Startmonat: Dann gab es schon ein Vorjahr
   const ab = voranmeldungenAb(c.company, c.start);
   // Kalenderjahr: Sondervorauszahlung der Dauerfristverlängerung (Umsatzsteuer)
   for (let year = kalenderjahr(ab) + (c.company.ersteVoranmeldung ? 0 : 1); year <= kalenderjahr(c.bis); year++) {
-    const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland, c.company.foundedOn);
+    const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland, c.company.foundedOn, dauerfristFromMonth(dauerfrist, year));
     if (!termin || periodKey(termin.zeitraum) < ab || !dauerfristActive(dauerfrist, year)) continue;
     const datum = termin.datum;
     const erledigt = dauerfrist.some((d) => d.year === year && d.active && d.sondervorauszahlung !== null);

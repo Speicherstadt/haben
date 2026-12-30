@@ -6,6 +6,7 @@ import { euerZuordnung } from "./journal-euer.ts";
 import { GEWST_HINZURECHNUNG_KONTEN, GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt } from "./gewerbesteuer.ts";
 import { ledgerManagedAccounts } from "./manual.ts";
 import {
+  heuteBebuchteKonten,
   ownAccountNameProblem,
   ownAccountNumberProblem,
   ownAccountNumberReserved,
@@ -125,6 +126,16 @@ describe("Systemkonten", () => {
     for (const nummer of ["1800", "4400", "1406", "6837", "6640", "2100", "3510"]) expect(skr04.has(nummer), `SKR04 ${nummer}`).toBe(true);
     // Eine SKR04-Nummer wird im SKR03 nicht gesperrt, wenn sie dort nichts bedeutet
     expect(skr03.has("6837")).toBe(false);
+  });
+
+  it("enthalten die Konten für Sachbezug und Fahrtkosten im Lohn; ein eigenes Konto darauf lehnt die Prüfung ab (#2293)", () => {
+    for (const nummer of ["4152", "4153", "4175", "8611", "8614"]) expect(reservedAccountNumbers("SKR03").has(nummer), nummer).toBe(true);
+    for (const nummer of ["6072", "6073", "6090", "4947", "4949"]) expect(reservedAccountNumbers("SKR04").has(nummer), nummer).toBe(true);
+    expect(ownAccountNumberProblem({ kontenrahmen: "SKR03", account: "4153", parentCategory: null })).toMatch(/schon belegt/);
+    expect(ownAccountNumberProblem({ kontenrahmen: "SKR04", account: "6073", parentCategory: null })).toMatch(/schon belegt/);
+    // Haben bucht selbst darauf, die Nummern tragen nicht nur einen Namen
+    for (const nummer of ["4153", "8611", "8614"]) expect(heuteBebuchteKonten("SKR03").has(nummer), nummer).toBe(true);
+    for (const nummer of ["6073", "4947", "4949"]) expect(heuteBebuchteKonten("SKR04").has(nummer), nummer).toBe(true);
   });
 
   it("enthalten das Konto der Homeoffice-Pauschale und das, auf dem bestehende Pauschalen stehen (#2015)", () => {

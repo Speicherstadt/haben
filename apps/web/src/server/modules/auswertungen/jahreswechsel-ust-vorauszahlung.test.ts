@@ -245,12 +245,28 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsatzsteuer-Vorausz
 
       it(`Dezember mit Dauerfristverlängerung (fällig 10.02.), gezahlt 08.01.: zählt im Zahlungsjahr (${fall})`, async () => {
         await reset(versteuerung, kontenrahmen);
-        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null });
+        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null });
         await umsatzImMonat("2026-12-01", "15.12.26");
         const dez = await gesendet(DEZ, "2027-01-05");
         await zahlung(dez.id, "08.01.27", "-190,00");
         expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
         expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
+        await beideWegeGleich();
+      }, 60_000);
+
+      // Beginn erst mit der Voranmeldung für Dezember (#2788): Die für November war am 10.12. fällig, nicht am 10.01.; nur die
+      // für Dezember verschiebt sich auf den 10.02.
+      it(`Dauerfristverlängerung ab Dezember: November, gezahlt in den zehn Tagen, zählt im Zahlungsjahr (${fall})`, async () => {
+        await reset(versteuerung, kontenrahmen);
+        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: 12 });
+        await umsatzImMonat("2026-11-02", "16.11.26");
+        const nov = await gesendet(NOV, "2027-01-04");
+        await zahlung(nov.id, "05.01.27", "-190,00");
+        expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
+        expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
+        // Für das ganze Jahr verlängert, wäre November am 10.01. fällig und zählte im Vorjahr
+        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null });
+        expect(await euer(2026)).toEqual(MIT_DEZEMBER);
         await beideWegeGleich();
       }, 60_000);
 
@@ -279,7 +295,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsatzsteuer-Vorausz
         expect(await euer(2027)).toEqual({ gewinn: 0 });
         await beideWegeGleich();
 
-        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null });
+        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null });
         expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
         expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
         await beideWegeGleich();

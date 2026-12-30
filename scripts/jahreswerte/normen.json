@@ -78,6 +78,7 @@
         "packages/core/src/ustva.ts",
         "packages/core/src/dauerfrist.ts",
         "packages/elster/src/dauerfrist.ts",
+        "apps/web/src/server/modules/umsatzsteuer/dauerfrist-beginn.ts",
         "apps/web/src/server/modules/finanzamt/fristen-arten.ts"
       ],
       "sha256": "4b6af8f2f58f39af62301a64b340f1c0c89e94ecc4a0744f8a505bfe57e65c9b"

@@ -1,6 +1,6 @@
 import { amountError } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { auswerten, type MitarbeiterWerte, NEUER_MITARBEITER, type Texte, texte } from "./mitarbeiter-pruefung.ts";
+import { auswerten, type MitarbeiterWerte, NEUER_MITARBEITER, neuerDienstwagen, type Texte, texte } from "./mitarbeiter-pruefung.ts";
 
 const gut: MitarbeiterWerte = {
   ...NEUER_MITARBEITER,
@@ -156,6 +156,68 @@ describe("Prüfung des Mitarbeiterformulars", () => {
     expect(pruefen({ art: "minijob" }).fehler.personengruppe).toBeNull();
     expect(pruefen({ art: "minijob", personengruppe: "1" }).fehler.personengruppe).toBe(
       "Trag den Schlüssel mit 3 Ziffern ein, etwa 109, oder lass das Feld leer.",
+    );
+  });
+});
+
+// #2293: Dienstwagen als Sachbezug; Grenzen wie `dienstwagenSchema` des Servers
+describe("Dienstwagen im Mitarbeiterformular", () => {
+  const wagen = { listenpreis: 42_000_00, antrieb: "verbrenner" as const, entfernungKm: 15, ab: "2026-01-01", bis: null };
+  const ggf = { art: "ggf" as const, dienstwagen: wagen };
+
+  it("ohne Dienstwagen meldet sich nichts, auch wenn in den Texten noch etwas steht", () => {
+    const { werte, fehler } = pruefen({ dienstwagen: null }, { dienstwagenListenpreis: "viel", dienstwagenKm: "weit" });
+    expect(werte.dienstwagen).toBeNull();
+    expect(Object.values(fehler).every((f) => f === null)).toBe(true);
+  });
+
+  it("ein gespeicherter Dienstwagen bleibt beim Speichern erhalten", () => {
+    const { werte, fehler } = pruefen(ggf);
+    expect(werte.dienstwagen).toEqual(wagen);
+    expect(Object.values(fehler).every((f) => f === null)).toBe(true);
+    expect(texte({ ...gut, ...ggf })).toMatchObject({ dienstwagenListenpreis: "42.000,00", dienstwagenKm: "15" });
+  });
+
+  it("liest Listenpreis und Entfernung aus den Texten; eine leere Entfernung ist 0", () => {
+    expect(pruefen(ggf, { dienstwagenListenpreis: "50.000 €", dienstwagenKm: " 20 " }).werte.dienstwagen).toEqual({
+      ...wagen,
+      listenpreis: 50_000_00,
+      entfernungKm: 20,
+    });
+    expect(pruefen(ggf, { dienstwagenKm: "" }).werte.dienstwagen?.entfernungKm).toBe(0);
+  });
+
+  it("Listenpreis von 100,00 bis 10.000.000,00, Entfernung in vollen Kilometern bis 1.000", () => {
+    for (const dienstwagenListenpreis of ["", "viel"])
+      expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBe(amountError("den Listenpreis"));
+    for (const dienstwagenListenpreis of ["0", "-1", "99,99", "10.000.000,01"])
+      expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBe(
+        "Trag einen Betrag von 100,00 bis 10.000.000,00 ein, etwa 1.234,56.",
+      );
+    for (const dienstwagenListenpreis of ["100", "10.000.000"])
+      expect(pruefen(ggf, { dienstwagenListenpreis }).fehler.dienstwagenListenpreis, dienstwagenListenpreis).toBeNull();
+    for (const dienstwagenKm of ["12,5", "-3", "1001", "weit"])
+      expect(pruefen(ggf, { dienstwagenKm }).fehler.dienstwagenKm, dienstwagenKm).toBe("Trag die Entfernung in vollen Kilometern von 0 bis 1.000 ein.");
+    // Ungültig bleibt der bisherige Wert stehen
+    expect(pruefen(ggf, { dienstwagenListenpreis: "viel", dienstwagenKm: "weit" }).werte.dienstwagen).toEqual(wagen);
+  });
+
+  it("Beginn ist Pflicht, das Ende liegt nicht davor", () => {
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, ab: "" } }).fehler.dienstwagenAb).toBe("Wähle den Tag, ab dem der Dienstwagen überlassen ist.");
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2025-12-31" } }).fehler.dienstwagenBis).toBe("Wähle einen Tag ab „Überlassen ab“.");
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "2026-01-01" } }).fehler.dienstwagenBis).toBeNull();
+  });
+
+  it("nimmt wie der Server nur Tage mit vierstelligem Jahr an; das Datumsfeld ließe auch „01.01.20265“ zu", () => {
+    const meldung = "Trag ein Datum mit vierstelligem Jahr ein.";
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, ab: "20265-01-01" } }).fehler.dienstwagenAb).toBe(meldung);
+    expect(pruefen({ ...ggf, dienstwagen: { ...wagen, bis: "20265-01-01" } }).fehler.dienstwagenBis).toBe(meldung);
+  });
+
+  it("beim Ankreuzen ist kein Beginn vorbelegt: ein falscher Tag brächte früheren Monaten einen Sachbezug", () => {
+    expect(neuerDienstwagen()).toEqual({ listenpreis: 0, antrieb: "verbrenner", entfernungKm: 0, ab: "", bis: null });
+    expect(pruefen({ ...ggf, dienstwagen: neuerDienstwagen() }, { dienstwagenListenpreis: "42.000,00" }).fehler.dienstwagenAb).toBe(
+      "Wähle den Tag, ab dem der Dienstwagen überlassen ist.",
     );
   });
 });

@@ -1,6 +1,6 @@
 import {
   annehmbarerZeitraum,
-  dauerfristActive,
+  dauerfristActiveAt,
   dueDate,
   frequencyAt,
   latestEndedPeriod,
@@ -88,7 +88,7 @@ export async function ladeZahllast(heute: string, { mitFrueheren = true }: { mit
     fruehere: fruehere.map((p, i) => ({
       ...p,
       gezahlt: gezahlt(i),
-      faellig: dueDate(p, company.bundesland, dauerfristActive(dauerfrist, p.year)),
+      faellig: dueDate(p, company.bundesland, dauerfristActiveAt(dauerfrist, p)),
     })),
     /** Wie bei den Fristen: Was vor der ersten Voranmeldung aus Haben endete, ist in der Übersicht nicht fällig */
     voranmeldungenAb: voranmeldungenAb(company, buchungsmonat),

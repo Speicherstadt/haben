@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lohnsteuer } from "../lohnsteuer/index.ts";
-import { lohnabrechnung, type LohnabrechnungEingabe, type LohnStammdaten, monatsgrenzen } from "./index.ts";
+import { lohnabrechnung, type LohnabrechnungEingabe, type LohnDienstwagen, type LohnStammdaten, monatsgrenzen } from "./index.ts";
 
 /**
  * Abrechnung aus den Stammdaten. Lohnsteuer und Soli kommen aus Antworten des BMF-Steuerrechners
@@ -43,6 +43,9 @@ const ANGESTELLT: LohnStammdaten = {
   umlagen: { u1: 160, u2: 44 },
 };
 
+/** Dienstwagen mit Verbrenner, Bruttolistenpreis 50.000 €, ohne Fahrten zur ersten Tätigkeitsstätte: 500 € im Monat */
+const WAGEN: LohnDienstwagen = { listenpreis: 50_000_00, antrieb: "verbrenner", entfernungKm: 0, ab: "2024-01-01", bis: null };
+
 const eingabe = (stammdaten: LohnStammdaten, mehr: Partial<LohnabrechnungEingabe> = {}): LohnabrechnungEingabe => ({
   jahr: 2026,
   monat: 10,
@@ -79,6 +82,7 @@ describe("Stufe A: Gesellschafter-Geschäftsführer ohne SV-Pflicht", () => {
       steuerBrutto: 6000_00,
       svBrutto: 0,
       pauschalBrutto: 0,
+      sachbezugKfz: 0,
       svTage: 0,
       steuertage: 30,
     });
@@ -121,6 +125,108 @@ describe("Stufe A: Gesellschafter-Geschäftsführer ohne SV-Pflicht", () => {
 
   it("rechnet mit dem Entgelt des Monats statt des Monatsgehalts", () => {
     expect(rechne(eingabe(GGF, { entgelt: 9000_00 })).brutto).toBe(9000_00);
+  });
+});
+
+describe("Lohnsteuer 2027 vorläufig nach dem PAP 2026 (#2327)", () => {
+  it.each([
+    ["ohne Dienstwagen", GGF],
+    ["mit Dienstwagen", { ...GGF, dienstwagen: { ...WAGEN, ab: "2026-01-01", bis: null } }],
+  ])("rechnet den Geschäftsführer %s wie 2026 und sagt, dass die Lohnsteuer vorläufig ist", (_, stammdaten) => {
+    const { hinweise, ...r } = rechne(eingabe(stammdaten, { jahr: 2027, monat: 1 }));
+    const { hinweise: ohne, ...vorjahr } = rechne(eingabe(stammdaten, { jahr: 2026, monat: 1 }));
+    expect(r).toEqual(vorjahr);
+    expect(r.lohnsteuer).toBeGreaterThan(0);
+    expect(ohne).toEqual([]);
+    expect(hinweise).toEqual([expect.stringMatching(/^Lohnsteuer vorläufig: Der Programmablaufplan 2027 fehlt noch\./)]);
+  });
+
+  it("nicht beim Minijob: Die Pauschsteuer kommt nicht aus dem PAP", () => {
+    expect(rechne(eingabe(MINIJOB, { jahr: 2027, monat: 1 })).hinweise).toEqual([]);
+  });
+});
+
+describe("Dienstwagen als Sachbezug (#2293)", () => {
+  const bezug = (bezeichnung: string, betrag: number) => ({
+    bezeichnung,
+    betrag,
+    laufend: true,
+    steuerpflichtig: true,
+    pauschalBesteuert: false,
+    svPflichtig: false,
+    gesamtbrutto: true,
+  });
+  const wagen = (bezeichnung: string, betrag: number) => ({ ...bezug(bezeichnung, betrag), sachbezug: "kfz" });
+
+  it("1 % des Listenpreises steht im Gesamtbrutto und im Steuer-Brutto und geht vom Netto ab", () => {
+    // 5.500 € Barlohn + 1 % von 50.000 € = 6.000 € Arbeitslohn: Lohnsteuer und Kirchensteuer wie im BMF-Fall für 6.000 € oben
+    const r = rechne(eingabe({ ...GGF, monatsgehalt: 5500_00, dienstwagen: WAGEN }));
+    expect(r).toMatchObject({ brutto: 6000_00, steuerBrutto: 6000_00, svBrutto: 0, sachbezugKfz: 500_00 });
+    expect([r.lohnsteuer, r.soli, r.kirchensteuer]).toEqual([1289_33, 0, 116_03]);
+    expect(r.netto).toBe(6000_00 - 1289_33 - 116_03);
+    expect(r.auszahlung).toBe(r.netto - 500_00);
+    expect(r.bestandteile).toEqual([bezug("Geschäftsführergehalt", 5500_00), wagen("Dienstwagen, private Nutzung (1 %)", 500_00)]);
+  });
+
+  it("mit Fahrten zur ersten Tätigkeitsstätte kommen 0,03 % je Entfernungskilometer hinzu", () => {
+    // 45.050 € → 45.000 €: 1 % = 450 €, 0,03 % × 20 km = 270 €. 8.280 € + 720 € = 9.000 €, BMF-Fall für 9.000 € oben
+    const r = rechne(
+      eingabe({
+        ...GGF,
+        monatsgehalt: 8280_00,
+        konfession: null,
+        kv: { art: "gesetzlich", zusatzbeitrag: 250 },
+        pflege: { kinderlosenzuschlag: false, kinderUnter25: 0 },
+        dienstwagen: { ...WAGEN, listenpreis: 45_050_00, entfernungKm: 20 },
+      }),
+    );
+    expect(r).toMatchObject({ brutto: 9000_00, steuerBrutto: 9000_00, sachbezugKfz: 720_00 });
+    expect([r.lohnsteuer, r.soli, r.kirchensteuer]).toEqual([2562_33, 103_11, 0]);
+    expect(r.auszahlung).toBe(9000_00 - 2562_33 - 103_11 - 720_00);
+    expect(r.bestandteile.slice(1)).toEqual([
+      wagen("Dienstwagen, private Nutzung (1 %)", 450_00),
+      wagen("Dienstwagen, Fahrten zur ersten Tätigkeitsstätte (0,03 % je km, 20 km)", 270_00),
+    ]);
+  });
+
+  it("Beispiel aus #2293: 1.750 € und 25.000 € Listenpreis in Steuerklasse III, die Auszahlung bleibt 1.750 €", () => {
+    const r = rechne(
+      eingabe({
+        ...GGF,
+        monatsgehalt: 1750_00,
+        steuerklasse: 3,
+        konfession: null,
+        kv: { art: "privat", basisbeitrag: 0, arbeitgeberzuschuss: 0 },
+        dienstwagen: { ...WAGEN, listenpreis: 25_000_00 },
+      }),
+    );
+    expect(r).toMatchObject({ steuerBrutto: 2000_00, lohnsteuer: 0, soli: 0, netto: 2000_00, sachbezugKfz: 250_00, auszahlung: 1750_00 });
+  });
+
+  it("das Entgelt des Monats ist der Barlohn, der Sachbezug kommt aus den Stammdaten hinzu", () => {
+    const r = rechne(eingabe({ ...GGF, dienstwagen: WAGEN }, { entgelt: 5500_00 }));
+    expect(r).toMatchObject({ brutto: 6000_00, sachbezugKfz: 500_00 });
+  });
+
+  it("angefangene Monate zählen voll, Monate davor und danach nicht", () => {
+    const wagen = { ...WAGEN, ab: "2026-10-15", bis: "2026-11-02" };
+    const jeMonat = [9, 10, 11, 12].map((monat) => rechne(eingabe({ ...GGF, dienstwagen: wagen }, { monat })).sachbezugKfz);
+    expect(jeMonat).toEqual([0, 500_00, 500_00, 0]);
+  });
+
+  it("ohne Dienstwagen im Monat bleibt es beim Gehalt, auch mit einem früheren Elektroauto", () => {
+    const frueher = { ...WAGEN, antrieb: "elektro" as const, bis: "2026-09-30" };
+    for (const dienstwagen of [null, frueher]) {
+      const r = rechne(eingabe({ ...GGF, dienstwagen }));
+      expect(r).toMatchObject({ brutto: 6000_00, sachbezugKfz: 0, auszahlung: r.netto });
+      expect(r.bestandteile).toHaveLength(1);
+    }
+  });
+
+  it("lehnt eine negative Auszahlung mit dem Grund ab", () => {
+    // 500 € Barlohn, 1 % von 500.000 € = 5.000 € Sachbezug: Die Steuer auf 5.500 € übersteigt den Barlohn
+    const r = lohnabrechnung(eingabe({ ...GGF, monatsgehalt: 500_00, dienstwagen: { ...WAGEN, listenpreis: 500_000_00 } }));
+    expect(r).toMatchObject({ ok: false, grund: "nicht-unterstuetzt", meldung: expect.stringContaining("negativer Auszahlung") });
   });
 });
 
@@ -168,6 +274,18 @@ describe("Fehlerwerte statt Rechnung", () => {
     ],
     ["Monatsgehalt in Euro", { ...GGF, monatsgehalt: 6000.5 }, "ungueltig"],
     ["kein Gehalt", { ...GGF, monatsgehalt: 0 }, "ungueltig"],
+    ["Elektroauto als Dienstwagen", { ...GGF, dienstwagen: { ...WAGEN, antrieb: "elektro" as const } }, "nicht-unterstuetzt"],
+    ["Plug-in-Hybrid als Dienstwagen", { ...GGF, dienstwagen: { ...WAGEN, antrieb: "hybrid" as const } }, "nicht-unterstuetzt"],
+    ["Dienstwagen im Minijob", { ...MINIJOB, dienstwagen: WAGEN }, "nicht-unterstuetzt"],
+    ["Listenpreis in Euro", { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 50_000.5 } }, "ungueltig"],
+    ["Dienstwagen ohne Listenpreis", { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 0 } }, "ungueltig"],
+    ["Listenpreis unter 100 €, abgerundet 0", { ...GGF, dienstwagen: { ...WAGEN, listenpreis: 99_99 } }, "ungueltig"],
+    ["halbe Entfernungskilometer", { ...GGF, dienstwagen: { ...WAGEN, entfernungKm: 12.5 } }, "ungueltig"],
+    ["negative Entfernungskilometer", { ...GGF, dienstwagen: { ...WAGEN, entfernungKm: -1 } }, "ungueltig"],
+    ["Dienstwagen endet vor dem Beginn", { ...GGF, dienstwagen: { ...WAGEN, ab: "2026-05-01", bis: "2026-04-30" } }, "ungueltig"],
+    ["Dienstwagen ohne Beginn", { ...GGF, dienstwagen: { ...WAGEN, ab: "" } }, "ungueltig"],
+    ["Beginn des Dienstwagens nicht als JJJJ-MM-TT", { ...GGF, dienstwagen: { ...WAGEN, ab: "01.01.2024" } }, "ungueltig"],
+    ["Ende des Dienstwagens nicht als JJJJ-MM-TT", { ...GGF, dienstwagen: { ...WAGEN, bis: "31.12.2026" } }, "ungueltig"],
   ])("%s", (_, stammdaten, grund) => {
     expect(lohnabrechnung(eingabe(stammdaten))).toMatchObject({ ok: false, grund });
   });

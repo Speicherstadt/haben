@@ -166,7 +166,7 @@ export const MCP_TOOLS: McpTool[] = [
         formular: `Umsatzsteuer-Voranmeldung ${period.year}`,
         zeitraum: periodKey(period),
         anmeldungszeitraum: periodLabel(period),
-        faellig: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
+        faellig: dueDate(period, company.bundesland, await dauerfristFor(period)),
         grundlage: sent
           ? "in Haben als gesendet festgeschrieben"
           : draft?.source === "manuell"

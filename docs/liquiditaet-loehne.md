@@ -33,7 +33,7 @@ Es zählt die Auszahlung an die Beschäftigten (SKR03 1740, SKR04 3720).
     Älteres Offenes, etwa aus der Eröffnung, steht als „Löhne aus früheren Zeiträumen“ heute.
 - Ein Monat ohne Abrechnung, dessen Zahltag vorbei ist, fällt weg.
 - Ein Eintritt oder Austritt im Lauf eines Monats und ein Monat, den Haben weder rechnen noch fortschreiben kann, stehen als Hinweis oben statt als Posten.
-- Sonderzahlungen zählen erst, wenn sie abgerechnet sind. Gab es im selben Monat des Vorjahres eine (mehr als das Monatsgehalt), nennt ein Hinweis oben den Monat.
+- Sonderzahlungen zählen erst, wenn sie abgerechnet sind. Gab es im selben Monat des Vorjahres eine (mehr Barlohn als das Monatsgehalt; der Sachbezug Dienstwagen zählt nicht mit), nennt ein Hinweis oben den Monat.
 - Der Posten verlinkt in den Monat der Abrechnungen unter [Lohn](lohn.md); die Steuerberatung sieht nur den Text.
 
 ## Lohnsteuer und Beiträge

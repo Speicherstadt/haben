@@ -3,7 +3,7 @@
  * Für Bruttozeilen und selbst geschuldete Steuer gilt der Schlüssel aus datev-brutto.ts bzw. datev-export-steuer.ts.
  */
 
-import { ACCOUNTS, ertragKontenMitAutomatik, voucherField, type Cents } from "@haben/core";
+import { ACCOUNTS, ertragKontenMitAutomatik, LOHN_SACHBEZUG_KONTEN, voucherField, type Cents } from "@haben/core";
 import { type BruttoZeile, bruttoZeilen } from "./datev-brutto.ts";
 import { bekaemeFremdeKennung, kostenstellencode } from "./datev-kost.ts";
 
@@ -79,8 +79,8 @@ export interface DatevBookingRow {
  * eigene Erlöskonten (#1281). Quelle: DATEV-Kontenrahmen SKR03 Art.-Nr. 11174 und SKR04 Art.-Nr. 11175, gültig für 2026.
  */
 export const DATEV_AUTOMATIC_ACCOUNTS: Record<DatevExportHeader["kontenrahmen"], ReadonlySet<string>> = {
-  SKR03: new Set(["8400", "8300", "8910", "8915", "8921", "8820", "8801", ...ertragKontenMitAutomatik("SKR03")]),
-  SKR04: new Set(["4400", "4300", "4620", "4610", "4630", "4645", "4845", "6885", ...ertragKontenMitAutomatik("SKR04")]),
+  SKR03: new Set(["8400", "8300", "8910", "8915", "8921", "8820", "8801", LOHN_SACHBEZUG_KONTEN.SKR03.kfz, ...ertragKontenMitAutomatik("SKR03")]),
+  SKR04: new Set(["4400", "4300", "4620", "4610", "4630", "4645", "4845", "6885", LOHN_SACHBEZUG_KONTEN.SKR04.kfz, ...ertragKontenMitAutomatik("SKR04")]),
 };
 
 /** Mindestens so viel vom Buchungstext bleibt vor einer Notiz stehen */

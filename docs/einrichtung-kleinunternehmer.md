@@ -39,7 +39,7 @@ Einen Anlagenverkauf lässt Haben nur weg, wenn die Rechnung **Verkauf aus dem A
 
 ## Wechsel zum Kleinunternehmer
 
-Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen und die Vorsteuer aus Belegen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns.
+Setzt du den Haken, gilt die Kleinunternehmerregelung für Rechnungen, den Sachbezug [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) und die Vorsteuer aus Belegen ab dem 1. Januar des laufenden Jahres, auch wenn du ihn später setzt ([§ 19 Abs. 1 Satz 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__19.html)); Voranmeldung, Fristen, EÜR und Kasse zählen ab dem Tag des Speicherns.
 
 Einschalten geht nur, solange im Jahr nichts gebucht ist ([Wann sich die Einstellungen ändern lassen](einrichtung-versteuerung.md#wann-sich-die-einstellungen-ändern-lassen)). Eine Leistung aus einem Jahr davor rechnest du auch danach wie ohne Kleinunternehmerregelung ab, meist mit Umsatzsteuer ([Umsatzsteuer der Rechnung](rechnungen-kleinunternehmer.md#nach-dem-wechsel-zum-kleinunternehmer)). Auch die Vorsteuer aus einer Leistung davor zieht Haben noch ab ([Belege nach einem Wechsel](belege-buchen.md#nach-einem-wechsel-beim-kleinunternehmer)).
 

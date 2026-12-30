@@ -22,6 +22,8 @@ Deshalb zählt Haben eine Zahlung „Umsatzsteuer-Voranmeldung (Zahlung oder Ers
 | Dezember bzw. 4. Quartal | fällig 10. Januar ([§ 18 Abs. 1 Satz 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)): **Vorjahr** | fällig 10. Februar ([§ 46 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__46.html)): Jahr der Zahlung (BFH, Urteil vom 21.06.2022, [VIII R 25/20](https://www.bundesfinanzhof.de/de/entscheidung/entscheidungen-online/detail/STRE202210196/)) |
 | November | verspätet gezahlt: Jahr der Zahlung | fällig 10. Januar: **Vorjahr** |
 
+Gilt die Verlängerung erst ab der Voranmeldung für Dezember, zählt die Vorauszahlung für November wie ohne sie.
+
 Fällt der 10. Januar auf ein Wochenende oder einen Feiertag, rechnet Haben trotzdem mit dem 10.: Die Verschiebung nach § 108 Abs. 3 AO zählt für § 11 EStG nicht (BFH, Urteil vom 27.06.2018, X R 44/16).
 
 Zählt eine Zahlung im Vorjahr, behält die Buchung ihr Datum; nur die EÜR ordnet sie dem Vorjahr zu.

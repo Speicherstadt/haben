@@ -1,6 +1,6 @@
 import {
   addDays,
-  dauerfristActive,
+  dauerfristActiveAt,
   dueDate,
   formatEuro,
   ohneAltbestand,
@@ -119,7 +119,7 @@ export async function ustvaPosten(
   const payments = await vatPayments(q, bis);
   const company = await loadCompany(q);
   const dauerfrist = await loadDauerfrist(q);
-  const alle = vatPosten(returns, (period) => dueDate(period, company.bundesland, dauerfristActive(dauerfrist, period.year)));
+  const alle = vatPosten(returns, (period) => dueDate(period, company.bundesland, dauerfristActiveAt(dauerfrist, period)));
   // Ob ein Altbestand Posten ist, hängt an der Zahlung mit Bezug, gleich wann sie kam: Im Abschlussstand (#1110)
   // zählt sie nicht als bezahlt, macht die Voranmeldung aber zum Posten. Eine Aufhebung erst nach dem Stichtag nimmt
   // ihr den Bezug nicht (#1323)

@@ -261,8 +261,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsätze ohne Steuer
 
       it(`Dauerfristverlängerung: Kz 39 im Dezember 2026 und 2027, Zahllast Dezember und Sondervorauszahlung 2027 im Februar gezahlt (${fall})`, async () => {
         await reset(versteuerung, kontenrahmen);
-        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 50_000 });
-        await dauerfrist.saveDauerfrist(actor, { year: 2027, active: true, sondervorauszahlung: 60_000 });
+        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 50_000, fromMonth: null });
+        await dauerfrist.saveDauerfrist(actor, { year: 2027, active: true, sondervorauszahlung: 60_000, fromMonth: null });
         const inv = await rechnung("2026-12-01", 1_000_000);
         await zahlung({ invoiceId: inv.id }, "15.12.26", "11.900,00");
         // Dezember: 1.900,00 € Umsatzsteuer abzüglich 500,00 € Sondervorauszahlung

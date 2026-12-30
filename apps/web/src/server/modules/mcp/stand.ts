@@ -78,7 +78,7 @@ export async function ladeStand(today: string): Promise<Stand> {
       ? null
       : {
           bezeichnung: periodLabel(period),
-          faellig: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
+          faellig: dueDate(period, company.bundesland, await dauerfristFor(period)),
           status: current?.status === "sent" ? "gesendet" : current ? "entwurf" : "nicht angelegt",
           zahllast: current?.kz83 ?? computed.kz83,
           pfad: `/umsatzsteuer/${periodKey(period)}`,

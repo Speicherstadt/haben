@@ -29,6 +29,10 @@ Was Haben nicht sicher kann, meldet es als „nicht unterstützt“ und rechnet 
 
     Auch Geschäftsführer und externe Abrechnung.
 
+- :material-truck-outline: **[Dienstwagen](lohn-dienstwagen.md)**
+
+    Sachbezug des Geschäftsführers.
+
 - :material-file-document-edit-outline: **[Monat abrechnen](lohn-abrechnung.md)**
 
     Festschreiben, Storno, Lohnkonto.
@@ -59,7 +63,7 @@ Was Haben nicht sicher kann, meldet es als „nicht unterstützt“ und rechnet 
 
 | Stufe | Beschäftigung | Was Haben rechnet |
 | --- | --- | --- |
-| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers |
+| A | Gesellschafter-Geschäftsführer ohne Sozialversicherungspflicht | Lohnsteuer, Soli und Kirchensteuer ohne Renten- und Arbeitslosenversicherung; freiwillig gesetzlich oder privat versichert, ohne Zuschuss des Arbeitgebers; auf Wunsch mit [Dienstwagen](lohn-dienstwagen.md) als Sachbezug |
 | B | Minijob im gewerblichen Bereich mit Pauschsteuer | Der Arbeitgeber zahlt Pauschalen zur Kranken- und Rentenversicherung, 2 % Pauschsteuer und die Umlagen einschließlich Insolvenzgeldumlage. Ohne Befreiung gehen 3,6 % für die Rentenversicherung vom Lohn ab, bei weniger als 175 € kann der [Mindestbeitrag](https://www.minijob-zentrale.de/DE/die-minijobs/rentenversicherungspflicht/detailseite.html) den Eigenanteil erhöhen. Haben rundet wie der Minijob-Rechner der Minijob-Zentrale. |
 
 **Sozialversicherungspflichtig Beschäftigte** lässt du von einem Lohnbüro oder mit einem systemgeprüften Programm abrechnen. Für bereits angelegte Personen kannst du den Zeitraum unter [Kein Lohn in Haben](lohn-mitarbeiter.md#kein-lohn-in-haben) vermerken. Der Vermerk allein bucht keinen Lohn.
@@ -69,7 +73,7 @@ Hast du solche Beschäftigten früher in Haben abgerechnet, bleiben ihre Stammda
 Nicht unterstützt sind:
 
 - Stundenlohn (Haben rechnet mit dem Monatsgehalt),
-- sonstige Bezüge (Einmalzahlungen, Abfindungen), Sachbezüge und Dienstwagen, Betriebsrente,
+- sonstige Bezüge (Einmalzahlungen, Abfindungen), andere Sachbezüge als der [Dienstwagen](lohn-dienstwagen.md) des Geschäftsführers, Betriebsrente,
 - Kurzarbeit, Pfändungen, Teilmonate (Eintritt oder Austritt im Monat), Mehrfachbeschäftigung,
 - Steuerklasse VI, das Faktorverfahren, Freibeträge aus den ELStAM,
 - ein Zuschuss zur privaten Krankenversicherung des Geschäftsführers,
@@ -78,3 +82,7 @@ Nicht unterstützt sind:
 Kirchensteuer rechnet Haben für die Merkmale ev, rk, lt, rf und ak, mit 8 % in Baden-Württemberg und Bayern, sonst 9 %; maßgeblich ist das Bundesland in den [Firmendaten](einrichtung-firmendaten.md#firmendaten).
 
 Du kannst auch Monate aus **2025** nachholen und [buchen](lohn-buchung.md#buchung). Haben rechnet mit dem [Programmablaufplan des BMF](https://www.bmf-steuerrechner.de/interface/pseudocodes.xhtml) und den Minijob-Werten des jeweiligen Jahres. Für 2025 gelten [556 € im Monat](https://www.bundesanzeiger.de/pub/publication/PmjQpsETXHxRXIbrk8c/content/PmjQpsETXHxRXIbrk8c/BAnz%20AT%2007.12.2023%20B1.pdf?inline+=) und [1,10 % U1](https://magazin.minijob-zentrale.de/minijob-abgaben-2025/). Fehlen die [Jahreswerte](entwicklung-jahreswerte.md#jahreswerte), bleibt die Abrechnung gesperrt.
+
+**Ausnahme 2027: Die Lohnsteuer ist vorläufig**, mit Soli und Kirchensteuer: Der Programmablaufplan 2027 fehlt noch, und bis er gilt, schreibt das BMF den von 2026 vor ([Schreiben vom 4. Dezember 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/Steuern/Steuerarten/Lohnsteuer/Programmablaufplan/2026-12-04-berechnung-ermittlung-LSt-ab-Januar-2027.pdf?__blob=publicationFile&v=3)). Das steht an jeder betroffenen Abrechnung und in ihrem PDF. Danach ist die Lohnsteuer dieser Monate in der Regel zu korrigieren (§ 41c EStG); wie, legt das BMF mit dem neuen Programmablaufplan fest.
+
+Minijobs mit Pauschsteuer sind davon nicht betroffen. Für sie gelten 2027 [633 € im Monat](https://magazin.minijob-zentrale.de/minijob-2027-alle-aenderungen/), [17,5 % Pauschale zur Krankenversicherung](https://magazin.minijob-zentrale.de/minijob-pauschalbeitrag-zur-krankenversicherung-2027/) und [0,12 % Insolvenzgeldumlage](https://www.recht.bund.de/bgbl/1/2026/411/VO.html).

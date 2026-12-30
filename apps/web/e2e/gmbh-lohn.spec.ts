@@ -131,9 +131,12 @@ test("Sphären an KOST1 erfassen, auswerten und wieder ausschalten (#497)", asyn
  * Programmablaufplan des Jahres ab: BMF-Steuerrechner, 6.000 € in Klasse I ohne Renten- und Arbeitslosenversicherung,
  * KVZ 2,9 %, kinderlos, evangelisch.
  */
-const LOHN_BMF: Record<number, { lohnsteuer: string; kirchensteuer: string; auszahlung: string; gesamt: string }> = {
-  // gesamt: Kz 83 der Lohnsteuer-Anmeldung, Lohnsteuer und Kirchensteuer (kein Soli unter der Freigrenze)
-  2026: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36" },
+const LOHN_BMF: Record<number, { lohnsteuer: string; kirchensteuer: string; auszahlung: string; gesamt: string; kvMinijob: string }> = {
+  // gesamt: Kz 83 der Lohnsteuer-Anmeldung, Lohnsteuer und Kirchensteuer (kein Soli unter der Freigrenze); kvMinijob: Pauschalbeitrag zur
+  // Krankenversicherung auf 520 € (§ 249b SGB V: 2026 13 %, ab 2027 17,5 %)
+  2026: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36", kvMinijob: "67,60" },
+  // Vorläufig nach dem PAP 2026 (BMF-Schreiben vom 4.12.2026); mit dem PAP 2027 neu aus dem BMF-Steuerrechner
+  2027: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36", kvMinijob: "91,00" },
 };
 const [lohnJahr, lohnMonat, lohnTag] = currentDay().split("-").map(Number) as [number, number, number];
 const mm = String(lohnMonat).padStart(2, "0");
@@ -208,7 +211,9 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   expect(kontoCsv.headers()["content-disposition"]).toContain(`Lohnkonto-${lohnJahr}-Gesellschafter-Erika-Nordlicht-Software-GmbH.csv`);
   const csv = await kontoCsv.text();
   expect(csv).toContain(`Lohnkonto;${lohnJahr}`);
-  expect(csv).toContain(`28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`);
+  expect(csv).toContain(
+    `28.${mm}.${lohnJahr};${mm}/${lohnJahr};Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;${bmf!.lohnsteuer.replace(".", "")}`,
+  );
   const konto = await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/pdf`);
   expect(konto.headers()["content-disposition"]).toContain(`Lohnkonto-${lohnJahr}-Gesellschafter-Erika-Nordlicht-Software-GmbH.pdf`);
   expect((await konto.body()).subarray(0, 5).toString("latin1")).toBe("%PDF-");
@@ -426,10 +431,11 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
 /*
  * SV-Meldeportal im laufenden Monat (docs/lohn-sv.md): Minijob ab dem Ersten anlegen, abrechnen und festschreiben;
  * die Ausfüllliste zeigt den Beitragsnachweis an die Minijob-Zentrale und die Anmeldung, der Vermerk mit Protokoll
- * erledigt die Frist. Läuft nach der Lohnsteuerbescheinigung, damit deren Personalnummern unverändert bleiben. Beträge: 520 € × 13 % KV-Pauschale = 67,60 €, × 2 % Pauschsteuer = 10,40 €.
+ * erledigt die Frist. Läuft nach der Lohnsteuerbescheinigung, damit deren Personalnummern unverändert bleiben. Beträge: 520 € × 2 % Pauschsteuer = 10,40 €, Krankenversicherung je Jahr in LOHN_BMF.
  */
 test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen, Abgabe mit Protokoll vermerken", async () => {
-  test.skip(!LOHN_BMF[lohnJahr], `Werte für ${lohnJahr} fehlen`);
+  const bmf = LOHN_BMF[lohnJahr];
+  test.skip(!bmf, `Werte für ${lohnJahr} fehlen`);
   await go("/lohn/mitarbeiter/neu");
   const form = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" });
   await form.getByLabel("Vorname").fill("Mia");
@@ -475,7 +481,7 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   const nachweis = page.getByRole("region", { name: `Beitragsnachweis ${lohnMonatsname} ${lohnJahr} · Minijob-Zentrale` });
   await expect(nachweis.getByText("Offen", { exact: true })).toBeVisible();
   await expect(nachweis.getByRole("row", { name: /Betriebsnummer der Einzugsstelle/ })).toContainText("98000006");
-  await expect(nachweis.getByRole("row", { name: /Pauschalbeiträge zur Krankenversicherung/ })).toContainText("67,60");
+  await expect(nachweis.getByRole("row", { name: /Pauschalbeiträge zur Krankenversicherung/ })).toContainText(bmf!.kvMinijob);
   await expect(nachweis.getByRole("row", { name: /Einheitliche Pauschsteuer/ })).toContainText("10,40");
   await expect(nachweis.getByRole("row", { name: /Steuernummer des Arbeitgebers/ })).toContainText("60 145 12347");
 
@@ -621,6 +627,58 @@ test("Spende und Zuschuss: nur mit Sphären, in Kasse und Bank ohne Umsatzsteuer
   await einordnung.selectOption("all");
   await expect(page.getByText("Sammlung Sommerfest · Spende (erhalten)")).toBeVisible();
   await expect(page.getByText("Zuschuss (ohne Gegenleistung)", { exact: true })).toBeVisible();
+});
+
+test("Dienstwagen: in den Stammdaten eintragen, Entwurf neu berechnen, Sachbezug an Abrechnung, Buchung und Lohnkonto (#2293)", async () => {
+  // Erika aus den Tests davor: Nach dem Storno steht ihr Monat als Entwurf ohne Dienstwagen
+  test.skip(!LOHN_BMF[lohnJahr], `Werte für ${lohnJahr} fehlen`);
+  await go("/lohn");
+  await ueberSchnellsuche(page, "Erika Gesellschafter", /Erika Gesellschafter\s*Personalnr/);
+  await expect(page.getByRole("heading", { level: 1, name: "Erika Gesellschafter" })).toBeVisible();
+  const wagen = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" }).getByRole("group", { name: "Dienstwagen" });
+  const listenpreis = wagen.getByLabel("Bruttolistenpreis in Euro");
+  await expect(listenpreis).toHaveCount(0);
+  await wagen.getByRole("checkbox", { name: "Dienstwagen, auch für private Fahrten" }).check();
+  await listenpreis.fill("50.000,00");
+  await wagen.getByLabel("Entfernung zur ersten Tätigkeitsstätte in km").fill("20");
+  // Der Beginn ist nicht vorbelegt; ohne ihn rechnet das Formular nichts vor
+  await expect(wagen.getByText(/Sachbezug je Monat/)).toHaveCount(0);
+  await wagen.getByLabel("Überlassen ab").fill("2024-01-01");
+  // 1 % und 20 km × 0,03 % von 50.000 €
+  await expect(wagen.getByText(/Sachbezug je Monat: 500,00\s€ für private Fahrten und 300,00\s€ für die Fahrten zur ersten Tätigkeitsstätte\./)).toBeVisible();
+  expect(await axe(), "/lohn/mitarbeiter/<id> mit Dienstwagen").toEqual([]);
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Stammdaten gespeichert." })).toBeVisible();
+  // Neu geladen stehen die Angaben wieder im Formular
+  await page.reload();
+  await warteAufSeite(page);
+  await expect(listenpreis).toHaveValue("50.000,00");
+  await expect(wagen.getByLabel("Entfernung zur ersten Tätigkeitsstätte in km")).toHaveValue("20");
+
+  // Der Entwurf gilt als veraltet; neu berechnet enthält er den Sachbezug, die Vorgabe für das Entgelt bleibt der Barlohn
+  await go(lohnSeite);
+  const entwurf = page.getByRole("region", { name: "Erika Gesellschafter" }).getByRole("region", { name: /Abrechnung Stufe A.*Entwurf/ });
+  await expect(entwurf.getByText(/Die Stammdaten haben sich seit dem Entwurf geändert/)).toBeVisible();
+  await entwurf.getByRole("button", { name: "Neu berechnen" }).click();
+  await expect(entwurf.getByText("Entwurf neu berechnet.")).toBeVisible();
+  await expect(entwurf.getByRole("row", { name: /^Brutto/ })).toContainText("6.800,00");
+  await expect(entwurf.getByRole("row", { name: /^Sachbezug Dienstwagen/ })).toContainText("-800,00");
+  await expect(entwurf.getByLabel("Entgelt dieses Monats")).toHaveAttribute("placeholder", /^6\.000,00/);
+  expect(await axe(), "/lohn mit Dienstwagen").toEqual([]);
+  const id = (await page.getByRole("link", { name: "Erika Gesellschafter", exact: true }).getAttribute("href"))!.split("/").pop();
+  await entwurf.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await expect(page.getByText("Abrechnung festgeschrieben.")).toBeVisible();
+
+  // Gebucht (SKR04): Sachzuwendung 6073 an den Erlös aus Fahrzeug-Gestellung 4947 mit Umsatzsteuer
+  for (const konto of ["6073", "4947"]) {
+    await go(`/konten/${konto}?jahr=${lohnJahr}&zeitraum=jahr`);
+    await expect(page.getByRole("heading", { name: new RegExp(konto) })).toBeVisible();
+    await expect(page.getByText(lohnText)).toBeVisible();
+  }
+  // Lohnkonto: der Sachbezug als „davon“ neben dem Bruttoarbeitslohn (§ 4 Abs. 2 Nr. 3 LStDV)
+  const csv = await (await page.request.get(`/api/lohn/lohnkonto/${id}/${lohnJahr}/csv`)).text();
+  expect(csv).toContain(";Abrechnung;StKl I, Kfb 0, ev;6800,00;800,00;6800,00;");
 });
 
 test("Keine Fehler im Browser", async () => {

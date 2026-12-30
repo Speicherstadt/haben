@@ -1,5 +1,5 @@
 import type { Cents } from "./money.ts";
-import { dueDate, isQuarter, lastMonthOfPeriod, periodRange, type VatPeriod } from "./period.ts";
+import { dueDate, isQuarter, lastMonthOfPeriod, monthsOfPeriod, periodRange, type VatPeriod } from "./period.ts";
 import type { Bundesland } from "./steuernummer.ts";
 import {
   filingPeriodsOfYear,
@@ -14,6 +14,10 @@ import { kalenderjahr } from "./wirtschaftsjahr.ts";
  * Dauerfristverlängerung (§ 46–48 UStDV): Voranmeldung und Vorauszahlung einen Monat später. Wer monatlich abgibt,
  * meldet dafür jedes Jahr eine Sondervorauszahlung an und zahlt sie; angerechnet wird sie in der letzten Voranmeldung des
  * Jahres (Kz 39). Wer vierteljährlich abgibt, beantragt die Verlängerung ohne Sondervorauszahlung.
+ *
+ * Beantragt im Lauf des Jahres, gilt sie erst ab der Voranmeldung, deren gesetzlicher Termin dann noch nicht verstrichen
+ * ist (§ 48 Abs. 1 Satz 1 UStDV, #2788). Den Beginn hält `fromMonth` im Eintrag des Jahres fest; null heißt: das ganze
+ * Jahr, im Gründungsjahr ab der Gründung.
  */
 
 /**
@@ -23,9 +27,37 @@ import { kalenderjahr } from "./wirtschaftsjahr.ts";
  * der Sondervorauszahlung zählen beide nur diese Zeiträume, damit Karte, Antrag, Fristen und Liquiditätsvorschau gleich
  * entscheiden (Selbstprüfung #2648).
  */
-function zeitraeumeAbGruendung(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null): VatPeriod[] {
+export function dauerfristZeitraeume(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null): VatPeriod[] {
   const ab = foundedOn?.startsWith(`${year}-`) ? Number(foundedOn.slice(5, 7)) : 1;
   return filingPeriodsOfYear(settings, year).filter((period) => lastMonthOfPeriod(period).month >= ab);
+}
+
+/** Davon die Zeiträume ab dem Beginn der Verlängerung; ohne Beginn alle */
+function zeitraeumeAbBeginn(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null, fromMonth: number | null): VatPeriod[] {
+  return dauerfristZeitraeume(settings, year, foundedOn).filter((period) => lastMonthOfPeriod(period).month >= (fromMonth ?? 1));
+}
+
+/**
+ * Erster Zeitraum, für den ein Antrag am `tag` (JJJJ-MM-TT) noch gilt: Zu beantragen ist die Verlängerung bis zu dem
+ * Tag, an dem die erste Voranmeldung, für die sie gelten soll, ohne sie abzugeben ist (§ 48 Abs. 1 Satz 1 UStDV), am
+ * Wochenende und an Feiertagen bis zum nächsten Werktag (§ 108 Abs. 3 AO). Ein Zeitraum als Kleinunternehmer hat keine
+ * Voranmeldung (§ 18 Abs. 1 Satz 1, § 19 Abs. 1 UStG); `kleinunternehmerAm` bekommt seinen letzten Monat. null, wenn im
+ * Jahr kein Termin mehr aussteht.
+ */
+export function ersterZeitraumNachAntrag(
+  settings: readonly VatFrequencySetting[],
+  year: number,
+  { foundedOn, bundesland, tag }: { foundedOn: string | null; bundesland: Bundesland | null; tag: string },
+  kleinunternehmerAm: (letzterMonat: VatPeriod) => boolean = () => false,
+): VatPeriod | null {
+  const mitVoranmeldung = dauerfristZeitraeume(settings, year, foundedOn).filter((period) => !kleinunternehmerAm(lastMonthOfPeriod(period)));
+  return mitVoranmeldung.find((period) => dueDate(period, bundesland) >= tag) ?? null;
+}
+
+/** Beginn mit diesem Zeitraum, wie er im Eintrag steht: sein erster Monat, beim ersten Zeitraum des Jahres null */
+export function fromMonthOfPeriod(settings: readonly VatFrequencySetting[], foundedOn: string | null, period: VatPeriod): number | null {
+  const erster = dauerfristZeitraeume(settings, period.year, foundedOn)[0];
+  return erster?.month === period.month ? null : monthsOfPeriod(period)[0]!.month;
 }
 
 /**
@@ -34,10 +66,11 @@ function zeitraeumeAbGruendung(settings: readonly VatFrequencySetting[], year: n
  * auf die Steuer des Kalenderjahres (§ 47 Abs. 1 UStDV), ein ganzes Jahr verlangt die Vorschrift nicht; angerechnet wird
  * sie im letzten Zeitraum mit Verlängerung, auch einem Quartal (§ 48 Abs. 4 UStDV). Sonst vierteljährlich, wenn ein
  * Zeitraum vierteljährlich ist, und ganz befreit keine. Im Gründungsjahr zählen die Zeiträume ab der Gründung
- * (`zeitraeumeAbGruendung`): Monatlich ist ein Jahr genau dann, wenn es einen Termin für die Sondervorauszahlung hat.
+ * (`dauerfristZeitraeume`), sonst die ab dem Beginn der Verlängerung (`fromMonth`): Monatlich ist ein Jahr genau dann,
+ * wenn es einen Termin für die Sondervorauszahlung hat.
  */
-export function dauerfristFrequency(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null): VatFrequency {
-  const periods = zeitraeumeAbGruendung(settings, year, foundedOn);
+export function dauerfristFrequency(settings: readonly VatFrequencySetting[], year: number, foundedOn: string | null, fromMonth: number | null): VatFrequency {
+  const periods = zeitraeumeAbBeginn(settings, year, foundedOn, fromMonth);
   if (periods.some((period) => !isQuarter(period))) return "monatlich";
   return periods.length > 0 ? "vierteljaehrlich" : "keine";
 }
@@ -48,16 +81,19 @@ export function dauerfristFrequency(settings: readonly VatFrequencySetting[], ye
  * Ganz monatlich ist das der 10. Februar (§ 48 Abs. 2 UStDV, Abschnitt 18.4 Abs. 3 UStAE). Einen Wechsel auf monatlich
  * im Jahr regeln beide nicht ausdrücklich: Haben nimmt dann die erste Voranmeldung, für die die Verlängerung mit
  * Sondervorauszahlung gilt (§ 48 Abs. 1 Satz 1 UStDV), bei „vierteljährlich, ab April: monatlich“ den 10. Mai (#2648).
- * Im Gründungsjahr zählen die Zeiträume ab der Gründung (`zeitraeumeAbGruendung`), bei Beginn im Juni die Voranmeldung
- * für Juni; ohne Gründungsdatum und in anderen Jahren das ganze Jahr.
+ * Im Gründungsjahr zählen die Zeiträume ab der Gründung (`dauerfristZeitraeume`), bei Beginn im Juni die Voranmeldung
+ * für Juni; ohne Gründungsdatum und in anderen Jahren das ganze Jahr. Gilt die Verlängerung erst ab einem späteren
+ * Zeitraum (`fromMonth`), ist die Sondervorauszahlung mit dem Antrag anzumelden und zu zahlen (§ 48 Abs. 1 Satz 4 und 5
+ * UStDV), also spätestens zu dessen Termin (#2788).
  */
 export function sondervorauszahlungTermin(
   settings: readonly VatFrequencySetting[],
   year: number,
   bundesland: Bundesland | null,
   foundedOn: string | null,
+  fromMonth: number | null,
 ): { zeitraum: VatPeriod; datum: string } | null {
-  const zeitraum = zeitraeumeAbGruendung(settings, year, foundedOn).find((period) => !isQuarter(period));
+  const zeitraum = zeitraeumeAbBeginn(settings, year, foundedOn, fromMonth).find((period) => !isQuarter(period));
   return zeitraum ? { zeitraum, datum: dueDate(zeitraum, bundesland) } : null;
 }
 
@@ -67,11 +103,13 @@ export interface DauerfristSetting {
   active: boolean;
   /** Angemeldete Sondervorauszahlung in Cent (volle Euro); null ohne Anmeldung (vierteljährlich oder noch offen) */
   sondervorauszahlung: Cents | null;
+  /** Erster Monat des ersten Zeitraums mit Verlängerung (3. Quartal: 7); null: das ganze Jahr bzw. ab der Gründung */
+  fromMonth: number | null;
 }
 
 /**
  * Besteht die Dauerfristverlängerung im Jahr? Sie gilt, bis das Finanzamt sie widerruft oder du sie zurücknimmt; ein
- * Jahr ohne eigenen Eintrag übernimmt den letzten davor.
+ * Jahr ohne eigenen Eintrag übernimmt den letzten davor. Ob sie schon für einen Zeitraum gilt, sagt `dauerfristActiveAt`.
  */
 export function dauerfristActive(settings: readonly DauerfristSetting[], year: number): boolean {
   const last = settings
@@ -81,10 +119,49 @@ export function dauerfristActive(settings: readonly DauerfristSetting[], year: n
   return last?.active ?? false;
 }
 
+/** Beginn der Verlängerung im Jahr aus dessen eigenem Eintrag; ein Folgejahr übernimmt ihn nicht, sie gilt dort ganz */
+export function dauerfristFromMonth(settings: readonly DauerfristSetting[], year: number): number | null {
+  const own = settings.find((s) => s.year === year);
+  return own?.active ? own.fromMonth : null;
+}
+
+/** Gilt die Verlängerung für den Zeitraum? Nur dann ist seine Voranmeldung einen Monat später fällig (#2788) */
+export function dauerfristActiveAt(settings: readonly DauerfristSetting[], period: VatPeriod): boolean {
+  return dauerfristActive(settings, period.year) && lastMonthOfPeriod(period).month >= (dauerfristFromMonth(settings, period.year) ?? 1);
+}
+
 /** Für das Jahr angemeldete Sondervorauszahlung, die in der letzten Voranmeldung abgezogen wird (Kz 39) */
 export function sondervorauszahlungFor(settings: readonly DauerfristSetting[], year: number): Cents {
   const own = settings.find((s) => s.year === year);
   return own?.active ? (own.sondervorauszahlung ?? 0) : 0;
+}
+
+/**
+ * Jahre, deren Sondervorauszahlung gezahlt ist. `zahlungen` sind die Buchungen auf ihrem Konto je Kalenderjahr, netto; ein
+ * Jahr ohne Zahlung fehlt. Es zählt das Jahr der Zahlung, mit einer Ausnahme: Beginnt die Verlängerung im Dezember, ist die
+ * Sondervorauszahlung erst im Januar danach fällig (§ 48 Abs. 1 UStDV). Dann deckt eine Zahlung zuerst, was für das
+ * Vorjahr noch offen ist, und erst was darüber hinausgeht, zählt für ihr eigenes Jahr (#2788).
+ */
+export function gezahlteSondervorauszahlungen(input: {
+  zahlungen: ReadonlyMap<number, Cents>;
+  dauerfrist: readonly DauerfristSetting[];
+  frequencies: readonly VatFrequencySetting[];
+  bundesland: Bundesland | null;
+  foundedOn: string | null;
+}): Set<number> {
+  const { zahlungen, dauerfrist, frequencies, bundesland, foundedOn } = input;
+  const offenImFolgejahr = (year: number): Cents => {
+    const termin = sondervorauszahlungTermin(frequencies, year, bundesland, foundedOn, dauerfristFromMonth(dauerfrist, year));
+    if (!termin || kalenderjahr(termin.datum) === year) return 0;
+    return Math.max(0, sondervorauszahlungFor(dauerfrist, year) - (zahlungen.get(year) ?? 0));
+  };
+  return new Set(
+    [...zahlungen].flatMap(([year, netto]) => {
+      const vorjahr = offenImFolgejahr(year - 1);
+      if (vorjahr === 0) return [year];
+      return netto > vorjahr ? [year - 1, year] : [year - 1];
+    }),
+  );
 }
 
 export interface SondervorauszahlungBasis {

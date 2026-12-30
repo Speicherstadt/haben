@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ASSET_ACCOUNTS } from "./afa.ts";
 import { kontoImKontenrahmen, zeilenImKontenrahmen } from "./kontenrahmen-wechsel.ts";
-import { LOHN_KONTEN } from "./lohn-buchung.ts";
+import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
 import { PAUSCHALE_KONTEN, type PauschaleArt } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_KEYS, type Kontenrahmen } from "./posting.ts";
 
@@ -40,6 +40,15 @@ describe.each(RICHTUNGEN)("Konten von %s nach %s", (von, nach) => {
     // Geparkte Umsatzsteuer nach § 13b (#2181): SKR03 1725 ↔ SKR04 3865
     expect(kontoImKontenrahmen(von, nach, ACCOUNTS[von].ustRcNochNichtEntstanden)).toBe(ACCOUNTS[nach].ustRcNochNichtEntstanden);
     expect(kontoImKontenrahmen(von, nach, LOHN_KONTEN[von].verbLohn)).toBe(LOHN_KONTEN[nach].verbLohn);
+  });
+
+  it("Sachbezug im Lohn: Sachzuwendungen, Fahrtkosten und der Erlös aus der Fahrzeug-Gestellung (#2293)", () => {
+    for (const rolle of ["sachzuwendungen", "sachzuwendungenGgf", "fahrtkosten", "kfz", "kfzOhneUst"] as const) {
+      expect(kontoImKontenrahmen(von, nach, LOHN_SACHBEZUG_KONTEN[von][rolle]), rolle).toBe(LOHN_SACHBEZUG_KONTEN[nach][rolle]);
+    }
+    // Der Erlös mit 19 % USt: SKR03 8611 ↔ SKR04 4947
+    expect(kontoImKontenrahmen("SKR03", "SKR04", "8611")).toBe("4947");
+    expect(kontoImKontenrahmen("SKR04", "SKR03", "4947")).toBe("8611");
   });
 
   it("Aufwand je Kategorie", () => {

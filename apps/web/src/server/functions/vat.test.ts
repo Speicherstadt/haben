@@ -185,3 +185,32 @@ describe.skipIf(!testDatabaseUrl)("Vorschlag für den Voranmeldungszeitraum auf 
     expect(frequency).toMatchObject({ previousYearTax: 380_000, taetigkeitAb: 2019, suggestion: { frequency: "vierteljaehrlich" } });
   });
 });
+
+// Fällig ist die Voranmeldung für Juni ohne die Verlängerung am 10.07., mit ihr am 10.08.2026 (§ 46 UStDV)
+describe.skipIf(!testDatabaseUrl)("Übersicht: Dauerfristverlängerung mit Beginn im Lauf des Jahres (#2788, Postgres)", () => {
+  let sql: postgres.Sql;
+  let vat: typeof import("./vat.ts");
+  let dauerfrist: typeof import("../modules/umsatzsteuer/dauerfrist.ts");
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    await leeren(sql)`truncate vat_extension_submissions, vat_extensions, vat_frequencies, vat_returns, journal_lines, journal_entries, company cascade`;
+    await sql`insert into company (id, name, bundesland, erste_voranmeldung) values (1, 'Testfirma', 'BY', '2026-06')`;
+    vat = await import("./vat.ts");
+    dauerfrist = await import("../modules/umsatzsteuer/dauerfrist.ts");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-03T10:00:00Z") });
+  });
+
+  afterAll(async () => {
+    vi.useRealTimers();
+    await sql?.end();
+  });
+
+  it.each([
+    { ab: "Juli", fromMonth: 7, dueDate: "2026-07-10" },
+    { ab: "Juni", fromMonth: 6, dueDate: "2026-08-10" },
+  ])("gilt sie ab $ab, ist die Voranmeldung für Juni am $dueDate fällig", async ({ fromMonth, dueDate }) => {
+    await dauerfrist.saveDauerfrist("test", { year: 2026, active: true, sondervorauszahlung: 240_000, fromMonth });
+    expect(await vat.getOverview()).toMatchObject({ period: { year: 2026, month: 6 }, dueDate });
+  });
+});
