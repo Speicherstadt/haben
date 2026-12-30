@@ -1,4 +1,5 @@
-import { ASSET_ACCOUNT_NAMES, ASSET_ACCOUNTS } from "./afa.ts";
+import { ASSET_ACCOUNTS } from "./afa.ts";
+import { ASSET_ACCOUNT_NAMES } from "./afa-kontennamen.ts";
 import { kostenartOf } from "./bwa-kostenart.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { EBILANZ_KONTEN, ebilanzPosition } from "./ebilanz.ts";

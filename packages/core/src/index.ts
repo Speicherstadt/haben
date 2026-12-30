@@ -148,6 +148,7 @@ export * from "./liquiditaet-szenario.ts";
 export * from "./liquiditaet-skonto.ts";
 export * from "./steuer-ruecklage.ts";
 export * from "./afa.ts";
+export * from "./afa-kontennamen.ts";
 export * from "./afa-sonder.ts";
 export { type AssetAddition, additionParts, additionsIn, costUntil } from "./afa-nachtrag.ts";
 export * from "./afa-herstellung.ts";
