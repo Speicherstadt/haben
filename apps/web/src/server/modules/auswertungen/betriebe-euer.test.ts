@@ -409,6 +409,15 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     },
   );
 
+  it("Anlage im Bau privat bezahlt (#3466): die Einlage zählt bei Photovoltaik (Konto im Bau als übrige Zeile der Buchung)", async () => {
+    await reset("SKR03", "ist");
+    // Konto im Bau (SKR03 0498) und Vorsteuer mit KOST1 Photovoltaik an Privateinlage ohne KOST1
+    const anlage = { name: "Trafostation", kind: "sonstiges", method: "linear", usefulLifeMonths: 120, underConstruction: true };
+    await beleg("2025-05-10", [["PV", 300_000]], "privat", "anlage", anlage);
+    expect((await annual.euerYear(2025, betriebe.PV)).figures.einlagen).toBe(357_000);
+    expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
+  });
+
   it("Kfz mit KOST1 Photovoltaik: AfA und Privatnutzung stehen bei Photovoltaik, nicht beim Rückfall-Betrieb", async () => {
     await reset("SKR03", "ist");
     await assets.createAsset(actor, { ...kfz, kost1Id: kost.PV } as never);
