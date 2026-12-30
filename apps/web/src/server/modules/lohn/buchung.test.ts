@@ -348,7 +348,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
     const personal = async () => (await reports.euerForYear(2026)).ausgaben.find((l) => l.key === "personal")?.amount;
     expect(await personal()).toBe(4937_60);
     const [allocation] = await sql`select id from allocations where kind = 'lohnsteuer'`;
-    await bank.reverseAllocation(actor, allocation!.id);
+    await bank.reverseAllocation(actor, allocation!.id, "2026-11-10");
     expect(await personal()).toBe(4397_77);
   });
 
