@@ -54,6 +54,8 @@ Dann ist die Restnutzungsdauer neu zu schätzen (R 7.4 Abs. 9 Satz 1 EStR). Das 
 
 Haben bucht auf das Anlagekonto der Anlage und rechnet ab dem Wirtschaftsjahr des Buchungstags mit den höheren Kosten. Gebuchte AfA bleibt, wie sie ist.
 
+Ist die Anlage [im Bau](anlagen.md#anlage-im-bau), bucht Haben auf das Konto im Bau, und es gibt noch keine AfA. Die Kosten kommen zu den Herstellungskosten, die mit der Fertigstellung umgebucht und ab deren Monat abgeschrieben werden. Die Regeln unten gelten erst für Kosten nach der Fertigstellung.
+
 - **Lineare AfA:** Restbuchwert und neue Kosten verteilen sich auf die restliche Nutzungsdauer, als wären die Kosten am Jahresanfang angefallen (R 7.4 Abs. 9 Satz 3 EStR, [H 7.3 und H 7.4 EStH](https://esth.bundesfinanzministerium.de/esth/2025/A-Einkommensteuergesetz/II-Einkommen-2-24b/3-Gewinn-4-7i/Paragraf-7/inhalt.html)). Die Nutzungsdauer ändert sich nicht.
 - **Degressive AfA:** Der Satz gilt für Restbuchwert und neue Kosten zusammen (H 7.3 EStH).
 - **GWG:** Spätere Kosten sind im Jahr, in dem sie anfallen, voll Betriebsausgabe (R 6.13 Abs. 4 EStR). Im Jahr der Anschaffung zählt die Summe für die Grenze von 800 €.
@@ -68,9 +70,12 @@ Auf die restlichen 54 Monate verteilen sich 2.700,00 € + 600,00 € = 3.300,00
 - Die AfA des Jahres ist schon gebucht (buche solche Rechnungen vorher).
 - Der Buchungstag liegt vor der Anschaffung oder vor dem ersten Tag in Haben; vor diesem gehören die Kosten in den Restbuchwert der Übernahme.
 - Die Nutzungsdauer ist abgelaufen oder die Anlage abgegangen; wie du solche Kosten erfasst, klärst du mit der Steuerberatung.
-- Der Anlage ist ein Investitionsabzugsbetrag zugeordnet.
+- Der Anlage ist ein Investitionsabzugsbetrag zugeordnet, und sie ist nicht mehr im Bau.
 - Sie wird nach der Staffel für Elektrofahrzeuge, mit Sonder-AfA oder mit einem Jahr Nutzungsdauer abgeschrieben, und die Kosten fallen nach dem Jahr der Anschaffung an oder du hast die Anlage übernommen.
 - Die Positionen haben eine andere Kostenstelle als die Anlage, oder die Anlage steht auf einem Konto eines früheren Kontenrahmens.
+- Die Anlage war im Bau, und der Buchungstag liegt nicht nach ihrer Fertigstellung.
+
+Ist die Anlage noch im Bau, lehnt Haben nur ab, wenn die Kostenstelle eine andere ist, die Anlage auf dem Konto im Bau eines früheren Kontenrahmens steht oder der Buchungstag vor ihren ersten Kosten liegt.
 
 Investitionsabzugsbetrag und nachträgliche Anschaffungskosten gehen an derselben Anlage nicht zusammen, egal in welcher Reihenfolge. Ausgenommen sind die Kosten einer [Anlage im Bau](anlagen.md#anlage-im-bau) bis zu ihrer Fertigstellung. Nach Kosten aus einem späteren Jahr nimmt die Anlage auch keine Sonder-AfA mehr an.
 
