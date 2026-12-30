@@ -1,6 +1,6 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { ScrollTable } from "../../../components/ScrollTable.tsx";
+import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { formatDate } from "../../../lib/format.ts";
 
 /** Ein Betrag einer Anlage mit seinem Beleg: Herstellungskosten im Bau (#3466) oder nachträgliche Anschaffungskosten (#3938) */
@@ -8,47 +8,50 @@ export type KostenZeile = { date: string; amount: number; documentId: string | n
 
 /**
  * Kosten einer Anlage als Tabelle wie die Auswertungen (`.report-table`): Datum, Beleg, Betrag rechtsbündig, auf Wunsch mit
- * Summenzeile. Drei schmale Spalten passen auch am Handy (375 px); was doch zu breit ist, scrollt im Rahmen (ScrollTable).
+ * Summenzeile. Drei schmale Spalten passen auch am Handy (375 px). Der Rahmen (ScrollBox) hält die Tabelle in voller Breite;
+ * eine ScrollTable würde am Handy als Block nur so breit wie ihr Inhalt. Was doch zu breit ist, scrollt im Rahmen.
  */
 export function KostenTabelle({ label, kosten, summe }: { label: string; kosten: readonly KostenZeile[]; summe?: string }) {
   return (
-    <ScrollTable className="report-table" aria-label={label}>
-      <thead>
-        <tr>
-          <th scope="col">Datum</th>
-          <th scope="col">Beleg</th>
-          <th scope="col" className="num">
-            Betrag
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {kosten.map((k) => (
-          <tr key={`${k.documentId}-${k.documentAssetNumber ?? 0}-${k.date}`}>
-            <td>{formatDate(k.date)}</td>
-            <td>
-              {k.documentId ? (
-                <Link to="/belege/$id" params={{ id: k.documentId }} aria-label={`Beleg vom ${formatDate(k.date)}`}>
-                  Beleg
-                </Link>
-              ) : (
-                "—"
-              )}
-            </td>
-            <td className="num">{formatEuro(k.amount)}</td>
-          </tr>
-        ))}
-      </tbody>
-      {summe && (
-        <tfoot>
+    <ScrollBox label={label}>
+      <table className="report-table" aria-label={label}>
+        <thead>
           <tr>
-            <th scope="row" colSpan={2}>
-              {summe}
+            <th scope="col">Datum</th>
+            <th scope="col">Beleg</th>
+            <th scope="col" className="num">
+              Betrag
             </th>
-            <td className="num">{formatEuro(kosten.reduce((s, k) => s + k.amount, 0))}</td>
           </tr>
-        </tfoot>
-      )}
-    </ScrollTable>
+        </thead>
+        <tbody>
+          {kosten.map((k) => (
+            <tr key={`${k.documentId}-${k.documentAssetNumber ?? 0}-${k.date}`}>
+              <td>{formatDate(k.date)}</td>
+              <td>
+                {k.documentId ? (
+                  <Link to="/belege/$id" params={{ id: k.documentId }} aria-label={`Beleg vom ${formatDate(k.date)}`}>
+                    Beleg
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td className="num">{formatEuro(k.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+        {summe && (
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={2}>
+                {summe}
+              </th>
+              <td className="num">{formatEuro(kosten.reduce((s, k) => s + k.amount, 0))}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+    </ScrollBox>
   );
 }
