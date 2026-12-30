@@ -356,6 +356,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     // Abzug 2020: Die Frist endete 2023 (§ 7g Abs. 3 EStG); die Anlage ist noch im Bau, hinzugerechnet wurde nichts
     const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 400_000, nutzungBestaetigt: true });
+    // Die Rückfrage nennt die Zuordnung, die dabei wegfällt (DESIGN.md, Rückfragen: darunter stehen die Folgen)
+    expect((await iab.iabZuordnungen()).find((z) => z.assetId === id)!.entfaelltMitRest).toBe(true);
     await expect(iab.iabRestZuruecknehmen(actor, abzug.id)).resolves.toBe(400_000);
     // Die Zuordnung bindet danach nichts mehr und steht der Fertigstellung nicht im Weg
     expect((await iab.iabZuordnungen()).filter((z) => z.assetId === id)).toEqual([]);
@@ -374,6 +376,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await expect(iab.iabRestZuruecknehmen(actor, abzug.id)).resolves.toBe(100_000);
     expect((await iab.iabZuordnungen()).filter((z) => z.assetId === id).map((z) => z.hinzurechnung)).toEqual([300_000]);
     expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(0);
+  });
+
+  it("Rückfrage zum IAB-Rest: Vor dem Ende der Frist fällt die Zuordnung zu einer Anlage im Bau nicht weg", async () => {
+    await reset();
+    const { id } = await imBau();
+    const abzug = await iab.iabErfassen(actor, { jahr: 2025, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true });
+    expect((await iab.iabZuordnungen()).find((z) => z.assetId === id)!.entfaelltMitRest).toBe(false);
   });
 
   it("IAB-Formular: Die Zeile einer Anlage, die noch im Bau ist, bietet es für jedes Abzugsjahr an", async () => {
