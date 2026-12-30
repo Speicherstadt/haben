@@ -6237,7 +6237,7 @@ export type LexofficeImportProgress = {
   nachgeladen?: number;
   /** Belege aus früheren Läufen, die einen neuen Zahlungsstand oder als bisher ungeprüfte ihre Beträge bekamen (#4516) */
   nachgezogen?: number;
-  /** Schon in Haben übernommene Belege, die in Lexware Office jetzt anders stehen: nur genannt, nicht geändert (#4516) */
+  /** In Lexware Office geändert, in Haben schon gebucht oder mit anderem Betrag: nur genannt, nicht geändert (#4516) */
   nurGenannt?: { lexofficeId: string; number: string; message: string }[];
   /** sevDesk: Vorlagen wiederkehrender Belege, in diesem Lauf als Dauerbelege übernommen */
   recurring?: number;

@@ -23,7 +23,7 @@ Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 
 
 Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe und sonstige Vorgänge das Skript ausgelassen hat; Buchungen ohne Beleg, deren Art Haben nicht kennt, zählen zu den sonstigen Vorgängen. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf.
 
-Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, überspringt Haben, was schon da ist, und holt fehlende Belege und Dateien nach.
+Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, holt Haben fehlende Belege und Dateien nach und [zieht neue Zahlungen und inzwischen gebuchte Belege nach](lexoffice.md#weiterer-abruf).
 
 Die Adressen der Web-Oberfläche sind nicht dokumentiert. Sie nennen je Position nur Betrag und Steuersatz; Haben rechnet die Steuer daraus, bei mehreren Positionen kann sie im Cent von Lexware Office abweichen, maßgeblich bleibt der Bruttobetrag des Belegs.
 
@@ -44,7 +44,7 @@ Fehlen sie, weicht die Umsatzsteuer je Monat in Haben von der übermittelten Vor
 
 Hast du per API umgezogen, fehlen diese Buchungen.
 
-Entferne dann den API-Schlüssel mit **Schlüssel entfernen**, damit Haben den Kasten für die Sicherung zeigt, lass das Skript laufen und lade die Sicherung hoch: Haben überspringt, was schon da ist, und übernimmt, was fehlt, etwa die Buchungen ohne Beleg.
+Entferne dann den API-Schlüssel mit **Schlüssel entfernen**, damit Haben den Kasten für die Sicherung zeigt, lass das Skript laufen und lade die Sicherung hoch: Haben übernimmt, was fehlt, etwa die Buchungen ohne Beleg.
 
 ## Nur über die Exporte
 

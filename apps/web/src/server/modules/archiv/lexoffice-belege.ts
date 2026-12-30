@@ -226,8 +226,7 @@ export async function sperreUngebuchte(tx: Tx, voucherId: string): Promise<void>
   await tx.select({ id: schema.lexofficeVouchers.id }).from(schema.lexofficeVouchers).where(eq(schema.lexofficeVouchers.id, voucherId)).for("update");
   const [taken] = await tx.execute(sql`select 1 from invoices where lexoffice_voucher_id = ${voucherId}
     union all select 1 from documents where lexoffice_voucher_id = ${voucherId} limit 1`);
-  if (taken)
-    throw new LexofficeError("In Lexware Office geändert, aber gerade in Haben übernommen. In Haben bleibt er unverändert, bitte prüfen.");
+  if (taken) throw new LexofficeError("In Lexware Office geändert, aber gerade in Haben übernommen. In Haben bleibt er unverändert, bitte prüfen.");
 }
 
 export async function importVoucher(

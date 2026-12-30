@@ -7,7 +7,6 @@ import { ohneJit } from "../../db/ohne-jit.ts";
 import type { LegacyPayment, LexofficeImportProgress } from "../../db/schema.ts";
 import { effectivePayment, effectiveStatus, gueltigeFassung, paymentStateAt } from "../auswertungen/index.ts";
 import { importVoucher, listedVoucher, sperreUngebuchte } from "./lexoffice-belege.ts";
-import { LexofficeError } from "./umzug-gemeinsam.ts";
 
 /*
  * Ein weiterer Lauf zieht nach, was sich in Lexware Office seit der Übernahme geändert hat (#4516), über die Public API und die
@@ -23,7 +22,7 @@ export interface BekannterBeleg {
   payment: LegacyPayment | null;
   /** Von wann der Stand in Haben ist */
   standVom: Date;
-  /** Als Rechnung oder Beleg in Haben übernommen */
+  /** Als Rechnung oder Beleg in Haben gebucht */
   uebernommen: boolean;
 }
 
@@ -76,23 +75,19 @@ const gleicherStand = (a: LegacyPayment, b: LegacyPayment | null) =>
   a.items.every((item, i) => item.type === b.items[i]!.type && item.date === b.items[i]!.date && item.amount === b.items[i]!.amount);
 
 /** Ein teilweise offener Rest muss sich aus dem archivierten Betrag und den Zahlungen ergeben, sonst hat sich der Betrag geändert */
-function pruefeBetrag(gross: number, payment: LegacyPayment): void {
+function restUnpassend(gross: number, payment: LegacyPayment): string | null {
   const bezahlt = Math.abs(gross) - Math.abs(payment.openAmount);
   const { mixed, settled } = legacySettlement(payment.items);
-  if (payment.openAmount === 0 || mixed || settled === bezahlt) return;
-  throw new LexofficeError(
-    `Offener Betrag ${formatEuro(Math.abs(payment.openAmount))} und Zahlungen in Lexware Office passen nicht zum übernommenen Betrag ${formatEuro(Math.abs(gross))}; vermutlich wurde der Beleg dort geändert. In Haben bleibt er unverändert, bitte prüfen.`,
-  );
+  if (payment.openAmount === 0 || mixed || settled === bezahlt) return null;
+  return `Offener Betrag ${formatEuro(Math.abs(payment.openAmount))} und Zahlungen in Lexware Office passen nicht zum Betrag ${formatEuro(Math.abs(gross))} in Haben; vermutlich wurde der Beleg dort geändert.`;
 }
 
 /** Hat sich seit dem Stand in Haben der Betrag geändert? Die Belegliste beider Wege nennt ihn; ein stornierter Beleg zählt nicht. */
-function pruefeGesamtbetrag(item: LexVoucherListItem, bekannt: BekannterBeleg, ausSicherung: boolean): void {
-  if (item.totalAmount == null || item.voucherStatus === "voided") return;
+function betragGeaendert(item: LexVoucherListItem, bekannt: BekannterBeleg, ausSicherung: boolean): string | null {
+  if (item.totalAmount == null || item.voucherStatus === "voided") return null;
   const jetzt = Math.abs(lexToCents(item.totalAmount));
-  if (jetzt === Math.abs(bekannt.gross) || !(ausSicherung || Date.parse(item.updatedDate ?? "") > bekannt.standVom.getTime())) return;
-  throw new LexofficeError(
-    `Betrag in Lexware Office jetzt ${formatEuro(jetzt)} statt ${formatEuro(Math.abs(bekannt.gross))}. In Haben bleibt der Beleg unverändert, bitte prüfen.`,
-  );
+  if (jetzt === Math.abs(bekannt.gross) || !(ausSicherung || Date.parse(item.updatedDate ?? "") > bekannt.standVom.getTime())) return null;
+  return `Betrag in Lexware Office jetzt ${formatEuro(jetzt)} statt ${formatEuro(Math.abs(bekannt.gross))}.`;
 }
 
 type Lauf = {
@@ -105,10 +100,10 @@ type Lauf = {
 };
 type Eintrag = LexVoucherListItem & { voucherType: string };
 
-/** Aus dem Beleg ist in Haben schon gebucht: Er bleibt, wie er ist, und der Lauf nennt nur, was in Lexware Office anders ist */
-function nenne(lauf: Lauf, item: Eintrag, was: string): false {
-  const message = `${was} In Haben ist er schon übernommen und bleibt unverändert, bitte prüfen.`;
-  (lauf.progress.nurGenannt ??= []).push({ lexofficeId: item.id, number: item.voucherNumber ?? "", message });
+/** Was Haben nicht übernimmt, nennt der Lauf nur: jede Änderung nach dem Buchen in Haben und einen geänderten Betrag */
+function nenne({ progress }: Lauf, item: Eintrag, bekannt: BekannterBeleg, was: string): false {
+  const message = `${was} In Haben ${bekannt.uebernommen ? "ist er schon gebucht und bleibt" : "bleibt er"} unverändert, bitte prüfen.`;
+  progress.nurGenannt = [...(progress.nurGenannt ?? []), { lexofficeId: item.id, number: item.voucherNumber ?? "", message }];
   return false;
 }
 
@@ -121,11 +116,12 @@ export async function zieheNach(lauf: Lauf, item: Eintrag, bekannt: BekannterBel
   if (!item.voucherStatus || asOf <= bekannt.standVom) return false;
   if (bekannt.status === "unchecked") {
     if (item.voucherStatus === "unchecked") return false;
-    if (bekannt.uebernommen) return nenne(lauf, item, "In Lexware Office ist der Beleg inzwischen geprüft und gebucht.");
+    if (bekannt.uebernommen) return nenne(lauf, item, bekannt, "In Lexware Office ist der Beleg inzwischen geprüft und gebucht.");
     return importVoucher(actor, importId, client, listedVoucher(item), lauf.categories, lauf.progress, bekannt.id);
   }
   if (!sicherungVom && !vielleichtGeaendert(item, bekannt)) return false;
-  pruefeGesamtbetrag(item, bekannt, sicherungVom !== undefined);
+  const betrag = betragGeaendert(item, bekannt, sicherungVom !== undefined);
+  if (betrag) return nenne(lauf, item, bekannt, betrag);
 
   const antwort = await client.payments(item.id);
   const status = ohneFaelligkeit(antwort?.voucherStatus ?? item.voucherStatus);
@@ -134,8 +130,9 @@ export async function zieheNach(lauf: Lauf, item: Eintrag, bekannt: BekannterBel
   const payment: LegacyPayment = antwort ? mapPayments(antwort) : { status: "", openAmount: offen, paidDate: null, items: [] };
   const gleich = antwort ? gleicherStand(payment, bekannt.payment) : true;
   if (gleich && status === ohneFaelligkeit(bekannt.status)) return false;
-  if (bekannt.uebernommen) return nenne(lauf, item, `In Lexware Office sind vom Beleg jetzt ${formatEuro(Math.abs(payment.openAmount))} offen.`);
-  pruefeBetrag(bekannt.gross, payment);
+  if (bekannt.uebernommen) return nenne(lauf, item, bekannt, `In Lexware Office sind vom Beleg jetzt ${formatEuro(Math.abs(payment.openAmount))} offen.`);
+  const rest = restUnpassend(bekannt.gross, payment);
+  if (rest) return nenne(lauf, item, bekannt, rest);
   await withActor(actor, async (tx) => {
     await sperreUngebuchte(tx, bekannt.id);
     await tx

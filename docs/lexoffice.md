@@ -74,14 +74,14 @@ Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als
 
 ### Weiterer Abruf
 
-Ein neuer Abruf oder eine neuere Sicherung ergänzt neue Belege und zieht bei den übernommenen nach, was sich in Lexware Office geändert hat:
+Ein neuer Abruf oder eine neuere Sicherung ergänzt neue Belege und zieht bei den archivierten nach, was sich in Lexware Office geändert hat:
 
 - **Zahlungen:** Status, offener Betrag und Zahlungen kommen auf den neuen Stand. Bei Ist-Versteuerung ändert das die Umsatzsteuer je Monat im Abgleich.
-- **Ungeprüfte Belege:** Sobald du sie in Lexware Office gebucht hast, kommen Beträge, Steuer und Kategorie. Die ungeprüfte Fassung bleibt im Archiv und zählt nicht mehr.
+- **Ungeprüfte Belege:** Sobald du sie in Lexware Office gebucht hast, kommen Beträge, Steuer und Kategorie. Die ungeprüfte Fassung zählt nicht mehr; du öffnest sie aus der Belegansicht der gebuchten.
 
-Das gilt, solange du den Beleg noch nicht als [offenen Posten](umzug-offene-posten.md) übernommen hast. Danach bleibt er unverändert, und der Lauf nennt ihn unter „übernommene Belege in Lexware Office geändert“.
+Das gilt, solange aus dem Beleg in Haben noch nichts gebucht ist. Hast du ihn schon als [offenen Posten](umzug-offene-posten.md) übernommen oder hat sich der Betrag eines gebuchten Belegs geändert, bleibt er unverändert. Der Lauf nennt ihn dann unter „in Lexware Office geändert, in Haben unverändert“.
 
-Hat sich der Betrag eines gebuchten Belegs geändert, übernimmt Haben das nicht und nennt ihn bei den offenen Punkten. Eine Sicherung, die älter ist als der Stand in Haben, trägt nichts nach.
+Eine Sicherung, die älter ist als der Stand in Haben, ändert an vorhandenen Belegen nichts; fehlende Belege und Dateien ergänzt sie trotzdem.
 
 ## Voraussetzungen
 

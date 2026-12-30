@@ -142,6 +142,7 @@ export async function legacyVoucherDetail(id: string) {
       createdAt: schema.lexofficeVouchers.createdAt,
       /** Gebuchte Fassung, die diese ungeprüfte abgelöst hat (#4516) */
       replacedBy: sql<string | null>`(select neuer.id from lexoffice_vouchers neuer where neuer.replaces_id = lexoffice_vouchers.id)`,
+      replacesId: schema.lexofficeVouchers.replacesId,
       accountingType: accountingTypeKinds("lexoffice_vouchers"),
       ohneBeleg: WITHOUT_RECEIPT,
       rawGuid: sql<string | null>`${schema.lexofficeVouchers.raw}->>'guid'`,

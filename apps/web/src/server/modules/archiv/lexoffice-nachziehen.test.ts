@@ -212,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     expect(await posten("B1")).toEqual([{ open: 119_000, takenOver: false }]);
     state.list = [listItem(1, "invoice", "paid", PAID)];
     state.payments.set(id(1), paid(1190, "2025-06-02"));
-    expect(await run()).toMatchObject({ status: "fertig", progress: { imported: 0, nachgezogen: 1, failed: [] } });
+    expect(await run()).toMatchObject({ status: "fertig", progress: { imported: 0, skipped: 1, nachgezogen: 1, failed: [] } });
     expect(await posten("B1")).toEqual([]);
     expect(await beleg("B1")).toMatchObject([{ status: "paid", gross: 119_000, payment: "balanced", open: 0 }]);
     expect((await lex.findLegacyVouchers("B1"))[0]!.voucher.payment!.items).toEqual([{ type: "manualPayment", date: "2025-06-02", amount: 119_000 }]);
@@ -259,7 +259,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     state.list = [listItem(5, "purchaseinvoice", "open", { openAmount: 80 })];
     state.payments.set(id(5), open(80, "openExpense"));
     const { progress } = await run();
-    expect(progress.failed).toMatchObject([{ number: "B5", message: expect.stringContaining("passen nicht zum übernommenen Betrag") }]);
+    expect(progress).toMatchObject({ failed: [], nurGenannt: [{ number: "B5", message: expect.stringContaining("passen nicht zum Betrag") }] });
     expect(await posten("B5")).toEqual([{ open: 11_900, takenOver: false }]);
   });
 
@@ -274,7 +274,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     state.files.set("datei-60", () => new Response(PDF, { headers: { "content-type": "application/pdf" } }));
     state.list = [listItem(60, "purchaseinvoice", "open", { openAmount: 80 })];
     state.payments.set(id(60), open(80, "openExpense"));
-    expect((await run()).progress).toMatchObject({ nachgeladen: 1, failed: [{ number: "B60" }] });
+    expect((await run()).progress).toMatchObject({ nachgeladen: 1, failed: [], nurGenannt: [{ number: "B60" }] });
     expect(await dateien()).toHaveLength(1);
   });
 
@@ -350,7 +350,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     await run();
     state.list = [listItem(9, "purchaseinvoice", "paid", { ...PAID, totalAmount: 238 })];
     state.payments.set(id(9), paid(238, "2025-04-01"));
-    expect((await run()).progress.failed).toMatchObject([{ number: "B9", message: expect.stringMatching(/238,00.€ statt 119,00.€/) }]);
+    expect((await run()).progress).toMatchObject({ failed: [], nurGenannt: [{ number: "B9", message: expect.stringMatching(/238,00.€ statt 119,00.€/) }] });
     expect(await posten("B9")).toEqual([{ open: 11_900, takenOver: false }]);
   });
 

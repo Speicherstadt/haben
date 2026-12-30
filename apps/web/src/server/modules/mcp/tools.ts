@@ -250,6 +250,12 @@ export const MCP_TOOLS: McpTool[] = [
               belegeUebernommen: lastImport.progress.imported,
               belegeUebersprungen: lastImport.progress.skipped,
               dateien: lastImport.progress.files,
+              belegeAktualisiert: lastImport.progress.nachgezogen ?? 0,
+              geaendertNichtUebernommen: (lastImport.progress.nurGenannt ?? []).map((f) => ({
+                lexofficeId: f.lexofficeId,
+                nummer: f.number,
+                hinweis: f.message,
+              })),
               fehlgeschlagen: lastImport.progress.failed.map((f) => ({ lexofficeId: f.lexofficeId, nummer: f.number, fehler: f.message })),
             }
           : null,

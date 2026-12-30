@@ -126,6 +126,7 @@ test("Archiv: die ungeprüfte Fassung eines Belegs aus Lexware Office führt zur
     await page.getByRole("link", { name: "Gebuchte Fassung ansehen" }).click();
     await expect(page.getByRole("heading", { name: "ER-4516" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Gebuchte Fassung ansehen" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Ungeprüfte Fassung ansehen" })).toHaveAttribute("href", `/archiv/beleg/${ungeprueft}`);
   } finally {
     try {
       await sql.begin(async (tx) => {
