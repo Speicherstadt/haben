@@ -52,8 +52,8 @@ export function vorsteuerVorschau(
   // Gebucht gelten die gespeicherten Beträge; bei einer Abrechnung wie in documentInput
   const verteilen = !locked && !data.document.abrechnung;
   const gezeigt = verteilen ? mitGeltenderSteuer(rowState.positionen, parsed, basis) : rowState.positionen;
-  // Beim Altbestand rechnet der Prozentsatz am Beleg; seine Unterzeilen (anteilAmBeleg) zählten den Anteil ein zweites Mal
-  const positionen = data.privatanteilAmBeleg ? gezeigt.filter((p) => !istAnteil(p)) : gezeigt;
+  // Am gebuchten Altbeleg rechnet der Prozentsatz am Beleg; seine Unterzeilen (anteilAmBeleg) zählten den Anteil ein zweites Mal
+  const positionen = locked && data.privatanteilAmBeleg ? gezeigt.filter((p) => !istAnteil(p)) : gezeigt;
   const schluessel = new Set(belegt.map((p) => p.key));
   const zaehlt = (p: PositionState) => schluessel.has(p.key);
   const teile = entnahmenVon(positionen, basis, zaehlt);
