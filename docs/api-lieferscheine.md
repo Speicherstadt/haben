@@ -23,7 +23,7 @@ Mehr als offen ist erlaubt: Die Antwort kommt mit `201` und nennt die Position u
 
 ## Storno und Korrektur erkennen
 
-[Storniert und korrigiert](lieferscheine.md#stornieren-und-korrigieren) wird nur in Haben. Der alte Lieferschein bleibt dabei `final`. Er gilt nur, solange `cancelledOn` und `replacedById` beide `null` sind:
+[Storniert](lieferscheine.md#stornieren-und-korrigieren) wird nur in Haben, auch eine Korrektur legst du nur dort an und schreibst sie dort fest. Der alte Lieferschein bleibt dabei `final`. Er gilt nur, solange `cancelledOn` und `replacedById` beide `null` sind:
 
 - `cancelledOn`: Datum des Stornos.
 - `replacedById`: der festgeschriebene Lieferschein, der diesen ersetzt.
