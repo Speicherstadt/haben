@@ -381,7 +381,9 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
   it("Rückfrage zum IAB-Rest: Vor dem Ende der Frist fällt die Zuordnung zu einer Anlage im Bau nicht weg", async () => {
     await reset();
     const { id } = await imBau();
-    const abzug = await iab.iabErfassen(actor, { jahr: 2025, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    // Abzug im laufenden Jahr: Seine Frist läuft noch
+    const jahr = Number(germanDay().slice(0, 4));
+    const abzug = await iab.iabErfassen(actor, { jahr, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true });
     expect((await iab.iabZuordnungen()).find((z) => z.assetId === id)!.entfaelltMitRest).toBe(false);
   });
