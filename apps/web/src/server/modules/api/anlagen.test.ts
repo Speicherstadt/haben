@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /anlagen (Postgres, #3467)", () 
   async function kaufMitBeleg(
     date: string,
     net: number,
-    asset: { name: string; kind: "sonstiges"; method: "linear" | "degressiv"; usefulLifeMonths: number; assetId?: string },
+    asset: { name: string; kind: "sonstiges"; method: "linear" | "degressiv"; usefulLifeMonths: number; assetId?: string; underConstruction?: boolean },
   ) {
     const { id } = await documents.uploadDocument(actor, { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, receipt++]), filename: `${asset.name}.jpg` });
     await documents.updateDocument(
@@ -157,6 +157,21 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /anlagen (Postgres, #3467)", () 
     await assets.bookDepreciation(actor, 2026, "2026-12-01");
     const gebucht = schemas.assetListSchema.parse((await get(t, "/anlagen?year=2026")).json);
     expect(gebucht.data.map((a) => a.pending)).toEqual([false, false]);
+  });
+
+  it("zeigt eine Anlage im Bau im Jahr ihrer Kosten auch nach der Fertigstellung mit dem Konto im Bau und dem Tag der ersten Kosten (#3466)", async () => {
+    const bau = { name: "Prüfstand", kind: "sonstiges", method: "linear", usefulLifeMonths: 84 } as const;
+    const { assetId } = await kaufMitBeleg("2026-03-10", 1_000_000, { ...bau, underConstruction: true });
+    await kaufMitBeleg("2026-09-01", 200_000, { ...bau, assetId });
+    const t = await token(["anlagen:lesen"]);
+    const im2026 = async () => schemas.assetListSchema.parse((await get(t, "/anlagen?year=2026")).json).data[0];
+    const vorher = await im2026();
+    expect(vorher).toMatchObject({ account: "0498", acquisitionDate: "2026-03-10", cost: 1_200_000, underConstruction: true });
+    await assets.completeAsset(actor, assetId, { date: "2027-02-01", kind: "sonstiges", method: "linear", usefulLifeMonths: 60 });
+    expect(await im2026()).toEqual(vorher);
+    const im2027 = schemas.assetListSchema.parse((await get(t, "/anlagen?year=2027")).json).data[0];
+    expect(im2027).toMatchObject({ account: "0490", acquisitionDate: "2027-02-01", usefulLifeMonths: 60, underConstruction: false });
+    expect(schemas.assetDetailSchema.parse((await get(t, `/anlagen/${assetId}`)).json)).toMatchObject({ underConstruction: false });
   });
 
   it("blättert in fester Reihenfolge, auch bei gleichem Datum und Namen", async () => {
