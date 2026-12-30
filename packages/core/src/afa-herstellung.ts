@@ -51,16 +51,19 @@ export const lastCostDate = (erster: string, additions: readonly Pick<AssetAddit
 /** Was gegen die Fertigstellung spricht; leer = in Ordnung */
 export function completionIssues({
   datum,
+  heute,
   ersteKosten,
   additions,
   method,
 }: {
   datum: string;
+  /** Heute (germanDay); fertig ist eine Anlage erst, wenn sie genutzt werden kann */
+  heute: string;
   ersteKosten: string;
   additions: readonly Pick<AssetAddition, "date">[];
   method: AssetMethod;
 }): string[] {
-  const issues: string[] = [];
+  const issues: string[] = datum > heute ? ["Die Fertigstellung liegt in der Zukunft; trag sie ein, sobald die Anlage genutzt werden kann"] : [];
   const letzte = lastCostDate(ersteKosten, additions);
   // Kosten nach der Fertigstellung wären nachträgliche Herstellungskosten; sie stehen aber schon auf dem Konto im Bau
   if (datum < letzte) issues.push(`Die Fertigstellung liegt vor den letzten Kosten vom ${datumDeutsch(letzte)}`);

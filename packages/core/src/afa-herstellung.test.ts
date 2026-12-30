@@ -59,11 +59,14 @@ describe("Anlage im Bau (#3466)", () => {
     expect(hergestellt.additions).toEqual([{ date: "2028-03-01", amount: 120_000 }]);
   });
 
-  it("lehnt eine Fertigstellung vor den letzten Kosten und GWG oder Sammelposten ab", () => {
-    const basis = { ersteKosten: "2026-03-05", additions: anlage.additions!, method: "linear" as const };
+  it("lehnt eine Fertigstellung in der Zukunft, vor den letzten Kosten und als GWG oder Sammelposten ab", () => {
+    const basis = { heute: "2027-02-15", ersteKosten: "2026-03-05", additions: anlage.additions!, method: "linear" as const };
     expect(completionIssues({ ...basis, datum: "2027-02-15" })).toEqual([]);
     expect(completionIssues({ ...basis, datum: "2026-09-20" })).toEqual([]);
     expect(completionIssues({ ...basis, datum: "2026-08-31" })).toEqual(["Die Fertigstellung liegt vor den letzten Kosten vom 20.09.2026"]);
+    expect(completionIssues({ ...basis, datum: "2027-02-16" })).toEqual([
+      "Die Fertigstellung liegt in der Zukunft; trag sie ein, sobald die Anlage genutzt werden kann",
+    ]);
     expect(completionIssues({ ...basis, datum: "2027-02-15", method: "gwg" })).toEqual([
       "Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben",
     ]);

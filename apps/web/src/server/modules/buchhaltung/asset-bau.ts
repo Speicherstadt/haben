@@ -7,6 +7,7 @@ import {
   assetIssues,
   completionIssues,
   constructionCost,
+  germanDay,
   iabAnlagenbasis,
   inBasisPoints,
   wirtschaftsjahrNummer,
@@ -71,7 +72,7 @@ async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number): 
 }
 
 /** Stellt eine Anlage im Bau fertig: Umbuchung auf das Anlagekonto der Art, Art, Methode und Nutzungsdauer stehen ab dann */
-export async function completeAsset(actor: string, id: string, input: AssetCompletion): Promise<Asset> {
+export async function completeAsset(actor: string, id: string, input: AssetCompletion, today: string = germanDay()): Promise<Asset> {
   const data = assetCompletionSchema.parse(input);
   return withActor(actor, async (tx) => {
     const [asset] = await withAdditions(tx, await tx.select().from(schema.assets).where(eq(schema.assets.id, id)).for("update"));
@@ -90,7 +91,7 @@ export async function completeAsset(actor: string, id: string, input: AssetCompl
       acquisitionDate: data.date,
     };
     const issues = [
-      ...completionIssues({ datum: data.date, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
+      ...completionIssues({ datum: data.date, heute: today, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
       ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(asCompleted(scheduleInput(next, { beginnMonat })))),
       ...elektroIssues(next, company.rechtsform),
       ...constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen),

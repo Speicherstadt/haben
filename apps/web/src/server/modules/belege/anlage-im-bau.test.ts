@@ -142,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
       expect(await saldo(bauKonto, "2026-12-31")).toBe(1_800_000);
 
       await expect(buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-08-31" })).rejects.toThrow(/vor den letzten Kosten vom 20\.09\.2026/);
-      await buchhaltung.completeAsset(actor, id, FERTIG);
+      await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
       expect(
         await sql`select l.account, l.debit, l.credit from journal_lines l join journal_entries e on e.id = l.entry_id
         where e.date = '2027-02-15' and e.source_type = 'asset' order by l.account`,
@@ -169,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
           buchwertEnde: 1_525_000,
         },
       ]);
-      await expect(buchhaltung.completeAsset(actor, id, FERTIG)).rejects.toThrow(/nicht im Bau/);
+      await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/nicht im Bau/);
     },
   );
 
@@ -186,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const fahrrad = { vehicle: "fahrrad", listPrice: 300_000, vat: true, withCostDeduction: false } as const;
     await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", privateUse: fahrrad })).rejects.toThrow(imBauNicht);
     await buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger mit Kran" });
-    await buchhaltung.completeAsset(actor, id, FERTIG);
+    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
     await expect(gebucht("2027-02-10", 20_000, zu(id))).rejects.toThrow(/fertiggestellt/);
     await gebucht("2028-04-01", 20_000, zu(id));
     expect((await zeileIm(id, 2028)).anschaffungskosten).toBe(1_820_000);
@@ -212,7 +212,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     // Art und Nutzungsdauer stehen erst mit der Fertigstellung fest
     expect(vorher).toMatch(/^"?Spezialanhänger"?;;im Bau;0498;2026-03-05;18000,00;;;;/);
     const verzeichnis = await zeileIm(id, 2026);
-    await buchhaltung.completeAsset(actor, id, FERTIG);
+    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
     expect(await exportZeile(2026, id)).toBe(vorher);
     expect(await zeileIm(id, 2026)).toMatchObject({ acquisitionDate: "2026-03-05", account: "0498", anschaffungskosten: 1_800_000 });
     expect((await zeileIm(id, 2026)).acquisitionDate).toBe(verzeichnis.acquisitionDate);
@@ -227,7 +227,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const spiegel = async (jahr: number) => (await ebilanz.ebilanzDaten(jahr, await stammdaten.loadCompany())).daten.anlagen;
     const IM_BAU = "bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr";
     expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 1_800_000, abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 }]);
-    await buchhaltung.completeAsset(actor, id, FERTIG);
+    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
     expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 1_800_000, abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 }]);
     const im2027 = await spiegel(2027);
     expect(im2027).toContainEqual({
@@ -257,7 +257,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await iab.iabBestand(undefined, 2026)).find((r) => r.id === abzug.id)!.offen).toBe(900_000);
     await expect(buchhaltung.bookDepreciation(actor, 2026, SPAETER)).rejects.toThrow(/keine AfA \(mehr\) zu buchen/);
 
-    await buchhaltung.completeAsset(actor, id, FERTIG);
+    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
     expect((await iab.iabEuerWerte(2027)).figures).toMatchObject({ iabHinzurechnungVorjahr: 900_000, iabHerabsetzung: 900_000 });
     // Im Verzeichnis 2026 noch ohne Herabsetzung, 2027 mit
     expect((await zeileIm(id, 2026)).steuerlicheAnschaffungskosten).toBe(1_800_000);
@@ -291,7 +291,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const abzug = await iab.iabErfassen(actor, { jahr: 2023, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
     // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG)
-    await expect(buchhaltung.completeAsset(actor, id, FERTIG)).rejects.toThrow(/IAB-Zuordnung zurück/);
-    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" });
+    await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
   });
 });

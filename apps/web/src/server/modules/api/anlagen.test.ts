@@ -167,12 +167,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /anlagen (Postgres, #3467)", () 
     const im2026 = async () => schemas.assetListSchema.parse((await get(t, "/anlagen?year=2026")).json).data[0];
     const vorher = await im2026();
     expect(vorher).toMatchObject({ account: "0498", acquisitionDate: "2026-03-10", cost: 1_200_000, underConstruction: true });
-    await (await import("../buchhaltung/index.ts")).completeAsset(actor, assetId, {
-      date: "2027-02-01",
-      kind: "sonstiges",
-      method: "linear",
-      usefulLifeMonths: 60,
-    });
+    await (await import("../buchhaltung/index.ts")).completeAsset(
+      actor,
+      assetId,
+      {
+        date: "2027-02-01",
+        kind: "sonstiges",
+        method: "linear",
+        usefulLifeMonths: 60,
+      },
+      "2027-02-01",
+    );
     expect(await im2026()).toEqual(vorher);
     const im2027 = schemas.assetListSchema.parse((await get(t, "/anlagen?year=2027")).json).data[0];
     expect(im2027).toMatchObject({ account: "0490", acquisitionDate: "2027-02-01", usefulLifeMonths: 60, underConstruction: false });
