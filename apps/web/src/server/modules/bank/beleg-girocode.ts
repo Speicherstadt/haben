@@ -25,6 +25,8 @@ export interface BelegGirocode {
   aufstellung: Zahlungsaufstellung | null;
   /** Das Problem behebt man im Kontakt des Lieferanten (IBAN fehlt oder ist dort ungültig): Link zum Kontakt */
   problemImKontakt: boolean;
+  /** Nichts mehr zu überweisen, obwohl der Beleg offen ist: Link zum Bankabgleich */
+  problemImBankabgleich: boolean;
   /** Das Problem liegt am Konto: Eine andere Bankverbindung des Lieferanten kann helfen (#915) */
   problemAmKonto: boolean;
   varianten: GirocodeVariante[];
@@ -45,8 +47,8 @@ export async function belegGirocode(documentId: string, datum: string): Promise<
   const [c] = await transferCandidates([documentId]);
   if (!c) return null;
   const name = sepaText(c.empfaenger, NAME_LENGTH);
-  const { open, aufstellung, warning, problemImKontakt, problemAmKonto, bankverbindungen } = c;
-  const base = { open, aufstellung, name, iban: c.iban, warning, problemImKontakt, problemAmKonto, bankverbindungen };
+  const { open, aufstellung, warning, problemImKontakt, problemImBankabgleich, problemAmKonto, bankverbindungen } = c;
+  const base = { open, aufstellung, name, iban: c.iban, warning, problemImKontakt, problemImBankabgleich, problemAmKonto, bankverbindungen };
   if (c.problem || !c.iban) return { ...base, problem: c.problem ?? "IBAN fehlt", varianten: [] };
   const iban = c.iban;
   const offer = c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, datum, c.zahlbetrag) : null;

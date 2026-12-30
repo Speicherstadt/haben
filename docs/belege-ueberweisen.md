@@ -44,12 +44,14 @@ Eine E-Rechnung nennt neben dem Gesamtbetrag (BT-112), was schon gezahlt ist (BT
 
 - **Zahlbetrag kleiner als der offene Betrag:** SEPA-Datei und GiroCode lauten über den Zahlbetrag. Daneben stehen Gesamtbetrag, bereits gezahlt und Restbetrag. Bei weniger als 1,00 € Unterschied fehlt „Bereits gezahlt“, denn das kann auch eine Rundung sein.
 - **Zahlbetrag 0,00 €:** Der Beleg ist nicht auswählbar, einen GiroCode gibt es nicht. Ordne die geleistete Zahlung zu.
-- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, die Aufstellung entfällt. Haben erkennt sie am Betrag: Eine Zuordnung oder alle zusammen ergeben genau die Anzahlung.
-- **Andere Zahlung zugeordnet:** Sie zählt auf den Zahlbetrag. Ist er damit bezahlt, ist der Beleg nicht auswählbar, bis du die Anzahlung zuordnest. So überweist Haben sie nicht noch einmal.
+- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, die Aufstellung entfällt. Als Anzahlung zählt eine Abbuchung mit Buchungstag vor dem Belegdatum.
+- **Anderes zugeordnet, ausgebucht oder verrechnet:** Es zählt zu „Bereits gezahlt“ und mindert den Restbetrag. Ist er bezahlt, ist der Beleg nicht auswählbar, bis du die Anzahlung zuordnest. So überweist Haben sie nicht noch einmal.
+- **Skonto:** Es rechnet vom Zahlbetrag. Ordne nach der Abbuchung erst die Anzahlung zu und buch dann den Rest als Skonto aus, sonst steckt die Anzahlung mit im Skonto.
+- **Bis zur Zuordnung** rechnen offene Posten, [Liquiditätsvorschau](liquiditaet-posten.md) und [Zahlung von Hand eintragen](bank-von-hand.md) mit dem Gesamtbetrag.
 - **Fremdwährung:** Die Beträge der E-Rechnung zählen nur, wenn sie in Euro stehen.
 
 > [!WARNING]
-> Hast du die Anzahlung schon mit einer eigenen Rechnung gebucht, zählen Aufwand und Vorsteuer mit der Schlussrechnung über den Gesamtbetrag doppelt. Buche die Schlussrechnung dann nur über die Differenz (§ 14 Abs. 5 Satz 2 UStG).
+> Hast du die Anzahlung schon mit einer eigenen Rechnung gebucht, zählen Aufwand und Vorsteuer mit der Schlussrechnung über den Gesamtbetrag doppelt. Buche die Schlussrechnung dann nur über die Differenz ([§ 14 Abs. 5 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)).
 
 ### Vermerk am Beleg
 
@@ -82,7 +84,7 @@ Skonto bietet Haben nur an, wenn die E-Rechnung es in ihren Zahlungsbedingungen 
 
 - **Stufen:** Bei mehreren gilt die höchste, deren Frist am Ausführungsdatum noch läuft; die Frist zählt ab dem Rechnungsdatum.
 - **Kein Haken** ohne Skontoangabe, bei schon teilweise bezahlten Belegen und dort, wo der Bankabgleich kein erhaltenes Skonto buchen kann (§ 13b, Privatanteil, Anlagegut).
-- **Nach der Abbuchung** buchst du den Rest im Bankabgleich mit **Rest … als erhaltenes Skonto** aus ([Rest ausbuchen](bank-skonto.md#rest-ausbuchen-skonto-und-forderungsausfall)).
+- **Nach der Abbuchung** buchst du den Rest im Bankabgleich mit **Rest … als erhaltenes Skonto** aus, bei einer [Anzahlung](#anzahlung-in-der-e-rechnung) erst nach deren Zuordnung ([Rest ausbuchen](bank-skonto.md#rest-ausbuchen-skonto-und-forderungsausfall)).
 
 Hat der Marktplatz einen Teil des Preises übernommen, etwa mit einem Gutschein, ist das kein Skonto. Dafür gibt es [**Rest … als Nachlass eines Dritten**](bank-skonto.md#nachlass-eines-dritten).
 
@@ -93,7 +95,7 @@ Die [Liquiditätsvorschau](liquiditaet-abschlaege.md#skonto) nimmt dieselben Stu
 Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist er gebucht, nicht storniert, über das Geschäftskonto zu bezahlen und noch offen, steht auf der Belegseite oben der Bereich **Zum Überweisen**, mit dem Betrag, wenn sich ein Code erzeugen lässt.
 
 1. Bereich aufklappen: Er zeigt einen [GiroCode](rechnungen-zahlungswege.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen) und darunter dieselben Angaben zum Gegenlesen.
-2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag oder [Zahlbetrag](#anzahlung-in-der-e-rechnung) (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
+2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag, bei einer Anzahlung dem [Restbetrag](#anzahlung-in-der-e-rechnung) (vorgewählt), und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
 3. Code mit der Banking-App scannen: Sie liest Empfänger, IBAN, Betrag und Verwendungszweck. Prüfen und die Überweisung dort freigeben.
 4. Nach der Abbuchung schlägt der [Bankabgleich](bank.md) den Beleg vor, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank-vorschlaege.md)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank-skonto.md#rest-ausbuchen-skonto-und-forderungsausfall)).
 

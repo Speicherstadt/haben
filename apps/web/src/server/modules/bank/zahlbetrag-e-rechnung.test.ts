@@ -132,17 +132,17 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
   const konto = () => bank.createAccount(actor, { name: "Geschäftskonto", iban: KONTO_IBAN });
 
   /** Je Betrag eine Abbuchung, im Bankabgleich dem Beleg zugeordnet */
-  async function abbuchungen(documentId: string, betraege: Cents[]) {
+  async function abbuchungen(documentId: string, betraege: Cents[], tag = "2026-09-12") {
     const zeilen = betraege.map(
-      (cents, i) => `<Ntry><Amt Ccy="EUR">${euro(cents)}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-09-12</Dt></BookgDt>
-<AcctSvcrRef>BANK-${i}</AcctSvcrRef><NtryDtls><TxDtls><RmtInf><Ustrd>Zahlung ${i}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`,
+      (cents, i) => `<Ntry><Amt Ccy="EUR">${euro(cents)}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${tag}</Dt></BookgDt>
+<AcctSvcrRef>BANK-${tag}-${i}</AcctSvcrRef><NtryDtls><TxDtls><RmtInf><Ustrd>Zahlung ${i}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`,
     );
     const bytes = new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><GrpHdr><MsgId>T</MsgId><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm></GrpHdr>
 <Stmt><Id>1</Id><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm><Acct><Id><IBAN>${KONTO_IBAN}</IBAN></Id><Ccy>EUR</Ccy></Acct>
 ${zeilen.join("\n")}</Stmt></BkToCstmrStmt></Document>`);
     await bank.importStatement(actor, { bytes, filename: "auszug.xml" }, null);
-    for (const { id, amount } of await sql<{ id: string; amount: string }[]>`select id, amount from bank_transactions`)
+    for (const { id, amount } of await sql<{ id: string; amount: string }[]>`select id, amount from bank_transactions where booking_date = ${tag}`)
       await bank.allocate(actor, { kind: "document", transactionId: id, documentId, amount: Number(amount) });
   }
 
@@ -177,28 +177,64 @@ ${zeilen.join("\n")}</Stmt></BkToCstmrStmt></Document>`);
   it("ist der Restbetrag bezahlt und zugeordnet, die Anzahlung aber nicht, wird sie nicht noch einmal überwiesen", async () => {
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
     const { id: bankAccountId } = await konto();
-    await abbuchungen(id, [69_000]);
+    await abbuchungen(id, [69_000], "2026-09-18");
     const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: die Anzahlung im Bankabgleich zuordnen";
     expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 50_000, zahlbetrag: 0, aufstellung: null, problem });
     expect(await bank.belegGirocode(id, "2026-09-18")).toMatchObject({ problem, varianten: [] });
     await expect(bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-18", items: [await sepaPosten(id)] }, now)).rejects.toThrow(problem);
   }, 60_000);
 
+  // Anzahlung vor der Rechnung vom 15.09., Restbetrag danach; aufstellung null heißt: offen ist genau der Zahlbetrag
   it.each([
-    { fall: "ein anderer Betrag zählt auf den Restbetrag", zahlungen: [30_000], open: 89_000, zahlbetrag: 39_000, gezahlt: 80_000 },
-    { fall: "Anzahlung und ein Teil des Rests", zahlungen: [50_000, 20_000], open: 49_000, zahlbetrag: 49_000, gezahlt: null },
-    { fall: "Anzahlung in zwei Teilen", zahlungen: [30_000, 20_000], open: 69_000, zahlbetrag: 69_000, gezahlt: null },
+    { fall: "ein Teil des Rests zählt auf den Zahlbetrag", vorher: [], danach: [30_000], open: 89_000, zahlbetrag: 39_000 },
+    { fall: "ein Teil der Anzahlung nicht", vorher: [30_000], danach: [], open: 89_000, zahlbetrag: 69_000 },
+    { fall: "Anzahlung in zwei Teilen und ein Teil des Rests", vorher: [30_000, 20_000], danach: [10_000], open: 59_000, zahlbetrag: 59_000 },
+    { fall: "vom Rest genau so viel wie die Anzahlung", vorher: [], danach: [50_000], open: 69_000, zahlbetrag: 19_000 },
+    { fall: "halb angezahlt, Anzahlung zugeordnet", gezahlt: 59_500, vorher: [59_500], danach: [], open: 59_500, zahlbetrag: 59_500 },
+    { fall: "halb angezahlt, Rest bezahlt", gezahlt: 59_500, vorher: [], danach: [59_500], open: 59_500, zahlbetrag: 0 },
+    { fall: "abgerundet, Anzahlung zugeordnet", rundung: -4, vorher: [50_000], danach: [], open: 69_000, zahlbetrag: 68_996 },
+    { fall: "aufgerundet, Anzahlung zugeordnet", rundung: 4, vorher: [50_000], danach: [], open: 69_000, zahlbetrag: 69_000 },
   ])(
     "Teilzahlungen: $fall",
-    async ({ zahlungen, open, zahlbetrag, gezahlt }) => {
-      const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+    async ({ gezahlt = 50_000, rundung = 0, vorher, danach, open, zahlbetrag }) => {
+      const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt, rundung });
       await konto();
-      await abbuchungen(id, zahlungen);
-      const aufstellung = gezahlt === null ? null : { gesamt: 119_000, gezahlt, rest: zahlbetrag };
-      expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open, zahlbetrag, aufstellung, problem: null });
+      if (vorher.length > 0) await abbuchungen(id, vorher);
+      if (danach.length > 0) await abbuchungen(id, danach, "2026-09-18");
+      const [c] = await bank.transferCandidates([id]);
+      expect(c).toMatchObject({ open, zahlbetrag, problemImBankabgleich: zahlbetrag === 0 });
+      const rest = zahlbetrag === 0 || zahlbetrag === open ? null : { gesamt: 119_000, gezahlt: 119_000 - zahlbetrag, rest: zahlbetrag };
+      expect(c!.aufstellung).toEqual(rest);
     },
     60_000,
   );
+
+  it("aufgehobene Zuordnung der Anzahlung zählt nicht mehr: Der bezahlte Rest wird nicht noch einmal überwiesen", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+    await konto();
+    await abbuchungen(id, [50_000]);
+    await abbuchungen(id, [69_000], "2026-09-18");
+    const [anzahlung] = await sql`select id from allocations where amount = -50000`;
+    await bank.reverseAllocation(actor, anzahlung!.id as string);
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 50_000, zahlbetrag: 0 });
+  }, 60_000);
+
+  it("Skonto rechnet auch in der SEPA-Datei vom Zahlbetrag und mindert ihn nach dem Ausbuchen", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+    const { id: bankAccountId } = await konto();
+    const datei = await bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [await sepaPosten(id, true)] }, now);
+    expect((await bank.sepaTransferFile(datei.id))!.xml).toContain('<InstdAmt Ccy="EUR">676.20</InstdAmt>');
+    await abbuchungen(id, [67_620], "2026-09-17");
+    await bank.writeOff(actor, { kind: "skontoErhalten", documentId: id, date: "2026-09-17", amount: -1_380 });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 50_000, zahlbetrag: 0 });
+  }, 60_000);
+
+  it("nur gerundet und bezahlt: Der Grund verlangt keine Anzahlung, die es nicht gibt", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { rundung: -4 });
+    await konto();
+    await abbuchungen(id, [118_996], "2026-09-18");
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 4, zahlbetrag: 0, problem: "Laut E-Rechnung ist nichts mehr zu zahlen" });
+  }, 60_000);
 
   it("Fremdwährung: Die Beträge der E-Rechnung stehen nicht in Euro und zählen nicht", async () => {
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 }, async (beleg) => {

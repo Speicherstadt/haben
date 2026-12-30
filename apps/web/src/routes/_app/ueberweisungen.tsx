@@ -192,6 +192,11 @@ function CandidateRow(props: {
             Überweisung erzeugt am {formatDateTime(last.createdAt)} ({formatEuro(last.amount)})
           </span>
         )}
+        {c.aufstellung && (
+          <div className="small">
+            <Zahlungsaufstellung {...c.aufstellung} name={`Beträge der Rechnung ${label}`} />
+          </div>
+        )}
         {offer && (
           <label className="checkbox">
             <input type="checkbox" checked={props.skonto} disabled={c.problem !== null} onChange={(e) => props.onSkonto(e.target.checked)} />
@@ -214,6 +219,12 @@ function CandidateRow(props: {
                 </Link>
               </>
             )}
+            {c.problemImBankabgleich && (
+              <>
+                {" "}
+                <Link to="/bank">Zum Bankabgleich</Link>
+              </>
+            )}
           </span>
         ) : (
           <>
@@ -229,15 +240,10 @@ function CandidateRow(props: {
             {c.warning}
           </span>
         )}
-        {c.aufstellung && (
-          <div style={{ marginTop: 8 }}>
-            <Zahlungsaufstellung {...c.aufstellung} />
-          </div>
-        )}
       </div>
       <div className="num">
-        {formatEuro(props.amount)}
-        {c.zahlbetrag > 0 && props.amount !== c.zahlbetrag && (
+        {formatEuro(c.problemImBankabgleich ? c.open : props.amount)}
+        {props.amount !== c.zahlbetrag && (
           <span className="small muted" style={{ display: "block" }}>
             statt {formatEuro(c.zahlbetrag)}
           </span>

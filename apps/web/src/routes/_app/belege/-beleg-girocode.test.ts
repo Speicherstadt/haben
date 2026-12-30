@@ -28,6 +28,7 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   warning: null,
   aufstellung: null,
   problemImKontakt: false,
+  problemImBankabgleich: false,
   problemAmKonto: false,
   varianten,
   bankverbindungen: [],
@@ -61,6 +62,13 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     expect(html.replace(/<[^>]+>/g, " ")).toMatch(/Gesamtbetrag\s+315,63\s€\s+Bereits gezahlt\s+100,00\s€\s+Restbetrag\s+215,63\s€/);
     expect(html).toContain("Restbetrag 215,63");
     expect(html).not.toContain("Offener Betrag");
+  });
+
+  it("ist nichts mehr zu überweisen, führt der Grund zum Bankabgleich", () => {
+    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: die Anzahlung im Bankabgleich zuordnen";
+    const html = render(code([], { problem, problemImBankabgleich: true }));
+    expect(html).toContain(`${problem}.`);
+    expect(html).toContain('<a href="/bank">Zum Bankabgleich</a>');
   });
 
   it("ohne Code steht der Grund, ohne Betrag in der Überschrift; der Link zum Kontakt nur, wenn der Kontakt das Problem behebt", () => {

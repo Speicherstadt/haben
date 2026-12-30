@@ -14,7 +14,7 @@ import {
   type SepaTransaction,
   type SkontoTerm,
 } from "@haben/core";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -57,6 +57,8 @@ export interface TransferCandidate {
   ibanDecisionNeeded: boolean;
   /** Das Problem behebt man im Kontakt des Lieferanten: IBAN fehlt oder ist dort ungültig (Link am Beleg, #1967) */
   problemImKontakt: boolean;
+  /** Nichts mehr zu überweisen, obwohl der Beleg offen ist: Das klärt der Bankabgleich (#4349) */
+  problemImBankabgleich: boolean;
   /** Das Problem liegt am Konto selbst: Mit einer anderen Bankverbindung des Lieferanten kann es gehen (#915) */
   problemAmKonto: boolean;
   /** Aktive Bankverbindungen im Kontakt des Lieferanten, die bevorzugte zuerst (#915) */
@@ -137,9 +139,9 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       ),
     );
   const found = documents.map((d) => d.id);
-  const [paid, einzeln, payees, transfers, decisions, entnahme] = await Promise.all([
+  const [paid, vorher, payees, transfers, decisions, entnahme] = await Promise.all([
     documentPayments(found),
-    zuordnungenJeBeleg(found),
+    vorDerRechnungGezahlt(found),
     documentPayees(found),
     transfersByDocument(found),
     ibanDecisions(found),
@@ -153,7 +155,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       const { konto, ...account } = payeeAccount(payee, decisions.get(doc.id) ?? []);
       const { zahlbetrag, aufstellung, zahlbetragProblem } = zahlbetragVon(open, payee?.betraege ?? null, {
         summe: -paidSoFar,
-        einzeln: einzeln.get(doc.id) ?? [],
+        vorDerRechnung: vorher.get(doc.id) ?? 0,
       });
       const problem =
         doc.currency !== "EUR"
@@ -187,6 +189,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
         problem,
         // Nur wenn genau dieses Problem gemeldet ist; bei Fremdwährung hilft der Kontakt nicht
         problemImKontakt: account.problemImKontakt && problem === account.problem,
+        problemImBankabgleich: problem !== null && problem === zahlbetragProblem,
         problemAmKonto: account.iban !== null && account.problem !== null && problem === account.problem,
         skontoTerms: skontoAllowed && payee?.paymentTerms ? parseSkontoTerms(payee.paymentTerms) : [],
         transfers: transfers.get(doc.id) ?? [],
@@ -196,16 +199,18 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
     .sort((a, b) => (a.dueDate ?? a.documentDate ?? "").localeCompare(b.dueDate ?? b.documentDate ?? ""));
 }
 
-/** Einzelne Zuordnungen je Beleg, Zahlungen positiv */
-async function zuordnungenJeBeleg(ids: string[]): Promise<Map<string, Cents[]>> {
+/** Zugeordnete Abbuchungen je Beleg mit Buchungstag vor dem Belegdatum, positiv; eine aufgehobene hebt ihre Gegenzeile auf */
+async function vorDerRechnungGezahlt(ids: string[]): Promise<Map<string, Cents>> {
   if (ids.length === 0) return new Map();
+  const { allocations, bankTransactions, documents } = schema;
   const rows = await db
-    .select({ documentId: schema.allocations.documentId, amount: schema.allocations.amount })
-    .from(schema.allocations)
-    .where(inArray(schema.allocations.documentId, ids));
-  const map = new Map<string, Cents[]>();
-  for (const r of rows) if (r.documentId) map.set(r.documentId, [...(map.get(r.documentId) ?? []), -r.amount]);
-  return map;
+    .select({ id: documents.id, summe: sql<number>`-sum(${allocations.amount})::float8` })
+    .from(allocations)
+    .innerJoin(documents, eq(documents.id, allocations.documentId))
+    .innerJoin(bankTransactions, eq(bankTransactions.id, allocations.transactionId))
+    .where(and(inArray(documents.id, ids), lt(bankTransactions.bookingDate, documents.documentDate)))
+    .groupBy(documents.id);
+  return new Map(rows.map((r) => [r.id, r.summe]));
 }
 
 async function transfersByDocument(ids: string[]): Promise<Map<string, TransferCandidate["transfers"]>> {

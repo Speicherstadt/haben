@@ -94,6 +94,12 @@ export function BelegGirocode({
                 </Link>
               </>
             )}
+            {code.problemImBankabgleich && (
+              <>
+                {" "}
+                <Link to="/bank">Zum Bankabgleich</Link>
+              </>
+            )}
           </p>
           {hinweis}
           {andere}
