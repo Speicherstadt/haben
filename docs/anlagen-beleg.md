@@ -70,7 +70,7 @@ Auf die restlichen 54 Monate verteilen sich 2.700,00 € + 600,00 € = 3.300,00
 - Die AfA des Jahres ist schon gebucht (buche solche Rechnungen vorher).
 - Der Buchungstag liegt vor der Anschaffung oder vor dem ersten Tag in Haben; vor diesem gehören die Kosten in den Restbuchwert der Übernahme.
 - Die Nutzungsdauer ist abgelaufen oder die Anlage abgegangen; wie du solche Kosten erfasst, klärst du mit der Steuerberatung.
-- Der Anlage ist ein Investitionsabzugsbetrag zugeordnet, und sie ist nicht mehr im Bau.
+- Der Anlage ist ein Investitionsabzugsbetrag zugeordnet.
 - Sie wird nach der Staffel für Elektrofahrzeuge, mit Sonder-AfA oder mit einem Jahr Nutzungsdauer abgeschrieben, und die Kosten fallen nach dem Jahr der Anschaffung an oder du hast die Anlage übernommen.
 - Die Positionen haben eine andere Kostenstelle als die Anlage, oder die Anlage steht auf einem Konto eines früheren Kontenrahmens.
 - Die Anlage war im Bau, und der Buchungstag liegt nicht nach ihrer Fertigstellung.
