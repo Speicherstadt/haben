@@ -5,24 +5,30 @@ import { jahrText } from "../../../lib/jahre.ts";
 import { correctIabFn } from "../../../server/functions/assets.ts";
 import type { Aendern, Position, Zuordnung } from "./-iab.tsx";
 
+/** Namen in Anführungszeichen, ohne Komma verbunden: Namen enthalten selbst Kommas („Anhänger 3,5 t“) */
+function namen(liste: readonly string[]): string {
+  const zitiert = liste.map((name) => `„${name}“`);
+  return zitiert.length <= 2 ? zitiert.join(" und ") : `${zitiert.slice(0, -1).join("; ")} und ${zitiert.at(-1)}`;
+}
+
 /**
  * Was „Rest zurücknehmen“ außer dem Betrag noch ändert: Ist die zugeordnete Anlage am Ende der Frist noch im Bau, fällt die
- * Zuordnung mit weg (iabRestZuruecknehmen, #3466). Das lässt sich nicht rückgängig machen; Rückfrage und Meldung nennen es.
+ * Zuordnung mit weg (iabRestZuruecknehmen, #3466). Das lässt sich nicht rückgängig machen; Rückfrage und Meldung nennen es. Die
+ * Zeile nennt die Anlagen, der Satz darunter nur den Grund.
  */
 export function restFolgen(
   iabId: string,
   abzugsjahr: string,
   zuordnungen: readonly Pick<Zuordnung, "iabId" | "name" | "entfaelltMitRest">[],
 ): { facts: ConfirmFact[]; satz: string | null; meldung: string } {
-  const anlagen = zuordnungen
-    .filter((z) => z.iabId === iabId && z.entfaelltMitRest)
-    .map((z) => z.name)
-    .join(", ");
-  if (!anlagen) return { facts: [], satz: null, meldung: `IAB-Rest für ${abzugsjahr} korrigiert.` };
+  const anlagen = zuordnungen.filter((z) => z.iabId === iabId && z.entfaelltMitRest).map((z) => z.name);
+  if (anlagen.length === 0) return { facts: [], satz: null, meldung: `IAB-Rest für ${abzugsjahr} korrigiert.` };
+  const liste = namen(anlagen);
+  const eine = anlagen.length === 1;
   return {
-    facts: [{ label: "Zuordnung fällt weg", value: anlagen }],
-    satz: `Die Zuordnung zu ${anlagen} fällt weg: Die Anlage war am Ende der Frist noch im Bau, hinzugerechnet wurde nichts.`,
-    meldung: `IAB-Rest für ${abzugsjahr} korrigiert, die Zuordnung zu ${anlagen} ist aufgehoben.`,
+    facts: [{ label: eine ? "Zuordnung fällt weg" : "Zuordnungen fallen weg", value: liste }],
+    satz: `${eine ? "Die Anlage war" : "Die Anlagen waren"} am Ende der Frist noch im Bau; ihr Betrag wurde nicht hinzugerechnet.`,
+    meldung: `IAB-Rest für ${abzugsjahr} korrigiert, ${eine ? `die Zuordnung zu ${liste} ist` : `die Zuordnungen zu ${liste} sind`} aufgehoben.`,
   };
 }
 
