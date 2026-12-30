@@ -116,7 +116,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware-Sicherung mit fehlender Datei (Postgr
         [`belege/${entityId}.json`]: json({
           ...voucher,
           list: { ...voucher.list, entityId },
-          files: withFile ? [{ path: later, role: "anhang", filename: "spaeter.pdf", mimeType: "application/pdf" }] : [],
+          files: withFile ? [{ path: later, role: "anhang", filename: "spaeter\u0000.pdf", mimeType: "application/pdf" }] : [],
         }),
         ...(withFile ? { [later]: encoder.encode("%PDF-1.4\n% später\n%%EOF\n") } : {}),
       }),

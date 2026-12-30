@@ -163,7 +163,7 @@ async function sammleBelegliste(client: LexofficeSource, progress: LexofficeImpo
       drafts += 1;
       continue;
     }
-    listed.push({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "", contactName: item.contactName ?? "" });
+    listed.push(storableText({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "", contactName: item.contactName ?? "" }));
     progress.listed = listed.length;
     await save();
   }

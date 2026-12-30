@@ -5,7 +5,7 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles, storeLegacyVoucher } from "./legacy-store.ts";
-import { fallbackName, LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
+import { fallbackName, LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 
 export const SALES_TYPES = ["invoice", "creditnote", "downpaymentinvoice"] as const;
 type SalesType = (typeof SALES_TYPES)[number];
@@ -59,13 +59,13 @@ export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
   return out;
 }
 
-/** Der Beleg, wie die Quelle ihn heute nennt */
+/** Der Beleg, wie die Quelle ihn heute nennt, ohne Zeichen, die Postgres ablehnt */
 async function ladeBeleg(client: LexofficeSource, item: { id: string; type: string }): Promise<{ raw: Record<string, unknown>; voucher: LegacyVoucher }> {
   if (isSalesType(item.type)) {
-    const raw = await client.salesDocument(item.type, item.id);
+    const raw = storableText(await client.salesDocument(item.type, item.id));
     return { raw, voucher: mapSalesDocument(item.type, raw, item.id) };
   }
-  const raw = await client.voucher(item.id);
+  const raw = storableText(await client.voucher(item.id));
   return { raw, voucher: mapVoucher(raw, item.id) };
 }
 
@@ -122,8 +122,8 @@ export async function nachladenDateien(
       files.map((entry) => ({
         role: entry.role,
         sourceFileId: entry.lexofficeFileId,
-        filename: entry.file.filename ?? fallbackName({ number, lexofficeId: item.id }, entry.role, entry.file.bytes),
-        mimeType: entry.file.mimeType,
+        filename: storableText(entry.file.filename) ?? fallbackName({ number, lexofficeId: item.id }, entry.role, entry.file.bytes),
+        mimeType: storableText(entry.file.mimeType),
         bytes: entry.file.bytes,
       })),
     );
@@ -233,7 +233,7 @@ export async function importVoucher(
       voucher.fileIds.map((fileId) => ["anhang", fileId, () => client.file(fileId)] as const),
     );
   }
-  const payments = await client.payments(item.id);
+  const payments = storableText(await client.payments(item.id));
 
   return withActor(actor, async (tx) => {
     const [contact] = voucher.contactLexofficeId
@@ -263,7 +263,7 @@ export async function importVoucher(
         tax: voucher.tax,
         gross: voucher.gross,
         taxes: voucher.taxes,
-        categories: voucher.categories.map((c) => ({ ...c, name: categories.get(c.categoryId) ?? "" })),
+        categories: voucher.categories.map((c) => ({ ...c, name: storableText(categories.get(c.categoryId) ?? "") })),
         payment: payments ? mapPayments(payments) : null,
         remark: voucher.remark,
         raw,
@@ -271,8 +271,8 @@ export async function importVoucher(
       files.map((entry) => ({
         role: entry.role,
         sourceFileId: entry.lexofficeFileId,
-        filename: entry.file.filename ?? fallbackName(voucher, entry.role, entry.file.bytes),
-        mimeType: entry.file.mimeType,
+        filename: storableText(entry.file.filename) ?? fallbackName(voucher, entry.role, entry.file.bytes),
+        mimeType: storableText(entry.file.mimeType),
         bytes: entry.file.bytes,
       })),
     );

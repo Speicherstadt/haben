@@ -200,4 +200,26 @@ describe.skipIf(!testDatabaseUrl)("Umzug aus Lexware Office: kleinere Lücken (P
     account.broken = new Set();
     expect(await run()).toMatchObject({ skipped: 1, failed: [] });
   });
+
+  it("übernimmt Kontakte und Belege mit einem Zeichen, das Postgres nicht speichert", async () => {
+    account.contacts = [{ id: "c9", roles: { customer: { number: 10009 } }, company: { name: "Null\u0000byte GmbH" } }];
+    account.list = [listItem("NB-1", "invoice"), listItem("NB-2", "purchaseinvoice")];
+    account.docs["NB-1"] = sales("NB-1", { address: { contactId: "c9", name: "Null\u0000byte GmbH" } });
+    account.docs["NB-2"] = purchase("NB-2", { remark: "Papier\u0000" });
+    expect(await run()).toMatchObject({ status: "fertig", error: null, contacts: 1, imported: 2, failed: [] });
+    expect(await sql`select name from contacts where lexoffice_id = 'c9'`).toEqual([{ name: "Nullbyte GmbH" }]);
+    expect(await sql`select contact_name from lexoffice_vouchers where number = 'NB-1'`).toEqual([{ contact_name: "Nullbyte GmbH" }]);
+  });
+
+  it("übernimmt Belege, deren Kategorie, Zahlung oder Name in der Belegliste ein solches Zeichen trägt", async () => {
+    account.categories = [{ id: "k1", name: "Büro\u0000bedarf", type: "outgo" }];
+    // Den Namen nennt nur die Belegliste
+    account.list = [listItem("NB-3", "purchaseinvoice", { contactName: "Kio\u0000sk" })];
+    account.docs["NB-3"] = purchase("NB-3");
+    account.payments["NB-3"] = open(119, "open\u0000Expense");
+    expect(await run()).toMatchObject({ imported: 1, failed: [] });
+    expect(await sql`select categories->0->>'name' as name, contact_name from lexoffice_vouchers where number = 'NB-3'`).toEqual([
+      { name: "Bürobedarf", contact_name: "Kiosk" },
+    ]);
+  });
 });
