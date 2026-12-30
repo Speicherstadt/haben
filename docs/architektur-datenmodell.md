@@ -62,7 +62,7 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 
 | Tabelle | Zweck | Schutz |
 | --- | --- | --- |
-| `invoices` | Ausgangsrechnungen, Stornos und Korrekturen mit PDF (im [Dokumentenspeicher](architektur-dateien.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`), XML, SHA-256, umsatzsteuerlicher Behandlung und [Referenznummern](rechnungen-angaben.md#referenznummern), je Art eine Spalte | gesperrt ab Festschreibung, Audit ohne PDF/XML |
+| `invoices` | Ausgangsrechnungen, Stornos und Korrekturen mit PDF (im [Dokumentenspeicher](architektur-dateien.md#dateiablage) unter `pdf_sha256`, ältere Zeilen in `pdf`; bei übernommenen reinen E-Rechnungen stattdessen die XML-Datei unter `xml_file_sha256`), XML, SHA-256, umsatzsteuerlicher Behandlung und [Referenznummern](rechnungen-angaben.md#referenznummern), je Art eine Spalte | gesperrt ab Festschreibung, Audit ohne PDF/XML |
 | `recurring_invoices` | Vorlagen für wiederkehrende Rechnungen: Positionen, Intervall als Dauer nach ISO 8601, nächster Termin, Modus (Entwurf oder festschreiben), Zahlungsart, Ansprechpartner des Kunden, Referenznummern, [Laufzeit und Kündigungsfrist](fristen.md#vertragsfristen) des Vertrags, Angebot, aus dem sie stammt (`quote_id`, höchstens eine je Angebot) | Audit |
 | `recurring_invoice_attachments` | PDF-Anhänge einer Vorlage für wiederkehrende Rechnungen: Dateiname, Größe, SHA-256, `next_only` für nur die nächste Rechnung; der Lauf legt sie als `invoice_attachments` an die Rechnung | änderbar, Audit |
 | `recurring_invoice_merges` | Weitere Vorlagen, die mit der ersten (`invoices.recurring_id`) in eine Rechnung zusammengefasst wurden; je Vorlage und Termin höchstens einmal | mit dem Entwurf gelöscht, Audit, kein `TRUNCATE` |

@@ -23,6 +23,8 @@ import type { Invoice, InvoiceLine } from "./invoices.ts";
 import type { ReferenceColumns } from "./order-references.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
+import { looksLikePdf } from "./fremdsystem.ts";
+import { xmlOriginalFormat } from "./fremdrechnung-original.ts";
 
 /** Eine Rechnung, die woanders geschrieben wurde und in Haben festgeschrieben vorliegen soll (Fremdsystem, Umzug) */
 export interface TakenOverInvoice extends RebuiltInvoice {
@@ -44,8 +46,8 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   /** Befreiungsvorschrift und tatsächlicher Leistungsort; ohne Angabe ungeklärt */
   taxDetails?: OutgoingTaxDetails | null;
   note: string;
-  /** Das Original: wird nicht neu erzeugt */
-  pdf: Uint8Array;
+  /** Das Original, PDF oder XML-Datei: wird nicht neu erzeugt */
+  original: Uint8Array;
   /** Eingebettete oder mitgelieferte E-Rechnung des Originals */
   xml: string | null;
   /** Wo die Rechnung herkommt: ein Fremdsystem (externe Referenz) oder der Beleg des Quellprogramms beim Umzug */
@@ -72,12 +74,12 @@ const kindOf = (p: Pick<TakenOverInvoice, "storno" | "korrektur">) => (p.storno 
  * Klammer um jede Übernahme aus dem Fremdsystem: sperrt zuerst die offenen Belege derselben Datei, die am Ende abgelegt werden.
  * Ausgelesen wird erst nach erfolgreicher Buchung, damit der PDF-Leser keine Sperren auf Nummernkreis und Audit-Kette hält.
  */
-export async function postForeignInvoice(actor: string, pdf: Uint8Array, post: (tx: Tx) => Promise<{ id: string }>) {
+export async function postForeignInvoice(actor: string, original: Uint8Array, post: (tx: Tx) => Promise<{ id: string }>) {
   const invoice = await withActor(actor, async (tx) => {
-    await lockOpenDocumentsOfFile(tx, sha256(pdf));
+    await lockOpenDocumentsOfFile(tx, sha256(original));
     return post(tx);
   });
-  await textebeneNachUpload({ quelle: "fremdrechnung", id: invoice.id, actor }, pdf);
+  if (looksLikePdf(original)) await textebeneNachUpload({ quelle: "fremdrechnung", id: invoice.id, actor }, original);
   return invoice;
 }
 
@@ -108,7 +110,9 @@ function entwurfsWerte(p: TakenOverInvoice) {
 }
 
 /** Die Spalten, die das Festschreiben des Entwurfs `entwurf` setzt, samt Verfahren und Erlösen je Kostenstelle */
-async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, pdfSha256: string) {
+async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dateiSha256: string) {
+  const istPdf = looksLikePdf(p.original);
+  const datei = istPdf ? { pdfSha256: dateiSha256 } : { xmlFileSha256: dateiSha256, format: await xmlOriginalFormat(p.original, p.xml) };
   const original = p.storno ?? p.korrektur?.original;
   const pending = { ...entwurf, ...p.origin };
   // Laufende Fremdrechnungen und ihre Minderungen folgen der eigenen Festschreibung (#3728).
@@ -126,7 +130,7 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, pdf
     buyer: original?.buyer ?? buyerFrom(p.contact),
     ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
     igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: pending.kind }, original) : null,
-    pdfSha256,
+    ...datei,
     xml: p.xml,
     xmlSha256: p.xml ? sha256(p.xml) : null,
     ...procedureColumns({ ...pending, ...procedure }),
@@ -163,7 +167,7 @@ export async function gedachterBeleg(tx: Tx, p: TakenOverInvoice) {
   await pruefeNummerFrei(tx, p, nummerVergeben);
   const id = randomUUID();
   const entwurf = { ...leereSpalten(schema.invoices), ...entwurfsWerte(p), id, status: "draft" } as Invoice;
-  const { werte, erloese } = await festschreibung(tx, p, entwurf, sha256(p.pdf));
+  const { werte, erloese } = await festschreibung(tx, p, entwurf, sha256(p.original));
   const lines = p.lines.map((l) => ({ ...leereSpalten(schema.invoiceLines), ...l, id: randomUUID(), invoiceId: id }) as InvoiceLine);
   return { entwurf, invoice: { ...entwurf, ...werte } as Invoice, lines, erloese };
 }
@@ -178,12 +182,12 @@ export async function createTakenOverInvoice(tx: Tx, p: TakenOverInvoice, number
   await pruefeNummerFrei(tx, p, numberTaken);
   // Das Original liegt im Dokumentenspeicher (beim Umzug schon als Archivdatei), bevor etwas geschrieben wird; die Zeile
   // trägt nur seinen SHA-256 (#2835)
-  const pdfSha256 = await storeGeneratedPdf(tx, p.pdf);
+  const dateiSha256 = await storeGeneratedPdf(tx, p.original);
   const [draft] = await tx.insert(schema.invoices).values(entwurfsWerte(p)).returning();
   const id = draft!.id;
   await tx.insert(schema.invoiceLines).values(p.lines.map((l) => ({ ...l, invoiceId: id })));
   await storeInvoiceTaxes(tx, id, p.totals.taxes);
-  const { werte, erloese } = await festschreibung(tx, p, draft!, pdfSha256);
+  const { werte, erloese } = await festschreibung(tx, p, draft!, dateiSha256);
   // Wie beim eigenen Festschreiben (invoice-finalize.ts): Mindern Storno oder Korrektur eine schon bezahlte Rechnung, hält
   // die Umbuchung „Umsatzsteuer bis zur Rückzahlung“ die Minderung bei Soll bis zur Rückzahlung (#853)
   const [invoice] = await withAdvanceVatChange(tx, id, () => tx.update(schema.invoices).set(werte).where(eq(schema.invoices.id, id)).returning(), { erloese });

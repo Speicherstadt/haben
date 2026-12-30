@@ -10,7 +10,8 @@ import { openBooks } from "../buchhaltung/index.ts";
 import { sellerIssues, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { referenzenDerDatei, weitereReferenzenDerDatei } from "./fremdrechnung-referenzen.ts";
-import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
+import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 import { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur, type KorrekturBehandlung } from "./fremdkorrektur-pruefung.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -109,10 +110,12 @@ export async function korrekturVorStartVorschlag(xml: IncomingInvoice, company: 
 
 /** Die E-Rechnung; ohne lesbare lehnt Haben ab: Nur sie belegt Bezug (BT-25, BT-26), Steuerkategorie und Beträge */
 export async function leseKorrekturVorStart(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
-  if (!looksLikePdf(file.bytes)) throw new InvoiceError("Das Original muss ein PDF sein.");
+  assertOriginal(file.bytes);
   const read = await readEInvoice(file).catch(() => null);
   if (!read)
-    throw new InvoiceError("Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF.");
+    throw new InvoiceError(
+      "Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei).",
+    );
   return read;
 }
 
@@ -121,7 +124,7 @@ export async function bereiteKorrekturVorStartVor(
   tx: Tx,
   input: z.output<typeof korrekturVorStartSchema>,
   read: Awaited<ReturnType<typeof leseKorrekturVorStart>>,
-  pdf: Uint8Array,
+  datei: Uint8Array,
   startInHaben: StartInHaben,
 ) {
   const xml = read.invoice;
@@ -148,11 +151,11 @@ export async function bereiteKorrekturVorStartVor(
     serviceTo: leistung.serviceTo,
     serviceDate: leistung.leistungstag,
     taxTreatment: behandlung,
-    note: `Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, aus dem Fremdsystem übernommen; das PDF ist das Original.`,
+    note: `Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, aus dem Fremdsystem übernommen; ${originalSatz(datei)}`,
     // Die Erstattung beim Zahlungsdienstleister nennt die Bestellung; der Verwendungszweck gehört zur Zahlung der Rechnung (#2554)
     referenzen: { ...weitereReferenzenDerDatei(xml), ...referenzenDerDatei(xml), paymentReference: "" },
     ...rebuild(xml, input.number),
-    pdf,
+    original: datei,
     xml: read.xml,
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
     korrektur: { correctsId: null },

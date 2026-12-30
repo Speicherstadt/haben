@@ -12,6 +12,8 @@ type Props = {
   onUmschalten: (id: string) => void;
   onUebernehmen: (id: string) => void;
   onAnsehen: (id: string) => void;
+  /** Darstellung einer XML-Datei im Fenster (#4203) */
+  onDarstellen: (id: string, titel: string) => void;
   onVerwerfen: (id: string) => void;
 };
 
@@ -19,7 +21,7 @@ type Props = {
  * Eine Zeile je wartende Ausgangsrechnung: Nummer, Quelle (Absender der Mail, REST-API mit dem Namen des Tokens, Beleg oder Upload), Eingang,
  * Übernehmen und das Menü „⋯“. Am Desktop eine Tabelle mit festen Spalten; am Handy stehen Quelle und Eingang unter der Nummer (Regeln `.postfach-*` in styles.css).
  */
-export function PostfachAusgangTabelle({ liste, gewaehlt, busy, onAlle, onUmschalten, onUebernehmen, onAnsehen, onVerwerfen }: Props) {
+export function PostfachAusgangTabelle({ liste, gewaehlt, busy, onAlle, onUmschalten, onUebernehmen, onAnsehen, onDarstellen, onVerwerfen }: Props) {
   return (
     <div className="table">
       <div className="table-row head postfach-zeile postfach-kopf">
@@ -59,7 +61,12 @@ export function PostfachAusgangTabelle({ liste, gewaehlt, busy, onAlle, onUmscha
             <MoreActionsMenu
               label={`Weitere Aktionen zu ${nameOf(eintrag)}`}
               items={[
-                { key: "pdf", label: "PDF ansehen", onSelect: () => onAnsehen(eintrag.id) },
+                ...(/\.xml$/i.test(eintrag.filename)
+                  ? [
+                      { key: "ansehen", label: "Ansehen", onSelect: () => onDarstellen(eintrag.id, `E-Rechnung ${nameOf(eintrag)}`) },
+                      { key: "xml", label: "XML herunterladen", onSelect: () => onAnsehen(eintrag.id) },
+                    ]
+                  : [{ key: "pdf", label: "PDF ansehen", onSelect: () => onAnsehen(eintrag.id) }]),
                 { key: "verwerfen", label: "Verwerfen", disabled: busy, onSelect: () => onVerwerfen(eintrag.id) },
               ]}
             />

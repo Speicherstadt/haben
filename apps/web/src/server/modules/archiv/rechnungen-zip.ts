@@ -1,8 +1,7 @@
-import { xmlBytes } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import type { RechnungenAuswahl } from "../../../lib/rechnungsliste.ts";
 import { db, schema } from "../../db/index.ts";
-import { generatedPdf } from "../../erzeugtes-pdf.ts";
+import { generatedPdf, invoiceXml } from "../../erzeugtes-pdf.ts";
 import { today } from "../../today.ts";
 import { rechnungstreffer } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -12,14 +11,12 @@ import { type ListenDatei, type ListenZip, listeAlsZip } from "./listen-zip.ts";
 async function rechnungsdateien(id: string): Promise<ListenDatei[]> {
   const { invoices } = schema;
   const [row] = await db
-    .select({ pdf: invoices.pdf, sha256: invoices.pdfSha256, xml: invoices.xml, format: invoices.format })
+    .select({ pdf: invoices.pdf, sha256: invoices.pdfSha256, xml: invoices.xml, xmlFileSha256: invoices.xmlFileSha256, format: invoices.format })
     .from(invoices)
     .where(eq(invoices.id, id));
   const pdf = row && (await generatedPdf(row.pdf, row.sha256));
-  return [
-    ...(pdf ? [{ endung: "pdf", inhalt: new Uint8Array(pdf) }] : []),
-    ...(row?.xml && row.format !== "zugferd" ? [{ endung: "xml", inhalt: xmlBytes(row.xml) }] : []),
-  ];
+  const xml = row && row.format !== "zugferd" ? await invoiceXml(row) : null;
+  return [...(pdf ? [{ endung: "pdf", inhalt: new Uint8Array(pdf) }] : []), ...(xml ? [{ endung: "xml", inhalt: new Uint8Array(xml) }] : [])];
 }
 
 /**

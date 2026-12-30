@@ -85,7 +85,7 @@ Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 | Format | Anhang |
 | --- | --- |
 | ZUGFeRD | `<Belegart>-<Nummer>-<Betrieb>.pdf` mit eingebettetem XML |
-| XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung |
+| XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung; bei einer ohne PDF übernommenen Rechnung nur das XML |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
 | [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
 | Ratenzahlung | das PDF der Vereinbarung, `Ratenzahlung-<Nummer>-<Betrieb>.pdf`, bei englischen Rechnungen `Instalment-agreement-…` |

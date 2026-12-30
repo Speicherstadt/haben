@@ -12,7 +12,8 @@ import { korrekturMismatch, korrekturZeilen, type KorrigierteRechnung } from "./
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { cancelledForeignInvoice, taxesOf } from "./fremdstorno.ts";
 import { hebtGanzAuf } from "./fremdstorno-pruefung.ts";
-import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
+import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { correctionBasis } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
@@ -115,9 +116,9 @@ async function correctableOriginal(tx: Tx, id: string, issueDate: string, sperre
 
 /** Die E-Rechnung einer Korrektur; ohne lesbare lehnt Haben ab: Nur sie belegt Bezug (BT-25) und Beträge je Satz */
 export async function leseKorrektur(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
-  if (!looksLikePdf(file.bytes)) throw new InvoiceError("Das Original muss ein PDF sein.");
+  assertOriginal(file.bytes);
   const read = await readEInvoice(file).catch(() => null);
-  if (!read) throw new InvoiceError("Eine Korrektur aus dem Fremdsystem übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF.");
+  if (!read) throw new InvoiceError("Eine Korrektur aus dem Fremdsystem übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei).");
   return read;
 }
 
@@ -126,7 +127,7 @@ export async function bereiteKorrekturVor(
   tx: Tx,
   input: z.output<typeof foreignCorrectionSchema>,
   read: Awaited<ReturnType<typeof leseKorrektur>>,
-  pdf: Uint8Array,
+  datei: Uint8Array,
   sperren: boolean,
 ) {
   const company = await openBooks(tx);
@@ -158,13 +159,13 @@ export async function bereiteKorrekturVor(
     taxTreatment: original.taxTreatment,
     exemptionReason: original.exemptionReason,
     taxDetails: original.taxDetails,
-    note: `Korrektur der ${wort} ${original.number} aus dem Fremdsystem übernommen; das PDF ist das Original.`,
+    note: `Korrektur der ${wort} ${original.number} aus dem Fremdsystem übernommen; ${originalSatz(datei)}`,
     // Dieselben Referenzen wie die Rechnung, wie bei der Korrektur in Haben; der Verwendungszweck gehört zur Zahlung der Rechnung (#2554)
     referenzen: { ...referenceColumns(original), paymentReference: "" },
     priceMode,
     totals,
     lines: lines.map((line) => ({ ...line, ...kostenstellen })),
-    pdf,
+    original: datei,
     xml: read.xml,
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
     korrektur: { correctsId: original.id, original },

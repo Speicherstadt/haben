@@ -15,7 +15,7 @@ Ein Webshop mit vielen Einmalkäufern müsste für jede Person einen Kontakt anl
 > [!NOTE]
 > Die Rechnung muss den Leistungsempfänger mit Namen und Anschrift nennen ([§ 14 Abs. 4 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); bis 250 € Gesamtbetrag genügt eine Kleinbetragsrechnung ohne ihn ([§ 33 UStDV](https://www.gesetze-im-internet.de/ustdv_1980/__33.html)).
 >
-> Das gilt für das PDF aus dem Shop. Der Sammelkontakt ist nur die Zuordnung in deinen Büchern; ob sie dort genügt, klärt deine Steuerberatung.
+> Das gilt für die Rechnung aus dem Shop. Der Sammelkontakt ist nur die Zuordnung in deinen Büchern; ob sie dort genügt, klärt deine Steuerberatung.
 
 1. Im [Kontakt](kontakte-felder.md#sammelkontakt) einen Kunden als **Sammelkontakt** kennzeichnen, z. B. „Webshop-Kunden“.
 2. Seine `contactId` in den [Angaben der REST-API](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem) mitgeben.
@@ -35,23 +35,23 @@ Gibt es zum Käufernamen eigene Kontakte, bleibt die Rechnung unter **Zu überne
 
 ### Buchung und Mahnung
 
-Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt. Der tatsächliche Käufer steht im Original-PDF, das unverändert bleibt.
+Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt. Der tatsächliche Käufer steht im Original, das unverändert bleibt.
 
 Storno, Korrektur und Mahnung aus Haben nennen den Sammelkontakt als Empfänger, nicht den Käufer. Storno und Korrektur erstellst du im Shop und [übernimmst](rechnungen-fremdsystem-storno.md) sie, Mahnungen schreibst du im Shop oder von Hand.
 
 ### Privatkunden in anderen EU-Ländern
 
-Verkaufst du an Privatkunden in anderen EU-Ländern, leg je Land einen eigenen Sammelkontakt an: Für die [Schwelle von 10.000 €](rechnungen-eu-privatkunden.md) zählt das Land des Kontakts, nicht das auf dem PDF.
+Verkaufst du an Privatkunden in anderen EU-Ländern, leg je Land einen eigenen Sammelkontakt an: Für die [Schwelle von 10.000 €](rechnungen-eu-privatkunden.md) zählt das Land des Kontakts, nicht das auf der Rechnung.
 
 ## Erhaltene Gutschrift
 
-Rechnet ein Kunde mit einer **Gutschrift** ab ([Gutschriftverfahren](https://www.gesetze-im-internet.de/ustg_1980/__14.html), § 14 Abs. 2 Satz 5 UStG), ist sie deine Ausgangsrechnung: Erlös und Umsatzsteuer stehen dir zu, Nummer und PDF bleiben die des Kunden.
+Rechnet ein Kunde mit einer **Gutschrift** ab ([Gutschriftverfahren](https://www.gesetze-im-internet.de/ustg_1980/__14.html), § 14 Abs. 2 Satz 5 UStG), ist sie deine Ausgangsrechnung: Erlös und Umsatzsteuer stehen dir zu, Nummer und Original bleiben die des Kunden.
 
 Eine Gutschrift des Lieferanten an dich (Aufwandsminderung) bleibt ein Beleg.
 
 ### Aus einem Beleg
 
-Lädst du das PDF unter **Belege** hoch, erkennt Haben die Gutschrift am Wort „Gutschrift“ im Titel und an deiner Steuernummer oder USt-IdNr. als Angaben des Leistenden ([§ 14 Abs. 4 Satz 1 Nr. 10 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)).
+Lädst du die Datei (PDF oder E-Rechnung als XML) unter **Belege** hoch, erkennt Haben die Gutschrift, beim PDF am Wort „Gutschrift“ im Titel und an deiner Steuernummer oder USt-IdNr. als Angaben des Leistenden ([§ 14 Abs. 4 Satz 1 Nr. 10 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)).
 
 Eine E-Rechnung erkennt Haben schon am Typ 389.
 

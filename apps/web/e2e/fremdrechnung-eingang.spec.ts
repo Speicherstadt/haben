@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -11,7 +12,7 @@ import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, kontaktAnlegen, k
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
-import { gehe } from "./warten.ts";
+import { abgearbeitet, gehe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zur Karte „Zu übernehmen“, damit fremdrechnung unter der Grenze der Dauer bleibt (e2e/dauern.ts): PDFs,
@@ -414,7 +415,7 @@ test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu überneh
     await auswahl.setInputFiles([alsPdf("UP-3.pdf", await fremdesPdf(page, "UP-3"))]);
     await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
     await hineinziehen([{ name: "foto.png", buffer: Buffer.from("kein PDF") }]);
-    await expect(karte.getByRole("alert")).toContainText("foto.png: Ausgangsrechnungen übernimmt Haben nur als PDF.");
+    await expect(karte.getByRole("alert")).toContainText("foto.png: Ausgangsrechnungen übernimmt Haben nur als PDF oder E-Rechnung (XML).");
     await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeHidden();
 
     // Eine Antwort, die nach einer neuen Auswahl kommt, zählt nicht mehr
@@ -459,6 +460,71 @@ test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu überneh
     await expect(page.getByText("Hochgeladen:")).toContainText("scan.pdf");
     expect(pageErrors).toEqual([]);
   });
+});
+
+test("Eine reine E-Rechnung als XML übernehmen: Darstellung statt PDF, die Datei bleibt, wie sie ist (#4203)", async () => {
+  const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
+  await formularOeffnen(page);
+  await page.locator("input[type=file]").setInputFiles({ name: "hosting.xml", mimeType: "application/xml", buffer: xml });
+  await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+  await expect(page.getByRole("link", { name: "PDF herunterladen" })).toHaveCount(0);
+  const herunterladen = page.waitForEvent("download");
+  await page.getByRole("link", { name: "XML herunterladen" }).click();
+  expect(readFileSync(await (await herunterladen).path())).toEqual(xml);
+  expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Reine E-Rechnung: in „Zu übernehmen“ ansehen, in der Liste direkt herunterladen (#4203)", async () => {
+  const fixture = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
+  const xml = (nummer: string) => ({ name: `${nummer}.xml`, mimeType: "application/xml", buffer: Buffer.from(fixture.replace("RE-2026/0815", nummer)) });
+  await mitDatenbank(async (sql) => {
+    await sql`delete from inbox_outgoing`;
+  });
+  await formularOeffnen(page);
+  await page.locator("input[type=file]").setInputFiles([xml("XR-1"), xml("XR-2")]);
+  const liste = page.getByRole("region", { name: "Zu übernehmen" });
+  await expect(liste.getByText("2 offen")).toBeVisible();
+  await liste.getByRole("button", { name: "Weitere Aktionen zu XR-1" }).click();
+  await page.getByRole("menuitem", { name: "Ansehen" }).click();
+  const fenster = page.getByRole("dialog", { name: "E-Rechnung XR-1" });
+  await expect(fenster.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await fenster.getByRole("button", { name: "Schließen" }).click();
+  await expect(fenster).toHaveCount(0);
+
+  // Sofort die nächste Zeile, während das alte Fenster noch hinausfährt; dann während des Ladens schließen: Die späte Antwort öffnet es nicht wieder
+  let freigeben = () => {};
+  const warten = new Promise<void>((resolve) => {
+    freigeben = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().headers()["content-type"]?.startsWith("multipart/")) await warten;
+    await route.continue();
+  });
+  await liste.getByRole("button", { name: "Weitere Aktionen zu XR-2" }).click();
+  await page.getByRole("menuitem", { name: "Ansehen" }).click();
+  const zweites = page.getByRole("dialog", { name: "E-Rechnung XR-2" });
+  await expect(zweites.getByRole("status")).toHaveText("Vorschau wird geladen …");
+  await zweites.getByRole("button", { name: "Schließen" }).click();
+  // Auch aus dem Dokument, nicht nur unsichtbar
+  await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+  const antwort = page.waitForResponse((r) => r.request().headers()["content-type"]?.startsWith("multipart/") ?? false);
+  freigeben();
+  await (await antwort).finished();
+  await abgearbeitet(page, 50);
+  await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+  await page.unroute("**/_serverFn/**");
+
+  // Die im Test davor übernommene Rechnung steht in der Liste mit einem direkten Knopf für ihre Datei
+  await page.goto("/rechnungen");
+  const herunterladen = page.waitForEvent("download");
+  await page.getByRole("link", { name: /^XML herunterladen: RE-2026\/0815/ }).click();
+  expect(readFileSync(await (await herunterladen).path(), "utf8")).toBe(fixture);
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

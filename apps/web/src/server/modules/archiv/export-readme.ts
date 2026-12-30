@@ -63,7 +63,7 @@ Buchungstag, Voranmeldungen nach Zeitraum, das Protokoll nach Zeitpunkt der Änd
 
 INHALT
 
-rechnungen/              Festgeschriebene Ausgangsrechnungen als PDF und E-Rechnungs-XML
+rechnungen/              Festgeschriebene Ausgangsrechnungen als PDF und E-Rechnungs-XML, ohne PDF übernommene nur als XML
                          (bei ZUGFeRD steckt das XML zusätzlich im PDF), dazu
                          rechnungen.csv mit Beträgen und SHA-256 aus der Festschreibung.
                          Entwürfe ohne Rechnungsnummer sind nicht enthalten. Nur wenn

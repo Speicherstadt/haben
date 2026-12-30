@@ -23,7 +23,7 @@ Unter **Einstellungen › Export › Ablage im Dokumentenarchiv**:
 | Feld für die Datei | Name des Formularfelds mit der Datei, wie ihn das Archiv erwartet |
 | Kopfzeile, Wert der Kopfzeile | Die Anmeldung, meist `Authorization` mit einem Token. Leer gelassen bleibt der gespeicherte Wert ([Sicherheit](#sicherheit)) |
 | Zusatzfelder | Bis zu 10 feste Felder, die mitgehen, etwa ein Titel. Im Wert ersetzt Haben `{nummer}`, `{art}` (Rechnung, Stornorechnung, …), `{datum}` (Datum des Dokuments als JJJJ-MM-TT), `{kunde}` (Kunde oder Lieferant) und `{dateiname}` (`Rechnung-<Nummer>-<Betrieb>.pdf`, bei XML `Rechnung-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-`; Eingangsdokumente behalten ihren Namen) |
-| Datei | **E-Rechnung im Original**: das ZUGFeRD-PDF bzw. bei XRechnung das XML. **Immer das PDF**: für Archive, die kein XML annehmen |
+| Datei | **E-Rechnung im Original**: das ZUGFeRD-PDF bzw. bei XRechnung das XML. **Immer das PDF**: für Archive, die kein XML annehmen. Eine ohne PDF übernommene Rechnung geht auch dann als XML hinaus |
 | Link zum Dokument | Optional. Antwortet das Archiv mit JSON und einer `id`, setzt Haben sie für `{id}` ein und zeigt an der Rechnung **Im Archiv öffnen** |
 
 Adresse, Kopfzeile und Zusatzfelder speicherst du nur in den ersten fünf Minuten nach der Anmeldung, ebenso das Einschalten der Eingangsdokumente; danach meldest du dich ab und wieder an.

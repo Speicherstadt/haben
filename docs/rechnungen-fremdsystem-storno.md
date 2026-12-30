@@ -12,7 +12,7 @@ So übernimmst du Minderungen zu Rechnungen, die [aus einem anderen Programm](re
 
 Storniert oder korrigiert das andere Programm eine hier übernommene Rechnung, übernimmst du das Storno oder die Rechnungskorrektur auf demselben Weg.
 
-Es muss eine E-Rechnung im PDF sein, die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen).
+Es muss eine E-Rechnung sein (im PDF oder als XML), die die Rechnung als vorausgegangene Rechnung nennt (BT-25; ein Datum in BT-26 muss zu ihr passen).
 
 Hebt die Datei Netto und Steuer je Satz der Rechnung genau auf, ist sie ein Storno, sonst eine Korrektur.
 
@@ -25,7 +25,7 @@ Vor dem Übernehmen fragt Haben mit Nummer, betroffener Rechnung, Kunde und Betr
 
 ### Buchung
 
-Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und PDF bleiben wie im Fremdsystem. Beide übernehmen die Kostenstellen der Rechnung, auch inzwischen archivierte.
+Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und Original bleiben wie im Fremdsystem. Beide übernehmen die Kostenstellen der Rechnung, auch inzwischen archivierte.
 
 War die Rechnung schon bezahlt, mindert die Umsatzsteuer auf die Überzahlung erst die Rückzahlung, die du im Bankabgleich zuordnest ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
 
@@ -44,14 +44,14 @@ Die Korrektur folgt der Steuerbehandlung der Rechnung, auch nach einem Wechsel z
 Mindert das andere Programm nach dem Start in Haben eine Rechnung, die noch in den alten Büchern steht, übernimmst du das Storno oder die Rechnungskorrektur ebenso, voll oder teilweise.
 
 - **Start** ist der Tag nach dem [Stichtag](umzug-offene-posten.md#stichtag), sobald er feststeht, sonst der Tag der ersten Buchung in Haben.
-- **Datei:** eine E-Rechnung im PDF, die die Rechnung mit Nummer und Datum nennt (BT-25, BT-26).
+- **Datei:** eine E-Rechnung im PDF oder als XML, die die Rechnung mit Nummer und Datum nennt (BT-25, BT-26).
 - **Daten:** Das Datum der Rechnung liegt vor dem Start, das der Korrektur nicht.
 
 Haben fragt, ob die Rechnung im alten Programm bezahlt war, und vor dem Übernehmen oder Ablegen noch einmal nach.
 
 ### Ja, bezahlt
 
-**Storno oder Korrektur übernehmen** legt die Korrektur mit Nummer und PDF aus dem Fremdsystem an und bucht sie. Bei einer berichtigten Rechnung (Typ 384) heißt der Knopf **Korrektur übernehmen**.
+**Storno oder Korrektur übernehmen** legt die Korrektur mit Nummer und Original aus dem Fremdsystem an und bucht sie. Bei einer berichtigten Rechnung (Typ 384) heißt der Knopf **Korrektur übernehmen**.
 
 Die Rückzahlung an den Kunden ordnest du ihr im Bankabgleich zu. Erst sie mindert die Umsatzsteuer, bei Soll wie bei Ist ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
 

@@ -15,24 +15,32 @@ Mehr dazu: [Sammelkontakt und erhaltene Gutschrift](rechnungen-fremdsystem-kunde
 
 ## Eine Rechnung übernehmen
 
-1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege-email.md) oder über die [REST-API](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem).
+1. Auf der Seite **Rechnungen** **Ausgangsrechnung hochladen** wählen (nur der Inhaber) und das PDF oder die [E-Rechnung als XML](#e-rechnung-ohne-pdf) wählen. Oder die Datei kommt von selbst unter **Zu übernehmen** an: per E-Mail aus dem [Ordner für Ausgangsrechnungen](belege-email.md) oder über die [REST-API](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem).
 2. [Angaben prüfen](#angaben-prüfen).
 3. Sind Kostenstellen angelegt, [KOST1 und KOST2 wählen](#kostenstellen).
 4. Optional unter **Bankabgleich** Bestellnummer, Auftragsnummer und Verwendungszweck: Mit ihnen findet der [Bankabgleich](bank-vorschlaege.md) die Zahlung. Die übrigen [Referenznummern](rechnungen-angaben.md#referenznummern) übernimmt Haben aus der E-Rechnung.
 5. **Übernehmen** und die Rückfrage mit Nummer, Kunde, gewählten Kostenstellen und Betrag bestätigen. Sind Kostenstellen angelegt und keine gewählt, steht dort „ohne Kostenstelle“.
 
-Die Rechnung steht festgeschrieben in der Liste, mit Nummer und PDF aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-buchungen.md#buchungen)).
+Die Rechnung steht festgeschrieben in der Liste, mit Nummer und Original aus dem Fremdsystem, und ist gebucht wie eine eigene ([Buchungen](rechnungen-buchungen.md#buchungen)).
 
 **XML herunterladen** gibt das XML der E-Rechnung in UTF-8 aus, auch wenn das Original anders kodiert ist; die Angabe im Kopf passt dazu. Das PDF bleibt unverändert.
 
 ### Angaben prüfen
 
-Ist es eine ZUGFeRD-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.
+Trägt die Datei eine E-Rechnung, schlägt Haben Nummer, Datum, Fälligkeit, Leistungszeitraum, Steuer je Satz und den Kunden vor; sonst trägst du die Angaben ein.
 
 - **Kunde und Steuer:** Kunde und Steuerbehandlung prüfen, bei steuerfreien Umsätzen die Befreiungsvorschrift, bei Leistungen ins Ausland das Land des tatsächlichen Leistungsorts.
 - **Anlage verkauft:** **Verkauf aus dem Anlagevermögen** auf **Ja** stellen ([Verkauf aus dem Anlagevermögen](rechnungen-steuerhinweise.md#verkauf-aus-dem-anlagevermögen)).
 - **Vorauszahlung:** Bei einer [Vorauszahlung](rechnungen-abschlaege.md#vorauszahlung-auf-normale-rechnungen) den Leistungstag oder Leistungszeitraum eintragen, auch wenn die Zahlung im selben Monat eingeht.
 - **Soll:** Leistungstag oder Leistungszeitraum auch dann eintragen, wenn Leistung und Rechnung in verschiedene Monate fallen.
+
+### E-Rechnung ohne PDF
+
+Schreibt dein Programm nur XML (XRechnung oder eine andere E-Rechnung nach EN 16931, CII oder UBL), übernimmst du die Datei selbst, auch ein Storno, eine Korrektur oder eine Gutschrift. Gebucht wird wie mit PDF. Haben bewahrt die XML-Datei unverändert auf und zeigt die [Angaben aus ihr](belege-e-rechnung.md#e-rechnung-ansehen); heruntergeladen, verschickt und archiviert wird die Datei selbst.
+
+In der Rechnungsliste lädst du sie direkt an der Zeile, unter **Zu übernehmen** siehst du sie dir mit **Ansehen** im Menü an, auf der Seite **Bank** öffnet **E-Rechnung ansehen** die Angaben. Stornierst, korrigierst oder kopierst du sie in Haben, gilt das Format des Kunden wie bei einem neuen Entwurf.
+
+Die Profile MINIMUM und BASIC-WL sind keine E-Rechnung und brauchen das PDF. Die Suche findet sie wie andere Rechnungen, nur nicht über Text aus der Datei.
 
 ### Kostenstellen
 
@@ -48,11 +56,11 @@ Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-20
 
 ## Mehrere auf einmal
 
-Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 PDFs oder ziehst sie auf die Dateiauswahl.
+Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 Dateien (PDF oder XML) oder ziehst sie auf die Dateiauswahl.
 
 Ab zwei Dateien füllst du nichts aus: Sie warten unter **Zu übernehmen**, gebucht ist noch nichts. Eine Liste nennt je Datei die Nummer (nur aus einer E-Rechnung) und was auffällt:
 
-- **Abgelehnt:** kein PDF, leer oder größer als 20 MB; die übrigen kommen trotzdem an.
+- **Abgelehnt:** weder PDF noch E-Rechnung, leer oder größer als 20 MB; die übrigen kommen trotzdem an.
 - **Dieselbe Datei:** Sie wartet schon, ist übernommen oder ist das Original einer Rechnung in Haben.
 - **Nummer gibt es schon** oder **Nummer doppelt:** Die Datei wartet, prüf sie vor dem Übernehmen.
 
@@ -66,7 +74,7 @@ Die Rückfrage nennt Nummer, Kunde, Steuerbehandlung, Kostenstellen (ohne Kennun
 
 ### Wann eine Rechnung eindeutig ist
 
-- Im PDF steckt eine E-Rechnung, die kein Storno und keine Rechnungskorrektur ist und zu der Haben keinen Hinweis zeigt.
+- Die Datei ist oder enthält eine E-Rechnung, die kein Storno und keine Rechnungskorrektur ist und zu der Haben keinen Hinweis zeigt.
 - Der Kunde steht fest, als nicht archivierter Kontakt, der zum Käufer auf der E-Rechnung passt, oder als [Sammelkontakt](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden), den die Angaben der REST-API nennen.
 - Die E-Rechnung oder die Angaben der REST-API nennen ein Fälligkeitsdatum und ein Leistungsdatum oder einen Leistungszeitraum.
 - Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) nennen die Angaben der REST-API eine KOST1 mit Sphäre.
@@ -82,11 +90,11 @@ Ist keine eindeutig, nennt Haben nur die Gründe; übernimm sie dann mit **Alle 
 
 ## Beim Übernehmen
 
-### Das PDF daneben
+### Die Datei daneben
 
 Sobald die Datei gewählt ist, steht sie neben dem Formular in derselben Seitenansicht [wie ein Beleg](belege-pruefen.md#vorschau-und-ansicht), nur ohne Wort übernehmen und Fundstellen, auch bei Storno, Korrektur und **Zu übernehmen**; gespeichert oder gebucht ist dabei noch nichts.
 
-Trägt die Datei eine E-Rechnung, stehen zuerst die [Angaben aus ihrem XML](belege-e-rechnung.md#e-rechnung-ansehen) da, umschaltbar auf das **PDF**; Anhänge aus dem XML lädst du erst nach dem Übernehmen herunter. Dieselbe Darstellung zeigen danach die Seite der Rechnung, ihr Fenster in der Liste und die Vorschau auf der Bankseite.
+Eine reine XML-Datei zeigt nur ihre Angaben. Trägt ein PDF eine E-Rechnung, stehen zuerst die [Angaben aus ihrem XML](belege-e-rechnung.md#e-rechnung-ansehen) da, umschaltbar auf das **PDF**; Anhänge aus dem XML lädst du erst nach dem Übernehmen herunter. Dieselbe Darstellung zeigen danach die Seite der Rechnung, ihr Fenster in der Liste und die Vorschau auf der Bankseite.
 
 Am Handy öffnet **Beleg** unten sie, bei wenig Platz oder ausgeblendet **Vorschau** neben der Überschrift. Sind **Ausgangsrechnung hochladen** und **Zu übernehmen** zugleich offen, steht nur die daneben, die zuerst da war.
 

@@ -153,7 +153,7 @@ function postfach(s: InstanzStand, fuerSteuerberatung: boolean): string {
   if (!s.postfach) return "";
   const { username, host, folder, outboundFolder } = s.postfach;
   const ausgang = outboundFolder
-    ? ` Aus dem Ordner ${outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.`
+    ? ` Aus dem Ordner ${outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF oder als E-Rechnung in XML; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.`
     : "";
   return `Belege kommen außerdem aus dem Postfach ${username} auf ${host} (Ordner ${folder}); jede abgerufene Mail wird nur einmal übernommen.${ausgang}`;
 }
@@ -174,7 +174,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerb
   const kassenfuehrung = kasse(s, angaben);
   return abschnitt("2. Anwenderdokumentation: Erfassung und Verarbeitung", {
     absaetze: [
-      "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Eine Gutschrift an einen Lieferanten (§ 14 Abs. 2 Satz 5 UStG) schreibt Haben selbst: Beim Festschreiben bekommt sie ihre Nummer und wird mit PDF und E-Rechnung als Beleg gespeichert und gebucht. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
+      "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Aus einem Fremdsystem übernommene Rechnungen bewahrt Haben als Original auf, als PDF oder, bei einer reinen E-Rechnung, als XML-Datei mit ihrem SHA-256. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Eine Gutschrift an einen Lieferanten (§ 14 Abs. 2 Satz 5 UStG) schreibt Haben selbst: Beim Festschreiben bekommt sie ihre Nummer und wird mit PDF und E-Rechnung als Beleg gespeichert und gebucht. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
       BEWIRTUNG,
       postfach(s, fuerSteuerberatung),
       ablage(s, fuerSteuerberatung),

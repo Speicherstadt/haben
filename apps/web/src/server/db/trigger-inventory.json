@@ -6078,6 +6078,14 @@
       "definitionHash": "4a278f68f40e83af050357bff8dfba8995098c7cf15d3a71c61fca175ec45908"
     },
     {
+      "name": "public.haben_doc_invoices_15(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "91bda5d6ec11118f79e7c6ffe8ba15a7b0d5d98148264977d33464c0db9cf27c"
+    },
+    {
       "name": "public.haben_doc_invoices_2(rid uuid)",
       "config": [],
       "language": "sql",

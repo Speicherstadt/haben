@@ -215,7 +215,7 @@ describe.skipIf(!testDatabaseUrl)("Kontakte bei der Übernahme offener Rechnunge
         d.body::jsonb -> 'contract_reference' = 'null'::jsonb as ohne_vertrag
         from seals s join seal_documents d on d.seal_id = s.id where s.table_name = 'invoices' and s.row_id = ${invoice!.id}`;
       expect(siegel).toEqual({
-        format: 14,
+        format: 15,
         ohne_anzahlungsregel: true,
         ohne_abtretung: true,
         ohne_markenprofil: true,

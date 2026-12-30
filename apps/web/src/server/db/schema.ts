@@ -2491,6 +2491,8 @@ export const invoices = pgTable(
     pdfSha256: text("pdf_sha256"),
     xml: text("xml"),
     xmlSha256: text("xml_sha256"),
+    /** Übernommene Rechnung ohne PDF (#4203): das Original als XML-Datei im Dokumentenspeicher, Byte für Byte */
+    xmlFileSha256: text("xml_file_sha256"),
     /** Aus einer wiederkehrenden Rechnung erzeugt, mit dem Termin; je Termin genau eine Rechnung */
     /** Zahlungsart (#445): Überweisung oder Einzug per SEPA-Lastschrift mit dem Mandat; eingezogen wird am Fälligkeitstag */
     paymentMethod: text("payment_method", { enum: INVOICE_PAYMENT_METHODS }).notNull().default("ueberweisung"),

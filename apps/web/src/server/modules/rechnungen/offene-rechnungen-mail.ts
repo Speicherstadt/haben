@@ -54,7 +54,7 @@ export async function offeneRechnungenMailDraft(contactId: string, senderName = 
     ...signaturVorschau(versand, contact.language),
     attachments: [offeneRechnungenFilename({ date: heute, language: contact.language, seller: company })],
     /** Die Rechnungen selbst, zur Auswahl */
-    extraAttachments: rechnungen.flatMap(({ id, number, datei }) => (datei ? [{ id, filename: invoiceFilename({ ...datei, number }, "pdf") }] : [])),
+    extraAttachments: rechnungen.flatMap(({ id, number, datei }) => (datei ? [{ id, filename: invoiceFilename({ ...datei, number }, datei.endung) }] : [])),
     stand,
     absender: markenAbsender(versand),
     configured: Boolean(settings),

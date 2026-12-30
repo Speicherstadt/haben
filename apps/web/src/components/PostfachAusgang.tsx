@@ -4,6 +4,7 @@ import { ErrorBanner } from "./ErrorBanner.tsx";
 import { ForeignInvoiceImport } from "./ForeignInvoiceImport.tsx";
 import { EindeutigeRueckfrage, UebernahmeHinweis } from "./PostfachAusgangEindeutig.tsx";
 import { PostfachAusgangTabelle } from "./PostfachAusgangTabelle.tsx";
+import { PostfachDarstellung } from "./PostfachDarstellung.tsx";
 import { usePostfachAusgang } from "./use-postfach-ausgang.ts";
 import { useErsterPlatz } from "../lib/use-erster-platz.ts";
 
@@ -71,8 +72,10 @@ export function PostfachAusgang({ eingehend, stand }: { eingehend?: string /** Z
         onUmschalten={p.umschalten}
         onUebernehmen={(id) => void p.oeffnen([id])}
         onAnsehen={(id) => void p.ansehen(id)}
+        onDarstellen={(id, titel) => void p.darstellen(id, titel)}
         onVerwerfen={(id) => p.setVerwerfen([id])}
       />
+      {p.darstellung && <PostfachDarstellung key={p.darstellung.lauf} {...p.darstellung} onClose={p.darstellungSchliessen} />}
       <EindeutigeRueckfrage
         geprueft={p.eindeutige}
         fokusDanach={eindeutigeKnopf}

@@ -3,6 +3,7 @@ import { listCostCenters } from "../kostenstellen/index.ts";
 import { contactPersonProblem } from "../stammdaten/index.ts";
 import { lockConfirmationBilling } from "./delivery-note-billed.ts";
 import { draftInputOf } from "./external-reference.ts";
+import { nachfolgeFormat } from "./fremdrechnung-original.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { draftSchema } from "./draft-schema.ts";
 import { assertCustomer } from "./draft-kunde.ts";
@@ -47,6 +48,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
     const personActive = (await contactPersonProblem(tx, invoice.contactId, invoice.contactPersonId)) === null;
     const input = draftSchema.parse({
       ...vorlage,
+      format: await nachfolgeFormat(tx, invoice),
       ...ohneLieferscheine,
       // Mit Platzhaltern, wie im Entwurf des Originals, nicht mit dessen Werten (#1334)
       ...mitVorlage(invoice),

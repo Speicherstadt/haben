@@ -73,7 +73,8 @@ function Zeile({
       </Link>
       <ZeilenAktionen
         name={`${invoice.number ?? "Entwurf"}, ${invoice.customer}`}
-        pdfUrl={invoice.number ? `/api/rechnung/${invoice.id}/pdf` : `/api/entwurf/rechnung/${invoice.id}`}
+        pdfUrl={invoice.nurXml ? undefined : invoice.number ? `/api/rechnung/${invoice.id}/pdf` : `/api/entwurf/rechnung/${invoice.id}`}
+        xmlUrl={invoice.nurXml ? `/api/rechnung/${invoice.id}/xml` : undefined}
         teilen={invoice.number ? rechnungsdateien(invoice) : undefined}
         busy={busy}
         items={rechnungMenue(invoice, onKopieren, onLoeschen)}

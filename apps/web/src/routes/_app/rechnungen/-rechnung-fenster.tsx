@@ -32,7 +32,7 @@ export function RechnungFenster({
       titel={invoice.customer}
       dokument={
         invoice.number ? (
-          <RechnungVorschau key={invoice.id} id={invoice.id} title={invoice.customer} fremd={invoice.uebernommen} />
+          <RechnungVorschau key={invoice.id} id={invoice.id} title={invoice.customer} fremd={invoice.uebernommen} nurXml={invoice.nurXml} />
         ) : (
           <p className="muted" style={{ margin: 0 }}>
             Ein Entwurf hat noch kein PDF.

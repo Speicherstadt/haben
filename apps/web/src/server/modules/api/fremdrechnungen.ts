@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db } from "../../db/index.ts";
 import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, type OutgoingRow } from "../belege/index.ts";
 import { findCostCenters } from "../kostenstellen/index.ts";
-import { foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice, type ForeignInvoiceAngaben } from "../rechnungen/index.ts";
+import { ausgangsDateiProblem, foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice, type ForeignInvoiceAngaben } from "../rechnungen/index.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
@@ -20,7 +20,10 @@ const location = (id: string) => `/api/v1/rechnungen/extern/${id}`;
 
 const uploadSchema = z
   .object({
-    datei: z.file().optional().describe(`Das Original als PDF, auch ZUGFeRD, höchstens ${MAX_DOCUMENT_MB} MB; statt dessen auch im Feld file`),
+    datei: z
+      .file()
+      .optional()
+      .describe(`Das Original als PDF, auch ZUGFeRD, oder als E-Rechnung in XML, höchstens ${MAX_DOCUMENT_MB} MB; statt dessen auch im Feld file`),
     file: z.file().optional().describe("Wie datei, für Werkzeuge mit festem Feldnamen; nur eines von beiden"),
     angaben: z
       .string()
@@ -31,7 +34,7 @@ const uploadSchema = z
   })
   .strict()
   .refine((d) => d.datei !== undefined || d.file !== undefined, {
-    message: "Die Datei fehlt: bitte als PDF im Feld datei (oder file) mitschicken.",
+    message: "Die Datei fehlt: bitte im Feld datei (oder file) mitschicken.",
     path: ["datei"],
   })
   .refine((d) => d.datei === undefined || d.file === undefined, {
@@ -135,7 +138,8 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   const file = { bytes: new Uint8Array(await upload.arrayBuffer()), filename: upload.name || "Rechnung.pdf" };
   const problem = documentFileProblem(file);
   if (problem) return fileProblemFailure(problem, field);
-  if (sniff(file.bytes)?.kind !== "pdf") return fail("unsupported_media_type", `${file.filename}: Ausgangsrechnungen übernimmt Haben nur als PDF.`);
+  const unpassend = await ausgangsDateiProblem(file);
+  if (unpassend) return fail("unsupported_media_type", `${file.filename}: ${unpassend}`);
   const angaben = parseAngaben(input.data.angaben);
   if ("failure" in angaben) return angaben.failure;
   // Wie bei Entwürfen: einen unbekannten Kunden lehnt die API ab, statt ihn ins Formular zu legen
@@ -145,7 +149,7 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   // Dieselbe Datei noch einmal: der vorhandene Eintrag, wie er ist, gleich mit welchen Angaben
   const vorhanden = await outgoingBySha256(sha256Of(file.bytes));
   if (vorhanden) return ok(await entryOut(vorhanden, request.baseUrl), 200);
-  const check = await foreignDeliveryCheck({ ...file, mimeType: "application/pdf" }, angaben.data);
+  const check = await foreignDeliveryCheck({ ...file, mimeType: sniff(file.bytes)!.mimeType }, angaben.data);
   if ((check.art === "storno" || check.art === "korrektur") && angaben.data)
     return fail(
       "unprocessable",
@@ -175,11 +179,16 @@ export const EXTERNAL_INVOICE_ROUTES: ApiRoute[] = [
     tag: "Rechnungen",
     summary: "Ausgangsrechnung, Storno oder Korrektur aus einem Fremdsystem einliefern",
     description:
-      "Für Rechnungen, die ein anderes Programm mit eigener Nummer und eigenem PDF geschrieben hat, und deren Stornos und Korrekturen (E-Rechnung als Gutschrift oder mit negativem Betrag, mit Bezug BT-25). " +
+      "Für Rechnungen, die ein anderes Programm mit eigener Nummer geschrieben hat, als PDF oder reine E-Rechnung (XRechnung als CII oder UBL), und deren Stornos und Korrekturen (E-Rechnung als Gutschrift oder mit negativem Betrag, mit Bezug BT-25). " +
       "Die Datei wartet in Haben auf der Seite Rechnungen unter „Zu übernehmen“; übernommen und gebucht wird dort nach der Prüfung, die API bucht nichts. " +
       "Dieselbe Datei ein zweites Mal liefert den vorhandenen Eintrag mit 200, auch wenn er schon übernommen oder verworfen ist.",
     requestBody: "ExternalInvoiceUpload",
-    multipart: { limit: UPLOAD_LIMIT, fields: ["datei", "file"], mediaTypes: ["application/pdf"], formats: "PDF" },
+    multipart: {
+      limit: UPLOAD_LIMIT,
+      fields: ["datei", "file"],
+      mediaTypes: ["application/pdf", "application/xml", "text/xml"],
+      formats: "PDF oder E-Rechnung als XML",
+    },
     responses: {
       201: { schema: "ExternalInvoice", description: "Abgelegt; Location zeigt auf den Stand" },
       200: { schema: "ExternalInvoice", description: "Diese Datei liegt schon in Haben; der Eintrag bleibt, wie er ist" },

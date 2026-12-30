@@ -92,10 +92,10 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Ausgangsrechnungen hochladen (Postgre
     const text = { bytes: new TextEncoder().encode("kein PDF"), filename: "notiz.pdf" };
     const ergebnis = await hochladen(png, leer, gross, text, await eRechnung("SHOP-2"));
     expect(ergebnis.map((r) => [r.filename, r.stand, r.grund])).toEqual([
-      ["foto.png", "abgelehnt", "Ausgangsrechnungen übernimmt Haben nur als PDF."],
+      ["foto.png", "abgelehnt", "Ausgangsrechnungen übernimmt Haben nur als PDF oder E-Rechnung (XML)."],
       ["leer.pdf", "abgelehnt", "Die Datei ist leer."],
       ["gross.pdf", "abgelehnt", "Größer als 20 MB."],
-      ["notiz.pdf", "abgelehnt", "Ausgangsrechnungen übernimmt Haben nur als PDF."],
+      ["notiz.pdf", "abgelehnt", "Ausgangsrechnungen übernimmt Haben nur als PDF oder E-Rechnung (XML)."],
       ["SHOP-2.pdf", "neu", null],
     ]);
     expect(await anzahl("inbox_outgoing")).toBe(1);

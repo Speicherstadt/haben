@@ -131,4 +131,44 @@ describe.skipIf(!testDatabaseUrl)("Kodierungsangabe ausgegebener E-Rechnungen (#
     const invoice = await xrechnung("RE-2026-0051", "UTF-8");
     expect(await download(invoice.id)).toEqual(new TextEncoder().encode(invoice.xml!));
   });
+
+  it("gibt eine XML-Datei, die das Original ist, auf jedem Weg Byte für Byte aus, passend zur rechnungen.csv (#4203)", async () => {
+    const original = latin1(mitAngabe("ISO-8859-1").replace(/[\u0100-\uffff]/g, (zeichen) => `&#${zeichen.codePointAt(0)};`));
+    const file = { bytes: original, filename: "rechnung.xml", mimeType: "application/xml" };
+    const { number, issueDate, dueDate, serviceFrom, serviceTo, taxTreatment, taxes } = await foreign.foreignInvoiceProposal(file);
+    const angaben = { number, issueDate, dueDate, serviceFrom, serviceTo, taxTreatment, taxes, contactId };
+    const { id } = await foreign.adoptForeignInvoiceFile("test-user", angaben, file, kleinunternehmerStand);
+    const sha256 = createHash("sha256").update(original).digest("hex");
+    const [invoice] = await db.db.select().from(db.schema.invoices).where(eq(db.schema.invoices.id, id));
+    const rechnung = { ...invoice!, number };
+    const gleich = (bytes: Uint8Array) => expect(Buffer.from(bytes).toString("hex")).toBe(Buffer.from(original).toString("hex"));
+
+    gleich(await download(id));
+    const anhaenge = await mail.invoiceAttachments(rechnung);
+    expect(anhaenge).toHaveLength(1);
+    gleich(Buffer.from(anhaenge[0]!.content));
+    // Ohne PDF geht die XML-Datei auch dann ans Archiv, wenn es sonst PDF bekommt
+    for (const wahl of ["original", "pdf"] as const) {
+      const datei = (await ablage.fileFor({ ...rechnung, previous: null }, wahl))!;
+      gleich(datei.bytes);
+      expect(datei.sha256).toBe(sha256);
+    }
+    const archiv = await zip.rechnungenZip({ suche: number! }, new Date("2026-09-30T12:00:00Z"));
+    if ("fehler" in archiv) throw new Error(archiv.fehler);
+    const imZip = Object.entries(unzipSync(new Uint8Array(await new Response(archiv.strom).arrayBuffer())));
+    gleich(imZip.find(([name]) => name.endsWith(".xml"))![1]);
+
+    const { exportYear } = await import("../archiv/export.ts");
+    const teile: Uint8Array[] = [];
+    for await (const teil of exportYear(Number(issueDate.slice(0, 4)), new Date("2026-10-02T10:00:00Z"))) teile.push(teil);
+    const jahr = unzipSync(Buffer.concat(teile));
+    const csvName = Object.keys(jahr).find((name) => name.endsWith("rechnungen/rechnungen.csv"))!;
+    const zeilen = new TextDecoder()
+      .decode(jahr[csvName])
+      .split(/\r?\n/)
+      .map((zeile) => zeile.split(";").map((feld) => feld.replace(/^"|"$/g, "")));
+    const spalte = (name: string) => zeilen.find((zeile) => zeile.includes(number!))![zeilen[0]!.indexOf(name)]!;
+    gleich(jahr[csvName.replace("rechnungen.csv", spalte("Datei XML"))]!);
+    expect(spalte("SHA-256 XML")).toBe(sha256);
+  }, 60_000);
 });

@@ -4933,8 +4933,15 @@
     {
       "idx": 704,
       "version": "7",
-      "when": 1798627079859,
-      "tag": "0704_oss_teilnahme",
+      "when": 1798624057554,
+      "tag": "0704_rechnung_xml_original",
+      "breakpoints": true
+    },
+    {
+      "idx": 705,
+      "version": "7",
+      "when": 1798627982272,
+      "tag": "0705_oss_teilnahme",
       "breakpoints": true
     }
   ]

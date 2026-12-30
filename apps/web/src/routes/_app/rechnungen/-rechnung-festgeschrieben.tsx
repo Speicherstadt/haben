@@ -69,6 +69,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
           id={invoice.id}
           title={`PDF der ${belegartWorte(invoice.documentType).wort} ${invoice.number}`}
           fremd={invoice.externalSource === "fremdsystem"}
+          nurXml={invoice.xmlFileSha256 !== null}
           karte
         />
         <div className="stack">

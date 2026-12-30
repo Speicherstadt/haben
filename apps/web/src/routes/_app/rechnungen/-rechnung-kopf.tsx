@@ -37,15 +37,17 @@ export function RechnungKopf({
           </div>
         </div>
         <div className="actions">
-          <a className="btn" href={`/api/rechnung/${invoice.id}/pdf?download`}>
-            PDF herunterladen
-          </a>
+          {invoice.hasPdf && (
+            <a className="btn" href={`/api/rechnung/${invoice.id}/pdf?download`}>
+              PDF herunterladen
+            </a>
+          )}
           {invoice.hasXml && (
             <a className="btn" href={`/api/rechnung/${invoice.id}/xml?download`}>
               XML herunterladen
             </a>
           )}
-          <TeilenKnopf pfade={rechnungsdateien(invoice)} />
+          <TeilenKnopf pfade={rechnungsdateien({ ...invoice, nurXml: !invoice.hasPdf })} />
           {inhaber && <InvoiceCopyButton invoice={invoice} action={action} />}
         </div>
       </div>

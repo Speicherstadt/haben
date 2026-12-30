@@ -173,7 +173,7 @@ export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: 
         )}
       </dl>
       <p className="small muted" style={{ margin: 0, overflowWrap: "anywhere" }}>
-        SHA-256 PDF {invoice.pdfSha256?.slice(0, 16)}…
+        SHA-256 {invoice.xmlFileSha256 ? "XML" : "PDF"} {(invoice.xmlFileSha256 ?? invoice.pdfSha256)?.slice(0, 16)}…
       </p>
     </section>
   );

@@ -245,7 +245,8 @@ function BelegHinweise({
 }) {
   const doc = data.document;
   // Erhaltene Gutschrift (#2584): Der Hinweis bietet die Übernahme als Ausgangsrechnung direkt an; nur der Inhaber handelt
-  const gutschrift = data.gutschrift && doc.status === "neu" && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf";
+  const gutschrift =
+    data.gutschrift && doc.status === "neu" && !doc.abgelegtAm && !data.inVorlage && (doc.mimeType === "application/pdf" || doc.mimeType === "application/xml");
   return (
     <>
       {running && (

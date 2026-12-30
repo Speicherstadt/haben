@@ -2,10 +2,11 @@ import { gekuerzterDateiname } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { HOECHSTENS_AUSGANGSRECHNUNGEN } from "../../../lib/ausgang-hochladen.ts";
 import { db, schema } from "../../db/index.ts";
+import { originalSha256 } from "../../db/invoice-original.ts";
 import { UserError } from "../../errors.ts";
 import { sha256Of, sniff } from "../../storage.ts";
 import { type FormDatei, formDateien } from "../../teil-upload.ts";
-import { readForeignFile } from "../rechnungen/index.ts";
+import { ausgangsDateiProblem, readForeignFile } from "../rechnungen/index.ts";
 import { documentFileProblem, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
 import { hochladenAblegen, outgoingBySha256, wiederOeffnen } from "./inbox-ausgang.ts";
 
@@ -42,7 +43,7 @@ const abgelehnt = (filename: string, grund: string): Hochgeladen => ({ ...LEER, 
 
 /** Legt die Datei ab, falls sie noch nicht wartet und noch keine Rechnung aus ihr entstanden ist */
 async function ablegen(actor: string, file: { bytes: Uint8Array; filename: string }, sha256: string): Promise<Pick<Hochgeladen, "stand" | "rechnung">> {
-  const [rechnung] = await db.select({ number: schema.invoices.number }).from(schema.invoices).where(eq(schema.invoices.pdfSha256, sha256));
+  const [rechnung] = await db.select({ number: schema.invoices.number }).from(schema.invoices).where(eq(originalSha256, sha256));
   if (rechnung) return { stand: "vorhanden", rechnung: rechnung.number };
   const eintrag = await outgoingBySha256(sha256);
   if (!eintrag) return { stand: (await hochladenAblegen(actor, file)).duplicate ? "wartet" : "neu", rechnung: null };
@@ -54,18 +55,18 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
 }
 
 async function nummerDer(file: { bytes: Uint8Array; filename: string }): Promise<Pick<Hochgeladen, "nummer" | "nummerVergeben">> {
-  const read = await readForeignFile({ ...file, mimeType: "application/pdf" });
+  const read = await readForeignFile({ ...file, mimeType: sniff(file.bytes)!.mimeType });
   const nummer = (read && read !== "unlesbar" && read.invoice.number.trim()) || null;
   if (!nummer) return { nummer: null, nummerVergeben: false };
   const [vergeben] = await db.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.number, nummer));
   return { nummer, nummerVergeben: Boolean(vergeben) };
 }
 
-/** Was gegen die Datei spricht, oder null; hier gilt nur PDF, nicht alles, was ein Beleg sein kann */
-function ablehnungsgrund(file: { bytes: Uint8Array; filename: string }): string | null {
+/** Was gegen die Datei spricht, oder null; hier gilt nur PDF oder E-Rechnung, nicht alles, was ein Beleg sein kann */
+async function ablehnungsgrund(file: { bytes: Uint8Array; filename: string }): Promise<string | null> {
   const problem = documentFileProblem(file);
   if (problem && problem.kind !== "format") return problem.message;
-  return sniff(file.bytes)?.kind === "pdf" ? null : "Ausgangsrechnungen übernimmt Haben nur als PDF.";
+  return ausgangsDateiProblem(file);
 }
 
 async function hochladenDatei(actor: string, upload: FormDatei): Promise<Hochgeladen> {
@@ -73,7 +74,7 @@ async function hochladenDatei(actor: string, upload: FormDatei): Promise<Hochgel
   // Vor dem Einlesen prüfen, die anderen Dateien laufen trotzdem durch
   if (upload.size > MAX_DOCUMENT_SIZE) return abgelehnt(filename, "Größer als 20 MB.");
   const file = { bytes: new Uint8Array(await upload.arrayBuffer()), filename };
-  const grund = ablehnungsgrund(file);
+  const grund = await ablehnungsgrund(file);
   if (grund) return abgelehnt(file.filename, grund);
   const sha256 = sha256Of(file.bytes);
   const stand = await ablegen(actor, file, sha256);

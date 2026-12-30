@@ -20,7 +20,7 @@ import { allgemein, anwender, betrieb, ergaenzungen, tag, zeit, zugaenge } from 
  */
 
 const VERSIEGELT = [
-  "festgeschriebene Rechnungen mit Positionen, Steuerbeträgen, Anhängen und PDF",
+  "festgeschriebene Rechnungen mit Positionen, Steuerbeträgen, Anhängen und PDF (bei übernommenen reinen E-Rechnungen die XML-Datei)",
   "gebuchte Belege mit ihren Beträgen",
   "festgeschriebene Buchungen mit ihren Buchungszeilen",
   "gesendete oder vermerkte Voranmeldungen mit dem Abgabevermerk",

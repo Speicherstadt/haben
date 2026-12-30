@@ -4,12 +4,13 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
+import { ausgangsDateiProblem } from "../rechnungen/index.ts";
 import { DocumentError } from "./document-error.ts";
 import { belegDateiname, documentFileProblem } from "./belegdatei.ts";
 
 /**
  * Ausgangsrechnungen, die auf das Übernehmen warten: aus dem Ordner für Ausgangsrechnungen des Postfachs (#660), über die
- * REST-API eingeliefert (#297) oder zu mehreren hochgeladen (#4170). Abgelegt wird das PDF mit Absender und Betreff bzw. dem
+ * REST-API eingeliefert (#297) oder zu mehreren hochgeladen (#4170). Abgelegt wird die Datei mit Absender und Betreff bzw. dem
  * Namen des Tokens;
  * gebucht wird erst, wenn der Nutzer die Angaben geprüft hat (Rechnungen, „Zu übernehmen“).
  */
@@ -26,14 +27,15 @@ export const documentTypeOf = (row: Pick<OutgoingRow, "herkunft" | "angaben">): 
 type Quelle = Pick<typeof schema.inboxOutgoing.$inferInsert, "herkunft" | "sender" | "subject" | "receivedAt" | "angaben">;
 
 /**
- * Legt ein PDF als wartende Ausgangsrechnung ab. Dieselbe Datei ein zweites Mal, auch eine verworfene oder übernommene, ist
+ * Legt ein PDF oder eine E-Rechnung als XML als wartende Ausgangsrechnung ab. Dieselbe Datei ein zweites Mal, auch eine verworfene oder übernommene, ist
  * ein Duplikat: Dann bleibt der vorhandene Eintrag, wie er ist (sha256 ist eindeutig, auch bei gleichzeitigen Anfragen).
  */
 async function ablegen(actor: string, file: { bytes: Uint8Array; filename: string }, quelle: Quelle): Promise<{ row: OutgoingRow; duplicate: boolean }> {
   const problem = documentFileProblem(file);
   if (problem) throw new DocumentError(problem.message);
+  const unpassend = await ausgangsDateiProblem(file);
+  if (unpassend) throw new DocumentError(`${file.filename}: ${unpassend}`);
   const type = sniff(file.bytes)!;
-  if (type.kind !== "pdf") throw new DocumentError(`${file.filename}: Ausgangsrechnungen übernimmt Haben nur als PDF.`);
   const sha256 = sha256Of(file.bytes);
   const known = await outgoingBySha256(sha256);
   if (known) return { row: known, duplicate: true };
@@ -136,7 +138,7 @@ export async function listOutgoing(): Promise<OutgoingRow[]> {
   return db.select().from(schema.inboxOutgoing).where(eq(schema.inboxOutgoing.status, "offen")).orderBy(asc(schema.inboxOutgoing.createdAt));
 }
 
-/** Das PDF einer wartenden Ausgangsrechnung für das Übernehmen-Formular */
+/** Die Datei einer wartenden Ausgangsrechnung für das Übernehmen-Formular */
 export async function outgoingFile(id: string): Promise<{ row: OutgoingRow; bytes: Uint8Array }> {
   const [row] = await db
     .select()

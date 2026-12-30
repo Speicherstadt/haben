@@ -1,6 +1,7 @@
 import type { InvoiceDocumentType } from "@haben/core";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { originalSha256 } from "../../db/invoice-original.ts";
 import { cancelledIds } from "../rechnungen/index.ts";
 
 /** Die Ausgangsrechnung aus derselben Datei wie ein Beleg; `rechnungId` null, solange es keine gibt */
@@ -19,7 +20,7 @@ export async function rechnungZurDatei(sha256: string, q: Db | Tx = db): Promise
   const [rechnung] = await q
     .select({ rechnungId: schema.invoices.id, rechnungStorniert, rechnungDocumentType: schema.invoices.documentType })
     .from(schema.invoices)
-    .where(and(eq(schema.invoices.pdfSha256, sha256), eq(schema.invoices.status, "final")))
+    .where(and(eq(originalSha256, sha256), eq(schema.invoices.status, "final")))
     .orderBy(rechnungStorniert)
     .limit(1);
   return rechnung ?? { rechnungId: null, rechnungStorniert: false, rechnungDocumentType: null };

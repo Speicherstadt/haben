@@ -132,12 +132,13 @@ function Dateiauswahl({ disabled, onWahl, onFehler }: { disabled: boolean; onWah
   // Beim Ziehen gilt `accept` nicht; mehrere prüft der Server je Datei und nennt den Grund in der Liste
   const abgelegt = (files: File[]) => {
     const [einzige] = files;
-    if (files.length === 1 && einzige && !/\.pdf$/i.test(einzige.name)) return onFehler(`${einzige.name}: Ausgangsrechnungen übernimmt Haben nur als PDF.`);
+    if (files.length === 1 && einzige && !/\.(pdf|xml)$/i.test(einzige.name))
+      return onFehler(`${einzige.name}: Ausgangsrechnungen übernimmt Haben nur als PDF oder E-Rechnung (XML).`);
     onWahl(files);
   };
   return (
     <Field
-      label="Original der Rechnung, des Stornos oder der Korrektur (PDF, auch ZUGFeRD)"
+      label="Original der Rechnung, des Stornos oder der Korrektur (PDF, auch ZUGFeRD, oder E-Rechnung als XML)"
       hint={`Mehrere auf einmal, auch hineingezogen: höchstens ${HOECHSTENS_AUSGANGSRECHNUNGEN}. Sie warten dann unter „Zu übernehmen“.`}
     >
       {(control) => (
@@ -145,7 +146,7 @@ function Dateiauswahl({ disabled, onWahl, onFehler }: { disabled: boolean; onWah
           {...control}
           multiple
           disabled={disabled}
-          accept="application/pdf,.pdf"
+          accept="application/pdf,application/xml,text/xml,.pdf,.xml"
           onChange={(e) => onWahl([...(e.target.files ?? [])])}
           onAblegen={abgelegt}
         />
@@ -167,8 +168,8 @@ function KartenKopf({ preview }: { preview: DocumentPreview | null }) {
       </div>
       <p className="muted">
         Für Rechnungen, die ein anderes Programm geschrieben und verschickt hat, und deren Stornos und Korrekturen. Auch eine Gutschrift, die dein Kunde für
-        dich ausgestellt hat (Gutschriftverfahren), übernimmst du hier. Nummer und PDF bleiben unverändert, die Rechnung wird wie eine eigene gebucht und läuft
-        danach durch Bankabgleich und Mahnwesen.
+        dich ausgestellt hat (Gutschriftverfahren), übernimmst du hier. Nummer und Original bleiben unverändert, die Rechnung wird wie eine eigene gebucht und
+        läuft danach durch Bankabgleich und Mahnwesen.
       </p>
     </div>
   );

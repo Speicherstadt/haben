@@ -1,5 +1,5 @@
 {
-  "id": "72f1c5a9-121a-4904-8550-27dc6c346d8a",
+  "id": "8378cbcb-289e-457f-8506-32b4bcaea985",
   "prevId": "c7cfdb11-bca4-426f-adac-bbe25ff472ee",
   "version": "7",
   "dialect": "postgresql",
@@ -6675,19 +6675,6 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
-        },
-        "oss_seit": {
-          "name": "oss_seit",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "oss_ohne_schwelle": {
-          "name": "oss_ohne_schwelle",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
@@ -17483,6 +17470,12 @@
         },
         "xml_sha256": {
           "name": "xml_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "xml_file_sha256": {
+          "name": "xml_file_sha256",
           "type": "text",
           "primaryKey": false,
           "notNull": false

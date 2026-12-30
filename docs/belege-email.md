@@ -50,7 +50,7 @@ Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit *
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur.
     - So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
     - Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fremdes fern, schützt aber nicht vor gefälschten Absendern.
-- **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389) eines Fremdsystems wie eines Shops.
+- **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs oder E-Rechnungen als XML von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389) eines Fremdsystems wie eines Shops.
     - Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen-fremdsystem.md#rechnungen-aus-einem-fremdsystem)).
 
 ## Übersprungene Anhänge

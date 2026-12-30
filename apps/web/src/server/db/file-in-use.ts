@@ -51,6 +51,7 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   { table: "inbox_outgoing", column: "sha256", nameColumn: "filename", label: "Ausgangsrechnung zum Übernehmen" },
   // Erzeugte Dokumente (#2835); ohne eigenen Dateinamen steht die Nummer oder das Datum im Befund
   { table: "invoices", column: "pdf_sha256", nameColumn: "number", label: "PDF einer Rechnung", inlineColumn: "pdf" },
+  { table: "invoices", column: "xml_file_sha256", nameColumn: "number", label: "XML-Original einer Rechnung" },
   { table: "quotes", column: "pdf_sha256", nameColumn: "number", label: "PDF eines Angebots", inlineColumn: "pdf" },
   { table: "order_confirmations", column: "pdf_sha256", nameColumn: "number", label: "PDF einer Auftragsbestätigung", inlineColumn: "pdf" },
   { table: "delivery_notes", column: "pdf_sha256", nameColumn: "number", label: "PDF eines Lieferscheins", inlineColumn: "pdf" },

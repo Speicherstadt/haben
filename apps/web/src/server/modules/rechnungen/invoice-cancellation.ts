@@ -10,6 +10,7 @@ import { remainingLines } from "./correction-remainder.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import type { CorrectionSelection, LineInput } from "./draft-schema.ts";
 import { copyInvoiceAttachments } from "./attachments.ts";
+import { nachfolgeFormat } from "./fremdrechnung-original.ts";
 import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeDraft } from "./invoice-finalize.ts";
@@ -155,7 +156,7 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           serviceFrom: target.serviceFrom,
           serviceTo: target.serviceTo,
           paymentTermDays: 0,
-          format: target.format,
+          format: await nachfolgeFormat(tx, target),
           note: "",
           propertyRetention: target.propertyRetention,
           groupedNumbering: target.groupedNumbering,
@@ -213,7 +214,7 @@ export async function createCorrection(actor: string, id: string, today: string,
         serviceFrom: invoice.serviceFrom,
         serviceTo: invoice.serviceTo,
         paymentTermDays: 0,
-        format: invoice.format,
+        format: await nachfolgeFormat(tx, invoice),
         note: "",
         propertyRetention: invoice.propertyRetention,
         groupedNumbering: invoice.groupedNumbering,

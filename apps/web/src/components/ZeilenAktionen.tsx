@@ -12,6 +12,8 @@ export type ZeilenAktionenProps = {
   name: string;
   /** PDF-Endpunkt ohne `?download` (Inline-Ansicht zum Drucken); mit `?download` wird die Datei geladen */
   pdfUrl?: string;
+  /** XML-Datei einer Rechnung ohne PDF (#4203), ohne `?download`; an der Stelle von „PDF herunterladen“ */
+  xmlUrl?: string | undefined;
   /** Pfade der Dateien, die „Teilen“ weitergibt (#4054); bei Entwürfen keine */
   teilen?: readonly string[] | undefined;
   /** Zusätzliche kontextabhängige Aktionen für das `⋯`-Menü (z. B. Öffnen, Duplizieren) */
@@ -27,12 +29,14 @@ export type ZeilenAktionenProps = {
  */
 export function baueZeilenMenue({
   pdfUrl,
+  xmlUrl,
   items,
   includePdf = false,
   busy = false,
   onTeilen,
 }: {
   pdfUrl?: string;
+  xmlUrl?: string | undefined;
   items: ActionMenuItem[];
   includePdf?: boolean;
   busy?: boolean;
@@ -47,7 +51,9 @@ export function baueZeilenMenue({
           ...teilen,
           { key: "pdf-print", label: "Drucken", icon: "printer", href: pdfUrl, newTab: true },
         ]
-      : teilen;
+      : includePdf && xmlUrl
+        ? [{ key: "xml-download", label: "XML herunterladen", icon: "download", href: `${xmlUrl}?download` }, ...teilen]
+        : teilen;
   if (pdfItems.length === 0) return rest;
   if (rest.length === 0) return pdfItems;
   return [...pdfItems, { ...rest[0]!, trenner: true }, ...rest.slice(1)];
@@ -59,10 +65,10 @@ export function baueZeilenMenue({
  * Steht als Geschwisterelement neben dem `<Link className="table-row">` in `.doc-wrap`,
  * damit keine interaktiven Elemente in einem `<a>` verschachtelt werden.
  */
-export function ZeilenAktionen({ name, pdfUrl, teilen, items, busy = false }: ZeilenAktionenProps) {
+export function ZeilenAktionen({ name, pdfUrl, xmlUrl, teilen, items, busy = false }: ZeilenAktionenProps) {
   const { teilen: onTeilen, dialog } = useTeilen(teilen);
-  const menueItems = baueZeilenMenue({ pdfUrl, items, includePdf: false, busy, onTeilen });
-  const schmalMenueItems = baueZeilenMenue({ pdfUrl, items, includePdf: true, busy, onTeilen });
+  const menueItems = baueZeilenMenue({ pdfUrl, xmlUrl, items, includePdf: false, busy, onTeilen });
+  const schmalMenueItems = baueZeilenMenue({ pdfUrl, xmlUrl, items, includePdf: true, busy, onTeilen });
 
   return (
     <div className="zeilen-aktionen">
@@ -77,6 +83,12 @@ export function ZeilenAktionen({ name, pdfUrl, teilen, items, busy = false }: Ze
             <ButtonTip>Drucken</ButtonTip>
           </NewTabLink>
         </>
+      )}
+      {xmlUrl && (
+        <a href={`${xmlUrl}?download`} className="btn btn-icon btn-ghost zeilen-aktionen-direkt" aria-label={`XML herunterladen: ${name}`}>
+          <Icon name="download" size={16} />
+          <ButtonTip>XML herunterladen</ButtonTip>
+        </a>
       )}
       <div className="zeilen-aktionen-menue-desktop">
         <MoreActionsMenu label={`Weitere Aktionen: ${name}`} items={menueItems} ghost schwebend />

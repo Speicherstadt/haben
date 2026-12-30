@@ -2759,7 +2759,7 @@ fieldset.card > legend + * { clear: both; }
 /* In der Karte auf der Seite der Rechnung; am Handy bleiben Angaben und Aktionen darunter erreichbar, wie im Fenster der Liste */
 .rechnung-darstellung .beleg-mit-e-rechnung > .segmented { margin: 0 0 4px; }
 /* Ohne Darstellung (keine E-Rechnung, „vertrieb“) steht das PDF wie bei eigenen Rechnungen: keine Karte, keine Karte in der Karte */
-.rechnung-darstellung:not(:has(> .beleg-mit-e-rechnung)) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.rechnung-darstellung:not(:has(> .beleg-mit-e-rechnung, > .e-rechnung)) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .rechnung-darstellung .e-rechnung { padding-inline: 0; }
 @media (max-width: 640px) { .rechnung-darstellung .e-rechnung { max-height: 60dvh; } }
 .e-rechnung { flex: 1 1 auto; max-height: var(--viewer-height); min-height: 0; overflow: auto; padding: 4px 16px 16px; background: var(--surface); overflow-wrap: anywhere; }

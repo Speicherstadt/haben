@@ -8,11 +8,11 @@ import { discardOutgoing } from "../belege/index.ts";
 import { voranmeldungDesTags } from "../umsatzsteuer/index.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import {
+  ausgangsDateiProblem,
   behandlungDerKorrektur,
   InvoiceError,
   korrekturVorStartKonflikt,
   korrekturVorStartProblem,
-  looksLikePdf,
   rechnungDerKorrektur,
   versteuerungDerRechnung,
 } from "../rechnungen/index.ts";
@@ -32,8 +32,11 @@ export async function archiveKorrekturVorStart(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   postfach: string | null,
 ): Promise<{ archiveFileId: string }> {
-  const read = looksLikePdf(file.bytes) ? await readEInvoice(file).catch(() => null) : null;
-  if (!read) throw new InvoiceError("Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start legt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF ab.");
+  const read = !(await ausgangsDateiProblem(file)) ? await readEInvoice(file).catch(() => null) : null;
+  if (!read)
+    throw new InvoiceError(
+      "Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start legt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei) ab.",
+    );
   const xml = read.invoice;
   // Vor dem Speichern prüfen, damit eine abgelehnte Datei nicht im Speicher liegen bleibt; in der Transaktion noch einmal
   const pruefen = async (q: Db | Tx) => {
