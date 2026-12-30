@@ -33,11 +33,11 @@ systemctl --user restart haben-db haben-app
 
 Für die Jahresarchive im Backup braucht eine ältere Installation einmal [ein weiteres Volume](installation-backup.md#jahresarchive-ohne-haben-lesen).
 
-- **Automatisch:** Haben aktualisiert sich nicht selbst. Mit Quadlets kannst du [automatische Updates einrichten](#automatische-updates-mit-quadlets).
+- **Automatisch:** Haben aktualisiert sich nicht selbst, außer du [richtest es mit Quadlets ein](#automatische-updates-mit-quadlets). Installationen mit Quadlets bis 0.20.0 [können es noch ohne Backup tun](#installationen-bis-0200).
 - **Fester Stand:** Lade die Quadlet-Vorlagen mit `TAG=vx.y.z` und setze `Image=` in `haben-app.container`, `haben-db.container` und `haben-backup.container` jeweils auf den Image-Tag `x.y.z`.
 - **Selbst gebautes Image:** `git pull`, `podman build -t haben -f Containerfile .` und `systemctl --user restart haben-app`.
 
-Ein Update tauscht nur die Images. Lädst du neue Quadlet-Dateien wie `haben-app.container`, hole auch die `.volume`-Dateien, auf die sie verweisen (etwa `haben-eric-log.volume`), und führe danach `systemctl --user daemon-reload` aus.
+Ein Update tauscht nur die Images. Lädst du neue Quadlet-Dateien wie `haben-app.container`, hole auch die `.volume`-Dateien, auf die sie verweisen (etwa `haben-eric-log.volume`), und führe danach `systemctl --user daemon-reload` und `systemctl --user restart haben-db haben-app` aus, mit Backup vorher.
 
 ### Automatische Updates mit Quadlets
 
@@ -46,10 +46,10 @@ Ein Update tauscht nur die Images. Lädst du neue Quadlet-Dateien wie `haben-app
 
 Podman aktualisiert nur Container mit `AutoUpdate=registry` und macht selbst kein Backup. Mit diesen Schritten läuft es vor jedem Update:
 
-1. Das Backup zur Bedingung machen:
+1. Das Backup zur Bedingung machen und das Update hinter das tägliche Backup um 03:15 legen:
 
     ```sh
-    mkdir -p ~/.config/systemd/user/podman-auto-update.service.d
+    mkdir -p ~/.config/systemd/user/podman-auto-update.{service,timer}.d
     cat > ~/.config/systemd/user/podman-auto-update.service.d/haben-backup.conf <<'EOF'
     [Unit]
     Requires=haben-backup.service
@@ -57,22 +57,32 @@ Podman aktualisiert nur Container mit `AutoUpdate=registry` und macht selbst kei
 
     [Service]
     # podman auto-update erfasst nur laufende Container, das Backup läuft bloß kurz
-    ExecStartPost=/usr/bin/podman pull docker.io/tristanteu/haben-backup:latest
+    ExecStartPre=/usr/bin/podman pull docker.io/tristanteu/haben-backup:latest
+    EOF
+    cat > ~/.config/systemd/user/podman-auto-update.timer.d/haben-backup.conf <<'EOF'
+    [Timer]
+    OnCalendar=
+    OnCalendar=*-*-* 04:00:00
     EOF
     ```
+
+    Das Backup hebt je Tag nur den letzten Stand auf. Liefe das Update vor dem täglichen Backup, wäre der Stand davor am selben Tag wieder gelöscht. Hast du die [Uhrzeit des Backups](installation-backup.md#uhrzeit-des-backups-ändern) geändert, nimm eine spätere am selben Tag.
 
 2. In `haben-app.container` und `haben-db.container` unter `Image=` die Zeile `AutoUpdate=registry` eintragen.
 3. Beides übernehmen und den Timer einschalten:
 
     ```sh
     systemctl --user daemon-reload
-    systemctl --user restart haben-db haben-app
-    systemctl --user enable --now podman-auto-update.timer
+    systemctl --user start haben-backup && systemctl --user restart haben-db haben-app
+    systemctl --user enable podman-auto-update.timer
+    systemctl --user restart podman-auto-update.timer
     ```
 
 Der Timer sichert und prüft täglich, auch wenn es nichts Neues gibt. Scheitert das Backup, fällt das Update aus, auch für andere Container dieses Nutzers. Von Hand startest du beides mit `systemctl --user start podman-auto-update`, denn `podman auto-update` allein macht kein Backup.
 
-**Installationen bis 0.20.0** haben `AutoUpdate=registry` schon in beiden Dateien. Zeigt `systemctl --user is-enabled podman-auto-update.timer` „enabled“, aktualisiert Podman bisher ohne Backup. Hol dann Schritt 1 und 3 nach, oder lösche die beiden Zeilen und führe die ersten beiden Befehle aus Schritt 3 aus.
+#### Installationen bis 0.20.0
+
+Sie haben `AutoUpdate=registry` schon in beiden Dateien. Zeigt `systemctl --user is-enabled podman-auto-update.timer` „enabled“, aktualisiert Podman bisher ohne Backup. Hol dann Schritt 1 und 3 nach, oder lösche die beiden Zeilen und führe die ersten beiden Befehle aus Schritt 3 aus.
 
 ### PostgreSQL-Update
 
