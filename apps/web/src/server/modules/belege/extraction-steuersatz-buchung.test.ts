@@ -187,6 +187,19 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
     expect((await belege.getDocument(id))!.document.status).toBe("gebucht");
   }, 60_000);
 
+  // Das Buchen lehnt 0 % dann ab: „Bei § 13b steht jede Zeile auf 19 % oder 7 %“ (buchungsreife.ts)
+  it("ist am Beleg § 13b gewählt, rät der Hinweis nach neuem Auslesen nicht zu 0 % (#4480)", async () => {
+    await firma("SKR03", "ist");
+    const irland = { lieferantUstId: "IE1234567T", lieferantLand: "IE" };
+    const { id } = await ausgelesen([["19", "1000.00", "190.00"]], "1190.00", irland);
+    await sql`update documents set reverse_charge = 'eu' where id = ${id}`;
+    kiAntwortet([["19", "1000.00", "190.00"]], "1190.00", irland);
+    await (await belege.reextractQueued(actor, id)).work;
+    const neu = (await belege.getDocument(id))!.document;
+    expect(neu).toMatchObject({ extractionStatus: "fertig", reverseCharge: "eu" });
+    expect(neu.extractionError ?? "").not.toMatch(/Satz 0\s%/);
+  }, 60_000);
+
   it("Beleg aus der Zeit als Kleinunternehmer, heute regelbesteuert: kein Rat zum Haken; gebucht wird ohne ihn", async () => {
     await firma("SKR03", "ist", true);
     await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-10-01'`;
