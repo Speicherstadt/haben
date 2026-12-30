@@ -1,4 +1,4 @@
-import { betriebeAktiv } from "@haben/core";
+import { betriebeAktiv, germanDay, wirtschaftsjahrZu } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import type { Db, Tx } from "../../db/index.ts";
@@ -11,6 +11,38 @@ import type { iabZuordnungSchema } from "./iab.ts";
 // Prüfungen zum Investitionsabzugsbetrag (iab.ts): Betrieb eines IAB (#484), offenes Jahr und die Zuordnung zu einer Anlage im Bau (#3466)
 
 export class IabError extends UserError {}
+
+/** Sperre für alles, was Zuordnungen und Beträge der IAB ändert (Zuordnen, Fertigstellen, Zurücknehmen) */
+export const iabSperre = sql`select pg_advisory_xact_lock(hashtext('haben.iab'))`;
+
+/** Die Frist eines Abzugs aus `abzugsjahr` ist am Tag `heute` abgelaufen (Abzugsjahr + 3, § 7g Abs. 3 EStG) */
+export function iabFristAbgelaufen(abzugsjahr: number, beginnMonat: number, heute: string = germanDay()): boolean {
+  return abzugsjahr + 3 < wirtschaftsjahrZu(heute, { beginnMonat }).jahr;
+}
+
+/**
+ * Was vom IAB für eine neue Zuordnung frei ist: Betrag ohne Korrektur und ohne die Hinzurechnungen aller Zuordnungen. Anders als
+ * `offen` (iabBestand) zählt hier auch die Zuordnung zu einer Anlage, die am Ende der Frist noch im Bau ist: Sie bindet nichts
+ * mehr, steht aber noch an der Anlage. Erst wenn sie zurückgenommen ist, geht der Betrag an eine andere Anlage; sonst könnte er
+ * zweimal hinzugerechnet werden (§ 7g Abs. 2 Satz 1 EStG, #3466).
+ */
+export async function iabFrei(tx: Tx, quelle: { id: string; betrag: number; korrektur: number }, hinzurechnung: number): Promise<number> {
+  const rows = await tx
+    .select({
+      name: schema.assets.name,
+      hinzurechnung: schema.iabZuordnungen.hinzurechnung,
+      imBau: sql<boolean>`${schema.assets.completionEntryId} is null and ${schema.assets.constructionAccount} is not null`,
+    })
+    .from(schema.iabZuordnungen)
+    .innerJoin(schema.assets, eq(schema.assets.id, schema.iabZuordnungen.assetId))
+    .where(eq(schema.iabZuordnungen.iabId, quelle.id));
+  const frei = quelle.betrag - quelle.korrektur - rows.reduce((summe, row) => summe + row.hinzurechnung, 0);
+  const imBau = rows.filter((row) => row.imBau).map((row) => `„${row.name}“`);
+  if (hinzurechnung > frei && imBau.length > 0) {
+    throw new IabError(`Der Betrag ist noch der Anlage im Bau ${imBau.join(" und ")} zugeordnet. Nimm diese Zuordnung zuerst zurück.`);
+  }
+  return frei;
+}
 
 /** Die Betriebe der Firma (#484, § 7g Abs. 1 EStG je Betrieb); null, wenn sie nicht eingeschaltet sind: dann gilt alles gemeinsam wie bisher */
 export type Betriebe = { liste: Betrieb[]; rueckfall: string | null } | null;

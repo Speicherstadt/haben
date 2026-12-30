@@ -304,7 +304,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await iab.iabBestand(undefined, 2026)).find((r) => r.id === abzug.id)!.offen).toBe(900_000);
     await expect(buchhaltung.bookDepreciation(actor, 2026, SPAETER)).rejects.toThrow(/keine AfA \(mehr\) zu buchen/);
 
-    await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
+    // Fertiggestellt in der Frist des Abzugs 2026 (bis 2029), eingetragen kurz danach
+    await buchhaltung.completeAsset(actor, id, FERTIG, "2027-03-01");
     expect((await iab.iabEuerWerte(2027)).figures).toMatchObject({ iabHinzurechnungVorjahr: 900_000, iabHerabsetzung: 900_000 });
     // Im Verzeichnis 2026 noch ohne Herabsetzung, 2027 mit
     expect((await zeileIm(id, 2026)).steuerlicheAnschaffungskosten).toBe(1_800_000);
@@ -345,9 +346,11 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const { id } = await imBau();
     const abzug = await iab.iabErfassen(actor, { jahr: 2023, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
-    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG)
-    await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
-    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
+    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG). Nach 2026 ist die Frist abgelaufen,
+    // auch für einen Tag der Fertigstellung, der noch in ihr läge
+    await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/Frist des Investitionsabzugsbetrags 2023 ist abgelaufen/);
+    await expect(buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, "2026-12-15");
   });
 
   it("Rest zurücknehmen nach der Frist hebt die Zuordnung zu einer Anlage auf, die noch im Bau ist", async () => {
@@ -435,6 +438,36 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const [zeile] = await sql<{ summe: number }[]>`select coalesce(sum(z.hinzurechnung), 0)::int as summe from iab_zuordnungen z
       join assets a on a.id = z.asset_id where z.iab_id = ${abzug.id} and (a.construction_account is null or a.completion_entry_id is not null)`;
     expect(zeile!.summe).toBeLessThanOrEqual(400_000);
+  });
+
+  it("IAB nach der Frist: Der Betrag geht erst an eine andere Anlage, wenn die Zuordnung zur Anlage im Bau zurückgenommen ist", async () => {
+    await reset();
+    const anlage = async (name: string, asset: Partial<Angaben>) => {
+      const beleg = await gebucht("2022-03-05", 1_000_000, { ...ANHAENGER, name, ...asset });
+      return (await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`)[0]!.id;
+    };
+    const bau = await anlage("Anhänger im Bau", {});
+    const gekauft = await anlage("Gekaufter Anhänger", { underConstruction: false });
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    const ganz = { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true } as const;
+    await iab.iabZuordnen(actor, bau, ganz);
+    // Die Liste zeigt den Betrag nach der Frist als offen (§ 7g Abs. 3 EStG), an eine andere Anlage geht er aber noch nicht
+    expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(400_000);
+    await expect(iab.iabZuordnen(actor, gekauft, ganz)).rejects.toThrow(/noch der Anlage im Bau „Anhänger im Bau“ zugeordnet/);
+    await iab.iabZuordnungZuruecknehmen(actor, bau, abzug.id);
+    await iab.iabZuordnen(actor, gekauft, ganz);
+  });
+
+  it("Fertigstellung: Je IAB rechnen alle Zuordnungen zusammen nicht mehr hinzu als abgezogen", async () => {
+    await reset();
+    const { id } = await imBau();
+    const abzug = await iab.iabErfassen(actor, { jahr: 2024, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true });
+    // Eine zweite Zuordnung desselben Betrags, an iabZuordnen vorbei (etwa aus einer früheren Fassung): Die Fertigstellung lehnt ab
+    const beleg = await gebucht("2026-04-01", 1_000_000, { ...ANHAENGER, name: "Gekaufter Anhänger", underConstruction: false });
+    const [gekauft] = await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`;
+    await sql`insert into iab_zuordnungen (iab_id, asset_id, hinzurechnung, herabsetzung, nutzung_bestaetigt) values (${abzug.id}, ${gekauft!.id}, 400000, 0, true)`;
+    await expect(buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-11-01" }, "2026-12-15")).rejects.toThrow(/zusammen mehr hinzu als abgezogen/);
   });
 
   it("IAB-Formular: Die Zeile einer Anlage, die noch im Bau ist, bietet es für jedes Abzugsjahr an", async () => {

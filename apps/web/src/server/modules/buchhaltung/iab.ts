@@ -19,13 +19,24 @@ import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { withAdditions } from "./asset-nachtrag.ts";
 import { scheduleInput } from "./asset-plan.ts";
 import { wertgrenzenNachMinderung } from "./asset-wertgrenzen.ts";
-import { betriebVon, IabError, iabImBauPruefen, iabOffenesJahr, imBetrieb, ladeBetriebe, pruefeBetrieb, pruefeBetriebDerAnlage } from "./iab-pruefungen.ts";
+import {
+  betriebVon,
+  IabError,
+  iabFrei,
+  iabFristAbgelaufen,
+  iabImBauPruefen,
+  iabOffenesJahr,
+  iabSperre,
+  imBetrieb,
+  ladeBetriebe,
+  pruefeBetrieb,
+  pruefeBetriebDerAnlage,
+} from "./iab-pruefungen.ts";
 
 export { IabError, pruefeBetriebDerZuordnungen } from "./iab-pruefungen.ts";
 
 const abzug = schema.iabAbzuege;
 const zuordnung = schema.iabZuordnungen;
-const iabSperre = sql`select pg_advisory_xact_lock(hashtext('haben.iab'))`;
 const betrag = z.number().int().min(1).max(20_000_000);
 const abzugsjahr = z.number().int().min(2020).max(9999);
 // betriebId: Betrieb des IAB (#484); ohne Angabe der Rückfall-Betrieb, ohne eingeschaltete Betriebe nicht erlaubt
@@ -71,7 +82,7 @@ export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
     .orderBy(asc(abzug.jahr), asc(abzug.createdAt));
 }
 
-/** Das Wirtschaftsjahr von heute; die Frist eines Abzugs aus `jahr` ist abgelaufen, wenn jahr + 3 davor liegt (§ 7g Abs. 3 EStG) */
+/** Das Wirtschaftsjahr von heute; die Frist eines Abzugs aus `jahr` ist abgelaufen, wenn jahr + 3 davor liegt (iabFristAbgelaufen) */
 function aktuellesJahr(company: { wirtschaftsjahrBeginn: number }): number {
   return wirtschaftsjahrZu(germanDay(), { beginnMonat: company.wirtschaftsjahrBeginn }).jahr;
 }
@@ -171,6 +182,8 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
     const quelle = bestand.find((row) => row.id === data.iabId);
     if (!quelle?.geprueft) throw new IabError("Der IAB fehlt oder die Voraussetzungen sind noch nicht geprüft.");
     await pruefeBetriebDerAnlage(tx, asset, quelle);
+    // Frei ist nur, was keine Zuordnung mehr hält, auch keine zu einer Anlage, die nach der Frist noch im Bau ist (#3466)
+    const frei = await iabFrei(tx, quelle, data.hinzurechnung);
     const bisher = await tx
       .select({ iabId: zuordnung.iabId, abzugsjahr: abzug.jahr, hinzurechnung: zuordnung.hinzurechnung, herabsetzung: zuordnung.herabsetzung })
       .from(zuordnung)
@@ -178,7 +191,7 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
       .where(eq(zuordnung.assetId, assetId));
     if (isUnderConstruction(asset)) {
       // Investitionsjahr und Herstellungskosten stehen erst mit der Fertigstellung fest; sie prüft fertigstellen (asset-bau.ts)
-      iabImBauPruefen(data, quelle.offen, bisher);
+      iabImBauPruefen(data, frei, bisher);
       const [row] = await tx
         .insert(zuordnung)
         .values({ ...data, assetId })
@@ -196,7 +209,7 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
     try {
       const steuerbasis = iabAnlagenbasis(investitionsjahr, plan.cost, [
         ...bisher.map((row) => ({ ...row, verfuegbar: row.hinzurechnung })),
-        { ...data, abzugsjahr: quelle.jahr, verfuegbar: quelle.offen },
+        { ...data, abzugsjahr: quelle.jahr, verfuegbar: frei },
       ]);
       depreciationSchedule({ ...plan, cost: steuerbasis, specialDepreciation: asset.specialDepreciation });
       // § 7g Abs. 2 Satz 3 EStG: Die Herabsetzung mindert auch die Kosten im Sinne von § 6 Abs. 2 und 2a
@@ -351,7 +364,7 @@ export async function iabRestZuruecknehmen(actor: string, iabId: string): Promis
       .where(eq(abzug.id, iabId));
     // Die Zuordnung zu einer Anlage, die am Ende der Frist noch im Bau ist, zählt der Rest schon mit (iabBestand); sie kann nicht
     // mehr wirken und fällt mit weg. Noch keine AfA, also keine Differenzbuchung wie in iabZuordnungZuruecknehmen (#3466)
-    if (row.jahr + 3 < aktuellesJahr(await loadCompany(tx))) {
+    if (iabFristAbgelaufen(row.jahr, (await loadCompany(tx)).wirtschaftsjahrBeginn)) {
       const imBau = tx
         .select({ id: schema.assets.id })
         .from(schema.assets)

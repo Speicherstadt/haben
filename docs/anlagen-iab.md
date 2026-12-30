@@ -23,7 +23,7 @@ Mit einem Investitionsabzugsbetrag (IAB) ziehst du künftige Anschaffungskosten 
 
 1. **Erfassen:** Unter **Anlagen → Investitionsabzugsbeträge** einen neuen IAB anlegen oder den offenen Rest eines schon erklärten übernehmen. Haben prüft Kosten, Gewinn und Bestand; bis zur Prüfung bleibt die Übermittlung der betroffenen Steuererklärung gesperrt.
 2. **Zuordnen:** Im Investitionsjahr den IAB der Anlage zuordnen, wahlweise mit Herabsetzung der Basis für AfA und Sonder-AfA. Jahreserklärung, Anlage AVEÜR und E-Bilanz übernehmen die Werte. Einer [Anlage im Bau](anlagen.md#anlage-im-bau) ordnest du ihn schon vorher zu; Investitionsjahr ist das Jahr der Fertigstellung.
-3. **Rest zurücknehmen:** Bleibt nach Fristablauf ein Rest offen, nimmst du ihn mit **Rest zurücknehmen** im ursprünglichen Abzugsjahr zurück. Ist die zugeordnete Anlage am Ende der Frist noch im Bau, wurde ihr Betrag nicht hinzugerechnet und ist offen; **Rest zurücknehmen** hebt die Zuordnung mit auf.
+3. **Rest zurücknehmen:** Bleibt nach Fristablauf ein Rest offen, nimmst du ihn mit **Rest zurücknehmen** im ursprünglichen Abzugsjahr zurück. Ist die zugeordnete Anlage am Ende der Frist noch im Bau, wurde ihr Betrag nicht hinzugerechnet und ist offen; **Rest zurücknehmen** hebt die Zuordnung mit auf. An eine andere Anlage geht dieser Betrag erst, wenn du die Zuordnung zur Anlage im Bau zurückgenommen hast, und fertigstellen lässt sich die Anlage dann nur ohne diese Zuordnung. So rechnet Haben einen IAB nie zweimal hinzu.
 
     Hat Haben die Erklärung schon gesendet, bietet es eine Berichtigung an (etwa **Anlage EÜR berichtigen**); außerhalb von Haben abgegebene Erklärungen berichtigst du über Mein ELSTER oder deine Steuerberatung.
 
