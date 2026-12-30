@@ -150,6 +150,8 @@ Ein Layout läuft ohne Änderung weiter, solange seine Version des Feldvertrags 
   #if zusatz != none { text(size: 8.5pt, zusatz) }
   ```
 
+- **Summen ohne Zeilen:** `totals.rows` ist ohne Umsatzsteuer, Rabatt und Kaution leer, `recurring.rows` ohne Umsatzsteuer; bis Haben 0.20 stand dort „Summe netto“. `d.totals.rows.first()` oder `calc.max(..d.totals.rows.map(…))` bricht dann ab. Vorher `d.totals.rows.len() > 0` prüfen oder `calc.max(0pt, …)` schreiben.
+
 ## Felder (Feldvertrag v1)
 
 ### Beleg: Rechnung, Storno, Korrektur, Angebot, Auftragsbestätigung, Lieferschein

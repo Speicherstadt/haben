@@ -101,8 +101,7 @@ export function musterMahnung(lh: Letterhead, seller: DunningDocument["seller"])
 }
 
 /** Beispielangebot mit einem Artikelbild (#3342), einer optionalen Position und einem Zahlungsplan */
-function musterAngebot(lh: Letterhead) {
-  const doc = sampleDocument({});
+function musterAngebot(lh: Letterhead, doc = sampleDocument({})) {
   return {
     ...doc,
     validUntil: "2026-11-30",
@@ -126,6 +125,16 @@ function mitLaufenderPosition(angebot: ReturnType<typeof musterAngebot>): Parame
   };
 }
 
+/** Fantasiename mit dem Inhaber als Namenszusatz (#1361) */
+const mitInhaber = { ...sampleSeller, name: "Lindenwerk Design", namenszusatz: "Inh. Erika Mustermann" };
+
+/** Ohne Steuerausweis bleibt nur der Gesamtbetrag: `totals.rows` und `recurring.rows` sind leer (#4454) */
+function ohneSteuerausweis(lh: Letterhead) {
+  const lines = sampleDocument({}).lines.map((line) => ({ ...line, taxRate: 0 as const }));
+  const doc = sampleDocument({ lines, taxTreatment: "kleinunternehmer" });
+  return { rechnung: { ...doc, seller: mitInhaber }, angebot: mitLaufenderPosition(musterAngebot(lh, doc)) };
+}
+
 export function layoutBeispiele(): LayoutBeispiel[] {
   const kopf = briefkopf({ footerColumns: ["*{firma}*\nStraße: | {strasse}", "Steuernummer: | {steuernummer}"], footerAlignValues: true });
   const paymentLink = { vorlage: "https://paypal.me/mustermann/{betrag}{waehrung}", text: "Bezahlen per PayPal" };
@@ -136,9 +145,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     currency: "USD",
     euroTax: { tax: 1757, taxes: [{ rate: 1900, tax: 1757 }], rate: "1 EUR = 1,0812 USD (USt-Umrechnungskurs 09/2026)" },
   };
-  // Fantasiename mit dem Inhaber als Namenszusatz (#1361)
-  const mitInhaber = { ...sampleSeller, name: "Lindenwerk Design", namenszusatz: "Inh. Erika Mustermann" };
-  const klein = { ...sampleDocument({ taxTreatment: "kleinunternehmer" }), seller: mitInhaber };
+  const klein = ohneSteuerausweis(kopf);
   // Alle Angaben im Infoblock: Leistungszeitraum, Kundennummer, alle Referenzen (#688), Leitweg-ID, USt-IdNr. des Kunden
   // und eine abweichende Lieferanschrift (#913). Ein Layout muss jede Länge vertragen; hier sind es 15 Zeilen
   const referenzen = {
@@ -192,7 +199,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     rechnungBeleg("Rechnung als Entwurf", asDraft(pdfData(rechnung), TEXTS.de), kopf),
     rechnungBeleg("Rechnung mit Bruttopreisen, Rabatt und 40 Positionen", pdfData(brutto), briefkopf()),
     rechnungBeleg("Rechnung in Fremdwährung", pdfData(fremd)),
-    rechnungBeleg("Rechnung als Kleinunternehmer", pdfData(klein)),
+    rechnungBeleg("Rechnung als Kleinunternehmer", pdfData(klein.rechnung)),
     rechnungBeleg("Rechnung mit Aufbewahrungshinweis", pdfData({ ...rechnung, propertyRetention: true }), kopf),
     rechnungBeleg("Rechnung einer Marke", pdfData(markenRechnung), markenKopf),
     rechnungBeleg("Stornorechnung", pdfData(storno)),
@@ -203,6 +210,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     },
     rechnungBeleg("Rechnung mit allen Referenzen und Logo in der Mitte", pdfData(referenzen), briefkopf({ logoPosition: "mitte" })),
     beleg("Angebot", quotePdfData(mitLaufenderPosition(angebot)), kopf),
+    beleg("Angebot als Kleinunternehmer", quotePdfData(klein.angebot), kopf),
     beleg("Auftragsbestätigung", confirmationPdfData(angebot, "2026-10-05"), kopf),
     beleg("Lieferschein", deliveryNotePdfData(lieferschein), briefkopf()),
     beleg("Lieferschein mit eigenen Rändern neben dem Briefpapier", deliveryNotePdfData(lieferschein), briefkopf({ backgroundMarginRight: 55 })),
