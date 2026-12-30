@@ -43,10 +43,10 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   type Zeile = [satz: string, netto: string, steuer: string];
 
   /** Die nächste Auslesung liefert diese Beträge; je Betrag eine Belegzeile */
-  function kiAntwortet(zeilen: Zeile[], brutto: string | null) {
+  function kiAntwortet(zeilen: Zeile[], brutto: string | null, sitz: Pick<Extraction, "lieferantUstId" | "lieferantLand"> = { lieferantUstId: null }) {
     const ki: Extraction = {
       lieferant: "Musterhandel",
-      lieferantUstId: null,
+      ...sitz,
       empfaenger: null,
       empfaengerUstId: null,
       rechnungsnummer: `R-${++seq}`,
@@ -64,8 +64,8 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   }
 
   /** Hochgeladen und von der KI mit diesen Beträgen ausgelesen */
-  async function ausgelesen(zeilen: Zeile[], brutto: string | null) {
-    kiAntwortet(zeilen, brutto);
+  async function ausgelesen(zeilen: Zeile[], brutto: string | null, sitz?: Pick<Extraction, "lieferantUstId" | "lieferantLand">) {
+    kiAntwortet(zeilen, brutto, sitz);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 28, 5, seq]);
     const { id } = await belege.uploadDocument(actor, { bytes, filename: `beleg-${seq}.jpg` });
     return { id, ...(await belege.getDocument(id))! };
@@ -177,6 +177,14 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       { account: "3300", debit: 0, credit: 11_900 },
       { account: "5200", debit: 10_000, credit: 0 },
     ]);
+  }, 60_000);
+
+  it("19 % von einem Rechnungssteller in Zypern: Der Hinweis steht am Beleg und sperrt das Buchen nicht (#4480)", async () => {
+    await firma("SKR03", "ist");
+    const { id, document } = await ausgelesen([["19", "1000.00", "190.00"]], "1190.00", { lieferantUstId: "CY12345678X", lieferantLand: "CY" });
+    expect(document.extractionError).toMatch(/^Rechnungssteller im Ausland \(Zypern\): Ist das deutsche Umsatzsteuer\?/);
+    await belege.bookDocument(actor, id);
+    expect((await belege.getDocument(id))!.document.status).toBe("gebucht");
   }, 60_000);
 
   it("Beleg aus der Zeit als Kleinunternehmer, heute regelbesteuert: kein Rat zum Haken; gebucht wird ohne ihn", async () => {

@@ -10,7 +10,7 @@ import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema, mitMinusGedruck
 import { betraegeLesen, mitVorzeichen, vorzeichenJeSatz } from "./extraction-betraege.ts";
 import { belegzeilen } from "./extraction-positionen.ts";
 import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
-import { belegbetrag, eigenerSatzHinweis, satzFehltHinweis } from "./steuersatz-lesen.ts";
+import { belegbetrag, satzFehltHinweis, satzHinweise } from "./steuersatz-lesen.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -33,7 +33,7 @@ export const extractionSchema = z.object({
   lieferant: z.string().nullable().describe("Name des Rechnungsstellers"),
   lieferantUstId: z.string().nullable().describe("USt-IdNr. des Rechnungsstellers, z. B. DE123456789"),
   // Nur als Vorschlag für den neuen Kontakt (#329, #330), die IBAN auch für den Hinweis auf eine Abweichung (#487), nie in
-  // einer Überweisung; ältere Antworten ohne die Felder gelten
+  // einer Überweisung, das Land auch für den auf ausländische Steuer (#4480); ältere Antworten ohne die Felder gelten
   lieferantIban: z.string().nullable().default(null).describe("IBAN des Rechnungsstellers für die Zahlung, genau wie auf dem Beleg, sonst null"),
   lieferantIbanFundstelle: z
     .string()
@@ -293,13 +293,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
     serviceFrom: isoDate(extraction.leistungVon ?? null),
     serviceTo: isoDate(extraction.leistungBis ?? null),
   };
-  const eigenerSatz = eigenerSatzHinweis(
-    amounts.map((a) => a.taxRate),
-    taxRateDate(daten, today()),
-    currency,
-  );
   // Bei § 13b und Erwerb gibt es keine Bestätigung nach § 24 UStG und am Beleg keine 0 %
-  if (eigenerSatz && !netto) warnings.push(eigenerSatz);
+  if (!netto) warnings.push(...satzHinweise(amounts, taxRateDate(daten, today()), currency, { ustId: supplierUstId, land: extraction.lieferantLand }));
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
   if (!keinBeleg && hinweis) warnings.push(hinweis);

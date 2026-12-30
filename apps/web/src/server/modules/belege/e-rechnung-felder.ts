@@ -2,7 +2,7 @@ import { CUSTOM_RATE_MAX } from "@haben/core";
 import type { IncomingInvoice } from "@haben/dokumente";
 import { positionenAusRechnungszeilen } from "./e-rechnung-zeilen.ts";
 import type { ExtractedFields } from "./extraction.ts";
-import { belegbetrag, eigenerSatzHinweis, satzZuHochHinweis } from "./steuersatz-lesen.ts";
+import { belegbetrag, satzHinweise, satzZuHochHinweis } from "./steuersatz-lesen.ts";
 
 /*
  * Die Felder einer E-Rechnung (ZUGFeRD/XRechnung) als ExtractedFields, aus documents.ts hierher gezogen: derselbe Weg
@@ -46,12 +46,8 @@ export function fieldsFromEInvoice(invoice: IncomingInvoice): ExtractedFields {
     }
     return [{ taxRate: t.rate, net: t.base, tax: t.tax }];
   });
-  const eigenerSatz = eigenerSatzHinweis(
-    amounts.map((a) => a.taxRate),
-    invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate,
-    currency,
-  );
-  if (eigenerSatz) warnings.push(eigenerSatz);
+  const leistung = invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate;
+  warnings.push(...satzHinweise(amounts, leistung, currency, { ustId: kopf.supplierUstId, land: invoice.seller.country }));
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   // Rechnungszeilen (BG-25) als Positionen (#1975), wenn sie zu den Beträgen je Satz passen; sonst eine je Steuersatz
   const positionen = positionenAusRechnungszeilen(invoice.lines, amounts, warnings);

@@ -32,7 +32,7 @@ Haben prüft Summen, Vorzeichen, Rundung und Währung und schreibt Auffälligkei
 
 ## Steuersätze und Positionen
 
-Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 16 % aus dem zweiten Halbjahr 2020, 7,8 % eines Landwirts oder 20 % aus Österreich. War der Satz am Tag der Leistung keine Vorgabe, ist er ein [eigener Satz](belege-betraege.md#eigener-steuersatz), und ein Hinweis sagt, was dann gilt.
+Den Steuersatz übernimmt Haben so, wie der Beleg ihn ausweist, bis 25 %, etwa 16 % aus dem zweiten Halbjahr 2020, 7,8 % eines Landwirts oder 20 % aus Österreich. War der Satz am Tag der Leistung keine Vorgabe, ist er ein [eigener Satz](belege-betraege.md#eigener-steuersatz), und ein Hinweis sagt, was dann gilt. Bei 19 % oder 7 % von einem Rechnungssteller im Ausland fragt ein Hinweis, ob es deutsche Umsatzsteuer ist.
 
 Fehlt der Satz eines Betrags oder ist er unleserlich, ergänzt du die Position von Hand.
 
