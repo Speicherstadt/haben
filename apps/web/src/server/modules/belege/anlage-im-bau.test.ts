@@ -353,6 +353,16 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, "2026-12-15");
   });
 
+  it("IAB: in der Frist fertig, erst nach dem Jahreswechsel eingetragen: Die Hinzurechnung bleibt möglich", async () => {
+    await reset();
+    const { id } = await imBau();
+    const abzug = await iab.iabErfassen(actor, { jahr: 2023, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
+    // Fertig im Dezember 2026, also im dritten Jahr nach dem Abzug (§ 7g Abs. 2 und 3 EStG); wann der Tag eingetragen wird, ändert daran nichts
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, "2027-01-10");
+    expect((await iab.iabEuerWerte(2026)).figures).toMatchObject({ iabHinzurechnungVorDreiJahren: 900_000 });
+  });
+
   it("Rest zurücknehmen nach der Frist hebt die Zuordnung zu einer Anlage auf, die noch im Bau ist", async () => {
     await reset();
     const { id } = await imBau();
