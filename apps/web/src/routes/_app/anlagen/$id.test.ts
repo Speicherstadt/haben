@@ -115,6 +115,7 @@ describe("Seite einer Anlage im Bau (#3466)", () => {
     expect(html).toContain("Nachträgliche Herstellungskosten 600,00\u00a0€");
     expect(html).not.toContain("davon nachträglich");
     expect(html).toContain("Art und Tag kommen aus der Fertigstellung, die Herstellungskosten aus den gebuchten Belegen");
+    expect(html).not.toContain("erster Beleg");
     const angaben = html.slice(html.indexOf('id="edit-heading"'));
     expect(angaben).not.toContain("Anschaffungsdatum");
     expect(angaben).not.toContain("Anschaffungskosten netto");

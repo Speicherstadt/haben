@@ -185,13 +185,17 @@ function DepreciationPlan() {
         {asset.usefulLifeMonths ? `, ${asset.usefulLifeMonths / 12} Jahre` : ""}
         {asset.degressiveRate ? `, ${formatDegressiveRate(asset.degressiveRate)}` : ""}
         {asset.linearFromYear ? `, linear ab ${asset.linearFromYear}` : ""}
-        {asset.memoValue ? ", Erinnerungswert 1 €" : ""} · Konto {asset.account} ·{" "}
-        {asset.documentId ? (
-          <Link to="/belege/$id" params={{ id: asset.documentId }}>
-            {asset.constructionAccount !== null ? "erster Beleg" : "Anschaffungsbeleg"}
-          </Link>
+        {asset.memoValue ? ", Erinnerungswert 1 €" : ""} · Konto {asset.account}
+        {/* Aus dem Bau: Die Belege stehen in der Liste der Herstellungskosten darunter (#3466) */}
+        {asset.constructionAccount !== null ? null : asset.documentId ? (
+          <>
+            {" · "}
+            <Link to="/belege/$id" params={{ id: asset.documentId }}>
+              Anschaffungsbeleg
+            </Link>
+          </>
         ) : (
-          `in Haben seit dem ${formatDate(asset.openingDate!)}`
+          ` · in Haben seit dem ${formatDate(asset.openingDate!)}`
         )}
       </p>
       {asset.constructionAccount !== null ? (
