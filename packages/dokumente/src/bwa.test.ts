@@ -72,6 +72,21 @@ const beispiel: BwaExport = {
   ],
 };
 
+type PdfWort = { text: string; xMin: number; xMax: number; yMin: number; yMax: number };
+
+/** Wortpositionen auf der ersten Seite, gemessen im gesetzten PDF statt nur im Datenmodell. */
+function worteErsteSeite(pdf: Uint8Array): PdfWort[] {
+  const result = spawnSync("pdftotext", ["-bbox", "-f", "1", "-l", "1", "-", "-"], { input: pdf, encoding: "utf8" });
+  expect(result.status, result.stderr).toBe(0);
+  return [...result.stdout.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)</g)].map((m) => ({
+    xMin: Number(m[1]),
+    yMin: Number(m[2]),
+    xMax: Number(m[3]),
+    yMax: Number(m[4]),
+    text: m[5]!,
+  }));
+}
+
 describe("BWA als PDF", () => {
   it("Tabelle wie auf der Seite: leere Zeilen fehlen, Beträge in Euro, Anteil und Abweichung in Prozent", () => {
     const data = bwaPdfData(beispiel);
@@ -164,6 +179,28 @@ describe("BWA als PDF", () => {
     expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain(
       "Planherkunft",
     );
+  });
+
+  it("Planherkunft: ein langes Wort bricht in seiner Spalte um, statt den Betrag zu überdecken", () => {
+    const lang = "X".repeat(160);
+    const worte = worteErsteSeite(
+      buildBwaPdf({
+        ...mitHerkunft,
+        planHerkunft: {
+          raum: [{ herkunft: "Von Hand", bezeichnung: lang, betrag: 50_000 }],
+          umsatzerloese: [{ herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300_000 }],
+        },
+      }),
+    );
+    const ueberschrift = worte.find((wort) => wort.text === "Planherkunft");
+    expect(ueberschrift).toBeDefined();
+    const betrag = worte.find((wort) => wort.text === "500,00" && wort.yMin > ueberschrift!.yMin);
+    expect(betrag).toBeDefined();
+    const teile = worte.filter((wort) => /^X+$/.test(wort.text.replaceAll("​", "")) && wort.yMin > ueberschrift!.yMin);
+    for (const wort of teile) expect(wort.xMax, `Wortteil ${wort.text} ragt in die Betragsspalte`).toBeLessThanOrEqual(betrag!.xMin);
+    expect(teile.length).toBeGreaterThan(1);
+    expect(teile.map((wort) => wort.text.replaceAll("​", "")).join("")).toBe(lang);
+    expect(worte.filter((wort) => wort.text === "Wartungsvertrag" && wort.yMin > ueberschrift!.yMin)).toHaveLength(1);
   });
 
   it("Kontennachweis: Konten mit Summe der Zeile, darunter die Anlagen mit „davon“ und Vermerk", () => {
