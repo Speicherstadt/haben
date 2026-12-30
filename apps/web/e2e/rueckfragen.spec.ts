@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
-import { day } from "./daten.ts";
+import { currentYear, day } from "./daten.ts";
 import { direktBuchen, umsatzWaehlen, wegWaehlen } from "./bank-panel.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import {
@@ -25,7 +25,7 @@ import { abgearbeitet, fokusAuf, gehe, mitServerAufrufen, serverAufrufe, warteAu
 
 test.describe.configure({ mode: "serial" });
 
-const VORJAHR = new Date().getFullYear() - 1;
+const VORJAHR = currentYear() - 1;
 const KUNDE = { name: "Hanse Logistik GmbH", street: "Kajen 4", zip: "20459", city: "Hamburg" };
 const KUNDE_AUSWAHL = "Hanse Logistik GmbH · Hamburg";
 

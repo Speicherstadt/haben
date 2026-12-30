@@ -785,6 +785,7 @@ export const nav: Nav = [
           ["api-belege", "Belege"],
           ["api-archiv", "Dokumentenarchive"],
           ["api-bankimporte", "Bankimporte"],
+          ["api-kontoauszuege", "Kontoauszüge"],
         ],
       },
       ["api-uebersicht", "REST-API, Übersicht"],

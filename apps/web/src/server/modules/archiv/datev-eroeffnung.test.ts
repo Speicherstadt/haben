@@ -217,8 +217,9 @@ describe.skipIf(!testDatabaseUrl)("Eröffnung aus dem DATEV-Stapel (Postgres)", 
         // Kassenbuch: Anfangsbestand aus der Eröffnung, ohne eigene Zeile; der Bestand darf nicht negativ werden
         const book = await cash.cashBook(year);
         expect(book).toMatchObject({ opening: 50_000, current: 50_000, entries: [] });
-        await expect(cash.createCashEntry(actor, { kind: "entnahme", date: `${year}-01-02`, amount: 60_000 }, today)).rejects.toThrow(/negativ/);
-        await cash.createCashEntry(actor, { kind: "entnahme", date: `${year}-01-02`, amount: 30_000 }, today);
+        const entnahmetag = `${year}-01-02`;
+        await expect(cash.createCashEntry(actor, { kind: "entnahme", date: entnahmetag, amount: 60_000 }, entnahmetag)).rejects.toThrow(/negativ/);
+        await cash.createCashEntry(actor, { kind: "entnahme", date: entnahmetag, amount: 30_000 }, entnahmetag);
         expect((await cash.cashBook(year)).closing).toBe(20_000);
 
         // Voranmeldung Januar: die vorgetragene Umsatz- und Vorsteuer zählt nicht

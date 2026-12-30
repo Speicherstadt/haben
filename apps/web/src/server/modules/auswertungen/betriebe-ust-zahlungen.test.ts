@@ -233,7 +233,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt je Betrieb (Postgres,
     it("eine aufgehobene und neu zugeordnete Zahlung ergibt dieselben Anteile; die Aufhebung steht in der Zeile des Originals", async () => {
       const vorher = await ergebnis(2026);
       const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
-      await bank.reverseAllocation(actor, zuordnung!.id);
+      await bank.reverseAllocation(actor, zuordnung!.id, "2026-02-21");
       const aufgehoben = await ergebnis(2026);
       expect(zeile(aufgehoben, "Beratung")).toEqual({ gezahlt: 0, erstattet: 0 });
       expect(zeile(aufgehoben, "Photovoltaik")).toEqual({ gezahlt: 0, erstattet: 0 });

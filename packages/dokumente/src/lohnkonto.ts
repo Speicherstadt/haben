@@ -101,7 +101,7 @@ export function lohnkontoPdfData({ lohnkonto: k, arbeitgeber: a, heute }: Lohnko
     ],
     leer: k.zeilen.length === 0 ? `Im Jahr ${k.jahr} ist keine Abrechnung festgeschrieben.` : null,
     hinweise: [
-      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Andere Sachbezüge als den Dienstwagen, steuerfreie Bezüge, Freibeträge und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
+      "Beträge in Euro. Ein Storno steht mit negativen Beträgen am Tag des Stornos. Andere Sachbezüge als den Dienstwagen, steuerfreie Bezüge, Freibeträge aus den ELStAM und Versorgungsbezüge rechnet Haben nicht; die Spalte „Steuerfrei“ bleibt daher 0.",
       // § 4 Abs. 2 Nr. 3 Satz 2 LStDV: Bezeichnung, Abgabezeitraum, Entgelt und Wert des Sachbezugs
       sachbezug ? `Sachbezug Dienstwagen: ${sachbezug}.` : "",
       k.aufbewahrenBis

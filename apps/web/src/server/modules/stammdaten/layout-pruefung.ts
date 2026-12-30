@@ -17,7 +17,8 @@ import { customLayoutJob, layoutRenderer } from "./layout-renderer.ts";
 
 /*
  * Prüfung eines eigenen Layouts vor dem Speichern (#113): Haben setzt es mit jedem Beispiel seiner Art im Render-Prozess
- * (Zeitlimit 5 s, kein Netz) und liest das PDF, um die Pflichtangaben zu finden. Erst wenn alles passt, wird gespeichert.
+ * (Zeitlimit 5 s, Speichergrenze 1 GB, kein Netz) und liest das PDF, um die Pflichtangaben zu finden. Erst wenn alles
+ * passt, wird gespeichert.
  */
 
 export class LayoutError extends UserError {}

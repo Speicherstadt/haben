@@ -33,11 +33,24 @@ Haben wählt einen Sammelkontakt nie von selbst: Ohne `contactId` bleibt die Rec
 
 Gibt es zum Käufernamen eigene Kontakte, bleibt die Rechnung unter **Zu übernehmen**; bei genau einem schlägt Haben ihn vor und weist darauf hin, dass die REST-API einen anderen Kunden nennt.
 
+### Empfänger
+
+Beim Übernehmen auf einen Sammelkontakt speichert Haben Name, Anschrift und E-Mail des Käufers mit der Rechnung; sie werden mit ihr festgeschrieben. Sie stammen aus der E-Rechnung, sonst aus `buyerContact` der REST-API. Bei einem PDF ohne E-Rechnung kannst du den Namen im Formular unter **Empfänger** eintragen oder ändern; zu einem geänderten Namen speichert Haben weder Anschrift noch E-Mail.
+
+Weicht der Name vom Kontakt ab, steht er in Klammern dahinter, etwa „Webshop-Kunden (Erika Muster)“:
+
+- in Rechnungsliste, auf der Seite der Rechnung, in Übersicht, Mahnwesen und Zahlungserinnerungen, in der Auswahl im Bankabgleich, bei der Barzahlung, in den Quellen der Umsatzsteuer und in der Liste zur [Schwelle für Privatkunden in anderen EU-Ländern](rechnungen-eu-privatkunden.md);
+- im Buchungstext der Rechnung, ihres Stornos und ihrer Korrektur sowie der Barzahlung; der DATEV-Export kürzt ihn wie jeden auf 60 Zeichen.
+
+Die Suche findet die Rechnung auch unter diesem Namen. Im [Bankabgleich](bank-vorschlaege.md) zählt er für **Name passt**, außerdem vor einer [Zahlungserinnerung](rechnungen-mahnen.md#zahlungserinnerungen-vorbereiten-lassen) und als Gegenpartei einer Zahlung von Hand anstelle des Kontakts. REST-API, MCP und die Kundenspalten der Exporte nennen den Kontakt allein; die genannten Buchungstexte nennen den Empfänger auch im Export.
+
+Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger aus ihrer eigenen E-Rechnung, sonst den der Rechnung. Vorher übernommene Rechnungen bekommen keinen; bei ihnen steht der Käufer nur im Original.
+
 ### Buchung und Mahnung
 
-Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt. Der tatsächliche Käufer steht im Original, das unverändert bleibt.
+Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt.
 
-Storno, Korrektur und Mahnung aus Haben nennen den Sammelkontakt als Empfänger, nicht den Käufer. Storno und Korrektur erstellst du im Shop und [übernimmst](rechnungen-fremdsystem-storno.md) sie, Mahnungen schreibst du im Shop oder von Hand.
+Storno, Korrektur und Mahnung aus Haben sind an den Sammelkontakt gerichtet, nicht an den Käufer. Storno und Korrektur erstellst du im Shop und [übernimmst](rechnungen-fremdsystem-storno.md) sie, Mahnungen schreibst du im Shop oder von Hand.
 
 ### Privatkunden in anderen EU-Ländern
 

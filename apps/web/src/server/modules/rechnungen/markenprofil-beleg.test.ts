@@ -236,7 +236,7 @@ describe.skipIf(!testDatabaseUrl)("Markenprofile an Rechnung, Angebot, Mahnung u
     });
     await quotes.finalizeQuote(actor, quote.id);
     const vorher = await sql`select seller, locked_at from invoices where id = ${final.id}`;
-    // Die Prüfung meldet auch Reste aus dem Leeren vor dem Test (Audit-Log bleibt); gezählt wird, was das Löschen dazubringt
+    // Die Prüfung meldet auch Reste aus dem Leeren vor dem Test (Siegel bleiben); gezählt wird, was das Löschen dazubringt
     const befunde = () => sql`select art, tabelle, zeile, befund from haben_integrity_problems() order by 1, 2, 3, 4`;
     const befundeVorher = await befunde();
 

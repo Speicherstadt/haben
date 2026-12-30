@@ -39,7 +39,7 @@ const zeile = (r: Rechnung, mailed: boolean) => ({
   variant: r.variant,
   documentType: r.documentType,
   status: r.status,
-  customer: r.customer,
+  customer: r.customerLabel,
   contactName: r.contactName,
   issueDate: r.issueDate,
   dueDate: r.dueDate,

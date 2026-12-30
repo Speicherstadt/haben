@@ -3,6 +3,7 @@ import { lieferscheinZumAngebot, lieferscheinZurRechnung } from "./test-liefersc
 import type { DeliveryNoteDocument, QuoteDocument } from "@haben/dokumente";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 const seen = vi.hoisted(() => ({ confirmations: [] as unknown[], deliveryNotes: [] as unknown[] }));
@@ -88,7 +89,8 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigung und Lieferschein (Postgr
     const confirmation = await docs.confirmationPdf(quote.id);
     expect(confirmation.filename).toBe("Auftragsbestaetigung-AN-2026-001-Testfirma-Neu.pdf");
     expect(Buffer.from(confirmation.pdf.subarray(0, 5)).toString()).toBe("%PDF-");
-    expect((await lieferscheinZumAngebot(quote.id)).filename).toBe("Lieferschein-LS-2026-001-Testfirma-Neu.pdf");
+    // Datiert auf den Tag der Annahme, also heute
+    expect((await lieferscheinZumAngebot(quote.id)).filename).toBe(`Lieferschein-LS-${today().slice(0, 4)}-001-Testfirma-Neu.pdf`);
     // Nichts gebucht
     expect(await sql`select 1 from journal_entries`).toHaveLength(0);
   });

@@ -282,7 +282,6 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     expect(stand.vatReturn!.dueDate >= `${stand.today.slice(0, 8)}01`).toBe(true);
   });
 
-  // Zuletzt: Der Wechsel zum Kleinunternehmer steht im Änderungsprotokoll und gälte für spätere Tests weiter
   it("nennt für Kleinunternehmer keine Voranmeldung, den Zeitraum aber weiter", async () => {
     // Haben liest den Stand je Zeitraum aus dem Änderungsprotokoll: also von Anfang an Kleinunternehmer, ohne frühere Einträge
     await leeren(sql)`truncate audit_log, mcp_tokens, company cascade`;

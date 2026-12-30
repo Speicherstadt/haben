@@ -3,6 +3,7 @@ import type { TokenScope } from "../mcp/index.ts";
 import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticlesHandler, updateArticleHandler } from "./articles.ts";
 import { BANK_ROUTES } from "./bankimporte.ts";
 import { BANK_TRANSACTION_ROUTES } from "./bankumsaetze.ts";
+import { STATEMENT_ROUTES } from "./kontoauszuege.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
 import { IST_KOSTEN_ROUTE } from "./ist-kosten.ts";
@@ -385,6 +386,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...SERVICE_ENTRY_ROUTES,
   ...BANK_ROUTES,
   ...BANK_TRANSACTION_ROUTES,
+  ...STATEMENT_ROUTES,
   ...OVERVIEW_ROUTES,
   ...WEBHOOK_ROUTES,
 ];

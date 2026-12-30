@@ -9,6 +9,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
+import { monatWaehlen } from "./monat-waehlen.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
 
 /**
@@ -44,11 +45,7 @@ test("Fremdwährung: Kurs von Hand mit der Monatsauswahl, fehlende Angaben stehe
   await expect(waehrung).toHaveAccessibleDescription("Trag die Währung ein.");
   await expect(monat).toHaveAccessibleDescription("Wähle den Monat.");
   await waehrung.fill("ISK");
-  await monat.click();
-  await page
-    .getByRole("dialog", { name: "Monat wählen" })
-    .getByRole("button", { name: `Januar ${YEAR}` })
-    .click();
+  await monatWaehlen(monat, `${YEAR}-01`);
   await expect(monat).not.toHaveAttribute("aria-invalid");
   await form.getByLabel("1 EUR = …", { exact: true }).fill("152,3");
   await form.getByRole("button", { name: "Kurs speichern" }).click();
@@ -112,11 +109,7 @@ test("Fremdwährung: Freigabe wartet auf den Kurs und wird nach Übernahme gebuc
     await expect(page.getByText(`USD 01/${YEAR} (1 Beleg)`, { exact: false })).toBeVisible();
     const form = page.getByRole("form", { name: "Kurs von Hand" });
     await form.getByLabel("Währung", { exact: true }).fill("USD");
-    await form.getByLabel("Monat", { exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Monat wählen" })
-      .getByRole("button", { name: `Januar ${YEAR}` })
-      .click();
+    await monatWaehlen(form.getByLabel("Monat", { exact: true }), `${YEAR}-01`);
     await form.getByLabel("1 EUR = …", { exact: true }).fill("1,08");
     await form.getByRole("button", { name: "Kurs speichern" }).click();
     await expect(page.getByText(/Kurs gespeichert\. 1 Beleg oder Entwurf in Euro umgerechnet\./)).toBeVisible();

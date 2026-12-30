@@ -1,11 +1,11 @@
 import { betragFeld, kopfAktion, nachweisWaehlen, summen } from "./dauerbeleg.ts";
 import { waehleKategorie } from "./kategorie.ts";
-import { addMonthsAnchored } from "@haben/core";
+import { addDays, addMonthsAnchored } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { testClient } from "../src/server/test-db-client.ts";
-import { currentYear, day } from "./daten.ts";
+import { currentDay, currentYear, day } from "./daten.ts";
 import { databaseUrlFuer, portFuer, type Durchlauf } from "./durchlaeufe.ts";
 import { axeVerstoesse, dkb, durchlaufSeite, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
@@ -105,7 +105,8 @@ test("Lohn: Minijob anlegen und den laufenden Monat abrechnen", async ({ browser
 });
 
 test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich buchen und zuordnen", async () => {
-  const termin = day(-4);
+  // Von heute aus: Haben holt versäumte Termine nach, ab day(-4) wären es Mitte Januar zwei
+  const termin = addDays(currentDay(), -4);
   await go("/dauerbelege");
   await page.locator(".page-head").getByRole("link", { name: "Neuer Dauerbeleg" }).click();
   await page.waitForURL(/\/dauerbelege\/neu$/);
@@ -224,7 +225,8 @@ test("Dauerbeleg: Miete mit Vertrag anlegen, Beleg zu prüfen, im Bankabgleich b
 
 /** Drei Abbuchungen im Abstand von einem Monat, die letzte vor drei Tagen; `monate` verschiebt alle weiter zurück */
 function monatlich(gegenpartei: string, iban: string, betrag: string, monate = [2, 1, 0]): string[][] {
-  const letzte = day(-3);
+  // Von heute aus wie die Miete oben: Sie zeigt, bis wann das Konto eingelesen ist, und eine Reihe ohne nächste Abbuchung gilt als beendet
+  const letzte = addDays(currentDay(), -3);
   return monate
     .map((n) => dkb(addMonthsAnchored(letzte, -n, Number(letzte.slice(8)))))
     .map((tag) => [tag, tag, "Gebucht", "Max Mustermann", gegenpartei, "Monatsabo", "Ausgang", iban, betrag, "", "", ""]);

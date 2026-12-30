@@ -143,6 +143,14 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
     await expect(layoutMuster({ kind: "eigen", id: "00000000-0000-0000-0000-000000000000" }, undefined, stub().renderer)).rejects.toThrow(/gibt es nicht mehr/);
   });
 
+  it("nennt beim eingebauten Layout die überschrittene Grenze, sonst nur, dass das PDF nicht betroffen ist", async () => {
+    const scheitert = (meldung: string) =>
+      layoutMuster({ kind: "eingebaut", id: "standard" }, { logoSize: "l" }, { render: vi.fn().mockRejectedValue(new Error(meldung)) });
+    await expect(scheitert("Das Rendern hat das Speicherlimit von 1024 MB überschritten.")).rejects.toThrow(/Speicherlimit von 1024 MB/);
+    await expect(scheitert("Das Rendern hat das Zeitlimit von 5 Sekunden überschritten.")).rejects.toThrow(/Zeitlimit von 5 Sekunden/);
+    await expect(scheitert("Der Render-Prozess wurde unerwartet beendet.")).rejects.toThrow(/Das PDF ist davon nicht betroffen/);
+  });
+
   it("setzt das echte Blatt des eingebauten Layouts mit Typst", async () => {
     const muster = await layoutMuster({ kind: "eingebaut", id: "standard" }, undefined);
     expect(muster.svg.startsWith("<svg")).toBe(true);

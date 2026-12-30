@@ -1,8 +1,9 @@
+import { addDays } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
-import { day } from "./daten.ts";
+import { currentDay, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { LAPTOP, sichtbar, zumEnde } from "./kopfzeile.ts";
 import {
@@ -237,7 +238,8 @@ test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als P
 test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung aus, Storno der Bareinnahme", async ({ browser }) => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  await page.getByLabel("Rechnungsdatum").fill(day(-3));
+  // Von heute aus: day() läge bis zum 19. Februar so weit zurück, dass die Rechnung überfällig wäre
+  await page.getByLabel("Rechnungsdatum").fill(addDays(currentDay(), -3));
   await bezeichnungFeld(page, 1).fill("Flyer gedruckt, bar bezahlt");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");

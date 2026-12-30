@@ -1,0 +1,44 @@
+{
+  "id": "5a1b0c2d-0000-4000-8000-000000000001",
+  "organizationId": "aa93e8a8-2aa3-470b-b914-caad8a255dd8",
+  "createdDate": "2025-09-01T09:12:40.000+02:00",
+  "updatedDate": "2025-09-03T10:01:02.000+02:00",
+  "expirationDate": "2025-10-01T00:00:00.000+02:00",
+  "version": 2,
+  "language": "de",
+  "archived": false,
+  "voucherStatus": "accepted",
+  "voucherNumber": "AG0001",
+  "voucherDate": "2025-09-01T00:00:00.000+02:00",
+  "address": {
+    "contactId": "97c5794f-8ab2-43ad-b459-c5980b055e4d",
+    "name": "Musterbau GmbH",
+    "street": "Hauptstr. 1",
+    "zip": "10115",
+    "city": "Berlin",
+    "countryCode": "DE"
+  },
+  "lineItems": [
+    {
+      "id": "68569bfc-e5ae-472d-bbdf-6d51a82b1d2f",
+      "type": "service",
+      "name": "Einrichtung",
+      "description": "Lagersoftware vor Ort einrichten",
+      "quantity": 5,
+      "unitName": "Stunde",
+      "unitPrice": { "currency": "EUR", "netAmount": 100, "grossAmount": 119, "taxRatePercentage": 19 },
+      "discountPercentage": 0,
+      "lineItemAmount": 500,
+      "optional": false,
+      "alternative": false
+    }
+  ],
+  "totalPrice": { "currency": "EUR", "totalNetAmount": 500, "totalGrossAmount": 595, "totalTaxAmount": 95 },
+  "taxAmounts": [{ "taxRatePercentage": 19, "taxAmount": 95, "netAmount": 500 }],
+  "taxConditions": { "taxType": "net" },
+  "paymentConditions": { "paymentTermLabel": "30 Tage netto", "paymentTermDuration": 30 },
+  "relatedVouchers": [{ "id": "e9066f04-8cc7-4616-93f8-ac9ecc8479c8", "voucherNumber": "RE1019", "voucherType": "invoice" }],
+  "title": "Angebot",
+  "introduction": "Gern bieten wir Ihnen an:",
+  "remark": "Wir freuen uns auf Ihren Auftrag."
+}

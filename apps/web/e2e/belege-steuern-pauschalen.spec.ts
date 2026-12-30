@@ -8,7 +8,7 @@ import { receiptJpeg } from "./belegbild.ts";
 import { betragFeld, kopfAktion, nachweisWaehlen, satzFeld as dauerSatz, satzFest, satzWaehlen, summen } from "./dauerbeleg.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { mitScrollleiste } from "./scrollleiste.ts";
-import { day, YEAR } from "./daten.ts";
+import { currentYear, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import {
   belegLoeschen,
@@ -154,7 +154,7 @@ test("Pauschalen: fehlende Angaben stehen nach dem Druck auf Buchen am Feld, geb
   // Mehrere Fehler: alle am Feld, der Fokus im ersten
   await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), "Fahrt");
   const fahrt = neu.getByRole("form", { name: "Fahrt mit dem Privatfahrzeug" });
-  await fahrt.getByLabel("Datum", { exact: true }).fill(`${YEAR - 1}-12-31`);
+  await fahrt.getByLabel("Datum", { exact: true }).fill(`${currentYear() - 1}-12-31`);
   await fahrt.getByRole("button", { name: "Buchen" }).click();
   await expect(fahrt.getByLabel("Datum", { exact: true })).toBeFocused();
   await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveAccessibleDescription(/^Wähle einen Tag vom 01\.01\.\d{4} bis/);
@@ -183,9 +183,9 @@ test("Pauschalen: Fahrt übernimmt beim Wechsel des Jahres das Vorgabedatum des 
   await page
     .getByRole("navigation", { name: "Jahr wählen" })
     .getByLabel("Jahr", { exact: true })
-    .selectOption(String(YEAR - 1));
-  await expect(page.getByRole("heading", { name: `Pauschalen ${YEAR - 1}`, level: 1 })).toBeVisible();
-  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`31.12.${YEAR - 1}`);
+    .selectOption(String(currentYear() - 1));
+  await expect(page.getByRole("heading", { name: `Pauschalen ${currentYear() - 1}`, level: 1 })).toBeVisible();
+  await expect(fahrt.getByLabel("Datum", { exact: true })).toHaveValue(`31.12.${currentYear() - 1}`);
 });
 
 test("Pauschalen: Entfernungspauschale für Wege zur Betriebsstätte und Storno (#895)", async () => {
@@ -327,9 +327,9 @@ test("Pauschalen: Homeoffice-Monat über die Monatsauswahl wählen (#928)", asyn
   await expect(dialog).toBeHidden();
   await expect(monat).toBeFocused();
   await monat.click();
-  await dialog.getByRole("button", { name: `Januar ${YEAR}` }).click();
+  await dialog.getByRole("button", { name: `Januar ${currentYear()}` }).click();
   await expect(dialog).toBeHidden();
-  await expect(monat).toContainText(`Januar ${YEAR}`);
+  await expect(monat).toContainText(`Januar ${currentYear()}`);
 });
 
 test("Monatsauswahl: Tab aus dem offenen Raster schließt es, statt das nächste Feld zu verdecken (#928)", async () => {

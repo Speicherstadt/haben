@@ -81,6 +81,8 @@ export interface LohnabrechnungEingabe {
   /** 1 bis 12 */
   monat: number;
   stammdaten: LohnStammdaten;
+  /** Tag der Geburt, JJJJ-MM-TT: Ab dem Jahr nach dem vollendeten 64. Lebensjahr gibt es den Altersentlastungsbetrag (§ 24a EStG) */
+  geburtsdatum: string;
   /** Bundesland der Betriebsstätte: Kirchensteuersatz und Pflegeversicherung in Sachsen */
   bundesland: Bundesland;
   /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */

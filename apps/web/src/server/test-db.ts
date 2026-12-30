@@ -132,13 +132,33 @@ export async function setupTestDb(options: SetupTestDbOptions = {}): Promise<pos
 }
 
 /**
+ * Geht in `leeren` mit der Firma: ihr Kleinunternehmer-Verlauf und das Audit-Log, aus dem der Trigger auf `company` ihn
+ * ergänzt (0499). Bliebe beides stehen, gälte die Firma des nächsten Testfalls als heute umgestellt, und seine Belege aus
+ * einem früheren Jahr bekämen den Stand der vorigen Firma: Nach jedem Jahreswechsel fielen Tests mit festen Daten um.
+ */
+const MIT_DER_FIRMA = ["kleinunternehmer_changes", "audit_log", "audit_chain"];
+
+/**
+ * Ab dieser Größe (Byte) gehen Audit-Log und Verlauf per TRUNCATE. Jeder neue Eintrag sucht das Ende der Kette, nach einem
+ * DELETE an allen gelöschten vorbei: `search-indizes.test.ts` dauerte so 246 s statt 18 s. Der Verlauf verweist auf das Log,
+ * einzeln lehnt Postgres das TRUNCATE deshalb ab.
+ */
+const GROSSES_LOG = 4 * 1024 * 1024;
+const LOG_UND_VERLAUF = ["kleinunternehmer_changes", "audit_log"];
+
+async function grossesLog(tx: postgres.TransactionSql): Promise<boolean> {
+  const [log] = await tx<{ gross: boolean }[]>`select pg_relation_size('audit_log') > ${GROSSES_LOG} as gross`;
+  return log?.gross ?? false;
+}
+
+/**
  * Leert Tabellen zwischen zwei Testfällen: `await leeren(sql)\`truncate … cascade\``. Auf festgeschriebenen und nur
  * anhängbaren Tabellen lehnen Trigger TRUNCATE/DELETE ab (0201). Die Tests schalten dafür nur in dieser einen Transaktion
  * die Trigger ab (`session_replication_role = replica`). Für bekannte Tabellen der Vorlage nutzt leeren DELETE statt
  * TRUNCATE, weil TRUNCATE je Tabelle und Index neue Dateien anlegt (~130 ms vs. ~3 ms).
  *
- * Wird `audit_chain` geleert, legt leeren den Kopf der Kette neu an. Wird `audit_log` geleert, trägt `auditNachtragen`
- * verbliebene Zeilen nur anhängbarer Tabellen wieder ein.
+ * Mit `company` leert es auch MIT_DER_FIRMA. Wird `audit_chain` geleert, legt leeren den Kopf der Kette neu an. Wird
+ * `audit_log` geleert, trägt `auditNachtragen` verbliebene Zeilen nur anhängbarer Tabellen wieder ein.
  */
 export function leeren(sql: postgres.Sql) {
   return async (strings: TemplateStringsArray, ...values: never[]): Promise<void> => {
@@ -146,10 +166,14 @@ export function leeren(sql: postgres.Sql) {
     const raw = strings.join("");
     const vorlage = values.length === 0 ? readVorlageStand() : null;
     const fast = vorlage ? parseFastLeeren(raw, vorlage) : null;
+    if (fast?.tables.includes("company")) fast.tables = [...new Set([...fast.tables, ...MIT_DER_FIRMA])];
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       if (fast) {
-        await tx.unsafe(fast.tables.map((t) => `delete from public."${t}";`).join(" "));
+        const perTruncate = fast.tables.includes("audit_log") && (await grossesLog(tx)) ? LOG_UND_VERLAUF : [];
+        if (perTruncate.length > 0) await tx.unsafe(`truncate ${perTruncate.join(", ")}`);
+        const perDelete = fast.tables.filter((t) => !perTruncate.includes(t));
+        await tx.unsafe(perDelete.map((t) => `delete from public."${t}";`).join(" "));
         if (fast.restartIdentity && vorlage) {
           const tableSet = new Set(fast.tables);
           for (const seq of vorlage.sequences) {

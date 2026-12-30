@@ -4,6 +4,7 @@ import type {
   LexBookkeepingVoucherType,
   LexContact,
   LexContactAddress,
+  LexOrderDocumentType,
   LexPayments,
   LexPostingCategory,
   LexSalesDocument,
@@ -44,6 +45,13 @@ export const FINANCIAL_TYPES: Record<string, LexBookkeepingVoucherType> = {
   FinancialSalesCreditNote: "salescreditnote",
   FinancialPurchaseInvoice: "purchaseinvoice",
   FinancialPurchaseCreditNote: "purchasecreditnote",
+};
+
+/** Auftragsdokumente des Rechnungsmoduls (#1911); sie buchen nichts und kommen ins Archiv */
+export const ORDER_TYPES: Record<string, LexOrderDocumentType> = {
+  Quotation: "quotation",
+  OrderConfirmation: "orderconfirmation",
+  DeliveryNote: "deliverynote",
 };
 
 /** Belegart in den Werten der Public API; null für Angebote, Aufträge, Lieferscheine */
@@ -142,7 +150,7 @@ export function webListItem(item: WebListItem): LexVoucherListItem {
 // ------------------------------------------------------------ Rechnungsmodul
 
 /**
- * Rechnung, Gutschrift oder Abschlagsrechnung (papyrus). Maßgeblich sind die geforderten Beträge
+ * Rechnung, Gutschrift, Abschlagsrechnung oder Auftragsdokument (papyrus). Maßgeblich sind die geforderten Beträge
  * (claimed…): Bei Schlussrechnungen sind die Abschläge darin schon abgezogen, deshalb geht der Beleg
  * mit closingInvoice=false weiter und mapSalesDocument zieht nichts mehr ab. In taxAmounts ist `amount`
  * brutto (RE0329: amount 624,75, taxAmount 99,75 bei 525,00 netto).

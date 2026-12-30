@@ -135,7 +135,7 @@ async function eingebaut(
     return { ...(await (renderer ?? layoutRenderer).render(job)), missingFonts: [] };
   } catch (error) {
     throw new LayoutRenderError(
-      `Die Musteransicht ließ sich nicht erzeugen. ${error instanceof Error && error.message.includes("Zeitlimit") ? error.message : "Das PDF ist davon nicht betroffen."}`,
+      `Die Musteransicht ließ sich nicht erzeugen. ${error instanceof Error && /Zeitlimit|Speicherlimit/.test(error.message) ? error.message : "Das PDF ist davon nicht betroffen."}`,
     );
   }
 }

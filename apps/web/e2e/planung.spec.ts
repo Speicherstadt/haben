@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import { currentDay, SESSION, YEAR } from "./daten.ts";
+import { currentYear, day, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
@@ -29,8 +29,8 @@ async function loeschen(page: Page) {
 test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", async ({ page }) => {
   await gehe(page, "/auswertungen");
   await page.locator(".page-head").getByRole("link", { name: "Planung" }).click();
-  await expect(page).toHaveURL(new RegExp(`/auswertungen/planung\\?jahr=${YEAR}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Planung ${YEAR}`);
+  await expect(page).toHaveURL(new RegExp(`/auswertungen/planung\\?jahr=${currentYear()}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Planung ${currentYear()}`);
 
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
   await plan(page, "Vorschlag").getByRole("link", { name: "Raumkosten" }).click();
@@ -60,9 +60,12 @@ test("Planung: Vorschlag ansehen, anlegen, nach dem Neuladen da, löschen", asyn
   await expect(page.getByRole("button", { name: "Plan anlegen" })).toBeVisible();
 });
 
-/** Kursverlust und -gewinn im letzten vollen Monat, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt */
+/**
+ * Kursverlust und -gewinn, für den Plan betriebsfremd; zusammen null, damit kein Ergebnis in anderen Dateien davon abhängt.
+ * Gebucht wird im Monat vor den Testdaten: Bis zum 19. Februar ist die Grundlage des Vorschlags nur das Vorjahr.
+ */
 async function betriebsfremdesBuchen(page: Page, text: string, aufwand: string) {
-  const [jahr, monat] = currentDay().split("-").map(Number) as [number, number];
+  const [jahr, monat] = day(0).split("-").map(Number) as [number, number];
   await gehe(page, "/buchungen/neu");
   const form = page.getByRole("form", { name: "Manuelle Buchung" });
   await form.getByLabel("Datum").fill(new Date(Date.UTC(jahr, monat - 2, 15)).toISOString().slice(0, 10));

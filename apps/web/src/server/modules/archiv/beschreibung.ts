@@ -136,7 +136,7 @@ export function indexXml(info: IndexInfo & { tabellen: Tabelle[] }): string {
  */
 const ORIGINALE = [
   /^lexoffice\/(originale|belege)\//,
-  /^(sevdesk|fastbill|moco|papierkram)\/auftraege\//,
+  /^(sevdesk|fastbill|moco|papierkram|lexoffice)\/auftraege\//,
   /^belege\/(?!(belege|bewirtung|verrechnungen)\.csv$)/,
 ];
 

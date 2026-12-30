@@ -1,4 +1,5 @@
-import { belegartWorte, describeExchangeRate, formatEuro, gruppierteIban, TAX_TREATMENTS } from "@haben/core";
+import { belegartWorte, describeExchangeRate, formatEuro, gruppierteIban, kaeuferAnzeige, TAX_TREATMENTS } from "@haben/core";
+import type { Buyer } from "@haben/dokumente";
 import { Link } from "@tanstack/react-router";
 import { LockedAndArchived } from "../../../components/ArchiveStatus.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
@@ -12,7 +13,7 @@ import type { Detail } from "./-rechnung-daten.ts";
 export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: Detail["correctedBy"][number] | undefined }) {
   const { invoice, corrects } = data;
   const { factoring } = invoice;
-  const buyer = invoice.buyer as { name: string } | null;
+  const buyer = invoice.buyer as Buyer | null;
   const kaution = data.lines.reduce((summe, line) => summe + (line.kaution ? line.net : 0), 0);
   const schreiben = useBereichAktiv("rechnungserstellung");
   return (
@@ -20,7 +21,7 @@ export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: 
       <h2 id="facts-heading">Angaben</h2>
       <dl className="facts">
         <dt>Kunde</dt>
-        <dd>{buyer?.name ?? "–"}</dd>
+        <dd>{kaeuferAnzeige(buyer) || "–"}</dd>
         <dt>{belegartWorte(invoice.documentType).datum}</dt>
         <dd>{formatDate(invoice.issueDate)}</dd>
         {invoice.kind === "rechnung" &&

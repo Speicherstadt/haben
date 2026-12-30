@@ -21,6 +21,16 @@ Mehr als offen ist erlaubt: Die Antwort kommt mit `201` und nennt die Position u
 
 `PATCH` ändert nur die genannten Felder eines Entwurfs, `lines` ersetzt alle Positionen; `DELETE` löscht ihn. Auch wenn gleichzeitig jemand denselben Entwurf ändert, gilt dasselbe wie bei [Rechnungen](api-beispiele.md#beispiele). Ein festgeschriebener Lieferschein bleibt, wie er ist: `PATCH` und `DELETE` geben `409`. `GET /lieferscheine` filtert nach `orderConfirmationId`, `status` (`draft`, `final`) und externer Referenz. Jeder Lieferschein nennt unter `url` seine Seite in Haben.
 
+## Storno und Korrektur erkennen
+
+[Storniert](lieferscheine.md#stornieren-und-korrigieren) wird nur in Haben, auch eine Korrektur legst du nur dort an und schreibst sie dort fest. Der alte Lieferschein bleibt dabei `final`. Er gilt nur, solange `cancelledOn` und `replacedById` beide `null` sind:
+
+- `cancelledOn`: Datum des Stornos.
+- `replacedById`: der festgeschriebene Lieferschein, der diesen ersetzt.
+- `replacesId`: umgekehrt an der Korrektur der ersetzte Lieferschein, schon im Entwurf. Bis die Korrektur festgeschrieben ist, gilt der alte weiter.
+
+Die externe Referenz bleibt am alten Lieferschein, die Korrektur hat keine. `POST` mit derselben Referenz liefert also weiter den stornierten oder ersetzten; für eine neue Lieferung nimmst du eine neue `externalId`.
+
 ## Lieferschein zur Rechnung
 
 `POST /lieferscheine` mit `invoiceId` legt einen Entwurf zu einer festgeschriebenen Rechnung an, wie **Lieferschein anlegen** an der Rechnung. Kunde, Lieferanschrift und Positionen kommen von ihr, `deliveryDate` ist das Ende ihres Leistungszeitraums.
@@ -33,7 +43,7 @@ Eigene `lines` ersetzen die Positionen, aufgebaut wie [ohne Auftragsbestätigung
 - zu einer Rechnung gehört, die nicht storniert ist, sonst `422` (bei stornierter schreibst du ihn in Haben fest),
 - mindestens eine Position hat und auch sonst in Haben festschreibbar wäre, sonst `422`.
 
-Die Antwort `200` ist der Lieferschein, dazu `festgeschrieben` (`false`, wenn er es schon war). Der Aufruf lässt sich gefahrlos wiederholen. Das PDF holst du mit demselben Token über `GET /lieferscheine/{id}/pdf`. Storno und Korrektur gibt es nur in Haben.
+Die Antwort `200` ist der Lieferschein, dazu `festgeschrieben` (`false`, wenn er es schon war). Der Aufruf lässt sich gefahrlos wiederholen. Das PDF holst du mit demselben Token über `GET /lieferscheine/{id}/pdf`.
 
 ```sh
 LS=$(curl -sf "$HABEN/lieferscheine" -H "Authorization: Bearer $ENTWURF_TOKEN" -H 'Content-Type: application/json' \

@@ -168,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Steuerzahlungen im Bankabgleich (Postgres)", 
     expect(abgleich.abweichungen((await abgleich.euerAbgleich(2026)).zeilen)).toEqual([]);
     // Nur zusammen aufzuheben; danach ist alles wieder offen und die EÜR leer
     const [first] = await sql`select id from allocations order by created_at limit 1`;
-    await bank.reverseAllocation(actor, first!.id);
+    await bank.reverseAllocation(actor, first!.id, "2026-10-21");
     expect(await salden()).toEqual({});
     expect((await reports.euerForYear(2026)).gewerbesteuerNichtAbziehbar).toBe(0);
     const reversed = await sql`select tax_type, tax_year, tax_item, amount from allocations where reverses_id is not null order by amount`;

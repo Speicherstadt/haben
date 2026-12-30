@@ -174,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("Darlehen im Bankabgleich (Postgres)", () => {
     expect((await reports.euerForYear(2026)).ausgaben.find((l) => l.key === "schuldzinsenAnlage")?.amount).toBe(200_00);
     // Aufheben gibt den Bestand zurück
     const [first] = await sql`select id from allocations where loan_part = 'tilgung'`;
-    await bank.reverseAllocation(actor, first!.id);
+    await bank.reverseAllocation(actor, first!.id, "2026-02-17");
     expect((await bank.listLoans())[0]?.balance).toBe(1000_00);
     expect(await salden()).toEqual({});
     expect((await reports.euerForYear(2026)).ausgaben.find((l) => l.key === "schuldzinsenAnlage")).toBeUndefined();

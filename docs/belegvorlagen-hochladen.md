@@ -13,7 +13,7 @@ Unter **Einstellungen › Beleggestaltung › Layouts**:
 
 - **Hochladen:** Name, Art (Belege oder Mahnung) und die `.typ`-Datei, bis 256 KB. Haben prüft dann:
     - ob der Quelltext jedes Pflichtfeld nennt (Spalte „Pflicht im Layout“ in den [Feldern](belegvorlagen-felder.md#felder)), etwa `taxNote` für den Hinweis bei Reverse Charge,
-    - ob jedes Beispiel seiner Art (darunter Entwurf, 40 Positionen, Fremdwährung, Kleinunternehmer, Storno, Lieferschein) ein PDF in höchstens 5 Sekunden ergibt,
+    - ob jedes Beispiel seiner Art (darunter Entwurf, 40 Positionen, Fremdwährung, Kleinunternehmer, Storno, Lieferschein) ein PDF in höchstens 5 Sekunden und mit höchstens 1 GB Arbeitsspeicher ergibt,
     - ob das PDF die Pflichtangaben zeigt: Absender mit Anschrift, Empfänger, Bezeichnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei Storno den Bezug auf die Rechnung, bei GmbH und UG die Angaben nach § 35a GmbHG, im Entwurf auf jeder Seite „ENTWURF“,
     - ob die Angabe des Layouts über [Optionen und Stellen des Logos](#optionen-und-stellen-des-logos) stimmt, falls es eine hat.
 

@@ -1,4 +1,4 @@
-import { type Cents, isValidIban } from "@haben/core";
+import { type Cents, isValidIban, abweichenderEmpfaenger } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
@@ -50,7 +50,7 @@ async function rechnungVorlage(invoiceId: string): Promise<VonHandVorlage | null
     ziel: { kind: "invoice", invoiceId },
     titel: `Rechnung ${row.number}`,
     amount: row.open,
-    counterpartyName: row.buyerName || row.contactName || "",
+    counterpartyName: abweichenderEmpfaenger(row.buyerName || row.contactName || "", row.recipientName) ?? (row.buyerName || row.contactName || ""),
     counterpartyIban: nurGueltig(rechnung.iban),
     purpose: row.number ?? "",
   };

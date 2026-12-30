@@ -20,7 +20,7 @@ function Row({ invoice, today, last, action }: { invoice: OverdueItem; today: st
           {invoice.number}
         </Link>
       </div>
-      <div>{invoice.customer}</div>
+      <div>{invoice.customerLabel}</div>
       <div className="small">
         {tageText(daysOverdue(invoice.dueDate, today))}
         {/* In der schmalen Ansicht entfällt die Zeile darunter, die Rate steht dann hier */}

@@ -41,7 +41,7 @@ Die eingebauten Layouts rücken sie dann im Anschriftfeld nach oben. Ein eigenes
 
 Ein Layout ist Code, den Haben auf dem Server ausführt; hochladen kann nur, wer Inhaber ist.
 
-Gesetzt wird in einem eigenen Prozess ohne Zugriff auf Datenbank und Schlüssel, ohne Netz, in einem eigenen, sonst leeren Ordner und nach 5 Sekunden hart beendet. Typst liest keine Datei außerhalb dieses Ordners.
+Gesetzt wird in einem eigenen Prozess ohne Zugriff auf Datenbank und Schlüssel, ohne Netz, in einem eigenen, sonst leeren Ordner und nach 5 Sekunden oder ab 1 GB belegtem Arbeitsspeicher hart beendet. Typst liest keine Datei außerhalb dieses Ordners.
 
 ## Abwärtskompatibilität
 

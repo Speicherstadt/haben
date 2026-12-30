@@ -1,4 +1,5 @@
 import { filePickerPruefen } from "./dateiauswahl.ts";
+import { addDays, lstbFrist } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { alleFristenZeigen, bestaetigen, dkb, faktenZeigen, ueberSchnellsuche } from "./einrichtung.ts";
@@ -414,7 +415,9 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   // Frist bis Ende Februar des Folgejahres, offen wegen Erikas Entwurf
   await go("/fristen");
   await alleFristenZeigen(page);
-  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible();
+  // Die Liste reicht ein Jahr voraus: Im Februar liegt die Frist im nächsten Februar noch dahinter
+  const inDerListe = lstbFrist(lohnJahr, "HB") <= addDays(currentDay(), 365);
+  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible({ visible: inDerListe });
   expect(await axe(), "/fristen mit Lohnsteuerbescheinigung").toEqual([]);
 
   // Stornierung im Portal vermerken: danach wieder bereit für eine neue Bescheinigung

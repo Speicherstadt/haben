@@ -26,7 +26,7 @@ export const currentDay = () => today();
 /** Das laufende Jahr in Deutschland */
 export const currentYear = () => Number(currentDay().slice(0, 4));
 
-// Alle Daten im selben Jahr: Anfang Januar rechnet der Test im Dezember des Vorjahres
+// Alle Daten im selben Jahr: In den ersten 50 Tagen (bis zum 19. Februar) rechnet der Test ab dem 20. Dezember des Vorjahres
 const todayUtcMidnight = new Date(`${currentDay()}T00:00:00Z`);
 const startOfYear = new Date(Date.UTC(todayUtcMidnight.getUTCFullYear(), 0, 1));
 const base =

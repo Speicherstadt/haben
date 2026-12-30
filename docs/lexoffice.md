@@ -27,6 +27,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 | Artikel | ✓ | ✓ | per [CSV-Import](csv-import-artikel.md#artikel) |
 | Rechnungen und Belege mit Positionen, Zahlungen und Steuerart | ✓ | ✓, Steuer je Position nachgerechnet | – |
 | Original-PDF und E-Rechnungs-XML je Beleg | ✓ | ✓ | nur als ZIP im Archiv, ohne Suche nach Nummer |
+| [Angebote, Auftragsbestätigungen und Lieferscheine](#angebote-auftragsbestätigungen-und-lieferscheine) | ✓ | ✓ | – |
 | [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg) | – | ✓ | nur im DATEV-Stapel |
 | Offene Posten übernehmen | ✓ | ✓ | von Hand anlegen |
 | Umsatzsteuer je Monat im Abgleich | ✓ | ✓ | – (Summen je Jahr näherungsweise aus dem DATEV-Stapel) |
@@ -37,9 +38,20 @@ Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schri
 
 Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
-Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import-anlagen.md#anlagen)). Angebote, Aufträge, Lieferscheine und Mahnungen übernimmt Haben nicht.
+Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import-anlagen.md#anlagen)). Mahnungen übernimmt Haben nicht.
 
 Unter **Archiv › Belege** öffnest du die PDFs und Bilder übernommener Belege in der [Seitenansicht](belege-pruefen.md#seitenansicht-im-archiv).
+
+### Angebote, Auftragsbestätigungen und Lieferscheine
+
+Sie liegen nach dem Umzug unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Positionen, Bruttobetrag und PDF; ein Lieferschein hat keinen Betrag. Sie buchen nichts und zählen nicht zum Abgleich. Entwürfe bleiben draußen, auch Auftragsbestätigungen und Lieferscheine, die du in Lexware Office nie abgeschlossen hast.
+
+Ein neuer Abruf oder eine neue Sicherung legt nichts doppelt an und versucht ein fehlendes PDF noch einmal; sonst reichst du es auf der Detailseite nach. Hat sich das Dokument seit der Archivierung in Lexware Office geändert, hängt Haben das PDF nicht an und nennt es bei den offenen Punkten; nur der Status darf weiter sein. Ziehst du erst über die Public API und dann mit der Sicherung um oder umgekehrt, vergleicht Haben, was beide Wege nennen: Nummer, Datum, Titel, Texte, Anschrift, Positionen und Summen.
+
+- **Public API:** Ein API-Schlüssel aus der Zeit, bevor Lexware Office Angebote über die API anbot, darf sie nicht lesen. Der Abruf läuft dann durch, archiviert Auftragsbestätigungen und Lieferscheine und nennt die Angebote bei den offenen Punkten; mit einem neuen Schlüssel holt der nächste Abruf sie nach.
+- **Sicherung aus der Web-Oberfläche:** Eine Sicherung, die ein Skript aus Haben bis Version 0.20 erstellt hat, enthält sie nicht. Kopiere das Skript neu und lass es noch einmal laufen.
+
+Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen-angaben.md#referenznummern)).
 
 ## Voraussetzungen
 
@@ -79,4 +91,5 @@ Offene Posten, Exporte und Abgleich je Jahr stehen unter [Umzug nach Haben](umzu
 Zur [gemeinsamen Checkliste](umzug.md#vor-der-kündigung):
 
 - [ ] Bei Umzug per API: Buchungen ohne Beleg mit dem Skript nachgeholt
+- [ ] Angebote, Auftragsbestätigungen und Lieferscheine im Archiv, fehlende PDFs nachgereicht
 - [ ] API-Schlüssel in Haben entfernt und in Lexware Office widerrufen

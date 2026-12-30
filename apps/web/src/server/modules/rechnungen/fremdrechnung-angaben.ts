@@ -57,7 +57,9 @@ export const foreignInvoiceAngabenSchema = z.strictObject({
     ),
   buyerContact: fremderKundeSchema
     .optional()
-    .describe("Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers; unbekannte Felder ergänzt der Nutzer"),
+    .describe(
+      "Anschrift des Kunden für „Neuen Kunden anlegen“, bei einer Gutschrift die des Ausstellers, bei einem Sammelkontakt ohne E-Rechnung der Empfänger; unbekannte Felder ergänzt der Nutzer",
+    ),
   taxTreatment: z.enum(TAX_TREATMENT_KEYS).optional().describe("Umsatzsteuer-Behandlung wie bei Rechnungsentwürfen"),
   taxes: z
     .array(

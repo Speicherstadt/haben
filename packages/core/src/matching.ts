@@ -43,6 +43,8 @@ export interface OpenItem {
   /** Offener Betrag mit dem Vorzeichen, das die Zahlung auf dem Konto hätte */
   open: Cents;
   partyName: string;
+  /** Abweichender Empfänger auf einem Sammelkontakt (#4484); zählt beim Namensvergleich statt `partyName` */
+  empfaenger?: string;
   partyIbans: string[];
   /** Währung der Rechnung bzw. des Belegs; open ist immer in Euro umgerechnet */
   currency?: string;

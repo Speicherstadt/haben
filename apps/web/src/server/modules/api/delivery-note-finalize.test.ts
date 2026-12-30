@@ -146,7 +146,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
   });
 
   it("schreibt mit dem Recht fest: Nummer, PDF, wiederholbar ohne zweite Nummer", async () => {
-    const { note } = await entwurf();
+    const { note } = await entwurf("paket-1", { issueDate: "2026-10-05" });
     const bearer = await festschreiber();
     const response = await festschreiben(note.id, bearer);
     expect(response.status).toBe(200);
@@ -221,7 +221,7 @@ describe.skipIf(!testDatabaseUrl)("Lieferschein zur Rechnung über die REST-API 
   });
 
   it("ein wiederholter Aufruf nach dem Storno der Rechnung liefert den festgeschriebenen Lieferschein", async () => {
-    const { rechnung, note } = await entwurf();
+    const { rechnung, note } = await entwurf("paket-1", { issueDate: "2026-10-05" });
     const bearer = await festschreiber();
     expect((await festschreiben(note.id, bearer)).status).toBe(200);
     await rechnungen.cancelInvoice(actor, rechnung.id, "2026-10-06");

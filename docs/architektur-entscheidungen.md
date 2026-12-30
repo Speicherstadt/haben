@@ -87,7 +87,7 @@ Eine Vorlage statt zweier, die auseinanderlaufen können; Umbrüche und Seiten s
 | 0,25 | 13 ms | 205 ms |
 | 0,1 | 198 ms | 603 ms |
 
-Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Netz und wird nach 5 s hart beendet (`render-client.ts`).
+Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Netz und wird nach 5 s oder ab 1 GB belegtem Speicher hart beendet (`render-client.ts`).
 
 ## Belegvorschau aus Seitenbildern vom Server, MuPDF im eigenen Prozess
 

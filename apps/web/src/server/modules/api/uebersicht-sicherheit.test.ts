@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 
 /*
  * Angriffe auf GET /uebersicht und GET /offene-posten (#297): Jeder Test führt den Angriff aus und erwartet das sichere
@@ -77,13 +78,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API Übersicht und offene Posten: Angrif
 
   const mit = (tokenValue: string, weitere: Record<string, string> = {}) => ({ headers: { Authorization: `Bearer ${tokenValue}`, ...weitere } });
 
-  async function entwurf(name = "Behandlung") {
+  async function entwurf(name = "Behandlung", tag = "2026-09-01") {
     return rechnungen.createDraft(
       actor,
       rechnungen.draftSchema.parse({
         contactId,
-        issueDate: "2026-09-01",
-        serviceFrom: "2026-09-01",
+        issueDate: tag,
+        serviceFrom: tag,
         serviceTo: null,
         paymentTermDays: 14,
         paymentMethod: "ueberweisung",
@@ -97,8 +98,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API Übersicht und offene Posten: Angrif
     );
   }
 
-  async function offeneRechnung() {
-    const draft = await entwurf();
+  async function offeneRechnung(tag?: string) {
+    const draft = await entwurf(undefined, tag);
     return rechnungen.finalizeInvoice(actor, draft.id, (await import("../auswertungen/test-umsatz-stand.ts")).kleinunternehmerStand);
   }
 
@@ -197,7 +198,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API Übersicht und offene Posten: Angrif
   });
 
   it("verrät weder Steuernummer, USt-IdNr., IBAN noch Zertifikat oder Schlüssel der Zahlungsdienstleister", async () => {
-    await offeneRechnung();
+    // Von heute: Seit einer älteren wären Voranmeldungen überfällig, und die Übersicht nennt nur die ersten fünf offenen Fristen
+    await offeneRechnung(today());
     // Zertifikat, das bald abläuft, und eine Anbieterfreigabe, die bald abläuft: beide erzeugen eine Frist in der Übersicht
     const bald = new Date(Date.now() + 5 * 86_400_000);
     await sql`insert into elster_certificates (filename, ciphertext, valid_until, active)

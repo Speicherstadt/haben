@@ -15,5 +15,5 @@ Zusätzlich zu den Schritten unter „Lohnsteuer: PAP“:
 1. Das Schreiben zur Bekanntmachung lesen: ab wann der neue PAP gilt und wie die Monate davor zu korrigieren sind (§ 41c EStG).
 2. Gilt er für das ganze Jahr: mit dem Eintrag in `PAP_JAHRE` den in `PAP_UEBERGANG` entfernen. Gilt er erst ab einem Monat: `lohnsteuer()` wählt bisher nur nach dem Jahr und braucht dann den Monat; davor bleibt es beim PAP des Vorjahres. In beiden Fällen in `packages/core/src/sozialversicherung/werte.test.ts` den PAP des Jahres und in `LOHN_BMF` die neuen Beträge eintragen.
 3. Festgeschriebene Abrechnungen mit dem Vermerk sind nach dem alten PAP gerechnet: im Pull Request sagen, wie die Korrektur geht.
-4. Offene Entwürfe mit dem Vermerk lehnt `festschreiben` (`apps/web/src/server/modules/lohn/payroll.ts`) dann ab, sie sind neu zu berechnen. Die Meldung dort nennt nur geänderte Firmendaten als Grund: den neuen PAP ergänzen.
+4. Offene Entwürfe mit dem Vermerk lehnt `festschreiben` (`apps/web/src/server/modules/lohn/payroll.ts`) dann ab, sie sind neu zu berechnen.
 5. Doku: in `docs/lohn.md` den Absatz zum vorläufigen Jahr ersetzen (wie die Monate davor zu korrigieren sind), in `docs/roadmap.md` den Satz streichen, in `docs/lohn-pflichten.md` den PAP als Quelle nennen.

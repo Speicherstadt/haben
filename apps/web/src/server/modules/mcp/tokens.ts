@@ -66,6 +66,7 @@ export const TOKEN_SCOPES = [
   "leistungen:schreiben",
   "bank:lesen",
   "bank:importieren",
+  "kontoauszuege:anlegen",
   "uebersicht:lesen",
   "webhooks:verwalten",
   "adressbuch:lesen",
@@ -113,6 +114,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "leistungen:schreiben": "API: Leistungseinträge lesen, anlegen und löschen (Zeiterfassung)",
   "bank:lesen": "API: Bankumsätze aller Konten, auch privater, mit Gegenpartei, Verwendungszweck und Zuordnungen lesen; ordnet nichts zu und bucht nichts",
   "bank:importieren": "API: Bankumsätze in freigegebene Quellen liefern; liest keine Umsätze und bucht nichts",
+  "kontoauszuege:anlegen":
+    "API: Kontoauszüge als Datei hochladen (landen als Entwurf ohne Umsätze); liest keine Umsätze; Ändern, Löschen, Festschreiben und Stornieren bleiben in Haben",
   "uebersicht:lesen":
     "API: Stand auf einen Blick und offene Posten lesen: Summen, Fristen und einzelne offene Rechnungen und Belege mit Kunde oder Lieferant; keine einzelnen Bankumsätze",
   "webhooks:verwalten": "API: Eigene Webhooks anlegen, lesen, testen und löschen, nur für Ereignisse zu Daten, die das Token lesen darf",

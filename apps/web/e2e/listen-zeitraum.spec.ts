@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { SESSION } from "./daten.ts";
+import { currentYear, SESSION } from "./daten.ts";
 import { gehe } from "./warten.ts";
 
 /**
@@ -37,7 +37,7 @@ async function eigenerZeitraumOhneTreffer(page: Page, leiste: string, leer: stri
 
 test("Bank: Zeitraum nach Buchungsdatum in der Filterleiste", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
-  const jahr = new Date().getFullYear();
+  const jahr = currentYear();
   const filter = page.getByRole("search", { name: "Umsätze filtern" });
   await filter.getByRole("button", { name: "Zeitraum wählen" }).click();
   await fenster(page)

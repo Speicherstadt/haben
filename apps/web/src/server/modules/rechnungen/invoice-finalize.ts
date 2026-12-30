@@ -1,4 +1,13 @@
-import { formatRateMonth, KAUTION_IN_KORREKTUR, kautionProblem, outgoingTaxIssues, rateMonth, TAX_TREATMENTS, type InvoiceTotals } from "@haben/core";
+import {
+  formatRateMonth,
+  KAUTION_IN_KORREKTUR,
+  kautionProblem,
+  outgoingTaxIssues,
+  rateMonth,
+  TAX_TREATMENTS,
+  type InvoiceTotals,
+  kaeuferAnzeige,
+} from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -294,7 +303,7 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
     { erloese: erloeseJeKost1(positionen, totals.taxes, waehrung) },
   );
 
-  await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${buyer.name}`, positionen, waehrung);
+  await postInvoice(tx, invoice, totals, company, corrects, `${invoiceTitle(invoice)} ${number} · ${kaeuferAnzeige(buyer)}`, positionen, waehrung);
   // Festgeschrieben bzw. storniert: welche Rechnung das Angebot abrechnet, kann sich damit ändern
   await syncQuoteBilling(tx, quoteIds);
   await melden(tx, "rechnung.festgeschrieben", id);

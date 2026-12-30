@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { wechseltageSetzen } from "../../db/test-protokoll.ts";
+import { kleinunternehmerGespeichertAm } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today as heute } from "../../today.ts";
 import type { DocumentInput } from "./beleg-schema.ts";
@@ -64,11 +64,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach einem Wechsel zum oder vom Kle
     await firma(kontenrahmen, versteuerung, false);
     await kleinunternehmerAb2026();
   }
-  async function kleinunternehmerAb2026() {
-    await sql`update company set kleinunternehmer = true`;
-    const [wechsel] = await sql<{ id: number }[]>`select id::int from kleinunternehmer_changes where kleinunternehmer order by id desc limit 1`;
-    await wechseltageSetzen(sql, { [wechsel!.id]: "2026-01-10" });
-  }
+  const kleinunternehmerAb2026 = () => kleinunternehmerGespeichertAm(sql, "2026-01-10");
   /** Bis 2025 Kleinunternehmer, „Regelbesteuerung ab 01.01.2026“ */
   async function regelbesteuertSeit2026(kontenrahmen = "SKR03", versteuerung = "ist") {
     await firma(kontenrahmen, versteuerung, true);

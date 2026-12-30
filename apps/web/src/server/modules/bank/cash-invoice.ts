@@ -1,5 +1,15 @@
 import { insertCashEntry } from "./settlement-store.ts";
-import { advancePaymentDateProblem, formatEuro, invoiceCashPaymentPosting, invoiceOpen, type Cents, type SkontoZahlfrist, inCents } from "@haben/core";
+import {
+  advancePaymentDateProblem,
+  formatEuro,
+  invoiceCashPaymentPosting,
+  invoiceOpen,
+  type Cents,
+  type SkontoZahlfrist,
+  inCents,
+  kontaktMitEmpfaenger,
+  kaeuferAnzeige,
+} from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -98,7 +108,7 @@ export async function createCashInvoiceEntry(actor: string, input: CashInvoiceIn
     const ausfall = parsed.skonto ? await ausfallNachErstattung(tx, invoice.id, open - parsed.amount) : undefined;
     const { shares: taxShares, kost1 } = await zahlungMitAusbuchung(tx, invoice.id, totals, parsed.amount, ausfall);
     const id = crypto.randomUUID();
-    const text = parsed.text || `Rechnung ${invoice.number} · ${invoice.buyer?.name ?? ""}`.replace(/ · $/, "");
+    const text = parsed.text || `Rechnung ${invoice.number} · ${kaeuferAnzeige(invoice.buyer)}`.replace(/ · $/, "");
     const journalEntryId = await post(tx, books, {
       date: parsed.date,
       description: text,
@@ -175,7 +185,7 @@ export async function cashInvoiceCandidates(): Promise<CashInvoiceCandidate[]> {
       id: i.id,
       number: i.number,
       date: i.date,
-      customer: i.partyName,
+      customer: kontaktMitEmpfaenger(i.partyName, i.empfaenger),
       open: i.open,
       skonto: i.skonto ?? [],
       offeneKorrektur: (i.openCorrections?.length ?? 0) > 0,

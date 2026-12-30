@@ -20,7 +20,7 @@ Pflicht.
 
 ### Sammelkontakt
 
-Nur für Kunden: ein Kontakt für viele Privatkunden, etwa „Webshop-Kunden“. Rechnungen eines Webshops an Käufer ohne USt-IdNr. lassen sich ihm zuordnen, ohne für jede Person einen Kontakt anzulegen ([Sammelkontakt für Privatkunden](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden)).
+Nur für Kunden: ein Kontakt für viele Privatkunden, etwa „Webshop-Kunden“. Rechnungen eines Webshops an Käufer ohne USt-IdNr. lassen sich ihm zuordnen, ohne für jede Person einen Kontakt anzulegen ([Sammelkontakt für Privatkunden](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden)). Den [Empfänger](rechnungen-fremdsystem-kunden.md#empfänger) einer solchen Rechnung zeigt Haben neben dem Kontakt.
 
 Wer die Rolle Kunde abwählt, verliert das Kennzeichen.
 
