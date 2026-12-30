@@ -20,7 +20,9 @@ export type Zuordnung = { assetId: string; zuordnung: { iabId: string; hinzurech
  */
 export function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {
   const anschaffung = wirtschaftsjahrNummer(anlage.acquisitionDate, beginnMonat);
-  return anschaffung > jahr && anschaffung <= jahr + 3 && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
+  // Im Bau steht das Jahr erst mit der Fertigstellung fest; Frist und Grenze prüft dann completeAsset (#3466)
+  const imJahr = anlage.construction !== null || (anschaffung > jahr && anschaffung <= jahr + 3);
+  return imJahr && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
 }
 
 export function IabZuordnungsformular({

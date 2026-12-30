@@ -18,7 +18,8 @@ type IabDaten = Awaited<ReturnType<typeof getIabFn>>;
 export type Position = IabDaten["bestand"][number];
 export type Betriebe = IabDaten["betriebe"];
 type Zuordnung = IabDaten["zuordnungen"][number];
-export type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: string | null; bookedYears: number[] };
+/** Zeile des Verzeichnisses; `construction` ist gesetzt, solange die Anlage in diesem Jahr im Bau ist */
+export type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: string | null; bookedYears: number[]; construction: object | null };
 
 const fristAbgelaufen = (row: Position, wj: WirtschaftsjahrEinstellung) => row.jahr + 3 < laufendesJahr(wj.beginnMonat);
 
