@@ -1,4 +1,4 @@
-import { belegartWorte, formatEuro, KORREKTUR_MIT_KAUTION, positionNumbers } from "@haben/core";
+import { belegartWorte, formatEuro, KORREKTUR_MIT_KAUTION, positionNumbers, kaeuferAnzeige } from "@haben/core";
 import { useNavigate, useRouter, getRouteApi } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -234,7 +234,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         title={`${wort} stornieren?`}
         facts={[
           { label: "Nummer", value: invoice.number ?? "–" },
-          ...(buyer ? [{ label: "Kunde", value: buyer.name }] : []),
+          ...(buyer ? [{ label: "Kunde", value: kaeuferAnzeige(buyer) }] : []),
           { label: "Betrag", value: formatEuro(invoice.gross), strong: true },
         ]}
         confirmLabel="Stornieren"

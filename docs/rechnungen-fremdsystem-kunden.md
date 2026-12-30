@@ -42,9 +42,9 @@ Weicht der Name vom Kontakt ab, steht er in Klammern dahinter, etwa „Webshop-K
 - in Rechnungsliste, Übersicht, Mahnwesen und Zahlungserinnerungen, bei der Barzahlung und in den Quellen der Umsatzsteuer;
 - in den Buchungstexten; der DATEV-Export kürzt sie wie jeden auf 60 Zeichen.
 
-Die Suche findet die Rechnung auch unter diesem Namen. Im [Bankabgleich](bank-vorschlaege.md) zählt er für **Name passt**, vor einer Mahnung und als Gegenpartei einer Zahlung von Hand anstelle des Kontakts. REST-API, MCP und Exporte nennen den Kontakt allein.
+Die Suche findet die Rechnung auch unter diesem Namen. Im [Bankabgleich](bank-vorschlaege.md) zählt er für **Name passt**, vor einer Mahnung und als Gegenpartei einer Zahlung von Hand anstelle des Kontakts. REST-API, MCP und die Kundenspalten der Exporte nennen den Kontakt allein; Buchungstexte nennen den Empfänger auch im Export.
 
-Rechnungen, die schon übernommen sind, bleiben ohne Empfänger.
+Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger aus ihrer eigenen E-Rechnung. Rechnungen, die schon übernommen sind, bleiben ohne Empfänger.
 
 ### Buchung und Mahnung
 

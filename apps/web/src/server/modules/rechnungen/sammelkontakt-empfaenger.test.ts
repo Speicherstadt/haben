@@ -167,6 +167,19 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
     expect((await zeile(id)).empfaenger).toEqual({ name: "Erika Muster" });
   });
 
+  it("belegt die Zahlung von Hand und die Barzahlung mit dem Empfänger vor", async () => {
+    const contactId = await setup("SKR03", "ist");
+    const { id } = await uebernehmen(contactId, { dueDate: "2026-10-16" });
+    expect(await bank.vonHandVorlage({ kind: "invoice", invoiceId: id })).toMatchObject({ counterpartyName: "Erika Muster" });
+    expect((await bank.cashInvoiceCandidates()).map((c) => c.customer)).toEqual(["Webshop-Kunden (Erika Muster)"]);
+  });
+
+  it("liest beim PDF den Empfänger aus den Angaben der REST-API in den Vorschlag", async () => {
+    await setup("SKR03", "ist");
+    const vorschlag = await foreign.foreignInvoiceProposal({ bytes: pdf, filename: "WS-2001.pdf", mimeType: "application/pdf" }, { buyerContact: erika });
+    expect(vorschlag).toMatchObject({ from: null, buyerContact: erika });
+  });
+
   it("ändert ohne Sammelkontakt nichts, auch mit Empfänger in der Datei", async () => {
     const contactId = await setup("SKR03", "ist", false, "Erika Muster");
     const { id } = await uebernehmen(contactId, { empfaenger: { name: "Jemand anderes" } });

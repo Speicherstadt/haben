@@ -37,7 +37,6 @@ function attachSharedOrderReferences(
   }
 }
 
-/** Festgeschriebene Rechnungen und Korrekturen, dazu die Stornos, mit Kontakt und Bestellnummern */
 /** Kunde der Rechnung, auf einem Sammelkontakt mit dem abweichenden Empfänger (#4484) */
 function partei(buyer: Buyer | null): Pick<OpenItem, "partyName" | "empfaenger"> {
   const partyName = buyer?.name ?? "";
@@ -45,6 +44,7 @@ function partei(buyer: Buyer | null): Pick<OpenItem, "partyName" | "empfaenger">
   return { partyName, ...(empfaenger ? { empfaenger } : {}) };
 }
 
+/** Festgeschriebene Rechnungen und Korrekturen, dazu die Stornos, mit Kontakt und Bestellnummern */
 async function finalInvoiceRows(q: Db | Tx) {
   const invoices = await q
     .select({

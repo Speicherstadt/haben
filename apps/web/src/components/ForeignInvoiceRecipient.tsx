@@ -9,17 +9,18 @@ import { Field } from "./Field.tsx";
 
 type Proposal = Awaited<ReturnType<typeof readForeignInvoice>>["proposal"];
 
+/** Anschrift und E-Mail der Angaben gehören zu ihrem Namen; ein geänderter Name steht allein */
+export function empfaengerAngabe({ from, buyerContact }: Pick<Proposal, "from" | "buyerContact">, name: string, sammelkontakt: boolean) {
+  if (!sammelkontakt || from !== null || !name.trim()) return undefined;
+  if (name !== buyerContact?.name) return { name };
+  const { strasse, plz, ort, land, email } = buyerContact;
+  return { name, strasse, plz, ort, land, email };
+}
+
 export function useEmpfaenger(proposal: Proposal) {
-  const vorschlag = proposal.buyerContact;
-  const [name, setName] = useState(vorschlag?.name ?? "");
+  const [name, setName] = useState(proposal.buyerContact?.name ?? "");
   const ausDatei = proposal.from !== null;
-  /** Anschrift und E-Mail der Angaben gehören zu ihrem Namen; ein geänderter Name steht allein */
-  function angabe(sammelkontakt: boolean) {
-    if (!sammelkontakt || ausDatei || !name.trim()) return undefined;
-    if (name !== vorschlag?.name) return { name };
-    const { strasse, plz, ort, land, email } = vorschlag;
-    return { name, strasse, plz, ort, land, email };
-  }
+  const angabe = (sammelkontakt: boolean) => empfaengerAngabe(proposal, name, sammelkontakt);
   return { name, setName, ausDatei, angabe, anzeige: ausDatei ? proposal.buyerName : name };
 }
 
