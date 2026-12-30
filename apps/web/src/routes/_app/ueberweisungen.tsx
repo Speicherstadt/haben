@@ -8,6 +8,7 @@ import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createSepaTransferFn, getTransferPage } from "../../server/functions/sepa.ts";
 import { groupedIban, KontoUndDatum, ladeUeberweisung } from "../../components/SepaDatei.tsx";
+import { Zahlungsaufstellung } from "../../components/Zahlungsaufstellung.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
@@ -58,8 +59,8 @@ function TransferForm({ data }: { data: Data }) {
   const [skonto, setSkonto] = useState<Set<string>>(new Set());
   const [executionDate, setExecutionDate] = useState(data.today);
   const payable = data.candidates.filter((c) => c.problem === null);
-  const offer = (c: Candidate) => (c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, executionDate, c.open) : null);
-  const amountOf = (c: Candidate) => c.open - (skonto.has(c.documentId) ? (offer(c)?.amount ?? 0) : 0);
+  const offer = (c: Candidate) => (c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, executionDate, c.zahlbetrag) : null);
+  const amountOf = (c: Candidate) => c.zahlbetrag - (skonto.has(c.documentId) ? (offer(c)?.amount ?? 0) : 0);
   const chosen = payable.filter((c) => selected.has(c.documentId));
   const total = chosen.reduce((sum, c) => sum + amountOf(c), 0);
 
@@ -191,6 +192,11 @@ function CandidateRow(props: {
             Überweisung erzeugt am {formatDateTime(last.createdAt)} ({formatEuro(last.amount)})
           </span>
         )}
+        {c.aufstellung && (
+          <div className="small">
+            <Zahlungsaufstellung {...c.aufstellung} name={`Beträge der Rechnung ${label}`} />
+          </div>
+        )}
         {offer && (
           <label className="checkbox">
             <input type="checkbox" checked={props.skonto} disabled={c.problem !== null} onChange={(e) => props.onSkonto(e.target.checked)} />
@@ -213,6 +219,12 @@ function CandidateRow(props: {
                 </Link>
               </>
             )}
+            {c.problemImBankabgleich && (
+              <>
+                {" "}
+                <Link to="/bank">Zum Bankabgleich</Link>
+              </>
+            )}
           </span>
         ) : (
           <>
@@ -230,10 +242,10 @@ function CandidateRow(props: {
         )}
       </div>
       <div className="num">
-        {formatEuro(props.amount)}
-        {props.amount !== c.open && (
+        {formatEuro(c.zahlbetrag === 0 ? c.open : props.amount)}
+        {props.amount !== c.zahlbetrag && (
           <span className="small muted" style={{ display: "block" }}>
-            statt {formatEuro(c.open)}
+            statt {formatEuro(c.zahlbetrag)}
           </span>
         )}
       </div>

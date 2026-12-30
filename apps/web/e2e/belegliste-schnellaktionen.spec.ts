@@ -35,6 +35,16 @@ async function pruefePdfLinks(page: Page, zeile: Locator) {
   expect(printResp.headers()["content-disposition"]).toContain("inline");
 }
 
+const festgeschrieben = (page: Page) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasNotText: "Entwurf" }).first();
+
+/** Die oberste festgeschriebene Zeile, an ihrem Beleg festgemacht: Andere Specs legen nebenher Belege an, die dann oben stehen */
+async function festeZeile(page: Page): Promise<Locator> {
+  const href = await festgeschrieben(page).locator("a.table-row").getAttribute("href");
+  const zeile = page.locator(`.doc-wrap:has(> a.table-row[href="${href}"])`);
+  await expect(zeile).toBeVisible();
+  return zeile;
+}
+
 let entwurfLieferscheinUrl = "";
 
 test.beforeAll(async ({ browser }) => {
@@ -91,8 +101,7 @@ test.afterAll(async ({ browser }) => {
 test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffnen, Kopieren und axe", async ({ page }) => {
   await teilenNachstellen(page);
   await gehe(page, "/rechnungen");
-  const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
-  await expect(zeile).toBeVisible();
+  const zeile = await festeZeile(page);
 
   await pruefePdfLinks(page, zeile);
 
@@ -148,8 +157,7 @@ test("Rechnungsliste: PDF-Download, Drucken, Tastatur-Menü, Zeilenklick, Öffne
 test("Rechnungsliste bündelt Schnellaktionen am Handy im ⋯-Menü ohne Überlauf", async ({ page }) => {
   await page.setViewportSize(HANDY);
   await gehe(page, "/rechnungen");
-  const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
-  await expect(zeile).toBeVisible();
+  const zeile = await festeZeile(page);
 
   await expect(zeile.locator(".zeilen-aktionen-direkt").first()).toBeHidden();
   const menueKnopf = zeile.getByRole("button", { name: /^Aktionen:/ });
@@ -168,8 +176,7 @@ test("Rechnungsliste bündelt Schnellaktionen am Handy im ⋯-Menü ohne Überla
 test("Angebotsliste: PDF-Download, Drucken und Kopieren mit Aufräumen", async ({ page }) => {
   await teilenNachstellen(page);
   await gehe(page, "/angebote");
-  const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
-  await expect(zeile).toBeVisible();
+  const zeile = await festeZeile(page);
 
   await pruefePdfLinks(page, zeile);
 
@@ -199,8 +206,7 @@ test("Angebotsliste: PDF-Download, Drucken und Kopieren mit Aufräumen", async (
 
 test("Auftragsbestätigungen: PDF-Download (attachment), Drucken (inline) und Öffnen", async ({ page }) => {
   await gehe(page, "/auftragsbestaetigungen");
-  const zeile = page.locator(".doc-wrap:has(> .zeilen-aktionen)").first();
-  await expect(zeile).toBeVisible();
+  const zeile = await festeZeile(page);
 
   await pruefePdfLinks(page, zeile);
 
@@ -242,7 +248,6 @@ test("Lieferscheine: festgeschriebener mit PDF-Knöpfen, Entwurf ohne PDF-Knöpf
 });
 
 const zeileMit = (page: Page, text: string | RegExp) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasText: text }).first();
-const festgeschrieben = (page: Page) => page.locator(".doc-wrap:has(> .zeilen-aktionen)").filter({ hasNotText: "Entwurf" }).first();
 
 async function teilenAusMenue(zeile: Locator) {
   await zeile.getByRole("button", { name: /^Aktionen:/ }).click();

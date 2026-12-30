@@ -1,6 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
@@ -265,19 +264,7 @@ test("REST-API: Token mit Rechten anlegen, Rechnungsentwurf mit Bestellnummer un
   await hinweisErscheint(folge, () => page.keyboard.press("Space"), /^„Belege buchen“ schließt das Lesen unter „Belege“ ein\. .* entfernen\.$/, [belege]);
   await expect(buchen).toBeFocused();
   await expect(stufe("Lesen")).toHaveAttribute("aria-pressed", "true");
-  // Eine eigene Auswahl in der Zeile bleibt ohne den Haken stehen, auch „Lesen“, das schon gedrückt aussah; der Hinweis nennt dann „Aus“ dazu
-  for (const eigene of ["Lesen", "Hochladen"]) {
-    await stufe(eigene).click();
-    await expect(folge).toHaveText(/entfernen und „Belege“ auf „Aus“ stellen\.$/);
-    await buchen.focus();
-    await page.keyboard.press("Space");
-    await expect(buchen).not.toBeChecked();
-    await expect(folge).toHaveText("");
-    await expect(stufe(eigene)).toHaveAttribute("aria-pressed", "true");
-    await stufe("Aus").click();
-    await expect(stufe("Aus")).toHaveAttribute("aria-pressed", "true");
-    await buchen.check();
-  }
+  // Die eigene Auswahl in der Zeile samt Hinweis prüft McpTokenAnlegen.test.ts
   await buchen.uncheck();
   await expect(stufe("Aus")).toHaveAttribute("aria-pressed", "true");
 
@@ -378,90 +365,63 @@ test("REST-API: Rechte zum Festschreiben und Mahnen nur mit Quelle (#1918, #3562
   expect(entwurf.status()).toBe(201);
   const invoice = (await entwurf.json()) as { id: string };
 
-  await go("/einstellungen?bereich=ki");
-  await form.getByLabel("Name").fill("Shop-Festschreiben");
-  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte", { exact: true }).click();
-  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await form.getByLabel("Quelle des Dienstes").click();
-  await page.getByRole("option", { name: "e2eshop", exact: true }).click();
-  await sitzungAuffrischen(DURCHLAUF);
-  await form.getByRole("button", { name: "Token anlegen" }).click();
-  const festschreiben = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Festschreiben“/).inputValue()}` };
-  await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
-
-  // Unbezahlte Entwürfe nur mit dem Haken, den es erst mit dem Recht zum Festschreiben gibt und der aus ist (#3558)
+  // Was die Token danach dürfen, prüfen invoice-finalize.test.ts, rechnung-mahnung.test.ts und delivery-note-finalize.test.ts;
+  // hier nur das Formular und die Liste
   await go("/einstellungen?bereich=ki");
   await form.getByLabel("Name").fill("Shop-Abo");
   await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
   await rechte.getByText("Weitere Rechte", { exact: true }).click();
+  const festschreiben = rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ });
+  const mahnen = rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ });
+  const lieferscheine = rechte.getByRole("checkbox", { name: /lieferscheine:festschreiben/ });
+  const quelle = form.getByLabel("Quelle des Dienstes");
+
+  // Unbezahlte Entwürfe nur mit dem Haken, den es erst mit dem Recht zum Festschreiben gibt und der aus ist (#3558)
   const unbezahlt = form.getByRole("checkbox", { name: /Auch unbezahlte Entwürfe festschreiben/ });
   await expect(unbezahlt).toHaveCount(0);
-  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await festschreiben.check();
   await expect(unbezahlt).not.toBeChecked();
   await unbezahlt.check();
   // Ohne das Recht verschwindet der Haken und ist beim nächsten Mal wieder aus
-  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).uncheck();
+  await festschreiben.uncheck();
   await expect(unbezahlt).toHaveCount(0);
-  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
+  await festschreiben.check();
   await expect(unbezahlt).not.toBeChecked();
+  await festschreiben.uncheck();
+
+  // Mahnen gilt ohne den Haken für unbezahlte Entwürfe (#3562). Mit beiden Rechten eine Quelle für beide, unter dem
+  // Festschreiben samt Haken; ohne Festschreiben wandert sie zum Mahnen
+  await mahnen.check();
+  await expect(unbezahlt).toHaveCount(0);
+  await festschreiben.check();
+  await expect(quelle).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(1);
+  await festschreiben.uncheck();
+  await expect(quelle).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(0);
+  await mahnen.uncheck();
+
+  // Lieferscheine zur Rechnung festschreiben: eigenes Recht derselben Quelle (#3646)
+  await lieferscheine.check();
+  await expect(quelle).toHaveCount(1);
+  await expect(unbezahlt).toHaveCount(0);
+  await lieferscheine.uncheck();
+
+  await festschreiben.check();
   await unbezahlt.check();
-  await form.getByLabel("Quelle des Dienstes").click();
+  await mahnen.check();
+  await quelle.click();
   await page.getByRole("option", { name: "e2eshop", exact: true }).click();
   await sitzungAuffrischen(DURCHLAUF);
   await form.getByRole("button", { name: "Token anlegen" }).click();
   await expect(page.getByLabel(/Token für „Shop-Abo“/)).toBeVisible();
   await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, auch unbezahlte Entwürfe/)).toBeVisible();
-  await expect(page.getByText(/Nur für Rechnungen der Quelle e2eshop, nur „Bereits bezahlt“/)).toBeVisible();
-
-  // Ohne „Bereits bezahlt“ bleibt der Entwurf stehen; so ändert der Test keine Nummern und keine Buchungen
-  const abgelehnt = await page.request.post(`/api/v1/rechnungen/${invoice.id}/festschreiben`, { headers: festschreiben, data: {} });
-  expect(abgelehnt.status()).toBe(422);
-  expect(((await abgelehnt.json()) as { error: { message: string } }).error.message).toMatch(/Bereits bezahlt/);
-
-  // Mahnen gilt für dieselbe Quelle, ohne den Haken für unbezahlte Entwürfe (#3562)
-  await go("/einstellungen?bereich=ki");
-  await form.getByLabel("Name").fill("Shop-Mahnen");
-  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte", { exact: true }).click();
-  await rechte.getByRole("checkbox", { name: /rechnungen:mahnen/ }).check();
-  await expect(unbezahlt).toHaveCount(0);
-  // Mit beiden Rechten eine Quelle für beide, unter dem Festschreiben samt Haken; ohne Festschreiben wandert sie zum Mahnen
-  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).check();
-  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(1);
-  await expect(unbezahlt).toHaveCount(1);
-  await rechte.getByRole("checkbox", { name: /rechnungen:festschreiben/ }).uncheck();
-  await expect(form.getByLabel("Quelle des Dienstes")).toHaveCount(1);
-  await expect(unbezahlt).toHaveCount(0);
-  await form.getByLabel("Quelle des Dienstes").click();
-  await page.getByRole("option", { name: "e2eshop", exact: true }).click();
-  await sitzungAuffrischen(DURCHLAUF);
-  await form.getByRole("button", { name: "Token anlegen" }).click();
-  const mahnen = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Mahnen“/).inputValue()}` };
-  await expect(page.getByText(/^Nur für Rechnungen der Quelle e2eshop$/)).toBeVisible();
   // Einen Entwurf mahnt das Token nicht, den Mahnstand liest es mit
-  const mahnung = await page.request.post(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: mahnen, data: { level: 1 } });
+  const abo = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Abo“/).inputValue()}` };
+  const mahnung = await page.request.post(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: abo, data: { level: 1 } });
   expect(mahnung.status()).toBe(422);
   expect(((await mahnung.json()) as { error: { message: string } }).error.message).toMatch(/Entwurf/);
-  expect((await page.request.get(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: mahnen })).status()).toBe(404);
-
-  // Lieferscheine zur Rechnung festschreiben: eigenes Recht derselben Quelle (#3646)
-  await go("/einstellungen?bereich=ki");
-  await form.getByLabel("Name").fill("Shop-Lieferscheine");
-  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
-  await rechte.getByText("Weitere Rechte", { exact: true }).click();
-  await rechte.getByRole("checkbox", { name: /lieferscheine:festschreiben/ }).check();
-  await expect(unbezahlt).toHaveCount(0);
-  await form.getByLabel("Quelle des Dienstes").click();
-  await page.getByRole("option", { name: "e2eshop", exact: true }).click();
-  await sitzungAuffrischen(DURCHLAUF);
-  await form.getByRole("button", { name: "Token anlegen" }).click();
-  const lieferscheine = { Authorization: `Bearer ${await page.getByLabel(/Token für „Shop-Lieferscheine“/).inputValue()}` };
-  await expect(page.getByText(/^Nur für Lieferscheine der Quelle e2eshop$/)).toBeVisible();
-  // Ohne Lieferschein festzuschreiben, damit die Nummern der übrigen Tests bleiben: Das Recht reicht bis zur Suche
-  const unbekannt = "00000000-0000-4000-8000-000000000000";
-  expect((await page.request.post(`/api/v1/lieferscheine/${unbekannt}/festschreiben`, { headers: lieferscheine, data: {} })).status()).toBe(404);
-  expect((await page.request.post(`/api/v1/lieferscheine/${unbekannt}/festschreiben`, { headers: mahnen, data: {} })).status()).toBe(403);
+  expect((await page.request.get(`/api/v1/rechnungen/${invoice.id}/mahnungen`, { headers: abo })).status()).toBe(404);
   expect((await page.request.delete(`/api/v1/rechnungen/${invoice.id}`, { headers: auth })).status()).toBe(204);
 });
 
@@ -740,7 +700,7 @@ test("OAuth-Zustimmung steht auch unter anderer Schreibweise der Adresse in kein
   }
 });
 
-test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubletten", async ({ browser }) => {
+test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubletten", async () => {
   // Kontakte wie aus Excel unter Windows: Windows-1252, Semikolon; die E-Mail-Spalte heißt anders und wird von Hand zugeordnet
   const kontakte = [
     "Kundennummer;Firmenname;Straße;PLZ;Ort;Land;Elektronische Post;IBAN",
@@ -768,18 +728,8 @@ test("CSV-Import: Kontakte, Artikel und Anlagen mit Vorschau, Zuordnung und Dubl
   await expect(preview).toContainText("2 neu, 1 Dublette, 1 mit Fehlern");
   await expect(preview).toContainText("Gibt es schon (Name nordwerk software gmbh)");
   await expect(preview).toContainText("IBAN: „DE89 3704 0044 0532 0130 01“ ist ungültig");
-  // Barrierefreiheit mit Zuordnung und Vorschau, in eigenem Kontext (axe braucht ihn); barrierefreiheit.spec.ts sieht nur das leere Formular
-  const context = await browser.newContext({ storageState: await page.context().storageState() });
-  const axePage = await context.newPage();
-  await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
-  // Erst nach der Hydration wählen; sonst verwirft React die gewählte Datei
-  await warteAufHydrierung(axePage);
-  await axePage.getByLabel("CSV-Datei").setInputFiles([{ name: "kontakte.csv", mimeType: "text/csv", buffer: Buffer.from(kontakte, "latin1") }]);
-  await axePage.getByRole("button", { name: "Vorschau" }).click();
-  await expect(axePage.getByRole("region", { name: "Vorschau" })).toContainText("mit Fehlern");
-  const { violations } = await new AxeBuilder({ page: axePage }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-  await context.close();
+  // Barrierefreiheit mit Zuordnung und Vorschau; barrierefreiheit.spec.ts sieht nur das leere Formular
+  expect(await axeVerstoesse(page)).toEqual([]);
   await preview.getByRole("button", { name: "2 Kontakte übernehmen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "übernommen" })).toHaveText(
     "2 Kontakte übernommen, 1 Dublette und 1 fehlerhafte Zeile übersprungen.",
@@ -868,7 +818,7 @@ test("Anlage: Wechsel ohne Neuladen zwischen den baugleichen Anlagen aus dem Imp
   await expect(gespeichert).toHaveCount(0);
 });
 
-test("CSV-Import: Debitoren und Kreditoren aus DATEV-Stammdaten, Vorschlag nur mit Bestätigung (#472)", async ({ browser }) => {
+test("CSV-Import: Debitoren und Kreditoren aus DATEV-Stammdaten, Vorschlag nur mit Bestätigung (#472)", async () => {
   // Kopf und Spalten wie EXTF_GP_Stamm_*.csv aus sevDesk, Zeilen erfunden; Brückenbau Süd GmbH (K-900) kam im Test davor
   const spalten = readFileSync(new URL("../../../packages/import/test-fixtures/sevdesk/buchhaltung-2.0/extf-gp-stamm.csv", import.meta.url), "utf-8")
     .split(/\r?\n/)[1]!
@@ -895,17 +845,9 @@ test("CSV-Import: Debitoren und Kreditoren aus DATEV-Stammdaten, Vorschlag nur m
   await expect(preview.getByRole("row", { name: /Nordlicht Design GmbH/ })).toContainText("Debitor 10901 und Kreditor 70901: gleiche USt-IdNr. DE136695976");
   await expect(preview).toContainText("Debitor 10902 an „Brückenbau Süd GmbH“ vergeben (gleiche Kundennummer)");
   await expect(preview).toContainText("„8400“ ist kein Personenkonto");
-  // Barrierefreiheit mit dem Kontrollkästchen in der Tabelle, in eigenem Kontext wie im Test davor
-  const context = await browser.newContext({ storageState: await page.context().storageState() });
-  const axePage = await context.newPage();
-  await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
-  // Erst nach der Hydration wählen; sonst verwirft React die gewählte Datei
-  await warteAufHydrierung(axePage);
-  await axePage.getByLabel("CSV-Datei").setInputFiles(datei);
-  await axePage.getByRole("button", { name: "Vorschau" }).click();
-  await expect(axePage.getByRole("checkbox", { name: "Bestätigen" })).toBeVisible();
-  expect(await axeVerstoesse(axePage)).toEqual([]);
-  await context.close();
+  // Barrierefreiheit mit dem Kontrollkästchen in der Tabelle
+  await expect(preview.getByRole("checkbox", { name: "Bestätigen" })).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
   // Ohne Bestätigung bleibt der Vorschlag liegen; mit ihr bekommt der vorhandene Kontakt den Debitor
   await preview.getByRole("button", { name: "1 Kontakt übernehmen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "übernommen" })).toHaveText(
@@ -956,7 +898,7 @@ test("CSV-Import: Bei mehr als 200 Zeilen bleibt jeder Vorschlag aus DATEV-Stamm
   }
 });
 
-test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen oder überspringen (#472)", async ({ browser }) => {
+test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen oder überspringen (#472)", async () => {
   // Rheinpixel GmbH (Einrichtung) und Weinhaus Ahr GmbH (CSV-Import) stehen ohne Kreditor in Haben; der GP-Stamm nennt sie mit Kreditor
   const spalten = readFileSync(new URL("../../../packages/import/test-fixtures/sevdesk/buchhaltung-2.0/extf-gp-stamm.csv", import.meta.url), "utf-8")
     .split(/\r?\n/)[1]!
@@ -979,17 +921,9 @@ test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen o
   const wahl = (name: string) => preview.getByRole("group", { name: `Gleicher Name: ${name}` });
   await expect(wahl("Rheinpixel GmbH").getByRole("radio", { name: "Überspringen" })).toBeChecked();
   await expect(preview.getByRole("checkbox", { name: "Bestätigen" })).toHaveCount(0);
-  // Barrierefreiheit mit den Optionsfeldern in der Tabelle, in eigenem Kontext wie in den Tests davor
-  const context = await browser.newContext({ storageState: await page.context().storageState() });
-  const axePage = await context.newPage();
-  await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
-  // Erst nach der Hydrierung wählen, damit der neue Kontext die Dateiauswahl behält.
-  await warteAufHydrierung(axePage);
-  await axePage.getByLabel("CSV-Datei").setInputFiles(datei);
-  await axePage.getByRole("button", { name: "Vorschau" }).click();
-  await expect(axePage.getByRole("radio", { name: "Neu anlegen" }).first()).toBeVisible();
-  expect(await axeVerstoesse(axePage)).toEqual([]);
-  await context.close();
+  // Barrierefreiheit mit den Optionsfeldern in der Tabelle
+  await expect(preview.getByRole("radio", { name: "Neu anlegen" }).first()).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
   await wahl("Rheinpixel GmbH").getByRole("radio", { name: "Zuordnen" }).check();
   await wahl("Weinhaus Ahr GmbH").getByRole("radio", { name: "Neu anlegen" }).check();
   await preview.getByRole("button", { name: "2 Kontakte übernehmen" }).click();
@@ -1003,7 +937,7 @@ test("CSV-Import: Bei gleichem Namen wählt die Vorschau zuordnen, neu anlegen o
   await expect(page.getByRole("region", { name: "Kontaktliste" }).getByText("Weinhaus Ahr GmbH")).toHaveCount(2);
 });
 
-test("CSV-Import: Ein Kontakt mit nur gleicher E-Mail-Adresse lässt sich trotzdem anlegen, einzeln oder alle (#4167)", async ({ browser }) => {
+test("CSV-Import: Ein Kontakt mit nur gleicher E-Mail-Adresse lässt sich trotzdem anlegen, einzeln oder alle (#4167)", async () => {
   const zeilen = [
     "Kundennummer;Debitorennummer;Firmenname;E-Mail",
     "K-951;10951;Lindner Immobilien GmbH;post@lindner.example",
@@ -1037,16 +971,9 @@ test("CSV-Import: Ein Kontakt mit nur gleicher E-Mail-Adresse lässt sich trotzd
   await expect(wahl("Lindner Hosting GmbH")).not.toBeChecked();
   await expect(alle).toBeChecked({ indeterminate: true });
 
-  // Barrierefreiheit mit den Kontrollkästchen in der Tabelle, in eigenem Kontext wie in den Tests davor
-  const context = await browser.newContext({ storageState: await page.context().storageState() });
-  const axePage = await context.newPage();
-  await axePage.goto(new URL("/csv-import?art=kontakte", page.url()).toString());
-  await warteAufHydrierung(axePage);
-  await axePage.getByLabel("CSV-Datei").setInputFiles(datei);
-  await axePage.getByRole("button", { name: "Vorschau" }).click();
-  await expect(axePage.getByRole("checkbox", { name: "Trotzdem anlegen", exact: true }).first()).toBeVisible();
-  expect(await axeVerstoesse(axePage)).toEqual([]);
-  await context.close();
+  // Barrierefreiheit mit den Kontrollkästchen in der Tabelle
+  await expect(preview.getByRole("checkbox", { name: "Trotzdem anlegen", exact: true }).first()).toBeVisible();
+  expect(await axeVerstoesse(page)).toEqual([]);
 
   await preview.getByRole("button", { name: "2 Kontakte übernehmen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "übernommen" })).toHaveText("2 Kontakte übernommen, 2 Dubletten übersprungen.");

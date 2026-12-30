@@ -688,7 +688,8 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
           vierte = await freigeben([giro]);
         },
       );
-      expect(await zeilen()).toEqual([[vierte!.connectionId, "fehler", expect.stringContaining("Code ungültig")]]);
+      const grund = "Die Verbindung konnte nicht abgeschlossen werden: Enable Banking hat die Anfrage abgelehnt (HTTP 422).";
+      expect(await zeilen()).toEqual([[vierte!.connectionId, "fehler", grund]]);
       const neu = await freigeben([giro]);
       expect(await zeilen()).toEqual([[neu.connectionId, "aktiv", null]]);
     });

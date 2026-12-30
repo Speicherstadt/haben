@@ -7,7 +7,7 @@ description: >-
 
 # Welche Umsätze abgerufen werden
 
-Jeder Abruf wird wie eine Datei als Import gespeichert, mit Zeitraum und Kontostand. Die Bank zählt jeden Zugriff ohne dich; deshalb ruft Haben im Hintergrund höchstens einmal in 20 Stunden ab, auch nach einem Fehler.
+Jeder Abruf wird wie eine Datei als Import gespeichert, mit Zeitraum und Kontostand. Die Bank zählt jeden Zugriff ohne dich; deshalb ruft Haben im Hintergrund höchstens einmal in 20 Stunden ab, auch nach einem Fehler. Scheitert über Enable Banking der erste Abruf eines Kontos, folgt ein weiterer Versuch schon beim nächsten stündlichen Lauf.
 
 ## Ab welchem Tag
 
@@ -55,9 +55,9 @@ Besteht die Kennung der Bank nur aus Tag und laufender Nummer, gibt es keinen Ko
 
 ## Wenn etwas schiefgeht
 
-### Fehler an der Verbindung, nur ein Konto steht
+### „Fehlgeschlagen“ mit „HTTP 4…“, nur ein Konto steht
 
-Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es noch einmal. Die Meldung steht auch im [Abrufprotokoll](bank-konten.md#abrufprotokoll).
+Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es noch einmal. Die Meldung steht auch im [Abrufprotokoll](bank-konten.md#abrufprotokoll). Was bei „HTTP 429“ gilt, steht [weiter unten](#andere-meldungen-und-status).
 
 - **„HTTP 408“ oder „HTTP 400“ in der Meldung:** Meist ist die Bank gerade ausgefallen; bei einem Folgeabruf nichts tun.
 
@@ -65,7 +65,8 @@ Haben hat für dieses Konto nichts übernommen; der nächste Abruf versucht es n
     - **In dieser Stunde:** **Jetzt abrufen**. Haben versucht es auch selbst beim nächsten stündlichen Lauf noch einmal, danach erst am nächsten Tag.
     - **Später, solange die Meldung kommt:** unter **Einstellungen › Bank** **⋯ › Neu anmelden**, damit beginnt die Stunde neu.
     - **Nennt das Abrufprotokoll einen späteren Beginn:** die fehlenden Tage als Datei importieren, wie im nächsten Punkt.
-- **„HTTP 422“, oder die Meldung bleibt:** Die Bank lehnt den Zeitraum ab, etwa weil er zu lang ist. Nur die fehlenden Tage exportieren und als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+- **„Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus“, „HTTP 422“, oder die Meldung bleibt:** Meist ist der Zeitraum zu lang. Nur die fehlenden Tage exportieren und als Datei importieren; meldet Haben ausgelassene Buchungen, **Trotzdem übernehmen** wählen ([Datei nach dem Stichtag](bank-dubletten.md#datei-und-abruf-mischen)). Löschen lassen sich importierte Umsätze nicht. Der nächste Abruf beginnt nach dem letzten Umsatz der Datei.
+- **„Dieses Konto gibt es bei der Bank nicht …“ oder „HTTP 404“:** unter **Einstellungen › Bank** **⋯ › Neu anmelden** und das Konto bei der Bank wieder freigeben. Gibt es das Konto nicht mehr, [stilllegen](bank-konto-entfernen.md#konto-stilllegen).
 
 ### „Negativer Betrag … bei einem Eingang“, nur ein Konto steht
 
@@ -78,8 +79,10 @@ Bei einem Umsatz der Bank widersprechen sich Richtung und Vorzeichen. Damit kein
 
 | Status | Was du tust |
 | --- | --- |
-| Meldung nach dem Abruf, Bank nicht erreichbar | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
-| **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. |
+| „nicht erreichbar“, „antwortet nicht“ oder „HTTP 5…“ in der Meldung | Nichts: Der nächste planmäßige Abruf versucht es wieder. War es der erste Abruf eines Kontos, wie oben bei „HTTP 408“. |
+| „HTTP 429“ in der Meldung | Nichts: Der nächste planmäßige Abruf versucht es wieder. **Jetzt abrufen** lohnt sich erst nach [etwa sechs Stunden](https://enablebanking.com/docs/faq/#why-am-i-getting-429-response-code-are-there-rate-limits-for-the-api); viele Banken erlauben nur vier Abrufe am Tag, und dieser zählt mit. War es der erste Abruf eines Kontos, nach diesen sechs Stunden wie oben bei „HTTP 408“. |
+| **Abgelaufen** | Zustimmung abgelaufen oder widerrufen: **Neu anmelden**. Scheitert auch das mit „Enable Banking lehnt den Zugang ab“, Application ID und Schlüssel unter **Einstellungen › Bank** [neu eintragen](installation-bankabruf.md#kontoabruf-enable-banking). |
+| **Fehlgeschlagen** an einem Konto | Der Grund steht dabei. Ist er oben genannt, gilt, was dort steht; sonst versucht **Jetzt abrufen** es sofort wieder. |
 | **Fehlgeschlagen** an einer Zeile „kein Konto in Haben“ | Das Verbinden hat nicht geklappt, der Grund steht dabei: **Neu anmelden**. |
 
 Die Zeile „kein Konto in Haben“ verschwindet, sobald ein neuer Versuch bei derselben Bank mit derselben Kontoart gelingt. Scheitert er wieder, ersetzt er sie.

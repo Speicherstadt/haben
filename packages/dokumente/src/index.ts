@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export { perLastschrift } from "./zahlungsart-lesen.ts";
 export {
   COUNTRY_CODES as LAENDERCODES,
   OBJECT_SCHEME_CODES as ABRECHNUNGSOBJEKT_SCHEMATA,
@@ -17,6 +18,7 @@ export {
   type BelegtextSprache,
 } from "./belegtexte.ts";
 export { companyFilename, invoiceFilename, namePart, type InvoiceFileFacts } from "./dateiname.ts";
+export { xmlBytes } from "./xml-bytes.ts";
 export { embedsInPdf } from "./typst-compiler.ts";
 export { isPrintable } from "./printable-text.ts";
 export { briefpapierUnterlegen, pruefeBriefpapierPdf, type BriefpapierPruefung } from "./briefpapier-pdf.ts";

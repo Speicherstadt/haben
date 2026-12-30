@@ -47,15 +47,26 @@ async function abstandZumRand(zeile: Locator, knopf: Locator): Promise<number> {
   return innen - ((box?.x ?? 0) + (box?.width ?? 0));
 }
 
-test("Neuer Kontakt: Abbrechen links, Kontakt anlegen rechts, Tab in derselben Folge", async ({ page }) => {
+test("Neuer Kontakt: Abbrechen links, anlegen rechts, Tab in derselben Folge; am Handy füllen die Knöpfe die Zeile", async ({ page }) => {
   await gehe(page, "/kontakte/neu");
-  const abbrechen = page.getByRole("link", { name: "Abbrechen" });
-  const anlegen = page.getByRole("button", { name: "Kontakt anlegen" });
-  const links = (await abbrechen.boundingBox())?.x ?? 0;
-  expect((await anlegen.boundingBox())?.x ?? 0).toBeGreaterThan(links);
-  await abbrechen.focus();
-  await page.keyboard.press("Tab");
-  await expect(anlegen).toBeFocused();
+  await test.step("Neuer Kontakt: Abbrechen links, Kontakt anlegen rechts, Tab in derselben Folge", async () => {
+    const abbrechen = page.getByRole("link", { name: "Abbrechen" });
+    const anlegen = page.getByRole("button", { name: "Kontakt anlegen" });
+    const links = (await abbrechen.boundingBox())?.x ?? 0;
+    expect((await anlegen.boundingBox())?.x ?? 0).toBeGreaterThan(links);
+    await abbrechen.focus();
+    await page.keyboard.press("Tab");
+    await expect(anlegen).toBeFocused();
+  });
+  await test.step("Handy: Knöpfe füllen die Zeile, Hauptaktion rechts am Rand", async () => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const footer = page.locator(".form-footer");
+    const abbrechen = footer.getByRole("link", { name: "Abbrechen" });
+    const anlegen = footer.getByRole("button", { name: "Kontakt anlegen" });
+    const [a, b] = [await abbrechen.boundingBox(), await anlegen.boundingBox()];
+    expect(Math.abs((a?.y ?? 0) - (b?.y ?? 1)), "beide in einer Zeile").toBeLessThan(1);
+    expect(await abstandZumRand(footer, anlegen)).toBeLessThanOrEqual(1);
+  });
 });
 
 test("Passkey-Angebot nach der Ersteinrichtung: „Später“ als Link vor „Passkey hinzufügen“ (#2105)", async ({ page }) => {
@@ -85,17 +96,6 @@ test("Kontaktdialog im Rechnungsentwurf: Hauptaktion zuletzt", async ({ page }) 
   expect(await abweichungen(page)).toEqual([]);
   // Im Dialog rechtsbündig: die Hauptaktion schließt mit dem Innenrand der Fußzeile ab
   expect(await abstandZumRand(dialog.locator(".form-footer"), anlegen)).toBeLessThanOrEqual(1);
-});
-
-test("Handy: Knöpfe füllen die Zeile, Hauptaktion rechts am Rand", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await gehe(page, "/kontakte/neu");
-  const footer = page.locator(".form-footer");
-  const abbrechen = footer.getByRole("link", { name: "Abbrechen" });
-  const anlegen = footer.getByRole("button", { name: "Kontakt anlegen" });
-  const [a, b] = [await abbrechen.boundingBox(), await anlegen.boundingBox()];
-  expect(Math.abs((a?.y ?? 0) - (b?.y ?? 1)), "beide in einer Zeile").toBeLessThan(1);
-  expect(await abstandZumRand(footer, anlegen)).toBeLessThanOrEqual(1);
 });
 
 test("Formulare für Artikel und Textbausteine: Hauptaktion zuletzt", async ({ page }) => {

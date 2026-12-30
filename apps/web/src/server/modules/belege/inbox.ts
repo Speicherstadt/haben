@@ -1,4 +1,4 @@
-import { ohneSteuerzeichen } from "@haben/core";
+import { gekuerzterDateiname } from "@haben/core";
 import { eq, inArray, or, sql } from "drizzle-orm";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
@@ -9,11 +9,12 @@ import { uploadDocument } from "./documents.ts";
 import { ablegenAusgang } from "./inbox-ausgang.ts";
 import { senderAllowed } from "./inbox-absender.ts";
 import { MAX_MAIL_SIZE } from "../../grenzen.ts";
-import { clean, errorText, isBeleg, settle, singleLine } from "./inbox-danach.ts";
+import { clean, errorText, isAccompanying, isBeleg, settle, singleLine } from "./inbox-danach.ts";
 import { env } from "../../env.ts";
 import { type InboxSettings, loadInboxSettings } from "./inbox-einstellungen.ts";
 import { type InboxConnection, InboxError, type MailHead } from "./inbox-imap.ts";
 import { fetchErrorText, opener } from "./inbox-oeffnen.ts";
+import { FAILED, limitReasons, NO_ATTACHMENTS, retryKey } from "./inbox-protokoll.ts";
 import { logFailure } from "../mail/index.ts";
 
 /**
@@ -53,13 +54,10 @@ export interface InboxRunResult {
 
 type Direction = "eingang" | "ausgang";
 
-const FAILED = "Verarbeitung fehlgeschlagen: ";
 /** Eintrag von recordFailure: keine Belege, nur der Grund; der Mail kann ein neuer Versuch folgen */
 const isRetryable = (row: { skipped: string[]; documentIds: string[] }) => row.documentIds.length === 0 && !!row.skipped[0]?.startsWith(FAILED);
 /** Schlüssel in inbox_messages; dieselbe Mail im Ausgangsordner hat einen eigenen, sonst verdrängt die Kopie im Eingang sie */
 const keyOf = (messageId: string, direction: Direction = "eingang") => (direction === "ausgang" ? `ausgang: ${messageId}` : messageId).slice(0, 998);
-/** Schlüssel für das Nachholen einer Mail, deren erster Versuch fehlschlug */
-const retryKey = (messageId: string, n: number) => `${messageId.slice(0, 970)}${n === 1 ? " (nachgeholt)" : ` (nachgeholt ${n})`}`;
 
 /**
  * Der Schlüssel, unter dem diese Mail jetzt ins Abrufprotokoll kommt: der erste freie. null, wenn sie schon
@@ -165,9 +163,8 @@ async function processMessage(
   let duplicates = 0;
   const attachments = source.tooLarge ? [] : mail.attachments.filter(isBeleg);
   if (source.tooLarge) skipped.push(`Mail größer als ${MAX_MAIL_SIZE / 1024 / 1024} MB, Anhänge bitte einzeln hochladen`);
-  else if (attachments.length === 0) skipped.push("keine Anhänge");
   for (const [index, attachment] of attachments.entries()) {
-    const filename = ohneSteuerzeichen(attachment.filename ?? "").trim() || `Anhang-${index + 1}`;
+    const filename = gekuerzterDateiname(attachment.filename ?? "") || `Anhang-${index + 1}`;
     const file = { bytes: new Uint8Array(attachment.content), filename };
     try {
       if (direction === "ausgang") {
@@ -185,9 +182,10 @@ async function processMessage(
       }
     } catch (error) {
       if (!(error instanceof DocumentError)) throw error;
-      skipped.push(error.message);
+      if (!isAccompanying(attachment)) skipped.push(error.message);
     }
   }
+  if (created + duplicates + skipped.length === 0) skipped.push(NO_ATTACHMENTS);
   await withActor(actor, async (tx) => {
     for (const id of documentIds) {
       // Herkunft am Beleg vermerken, solange er noch nicht gebucht ist
@@ -206,7 +204,7 @@ async function processMessage(
         direction,
         documentIds,
         duplicates,
-        skipped,
+        skipped: limitReasons(skipped),
       })
       .onConflictDoNothing({ target: schema.inboxMessages.messageId });
   });
@@ -349,7 +347,7 @@ export async function fetchInbox(actor: string, background?: (work: Promise<void
   const reason = problem && singleLine(problem);
   if (managed && reason) logFailure("Belegpostfach der Instanz", reason);
   const lastError = managed && reason ? "Bitte die Konfiguration des Belegpostfachs und die Ordner prüfen. Details stehen im Server-Log." : reason;
-  const status = { lastRunAt: new Date(), lastRejected: result.rejected, lastError };
+  const status = { lastRunAt: new Date(), lastRejected: result.rejected, lastWithoutReceipt: result.withoutReceipt ?? 0, lastError };
   await withActor(actor, async (tx) => {
     if (managed)
       await tx

@@ -195,6 +195,8 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await go("/einstellungen?bereich=persoenlich");
   await expect(page.getByRole("heading", { name: "Persönliche Angaben" })).toBeVisible();
   await expect(page.getByRole("main").getByText(/Einkommensteuer/)).toHaveCount(0);
+  for (const steuer of ["Körperschaftsteuer", "Gewerbesteuer"])
+    await expect(page.getByRole("checkbox", { name: `Keine ${steuer}-Vorauszahlungen festgesetzt` })).not.toBeChecked();
   expect(await axe(), "/einstellungen persönliche Angaben GmbH").toEqual([]);
 
   // Geld von der Gesellschafterin im Bankabgleich: zugeordnet als Gesellschafter, nicht als Privat

@@ -28,6 +28,8 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 
 /* Hinweis zum gewählten Konto unter den Kacheln, nur bei einem Status */
 .konto-hinweis { margin: 0; }
+/* Eine Fehlerseite der Bank ohne Leerzeichen schöbe den Text sonst unter den Knopf und die Seite in die Breite */
+.konto-hinweis > span { overflow-wrap: anywhere; }
 
 /* Suche, Stand und Zeitraum in einer Zeile */
 .tx-karte { padding: 0; gap: 0; }
@@ -225,8 +227,8 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 .verbindungen-tabelle .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 /* Status mit 12px mehr Abstand zur Spalte davor (DESIGN.md, Status) */
 .verbindungen-tabelle .spalte-status { padding-left: 24px; }
-/* Ein Fehler steht als Auskunft unter dem Wort, in ganzer Länge */
-.verbindungen-tabelle .spalte-status .status-detail { white-space: normal; }
+/* Ein Fehler steht als Auskunft unter dem Wort, in ganzer Länge; lange Namen wie HABEN_ENCRYPTION_KEY ragten sonst unter den Knopf */
+.verbindungen-tabelle .spalte-status .status-detail { white-space: normal; overflow-wrap: anywhere; }
 .verbindung-name { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .verbindung-name > div { min-width: 0; }
 .verbindung-link { color: var(--ink); font-weight: 600; text-decoration: none; text-align: left; overflow-wrap: anywhere; }
@@ -262,8 +264,6 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
   .verbindungen-tabelle .spalte-abruf { grid-area: abruf; padding-left: 44px; }
   .verbindungen-tabelle .spalte-status { grid-area: status; padding-left: 44px; }
   .verbindungen-tabelle .spalte-status:empty { display: none; }
-  /* Lange Namen wie HABEN_ENCRYPTION_KEY schieben die Meldung sonst unter den Knopf */
-  .verbindungen-tabelle .spalte-status .status-detail { overflow-wrap: anywhere; }
   .verbindungen-tabelle .spalte-offen { display: none; }
   .verbindungen-tabelle .spalte-aktionen, .verbindung-aktionen { display: contents; }
   .verbindung-symbole { grid-area: symbole; align-self: center; justify-self: end; margin: -8px -8px -8px 0; }

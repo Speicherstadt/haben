@@ -17,6 +17,7 @@ vi.mock("../../server/functions/vat.ts", () => ({}));
 vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/sepa.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
@@ -100,6 +101,7 @@ function fixture() {
     fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string; grund?: string }[],
     /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
     erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
+    zahlungen: [],
     /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
     vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,

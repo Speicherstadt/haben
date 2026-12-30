@@ -2,6 +2,7 @@ import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 // Kaution als Position (#1664): 100 € Miete, 19 € Umsatzsteuer, 200 € Kaution. Verbindlichkeit statt Erlös (1732/3550), kein Entgelt
@@ -94,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Kaution auf der Rechnung (Postgres, #1664)", 
   const faelle = (["SKR03", "SKR04"] as const).flatMap((frame) =>
     (["ist", "soll"] as const).flatMap((mode) => (["einzelunternehmen", "gmbh"] as const).map((form) => ({ frame, mode, form }))),
   );
-  it.each(faelle)(
+  it.each(paarweise(faelle))(
     "$frame, $mode, $form: Teilzahlung und Rest, Kaution bleibt Verbindlichkeit",
     async ({ frame, mode, form }) => {
       await sql`update company set rechtsform = ${form}, kontenrahmen = ${frame}, versteuerung = ${mode}`;

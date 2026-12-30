@@ -68,6 +68,12 @@ export async function firstLink(p: Page, list: string, pattern: RegExp): Promise
  */
 export const BELEG_GRUNDBESTAND = "/belege?suche=MF-0815";
 
+/**
+ * Liste für `firstLink` ohne Entwürfe; im Grundbestand ist eine Rechnung offen. Oben in der ganzen Liste kann der Entwurf
+ * eines Tests stehen, der gleichzeitig läuft und ihn wieder löscht (belegliste-schnellaktionen.spec.ts)
+ */
+export const RECHNUNGEN_FESTGESCHRIEBEN = "/rechnungen?status=offen";
+
 /** Für browser.newContext(): ohne Sitzung, auch wenn die Datei sonst SESSION verwendet */
 export const ANONYMOUS = { storageState: { cookies: [], origins: [] } };
 

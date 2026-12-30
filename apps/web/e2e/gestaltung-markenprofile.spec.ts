@@ -1,5 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { serverAnhalten } from "./bank-panel.ts";
+import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { aktionenEinzeln, aufrufScheitert, editor, einstellungenNav, gestaltungEinrichten, neueDatenSpaeter } from "./gestaltung.ts";
 import { bilder, fokusAuf, gehe, warteAufSeite, weiterIn } from "./warten.ts";
 
@@ -161,6 +163,7 @@ test("Wer gleich nach „Markenprofil anlegen“ den Bereich wechselt, bleibt do
 });
 
 test("Nach dem zehnten Markenprofil fehlt „hinzufügen“, der Fokus geht auf die Meldung (#4246)", async ({ browser }) => {
+  const sql = testClient(databaseUrlFuer("gestaltung-markenprofile"));
   const page = await profile(browser);
   const hinzufuegen = karte(page).getByRole("button", { name: "Markenprofil hinzufügen" });
   const zeilen = karte(page).getByRole("button", { name: /^Marke \d+ löschen$/ });
@@ -170,21 +173,20 @@ test("Nach dem zehnten Markenprofil fehlt „hinzufügen“, der Fokus geht auf 
     await karte(page).getByRole("button", { name: "Markenprofil anlegen" }).press("Enter");
   };
   try {
-    for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) {
-      await anlegen(`Marke ${n}`);
-      await expect(zeilen).toHaveCount(n - 1);
-    }
+    await anlegen("Marke 2");
+    await expect(zeilen).toHaveCount(1);
+    // Die übrigen sieben gleich in der Datenbank: Über die Oberfläche lädt jedes die Seite neu
+    await sql`insert into letterhead_profiles (name, settings) select 'Marke ' || nummer, settings from letterhead_profiles, generate_series(3, 9) nummer where name = 'Marke 2'`;
+    await gehe(page, EINSTELLUNGEN);
+    await expect(zeilen).toHaveCount(8);
     await anlegen("Marke 10");
     await expect(zeilen).toHaveCount(9);
     await expect(hinzufuegen).toHaveCount(0);
     await fokusAuf(page, karte(page).getByRole("status").filter({ hasText: "Markenprofil „Marke 10“ angelegt." }));
   } finally {
-    await gehe(page, EINSTELLUNGEN);
-    for (let rest = await zeilen.count(); rest > 0; rest--) {
-      await zeilen.first().click();
-      await page.getByRole("dialog").getByRole("button", { name: "Löschen" }).click();
-      await expect(zeilen).toHaveCount(rest - 1);
-    }
+    // Löschen über die Oberfläche prüft der erste Test
+    await sql`delete from letterhead_profiles where name like 'Marke %'`;
+    await sql.end();
   }
   await page.context().close();
 });

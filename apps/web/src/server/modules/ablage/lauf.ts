@@ -1,4 +1,4 @@
-import { companyFilename, type Seller } from "@haben/dokumente";
+import { companyFilename, type Seller, xmlBytes } from "@haben/dokumente";
 import { and, asc, eq, gte, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { invoiceTitle } from "../../../lib/invoice.ts";
 import { db, schema } from "../../db/index.ts";
@@ -6,6 +6,7 @@ import { eingaengeUebertragen, fehlgeschlageneEingaenge, offeneEingaenge } from 
 import { archiveTargetSummary, loadArchiveTarget, zielGilt, type ArchiveTarget } from "./einstellungen.ts";
 import { MAX_VERSUCHE, schonAlsEingang, speichern, weitergeben, type AblageErgebnis, type Auswahl } from "./protokoll.ts";
 import { generatedPdf } from "../../erzeugtes-pdf.ts";
+import { sha256Of } from "../../storage.ts";
 
 /*
  * Ablage festgeschriebener Rechnungen: Haben schickt jede ab `since` festgeschriebene Rechnung, Stornorechnung und
@@ -29,7 +30,6 @@ type Kandidat = Pick<typeof schema.invoices.$inferSelect, "id" | "kind" | "varia
   pdf: Buffer | null;
   pdfSha256: string | null;
   xml: string | null;
-  xmlSha256: string | null;
   /** Verkäufer, wie er auf der Rechnung steht */
   seller: Pick<Seller, "name"> | null;
   /** Datei des letzten Fehlversuchs an diese Adresse */
@@ -52,9 +52,11 @@ function dateiname(invoice: Kandidat, sha256: string | null, extension: "pdf" | 
 /** Datei, die an das Archiv geht: die E-Rechnung wie festgeschrieben oder auf Wunsch immer das PDF */
 export async function fileFor(invoice: Kandidat, choice: ArchiveTarget["file"]) {
   const xmlOriginal = invoice.format !== "zugferd" && choice === "original";
-  if (xmlOriginal && invoice.xml && invoice.xmlSha256) {
-    const filename = dateiname(invoice, invoice.xmlSha256, "xml");
-    return { bytes: new TextEncoder().encode(invoice.xml), filename, mimeType: "application/xml", sha256: invoice.xmlSha256 };
+  if (xmlOriginal && invoice.xml) {
+    // Prüfwert der gesendeten Bytes: Bei einer übernommenen Rechnung können sie vom gespeicherten Text abweichen (xmlBytes)
+    const bytes = xmlBytes(invoice.xml);
+    const sha256 = sha256Of(bytes);
+    return { bytes, filename: dateiname(invoice, sha256, "xml"), mimeType: "application/xml", sha256 };
   }
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
   if (pdf && invoice.pdfSha256)
@@ -79,7 +81,6 @@ async function kandidaten(target: ArchiveTarget, auswahl: Auswahl): Promise<Kand
       pdf: i.pdf,
       pdfSha256: i.pdfSha256,
       xml: i.xml,
-      xmlSha256: i.xmlSha256,
       seller: i.seller,
       previous: { filename: d.filename, sha256: d.sha256 },
     })

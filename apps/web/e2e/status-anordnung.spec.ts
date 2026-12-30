@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
-import { firstLink, SESSION } from "./daten.ts";
+import { firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
@@ -90,7 +90,7 @@ test("Handy: Statuswort rechts in der Zeile am Ende, neben dem Titel zuerst", as
   const bank = await bankZeile(page);
   expect((await reihenfolge(bank.status, bank.zeile)).wortZuerst).toBe(false);
 
-  const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
+  const rechnung = await firstLink(page, RECHNUNGEN_FESTGESCHRIEBEN, /^\/rechnungen\/[0-9a-f-]{36}$/);
   await page.goto(rechnung ?? "");
   const status = page.locator(".main > .page-head .title-with-status .status");
   await warteAufHydrierung(page);

@@ -22,6 +22,7 @@ import {
   trefferliste,
 } from "./einrichtung.ts";
 import { LAPTOP } from "./kopfzeile.ts";
+import { kombinationen } from "./nacht.ts";
 import { footerAction, pickOption } from "./pick-option.ts";
 import { gehe, serverAufrufe } from "./warten.ts";
 
@@ -280,29 +281,33 @@ test("Pauschalen: Monats-Kästchen der Jahrespauschale tragen ihren eigenen Name
   }
 });
 
+/** Darstellung und Gerät für die axe-Läufe: im Pull Request Laptop hell und Handy dunkel, nachts alle vier (nacht.ts) */
+const DARSTELLUNGEN = kombinationen(
+  ["hell", "dunkel"].flatMap((modus) => [LAPTOP, { width: 320, height: 720 }].map((viewport) => ({ modus, viewport }))),
+  ({ modus, viewport }) => (modus === "hell") === (viewport === LAPTOP),
+);
+
 test("Pauschalen: jede Art ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy", async () => {
   // barrierefreiheit.spec.ts prüft /pauschalen nur mit der ersten Art; die übrigen Formulare erscheinen erst nach der Wahl
   const vorher = page.viewportSize();
-  for (const modus of ["hell", "dunkel"]) {
-    for (const viewport of [LAPTOP, { width: 320, height: 720 }]) {
-      await page.setViewportSize(viewport);
-      await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
-      await go("/pauschalen");
-      const neu = page.getByRole("region", { name: "Pauschale eintragen" });
-      for (const [art, formular] of [
-        ["Homeoffice", "Homeoffice-Pauschale"],
-        ["Fahrt", "Fahrt mit dem Privatfahrzeug"],
-        ["Verpflegung", "Verpflegungsmehraufwand"],
-        ["Wege zur Betriebsstätte", "Wege zwischen Wohnung und Betriebsstätte"],
-      ] as const) {
-        await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), art);
-        await expect(neu.getByRole("form", { name: formular })).toBeVisible();
-        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-        expect(
-          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-          `${art}, ${modus}, ${viewport.width} px`,
-        ).toEqual([]);
-      }
+  for (const { modus, viewport } of DARSTELLUNGEN) {
+    await page.setViewportSize(viewport);
+    await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+    await go("/pauschalen");
+    const neu = page.getByRole("region", { name: "Pauschale eintragen" });
+    for (const [art, formular] of [
+      ["Homeoffice", "Homeoffice-Pauschale"],
+      ["Fahrt", "Fahrt mit dem Privatfahrzeug"],
+      ["Verpflegung", "Verpflegungsmehraufwand"],
+      ["Wege zur Betriebsstätte", "Wege zwischen Wohnung und Betriebsstätte"],
+    ] as const) {
+      await pickOption(neu.getByRole("combobox", { name: "Art der Pauschale" }), art);
+      await expect(neu.getByRole("form", { name: formular })).toBeVisible();
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+      expect(
+        violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+        `${art}, ${modus}, ${viewport.width} px`,
+      ).toEqual([]);
     }
   }
   await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
@@ -344,24 +349,22 @@ test("Monatsauswahl: Tab aus dem offenen Raster schließt es, statt das nächste
 
 test("Monatsauswahl: offenes Raster ohne axe-Verstöße, hell und dunkel, am Desktop und am Handy (#928)", async () => {
   const vorher = page.viewportSize();
-  for (const modus of ["hell", "dunkel"]) {
-    for (const viewport of [LAPTOP, { width: 320, height: 720 }]) {
-      await page.setViewportSize(viewport);
-      await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
-      await go("/pauschalen");
-      const homeoffice = page.getByRole("region", { name: "Pauschale eintragen" }).getByRole("form", { name: "Homeoffice-Pauschale" });
-      await homeoffice.getByLabel("Monat", { exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Monat wählen" });
-      await expect(dialog).toBeVisible();
-      const box = await dialog.boundingBox();
-      expect(box && box.x >= 0 && box.x + box.width <= viewport.width, `${modus}, ${viewport.width} px im Bild`).toBe(true);
-      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
-      expect(
-        violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
-        `${modus}, ${viewport.width} px`,
-      ).toEqual([]);
-      await page.keyboard.press("Escape");
-    }
+  for (const { modus, viewport } of DARSTELLUNGEN) {
+    await page.setViewportSize(viewport);
+    await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
+    await go("/pauschalen");
+    const homeoffice = page.getByRole("region", { name: "Pauschale eintragen" }).getByRole("form", { name: "Homeoffice-Pauschale" });
+    await homeoffice.getByLabel("Monat", { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Monat wählen" });
+    await expect(dialog).toBeVisible();
+    const box = await dialog.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= viewport.width, `${modus}, ${viewport.width} px im Bild`).toBe(true);
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+    expect(
+      violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+      `${modus}, ${viewport.width} px`,
+    ).toEqual([]);
+    await page.keyboard.press("Escape");
   }
   await page.evaluate(() => localStorage.setItem("haben-modus", "hell"));
   if (vorher) await page.setViewportSize(vorher);

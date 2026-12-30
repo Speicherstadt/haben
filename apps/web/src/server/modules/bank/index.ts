@@ -149,6 +149,7 @@ export {
   type SepaTransferInput,
   type TransferCandidate,
 } from "./sepa-transfers.ts";
+export { faelligeZahlungen, type FaelligeZahlung } from "./faellige-zahlungen.ts";
 export { belegGirocode, belegGirocodeFuer, type BelegGirocode, type GirocodeVariante } from "./beleg-girocode.ts";
 export {
   cashInvoiceCandidates,

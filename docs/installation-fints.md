@@ -23,9 +23,9 @@ Was die API nicht hergibt:
 - **Kein Buchungstag:** Haben nimmt den Tag der Zahlung, bei Karten den der Freigabe; er kann vom Kontoauszug abweichen. Vorgemerkte Kartenzahlungen stehen [grau über der Liste](bank-abruf.md#vorgemerkte-umsätze), bis Vivid sie bucht.
 - **Kein Kontostand:** Haben übernimmt keinen und prüft keine Salden.
 
-Nach dem Verbinden steht jedes Konto unter **Einstellungen › Bank** mit eigener Zeile. **Jetzt abrufen** holt alle Konten desselben Schlüssels; scheitert eins, stehen Status und Grund nur an seiner Zeile.
+Nach dem Verbinden steht jedes Konto unter **Einstellungen › Bank** mit eigener Zeile. **Jetzt abrufen** holt alle Konten desselben Schlüssels; scheitert eins, stehen Status und Grund nur an seiner Zeile. Hat Vivid eine Störung, versucht Haben es am nächsten Tag wieder. Nennt Vivid ein Konto nicht mehr, hilft **Jetzt abrufen** nicht: Leg es [still](bank-konto-entfernen.md#konto-stilllegen) oder trage unter **⋯ › Zugang ändern** einen Schlüssel ein, der es freigibt.
 
-Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, stehen seine Konten auf **Fehlgeschlagen**. Trage dann mit **Zugang ändern** einen neuen ein; Haben macht dort weiter, wo es aufgehört hat. Gibt der neue ein Konto nicht frei, behält es den alten; weitere Konten in Euro kommen dazu. **⋯ › Trennen** beendet den Abruf aller Konten des Schlüssels und löscht ihn in Haben; in Vivid gilt er, bis du ihn dort löschst.
+Ein Schlüssel gilt höchstens 180 Tage. Ist er abgelaufen, in Vivid gelöscht oder fehlt ihm ein Recht, stehen seine Konten auf **Fehlgeschlagen**, und Haben ruft nicht mehr von selbst ab. Trage dann mit **Zugang ändern** einen neuen ein; Haben macht dort weiter, wo es aufgehört hat. Gibt der neue ein Konto nicht frei, behält es den alten; weitere Konten in Euro kommen dazu. **⋯ › Trennen** beendet den Abruf aller Konten des Schlüssels und löscht ihn in Haben; in Vivid gilt er, bis du ihn dort löschst.
 
 ## Kontoabruf über FinTS
 
@@ -82,13 +82,11 @@ Die PIN speichert Haben verschlüsselt in der Datenbank wie das SMTP-Passwort, d
 
 ### Wenn etwas schiefgeht
 
-| Status an der Verbindung | Was du tust |
+| Status am Konto | Was du tust |
 | --- | --- |
-| **TAN nötig** | Banken verlangen auch zum Lesen regelmäßig eine TAN, spätestens nach 180 Tagen ([Art. 10 der Delegierten Verordnung (EU) 2018/389](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:02018R0389-20230725)). **Jetzt abrufen** klicken und freigeben. Push-Anfragen, die der tägliche Abruf oder ein [KI-Assistent](ki-assistenten-aufgaben.md#bankabgleich-im-gespräch) auslöst, musst du nicht freigeben. |
-| **Fehler** mit dem Text der Bank | Haben versucht es nicht wieder, denn nach wenigen falschen PINs sperrt die Bank den Zugang. Unter **Zugang ändern** die neue PIN eintragen. Lehnt die Bank den Zeitraum ab, dort einen späteren Tag unter **Umsätze abrufen ab** wählen. |
-| Fehler beim Lesen der Umsätze | Bleibt er, die Umsätze dieses Kontos ab dem Tag nach dem letzten vorhandenen als Datei aus dem Online-Banking importieren; der Abruf macht danach weiter. |
-
-Ist die Bank nur nicht erreichbar, bleibt die Verbindung aktiv, und Haben versucht es am nächsten Tag wieder.
+| **Freigabe nötig** | Banken verlangen auch zum Lesen regelmäßig eine TAN, spätestens nach 180 Tagen ([Art. 10 der Delegierten Verordnung (EU) 2018/389](https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:02018R0389-20230725)). **Jetzt abrufen** klicken und freigeben. Push-Anfragen, die der tägliche Abruf oder ein [KI-Assistent](ki-assistenten-aufgaben.md#bankabgleich-im-gespräch) auslöst, musst du nicht freigeben. |
+| **Fehlgeschlagen** mit **Zugang ändern** | Die Bank hat den Abruf abgelehnt oder nennt eines der Konten nicht mehr. Der Grund steht an allen Konten der Verbindung. Haben versucht es nicht wieder, denn nach wenigen falschen PINs sperrt die Bank den Zugang. Unter **Zugang ändern** die neue PIN eintragen oder die Konten neu wählen. Lehnt die Bank den Zeitraum ab, dort einen späteren Tag unter **Umsätze abrufen ab** wählen. |
+| **Fehlgeschlagen** mit **Jetzt abrufen** | Nichts: Haben versucht es am nächsten Tag wieder, etwa wenn die Bank nicht erreichbar war. Bleibt ein Fehler beim Lesen der Umsätze, die Umsätze dieses Kontos ab dem Tag nach dem letzten vorhandenen als Datei aus dem Online-Banking importieren; der Abruf macht danach weiter. |
 
 ### Die FinTS-Adresse der Bank
 

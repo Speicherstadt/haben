@@ -1,5 +1,5 @@
 import { invoiceTemplateKind, joinEmails, MAX_EMAIL_RECIPIENTS, splitEmails, legalInfo, type DunningLevel, type MailTemplateKind } from "@haben/core";
-import { invoiceFilename, legalLines, texts, type Language } from "@haben/dokumente";
+import { invoiceFilename, legalLines, texts, type Language, xmlBytes } from "@haben/dokumente";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Company } from "../stammdaten/index.ts";
@@ -109,12 +109,12 @@ export async function loadInvoice(id: string) {
 
 /** PDF und bei XRechnung das XML; nur für festgeschriebene Rechnungen (loadInvoice), die eine Nummer haben */
 export async function invoiceAttachments(invoice: typeof schema.invoices.$inferSelect & { number: string }) {
-  const attachments: { filename: string; content: Buffer | string; contentType: string }[] = [];
+  const attachments: { filename: string; content: Buffer; contentType: string }[] = [];
   const pdf = await generatedPdf(invoice.pdf, invoice.pdfSha256);
   if (pdf) attachments.push({ filename: invoiceFilename(invoice, "pdf"), content: pdf, contentType: "application/pdf" });
   // ZUGFeRD trägt das XML im PDF; XRechnung braucht es als eigene Datei
   if (invoice.xml && invoice.format !== "zugferd") {
-    attachments.push({ filename: invoiceFilename(invoice, "xml"), content: invoice.xml, contentType: "application/xml" });
+    attachments.push({ filename: invoiceFilename(invoice, "xml"), content: Buffer.from(xmlBytes(invoice.xml)), contentType: "application/xml" });
   }
   return attachments;
 }

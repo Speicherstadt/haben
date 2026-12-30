@@ -24,9 +24,23 @@ export const IMAP_PRESETS = {
 
 /** Mailtext, kein Anhang, solange er nicht als Anhang markiert ist (wie mailparser mit den Standardoptionen) */
 const TEXT_TYPES = ["text/plain", "text/html", "message/delivery-status"];
+/** Beiwerk einer Mail, das nie ein Beleg ist: Kalendereinträge, Visitenkarten, Signaturen, Lesebestätigungen */
+const ACCOMPANYING_TYPES = [
+  "text/calendar",
+  "application/ics",
+  "text/vcard",
+  "text/x-vcard",
+  "application/pkcs7-signature",
+  "application/x-pkcs7-signature",
+  "application/pgp-signature",
+  "application/pgp-keys",
+  "message/disposition-notification",
+  "text/rfc822-headers",
+];
+export const isAccompanyingType = (type: string) => ACCOMPANYING_TYPES.includes(type);
 /**
- * Anhänge, die Haben nicht als Beleg ablegen kann und die oft an gewöhnlichen Mails hängen: Office-Dokumente, Archive,
- * Kalendereinträge, Visitenkarten, Signaturen, Lesebestätigungen. Alles andere gilt als möglicher Beleg, auch ein PDF mit
+ * Anhänge, die Haben nicht als Beleg ablegen kann und die oft an gewöhnlichen Mails hängen: Office-Dokumente, Archive und
+ * Beiwerk. Alles andere gilt als möglicher Beleg, auch ein PDF mit
  * unpassendem Typ wie `application/download`: Das Format erkennt Haben beim Ablegen am Inhalt.
  */
 const NO_RECEIPT_TYPES = new Set([
@@ -39,16 +53,7 @@ const NO_RECEIPT_TYPES = new Set([
   "application/x-rar-compressed",
   "application/x-7z-compressed",
   "application/gzip",
-  "text/calendar",
-  "application/ics",
-  "text/vcard",
-  "text/x-vcard",
-  "application/pkcs7-signature",
-  "application/x-pkcs7-signature",
-  "application/pgp-signature",
-  "application/pgp-keys",
-  "message/disposition-notification",
-  "text/rfc822-headers",
+  ...ACCOMPANYING_TYPES,
 ]);
 const NO_RECEIPT_PREFIXES = ["application/vnd.openxmlformats-officedocument.", "application/vnd.oasis.opendocument."];
 

@@ -1,3 +1,4 @@
+import type { RechnungsBetraege } from "./zahlbetrag.ts";
 import { aktiveBankverbindungen, compactIban, geltendeIban, type IbanEntscheidung, type IbanQuellen, type KontaktBankverbindung } from "@haben/core";
 import { eq, inArray, sql } from "drizzle-orm";
 import { zugangName } from "../../zugang-name.ts";
@@ -13,6 +14,8 @@ export interface DocumentPayee {
   einvoiceIban: string | null;
   /** Zahlungsbedingungen der E-Rechnung (BT-20), darin ggf. Skonto */
   paymentTerms: string | null;
+  /** Gesamtbetrag (BT-112) und Zahlbetrag (BT-115) der E-Rechnung in Cent; null bei Fremdwährung, der Beleg steht in Euro */
+  betraege: RechnungsBetraege | null;
   /** EndToEndIds der SEPA-Überweisungen, die Haben für den Beleg erzeugt hat */
   references: string[];
   /** IBANs, auf die diese Überweisungen gingen */
@@ -38,6 +41,10 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
       paymentTerms: sql<
         string | null
       >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then ${schema.documents.extraction} ->> 'paymentTerms' end`,
+      betraege: sql<RechnungsBetraege | null>`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung')
+        and ${schema.documents.currency} = 'EUR' and ${schema.documents.extraction} ->> 'currency' = 'EUR'
+        and ${schema.documents.extraction} ->> 'gross' is not null and ${schema.documents.extraction} ->> 'duePayable' is not null
+        then jsonb_build_object('gross', ${schema.documents.extraction} -> 'gross', 'duePayable', ${schema.documents.extraction} -> 'duePayable') end`,
     })
     .from(schema.documents)
     .leftJoin(schema.contacts, eq(schema.contacts.id, schema.documents.supplierContactId))
@@ -56,6 +63,7 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
           deaktivierteIbans: (r.bankverbindungen ?? []).filter((b) => !b.aktiv).map((b) => b.iban),
           einvoiceIban: blankToNull(r.einvoiceIban),
           paymentTerms: r.paymentTerms,
+          betraege: r.betraege,
           references: own.map((i) => i.endToEndId),
           transferIbans: [...new Set(own.map((i) => i.iban))],
         },

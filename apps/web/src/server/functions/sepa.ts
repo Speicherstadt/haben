@@ -10,6 +10,7 @@ import {
   directDebitFileSchema,
   listDirectDebitFiles,
   decideDocumentIban,
+  faelligeZahlungen,
   ibanDecisionSchema,
   listAccounts,
   listSepaTransfers,
@@ -42,6 +43,11 @@ export const createSepaTransferFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(sepaTransferSchema)
   .handler(async ({ data, context }) => createSepaTransfer(context.user.id, data));
+
+/** Belege mit ablaufendem Skonto oder Fälligkeit für die Übersicht (#4377) */
+export const getFaelligeZahlungen = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async () => faelligeZahlungen(today()));
 
 /** Lohnabrechnungen eines Monats zum Überweisen (#2889) */
 export const getLohnTransfer = createServerFn({ method: "GET" })

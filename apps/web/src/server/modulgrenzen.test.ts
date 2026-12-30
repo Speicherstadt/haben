@@ -239,6 +239,7 @@ describe("Struktur der Module", () => {
         "test-eric.ts",
         "test-erzeugtes-pdf.ts",
         "test-evatr.ts",
+        "test-kombinationen.ts",
         "test-pdf.ts",
         "test-server-fn.ts",
         "test-setup.ts",

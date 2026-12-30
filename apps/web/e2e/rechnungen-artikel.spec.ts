@@ -530,6 +530,12 @@ test("Bruttopreise: Artikel mit Endpreis, Umrechnung beim Einfügen, Vorschau mi
   await expect(preview).toContainText("Umsatzsteuer 19 %: 1,56\u00a0€");
   await artikelEinfuegen(page, "Fotoabzug 13 × 18 cm");
   await expect(page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 2/)).toHaveValue("9,80");
+
+  // Archivieren in der Liste meldet sich; die API dazu prüft api.test.ts
+  await go("/artikel");
+  const zeile = page.getByRole("region", { name: "Artikelliste" }).locator(".article-cols").filter({ hasText: "Fotoabzug 13 × 18 cm" });
+  await zeile.getByRole("button", { name: "Archivieren", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Artikel archiviert." })).toBeVisible();
 });
 
 test("Artikel in der Position suchen: übernimmt Preis, Einheit und USt, bleibt änderbar, Neuanlage aus der Liste (#359)", async () => {

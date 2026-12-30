@@ -12,10 +12,14 @@ const OTHER_IBAN = "DE75512108001245126199";
 /** E-Rechnung (CII) mit Skonto nach XRechnung BR-DE-18: 2 % in 7 Tagen, 1 % in 14 Tagen; IBAN (BT-84) DE0212… */
 const einvoice = () =>
   new TextEncoder().encode(
-    readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8").replace(
-      "<a:SpecifiedTradePaymentTerms>",
-      "<a:SpecifiedTradePaymentTerms><a:Description>#SKONTO#TAGE=7#PROZENT=2.00#\n#SKONTO#TAGE=14#PROZENT=1.00#\n</a:Description></a:SpecifiedTradePaymentTerms><a:SpecifiedTradePaymentTerms>",
-    ),
+    readFileSync(new URL("../../../test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8")
+      .replace(
+        "<a:SpecifiedTradePaymentTerms>",
+        "<a:SpecifiedTradePaymentTerms><a:Description>#SKONTO#TAGE=7#PROZENT=2.00#\n#SKONTO#TAGE=14#PROZENT=1.00#\n</a:Description></a:SpecifiedTradePaymentTerms><a:SpecifiedTradePaymentTerms>",
+      )
+      // Ohne die Anzahlung der Vorlage (BT-113 15,63 €): Hier geht es um Skonto, um Anzahlungen in zahlbetrag-e-rechnung.test.ts
+      .replace("<a:TotalPrepaidAmount>15.63</a:TotalPrepaidAmount>", "")
+      .replace("<a:DuePayableAmount>200.00<", "<a:DuePayableAmount>215.63<"),
   );
 
 /** Kontoauszug als camt.053 mit einer Abbuchung; EndToEndId wie in der hochgeladenen pain.001 */

@@ -2,6 +2,7 @@ import type { EuerResult } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
@@ -199,36 +200,48 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsatzsteuer-Vorausz
     for (const versteuerung of ["ist", "soll"] as const) {
       const fall = `${versteuerung}, ${kontenrahmen}`;
 
-      it(`Dezember, fällig 10.01. (Sonntag), gezahlt 08.01.: zählt im Vorjahr (${fall})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await umsatzImMonat("2026-12-01", "15.12.26");
-        const dez = await gesendet(DEZ, "2027-01-05");
-        expect(dez.kz83).toBe(19_000);
-        await zahlung(dez.id, "08.01.27", "-190,00");
-        expect(await euer(2026)).toEqual(MIT_DEZEMBER);
-        expect(await euer(2027)).toEqual({ gewinn: 0 });
-        await beideWegeGleich();
-      }, 60_000);
+      nachts(
+        `Dezember, fällig 10.01. (Sonntag), gezahlt 08.01.: zählt im Vorjahr (${fall})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await umsatzImMonat("2026-12-01", "15.12.26");
+          const dez = await gesendet(DEZ, "2027-01-05");
+          expect(dez.kz83).toBe(19_000);
+          await zahlung(dez.id, "08.01.27", "-190,00");
+          expect(await euer(2026)).toEqual(MIT_DEZEMBER);
+          expect(await euer(2027)).toEqual({ gewinn: 0 });
+          await beideWegeGleich();
+        },
+        60_000,
+      );
 
-      it(`Dezember, gezahlt 10.01.: noch im Vorjahr (${fall})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await umsatzImMonat("2026-12-01", "15.12.26");
-        const dez = await gesendet(DEZ, "2027-01-05");
-        await zahlung(dez.id, "10.01.27", "-190,00");
-        expect(await euer(2026)).toEqual(MIT_DEZEMBER);
-        expect(await euer(2027)).toEqual({ gewinn: 0 });
-        await beideWegeGleich();
-      }, 60_000);
+      nachts(
+        `Dezember, gezahlt 10.01.: noch im Vorjahr (${fall})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await umsatzImMonat("2026-12-01", "15.12.26");
+          const dez = await gesendet(DEZ, "2027-01-05");
+          await zahlung(dez.id, "10.01.27", "-190,00");
+          expect(await euer(2026)).toEqual(MIT_DEZEMBER);
+          expect(await euer(2027)).toEqual({ gewinn: 0 });
+          await beideWegeGleich();
+        },
+        60_000,
+      );
 
-      it(`Dezember, gezahlt 11.01. (nächster Werktag nach dem Sonntag): zählt im Zahlungsjahr (${fall})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await umsatzImMonat("2026-12-01", "15.12.26");
-        const dez = await gesendet(DEZ, "2027-01-05");
-        await zahlung(dez.id, "11.01.27", "-190,00");
-        expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
-        expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
-        await beideWegeGleich();
-      }, 60_000);
+      nachts(
+        `Dezember, gezahlt 11.01. (nächster Werktag nach dem Sonntag): zählt im Zahlungsjahr (${fall})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await umsatzImMonat("2026-12-01", "15.12.26");
+          const dez = await gesendet(DEZ, "2027-01-05");
+          await zahlung(dez.id, "11.01.27", "-190,00");
+          expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
+          expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
+          await beideWegeGleich();
+        },
+        60_000,
+      );
 
       it(`Dezember mit Dauerfristverlängerung (fällig 10.02.), gezahlt 08.01.: zählt im Zahlungsjahr (${fall})`, async () => {
         await reset(versteuerung, kontenrahmen);
@@ -241,15 +254,19 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsatzsteuer-Vorausz
         await beideWegeGleich();
       }, 60_000);
 
-      it(`November, verspätet gezahlt am 05.01.: nicht in den zehn Tagen fällig, zählt im Zahlungsjahr (${fall})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await umsatzImMonat("2026-11-02", "16.11.26");
-        const nov = await gesendet(NOV, "2027-01-04");
-        await zahlung(nov.id, "05.01.27", "-190,00");
-        expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
-        expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
-        await beideWegeGleich();
-      }, 60_000);
+      nachts(
+        `November, verspätet gezahlt am 05.01.: nicht in den zehn Tagen fällig, zählt im Zahlungsjahr (${fall})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await umsatzImMonat("2026-11-02", "16.11.26");
+          const nov = await gesendet(NOV, "2027-01-04");
+          await zahlung(nov.id, "05.01.27", "-190,00");
+          expect(await euer(2026)).toEqual(OHNE_DEZEMBER);
+          expect(await euer(2027)).toEqual(NUR_ZAHLUNG);
+          await beideWegeGleich();
+        },
+        60_000,
+      );
 
       it(`viertes Quartal bei vierteljährlicher Abgabe, gezahlt 08.01.: zählt im Vorjahr; mit Dauerfristverlängerung im Zahlungsjahr (${fall})`, async () => {
         await reset(versteuerung, kontenrahmen);
@@ -268,16 +285,20 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsatzsteuer-Vorausz
         await beideWegeGleich();
       }, 60_000);
 
-      it(`Erstattung aus der Voranmeldung für Dezember, eingegangen 08.01.: bleibt im Jahr des Zuflusses (${fall})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await belegImMonat("2026-12-01", "10.12.26");
-        const dez = await gesendet(DEZ, "2027-01-05");
-        expect(dez.kz83).toBe(-1_900);
-        await zahlung(dez.id, "08.01.27", "19,00");
-        expect(await euer(2026)).toEqual({ "ausgabe:edv": 10_000, vorsteuer: 1_900, gewinn: -11_900 });
-        expect(await euer(2027)).toEqual({ erstatteteUst: 1_900, gewinn: 1_900 });
-        await beideWegeGleich();
-      }, 60_000);
+      nachts(
+        `Erstattung aus der Voranmeldung für Dezember, eingegangen 08.01.: bleibt im Jahr des Zuflusses (${fall})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await belegImMonat("2026-12-01", "10.12.26");
+          const dez = await gesendet(DEZ, "2027-01-05");
+          expect(dez.kz83).toBe(-1_900);
+          await zahlung(dez.id, "08.01.27", "19,00");
+          expect(await euer(2026)).toEqual({ "ausgabe:edv": 10_000, vorsteuer: 1_900, gewinn: -11_900 });
+          expect(await euer(2027)).toEqual({ erstatteteUst: 1_900, gewinn: 1_900 });
+          await beideWegeGleich();
+        },
+        60_000,
+      );
 
       it(`Vorjahr bereits übermittelt: die Zahlung bleibt im Zahlungsjahr, die Vorprüfung nennt die Abweichung (${fall})`, async () => {
         await reset(versteuerung, kontenrahmen);
@@ -294,27 +315,31 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsatzsteuer-Vorausz
         expect(hinweise.some((t) => /Vorauszahlung für Dezember 2026/.test(t) && /190,00/.test(t) && /übermittelt/.test(t))).toBe(true);
       }, 60_000);
 
-      it(`Vorjahr nach dem Zuordnen übermittelt: die Zahlung bleibt im Vorjahr, wie übermittelt (${fall})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await umsatzImMonat("2026-12-01", "15.12.26");
-        const dez = await gesendet(DEZ, "2027-01-05");
-        await zahlung(dez.id, "08.01.27", "-190,00");
-        const { annualXml } = await import("../jahreserklaerung/erklaerung-xml.ts");
-        // Übermittelt mit dieser Regel (Kennzeichen in den gespeicherten Werten, wie annualXml sie schreibt): sie enthält die Zahlung
-        const daten = (await annualXml("euer", 2026, { company: await loadCompany(), data: await annual.euerYear(2026) }, true, "00000")).daten;
-        expect(daten[ZEHN_TAGE_REGEL]).toEqual({ herein: [expect.any(String)], hinaus: [] });
-        await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
+      nachts(
+        `Vorjahr nach dem Zuordnen übermittelt: die Zahlung bleibt im Vorjahr, wie übermittelt (${fall})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await umsatzImMonat("2026-12-01", "15.12.26");
+          const dez = await gesendet(DEZ, "2027-01-05");
+          await zahlung(dez.id, "08.01.27", "-190,00");
+          const { annualXml } = await import("../jahreserklaerung/erklaerung-xml.ts");
+          // Übermittelt mit dieser Regel (Kennzeichen in den gespeicherten Werten, wie annualXml sie schreibt): sie enthält die Zahlung
+          const daten = (await annualXml("euer", 2026, { company: await loadCompany(), data: await annual.euerYear(2026) }, true, "00000")).daten;
+          expect(daten[ZEHN_TAGE_REGEL]).toEqual({ herein: [expect.any(String)], hinaus: [] });
+          await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
           values ('euer', 2026, 'send', true, 0, 'ok', ${JSON.stringify(daten)}::jsonb, '<x/>', '<x/>', '<x/>')`;
-        expect(await euer(2026)).toEqual(MIT_DEZEMBER);
-        expect(await euer(2027)).toEqual({ gewinn: 0 });
-        await beideWegeGleich();
-        const hinweise = (await annual.annualOverview(2027, "2028-03-01")).euer.issues.map((i) => i.text);
-        expect(hinweise.some((t) => /übermittelt bzw\. abgeschlossen/.test(t))).toBe(false);
-      }, 60_000);
+          expect(await euer(2026)).toEqual(MIT_DEZEMBER);
+          expect(await euer(2027)).toEqual({ gewinn: 0 });
+          await beideWegeGleich();
+          const hinweise = (await annual.annualOverview(2027, "2028-03-01")).euer.issues.map((i) => i.text);
+          expect(hinweise.some((t) => /übermittelt bzw\. abgeschlossen/.test(t))).toBe(false);
+        },
+        60_000,
+      );
     }
   }
 
-  it.each(["08.01.27", "11.01.27"])(
+  nachts.each(["08.01.27", "11.01.27"])(
     "aufgehobene Zuordnung vom %s: Zahlung und Gegenzeile zählen im selben Jahr und heben sich auf",
     async (tag) => {
       await reset("ist", "SKR03");

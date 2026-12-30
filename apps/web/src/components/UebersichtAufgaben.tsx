@@ -30,6 +30,7 @@ export interface Todo {
     | "/auswertungen/liquiditaet"
     | "/fristen"
     | "/belege"
+    | "/ueberweisungen"
     | "/rechnungen/$id"
     | "/angebote"
     | "/angebote/$id";

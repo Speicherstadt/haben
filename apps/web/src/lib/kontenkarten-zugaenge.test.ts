@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anbieterZugaenge, vividZugaenge } from "./kontenkarten-zugaenge.ts";
+import { anbieterZugaenge, fintsZugaenge, vividZugaenge } from "./kontenkarten-zugaenge.ts";
 import { kontenkarten } from "./kontenkarten.ts";
 import { loesungFuer } from "./verbindungen.ts";
 
@@ -76,25 +76,57 @@ describe("Konflikt beim Abruf eines Zahlungsdienstleisters", () => {
   });
 });
 
-describe("Zugänge von Vivid (#2478)", () => {
+describe.each([
+  ["FinTS", "fints", fintsZugaenge],
+  ["Vivid", "vivid", vividZugaenge],
+])("Zugänge über %s (#2478)", (weg, art, zugaenge) => {
+  const GEHOLT = "2026-11-26T06:00:00.000Z";
   const konto = (bankAccountId: string, lastError?: string) => ({ bankAccountId, ...(lastError && { lastError }) });
-  const zugang = (teil: Partial<Parameters<typeof vividZugaenge>[0][number]>) =>
-    vividZugaenge([{ id: "v1", status: "aktiv", lastSyncAt: "2026-11-26T06:00:00.000Z", lastError: null, accounts: [konto("k1"), konto("k2")], ...teil }]);
+  const zugang = (teil: Partial<Parameters<typeof zugaenge>[0][number]>, konflikte: string[] = []) =>
+    zugaenge(
+      [{ id: "v1", status: "aktiv", lastSyncAt: GEHOLT, lastError: null, accounts: [konto("k1"), konto("k2")], ...teil }],
+      konflikte.map((bankAccountId) => ({ bankAccountId })),
+    );
 
   it("je Konto einer Verbindung einer, mit dem Stand der Verbindung", () => {
-    const gleich = { art: "vivid", verbindungId: "v1", weg: "Vivid", lastSyncAt: "2026-11-26T06:00:00.000Z", fehler: null };
+    const gleich = { art, verbindungId: "v1", weg, lastSyncAt: GEHOLT, fehler: null, freigabe: false, versuchtWieder: true };
     expect(zugang({})).toEqual([
       { ...gleich, bankAccountId: "k1" },
       { ...gleich, bankAccountId: "k2" },
     ]);
   });
 
-  it("ein Fehler steht nur an seinem Konto; ein abgelehnter Schlüssel aus der Zeit davor an allen", () => {
+  it("ein Fehler steht nur an seinem Konto; ein abgelehnter Zugang aus der Zeit davor an allen", () => {
     const fehler = (teil: Parameters<typeof zugang>[0]) => zugang(teil).map((z) => z.fehler);
     expect(fehler({ lastError: "Rücklage: HTTP 400", accounts: [konto("k1"), konto("k2", "HTTP 400")] })).toEqual([null, "HTTP 400"]);
     expect(fehler({ status: "fehler", lastError: "Abruf fehlgeschlagen: Schlüssel abgelaufen" })).toEqual([
       "Abruf fehlgeschlagen: Schlüssel abgelaufen",
       "Abruf fehlgeschlagen: Schlüssel abgelaufen",
+    ]);
+  });
+
+  it("der Zeitpunkt der Verbindung zählt nur nach einem gelungenen Lauf an einem gültigen Zugang", () => {
+    const zeitpunkt = (teil: Parameters<typeof zugang>[0]) => zugang(teil).map((z) => z.lastSyncAt);
+    expect(zeitpunkt({})).toEqual([GEHOLT, GEHOLT]);
+    expect(zeitpunkt({ lastError: "HTTP 503", accounts: [konto("k1"), konto("k2", "HTTP 503")] })).toEqual([null, null]);
+    expect(zeitpunkt({ status: "fehler" })).toEqual([null, null]);
+    expect(zeitpunkt({ status: "tan" })).toEqual([null, null]);
+  });
+
+  it("ein offener Konflikt geht einem Ausfall vor, nicht einem abgelehnten Zugang", () => {
+    const accounts = [konto("k1", "HTTP 503"), konto("k2", "HTTP 503")];
+    const stand = (status: "aktiv" | "tan" | "fehler") => zugang({ status, accounts }, ["k1"]).map((z) => [z.fehler, z.freigabe, z.versuchtWieder]);
+    expect(stand("aktiv")).toEqual([
+      [null, false, true],
+      ["HTTP 503", false, true],
+    ]);
+    expect(stand("fehler")).toEqual([
+      ["HTTP 503", false, false],
+      ["HTTP 503", false, false],
+    ]);
+    expect(stand("tan")).toEqual([
+      [null, true, false],
+      [null, true, false],
     ]);
   });
 });

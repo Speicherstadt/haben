@@ -146,7 +146,9 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
   }, 60_000);
 
   it("bricht eine zu lange Vorlage nach dem Zeitlimit ab", async () => {
-    await expect(anlegen({ name: "Lang", art: "beleg", source: `#{ for i in range(4000000000) { } }${FELDER}` })).rejects.toThrow(/Zeitlimit/);
+    // Verschachtelt, damit die Vorlage lange läuft, aber keinen Arbeitsspeicher belegt (range legt die ganze Liste an)
+    const source = `#{ for i in range(100000) { for j in range(100000) { } } }${FELDER}`;
+    await expect(anlegen({ name: "Lang", art: "beleg", source })).rejects.toThrow(/Zeitlimit/);
   }, 60_000);
 
   it("fragt bei Paketen erst nach und speichert nichts ohne Freigabe", async () => {

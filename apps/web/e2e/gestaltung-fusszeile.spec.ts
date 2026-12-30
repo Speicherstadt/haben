@@ -211,72 +211,61 @@ test("Eigene Fußzeile: Auszeichnungen stehen fett auf dem Blatt, die Zeichen ni
   }
 });
 
-test("Zwei Platzhalter nacheinander landen beide an der Schreibmarke", async ({ browser }) => {
+test("Platzhalter-Knöpfe setzen an der Schreibmarke ein und lassen den vorhandenen Text vorne stehen", async ({ browser }) => {
   const page = await einstellungen(browser);
   const karte = page.getByRole("region", { name: "Fußzeile" });
   await karte.getByLabel("Eigene Fußzeile").check();
-  const feld = karte.getByLabel("Spalte 1", { exact: true });
-  await feld.fill("Tel. \nEnde");
-  await feld.evaluate((el: HTMLTextAreaElement) => {
-    el.focus();
-    el.setSelectionRange(5, 5);
+
+  // Zuerst, solange noch kein Feld angeklickt wurde
+  await test.step("Ohne Klick ins Feld bleibt der vorhandene Text vorne", async () => {
+    const feld = karte.getByLabel("Spalte 1", { exact: true });
+    const vorher = await feld.inputValue();
+
+    await platzhalter(karte, 1, "Anschrift und Kontakt", "telefon");
+
+    const nachher = await feld.inputValue();
+    expect(nachher.startsWith(vorher)).toBe(true);
   });
+  await test.step("Nach Aus- und Einschalten der eigenen Fußzeile bleibt der Text vorne", async () => {
+    const schalter = karte.getByLabel("Eigene Fußzeile");
+    await karte.getByLabel("Spalte 1", { exact: true }).click();
+    await schalter.uncheck();
+    await schalter.check();
+    const feld = karte.getByLabel("Spalte 1", { exact: true });
+    const vorher = await feld.inputValue();
 
-  await platzhalter(karte, 1, "Anschrift und Kontakt", "plz");
-  await platzhalter(karte, 1, "Anschrift und Kontakt", "ort");
+    await platzhalter(karte, 1, "Anschrift und Kontakt", "telefon");
 
-  const wert = await feld.inputValue();
+    const nachher = await feld.inputValue();
+    expect(nachher).toBe(`${vorher}{telefon}`);
+  });
+  await test.step("Nach dem Wiedereinblenden einer Spalte bleibt der Text vorne", async () => {
+    await karte.getByLabel("Spalte 3", { exact: true }).click();
+    await karte.getByRole("button", { name: "2", exact: true }).click();
+    await karte.getByRole("button", { name: "3", exact: true }).click();
+    const feld = karte.getByLabel("Spalte 3", { exact: true });
+    const vorher = await feld.inputValue();
+
+    await platzhalter(karte, 3, "Anschrift und Kontakt", "telefon");
+
+    const nachher = await feld.inputValue();
+    expect(nachher).toBe(`${vorher}{telefon}`);
+  });
+  await test.step("Zwei Platzhalter nacheinander landen beide an der Schreibmarke", async () => {
+    const feld = karte.getByLabel("Spalte 1", { exact: true });
+    await feld.fill("Tel. \nEnde");
+    await feld.evaluate((el: HTMLTextAreaElement) => {
+      el.focus();
+      el.setSelectionRange(5, 5);
+    });
+
+    await platzhalter(karte, 1, "Anschrift und Kontakt", "plz");
+    await platzhalter(karte, 1, "Anschrift und Kontakt", "ort");
+
+    const wert = await feld.inputValue();
+    expect(wert).toBe("Tel. {plz}{ort}\nEnde");
+  });
   await page.context().close();
-  expect(wert).toBe("Tel. {plz}{ort}\nEnde");
-});
-
-test("Ein Platzhalter-Knopf ohne Klick ins Feld lässt den vorhandenen Text vorne stehen", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  const karte = page.getByRole("region", { name: "Fußzeile" });
-  await karte.getByLabel("Eigene Fußzeile").check();
-  const feld = karte.getByLabel("Spalte 1", { exact: true });
-  const vorher = await feld.inputValue();
-
-  await platzhalter(karte, 1, "Anschrift und Kontakt", "telefon");
-
-  const nachher = await feld.inputValue();
-  await page.context().close();
-  expect(nachher.startsWith(vorher)).toBe(true);
-});
-
-test("Ein Platzhalter-Knopf lässt den Text auch nach Aus- und Einschalten der eigenen Fußzeile vorne stehen", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  const karte = page.getByRole("region", { name: "Fußzeile" });
-  const schalter = karte.getByLabel("Eigene Fußzeile");
-  await schalter.check();
-  await karte.getByLabel("Spalte 1", { exact: true }).click();
-  await schalter.uncheck();
-  await schalter.check();
-  const feld = karte.getByLabel("Spalte 1", { exact: true });
-  const vorher = await feld.inputValue();
-
-  await platzhalter(karte, 1, "Anschrift und Kontakt", "telefon");
-
-  const nachher = await feld.inputValue();
-  await page.context().close();
-  expect(nachher).toBe(`${vorher}{telefon}`);
-});
-
-test("Ein Platzhalter-Knopf lässt den Text vorne stehen, wenn eine Spalte wieder eingeblendet wurde", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  const karte = page.getByRole("region", { name: "Fußzeile" });
-  await karte.getByLabel("Eigene Fußzeile").check();
-  await karte.getByLabel("Spalte 3", { exact: true }).click();
-  await karte.getByRole("button", { name: "2", exact: true }).click();
-  await karte.getByRole("button", { name: "3", exact: true }).click();
-  const feld = karte.getByLabel("Spalte 3", { exact: true });
-  const vorher = await feld.inputValue();
-
-  await platzhalter(karte, 3, "Anschrift und Kontakt", "telefon");
-
-  const nachher = await feld.inputValue();
-  await page.context().close();
-  expect(nachher).toBe(`${vorher}{telefon}`);
 });
 
 test("Eigene Fußzeile: Die Knöpfe zeichnen den markierten Text aus", async ({ browser }) => {

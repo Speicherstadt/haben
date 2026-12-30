@@ -36,7 +36,8 @@ import { listInvoices } from "./invoices.ts";
 import { earlierLevelReason, geltendeMahnungen, letzteStufe, nextLevel } from "./mahnstufe.ts";
 import { importedDunnings } from "./mahnung-altbestand.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
-import { faelligeForderung, type Forderung, mitRaten, planAus } from "./ratenzahlung.ts";
+import { owed } from "./forderung.ts";
+import { faelligeForderung, type Forderung } from "./ratenzahlung.ts";
 import { gestaltungFuerEditor, loadCompany, loadLetterhead, markenprofilFuerBeleg, withCustomLayout } from "../stammdaten/index.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -102,25 +103,6 @@ export async function overdueInvoices(today: string) {
       /** Vom Mahnen ausgenommen: bleibt offen und überfällig, lässt sich bis dahin aber nicht mahnen (#4051) */
       hold: holds.get(invoice.id) ?? null,
     };
-  });
-}
-
-/**
- * Was der Kunde je Rechnung schuldet: deren offener Betrag abzüglich der noch offenen Korrekturen (Gutschriften).
- * In der Rechnungsliste stehen beide getrennt, gemahnt wird nur der Rest.
- *
- * Die Minderung bleibt hier und wandert nicht in die Anzeige der Liste: Eine festgeschriebene Kundenkorrektur mindert
- * die Forderung, auch bevor jemand sie mit der Rechnung verrechnet; verrechnet wird nur, was ohne Bankumsatz
- * ausgeglichen werden soll. Eine verrechnete Korrektur steht selbst auf 0 und zählt deshalb nicht doppelt (#877,
- * `rechnungen.review.test.ts` und `offene-posten.test.ts` halten das fest).
- */
-function owed(list: Awaited<ReturnType<typeof listInvoices>>) {
-  return list.map((invoice) => {
-    if (invoice.kind !== "rechnung") return invoice;
-    const corrections = list.filter((c) => c.kind === "korrektur" && c.correctsId === invoice.id);
-    const open = invoice.open + corrections.reduce((sum, c) => sum + c.open, 0);
-    // Die offene Korrektur zählt auch bei den Raten wie eine Zahlung und deckt die ersten
-    return { ...invoice, open, ...(invoice.raten && mitRaten(invoice.raten.faelligLautRechnung, planAus(invoice.raten), open)) };
   });
 }
 

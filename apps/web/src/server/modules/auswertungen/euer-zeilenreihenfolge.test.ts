@@ -1,6 +1,7 @@
 import type { Kontenrahmen } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import { actor, firma, type Umgebung, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -114,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
 
   // 219,00 €, bezahlt 50,03 €: Steuer 19,00 × 50,03 / 219,00 = 4,34 €, netto 45,69 €. Je Satz 22,84 €, der übrige Cent geht wie im
   // gespeicherten Anteil der Zahlung (paidTaxShares) an den ersten der beiden gleich hohen, den höheren Satz.
-  it.each(faelle)(
+  nachts.each(faelle)(
     "Teilzahlung auf gleich hohe Beträge zu 19 % und 0 % wie der Anteil der Zahlung, $kontenrahmen, $versteuerung",
     async (fall) => {
       await firma(u, fall);
@@ -170,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
   // Nach Aufhebung und Storno liegen mehrere Zeilen mit demselben Konto und Steuerschlüssel an der Rechnung.
   // 2025 sind 943,02 € auf den Rest von 979,08 € bezahlt (727,60 € zu 0 %, 211,33 € und 40,15 € Steuer): Steuer 38,67 €, zu 0 %
   // 700,80 €, zu 19 % die übrigen 203,55 €. Die Position mit B war da schon zurückgenommen und bekommt nichts, in beiden Rahmen.
-  it.each(faelle)(
+  nachts.each(faelle)(
     "Verrechnung, Storno und Erstattung im Folgejahr, $kontenrahmen, $versteuerung",
     async (fall) => {
       await firma(u, fall);
@@ -299,7 +300,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR unabhängig von der Reihenfolge der Jour
   }
 
   // 238,00 €, bezahlt 50,02 €: Vorsteuer 7,99 €, netto 42,03 €. Je Position gerundet wären es zweimal 21,02 €, eine trägt den Cent
-  it.each([{ kontenrahmen: "SKR03" as const }, { kontenrahmen: "SKR04" as const }])(
+  nachts.each([{ kontenrahmen: "SKR03" as const }, { kontenrahmen: "SKR04" as const }])(
     "Teilzahlung auf einen Beleg mit zwei gleich hohen Positionen, $kontenrahmen",
     async ({ kontenrahmen }) => {
       const documentId = await beleg(kontenrahmen);

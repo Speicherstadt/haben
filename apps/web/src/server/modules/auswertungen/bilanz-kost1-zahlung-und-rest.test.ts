@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { type Fall, FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -57,7 +58,11 @@ describe.skipIf(!testDatabaseUrl)("Bilanzierung: Zahlung und Rest nach einer ers
     { name: "Skonto davor, Umsatz ohne KOST1 zurückgenommen", positionen: [PV, OHNE], zurueck: [minus(OHNE)], davor: 13_090, faellig: { PV: 16_530 } },
   ];
 
-  it.each(JE_EINMAL.flatMap((fall) => RECHTSFORMEN.flatMap((rechtsform) => WEGE.flatMap((weg) => ERSTATTET.map((e) => ({ ...fall, rechtsform, weg, ...e }))))))(
+  it.each(
+    paarweise(
+      JE_EINMAL.flatMap((fall) => RECHTSFORMEN.flatMap((rechtsform) => WEGE.flatMap((weg) => ERSTATTET.map((e) => ({ ...fall, rechtsform, weg, ...e }))))),
+    ),
+  )(
     "$rechtsform, $kontenrahmen/$versteuerung, $weg: $name",
     async ({ rechtsform, weg, positionen, zurueck, davor = 0, danach = 0, faellig, ...fall }) => {
       await richteEin(fall, rechtsform);

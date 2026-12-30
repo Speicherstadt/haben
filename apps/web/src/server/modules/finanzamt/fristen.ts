@@ -12,6 +12,7 @@ import { ersterBuchungsmonat, ladeSelbstGeschuldet, loadDauerfrist, loadFrequenc
 import {
   type Kontext,
   erklaerungFristen,
+  hinterlegungFristen,
   kapestFristen,
   lohnFristen,
   sondervorauszahlungFristen,
@@ -20,7 +21,20 @@ import {
   zmFristen,
 } from "./fristen-arten.ts";
 
-export type FristArt = "ustva" | "zm" | "kapest" | "lsta" | "lstb" | "erklaerung" | "vorauszahlung" | "einspruch" | "zertifikat" | "sv" | "zugang" | "vertrag";
+export type FristArt =
+  | "ustva"
+  | "zm"
+  | "kapest"
+  | "lsta"
+  | "lstb"
+  | "erklaerung"
+  | "hinterlegung"
+  | "vorauszahlung"
+  | "einspruch"
+  | "zertifikat"
+  | "sv"
+  | "zugang"
+  | "vertrag";
 
 export interface Frist {
   /** stabil je Dokument (Bereitstellung), nicht je Steuerfall; dient auch als UID im Kalender */
@@ -49,7 +63,7 @@ const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:0
  * Voranmeldung, Erklärung oder E-Bilanz, sobald sie echt übermittelt oder außerhalb von Haben abgegeben und hier vermerkt ist.
  */
 export async function listFristen(today: string): Promise<Frist[]> {
-  const [company, certificate, appeals, start, sentReturns, sentJahreserklaerungen, euerJahre, ebilanzVermerkt] = await Promise.all([
+  const [company, certificate, appeals, start, sentReturns, sentJahreserklaerungen, euerJahre, abschlussVermerke] = await Promise.all([
     loadCompany(),
     loadActiveCertificate(),
     openAppealDeadlines(today),
@@ -61,9 +75,10 @@ export async function listFristen(today: string): Promise<Frist[]> {
       .where(and(inArray(schema.annualSubmissions.kind, ["send", "vermerk"]), eq(schema.annualSubmissions.ok, true))),
     // Die Anlage EÜR mit Betrieben ist erst mit der Abgabe jedes Betriebs erledigt (#484)
     euerAbgegebeneJahre(),
-    // Die E-Bilanz, außerhalb von Haben übermittelt, steht als Vermerk zum Jahresabschluss da (#2174)
-    db.select({ year: schema.abschlussVermerke.year }).from(schema.abschlussVermerke).where(eq(schema.abschlussVermerke.art, "ebilanz")),
+    // Die E-Bilanz, außerhalb von Haben übermittelt, und die Hinterlegung stehen als Vermerk zum Jahresabschluss da (#2174)
+    db.select({ year: schema.abschlussVermerke.year, art: schema.abschlussVermerke.art }).from(schema.abschlussVermerke),
   ]);
+  const vermerkt = (art: "ebilanz" | "hinterlegung") => abschlussVermerke.filter((v) => v.art === art).map((v) => v.year);
   const sentAnnual = [...sentJahreserklaerungen.filter((s) => s.form !== "euer"), ...[...euerJahre].map((year) => ({ form: "euer" as const, year }))];
   const bis = shift(today, 365);
   // Erledigtes der letzten 60 Tage zur Übersicht, Offenes ohne Grenze
@@ -83,7 +98,8 @@ export async function listFristen(today: string): Promise<Frist[]> {
     ...ustvaFristen(c, sentReturns, frequencies, dauerfrist),
     ...sondervorauszahlungFristen(c, frequencies, dauerfrist),
     ...(await zmFristen(c)),
-    ...(await jahresfristen(c, [...sentAnnual, ...ebilanzVermerkt.map(({ year }) => ({ form: "ebilanz", year }))])),
+    ...(await jahresfristen(c, [...sentAnnual, ...vermerkt("ebilanz").map((year) => ({ form: "ebilanz", year }))])),
+    ...hinterlegungFristen(c, vermerkt("hinterlegung")),
     ...vorauszahlungFristen(c),
     ...(await kapestFristen(c)),
     ...(await lohnFristen(c)),
@@ -117,8 +133,8 @@ export async function listFristen(today: string): Promise<Frist[]> {
   return fristen.sort((a, b) => a.datum.localeCompare(b.datum) || a.titel.localeCompare(b.titel));
 }
 
-/** Vertragsfristen und Freigaben zum Kontoabruf sind keine Steuerfristen; danach heißen Kalender und Mail */
-export const istSteuerfrist = (frist: Frist) => frist.art !== "vertrag" && frist.art !== "zugang";
+/** Vertragsfristen, Freigaben zum Kontoabruf und die Hinterlegung (HGB) sind keine Steuerfristen; danach heißen Kalender und Mail */
+export const istSteuerfrist = (frist: Frist) => !["vertrag", "zugang", "hinterlegung"].includes(frist.art);
 
 /**
  * Überfällige Fristen für „Zu erledigen“ auf der Übersicht (#2103), wie auf der Seite Fristen (`fristUeberfaellig`), ohne

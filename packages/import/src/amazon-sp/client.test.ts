@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { createServer, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { gzipSync } from "fflate";
 import { describe, expect, it, vi } from "vitest";
 import { AMAZON_SETTLEMENT_REPORT_TYPE, AmazonSpApiError, AmazonSpClient, type AmazonSpClientOptions } from "./client.ts";
@@ -92,7 +94,7 @@ function api(
       sleep: async () => {},
       ...extra,
     });
-  return { calls, client };
+  return { calls, client, fetchFn };
 }
 
 const text = (s: string) => new TextEncoder().encode(s);
@@ -209,6 +211,29 @@ describe("AmazonSpClient", () => {
     const { calls, client } = api({ dateiAdresse, respond: (call) => (call.url.href === dateiAdresse ? new Response("eins") : undefined) });
     expect(new TextDecoder().decode(await client().download("D1"))).toBe("eins");
     expect(calls.at(-1)!.redirect).toBe("error");
+  });
+
+  // Mit echtem Server: Erst fetch selbst hängt die Adresse an seinen Fehler
+  it.each<[string, (antwort: ServerResponse) => void, string]>([
+    [
+      "der Weiterleitung",
+      (antwort) => void antwort.writeHead(302, { location: "/anderswo" }).end(),
+      "Unerwartete Weiterleitung, Proxy prüfen (UnexpectedRedirect)",
+    ],
+    [
+      "der beschädigten Antwort",
+      (antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"),
+      "Antwort beschädigt, Proxy prüfen (ZlibError)",
+    ],
+  ])("nennt bei %s der Report-Datei nur den Grund", async (_, antworten, grund) => {
+    const server = createServer((_anfrage, antwort) => antworten(antwort));
+    await new Promise<void>((bereit) => server.listen(0, "127.0.0.1", bereit));
+    const lokal = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const { fetchFn, client } = api({ dateiAdresse: `${S3}/D1` });
+    const umgeleitet = ((url: string, init?: RequestInit) => (url.startsWith(S3) ? fetch(url.replace(S3, lokal), init) : fetchFn(url, init))) as typeof fetch;
+    const error = await fehlerVon(client({ fetch: umgeleitet }).download("D1"));
+    server.close();
+    expect(error.message).toBe(`Report-Datei nicht erreichbar: ${grund}`);
   });
 
   it("meldet einen ungültigen Zugang als Art „zugang“ und nennt keine Geheimnisse", async () => {

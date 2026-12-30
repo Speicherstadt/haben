@@ -19,7 +19,8 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 | Umsatzsteuererklärung, Anlage EÜR | ohne Steuerberater 31. Juli des Folgejahres (§ 149 Abs. 2 AO) | echt übermittelt oder [außerhalb von Haben vermerkt](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken); die Anlage EÜR mit [mehreren Betrieben](jahreserklaerung-betriebe.md#mehrere-betriebe) für jeden Betrieb, der für das Jahr zählt |
 | Lohnsteuer-Anmeldung | 10. nach Ablauf des [Anmeldungszeitraums](lohn-steueranmeldung.md#anmeldungszeitraum) (§ 41a Abs. 1 EStG) | echt übermittelt und passend zu den Abrechnungen |
 | [Lohnsteuerbescheinigung](lohn-bescheinigung.md#lohnsteuerbescheinigung) | letzter Tag im Februar des Folgejahres (§ 93c Abs. 1 Nr. 1 AO) | für jeden Arbeitnehmer übermittelt, vermerkt oder storniert |
-| Einkommensteuer-Vorauszahlung | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
+| Vorauszahlung zur Einkommensteuer, bei GmbH und UG zur Körperschaftsteuer | 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG, § 31 Abs. 1 KStG) | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
+| Vorauszahlung zur Gewerbesteuer | 15. Februar, Mai, August und November (§ 19 Abs. 1 GewStG); für GmbH, UG und die Einkunftsart Gewerbebetrieb | nur Hinweis, der Betrag steht im Vorauszahlungsbescheid |
 | Einspruchsfrist | ein Monat nach Bekanntgabe eines Bescheids aus dem [ELSTER-Postfach](finanzamt.md#bescheide-aus-dem-elster-postfach) | der Bescheid [als geprüft abgehakt](finanzamt.md#als-geprüft-abhaken) ist; die Frist selbst läuft weiter |
 | ELSTER-Zertifikat | „Gültig bis“ des hochgeladenen Zertifikats | ein neues Zertifikat hochgeladen ist |
 | Freigabe zum [Kontoabruf](bank-verbinden.md#zustimmung) | Ablauf der Freigabe bei der Bank (Enable Banking) oder beim Zahlungsdienstleister, wenn er einen nennt | neu angemeldet |
@@ -28,7 +29,7 @@ Unter **Fristen** sammelt Haben alle steuerlichen Termine an einem Ort und erinn
 
 Ausnahmen und Einzelheiten:
 
-- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn ab dem Jahr, in dem dessen erstes Wirtschaftsjahr endet.
+- **Beginn:** Voranmeldungen ab dem ersten Buchungsmonat, Jahreserklärungen ab dem ersten Buchungsjahr, die zum Gewinn und die Hinterlegung ab dem Jahr, in dem das erste Wirtschaftsjahr endet, die Hinterlegung frühestens ab dem Abschluss 2025.
 
     Eine stornierte Eröffnungsbuchung zählt für beides nicht. Sind frühere schon ohne Haben abgegeben, stellst du einen [späteren Beginn](#beginn-nach-einem-umzug) ein.
 - **Voranmeldung:** keine, wenn du befreit bist. Als Kleinunternehmer (Stand am Ende des Zeitraums) zeigt Haben sie bei jeder Einstellung, aber nur für Zeiträume, in denen du [selbst Umsatzsteuer schuldest](umsatzsteuer-zeitraum.md#voranmeldung-als-kleinunternehmer); die Frist erscheint, sobald der erste solche Beleg gebucht ist.
@@ -38,24 +39,27 @@ Ausnahmen und Einzelheiten:
 
     Für die Anmeldung gilt die [Einschränkung für Zahltage 2025](lohn-steueranmeldung.md#lohnsteuer-anmeldung). Nach einem Storno ist die Frist wieder offen, bis die Berichtigung gesendet bzw. vermerkt ist.
 - **Beitragsnachweis:** Er muss zwei Arbeitstage vor der Fälligkeit am drittletzten Bankarbeitstag um 0 Uhr vorliegen; Bankarbeitstage ohne die Feiertage aller Länder und ohne 24. und 31. Dezember.
-- **Einkommensteuer-Vorauszahlung:** Unter 400 € im Jahr oder 100 € je Termin setzt das Finanzamt keine fest (§ 37 Abs. 5 EStG). Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) „Keine Einkommensteuer-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag.
+- **Vorauszahlungen:** Unter 400 € im Jahr oder 100 € je Termin werden zur Einkommen- und Körperschaftsteuer keine festgesetzt (§ 37 Abs. 5 EStG), unter 50 € je Termin keine zur Gewerbesteuer (§ 19 Abs. 5 GewStG).
+
+    Wer keine zahlt, setzt unter [Einstellungen › Persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) je Steuer den Haken „Keine …-Vorauszahlungen festgesetzt“; dann entfallen Hinweis und Kalendereintrag. Bei [mehreren Betrieben](buchhaltung-betriebe.md) zählt für die Gewerbesteuer nur die Einkunftsart der Firmendaten.
+
+    Bei einem abweichenden [Wirtschaftsjahr](einrichtung-rechtsform.md#wirtschaftsjahr) bleiben die Tage gleich, zählen aber für das Jahr, in dem es endet (§ 19 Abs. 1 Satz 2 GewStG, § 31 Abs. 2 KStG): Beginnt es im Juli, ist der 15. August 2026 die Vorauszahlung 1/2027. Die Ausnahme für Betriebe, die schon vor 1986 so abschlossen (§ 19 Abs. 1 Satz 3 GewStG), kennt Haben nicht.
 
 Bei einer GmbH oder UG fehlen Anlage EÜR und die Einkommensteuer-Vorauszahlungen. Dafür stehen in der Liste:
 
 - Körperschaftsteuer- und Gewerbesteuererklärung und die [E-Bilanz](gmbh-abschluss-ebilanz.md#e-bilanz-gmbh-und-ug) mit der Frist der Erklärungen, erledigt mit der echten Übermittlung oder dem Vermerk ([Erklärungen](jahreserklaerung-vermerken.md#abgabe-außerhalb-von-haben-vermerken), [E-Bilanz](gmbh-abschluss-ebilanz.md#e-bilanz-außerhalb-von-haben-übermittelt)),
-- zu jeder [Ausschüttung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) die Kapitalertragsteuer-Anmeldung am 10. des Monats nach dem Zufluss, erledigt mit der echten Übermittlung.
-
-Vorauszahlungen zur Körperschaft- und Gewerbesteuer stehen im Bescheid.
+- zu jeder [Ausschüttung](gmbh-abschluss-ausschuettung.md#gewinnausschüttung-gmbh-und-ug) die Kapitalertragsteuer-Anmeldung am 10. des Monats nach dem Zufluss, erledigt mit der echten Übermittlung,
+- die [Hinterlegung des Jahresabschlusses](gmbh-abschluss-hinterlegung.md) beim Unternehmensregister, spätestens ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB), erledigt mit dem [Vermerk](gmbh-abschluss-hinterlegung.md#hinterlegung-vermerken), auch wenn du den Abschluss offenlegst.
 
 Rechts steht der Status jeder Frist: **Offen** mit den Tagen bis zur Frist, danach **Überfällig**, **Hinweis** bei Zahlungen, die Haben nicht nachverfolgt, und **Erledigt**. Überfällige Fristen stehen auch auf der [Übersicht](einrichtung-oberflaeche.md#die-übersicht) unter **Zu erledigen**.
 
-Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO).
+Fällt eine Frist auf ein Wochenende oder einen Feiertag im Bundesland der Firma, gilt der nächste Werktag (§ 108 Abs. 3 AO). Die Hinterlegung verschiebt Haben nicht: Diese Regel gilt nur für Steuerfristen.
 
 Die Liste reicht ein Jahr voraus; Offenes bleibt stehen, bis es erledigt ist, Erledigtes der letzten 60 Tage steht eingeklappt darunter unter **Erledigt**.
 
 Ein Klick auf eine Frist führt zur Seite, auf der sie sich erledigen lässt.
 
-Ab drei Voranmeldungen, Lohnsteuer-Anmeldungen oder Zusammenfassenden Meldungen in den nächsten 30 Tagen oder später steht eine Zeile für alle (Überfälliges steht einzeln); ein Klick darauf zeigt sie einzeln.
+Ab drei Voranmeldungen, Lohnsteuer-Anmeldungen, Zusammenfassenden Meldungen oder Vorauszahlungen einer Steuer in den nächsten 30 Tagen oder später steht eine Zeile für alle (Überfälliges steht einzeln); ein Klick darauf zeigt sie einzeln.
 
 Beim Einzelunternehmen erscheinen die Einkommensteuer-Vorauszahlungen, sobald [persönliche Angaben](einrichtung-firmendaten.md#persönliche-angaben) hinterlegt sind. Die Fristen der Einkommen- und der Gewerbesteuererklärung stehen nicht im Kalender, weil Haben nicht erfährt, wann du sie in Mein ELSTER abgibst.
 
@@ -70,7 +74,7 @@ Unter **Einstellungen › Firma › Steuern** legst du deshalb fest, ab wann du 
 | Feld | Beispiel | Wirkung |
 | --- | --- | --- |
 | Erste Voranmeldung aus Haben | November 2026 | Frühere Voranmeldungen sind nicht fällig. Ein Quartal zählt, wenn sein letzter Monat nicht davor liegt, die Sondervorauszahlung, wenn sie zum Termin einer Voranmeldung ab diesem Monat fällig ist |
-| Erste Jahreserklärung aus Haben | 2025 | Erklärungen und E-Bilanz für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Mit Gründungsdatum zählt vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründung oder früherer erster Buchung), nur die Umsatzsteuererklärung |
+| Erste Jahreserklärung aus Haben | 2025 | Erklärungen, E-Bilanz und Hinterlegung für frühere Jahre stehen nicht in den Fristen. Gemeint ist das Jahr der Erklärung, nicht das der Abgabe. Mit Gründungsdatum zählt vor dem Jahr, in dem das erste Wirtschaftsjahr endet (ab Gründung oder früherer erster Buchung), nur die Umsatzsteuererklärung |
 
 - **Auch anderswo:** Beide Angaben gelten für Übersicht, E-Mail und Kalender-Abo, die erste Voranmeldung auch dafür, welchen Zeitraum **Umsatzsteuer** öffnet und ab welchem überfälligen Zeitraum die [Liquiditätsvorschau](liquiditaet.md) rechnet.
 
@@ -124,8 +128,10 @@ Jede offene Frist ist ein ganztägiger Termin mit Erinnerung drei Tage vorher un
 Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) oder den [Systemversand](einrichtung-email.md#versand-über-den-betreiber). Beim Systemversand sind die Erinnerungen fest eingeschaltet.
 
 - sieben Tage und einen Tag vor einer offenen Frist. Mit eigenem Zugang wählst du die Tage selbst (14, 7, 3 oder 1 Tag vorher oder am Fälligkeitstag),
-- einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Einkommensteuer-Vorauszahlungen,
+- einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Vorauszahlungen,
 - morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail, [Vertragsfristen](#vertragsfristen) in einem eigenen Abschnitt.
+
+Unter **Zu überweisen** stehen [Eingangsbelege, deren Skonto bald abläuft oder die bald fällig oder überfällig sind,](belege-ueberweisen.md#erinnerung-an-skonto-und-fälligkeit) mit Lieferant, Betrag und Link, je Beleg einmal pro Anlass, auch wenn gerade keine Frist ansteht. Die gewählten Erinnerungstage gelten dafür nicht. Im [Kalender-Abo](#kalender-abo) stehen sie nicht.
 
 Nennt das BZSt die USt-IdNr. eines EU-Kunden nicht gültig ([monatliche Bestätigung](kontakte-ust-idnr.md#ust-idnr-bestätigen)), steht sie mit Link auf den Kontakt in der Mail, einmal je Antwort, auch wenn gerade keine Frist ansteht.
 

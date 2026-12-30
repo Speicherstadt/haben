@@ -33,4 +33,4 @@ Der Schalter „Verbindlichkeiten zum Skonto-Termin“ oben ist ab Werk aus und 
 - Ein offener Beleg mit Skonto steht am letzten Tag der höchsten noch laufenden Stufe, um das Skonto gekürzt; die Liste nennt dazu Fälligkeit, Satz und Abzug.
 - Stufen und Voraussetzungen sind die der [Überweisungen](belege-ueberweisen.md#skonto).
 - Das Skonto mindert die Vorsteuer (§ 17 Abs. 1 Satz 2 UStG); die geschätzte Umsatzsteuer steigt um ihren Anteil, bei Ist- wie bei Sollversteuerung.
-- Übersicht und Fristen-Mail rechnen ohne Skonto.
+- Die Warnung vor dem Mindestbestand in Übersicht und Fristen-Mail rechnet ohne Skonto.

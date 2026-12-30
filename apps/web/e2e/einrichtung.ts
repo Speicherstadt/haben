@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { footerAction } from "./pick-option.ts";
 import { day, USER, vorschauAnheften } from "./daten.ts";
+import { kombinationen } from "./nacht.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { aufgeklappt, ganzNachUnten, gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
 
@@ -369,9 +370,13 @@ export async function ohneAxeVerstoesse(page: Page, paths: string[], { unten = f
   await page.setViewportSize(DESKTOP);
 }
 
-/** Farbkontraste in den übrigen Themes wie die THEME_PAGES in barrierefreiheit.spec.ts, für Seiten, deren Daten hier entstehen */
+/**
+ * Farbkontraste in den übrigen Themes wie die THEME_PAGES in barrierefreiheit.spec.ts, für Seiten, deren Daten hier entstehen.
+ * Im Pull Request nur dunkel, nachts alle (nacht.ts): Die Farben unterscheiden sich nur in den Tokens, die prüft
+ * src/lib/theme-kontrast.test.ts
+ */
 export async function kontrasteInThemes(page: Page, paths: string[]): Promise<void> {
-  for (const theme of THEMES) {
+  for (const theme of kombinationen(THEMES, (t) => t === "wald:dunkel")) {
     await page.evaluate((t) => {
       const [farbe, modus = "hell"] = t.split(":");
       localStorage.setItem("haben-theme", farbe!);

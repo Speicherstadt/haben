@@ -38,16 +38,30 @@ Eine Mail, deren Verarbeitung scheitert, wird als gelesen markiert, außer mit *
 
 - **Abruf:** stündlich, solange **Stündlich abrufen** an ist, oder sofort mit **Jetzt abrufen**, je Lauf höchstens 50 Mails je Ordner.
 - **Anhänge:** Haben holt jede ungelesene Mail mit möglichem Beleg. Die Anhänge werden Belege wie beim Hochladen, mit Absender und Betreff als Notiz.
-- **Ausgelassen:** Eingebettete Bilder wie Logos lässt es aus. Dateien wie Word oder ZIP und Mails über 60 MB überspringt es mit Grund im Abrufprotokoll.
+- **Ausgelassen:** Eingebettete Bilder wie Logos lässt es aus, ebenso Signaturen, Termine und Visitenkarten.
+- **Übersprungen:** Hat eine Mail einen möglichen Beleg, [meldet Haben auf der Belegseite](#übersprungene-anhänge), was es daraus nicht übernehmen kann:
+    - leere Dateien, Dateien über 20 MB und andere als die [erlaubten Formate](belege-hochladen.md#formate-und-doppelte-dateien), etwa Word oder ZIP,
+    - die ganze Mail, wenn sie größer als 60 MB ist oder die Verarbeitung scheitert.
+    - Ob sich ein PDF öffnen lässt, prüft Haben dabei nicht: Ein beschädigtes kann als Beleg ankommen.
 - **Mails ohne möglichen Beleg** bleiben ungelesen und unverändert im Postfach, auch von freigegebenen Absendern.
     - Das sind Mails ohne Anhang oder nur mit eingebetteten Bildern, Office-Dokumenten, Archiven wie ZIP, Kalendereinträgen oder Signaturen.
-    - Haben erkennt das am Aufbau der Mail, ohne sie zu laden. Ihre Zahl nennt nur die Meldung von **Jetzt abrufen**; sie zählen nicht zu den 50 je Lauf.
+    - Haben erkennt das am Aufbau der Mail, ohne sie zu laden. Ihre Zahl beim letzten Abruf steht in den Einstellungen unter **Abruf**; sie zählen nicht zu den 50 je Lauf.
     - Jeder andere Anhang gilt als möglicher Beleg, auch einer mit unbekanntem Typ.
 - **Freigegebene Absender** (optional): Adressen oder Domains. Mails anderer Absender bleiben ungelesen im Postfach, Haben zählt sie nur.
     - So lässt sich auch ein Hauptpostfach anbinden. Bei Weiterleitungen trägst du im Zweifel beide Adressen ein.
     - Haben prüft nicht, ob ein Absender echt ist (SPF, DKIM): Die Freigabe hält Fremdes fern, schützt aber nicht vor gefälschten Absendern.
 - **Ordner für Ausgangsrechnungen** (optional, ein anderer Ordner): PDFs von Rechnungen, Stornos, Rechnungskorrekturen und Gutschriften (Typ 389) eines Fremdsystems wie eines Shops.
     - Sie werden nie Belege, sondern warten unter **Rechnungen › Zu übernehmen** ([Rechnungen aus einem Fremdsystem](rechnungen-fremdsystem.md#rechnungen-aus-einem-fremdsystem)).
+
+## Übersprungene Anhänge
+
+Konnte Haben einen Anhang oder eine ganze Mail nicht übernehmen, steht sie unter **Belege** in der Karte **Nicht übernommene Anhänge aus E-Mails**, mit Absender, Betreff, Datei und Grund.
+
+1. Sieh in der Mail nach, ob eine Rechnung fehlt. Je nach Einstellung liegt sie noch im Ordner oder schon im Zielordner.
+2. Lade die Datei selbst hoch oder lass sie dir neu schicken.
+3. Klick auf **Abhaken**. Wer wann abgehakt hat, steht im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll).
+
+Alle abgerufenen Mails stehen im Abrufprotokoll unter **Einstellungen › E-Mail › Abgerufene Mails**, auch abgehakte. **Mit Übersprungenem** zeigt nur die, bei denen etwas fehlt.
 
 ## Hauptpostfach anbinden
 
@@ -62,7 +76,7 @@ Ein Hauptpostfach geht auch ohne Absenderliste.
 ## Wenn etwas nicht klappt
 
 - **Nicht doppelt:** Eine abgeholte Mail legt Haben kein zweites Mal ab, auch wenn du sie wieder als ungelesen markierst.
-- **Gescheiterte Mail:** Haben holt sie nach, wenn du sie auf ungelesen setzt.
+- **Gescheiterte Mail:** Haben holt sie nach, wenn du sie auf ungelesen setzt. Gelingt es, verschwindet der Hinweis auf der Belegseite von selbst.
 - **Ganzer Abruf schlägt fehl,** etwa wegen eines falschen Passworts: Der Fehler steht in den Einstellungen und auf der Belegseite.
 - **Vorgegebener Zugang:** Dort steht nur ein Hinweis, die Ursache im [Server-Log](installation-konfiguration.md#e-mail-zugang-der-instanz).
 

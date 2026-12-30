@@ -7,6 +7,10 @@ const REASONS: Record<string, string> = {
   ECONNRESET: "Verbindung abgebrochen, Firewall oder Proxy prüfen",
   ENETUNREACH: "Netz nicht erreichbar",
   EHOSTUNREACH: "Host nicht erreichbar",
+  UnexpectedRedirect: "Unerwartete Weiterleitung, Proxy prüfen",
+  ZlibError: "Antwort beschädigt, Proxy prüfen",
+  BrotliDecompressionError: "Antwort beschädigt, Proxy prüfen",
+  ZstdDecompressionError: "Antwort beschädigt, Proxy prüfen",
 };
 
 const CERTIFICATE = /CERT|SIGNATURE|SELF_SIGNED|ALTNAME/;
@@ -26,11 +30,21 @@ function errorCode(error: unknown, depth = 0): string | null {
   return errorCode(cause, depth + 1);
 }
 
+const BUN_URL = / fetching "\S*"\. For more information, pass `verbose: true` in the second argument to fetch\(\)/;
+
+/**
+ * Meldung ohne die abgerufene Adresse. Bun hängt sie an manche Fehler von fetch, etwa bei einer Weiterleitung oder einer beschädigten
+ * Antwort: „UnexpectedRedirect fetching "https://…". For more information, …“ (Bun 1.5.0, src/runtime/webcore/fetch/FetchTasklet.rs).
+ * In eine Meldung, die gespeichert und angezeigt wird, gehört nur der Grund. Nur dieser Zusatz: Auch der Text eines Anbieters kann
+ * „fetching "…"“ enthalten.
+ */
+export const withoutUrl = (message: string): string => message.replace(BUN_URL, "");
+
 /** Lesbarer Grund für einen gescheiterten fetch-Aufruf, z. B. „Name nicht auflösbar, DNS antwortet nicht (EAI_AGAIN)“ */
 export function networkErrorText(error: unknown): string {
   const code = errorCode(error);
-  const message = error instanceof Error ? error.message : String(error);
+  const message = withoutUrl(error instanceof Error ? error.message : String(error));
   if (!code) return message;
   const reason = REASONS[code] ?? (CERTIFICATE.test(code) ? "Zertifikat nicht vertrauenswürdig, TLS-Proxy oder CA prüfen" : message);
-  return `${reason} (${code})`;
+  return reason === code ? code : `${reason} (${code})`;
 }

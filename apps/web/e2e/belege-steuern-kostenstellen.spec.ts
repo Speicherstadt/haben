@@ -21,6 +21,7 @@ import { betragFeld, nachweisWaehlen, satzWaehlen } from "./dauerbeleg.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { belegLoeschen, durchlaufSeite, ohneAxeVerstoesse, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
+import { NACHT } from "./nacht.ts";
 import { optionList, pickOption } from "./pick-option.ts";
 import { pickTaxRate } from "./pick-tax-rate.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
@@ -89,7 +90,8 @@ async function kostenstelleSpalteGeprueft(browser: Browser, url: string) {
           const name = `${modus}, ${width} px`;
           // Am Handy stehen die Felder im Blatt der Position (#1975); axe prüft es offen
           if (touch && (await positionBlatt(seite).count()) === 0) await positionOeffnen(seite);
-          if (width !== 320) {
+          // Dunkel prüft axe im Pull Request nur an der ersten Breite je Eingabeart, nachts an allen (nacht.ts)
+          if (width !== 320 && (NACHT || modus === "hell" || width === widths[0])) {
             const { violations } = await new AxeBuilder({ page: seite })
               .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
               .analyze();

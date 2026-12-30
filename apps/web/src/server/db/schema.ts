@@ -144,8 +144,10 @@ export interface TaxpayerPerson {
  */
 export interface TaxpayerData {
   a?: TaxpayerPerson;
-  /** Keine Einkommensteuer-Vorauszahlungen festgesetzt: dann keine Hinweise im Fristenkalender (#1240) */
+  /** Keine Vorauszahlungen zur Einkommensteuer (GmbH, UG: Körperschaftsteuer) festgesetzt: dann keine Hinweise im Fristenkalender (#1240) */
   keineVorauszahlungen?: boolean;
+  /** Dasselbe für die Gewerbesteuer (#4380) */
+  keineGewerbesteuerVorauszahlungen?: boolean;
   /** Eigener Prozentsatz vom Gewinn für die Steuer-Rücklage (#1629), in Basispunkten */
   ruecklageSatz?: BasisPoints;
   /** Geschätzte Gewinnanteile aus Gesellschaften für die Steuer-Rücklage (#4219); `jahr`: für welches Jahr zuletzt gespeichert */
@@ -1215,6 +1217,8 @@ export const inboxSettings = pgTable(
     lastRunAt: timestamp("last_run_at", { withTimezone: true }),
     /** Mails nicht freigegebener Absender beim letzten Abruf (nur die Zahl, ohne Absender und Betreff) */
     lastRejected: integer("last_rejected").notNull().default(0),
+    /** Mails ohne möglichen Beleg beim letzten Abruf, ebenso nur die Zahl (#4424) */
+    lastWithoutReceipt: integer("last_without_receipt").notNull().default(0),
     lastError: text("last_error"),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1246,6 +1250,16 @@ export const inboxMessages = pgTable("inbox_messages", {
   duplicates: integer("duplicates").notNull().default(0),
   /** Übersprungene Anhänge mit Grund */
   skipped: text("skipped").array().notNull().default(sql`'{}'::text[]`),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Abgehakte Hinweise auf übersprungene Anhänge (#4424), je Mail einer; inbox_messages selbst ist nur zu ergänzen */
+export const inboxDismissals = pgTable("inbox_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  inboxMessageId: uuid("inbox_message_id")
+    .notNull()
+    .unique()
+    .references(() => inboxMessages.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -4559,7 +4573,7 @@ export type BankConnectionAccount = {
   fetchFrom?: string;
   /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
   fetchFromDerived?: true;
-  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen (Vivid, #2478) */
+  /** Fehler des letzten Abrufs an diesem Konto, kein Konflikt; fehlt nach einem gelungenen */
   lastError?: string;
 };
 

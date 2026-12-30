@@ -33,6 +33,8 @@ test("klappt am Desktop ein, bleibt beim Neuladen schmal und bedient Flyouts per
   await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
   const breiteNachReload = await nav(page).evaluate((el) => Math.round(el.getBoundingClientRect().width));
   expect(breiteNachReload).toBe(64);
+  // Eingeklappt liefert schon der Server die schmale Leiste, damit beim Laden nichts nachrückt
+  expect(await (await page.request.get("/rechnungen")).text()).toContain("nav-rail-trigger");
 
   expect(await axeVerstoesse(page)).toEqual([]);
 
@@ -188,30 +190,69 @@ test("eingeklappt: Überfahren öffnet die Gruppe, Hinweise statt title, aktiv a
   await expect(hinweis).toBeVisible();
 });
 
-test("eingeklappt liefert schon der Server die schmale Leiste, damit beim Laden nichts nachrückt", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gehe(page, "/");
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-  const html = await (await page.request.get("/rechnungen")).text();
-  expect(html).toContain("nav-rail-trigger");
-});
-
-test("eingeklappt: von Gruppe zu Gruppe bleibt das neue Flyout offen, das Schließen der alten trifft es nicht", async ({ page }) => {
+test("eingeklappt: Flyouts beim Überfahren, Anheften per Klick und per →, Hinweis bleibt nach Esc aus", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.clock.install();
   await gehe(page, "/");
   await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-  const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
-  const ausgaben = nav(page).getByRole("button", { name: "Ausgaben" });
-  await verkauf.hover();
-  await expect(verkauf).toHaveAttribute("aria-expanded", "true");
-  // Senkrecht nach unten aufs nächste Symbol, dann stehen bleiben: länger als der Verzug beim Schließen der alten Gruppe
-  await ausgaben.hover();
-  await expect(ausgaben).toHaveAttribute("aria-expanded", "true");
-  await page.clock.runFor(SCHLIESSEN_NACH + 1);
-  await abgearbeitet(page);
-  await expect(ausgaben).toHaveAttribute("aria-expanded", "true");
-  await expect(verkauf).toHaveAttribute("aria-expanded", "false");
+  await test.step("eingeklappt: von Gruppe zu Gruppe bleibt das neue Flyout offen, das Schließen der alten trifft es nicht", async () => {
+    const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
+    const ausgaben = nav(page).getByRole("button", { name: "Ausgaben" });
+    await verkauf.hover();
+    await expect(verkauf).toHaveAttribute("aria-expanded", "true");
+    // Senkrecht nach unten aufs nächste Symbol, dann stehen bleiben: länger als der Verzug beim Schließen der alten Gruppe
+    await ausgaben.hover();
+    await expect(ausgaben).toHaveAttribute("aria-expanded", "true");
+    await page.clock.runFor(SCHLIESSEN_NACH + 1);
+    await abgearbeitet(page);
+    await expect(ausgaben).toHaveAttribute("aria-expanded", "true");
+    await expect(verkauf).toHaveAttribute("aria-expanded", "false");
+    await page.mouse.move(900, 600);
+    await page.clock.runFor(SCHLIESSEN_NACH + 1);
+    await expect(ausgaben).toHaveAttribute("aria-expanded", "false");
+  });
+  await test.step("eingeklappt: ein Klick heftet das überfahrene Flyout an, Esc hält den Hinweis aus, solange der Zeiger auf dem Symbol bleibt", async () => {
+    const geld = nav(page).getByRole("button", { name: "Geld" });
+    await geld.hover();
+    await expect(geld).toHaveAttribute("aria-expanded", "true");
+    await geld.click();
+    await page.mouse.move(900, 600);
+    // Länger als der Verzug, nach dem Verlassen ein überfahrenes Flyout schließt
+    await page.clock.runFor(SCHLIESSEN_NACH + 1);
+    await abgearbeitet(page);
+    await expect(geld).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(geld).toHaveAttribute("aria-expanded", "false");
+
+    // Esc blendet den Hinweis aus; eine Bewegung innerhalb des Symbols (auf das svg) holt ihn nicht zurück
+    const uebersicht = nav(page).getByRole("link", { name: "Übersicht" });
+    const box = (await uebersicht.boundingBox())!;
+    await page.mouse.move(box.x + 4, box.y + 4);
+    const hinweis = uebersicht.locator(".nav-tip");
+    await expect(hinweis).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(hinweis).toBeHidden();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+    // Die Zuhörer laufen beim Ereignis; danach muss der Hinweis noch aus sein
+    await abgearbeitet(page);
+    await expect(hinweis).toBeHidden();
+    await page.mouse.move(900, 600);
+  });
+  await test.step("eingeklappt: → in ein überfahrenes Flyout heftet es an, die Maus schließt es danach nicht", async () => {
+    const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
+    await verkauf.focus();
+    await verkauf.hover();
+    await expect(verkauf).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowRight");
+    const angebote = nav(page).getByRole("link", { name: "Angebote" });
+    await expect(angebote).toBeFocused();
+    await page.mouse.move(900, 600, { steps: 5 });
+    // Länger als der Verzug, nach dem Verlassen ein überfahrenes Flyout schließt
+    await page.clock.runFor(SCHLIESSEN_NACH + 1);
+    await abgearbeitet(page);
+    await expect(verkauf).toHaveAttribute("aria-expanded", "true");
+    await expect(angebote).toBeFocused();
+  });
 });
 
 test("eingeklappt liegen Hinweis und Flyout über dem stehenden Seitenkopf", async ({ page }) => {
@@ -243,50 +284,82 @@ test("eingeklappt liegen Hinweis und Flyout über dem stehenden Seitenkopf", asy
   await expect.poll(flaeche).toBe(true);
 });
 
-test("eingeklappt zeigt die Marke beim Überfahren „Haben“ und die Firma, in der man bucht", async ({ page }) => {
+test("eingeklappt: Marke mit Firma beim Überfahren, Pfeiltasten durch Leiste und Flyout, Marke und Lupe im Kreis, kein Pfeil erreicht die Seite", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gehe(page, "/");
-  const firma = (await nav(page).locator(".brand-firma").textContent())?.trim();
-  expect(firma).toBeTruthy();
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-  const marke = nav(page).locator(".brand");
-  await marke.hover();
-  const text = marke.locator(".brand-text");
-  await expect(text).toBeVisible();
-  await expect(text).toContainText(firma!);
-  expect(await text.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(40);
-});
+  await test.step("eingeklappt zeigt die Marke beim Überfahren „Haben“ und die Firma, in der man bucht", async () => {
+    const firma = (await nav(page).locator(".brand-firma").textContent())?.trim();
+    expect(firma).toBeTruthy();
+    await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
+    const marke = nav(page).locator(".brand");
+    await marke.hover();
+    const text = marke.locator(".brand-text");
+    await expect(text).toBeVisible();
+    await expect(text).toContainText(firma!);
+    expect(await text.evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(40);
+    await page.mouse.move(900, 600);
+  });
+  await test.step("eingeklappt: Pfeiltasten wandern durch Leiste und Flyout, → öffnet, ← schließt", async () => {
+    const uebersicht = nav(page).getByRole("link", { name: "Übersicht" });
+    const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
+    await uebersicht.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(verkauf).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(verkauf).toHaveAttribute("aria-expanded", "true");
+    await expect(nav(page).getByRole("link", { name: "Angebote" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(nav(page).getByRole("link", { name: "Auftragsbestätigungen", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(nav(page).getByRole("link", { name: "Angebote" })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(verkauf).toHaveAttribute("aria-expanded", "false");
+    await expect(verkauf).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(uebersicht).toBeFocused();
+    // Die Seite bekommt die Pfeile nicht (die Beleg-Ansicht blättert sonst mit ← und →)
+    await expect(page).toHaveURL(/\/$/);
+  });
+  await test.step("eingeklappt: Marke und Lupe gehören zum Kreis der Symbole für ↑/↓", async () => {
+    const marke = nav(page).locator(".brand");
+    const lupe = nav(page).getByRole("button", { name: "Suche", exact: true });
+    const ausklappen = nav(page).getByRole("button", { name: "Seitenleiste ausklappen" });
+    await marke.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(lupe).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(marke).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(ausklappen).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(marke).toBeFocused();
+  });
+  await test.step("eingeklappt: kein Pfeil aus Leiste oder Flyout erreicht die Seite", async () => {
+    // Steht für die Tasten der Seite, etwa ← → in der Beleg-Ansicht (vorheriger, nächster Beleg)
+    await page.evaluate(() => {
+      const w = window as unknown as { pfeileAnSeite: string[] };
+      w.pfeileAnSeite = [];
+      window.addEventListener("keydown", (event) => {
+        if (event.key.startsWith("Arrow")) w.pfeileAnSeite.push(event.key);
+      });
+    });
 
-test("eingeklappt: ein Klick heftet das überfahrene Flyout an, Esc hält den Hinweis aus, solange der Zeiger auf dem Symbol bleibt", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.clock.install();
-  await gehe(page, "/");
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-
-  const geld = nav(page).getByRole("button", { name: "Geld" });
-  await geld.hover();
-  await expect(geld).toHaveAttribute("aria-expanded", "true");
-  await geld.click();
-  await page.mouse.move(900, 600);
-  // Länger als der Verzug, nach dem Verlassen ein überfahrenes Flyout schließt
-  await page.clock.runFor(SCHLIESSEN_NACH + 1);
-  await abgearbeitet(page);
-  await expect(geld).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Escape");
-  await expect(geld).toHaveAttribute("aria-expanded", "false");
-
-  // Esc blendet den Hinweis aus; eine Bewegung innerhalb des Symbols (auf das svg) holt ihn nicht zurück
-  const uebersicht = nav(page).getByRole("link", { name: "Übersicht" });
-  const box = (await uebersicht.boundingBox())!;
-  await page.mouse.move(box.x + 4, box.y + 4);
-  const hinweis = uebersicht.locator(".nav-tip");
-  await expect(hinweis).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(hinweis).toBeHidden();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
-  // Die Zuhörer laufen beim Ereignis; danach muss der Hinweis noch aus sein
-  await abgearbeitet(page);
-  await expect(hinweis).toBeHidden();
+    const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
+    await verkauf.focus();
+    await page.keyboard.press("ArrowRight");
+    // → auf einem Link im Flyout, ← schließt, ein zweites ← auf dem Symbol
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await expect(verkauf).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    // Symbol ohne Flyout
+    await nav(page).getByRole("link", { name: "Übersicht" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    expect(await page.evaluate(() => (window as unknown as { pfeileAnSeite: string[] }).pfeileAnSeite)).toEqual([]);
+  });
 });
 
 test("eingeklappt: ein per Fokus gezeigter und mit Esc ausgeblendeter Hinweis bleibt aus, wenn die Maus über die Seite zieht", async ({ page }) => {
@@ -330,130 +403,35 @@ test("eingeklappt gespeichert, aber schmal: Esc über der Marke geht an die Seit
   expect(await page.evaluate(() => (window as unknown as { escAnSeite: number }).escAnSeite)).toBe(1);
 });
 
-test("Strg+B klappt die Seitenleiste am Desktop ein und aus, nicht in Eingabefeldern", async ({ page }) => {
+test("Strg+B klappt die Seitenleiste am Desktop ein und aus, mit dem Fokus auf der sichtbaren Fassung, nicht in Eingabefeldern", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await gehe(page, "/");
-  const einklappen = nav(page).getByRole("button", { name: "Seitenleiste einklappen" });
-  await expect(einklappen).toHaveAttribute("aria-keyshortcuts", "Control+B Meta+B");
-  await page.keyboard.press("Control+b");
-  await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
-  await page.keyboard.press("Control+b");
-  await expect(page.locator("html")).not.toHaveAttribute("data-nav");
+  await test.step("Strg+B mit dem Fokus in der Leiste legt ihn auf den Knopf der sichtbaren Fassung", async () => {
+    await nav(page).locator(".nav-variante-voll").getByRole("link", { name: "Übersicht" }).focus();
+    await page.keyboard.press("Control+b");
+    await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
+    await expect(nav(page).getByRole("button", { name: "Seitenleiste ausklappen" })).toBeFocused();
 
-  // In einem Feld bleibt Strg+B beim Feld: Fett in den Textfeldern der Belege, außerhalb eines Dialogs
-  await gehe(page, "/rechnungen/neu");
-  const feld = await belegTextFeld(page, "Kopftext");
-  await feld.fill("Bitte zahlen");
-  await feld.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(6, 12));
-  await page.keyboard.press("Control+b");
-  await expect(feld).toHaveValue("Bitte *zahlen*");
-  await expect(page.locator("html")).not.toHaveAttribute("data-nav");
-});
-
-test("eingeklappt: Pfeiltasten wandern durch Leiste und Flyout, → öffnet, ← schließt", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gehe(page, "/");
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-
-  const uebersicht = nav(page).getByRole("link", { name: "Übersicht" });
-  const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
-  await uebersicht.focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(verkauf).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(verkauf).toHaveAttribute("aria-expanded", "true");
-  await expect(nav(page).getByRole("link", { name: "Angebote" })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(nav(page).getByRole("link", { name: "Auftragsbestätigungen", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(nav(page).getByRole("link", { name: "Angebote" })).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  await expect(verkauf).toHaveAttribute("aria-expanded", "false");
-  await expect(verkauf).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(uebersicht).toBeFocused();
-  // Die Seite bekommt die Pfeile nicht (die Beleg-Ansicht blättert sonst mit ← und →)
-  await expect(page).toHaveURL(/\/$/);
-});
-
-test("eingeklappt: → in ein überfahrenes Flyout heftet es an, die Maus schließt es danach nicht", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.clock.install();
-  await gehe(page, "/");
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-
-  const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
-  await verkauf.focus();
-  await verkauf.hover();
-  await expect(verkauf).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("ArrowRight");
-  const angebote = nav(page).getByRole("link", { name: "Angebote" });
-  await expect(angebote).toBeFocused();
-  await page.mouse.move(900, 600, { steps: 5 });
-  // Länger als der Verzug, nach dem Verlassen ein überfahrenes Flyout schließt
-  await page.clock.runFor(SCHLIESSEN_NACH + 1);
-  await abgearbeitet(page);
-  await expect(verkauf).toHaveAttribute("aria-expanded", "true");
-  await expect(angebote).toBeFocused();
-});
-
-test("eingeklappt: kein Pfeil aus Leiste oder Flyout erreicht die Seite", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gehe(page, "/");
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-  // Steht für die Tasten der Seite, etwa ← → in der Beleg-Ansicht (vorheriger, nächster Beleg)
-  await page.evaluate(() => {
-    const w = window as unknown as { pfeileAnSeite: string[] };
-    w.pfeileAnSeite = [];
-    window.addEventListener("keydown", (event) => {
-      if (event.key.startsWith("Arrow")) w.pfeileAnSeite.push(event.key);
-    });
+    await nav(page).getByRole("button", { name: "Verkauf" }).focus();
+    await page.keyboard.press("Control+b");
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav");
+    await expect(nav(page).getByRole("button", { name: "Seitenleiste einklappen" })).toBeFocused();
   });
+  await test.step("Strg+B klappt die Seitenleiste am Desktop ein und aus, nicht in Eingabefeldern", async () => {
+    const einklappen = nav(page).getByRole("button", { name: "Seitenleiste einklappen" });
+    await expect(einklappen).toHaveAttribute("aria-keyshortcuts", "Control+B Meta+B");
+    await page.keyboard.press("Control+b");
+    await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
+    await page.keyboard.press("Control+b");
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav");
 
-  const verkauf = nav(page).getByRole("button", { name: "Verkauf" });
-  await verkauf.focus();
-  await page.keyboard.press("ArrowRight");
-  // → auf einem Link im Flyout, ← schließt, ein zweites ← auf dem Symbol
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowLeft");
-  await expect(verkauf).toBeFocused();
-  await page.keyboard.press("ArrowLeft");
-  // Symbol ohne Flyout
-  await nav(page).getByRole("link", { name: "Übersicht" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowLeft");
-  expect(await page.evaluate(() => (window as unknown as { pfeileAnSeite: string[] }).pfeileAnSeite)).toEqual([]);
-});
-
-test("eingeklappt: Marke und Lupe gehören zum Kreis der Symbole für ↑/↓", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gehe(page, "/");
-  await nav(page).getByRole("button", { name: "Seitenleiste einklappen" }).click();
-
-  const marke = nav(page).locator(".brand");
-  const lupe = nav(page).getByRole("button", { name: "Suche", exact: true });
-  const ausklappen = nav(page).getByRole("button", { name: "Seitenleiste ausklappen" });
-  await marke.focus();
-  await page.keyboard.press("ArrowDown");
-  await expect(lupe).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(marke).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(ausklappen).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(marke).toBeFocused();
-});
-
-test("Strg+B mit dem Fokus in der Leiste legt ihn auf den Knopf der sichtbaren Fassung", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await gehe(page, "/");
-  await nav(page).locator(".nav-variante-voll").getByRole("link", { name: "Übersicht" }).focus();
-  await page.keyboard.press("Control+b");
-  await expect(page.locator("html")).toHaveAttribute("data-nav", "collapsed");
-  await expect(nav(page).getByRole("button", { name: "Seitenleiste ausklappen" })).toBeFocused();
-
-  await nav(page).getByRole("button", { name: "Verkauf" }).focus();
-  await page.keyboard.press("Control+b");
-  await expect(page.locator("html")).not.toHaveAttribute("data-nav");
-  await expect(nav(page).getByRole("button", { name: "Seitenleiste einklappen" })).toBeFocused();
+    // In einem Feld bleibt Strg+B beim Feld: Fett in den Textfeldern der Belege, außerhalb eines Dialogs
+    await gehe(page, "/rechnungen/neu");
+    const feld = await belegTextFeld(page, "Kopftext");
+    await feld.fill("Bitte zahlen");
+    await feld.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(6, 12));
+    await page.keyboard.press("Control+b");
+    await expect(feld).toHaveValue("Bitte *zahlen*");
+    await expect(page.locator("html")).not.toHaveAttribute("data-nav");
+  });
 });

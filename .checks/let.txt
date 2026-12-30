@@ -674,7 +674,6 @@
 1 packages/import/src/enablebanking/batch.ts let prefix
 1 packages/import/src/enablebanking/client.ts let attempt
 1 packages/import/src/enablebanking/client.ts let continuationKey
-1 packages/import/src/enablebanking/client.ts let detail
 1 packages/import/src/enablebanking/client.ts let page
 1 packages/import/src/enablebanking/client.ts let response
 1 packages/import/src/enablebanking/map.ts let pending

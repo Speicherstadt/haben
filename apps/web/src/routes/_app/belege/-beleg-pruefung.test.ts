@@ -87,7 +87,7 @@ describe("Belegformular mit Positionen (#1975)", () => {
   });
 
   it("Entnahmen je Satz für die Vorsteuervorschau; Prozentsatz nur am festgeschriebenen Altbestand (#1975)", () => {
-    const mitAnteil = [positionen[0]!, neuerAnteil(positionen[0]!.key, 999, "40", 1900), positionen[1]!];
+    const mitAnteil = [positionen[0]!, neuerAnteil(positionen[0]!.key, -999, "40", 1900), positionen[1]!];
     const z = { ...zeilen("45,90"), positionen: mitAnteil } as DocumentRows;
     const zahlen = documentFigures(felder, z, data, false);
     expect(zahlen.entnahmen).toEqual(new Map([[1900, { net: 1_176, tax: 224 }]]));
@@ -95,32 +95,32 @@ describe("Belegformular mit Positionen (#1975)", () => {
     const alt = { ...data, amounts: [], privatanteilAmBeleg: true, document: { vorsteuerAbzug: true, privateShare: 25 } } as unknown as Detail;
     expect(documentFigures(felder, zeilen(""), alt, true).privateShareAmBeleg).toBe(25);
     // Ein ungültiger Anteil: keine Entnahmen, die Vorschau wartet (#1221)
-    const ungueltig = { ...z, positionen: [positionen[0]!, neuerAnteil(positionen[0]!.key, 998, "150", 1900)] } as DocumentRows;
+    const ungueltig = { ...z, positionen: [positionen[0]!, neuerAnteil(positionen[0]!.key, -998, "150", 1900)] } as DocumentRows;
     expect(documentFigures(felder, ungueltig, data, false).entnahmen).toBeNull();
   });
 
   it("ein eingegebener Privatanteil unter einer leeren Position hält das Speichern an, statt still zu verschwinden (Codex #2467)", () => {
-    const leer = { ...positionen[1]!, key: 777, category: "" as const, description: "", betrag: "", net: 0 };
-    const anteil = { ...neuerAnteil(777, 778, "", 1900), privatBetrag: "15,00" };
+    const leer = { ...positionen[1]!, key: -777, category: "" as const, description: "", betrag: "", net: 0 };
+    const anteil = { ...neuerAnteil(-777, -778, "", 1900), privatBetrag: "15,00" };
     const z = { ...zeilen("45,90"), positionen: [...positionen, leer, anteil] } as DocumentRows;
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
-    expect(fehler["position-privat-betrag-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
-    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-betrag-778");
+    expect(fehler["position-privat-betrag--778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-betrag--778");
     // Ein Prozentsatz aus „Position hinzufügen“ unter einer leeren Position hält nichts an
-    const nurProzent = { ...z, positionen: [...positionen, leer, neuerAnteil(777, 778, "40", 1900)] } as DocumentRows;
-    expect(documentFieldErrors(felder, nurProzent, documentFigures(felder, nurProzent, data, false))["position-privat-betrag-778"]).toBeNull();
+    const nurProzent = { ...z, positionen: [...positionen, leer, neuerAnteil(-777, -778, "40", 1900)] } as DocumentRows;
+    expect(documentFieldErrors(felder, nurProzent, documentFigures(felder, nurProzent, data, false))["position-privat-betrag--778"]).toBeNull();
   });
 
   it("eingegebene Flächen unter einer leeren Position halten das Speichern an, statt still zu verschwinden (Codex #2796)", () => {
-    const leer = { ...positionen[1]!, key: 777, category: "miete" as const, description: "", betrag: "", net: 0 };
-    const flaeche = { ...neuerAnteil(777, 778, "", 1900), flaeche: { business: "14,77", total: "80,42" } };
+    const leer = { ...positionen[1]!, key: -777, category: "miete" as const, description: "", betrag: "", net: 0 };
+    const flaeche = { ...neuerAnteil(-777, -778, "", 1900), flaeche: { business: "14,77", total: "80,42" } };
     const z = { ...zeilen("45,90"), positionen: [...positionen, leer, flaeche] } as DocumentRows;
     const fehler = documentFieldErrors(felder, z, documentFigures(felder, z, data, false));
-    expect(fehler["position-privat-778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
-    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat-778");
+    expect(fehler["position-privat--778"]).toBe("Trag zuerst den Betrag der Position darüber ein.");
+    expect(NUR_BEIM_BUCHEN(z.positionen)).not.toContain("position-privat--778");
     // Leer aus dem Menü gewählt hält nichts an
     const unberuehrt = { ...z, positionen: [...positionen, leer, { ...flaeche, flaeche: { business: "", total: "" } }] } as DocumentRows;
-    expect(documentFieldErrors(felder, unberuehrt, documentFigures(felder, unberuehrt, data, false))["position-privat-778"]).toBeNull();
+    expect(documentFieldErrors(felder, unberuehrt, documentFigures(felder, unberuehrt, data, false))["position-privat--778"]).toBeNull();
   });
 
   it("Kategorie und Rest halten nur das Buchen an", () => {

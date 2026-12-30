@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, type Position } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -33,7 +34,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   }
 
   // 190,00 € bei „PV“ aus 1.190,00 €, davon bleiben nach 500,00 € Erstattung 110,17 €
-  it.each(MIT_LEISTUNG_ODER_IST)(
+  nachts.each(paarweise(MIT_LEISTUNG_ODER_IST))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Auch ohne neuen Steuersatz nimmt die Teilerstattung nach dem Storno die Steuer bei der richtigen KOST1 zurück",
     async (fall) => {
       await firma(fall);
@@ -50,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   );
 
   // Die zweite Korrektur nimmt 100,00 € zu 7 % zurück; von den 107,00 € sind 50,00 € erstattet, also 3,27 € von 7,00 €
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Eine zweite Korrektur nimmt den neuen Satz zurück und wird zum Teil erstattet",
     async (fall) => {
       await firma(fall);
@@ -68,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   );
 
   // 648,50 € der 1.297,00 € bezahlt: 95,00 € und 3,50 €. Nach 250,00 € Erstattung bleiben 398,50 €, also 58,38 € und 2,15 €
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Ein Forderungsausfall, den man erst nach der Verrechnung aufhebt, zählt nicht als letzte Zahlung",
     async (fall) => {
       await firma(fall);
@@ -87,7 +88,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
     60_000,
   );
 
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Wird die Zahlung nach der Verrechnung aufgehoben, bleibt die davor verteilt, wie sie gebucht ist",
     async (fall) => {
       await firma(fall);
@@ -105,7 +106,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   );
 
   // Das Skonto mindert auch den Satz der Korrektur; die Zahlung nach dem Aufheben gleicht das aus
-  it.each(MIT_LEISTUNG_ODER_IST)(
+  it.each(paarweise(MIT_LEISTUNG_ODER_IST))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach der Verrechnung, beides aufgehoben, storniert und erstattet",
     async (fall) => {
       await firma(fall);
@@ -122,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
     60_000,
   );
 
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Wird eine Bareinnahme nach der Verrechnung aufgehoben, bleibt die Zahlung davor verteilt, wie sie gebucht ist",
     async (fall) => {
       await firma(fall);
@@ -139,7 +140,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
 
   // 654,50 € und 119,00 € bleiben, 123,50 € Umsatzsteuer, nach der Verrechnung ganz für „PV“. Ohne Leistungsdatum nimmt die Aufhebung ihre
   // Buchung genau zurück, auch die 9,50 €, die sie von „LEHRE“ zu „PV“ gebracht hatte
-  it.each(IST.flatMap((fall) => [true, false].map((aufgehoben) => ({ ...fall, aufgehoben }))))(
+  it.each(paarweise(IST.flatMap((fall) => [true, false].map((aufgehoben) => ({ ...fall, aufgehoben })))))(
     "$kontenrahmen/ist, Leistung $leistung, Verrechnung aufgehoben $aufgehoben: Wird die erste von zwei Zahlungen nach der Verrechnung aufgehoben, bleibt verteilt, was die zweite verteilt hat",
     async ({ aufgehoben, ...fall }) => {
       await firma(fall);
@@ -156,11 +157,13 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   );
 
   // Vor der Verrechnung 119,00 € bezahlt, 17,27 € und 1,73 €, oder 654,50 €, 95,00 € und 9,50 €
-  it.each(
-    IST.flatMap((fall) => [
-      { ...fall, rest: "forderungsausfall" as const, davor: 11_900, betrag: 11_900, erwartet: { PV: 1_727, LEHRE: 173 } },
-      { ...fall, rest: "skonto" as const, davor: 65_450, betrag: 52_479, erwartet: { PV: 9_500, LEHRE: 950 } },
-    ]),
+  nachts.each(
+    paarweise(
+      IST.flatMap((fall) => [
+        { ...fall, rest: "forderungsausfall" as const, davor: 11_900, betrag: 11_900, erwartet: { PV: 1_727, LEHRE: 173 } },
+        { ...fall, rest: "skonto" as const, davor: 65_450, betrag: 52_479, erwartet: { PV: 9_500, LEHRE: 950 } },
+      ]),
+    ),
   )(
     "$kontenrahmen/ist, Leistung $leistung: Wird die Zahlung samt $rest aufgehoben, bleibt die davor verteilt, wie sie gebucht ist",
     async ({ rest, davor, betrag, erwartet, ...fall }) => {
@@ -174,7 +177,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
     60_000,
   );
 
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Bleibt der Rest nach der aufgehobenen Zahlung ausgefallen, mindert er nur die KOST1, auf die er gebucht ist",
     async (fall) => {
       await firma(fall);
@@ -192,7 +195,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   );
 
   // 238,00 €: 34,55 € und 3,45 €; die zweite Korrektur nimmt 9,50 € bei „PV“ zurück
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, Leistung $leistung: Ein Forderungsausfall nach der Verrechnung verschiebt nichts, wenn eine zweite Korrektur erstattet wird",
     async (fall) => {
       await firma(fall);
@@ -207,7 +210,7 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung, Zahlung oder Ausfall aufgehoben,
   );
 
   // 1.178,10 € sind 188,10 € bei „PV“; die zweite Korrektur nimmt dort 9,50 € zurück, erst zur Hälfte
-  it.each(MIT_LEISTUNG_ODER_IST)(
+  it.each(paarweise(MIT_LEISTUNG_ODER_IST))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Zahlung nach Abzug von Korrektur und Skonto, eine zweite Korrektur zum Teil erstattet",
     async (fall) => {
       await firma(fall);

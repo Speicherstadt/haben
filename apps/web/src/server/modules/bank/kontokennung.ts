@@ -2,6 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { type EbAccount, EnableBankingApiError } from "@haben/import";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
+import { fehlertext } from "../../fehlertext.ts";
+import { mitPunkt } from "../../../lib/format.ts";
 import { BankError } from "./bank-error.ts";
 
 /**
@@ -22,6 +24,6 @@ export async function kontokennung(account: BankConnectionAccount, details: () =
     return (await details()).identification_hash || null;
   } catch (error) {
     if (error instanceof EnableBankingApiError && error.status === 404) return null;
-    throw new BankError(`Kennung des Kontos bei der Bank nicht abrufbar (${error instanceof Error ? error.message : String(error)}); nichts gespeichert.`);
+    throw new BankError(mitPunkt(`Nichts gespeichert, weil die Kennung des Kontos bei der Bank nicht abrufbar war: ${fehlertext(error)}`));
   }
 }

@@ -13,18 +13,22 @@ on:
       - "LICENSE"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Der Release-Workflow lässt vor dem Veröffentlichen dieselben Prüfungen laufen.
+  # Nachts läuft auf main alles, auch was Pull Request und Push nach geänderten Dateien auslassen (Job changes)
+  schedule:
+    - cron: "30 0 * * *"
+  # Der Release-Workflow lässt vor dem Veröffentlichen alle Prüfungen laufen.
   workflow_call:
 
 # Standard für alle Jobs; Jobs, die mehr brauchen, setzen eigene permissions
 permissions:
   contents: read
 
-# Ein neuer Push bricht den veralteten Lauf desselben Pull Requests oder von main ab: Der neue Stand enthält den alten.
-# Das Release (workflow_call) hat eine eigene Gruppe und läuft immer zu Ende
+# Ein neuer Push bricht den veralteten Lauf desselben Pull Requests ab: Der neue Stand enthält den alten. Auf main läuft
+# jeder begonnene Lauf zu Ende, sonst wird bei vielen Merges keiner fertig; von den wartenden behält GitHub nur den neuesten.
+# Das Release (workflow_call) hat eine eigene Gruppe
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Hängt eine Verbindung zur npm-Registry, wartete bun install bis zum Neuversuch sechs Minuten (in etwa jedem
 # zehnten Lauf in irgendeinem Job); so nach 30 Sekunden ohne Daten. Gilt nur für Leerlauf, nicht für langsame Downloads
@@ -34,9 +38,9 @@ env:
 jobs:
   # Stellt fest, ob ein Pull Request nur Markdown, docs/, website/ oder LICENSE ändert. Ein Job, der per if übersprungen wird,
   # zählt für die Regeln auf main als Erfolg, auch wenn er nur wegen eines fehlgeschlagenen needs-Jobs ausfällt. Darum
-  # steht in jedem Job !cancelled() und der Vergleich mit 'false': Läuft changes nicht (push, Release, Entwurf) oder
-  # schlägt fehl, ist die Ausgabe leer und die Prüfungen laufen
-  # Auf main vergleicht er mit dem Stand vor dem Push; dort laufen container und dev-compose immer (Ausgabe leer)
+  # steht in jedem Job !cancelled() und der Vergleich mit 'false': Läuft changes nicht (nachts, Entwurf) oder schlägt
+  # fehl, ist die Ausgabe leer und die Prüfungen laufen; ebenso beim Tag eines Releases, der keinen Stand davor hat.
+  # Auf main vergleicht er mit dem Stand vor dem Push
   changes:
     if: ${{ (github.event_name == 'pull_request' && !github.event.pull_request.draft) || github.event_name == 'push' }}
     runs-on: ubuntu-latest
@@ -44,6 +48,7 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       erechnung: ${{ steps.filter.outputs.erechnung }}
       deploy: ${{ steps.filter.outputs.deploy }}
+      synology: ${{ steps.filter.outputs.synology }}
       migrationen: ${{ steps.filter.outputs.migrationen }}
       bild: ${{ steps.filter.outputs.bild }}
       sso: ${{ steps.filter.outputs.sso }}
@@ -88,24 +93,25 @@ jobs:
           always='^(bun\.lock|package\.json|\.github/workflows/ci\.yml)$'
           if grep -Eq "^packages/(dokumente|core)/|$always" <<< "$changed"; then erechnung=true; else erechnung=false; fi
           if [ "$drizzle" = true ] || grep -Eq "^deploy/|$always" <<< "$changed"; then deploy=true; else deploy=false; fi
+          # synology prüft nur das Paket aus deploy/, keine Migration
+          if grep -Eq "^deploy/|$always" <<< "$changed"; then synology=true; else synology=false; fi
+          echo "synology=$synology" >> "$GITHUB_OUTPUT"
           echo "erechnung=$erechnung" >> "$GITHUB_OUTPUT"
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
           # schema.ts bezieht unter anderem die Vorgaben für Zahlungspläne aus @haben/core.
-          if [ "$drizzle" = true ] || grep -Eq "^packages/core/|^apps/web/(drizzle\.config\.ts$|src/server/(db/|test-db-vorlage\.ts$)|package\.json$)|^scripts/migrationen/|$always" <<< "$changed"; then
+          if [ "$drizzle" = true ] || grep -Eq "^packages/core/|^apps/web/(drizzle\.config\.ts$|src/server/(db/|test-[^/]+\.ts$)|package\.json$)|^scripts/migrationen/|$always" <<< "$changed"; then
             echo migrationen=true >> "$GITHUB_OUTPUT"
           else
             echo migrationen=false >> "$GITHUB_OUTPUT"
           fi
-          # container, dev-compose, e2e-sso und e2e-webkit im Pull Request nur bei passenden Änderungen; auf main laufen
-          # container, dev-compose und e2e-sso immer (Ausgabe leer), e2e-webkit nachts und vor jedem Release in ci-voll.yml
-          if [ "${EREIGNIS:-}" != push ]; then
-            if grep -Eq "Containerfile$|(^|/)compose[^/]*\.ya?ml$|^deploy/|^scripts/container/|$always" <<< "$changed"; then bild=true; else bild=false; fi
-            echo "bild=$bild" >> "$GITHUB_OUTPUT"
-            if grep -Eq "^apps/firmenportal/|^apps/web/src/routes/(sso|login|setup|oauth|einladung)(/|\.)|^apps/web/src/routes/api/(auth|kennzeichen)(/|\.)|^apps/web/src/routes/_app\.tsx$|^apps/web/src/routes/_app/einstellungen\.tsx$|^apps/web/src/server/(auth|oidc|sso|anmeldung|rollen|env\.ts$|middleware\.ts$)|^apps/web/src/server/functions/(setup|zugang)\.ts$|^apps/web/src/server/db/(auth-schema|local-owner|sso-)|^apps/web/src/components/(Sso|FirmaWechsler|NavMarke)|^apps/web/src/lib/(sso-|firmen\.ts$)|^apps/web/src/start\.ts$|^apps/web/e2e/(sso-|oidc-|durchlaeufe\.ts$)|^apps/web/playwright\.sso-only\.config\.ts$|^packages/core/src/firmen\.ts$|$always" <<< "$changed"; then sso=true; else sso=false; fi
-            echo "sso=$sso" >> "$GITHUB_OUTPUT"
-            if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts|grundbestand\.setup\.ts|grundbestand/[^/]+\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
-            echo "webkit=$webkit" >> "$GITHUB_OUTPUT"
-          fi
+          # container, dev-compose und e2e-sso nur bei passenden Änderungen; nachts und vor jedem Release laufen sie immer
+          # (Ausgabe leer). e2e-webkit nur im Pull Request, dazu nachts und vor jedem Release in ci-voll.yml
+          if grep -Eq "Containerfile$|(^|/)compose[^/]*\.ya?ml$|^deploy/|^scripts/container/|$always" <<< "$changed"; then bild=true; else bild=false; fi
+          echo "bild=$bild" >> "$GITHUB_OUTPUT"
+          if grep -Eq "^apps/firmenportal/|^apps/web/src/routes/(sso|login|setup|oauth|einladung)(/|\.)|^apps/web/src/routes/api/(auth|kennzeichen)(/|\.)|^apps/web/src/routes/_app\.tsx$|^apps/web/src/routes/_app/einstellungen\.tsx$|^apps/web/src/server/(auth|oidc|sso|anmeldung|rollen|env\.ts$|middleware\.ts$)|^apps/web/src/server/functions/(setup|zugang)\.ts$|^apps/web/src/server/db/(auth-schema|local-owner|sso-)|^apps/web/src/components/(Sso|FirmaWechsler|NavMarke)|^apps/web/src/lib/(sso-|firmen\.ts$)|^apps/web/src/start\.ts$|^apps/web/e2e/(sso-|oidc-|durchlaeufe\.ts$)|^apps/web/playwright\.sso-only\.config\.ts$|^packages/core/src/firmen\.ts$|$always" <<< "$changed"; then sso=true; else sso=false; fi
+          echo "sso=$sso" >> "$GITHUB_OUTPUT"
+          if grep -Eq "^apps/web/src/components/(OptionSheet|OptionList|SheetGrip|Combobox|Select)|^apps/web/src/lib/(use-swipe-to-close|sheet-inset|use-top-layer)|^apps/web/src/styles\.css$|^apps/web/e2e/(auswahl-blatt\.spec\.ts|durchlaeufe\.ts|grundbestand\.setup\.ts|grundbestand/[^/]+\.ts)$|^apps/web/playwright\.config\.ts$|$always" <<< "$changed"; then webkit=true; else webkit=false; fi
+          echo "webkit=$webkit" >> "$GITHUB_OUTPUT"
         # Als Umgebung statt ${{ }} im Skript, damit scripts/ci/doku-filter.test.ts den Block unverändert ausführen kann
         env:
           EREIGNIS: ${{ github.event_name }}
@@ -137,7 +143,8 @@ jobs:
       # Alarmregeln für dieselben Metriken mit ihren Unit-Tests (#1871)
       - run: docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint promtool prom/prometheus:v3.5.0 test rules scripts/metriken/regeln.test.yml
 
-  # Vier Teile parallel, nach gemessener Dauer verteilt (scripts/ci/test-teil.ts, vitest-laufzeiten.json); jeder migriert seine eigene Vorlage
+  # Sieben Teile parallel, nach gemessener Dauer verteilt (scripts/ci/test-teil.ts, vitest-laufzeiten.json); jeder migriert
+  # seine eigene Vorlage. Ein Teil mehr: eine Zahl mehr in der Matrix
   test-teil:
     needs: changes
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
@@ -145,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [1, 2, 3, 4]
+        teil: [1, 2, 3, 4, 5, 6, 7]
     services:
       postgres:
         image: postgres:19
@@ -171,19 +178,6 @@ jobs:
         run: docker exec ${{ job.services.postgres.id }} psql -U haben -d haben_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # Ubuntu-Mirror fallen auf den Runnern zeitweise aus („Could not wait for server fd“): apt versucht es mehrmals
       - run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-wiederholen >/dev/null
-      - name: PDF-Funktionen ohne Poppler
-        if: matrix.teil == 1
-        env:
-          TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
-        run: |
-          werkzeuge=$(mktemp -d)
-          ln -s "$(command -v bun)" "$werkzeuge/bun"
-          PATH="$werkzeuge" bun --bun vitest run --maxWorkers=2 \
-            belege/belegseiten belege/vorschaubild belege/pdf- textebene/ belege/extraction-openai.test.ts \
-            stammdaten/briefpapier-datei.test.ts stammdaten/layout-pdf.test.ts stammdaten/layouts.test.ts \
-            stammdaten/schriften.test.ts stammdaten/letterhead.test.ts belege/own-invoice.test.ts \
-            archiv/wiso-pdf-text.test.ts archiv/wiso-assets.test.ts archiv/wiso-contacts.test.ts server/functions/search-volltext.test.ts \
-            server/pdf-leser.test.ts stammdaten/layout-pruefung.test.ts rechnungen/fremdrechnung-postfach.test.ts
       # Unabhängige Prüfungen der erzeugten PDFs
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils
       # Schemas der Deutschen Kreditwirtschaft für die SEPA-Tests, ohne Lizenzangabe und deshalb nicht im Repository: aus dem
@@ -198,18 +192,64 @@ jobs:
       # Jeder Worker von Vitest klont seine Datenbank einmal aus der Vorlage und leert sie zwischen Dateien per DELETE (apps/web/src/server/test-db.ts)
       # Temp-Ordner (mit den Belegordnern der Worker) im Arbeitsspeicher: Die Dateiablage ruft fsync für jede neue Datei auf,
       # das wartete auf der Platte unter der Last der anderen Worker sekundenlang; test-db.test.ts prüft es
-      - name: Tests, Teil ${{ matrix.teil }} von 4
-        run: bun scripts/ci/test-teil.ts ${{ matrix.teil }}/4 --maxWorkers=4
+      - name: Tests, Teil ${{ matrix.teil }} von ${{ strategy.job-total }}
+        run: bun scripts/ci/test-teil.ts ${{ matrix.teil }}/${{ strategy.job-total }} --maxWorkers=4
         env:
+          # Tests festgeschriebener Migrationen nur, wenn sich dort etwas ändert; nachts und vor jedem Release immer (Ausgabe leer)
+          OHNE_MIGRATIONSTESTS: ${{ needs.changes.outputs.migrationen == 'false' && '1' || '' }}
+          # Alle Kombinationen statt der Auswahl aus test-kombinationen.ts: nachts und vor jedem Release
+          HABEN_ALLE_KOMBINATIONEN: ${{ github.event_name != 'pull_request' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '' }}
           TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
           TMPDIR: /dev/shm
-      # Budget je Teil 4 Minuten (docs/entwicklung-tests.md, Tests): ab 3:30 eine Warnung, kein Fehlschlag
+      # Budget je Teil 9 Minuten (docs/entwicklung-tests.md, Tests): ab 8:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.TEST_START != ''
         run: |
           dauer=$(( $(date +%s) - TEST_START ))
-          echo "Vitest-Teil ${{ matrix.teil }}/4: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$dauer" -gt 210 ]; then echo "::warning::Vitest-Teil ${{ matrix.teil }}/4 brauchte ${dauer} s, Budget 240 s"; fi
+          echo "Vitest-Teil ${{ matrix.teil }}/${{ strategy.job-total }}: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$dauer" -gt 510 ]; then echo "::warning::Vitest-Teil ${{ matrix.teil }}/${{ strategy.job-total }} brauchte ${dauer} s, Budget 540 s"; fi
+
+  # Das Image der Nutzer enthält kein Poppler: Was mit PDFs arbeitet, muss ohne auskommen. test-teil prüft dieselben Dateien
+  # mit Poppler, um die erzeugten PDFs unabhängig zu prüfen
+  test-ohne-poppler:
+    needs: changes
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: haben
+          POSTGRES_PASSWORD: haben
+          POSTGRES_DB: haben_test
+          POSTGRES_INITDB_ARGS: "-c max_connections=200 -c shared_buffers=256MB -c autovacuum=off"
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U haben -d haben_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      # Die Datenbank ist nach dem Job weg: ohne Schreiben auf die Platte bei jedem Commit
+      - name: PostgreSQL ohne fsync
+        run: docker exec ${{ job.services.postgres.id }} psql -U haben -d haben_test -qc "ALTER SYSTEM SET fsync = off" -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+      - name: PDF-Funktionen ohne Poppler
+        env:
+          TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
+        run: |
+          werkzeuge=$(mktemp -d)
+          ln -s "$(command -v bun)" "$werkzeuge/bun"
+          PATH="$werkzeuge" bun --bun vitest run --maxWorkers=4 \
+            belege/belegseiten belege/vorschaubild belege/pdf- textebene/ belege/extraction-openai.test.ts \
+            stammdaten/briefpapier-datei.test.ts stammdaten/layout-pdf.test.ts stammdaten/layouts.test.ts \
+            stammdaten/schriften.test.ts stammdaten/letterhead.test.ts belege/own-invoice.test.ts \
+            archiv/wiso-pdf-text.test.ts archiv/wiso-assets.test.ts archiv/wiso-contacts.test.ts server/functions/search-volltext.test.ts \
+            server/pdf-leser.test.ts stammdaten/layout-pruefung.test.ts rechnungen/fremdrechnung-postfach.test.ts
 
   # Die Prüfsumme der Sperren (#1683) muss auf jeder Unterversion von PostgreSQL 19 dieselbe sein wie in den Release Notes.
   # test-teil prüft sie auf der neuesten (postgres:19, wie das Image tristanteu/haben-db), dieser Job auf der ältesten.
@@ -263,10 +303,11 @@ jobs:
   # auf main (push) gibt es kein Merge-Gate, dort bleibt ein abgebrochener Lauf grau statt rot. Gilt auch für e2e
   test:
     if: ${{ always() && (github.event_name != 'push' || !cancelled()) && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
-    needs: [changes, test-teil, sollbestand-postgres]
+    needs: [changes, test-teil, test-ohne-poppler, sollbestand-postgres]
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.test-teil.result }}" = success
+      - run: test "${{ needs.test-ohne-poppler.result }}" = success
       - run: test "${{ needs.sollbestand-postgres.result }}" = success
 
   # Tag des CI-Images für die E2E-Jobs (.github/ci-image, gebaut von ci-image.yml) und ob es ihn auf ghcr.io schon
@@ -307,7 +348,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        teil: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     services:
       postgres:
         image: postgres:19
@@ -374,13 +415,13 @@ jobs:
       - name: Code beim Start
         if: ${{ !cancelled() && matrix.teil == 1 }}
         run: bun scripts/startcode/pruefen.ts
-      # Budget je Teil 5 Minuten (docs/entwicklung-e2e.md, Ende-zu-Ende-Tests): ab 4:30 eine Warnung, kein Fehlschlag
+      # Budget je Teil 6:30 Minuten (docs/entwicklung-e2e.md, Ende-zu-Ende-Tests): ab 6 Minuten eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.E2E_START != ''
         run: |
           dauer=$(( $(date +%s) - E2E_START ))
           echo "E2E-Teil ${{ matrix.teil }}: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$dauer" -gt 270 ]; then echo "::warning::E2E-Teil ${{ matrix.teil }} brauchte ${dauer} s, Budget 300 s"; fi
+          if [ "$dauer" -gt 360 ]; then echo "::warning::E2E-Teil ${{ matrix.teil }} brauchte ${dauer} s, Budget 390 s"; fi
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -390,8 +431,7 @@ jobs:
             apps/web/playwright-report
           if-no-files-found: ignore
 
-  # SSO und Firmenportal mit Produktionsbuild und TLS: im Pull Request nur bei passenden Änderungen (changes.sso),
-  # auf main und im Release immer
+  # SSO und Firmenportal mit Produktionsbuild und TLS: nur bei passenden Änderungen (changes.sso), nachts und im Release immer
   e2e-sso:
     needs: [changes, ci-image]
     if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.sso != 'false' }}
@@ -455,7 +495,7 @@ jobs:
         run: |
           dauer=$(( $(date +%s) - E2E_START ))
           echo "E2E-Teil sso: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$dauer" -gt 270 ]; then echo "::warning::E2E-Teil sso brauchte ${dauer} s, Budget 300 s"; fi
+          if [ "$dauer" -gt 360 ]; then echo "::warning::E2E-Teil sso brauchte ${dauer} s, Budget 390 s"; fi
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -528,7 +568,7 @@ jobs:
         run: |
           dauer=$(( $(date +%s) - E2E_START ))
           echo "E2E-Teil handy-webkit: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$dauer" -gt 270 ]; then echo "::warning::E2E-Teil handy-webkit brauchte ${dauer} s, Budget 300 s"; fi
+          if [ "$dauer" -gt 360 ]; then echo "::warning::E2E-Teil handy-webkit brauchte ${dauer} s, Budget 390 s"; fi
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -989,7 +1029,7 @@ jobs:
   # Wiederherstellen ohne .env; ein Neustart behält die Schlüssel
   synology:
     needs: changes
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.deploy != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.synology != 'false' }}
     runs-on: ubuntu-latest
     defaults:
       run:

@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
@@ -150,7 +151,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
 
     // Vorkasse vor dem Rechnungsdatum, nachdem die Zahlung vom Januar schon zugeordnet ist: Freigabe zum Rechnungsdatum
     // nur mit ihrem Anteil
-    it(`${n} Januar zuerst, dann Vorkasse vom 30.10.: Hälfte im November, Hälfte im Dezember`, async () => {
+    nachts(`${n} Januar zuerst, dann Vorkasse vom 30.10.: Hälfte im November, Hälfte im Dezember`, async () => {
       await firma({ journalAb: 2026, ...p });
       const id = await beleg({ datum: "2026-11-02", von: "2026-12-01", bis: "2026-12-31", amounts: [{ taxRate: 1900, net: 3_240, tax: 616 }] });
       await zahlung(id, -1_928, "2027-01-10");
@@ -232,14 +233,14 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
     };
     const imDezember = { zuerst: "2025-12-05", aufgehoben: "2026-01-08", danach: "2025-12-10" };
 
-    it(`${n} falsche Zahlung im Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+    nachts(`${n} falsche Zahlung im Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
       await wiederholt(-11_900, -11_900, imDezember);
       const q = await beideQuellen(M([2025, 12], 7));
       expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
     });
 
     // Der umgekehrte Fall: Bis zur Aufhebung im Februar sind beide zugeordnet, die richtige vom Dezember reicht schon allein
-    it(`${n} falsche Zahlung vom Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+    nachts(`${n} falsche Zahlung vom Januar aufgehoben, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
       await wiederholt(-11_900, -11_900, { zuerst: "2026-01-05", aufgehoben: "2026-02-08", danach: "2025-12-10" });
       const q = await beideQuellen(M([2025, 12], 7));
       expect({ ...q, zw: await zw() }).toEqual({ journal: [1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [1_900, 0, 0, 0, 0, 0, 0], zw: 0 });
@@ -257,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       return { journal: (await beideQuellen(M([2025, 12], 7))).journal, zw: await zw() };
     };
 
-    it(`${n} Hälfte im Dezember, falsche Hälfte im Januar, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
+    nachts(`${n} Hälfte im Dezember, falsche Hälfte im Januar, richtige vom Dezember nachgereicht: nur Dezember`, async () => {
       const q = await teile([
         { zahlung: -5_950, am: "2025-12-05" },
         { zahlung: -5_950, am: "2026-01-05" },
@@ -280,7 +281,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
     });
 
     // 2025 ist schon abgeschlossen und behält seine 19 €: Die Minderung kommt am nächsten offenen Tag, dem der Aufhebung
-    it(`${n} falsche Zahlung im abgeschlossenen Jahr: die Minderung steht im Monat der Aufhebung`, async () => {
+    nachts(`${n} falsche Zahlung im abgeschlossenen Jahr: die Minderung steht im Monat der Aufhebung`, async () => {
       await firma({ journalAb: 2024, ...p });
       const id = await beleg({ datum: "2024-12-01", von: "2026-06-01", bis: "2026-06-30", amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }] });
       const z = await zahlung(id, -11_900, "2025-12-05");
@@ -291,7 +292,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       expect({ journal, zw: await zw() }).toEqual({ journal: [1_900, 1_900, 0, -1_900, 0, 0, 0, 0], zw: 0 });
     });
 
-    it(`${n} ebenso mit Teilzahlungen: der Unterschied im Januar, der Rest mit der Leistung`, async () => {
+    nachts(`${n} ebenso mit Teilzahlungen: der Unterschied im Januar, der Rest mit der Leistung`, async () => {
       await wiederholt(-5_950, -2_975, imDezember);
       const q = await beideQuellen(M([2025, 12], 7));
       // Ab dem 10.12. sind 89,25 € zugeordnet (14,25 € Steuer), ab dem 08.01. noch 29,75 € (4,75 €)
@@ -309,7 +310,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Reihenfolge de
       });
     });
 
-    it(`${n} ebenso als Vorkasse: nur im Monat der Rechnung`, async () => {
+    nachts(`${n} ebenso als Vorkasse: nur im Monat der Rechnung`, async () => {
       await wiederholt(-11_900, -11_900, { zuerst: "2025-11-05", aufgehoben: "2026-01-08", danach: "2025-11-10" });
       const q = await beideQuellen(M([2025, 11], 8));
       expect({ ...q, zw: await zw() }).toEqual({ journal: [0, 1_900, 0, 0, 0, 0, 0, 0], nebenbuecher: [0, 1_900, 0, 0, 0, 0, 0, 0], zw: 0 });

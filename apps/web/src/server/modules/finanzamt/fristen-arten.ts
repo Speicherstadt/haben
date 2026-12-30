@@ -1,10 +1,14 @@
-import { isEinzelunternehmen, kalenderjahr, kalenderjahrZeitraum, wirtschaftsjahrZu } from "@haben/core";
 import {
   abgabefrist,
   dauerfristActive,
   dueDate,
+  gewerbesteuertermine,
   gewinnermittlungImJahr,
+  hinterlegungFrist,
+  isEinzelunternehmen,
   isKapitalgesellschaft,
+  kalenderjahr,
+  kalenderjahrZeitraum,
   kapestFrist,
   lastMonthOfPeriod,
   lstaFrist,
@@ -16,7 +20,10 @@ import {
   sondervorauszahlungTermin,
   ustErklaerungGeschuldet,
   zaehlendeZeitraeume,
+  vorauszahlungNummer,
   vorauszahlungstermine,
+  wirtschaftsjahr,
+  wirtschaftsjahrZu,
   isZmJahr,
   zmFristVon,
   type Bundesland,
@@ -141,19 +148,27 @@ export async function zmFristen(c: Kontext): Promise<Frist[]> {
   return fristen;
 }
 
+/**
+ * Jahr, in dem das erste Wirtschaftsjahr endet, für das Haben Abschluss und Erklärungen zum Gewinn erwartet (#2880). Mit der
+ * ersten Jahreserklärung aus Haben (#3662) zählt die Gründung, falls sie vor der ersten Buchung liegt: Nach einem Umzug gab
+ * es die Firma schon vorher; ohne Gründungsdatum gilt die Angabe
+ */
+function erstesWirtschaftsjahr({ company, start }: Kontext): number {
+  const { ersteJahreserklaerung: ab, foundedOn, wirtschaftsjahrBeginn } = company;
+  const gewinnAb = (tag: string) => wirtschaftsjahrZu(tag, { beginnMonat: wirtschaftsjahrBeginn }).jahr;
+  const buchungAb = `${start}-01`;
+  if (ab === null) return gewinnAb(buchungAb);
+  return foundedOn ? gewinnAb(foundedOn < buchungAb ? foundedOn : buchungAb) : ab;
+}
+
 /** Jahreserklärungen ohne Steuerberater */
 export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: number }[]): Frist[] {
   const fristen: Frist[] = [];
   // Jahreserklärungen ohne Steuerberater, ab der ersten aus Haben laut Firmendaten (#3662), sonst ab dem ersten Buchungsjahr
   const ab = c.company.ersteJahreserklaerung;
   const sentForms = new Set(sentAnnual.map((s) => `${s.form}-${s.year}`));
-  // Kalenderjahr: Veranlagungszeitraum der Jahreserklärungen. Erklärungen zum Gewinn erst ab dem Jahr, in dem das erste
-  // Wirtschaftsjahr endet (#2880). Mit Angabe zählt die Gründung, falls sie vor der ersten Buchung liegt: Nach einem Umzug
-  // gab es die Firma schon vorher; ohne Gründungsdatum gilt die Angabe
-  const gewinnAb = (tag: string) => wirtschaftsjahrZu(tag, { beginnMonat: c.company.wirtschaftsjahrBeginn }).jahr;
-  const { foundedOn } = c.company;
-  const buchungAb = `${c.start}-01`;
-  const erstesWirtschaftsjahr = ab === null ? gewinnAb(buchungAb) : foundedOn ? gewinnAb(foundedOn < buchungAb ? foundedOn : buchungAb) : ab;
+  // Kalenderjahr: Veranlagungszeitraum der Jahreserklärungen
+  const gewinnAb = erstesWirtschaftsjahr(c);
   for (let year = ab ?? kalenderjahr(c.start); year <= kalenderjahr(c.today); year++) {
     const datum = abgabefrist(year, c.bundesland);
     // Stand im Jahr selbst, nicht heute
@@ -163,7 +178,7 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
     // (§ 5b EStG, § 149 Abs. 2 AO). Die Einkommensteuererklärung gibt man in Mein ELSTER ab; Haben führt ihre Frist nicht (#2739)
     const kapitalgesellschaft = isKapitalgesellschaft(c.company.rechtsform);
     const bilanz = gewinnermittlungImJahr(c.company, year) === "bilanz";
-    const gewinn = year >= erstesWirtschaftsjahr;
+    const gewinn = year >= gewinnAb;
     const forms = [
       ...(ust ? (["ust"] as const) : []),
       ...(gewinn && c.company.rechtsform === "gbr" && c.company.einkunftsart === "gewerbe" ? (["gewst"] as const) : []),
@@ -190,29 +205,48 @@ export function erklaerungFristen(c: Kontext, sentAnnual: { form: string; year: 
   return fristen;
 }
 
-/** Einkommensteuer-Vorauszahlungen als Hinweis */
+/** Zu welchen Steuern Vorauszahlungen anfallen können: Rechtsform, Einkunftsart und was in den persönlichen Angaben abgestellt ist */
+function vorauszahlungsSteuern({ rechtsform, einkunftsart, taxpayer }: Kontext["company"]) {
+  const kapitalgesellschaft = isKapitalgesellschaft(rechtsform);
+  const est = isEinzelunternehmen(rechtsform) && taxpayer.a !== undefined;
+  const gewst = kapitalgesellschaft || einkunftsart === "gewerbe";
+  // Mit der Gewerbesteuer hat die Seite Finanzamt nichts zu tun; ihr Link führt zum Haken, der sie abstellt
+  const angaben = "/einstellungen?bereich=persoenlich";
+  return [
+    ...(est && !taxpayer.keineVorauszahlungen ? [{ id: "vz", name: "Einkommensteuer", termine: vorauszahlungstermine, link: "/finanzamt" }] : []),
+    ...(kapitalgesellschaft && !taxpayer.keineVorauszahlungen
+      ? [{ id: "kstvz", name: "Körperschaftsteuer", termine: vorauszahlungstermine, link: "/finanzamt" }]
+      : []),
+    ...(gewst && !taxpayer.keineGewerbesteuerVorauszahlungen ? [{ id: "gewstvz", name: "Gewerbesteuer", termine: gewerbesteuertermine, link: angaben }] : []),
+  ];
+}
+
+/**
+ * Vorauszahlungen zur Einkommen-, Körperschaft- und Gewerbesteuer als Hinweis; ob welche festgesetzt sind, steht im Bescheid. Wer
+ * keine zahlt, schaltet die Hinweise in den Einstellungen ab (#1240, #4380) und bekommt dann auch keinen Kalendereintrag
+ */
 export function vorauszahlungFristen(c: Kontext): Frist[] {
-  const fristen: Frist[] = [];
-  // Einkommensteuer-Vorauszahlungen; ob welche festgesetzt sind, steht im Bescheid. Wer keine zahlt, schaltet die
-  // Hinweise in den Einstellungen ab (#1240) und bekommt dann auch keinen Kalendereintrag
-  if (c.company.taxpayer.a && isEinzelunternehmen(c.company.rechtsform) && !c.company.taxpayer.keineVorauszahlungen) {
-    // Kalenderjahr: Vorauszahlungstermine
-    for (const year of [kalenderjahr(c.today), kalenderjahr(c.today) + 1]) {
-      for (const [index, datum] of vorauszahlungstermine(year, c.bundesland).entries()) {
-        if (datum < c.today || datum > c.bis) continue;
-        fristen.push({
-          id: `vz-${year}-q${index + 1}`,
-          art: "vorauszahlung",
-          datum,
-          titel: `Einkommensteuer-Vorauszahlung ${index + 1}/${year}`,
-          detail: "falls im Bescheid festgesetzt; Betrag laut Vorauszahlungsbescheid",
-          status: "hinweis",
-          link: "/finanzamt",
-        });
-      }
-    }
-  }
-  return fristen;
+  // Kalenderjahr: Vorauszahlungstermine
+  const jahre = [kalenderjahr(c.today), kalenderjahr(c.today) + 1];
+  return vorauszahlungsSteuern(c.company).flatMap(({ id, name, termine, link }) =>
+    jahre.flatMap((year) =>
+      termine(year, c.bundesland).flatMap((datum, index): Frist[] => {
+        if (datum < c.today || datum > c.bis) return [];
+        const { nummer, jahr } = vorauszahlungNummer(datum, c.company.wirtschaftsjahrBeginn);
+        return [
+          {
+            id: `${id}-${year}-q${index + 1}`,
+            art: "vorauszahlung",
+            datum,
+            titel: `${name}-Vorauszahlung ${nummer}/${jahr}`,
+            detail: "falls im Bescheid festgesetzt; Betrag laut Vorauszahlungsbescheid",
+            status: "hinweis",
+            link,
+          },
+        ];
+      }),
+    ),
+  );
 }
 
 /** Kapitalertragsteuer-Anmeldungen je Ausschüttung */
@@ -279,4 +313,35 @@ export async function lohnFristen(c: Kontext): Promise<Frist[]> {
     fristen.push({ id: f.id, art: "sv", datum: f.datum, titel: f.titel, detail: f.detail, status: f.erledigt ? "erledigt" : "offen", link: f.link });
   }
   return fristen;
+}
+
+/** Ältere Abschlüsse stehen nicht in den Fristen: Haben führt die Hinterlegung erst seit 2026 dort, sie stünden sonst alle als überfällig da (#4378) */
+const HINTERLEGUNG_AB = 2025;
+
+/**
+ * GmbH und UG: Jahresabschluss beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag
+ * (§ 325 Abs. 1a HGB, #4378); erledigt mit dem Vermerk auf der Seite Jahresabschluss (#2174). Das Datum ist dasselbe wie dort und
+ * verschiebt sich nicht auf den nächsten Werktag: § 108 Abs. 3 AO gilt nur für Steuerfristen, und ob § 193 BGB greift, ist offen;
+ * der frühere Tag ist die sichere Seite
+ */
+export function hinterlegungFristen(c: Kontext, vermerkt: number[]): Frist[] {
+  if (!isKapitalgesellschaft(c.company.rechtsform)) return [];
+  const ab = Math.max(HINTERLEGUNG_AB, erstesWirtschaftsjahr(c), c.company.ersteJahreserklaerung ?? 0);
+  const jahre = Array.from({ length: Math.max(0, kalenderjahr(c.today) - ab + 1) }, (_, i) => ab + i);
+  return jahre.flatMap((year): Frist[] => {
+    const datum = hinterlegungFrist(wirtschaftsjahr(year, { beginnMonat: c.company.wirtschaftsjahrBeginn })!.bis);
+    const erledigt = vermerkt.includes(year);
+    if (!c.relevant(datum, !erledigt)) return [];
+    return [
+      {
+        id: `hinterlegung-${year}`,
+        art: "hinterlegung",
+        datum,
+        titel: `Hinterlegung des Jahresabschlusses ${year}`,
+        detail: "Beim Unternehmensregister hinterlegen oder offenlegen, spätestens ein Jahr nach dem Stichtag (§ 325 Abs. 1a HGB)",
+        status: erledigt ? "erledigt" : "offen",
+        link: `/abschluss/${year}#hinterlegung-heading`,
+      },
+    ];
+  });
 }

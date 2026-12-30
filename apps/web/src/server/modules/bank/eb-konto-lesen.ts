@@ -13,19 +13,19 @@ import { formatDate } from "../../../lib/format.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
-import { bereinigeMeldung } from "../abrufprotokoll/index.ts";
 import { syncStart } from "./abruf-beginn.ts";
 import { BankError } from "./bank-error.ts";
 import type { StoreBatchInput } from "./import-batch.ts";
 import { kontokennung } from "./kontokennung.ts";
 
 /**
- * Den Zeitraum gibt die Bank nicht heraus (WRONG_TRANSACTIONS_PERIOD, https://enablebanking.com/docs/faq/). Den Status dazu nennt die
- * Doku nicht, 422 stammt aus echten Antworten (https://github.com/we-promise/sure/issues/789). Andere Fehler mit
- * 422 löst Haben nach heutigem Stand nicht aus: Es schickt weder PSU-Header (PSU_HEADER_NOT_PROVIDED, FAQ) noch einen Filter
- * (WRONG_REQUEST_PARAMETERS, https://github.com/2manyvcos/enable-actual/issues/30).
+ * Den Zeitraum gibt die Bank nicht heraus
+ * (https://enablebanking.com/docs/faq/#can-i-find-somewhere-how-long-history-of-transactions-an-aspsp-provides). Das sagt nur der Code:
+ * Den Status dazu nennt die Doku nicht, und 422 steht auch für andere Fehler, etwa WRONG_REQUEST_PARAMETERS
+ * (https://github.com/2manyvcos/enable-actual/issues/30). Fehlt der Code (laut API-Referenz keine Pflicht), bleibt der Grund unklar:
+ * Dann meldet Haben den Fehler, statt kürzer zu fragen.
  */
-const periodRefused = (error: unknown) => error instanceof EnableBankingApiError && error.status === 422;
+const periodRefused = (error: unknown) => error instanceof EnableBankingApiError && error.code === "WRONG_TRANSACTIONS_PERIOD";
 
 /**
  * Betrifft nur das Konto. 401 und 403 (Zustimmung), 429 (zu viele Abrufe), 5xx und Netzwerkfehler betreffen die ganze Verbindung:
@@ -34,7 +34,13 @@ const periodRefused = (error: unknown) => error instanceof EnableBankingApiError
 const accountOnly = (error: unknown) =>
   error instanceof EnableBankingApiError && error.status >= 400 && error.status < 500 && ![401, 403, 429].includes(error.status);
 
-/** Umsätze ab dem Beginn des Abrufs; lehnt die Bank den Zeitraum ab, ab dem späteren Tag, den `syncStart` dafür nennt, mit Hinweis */
+/**
+ * Umsätze ab dem Beginn des Abrufs; lehnt die Bank den Zeitraum ab, ab dem späteren Tag, den `syncStart` dafür nennt, mit Hinweis.
+ * Bewusst ohne `strategy=longest`, das Enable Banking für den ersten Abruf empfiehlt
+ * (https://enablebanking.com/docs/faq/#can-i-find-somewhere-how-long-history-of-transactions-an-aspsp-provides): Einen abgelehnten
+ * Zeitraum meldet es damit nicht mehr, und Haben hielte den ganzen Zeitraum für abgerufen. Auch nach einer Ablehnung nicht: Die Antwort
+ * kann leer oder kürzer als 89 Tage sein und nennt ihren Beginn nicht.
+ */
 async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAccount, today: string) {
   const { from, fallback } = await syncStart(account, today);
   const holen = async (dateFrom: string, hinweise: string[] = []) => ({
@@ -53,8 +59,7 @@ async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAc
     });
   } catch (error) {
     // Ohne neuen Abrufstand hält nur dieses Konto an, auch bei einem Folgeabruf; der nächste Abruf versucht es noch einmal
-    // Die Meldung bleibt an der Verbindung und im Audit-Log stehen, deshalb wie im Abrufprotokoll gekürzt
-    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${bereinigeMeldung(fehlertext(error))}`);
+    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${fehlertext(error)}`);
     throw error;
   }
 }

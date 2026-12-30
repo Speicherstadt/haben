@@ -111,11 +111,16 @@ interface KontoErgebnis {
 
 type Lauf = { actor: string; api: VividClient; now: Date; today: string };
 
+/** Ein neuer Abruf hilft hier nicht, deshalb nennt die Meldung den Weg */
+const NICHT_MEHR_GENANNT =
+  "Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar). " +
+  "Leg es unter Einstellungen › Bank mit ⋯ still oder trag dort mit „Zugang ändern“ einen Schlüssel ein, der es freigibt.";
+
 /** Ruft ein Konto ab; wirft, was den ganzen Lauf beendet: einen abgelehnten Schlüssel oder einen unerwarteten Fehler beim Speichern */
 async function kontoAbrufen({ actor, api, now, today }: Lauf, account: BankConnectionAccount, konto: VividAccount | undefined): Promise<KontoErgebnis> {
   const bisher = { account, fehler: null, hinweise: [], bezug: [], neu: 0, unvollstaendig: false };
   const angehalten = (fehler: string) => ({ account: { ...account, lastError: fehler }, fehler: `${account.name}: ${fehler}` });
-  if (!konto) return { ...bisher, ...angehalten("Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar).") };
+  if (!konto) return { ...bisher, ...angehalten(NICHT_MEHR_GENANNT) };
   const { from, gekappt } = vividStart(account, await abgedecktBis(db, account.bankAccountId, "vivid", account.syncedTo), today);
   const beginn = {
     ...bisher,
@@ -171,14 +176,18 @@ async function vividAbrufenMitVerbindung(
   const today = todayInGermany(now);
   const ergebnisse: KontoErgebnis[] = [];
   const konten = connection.accounts.map(({ lastError: _voriger, ...account }) => account);
-  /** Schließt den Lauf ab; `fehler` trifft die ganze Verbindung und steht deshalb an jedem Konto */
+  const ohneAbruf = await kontenOhneAbruf();
+  /** Schließt den Lauf ab; `fehler` trifft die ganze Verbindung und steht deshalb an jedem Konto, das der Lauf abrufen soll */
   const abschliessen = (values: Partial<typeof schema.vividConnections.$inferInsert>, fehler?: string) =>
     withActor(actor, async (tx) => {
       const where = eq(schema.vividConnections.id, id);
       const [jetzt] = await tx.select({ accounts: schema.vividConnections.accounts }).from(schema.vividConnections).where(where).for("update");
       if (!jetzt) return;
       const abgerufen = new Map(ergebnisse.map((e) => [e.account.bankAccountId, e.account]));
-      const accounts = konten.map((k) => ({ ...(abgerufen.get(k.bankAccountId) ?? k), ...(fehler && { lastError: fehler }) }));
+      const accounts = konten.map((k) => ({
+        ...(abgerufen.get(k.bankAccountId) ?? k),
+        ...(fehler && !ohneAbruf.has(k.bankAccountId) && { lastError: fehler }),
+      }));
       await tx
         .update(schema.vividConnections)
         .set({ ...values, accounts: mitAbrufstand(jetzt.accounts, accounts) })
@@ -186,7 +195,6 @@ async function vividAbrufenMitVerbindung(
       await verwaisteVormerkungenLoeschen(tx);
     });
   const api = vividClientFor(decrypt(connection.ciphertext).toString("utf8"));
-  const ohneAbruf = await kontenOhneAbruf();
   /** Was die Konten bis hierher ergaben, auch wenn der Lauf danach abbricht */
   const summe = () => ({
     hinweise: [...new Set(ergebnisse.flatMap((e) => e.hinweise))],

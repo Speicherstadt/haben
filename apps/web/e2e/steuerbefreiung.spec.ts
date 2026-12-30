@@ -6,6 +6,7 @@ import { day, YEAR } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, einrichten, enterFreeText, kundeWaehlen, landWaehlen } from "./einrichtung.ts";
 import { HANDY, sichtbar } from "./kopfzeile.ts";
+import { kombinationen } from "./nacht.ts";
 import { pickOption, pickOptionByKeyboard } from "./pick-option.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { bezeichnungFeld } from "./positionen.ts";
@@ -29,6 +30,8 @@ const editors = [
   { kind: "Serie", route: "/rechnungen/wiederkehrend/neu", table: "recurring_invoices", blatt: "Vorschau der nächsten Rechnung" },
 ] as const;
 type Editor = (typeof editors)[number];
+/** Im Pull Request nur die Rechnung, in der Nacht alle drei Editoren (nacht.ts) */
+const editorenJeLauf = kombinationen<Editor>(editors, (editor) => editor.kind === "Rechnung");
 const token = crypto.randomUUID().slice(0, 8);
 const customer = `Steuerbefreiung ${token}`;
 let page: Page;
@@ -129,7 +132,7 @@ async function preview(editor: Editor, note: string) {
   await expect(sheet.getByRole("img").first()).toBeVisible();
 }
 
-// Nr. 21 mit Speichern, Neuladen und Vorschau je Editor prüft der Handy-Test unten
+// Nr. 21 mit Speichern, Neuladen und Vorschau prüft der Handy-Test unten, in der Nacht je Editor
 for (const editor of editors) {
   test(`${editor.kind}: KU-Befreiung 14a speichern, erneut öffnen und Vorschau`, async () => {
     const note = "§ 4 Nr. 14 Buchst. a UStG";
@@ -151,7 +154,7 @@ for (const editor of editors) {
 
 /** Text als RegExp, die ihn wörtlich irgendwo in der Beschreibung findet */
 test("Alte Befreiungstexte bleiben in Rechnung, Angebot und Serie ausdrücklich ungeklärt", async () => {
-  for (const editor of editors) {
+  for (const editor of editorenJeLauf) {
     await test.step(editor.kind, async () => {
       await newDraft(editor);
       const id = await saveAndReopen(editor);
@@ -200,7 +203,7 @@ test("EU-Ausland verlangt Leistungsort und ausdrückliche Bestätigung ohne ausl
 test("Handy: neue Steuerfelder per Tastatur, Speichern und Vorschau ohne horizontalen Überlauf", async () => {
   await page.setViewportSize(HANDY);
   try {
-    for (const editor of editors) {
+    for (const editor of editorenJeLauf) {
       await test.step(editor.kind, async () => {
         await newDraft(editor);
         await pickOptionByKeyboard(page.getByLabel("Umsatzsteuer", { exact: true }), TAX_TREATMENTS.steuerfrei.label);

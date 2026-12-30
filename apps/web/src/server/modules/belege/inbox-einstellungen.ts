@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { encrypt } from "../../crypto.ts";
 import { withActor } from "../../db/actor.ts";
@@ -7,6 +7,7 @@ import { env } from "../../env.ts";
 import { storedGraph } from "../mail/index.ts";
 import { normalizeSenders } from "./inbox-absender.ts";
 import { IMAP_PRESETS, InboxError } from "./inbox-imap.ts";
+import { inboxLog } from "./inbox-protokoll.ts";
 
 /** Einstellungen am Postfach für Belege: Zugang über IMAP oder Microsoft 365, Ordner, Absender und was nach dem Abruf geschieht */
 
@@ -106,15 +107,19 @@ export async function loadInboxSettings(): Promise<InboxSettings | null> {
     enabled: row?.enabled ?? true,
     lastRunAt: row?.lastRunAt ?? null,
     lastRejected: row?.lastRejected ?? 0,
+    lastWithoutReceipt: row?.lastWithoutReceipt ?? 0,
     lastError: row?.lastError ?? null,
     updatedAt: row?.updatedAt ?? new Date(0),
   };
 }
 
-/** Für die Oberfläche: alles außer dem Passwort, dazu ob der E-Mail-Versand über Microsoft 365 läuft */
-export async function inboxSummary() {
+/** So viele Mails zeigt das Abrufprotokoll, bevor jemand mehr lädt */
+const FIRST_PAGE = 10;
+
+/** Für die Oberfläche: alles außer dem Passwort, die erste Seite des Abrufprotokolls und ob der E-Mail-Versand über Microsoft 365 läuft */
+export async function inboxSummary({ skipped = false }: { skipped?: boolean } = {}) {
   const settings = await loadInboxSettings();
-  const last = await db.select().from(schema.inboxMessages).orderBy(desc(schema.inboxMessages.createdAt)).limit(5);
+  const log = await inboxLog({ skipped, limit: FIRST_PAGE });
   const mail = await storedGraph();
   return {
     settings: settings
@@ -134,10 +139,11 @@ export async function inboxSummary() {
           enabled: settings.enabled,
           lastRunAt: settings.lastRunAt,
           lastRejected: settings.lastRejected,
+          lastWithoutReceipt: settings.lastWithoutReceipt,
           lastError: settings.lastError,
         }
       : null,
-    last,
+    log,
     presets: IMAP_PRESETS,
     graphBereit: mail?.transport === "graph",
   };

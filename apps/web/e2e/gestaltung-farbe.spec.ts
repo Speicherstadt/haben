@@ -47,72 +47,83 @@ test("Die Knöpfe der angehefteten Vorschau stehen rechts, auch wenn sie in die 
   await page.context().close();
 });
 
-test("Die Spalte Gestaltung zeigt Änderungen sofort und verwirft sie", async ({ browser }) => {
+test("Spalte Gestaltung am Desktop: Änderungen sofort und verworfen, Farben und Schalter, ohne Befund von axe (#1674)", async ({ browser }) => {
   const page = await editor(browser, BREIT);
   await gestaltungOeffnen(page);
-  const vorher = await brand(page);
+  await test.step("Ohne Griff, Logo-Größe mit sichtbarer Beschriftung im Namen, ohne Befund von axe", async () => {
+    await expect(dialog(page).locator(".design-sheet .sheet-grip")).toBeHidden();
+    // WCAG 2.5.3: Der zugängliche Name enthält die sichtbare Beschriftung
+    const gruppe = panel(page).getByRole("group", { name: "Größe des Logos" });
+    for (const sichtbar of ["S", "M", "L"]) await expect(gruppe.getByRole("button", { name: sichtbar, exact: true })).toHaveCount(1);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+  await test.step("Änderungen erscheinen sofort, „Verwerfen“ nimmt sie zurück", async () => {
+    const vorher = await brand(page);
 
-  await panel(page).getByRole("button", { name: "Blau" }).click();
-  await expect.poll(() => brand(page)).toBe("#1D4E89");
-  await expect(panel(page).getByRole("button", { name: "Gestaltung speichern" })).toBeEnabled();
+    await panel(page).getByRole("button", { name: "Blau" }).click();
+    await expect.poll(() => brand(page)).toBe("#1D4E89");
+    await expect(panel(page).getByRole("button", { name: "Gestaltung speichern" })).toBeEnabled();
 
-  await panel(page).getByRole("button", { name: "Verwerfen" }).click();
-  await expect.poll(() => brand(page)).toBe(vorher);
-  await expect(panel(page).getByRole("button", { name: "Gestaltung speichern" })).toBeDisabled();
-  await page.context().close();
-});
+    await panel(page).getByRole("button", { name: "Verwerfen" }).click();
+    await expect.poll(() => brand(page)).toBe(vorher);
+    await expect(panel(page).getByRole("button", { name: "Gestaltung speichern" })).toBeDisabled();
+  });
+  await test.step("Der Regenbogen-Punkt setzt eine eigene Farbe und zeigt sie an", async () => {
+    await panel(page).getByLabel("Eigene Farbe wählen").fill("#123456");
+    await expect.poll(() => brand(page)).toBe("#123456");
+    // Die eigene Farbe steht im Feld Hex-Wert, der Regenbogen-Punkt ist gewählt (#1674)
+    await expect(panel(page).getByLabel("Hex-Wert")).toHaveValue("#123456");
+    await expect(panel(page).locator(".color-swatch-custom")).toHaveAttribute("data-active", "true");
+    await panel(page).getByRole("button", { name: "Grün" }).click();
+    await expect(panel(page).getByLabel("Hex-Wert")).toHaveValue("#1F6F5C");
+    await expect(panel(page).locator(".color-swatch-custom")).not.toHaveAttribute("data-active");
+  });
+  await test.step("Schwarz und ein getippter Hex-Wert setzen die Farbe, ein halber Wert noch nicht (#1674)", async () => {
+    // Mit Schwarz hat das Blatt keine Farbe mehr: Auch die kräftigste ist ein neutrales Grau (R = G = B)
+    const neutral = async () => {
+      const hex = await brand(page);
+      return hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7);
+    };
+    await panel(page).getByRole("button", { name: "Schwarz" }).click();
+    await expect.poll(neutral).toBe(true);
+    await expect(panel(page).getByLabel("Hex-Wert")).toHaveValue("#000000");
 
-test("Die Farbkreise stehen nebeneinander, auch mit den Stilen der Auswertungen", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await testStylesheet(page, readFileSync("src/styles/auswertungen.css", "utf8"));
-  await gestaltungOeffnen(page);
-  const blau = await panel(page).getByRole("button", { name: "Blau" }).boundingBox();
-  const gruen = await panel(page).getByRole("button", { name: "Grün" }).boundingBox();
-  expect(blau!.width).toBeGreaterThan(40);
-  expect(blau!.x).toBeGreaterThanOrEqual(gruen!.x + gruen!.width);
-  // Sieben Punkte in einer Zeile: Der Regenbogen rutscht nicht um, Schwarz am Ende auch nicht
-  const schwarz = await panel(page).getByRole("button", { name: "Schwarz" }).boundingBox();
-  expect(schwarz!.y).toBeCloseTo(gruen!.y, 0);
-  const regenbogen = await panel(page).getByLabel("Eigene Farbe wählen").boundingBox();
-  expect(regenbogen!.y).toBeCloseTo(gruen!.y, 0);
-  await page.context().close();
-});
+    const hex = panel(page).getByLabel("Hex-Wert");
+    await hex.fill("1d4e");
+    await expect(hex).toHaveAttribute("aria-invalid", "true");
+    await expect.poll(neutral).toBe(true);
+    await hex.fill("1d4e89");
+    await expect.poll(() => brand(page)).toBe("#1D4E89");
+    await expect(panel(page).getByRole("button", { name: "Blau" })).toHaveAttribute("aria-pressed", "true");
 
-test("Der Regenbogen-Punkt setzt eine eigene Farbe und zeigt sie an", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await gestaltungOeffnen(page);
-  await panel(page).getByLabel("Eigene Farbe wählen").fill("#123456");
-  await expect.poll(() => brand(page)).toBe("#123456");
-  // Die eigene Farbe steht im Feld Hex-Wert, der Regenbogen-Punkt ist gewählt (#1674)
-  await expect(panel(page).getByLabel("Hex-Wert")).toHaveValue("#123456");
-  await expect(panel(page).locator(".color-swatch-custom")).toHaveAttribute("data-active", "true");
-  await panel(page).getByRole("button", { name: "Grün" }).click();
-  await expect(panel(page).getByLabel("Hex-Wert")).toHaveValue("#1F6F5C");
-  await expect(panel(page).locator(".color-swatch-custom")).not.toHaveAttribute("data-active");
-  await page.context().close();
-});
-
-test("Schwarz und ein getippter Hex-Wert setzen die Farbe, ein halber Wert noch nicht (#1674)", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await gestaltungOeffnen(page);
-  // Mit Schwarz hat das Blatt keine Farbe mehr: Auch die kräftigste ist ein neutrales Grau (R = G = B)
-  const neutral = async () => {
-    const hex = await brand(page);
-    return hex.slice(1, 3) === hex.slice(3, 5) && hex.slice(3, 5) === hex.slice(5, 7);
-  };
-  await panel(page).getByRole("button", { name: "Schwarz" }).click();
-  await expect.poll(neutral).toBe(true);
-  await expect(panel(page).getByLabel("Hex-Wert")).toHaveValue("#000000");
-
-  const hex = panel(page).getByLabel("Hex-Wert");
-  await hex.fill("1d4e");
-  await expect(hex).toHaveAttribute("aria-invalid", "true");
-  await expect.poll(neutral).toBe(true);
-  await hex.fill("1d4e89");
-  await expect.poll(() => brand(page)).toBe("#1D4E89");
-  await expect(panel(page).getByRole("button", { name: "Blau" })).toHaveAttribute("aria-pressed", "true");
-
-  await panel(page).getByRole("button", { name: "Verwerfen" }).click();
+    await panel(page).getByRole("button", { name: "Verwerfen" }).click();
+  });
+  await test.step("Schalter wirken auf das Blatt", async () => {
+    const mitMarken = await ruhigesBlatt(page);
+    await panel(page).getByLabel("Falz- und Lochmarken").uncheck();
+    await expect.poll(() => gesetzt(page)).not.toBe(mitMarken);
+  });
+  await test.step("Die Farbkreise stehen nebeneinander, auch mit den Stilen der Auswertungen", async () => {
+    await testStylesheet(page, readFileSync("src/styles/auswertungen.css", "utf8"));
+    const blau = await panel(page).getByRole("button", { name: "Blau" }).boundingBox();
+    const gruen = await panel(page).getByRole("button", { name: "Grün" }).boundingBox();
+    expect(blau!.width).toBeGreaterThan(40);
+    expect(blau!.x).toBeGreaterThanOrEqual(gruen!.x + gruen!.width);
+    // Sieben Punkte in einer Zeile: Der Regenbogen rutscht nicht um, Schwarz am Ende auch nicht
+    const schwarz = await panel(page).getByRole("button", { name: "Schwarz" }).boundingBox();
+    expect(schwarz!.y).toBeCloseTo(gruen!.y, 0);
+    const regenbogen = await panel(page).getByLabel("Eigene Farbe wählen").boundingBox();
+    expect(regenbogen!.y).toBeCloseTo(gruen!.y, 0);
+  });
+  await test.step("Schließen verwirft Ungespeichertes, die Vorschau zeigt wieder das, was das PDF zeigt", async () => {
+    const vorher = await brand(page);
+    await panel(page).getByRole("button", { name: "Rot" }).click();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeHidden();
+    await vorschauKnopf(page).click();
+    await expect.poll(() => brand(page)).toBe(vorher);
+  });
   await page.context().close();
 });
 
@@ -137,34 +148,12 @@ test("Das Logo lässt sich im Panel hochladen und entfernen, das Formular bleibt
   await page.context().close();
 });
 
-test("Schalter wirken auf das Blatt", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await gestaltungOeffnen(page);
-  const mitMarken = await ruhigesBlatt(page);
-  await panel(page).getByLabel("Falz- und Lochmarken").uncheck();
-  await expect.poll(() => gesetzt(page)).not.toBe(mitMarken);
-  await page.context().close();
-});
-
-test("Der Schalter Artikelnummer nimmt die Spalte vom Blatt", async ({ browser }) => {
+test("Schalter Artikelnummer und Spalte USt: was vom Blatt verschwindet und was nicht", async ({ browser }) => {
   const page = await editor(browser, BREIT);
   await bezeichnungFeld(page, 1).fill("Dichtungssatz");
-  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel("Menge Position 1").fill("2");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("12,50");
   await page.getByLabel("Artikelnummer Position 1").fill("ET-1042");
-  await gestaltungOeffnen(page);
-  const positionen = blatt(page).locator('[data-teil="positionen"]');
-  await expect(positionen).toContainText("ET-1042");
-  await panel(page).getByLabel("Artikelnummer").uncheck();
-  await expect(positionen).not.toContainText("ET-1042");
-  await page.context().close();
-});
-
-test("Die Spalte USt entfällt nur bei einem einzigen Steuersatz, sonst sagt das Panel warum", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await bezeichnungFeld(page, 1).fill("Beratung");
-  await page.getByLabel("Menge Position 1").fill("2");
-  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("10,00");
   await page.getByRole("button", { name: "Position hinzufügen", exact: true }).click();
   await bezeichnungFeld(page, 2).fill("Fachbuch");
   await page.getByLabel("Menge Position 2").fill("1");
@@ -172,21 +161,16 @@ test("Die Spalte USt entfällt nur bei einem einzigen Steuersatz, sonst sagt das
   await pickOption(page.getByLabel("Steuersatz Position 2", { exact: true }), "7 %");
   await gestaltungOeffnen(page);
   const positionen = blatt(page).locator('[data-teil="positionen"]');
-  await panel(page).getByLabel("Spalte USt je Position").uncheck();
-  await expect(positionen).toContainText("7 %");
-  await expect(panel(page).getByRole("status")).toContainText("mehrere Steuersätze");
-  await page.context().close();
-});
-
-test("Schließen verwirft ungespeicherte Änderungen, die Vorschau zeigt wieder das, was das PDF zeigt", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await gestaltungOeffnen(page);
-  const vorher = await brand(page);
-  await panel(page).getByRole("button", { name: "Rot" }).click();
-  await page.keyboard.press("Escape");
-  await expect(dialog(page)).toBeHidden();
-  await vorschauKnopf(page).click();
-  await expect.poll(() => brand(page)).toBe(vorher);
+  await test.step("Der Schalter Artikelnummer nimmt die Spalte vom Blatt", async () => {
+    await expect(positionen).toContainText("ET-1042");
+    await panel(page).getByLabel("Artikelnummer").uncheck();
+    await expect(positionen).not.toContainText("ET-1042");
+  });
+  await test.step("Die Spalte USt entfällt nur bei einem einzigen Steuersatz, sonst sagt das Panel warum", async () => {
+    await panel(page).getByLabel("Spalte USt je Position").uncheck();
+    await expect(positionen).toContainText("7 %");
+    await expect(panel(page).getByRole("status")).toContainText("mehrere Steuersätze");
+  });
   await page.context().close();
 });
 
@@ -254,83 +238,53 @@ test("Das Zahnrad der angehefteten Vorschau öffnet die Überblendung mit der Sp
   await page.context().close();
 });
 
-test("Am Handy ist die Gestaltung eine runde Karte mit Griff, wegziehen schließt nur sie", async ({ browser }) => {
+test("Am Handy stehen Blatt und Gestaltung untereinander; die runde Karte mit Griff lässt sich wegziehen", async ({ browser }) => {
   const page = await editor(browser, HANDY);
   await gestaltungOeffnen(page);
-  const karte = dialog(page).locator(".design-sheet");
-  const griff = karte.locator(".sheet-grip");
-  await expect(griff).toBeVisible();
-  expect(await karte.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("16px");
-  await expect(dialog(page).locator(":scope > .sheet-grip")).toBeHidden();
+  await test.step("Blatt und Gestaltung stehen untereinander, ohne seitliches Scrollen", async () => {
+    const breite = await page.evaluate(() => document.querySelector("dialog")!.scrollWidth - document.querySelector("dialog")!.clientWidth);
+    expect(breite).toBe(0);
+  });
+  await test.step("Die Gestaltung ist eine runde Karte mit Griff, wegziehen schließt nur sie", async () => {
+    const karte = dialog(page).locator(".design-sheet");
+    const griff = karte.locator(".sheet-grip");
+    await expect(griff).toBeVisible();
+    expect(await karte.evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("16px");
+    await expect(dialog(page).locator(":scope > .sheet-grip")).toBeHidden();
 
-  const oben = (await karte.boundingBox())!.y;
-  await ziehen(page, griff, 30);
-  expect(Math.round((await karte.boundingBox())!.y)).toBe(Math.round(oben) + 30);
-  await page.mouse.up();
-  expect(Math.round((await karte.boundingBox())!.y)).toBe(Math.round(oben));
+    const oben = (await karte.boundingBox())!.y;
+    await ziehen(page, griff, 30);
+    expect(Math.round((await karte.boundingBox())!.y)).toBe(Math.round(oben) + 30);
+    await page.mouse.up();
+    expect(Math.round((await karte.boundingBox())!.y)).toBe(Math.round(oben));
 
-  await ziehen(page, griff, 120);
-  await page.mouse.up();
-  await expect(panel(page)).toHaveCount(0);
-  await expect(dialog(page)).toBeVisible();
-  await expect(dialog(page).getByRole("button", { name: "Gestaltung" })).toHaveAttribute("aria-pressed", "false");
+    await ziehen(page, griff, 120);
+    await page.mouse.up();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: "Gestaltung" })).toHaveAttribute("aria-pressed", "false");
+  });
   await page.context().close();
 });
 
-test("Am Handy stehen Blatt und Gestaltung untereinander, ohne seitliches Scrollen", async ({ browser }) => {
-  const page = await editor(browser, HANDY);
-  await gestaltungOeffnen(page);
-  const breite = await page.evaluate(() => document.querySelector("dialog")!.scrollWidth - document.querySelector("dialog")!.clientWidth);
-  expect(breite).toBe(0);
-  await page.context().close();
-});
-
-test("Spalte Gestaltung am Desktop: ohne Griff, Logo-Größe mit sichtbarer Beschriftung im Namen, ohne Befund von axe", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await gestaltungOeffnen(page);
-  await expect(dialog(page).locator(".design-sheet .sheet-grip")).toBeHidden();
-  // WCAG 2.5.3: Der zugängliche Name enthält die sichtbare Beschriftung
-  const gruppe = panel(page).getByRole("group", { name: "Größe des Logos" });
-  for (const sichtbar of ["S", "M", "L"]) await expect(gruppe.getByRole("button", { name: sichtbar, exact: true })).toHaveCount(1);
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
-  await page.context().close();
-});
-
-test("Eine gespeicherte Logo-Größe steht nach dem Wechsel des Bereichs noch da", async ({ browser }) => {
+test("Eine gespeicherte Logo-Größe und Stelle stehen nach dem Wechsel des Bereichs noch da, auch mittig", async ({ browser }) => {
   const page = await einstellungen(browser);
   const karte = page.getByRole("region", { name: "Logo und Blatt" });
   const groesse = karte.getByRole("group", { name: "Größe des Logos" });
-  await groesse.getByRole("button", { name: "L", exact: true }).click();
-  await karte.getByRole("button", { name: "Speichern" }).click();
-  await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
-  await bereichHinUndZurueck(page);
-  try {
-    await expect(groesse.getByRole("button", { name: "L", exact: true })).toHaveAttribute("aria-pressed", "true");
-  } finally {
-    await page.goto("/einstellungen?bereich=gestaltung");
-    await warteAufHydrierung(page);
-    await groesse.getByRole("button", { name: "M", exact: true }).click();
-    await karte.getByRole("button", { name: "Speichern" }).click();
-    await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
-    await page.context().close();
-  }
-});
-
-test("Das Logo lässt sich mittig setzen, die Wahl bleibt nach dem Speichern", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  const karte = page.getByRole("region", { name: "Logo und Blatt" });
   const stelle = karte.getByRole("group", { name: "Stelle des Logos" });
   await expect(stelle.getByRole("button")).toHaveText(["Links", "Mitte", "Rechts"]);
+  await groesse.getByRole("button", { name: "L", exact: true }).click();
   await stelle.getByRole("button", { name: "Mitte", exact: true }).click();
   await karte.getByRole("button", { name: "Speichern" }).click();
   await expect(karte.getByRole("status").last()).toContainText("Gespeichert");
   await bereichHinUndZurueck(page);
   try {
+    await expect(groesse.getByRole("button", { name: "L", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(stelle.getByRole("button", { name: "Mitte", exact: true })).toHaveAttribute("aria-pressed", "true");
   } finally {
     await page.goto("/einstellungen?bereich=gestaltung");
     await warteAufHydrierung(page);
+    await groesse.getByRole("button", { name: "M", exact: true }).click();
     await stelle.getByRole("button", { name: "Rechts", exact: true }).click();
     await karte.getByRole("button", { name: "Speichern" }).click();
     await expect(karte.getByRole("status").last()).toContainText("Gespeichert");

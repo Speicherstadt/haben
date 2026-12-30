@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { verbindenMitAllen } from "./test-eb-wahl.ts";
 import { today } from "../../today.ts";
@@ -91,7 +91,7 @@ function fakeApi() {
     if (match?.[2] === "transactions") {
       const from = url.searchParams.get("date_from")!;
       if (match[1]!.startsWith("uid-b") && state.failUntilFallback && from.endsWith("-01-01"))
-        return json({ message: "Wrong transactions period requested" }, 422);
+        return json({ error: "WRONG_TRANSACTIONS_PERIOD", message: "Wrong transactions period requested" }, 422);
       const all = match[1]!.startsWith("uid-c")
         ? []
         : match[1]!.startsWith("uid-a")
@@ -321,7 +321,9 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     api.state.expired = true;
     const result = await sync.syncConnection(actor, connection!.id);
     api.state.expired = false;
-    expect(result.error).toMatch(/Zugriff abgelehnt: Session expired/);
+    expect(result.error).toBe(
+      "Abruf fehlgeschlagen: Enable Banking lehnt den Zugang ab (HTTP 401). Die Zustimmung ist vermutlich abgelaufen oder widerrufen. Melde dich mit „Neu anmelden“ noch einmal bei der Bank an.",
+    );
     const [after] = await verbindungen.listConnections();
     expect(after!.status).toBe("abgelaufen");
     await expect(sync.syncConnection(actor, connection!.id)).rejects.toThrow(/nicht aktiv/);
@@ -620,20 +622,40 @@ describe.skipIf(!testDatabaseUrl)("Automatischer Kontoabruf (Postgres)", () => {
     expect(await sync.enableBankingSettingsSummary()).toMatchObject({ source: "umgebung", applicationId: "app-1" });
   });
 
-  it("speichert keinen Zugang, den Enable Banking ablehnt", async () => {
+  it.each([
+    ["den Enable Banking ablehnt", 401, undefined, "Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?"],
+    // Den Code nennt der Satz nur, der Grund bleibt eine Vermutung
+    [
+      "den es mit einem anderen Code ablehnt",
+      403,
+      "WRONG_CREDENTIALS_PROVIDED",
+      "Enable Banking lehnt den Zugang ab (HTTP 403, WRONG_CREDENTIALS_PROVIDED). Passen Application ID und Schlüssel zusammen?",
+    ],
+    [
+      "der noch kein Konto hat",
+      403,
+      "NO_ACCOUNTS_ADDED",
+      "Der Zugang ist nicht gespeichert: In der Anwendung bei Enable Banking ist noch kein Konto verknüpft (HTTP 403). Verknüpfe es dort im Kontrollzentrum.",
+    ],
+    [
+      "den es wegen einer Störung nicht prüft",
+      500,
+      undefined,
+      "Der Zugang ist nicht gespeichert: Enable Banking hat gerade eine Störung (HTTP 500). Versuche es später noch einmal.",
+    ],
+  ])("speichert keinen Zugang, %s", async (_name, status, error, meldung) => {
     const { EnableBankingClient } = await import("@haben/import");
-    const reject = (async () =>
-      new Response(JSON.stringify({ message: "Invalid JWT" }), { status: 401, headers: { "content-type": "application/json" } })) as typeof fetch;
+    const reject = (async () => Response.json({ message: "Invalid JWT", error }, { status })) as unknown as typeof fetch;
     zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: reject }));
+    onTestFinished(() => zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn })));
     const { privateKey } = generateKeyPairSync("rsa", {
       modulusLength: 2048,
       privateKeyEncoding: { type: "pkcs8", format: "pem" },
       publicKeyEncoding: { type: "spki", format: "pem" },
     });
-    await expect(zugang.saveEnableBankingSettings(actor, { applicationId: "falsch", privateKey })).rejects.toThrow(/lehnt den Zugang ab/);
+    await expect(zugang.saveEnableBankingSettings(actor, { applicationId: "falsch", privateKey })).rejects.toMatchObject({ message: meldung });
     const [count] = await sql`select count(*)::int as n from enable_banking_settings`;
     expect(count!.n).toBe(0);
-    zugang.setEnableBankingClientFactory((o) => new EnableBankingClient({ ...o, fetch: api.fetchFn }));
   });
 
   it("nimmt ein Konto aus einer FinTS-Verbindung, wenn Enable Banking es verbindet: ein Konto, ein Abruf (#654)", async () => {

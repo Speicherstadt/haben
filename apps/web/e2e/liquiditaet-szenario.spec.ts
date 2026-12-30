@@ -4,6 +4,7 @@ import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { planSperre } from "./plan-sperre.ts";
 import { gehe } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /*
  * Szenario „Kunde zahlt später“ der Liquiditätsvorschau (#2539) mit den Daten aus dem Grundbestand: wählen, Tage ändern, Link öffnen,
@@ -16,6 +17,13 @@ planSperre(test, "geteilt");
 test("Liquidität: Szenario „Kunde zahlt später“ steht in der Adresse und neben den Zahlen ohne Szenario", async ({ page }) => {
   await gehe(page, "/auswertungen/liquiditaet?horizont=6m");
   await expect(page.getByLabel("Tage später")).toHaveCount(0);
+  await test.step("der Bereich für die Ansage des Szenarios steht schon vor der Wahl", async () => {
+    const ansage = page.locator(".liq-kurve > [aria-live=polite]");
+    await expect(ansage).toHaveCount(1);
+    await expect(ansage).toBeEmpty();
+    // Bei neuen Tagen den ganzen Satz ansagen, nicht nur die Zahl
+    await expect(ansage).toHaveAttribute("aria-atomic", "true");
+  });
   const ende = page.locator(".liq-kennzahlen .card").filter({ hasText: "Am Ende" }).locator(".kpi-value");
   const ohne = await ende.textContent();
 
@@ -86,16 +94,8 @@ for (const [name, groesse] of [
   });
 }
 
-test("Liquidität: der Bereich für die Ansage des Szenarios steht schon vor der Wahl", async ({ page }) => {
-  await gehe(page, "/auswertungen/liquiditaet");
-  const ansage = page.locator(".liq-kurve > [aria-live=polite]");
-  await expect(ansage).toHaveCount(1);
-  await expect(ansage).toBeEmpty();
-  // Bei neuen Tagen den ganzen Satz ansagen, nicht nur die Zahl
-  await expect(ansage).toHaveAttribute("aria-atomic", "true");
-});
-
-for (const modus of ["hell", "dunkel"]) {
+// Im Pull Request nur dunkel (hell zeigen die übrigen Tests der Datei), nachts beide
+for (const modus of kombinationen(["hell", "dunkel"], (m) => m === "dunkel")) {
   test(`Liquidität mit Szenario ohne Verstöße gegen die Barrierefreiheit (${modus})`, async ({ page }) => {
     await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
     await gehe(page, "/auswertungen/liquiditaet?szenario=alle&tage=30");

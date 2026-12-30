@@ -3,6 +3,7 @@ import type { Durchlauf } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { editorAbschnittOeffnen, gesamtrabattEintragen, gesamtrabattFeld, preiseWaehlen, referenzFeld } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
+import { kombinationen } from "./nacht.ts";
 import { alleBezeichnungsfelder, bezeichnungFeld } from "./positionen.ts";
 import { ganzNachUnten, gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -127,7 +128,8 @@ test("Fokus nach Entfernen und Hinzufügen bleibt in der Liste statt auf der Sei
 });
 
 test("Textzeile zwischen den Positionen bleibt nach dem Speichern in Rechnung und Angebot (#1210)", async () => {
-  for (const pfad of ["rechnungen", "angebote"]) {
+  // Im Pull Request die Rechnung, in der Nacht auch das Angebot (nacht.ts)
+  for (const pfad of kombinationen(["rechnungen", "angebote"], (p) => p === "rechnungen")) {
     await go(`/${pfad}/neu`);
     await kundeWaehlen(page);
     await bezeichnungFeld(page, 1).fill("Wartung");

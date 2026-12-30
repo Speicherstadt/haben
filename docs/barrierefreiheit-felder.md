@@ -56,7 +56,7 @@ description: >-
 ## Kasse und Datum
 
 - **Kasse zählen:** `Enter` in einem Feld für die Anzahl geht ins nächste Feld und speichert nicht. Eine gespeicherte Zählung lässt sich nicht ändern.
-- **Datum:** Tippe das Datum als `TT.MM.JJJJ` (auch „3.11.2026“, „03112026“ oder kurz „3.11.26“; ein kurzes Jahr schreibt Haben aus, wenn du das Feld verlässt oder `Enter` drückst).
+- **Datum:** Tippe das Datum als `TT.MM.JJJJ` (auch „3.11.2026“, „03112026“ oder kurz „3.11.26“; ein kurzes Jahr schreibt Haben aus, wenn du das Feld verlässt oder `Enter` drückst). Ein mitkopierter Punkt oder ein Komma dahinter stört nicht.
 
     `Tab` führt bei einem ausgefüllten optionalen Feld zuerst zu **Datum leeren**, dann zu **Kalender öffnen**; `Enter` öffnet den Kalender im erkennbaren Monat der Eingabe, sonst auf dem gewählten Tag oder heute.
 

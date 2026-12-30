@@ -196,6 +196,7 @@ export * from "./skonto.ts";
 export * from "./tax-rate.ts";
 export * from "./network.ts";
 export * from "./lebenszyklus.ts";
+export { verjaehrtZumJahresende } from "./verjaehrung.ts";
 export * from "./offene-rechnungen.ts";
 export * from "./zahlungsdauer.ts";
 export * from "./email-list.ts";

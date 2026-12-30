@@ -15,6 +15,7 @@ vi.mock("../../server/functions/vat.ts", () => ({}));
 vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/sepa.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -58,6 +59,7 @@ function fixture() {
     recent: [],
     certificate: null,
     erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
+    zahlungen: [],
     companyIssues: [],
     companyName: "Musterfirma",
     mode: "simuliert",

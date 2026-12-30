@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
   /** Fehler je Konto, wie ihn die Zeile unter Verbindungen zeigt */
   const fehlerJeZeile = async () => {
     const [verbindung] = await vivid.listVividConnections();
-    const zugaenge = vividZugaenge([verbindung!]);
+    const zugaenge = vividZugaenge([verbindung!], []);
     return Object.fromEntries(verbindung!.accounts.map((a) => [a.uid, zugaenge.find((z) => z.bankAccountId === a.bankAccountId)?.fehler]));
   };
   const abrufen = async (tag: string) => {
@@ -122,7 +122,8 @@ describe.skipIf(!testDatabaseUrl)("Vivid-Zugang mit mehreren Konten (Postgres)",
     await abrufen("2026-11-20");
     expect(await fehlerJeZeile()).toEqual({
       "konto-haupt": null,
-      "konto-ruecklage": "Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar).",
+      "konto-ruecklage":
+        "Vivid nennt das Konto nicht mehr (geschlossen oder für diesen Schlüssel nicht sichtbar). Leg es unter Einstellungen › Bank mit ⋯ still oder trag dort mit „Zugang ändern“ einen Schlüssel ein, der es freigibt.",
     });
     api.state.accounts = alle;
     expect(await abrufen("2026-11-20")).toMatchObject({ ok: true });

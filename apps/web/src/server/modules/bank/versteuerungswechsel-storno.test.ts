@@ -2,6 +2,7 @@ import { parseDatevBuchungsstapel, datevAccountTotals } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /** #623: Eine bereits versteuerte Rechnung behält ihre Versteuerung nach dem Jahreswechsel (§ 20 UStG, UStAE 13.6 Abs. 3). */
@@ -191,55 +192,58 @@ describe.skipIf(!testDatabaseUrl)("Storno und Korrektur nach Versteuerungswechse
           await expectDatevMatchesJournal();
         });
         for (const kind of ["storno", "korrektur"] as const)
-          it(`${kind} mit späterer Erstattung behält das ursprüngliche Verfahren (${kontenrahmen}, ${versteuerung}, ${gmbh ? "GmbH" : "Einzelunternehmen"})`, async () => {
-            const original = await setup(profile);
-            expect(original.invoice.advanceAccounting).toBe("deferred");
-            expect(await totalTax(profile)).toBe(19_000);
-            expect(await vat.computeVatFigures({ year: previousYear, month: 12 })).toMatchObject({ kz81: 100_000, tax81: 19_000 });
-            const credit =
-              kind === "storno"
-                ? await invoices.cancelInvoice(actor, original.invoice.id, `${year}-02-08`)
-                : await invoices.finalizeInvoice(
-                    actor,
-                    (await invoices.createCorrection(actor, original.invoice.id, `${year}-02-08`)).id,
-                    kleinunternehmerStand,
-                  );
-            // Vollständig bezahltes neues Original: Die vollständige Rückabwicklung mindert die Steuer erst mit
-            // tatsächlicher Rückgewähr, auch bei Soll und nach dem Wechsel (UStAE 17.1 Abs. 8 Satz 5, § 17 UStG).
-            // Amtlicher UStAE, Stand 19.10.2026, Abschnitt 17.1 Abs. 8 Satz 5 (BFH 02.09.2010, V R 34/09).
-            const expected = { kz81: 0, tax81: 0 };
-            const february = await vat.computeVatFigures({ year, month: 2 });
-            expect.soft(february).toMatchObject(expected);
-            expect(await totalTax(profile)).toBe(19_000);
-            expect(await vat.computeVatFigures({ year, month: 1 })).toMatchObject(expected);
-            if (!gmbh) expect((await auswertungen.euerForYear(year)).einnahmen.reduce((sum, line) => sum + line.amount, 0)).toBe(0);
-            const refund = await transaction(`08.03.${String(year).slice(-2)}`, `Erstattung ${credit.number}`, "-1.190,00");
-            await bank.allocate(actor, { kind: "invoice", transactionId: refund, invoiceId: credit.id, amount: -119_000 });
-            const march = await vat.computeVatFigures({ year, month: 3 });
-            const paid = { kz81: -100_000, tax81: -19_000 };
-            expect.soft(march).toMatchObject(paid);
-            expect(await totalTax(profile)).toBe(0);
-            expect(await vat.computeVatFigures({ year, month: 2 })).toMatchObject(expected);
-            expect(await vat.computeVatFigures({ year: previousYear, month: 12 })).toMatchObject({ kz81: 100_000, tax81: 19_000 });
-            if (!gmbh) {
-              expect((await auswertungen.euerForYear(year)).einnahmen.reduce((sum, line) => sum + line.amount, 0)).toBe(-119_000);
-              expect((await auswertungen.euerAbgleich(year)).zeilen.filter((row) => row.journal !== row.quelle)).toEqual([]);
-            }
-            expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich({ year, month: 3 })).zeilen)).toEqual([]);
-            await expectDatevMatchesJournal();
-            expect(await sql`select * from invoices where id = ${original.invoice.id}`).toEqual(original.originalInvoice);
-            expect(await sql`select * from journal_entries where date < ${`${year}-01-01`} order by id`).toEqual(original.originalEntries);
-            expect(
-              await sql`select l.* from journal_lines l join journal_entries e on e.id = l.entry_id where e.date < ${`${year}-01-01`} order by l.id`,
-            ).toEqual(original.originalLines);
-            expect(await sql`select * from vat_returns where id = ${original.oldReturn.id}`).toEqual(original.originalReturn);
-            expect(await sql`select * from seals where id in ${sql(original.originalSeals.map((seal) => seal.id))} order by id`).toEqual(
-              original.originalSeals,
-            );
-            expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
-          });
+          nachts(
+            `${kind} mit späterer Erstattung behält das ursprüngliche Verfahren (${kontenrahmen}, ${versteuerung}, ${gmbh ? "GmbH" : "Einzelunternehmen"})`,
+            async () => {
+              const original = await setup(profile);
+              expect(original.invoice.advanceAccounting).toBe("deferred");
+              expect(await totalTax(profile)).toBe(19_000);
+              expect(await vat.computeVatFigures({ year: previousYear, month: 12 })).toMatchObject({ kz81: 100_000, tax81: 19_000 });
+              const credit =
+                kind === "storno"
+                  ? await invoices.cancelInvoice(actor, original.invoice.id, `${year}-02-08`)
+                  : await invoices.finalizeInvoice(
+                      actor,
+                      (await invoices.createCorrection(actor, original.invoice.id, `${year}-02-08`)).id,
+                      kleinunternehmerStand,
+                    );
+              // Vollständig bezahltes neues Original: Die vollständige Rückabwicklung mindert die Steuer erst mit
+              // tatsächlicher Rückgewähr, auch bei Soll und nach dem Wechsel (UStAE 17.1 Abs. 8 Satz 5, § 17 UStG).
+              // Amtlicher UStAE, Stand 19.10.2026, Abschnitt 17.1 Abs. 8 Satz 5 (BFH 02.09.2010, V R 34/09).
+              const expected = { kz81: 0, tax81: 0 };
+              const february = await vat.computeVatFigures({ year, month: 2 });
+              expect.soft(february).toMatchObject(expected);
+              expect(await totalTax(profile)).toBe(19_000);
+              expect(await vat.computeVatFigures({ year, month: 1 })).toMatchObject(expected);
+              if (!gmbh) expect((await auswertungen.euerForYear(year)).einnahmen.reduce((sum, line) => sum + line.amount, 0)).toBe(0);
+              const refund = await transaction(`08.03.${String(year).slice(-2)}`, `Erstattung ${credit.number}`, "-1.190,00");
+              await bank.allocate(actor, { kind: "invoice", transactionId: refund, invoiceId: credit.id, amount: -119_000 });
+              const march = await vat.computeVatFigures({ year, month: 3 });
+              const paid = { kz81: -100_000, tax81: -19_000 };
+              expect.soft(march).toMatchObject(paid);
+              expect(await totalTax(profile)).toBe(0);
+              expect(await vat.computeVatFigures({ year, month: 2 })).toMatchObject(expected);
+              expect(await vat.computeVatFigures({ year: previousYear, month: 12 })).toMatchObject({ kz81: 100_000, tax81: 19_000 });
+              if (!gmbh) {
+                expect((await auswertungen.euerForYear(year)).einnahmen.reduce((sum, line) => sum + line.amount, 0)).toBe(-119_000);
+                expect((await auswertungen.euerAbgleich(year)).zeilen.filter((row) => row.journal !== row.quelle)).toEqual([]);
+              }
+              expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich({ year, month: 3 })).zeilen)).toEqual([]);
+              await expectDatevMatchesJournal();
+              expect(await sql`select * from invoices where id = ${original.invoice.id}`).toEqual(original.originalInvoice);
+              expect(await sql`select * from journal_entries where date < ${`${year}-01-01`} order by id`).toEqual(original.originalEntries);
+              expect(
+                await sql`select l.* from journal_lines l join journal_entries e on e.id = l.entry_id where e.date < ${`${year}-01-01`} order by l.id`,
+              ).toEqual(original.originalLines);
+              expect(await sql`select * from vat_returns where id = ${original.oldReturn.id}`).toEqual(original.originalReturn);
+              expect(await sql`select * from seals where id in ${sql(original.originalSeals.map((seal) => seal.id))} order by id`).toEqual(
+                original.originalSeals,
+              );
+              expect(await sql`select * from haben_integrity_problems(100)`).toEqual([]);
+            },
+          );
       }
-  it("Vollständige Rückabwicklung des Soll-Originals nach Wechsel: Erstattung in Raten mindert jeweils nur den zurückgezahlten Anteil", async () => {
+  nachts("Vollständige Rückabwicklung des Soll-Originals nach Wechsel: Erstattung in Raten mindert jeweils nur den zurückgezahlten Anteil", async () => {
     // Vollständige Rückabwicklung, keine bloße teilweise Preisänderung (UStAE 17.1 Abs. 8 Satz 5).
     const profile = { kontenrahmen: "SKR03", versteuerung: "soll", gmbh: false } as const;
     const original = await setup(profile);

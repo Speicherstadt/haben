@@ -409,52 +409,6 @@ test("Vorschlag zeigt nur Umsätze mit diesem Status", async ({ page }) => {
   await expect(page.getByText("Keine Umsätze mit Vorschlag.")).toBeVisible();
 });
 
-test("Filterleiste: Suche, Filter und Zeitraum in einer Zeile, Zähler, Adresse und „Filter zurücksetzen“ (#1974)", async ({ page }) => {
-  await gehe(page, "/bank?filter=alle");
-  const leiste = page.getByRole("search", { name: "Umsätze filtern" });
-  const suche = leiste.getByRole("searchbox", { name: "Umsätze durchsuchen" });
-  await expect(suche).toHaveAttribute("placeholder", "Suchen: Name, Zweck oder Betrag");
-  const mitten = await Promise.all(
-    [suche, filterKnopf(page), leiste.getByRole("button", { name: "Zeitraum wählen" })].map(async (e) => {
-      const box = (await e.boundingBox())!;
-      return { x: box.x, y: Math.round(box.y + box.height / 2) };
-    }),
-  );
-  expect(new Set(mitten.map((m) => m.y)).size, "eine Zeile").toBe(1);
-  expect(mitten.map((m) => m.x)).toEqual(mitten.map((m) => m.x).sort((a, b) => a - b));
-
-  // Ohne Suche zeigt „Alle“ jede Zeile; der Zähler nennt dieselbe Zahl
-  const zeilen = page.locator(".tx-row");
-  const zaehler = leiste.getByRole("status");
-  const alle = await zeilen.count();
-  await expect(zaehler).toHaveText(`${alle} Umsätze`);
-
-  await suche.fill("Rheinpixel");
-  await expect(page).toHaveURL(/suche=Rheinpixel/);
-  await expect(zeilen.filter({ hasNotText: "Rheinpixel" })).toHaveCount(0);
-  await expect(zaehler).toHaveText(`${await zeilen.count()} von ${alle} Umsätzen`);
-
-  // Passt nichts, führt „Filter zurücksetzen“ zum Start der Seite: „Offen“ ohne Suche
-  await suche.fill("Kein solcher Umsatz");
-  await expect(page.getByText("Keine Umsätze.")).toBeVisible();
-  await expect(zaehler).toHaveText(`0 von ${alle} Umsätzen`);
-  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
-  await expect(page).not.toHaveURL(/suche=|filter=/);
-  await expect(suche).toHaveValue("");
-  await expect(filterKnopf(page)).toHaveAccessibleName(/^Filter: Offen · \d+$/);
-
-  // Länger als die Suche des Servers (100 Zeichen) lässt das Feld nicht zu; vorher zeigte die Seite einen Fehler
-  await suche.fill("x".repeat(101));
-  await expect(suche).toHaveValue("x".repeat(100));
-  await expect(page).toHaveURL(new RegExp(`suche=${"x".repeat(100)}(&|$)`));
-  await expect(page.getByText("Keine Umsätze.")).toBeVisible();
-
-  // Eine von Hand geschriebene Zahl liest der Router als Zahl; sie gilt als Suchtext, statt die Fehlerseite zu zeigen
-  await gehe(page, "/bank?filter=alle&suche=2026");
-  await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
-  await expect(suche).toHaveValue("2026");
-});
-
 test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adresse und gehen mit „Filter zurücksetzen“ (#2589)", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
   const zeilen = page.locator(".tx-row");
@@ -483,17 +437,64 @@ test("Filterleiste: Zugänge, Abgänge und Duplikatsverdacht stehen in der Adres
   await expect(filterKnopf(page)).toHaveAccessibleName(/^Filter: Offen · \d+$/);
 });
 
-test("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die Fehlerseite zu zeigen (#1974)", async ({ page }) => {
-  await gehe(page, `/bank?filter=alle&suche=${"x".repeat(101)}`);
-  await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
-  await expect(page.getByText("Keine Umsätze.")).toBeVisible();
-});
-
-test("In „Alle“ nennt das Filtermenü weiter die Zahl der offenen (#1974)", async ({ page }) => {
+test("Filterleiste: Suche, Filter und Zeitraum in einer Zeile, Zähler, Zahl der offenen, „Filter zurücksetzen“, zu lange Suche (#1974)", async ({ page }) => {
   await gehe(page, "/bank?filter=alle");
-  await filterKnopf(page).click();
-  await expect(page.getByRole("menuitemradio", { name: /^Offen · \d+$/ })).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByRole("menuitemradio", { name: "Alle", exact: true })).toHaveAttribute("aria-checked", "true");
+  await test.step("In „Alle“ nennt das Filtermenü weiter die Zahl der offenen (#1974)", async () => {
+    await filterKnopf(page).click();
+    await expect(page.getByRole("menuitemradio", { name: /^Offen · \d+$/ })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("menuitemradio", { name: "Alle", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  });
+  await test.step("Filterleiste: Suche, Filter und Zeitraum in einer Zeile, Zähler, Adresse und „Filter zurücksetzen“ (#1974)", async () => {
+    const leiste = page.getByRole("search", { name: "Umsätze filtern" });
+    const suche = leiste.getByRole("searchbox", { name: "Umsätze durchsuchen" });
+    await expect(suche).toHaveAttribute("placeholder", "Suchen: Name, Zweck oder Betrag");
+    const mitten = await Promise.all(
+      [suche, filterKnopf(page), leiste.getByRole("button", { name: "Zeitraum wählen" })].map(async (e) => {
+        const box = (await e.boundingBox())!;
+        return { x: box.x, y: Math.round(box.y + box.height / 2) };
+      }),
+    );
+    expect(new Set(mitten.map((m) => m.y)).size, "eine Zeile").toBe(1);
+    expect(mitten.map((m) => m.x)).toEqual(mitten.map((m) => m.x).sort((a, b) => a - b));
+
+    // Ohne Suche zeigt „Alle“ jede Zeile; der Zähler nennt dieselbe Zahl
+    const zeilen = page.locator(".tx-row");
+    const zaehler = leiste.getByRole("status");
+    const alle = await zeilen.count();
+    await expect(zaehler).toHaveText(`${alle} Umsätze`);
+
+    await suche.fill("Rheinpixel");
+    await expect(page).toHaveURL(/suche=Rheinpixel/);
+    await expect(zeilen.filter({ hasNotText: "Rheinpixel" })).toHaveCount(0);
+    await expect(zaehler).toHaveText(`${await zeilen.count()} von ${alle} Umsätzen`);
+
+    // Passt nichts, führt „Filter zurücksetzen“ zum Start der Seite: „Offen“ ohne Suche
+    await suche.fill("Kein solcher Umsatz");
+    await expect(page.getByText("Keine Umsätze.")).toBeVisible();
+    await expect(zaehler).toHaveText(`0 von ${alle} Umsätzen`);
+    await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+    await expect(page).not.toHaveURL(/suche=|filter=/);
+    await expect(suche).toHaveValue("");
+    await expect(filterKnopf(page)).toHaveAccessibleName(/^Filter: Offen · \d+$/);
+
+    // Länger als die Suche des Servers (100 Zeichen) lässt das Feld nicht zu; vorher zeigte die Seite einen Fehler
+    await suche.fill("x".repeat(101));
+    await expect(suche).toHaveValue("x".repeat(100));
+    await expect(page).toHaveURL(new RegExp(`suche=${"x".repeat(100)}(&|$)`));
+    await expect(page.getByText("Keine Umsätze.")).toBeVisible();
+
+    // Eine von Hand geschriebene Zahl liest der Router als Zahl; sie gilt als Suchtext, statt die Fehlerseite zu zeigen
+    await gehe(page, "/bank?filter=alle&suche=2026");
+    await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
+    await expect(suche).toHaveValue("2026");
+  });
+  await test.step("Eine Suche über 100 Zeichen in der Adresse kürzt der Loader, statt die Fehlerseite zu zeigen (#1974)", async () => {
+    await gehe(page, `/bank?filter=alle&suche=${"x".repeat(101)}`);
+    await expect(page.getByRole("heading", { name: "Bank", level: 1 })).toBeVisible();
+    await expect(page.getByText("Keine Umsätze.")).toBeVisible();
+  });
 });
 
 test("Schmal: Köpfe über ihren Spalten, Suche bleibt mit Zeitraum bedienbar, lange Menüs rollen in sich", async ({ page }) => {
@@ -502,10 +503,11 @@ test("Schmal: Köpfe über ihren Spalten, Suche bleibt mit Zeitraum bedienbar, l
       .locator(auswahl)
       .first()
       .evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+  await gehe(page, "/bank?filter=alle");
   // Um 640px Kartenbreite (673px Fenster) wechselt das Raster, um 720 und 760px das des Handys
   for (const width of [320, 375, 672, 673, 700, 720, 721, 760, 761, 1101, 1280]) {
+    // Die Spalten sind reines CSS: nur die Breite wechseln
     await page.setViewportSize({ width, height: 800 });
-    await gehe(page, "/bank?filter=alle");
     for (const spalte of [4, 5]) {
       const [kopf, zelle] = [await rahmen(`.tx-kopf .head > :nth-child(${spalte})`), await rahmen(`.tx-row > :nth-child(${spalte})`)];
       expect(zelle.width, `Spalte ${spalte} bei ${width}px sichtbar`).toBeGreaterThan(0);
@@ -516,10 +518,10 @@ test("Schmal: Köpfe über ihren Spalten, Suche bleibt mit Zeitraum bedienbar, l
     expect(kopfStatus.top >= kopfBetrag.bottom, `Köpfe stehen wie die Zeilen bei ${width}px`).toBe(status.top >= betrag.bottom);
   }
 
-  for (const width of [320, 375, 1101]) {
-    await page.setViewportSize({ width, height: 800 });
-    for (const zeitraum of ["von=2026-10-01&bis=2026-12-31", "von=2026-10-15&bis=2026-12-17"]) {
-      await gehe(page, `/bank?filter=alle&${zeitraum}`);
+  for (const zeitraum of ["von=2026-10-01&bis=2026-12-31", "von=2026-10-15&bis=2026-12-17"]) {
+    await gehe(page, `/bank?filter=alle&${zeitraum}`);
+    for (const width of [320, 375, 1101]) {
+      await page.setViewportSize({ width, height: 800 });
       expect((await rahmen(".tx-suche")).width, `Suche bei ${width}px`).toBeGreaterThanOrEqual(200);
       expect((await rahmen(".tx-filter-zeile .tx-menue .btn")).width, `Filter bei ${width}px`).toBeGreaterThanOrEqual(100);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

@@ -49,14 +49,10 @@ async function laden(page: Page, pfad: string): Promise<void> {
 }
 
 for (const pfad of FORMULARE) {
-  test(`${pfad}: kein Feld zoomt die Seite beim Fokus`, async ({ page }) => {
+  test(`${pfad}: kein Feld zoomt die Seite beim Fokus, größere Schrift schiebt nichts über den Rand, auch auf dem schmalsten Handy`, async ({ page }) => {
     await laden(page, pfad);
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
     expect(await zuKleineFelder(page)).toEqual([]);
-  });
-
-  test(`${pfad}: größere Schrift schiebt nichts über den Rand, auch auf dem schmalsten Handy`, async ({ page }) => {
-    await laden(page, pfad);
     expect(await ueberstand(page)).toBeLessThanOrEqual(1);
     await page.setViewportSize(SCHMAL);
     expect(await ueberstand(page)).toBeLessThanOrEqual(1);

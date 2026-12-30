@@ -187,3 +187,27 @@ describe("Zeitgrenze der API-Clients", () => {
     expect(new Set(grenzen)).toEqual(new Set([fall.grenze]));
   });
 });
+
+/** Bun hängt an solche Fehler die abgerufene Adresse (packages/core/src/network.ts) */
+describe("Netzwerkfehler ohne die abgerufene Adresse", () => {
+  it.concurrent.each(ALLE)("$name: nennt bei einer beschädigten Antwort nur den Grund", async (fall) => {
+    const { ergebnis } = await gegenServer(fall, (antwort) => void antwort.writeHead(200, { "content-encoding": "gzip" }).end("kein gzip"));
+    expect(ergebnis).toMatchObject({ status: 0, message: `${fall.anbieter} nicht erreichbar: Antwort beschädigt, Proxy prüfen (ZlibError)` });
+  });
+
+  it.concurrent.each([
+    ["br", "BrotliDecompressionError"],
+    ["zstd", "ZstdDecompressionError"],
+  ])("erkennt eine beschädigte Antwort auch mit %s", async (encoding, name) => {
+    const { ergebnis } = await gegenServer(LESEND[0]!, (antwort) => void antwort.writeHead(200, { "content-encoding": encoding }).end("beschädigt"));
+    expect(ergebnis).toMatchObject({ message: `Enable Banking nicht erreichbar: Antwort beschädigt, Proxy prüfen (${name})` });
+  });
+
+  it("Enable Banking: nennt bei einer Weiterleitung der zweiten Seite nur den Grund", async () => {
+    const seiten = (antwort: ServerResponse, _url: string, versuch: number) =>
+      void (versuch === 1 ? antwort.end('{"transactions":[],"continuation_key":"seite-2"}') : antwort.writeHead(302, { location: "/anderswo" }).end());
+    const { ergebnis, versuche } = await gegenServer(LESEND[0]!, seiten);
+    expect(ergebnis).toMatchObject({ status: 0, message: "Enable Banking nicht erreichbar: Unerwartete Weiterleitung, Proxy prüfen (UnexpectedRedirect)" });
+    expect(versuche).toBeGreaterThan(1);
+  });
+});
