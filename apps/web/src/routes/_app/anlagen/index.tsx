@@ -129,7 +129,8 @@ function AssetsPage() {
                 <div>
                   {asset.name}
                   <div className="small muted">
-                    {ASSET_KINDS[asset.kind].label} · {asset.construction ? "im Bau" : ASSET_METHODS[asset.method]}
+                    {/* Art und Abschreibung legt erst die Fertigstellung fest (#3466) */}
+                    {asset.construction ? "Anlage im Bau" : `${ASSET_KINDS[asset.kind].label} · ${ASSET_METHODS[asset.method]}`}
                     {privatnutzungText(asset)}
                   </div>
                 </div>

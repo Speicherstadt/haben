@@ -136,7 +136,9 @@ async function ebilanzAnlagen(year: number, company: Company, ueberleitungen: Aw
     const plan = steuer?.steuerplan ?? asset.schedule;
     if (asset.constructionAccount && asset.constructionStart) {
       // Anlage im Bau (#3466): Die Herabsetzung trifft erst die fertige Anlage
-      const bau = { constructionAccount: asset.constructionAccount, constructionStart: asset.constructionStart, fertig: asset.completionEntryId !== null };
+      // Fertig im Sinne des Jahres: Eine Zeile im Bau (listAssets, construction) liegt vor dem Jahr der Fertigstellung
+      const fertig = asset.completionEntryId !== null && asset.construction === null;
+      const bau = { constructionAccount: asset.constructionAccount, constructionStart: asset.constructionStart, fertig };
       anlagen.push(...anlagenspiegelBau(company.kontenrahmen, { ...eingabe, cost: asset.cost }, { ...bau, herabsetzung: minderung }, plan, year));
       continue;
     }

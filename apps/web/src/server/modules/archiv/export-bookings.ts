@@ -199,8 +199,9 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
     .filter((a) => inAssetsFile(a, year))
     .map((a) => [
       a.name,
-      ASSET_KINDS[a.kind].label,
-      ASSET_METHODS[a.method],
+      // Im Bau (#3466) stehen Art und Abschreibung erst mit der Fertigstellung fest, auch im Export eines früheren Jahres
+      a.construction ? "" : ASSET_KINDS[a.kind].label,
+      a.construction ? "im Bau" : ASSET_METHODS[a.method],
       a.account,
       a.acquisitionDate,
       money(a.anschaffungskosten),
@@ -208,7 +209,7 @@ async function assetsFile(year: number): Promise<ArchiveFile> {
       // Verzeichnis nach § 7a Abs. 8 EStG für die degressive AfA: Satz und Wechsel zur linearen
       a.degressiveRate === null ? "" : formatDegressiveRate(a.degressiveRate),
       a.linearFromYear,
-      a.memoValue,
+      a.construction ? "" : a.memoValue,
       a.openingDate,
       a.openingBookValue === null ? "" : money(a.openingBookValue),
       money((a.year ?? a.construction)?.opening ?? 0),

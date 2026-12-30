@@ -210,7 +210,9 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect(await exportZeile(2026, id)).toBe(vorher);
     expect(await zeileIm(id, 2026)).toMatchObject({ acquisitionDate: "2026-03-05", account: "0498", anschaffungskosten: 1_800_000 });
     expect((await zeileIm(id, 2026)).acquisitionDate).toBe(verzeichnis.acquisitionDate);
-    expect(await exportZeile(2027, id)).toContain(";Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot);Linear;0380;2027-02-15;18000,00;72;");
+    expect(await exportZeile(2027, id)).toContain(
+      ";Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot);Linear über die Nutzungsdauer;0380;2027-02-15;18000,00;72;",
+    );
   });
 
   it("GmbH: Die E-Bilanz zeigt die Kosten unter Anlagen im Bau und die Fertigstellung als Umbuchung", async () => {

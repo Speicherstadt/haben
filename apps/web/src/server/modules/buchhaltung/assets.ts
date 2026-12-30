@@ -167,10 +167,14 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     const construction = underConstructionIn(asset, year, beginnMonat) ? constructionRow(asset, year, beginnMonat) : null;
     return {
       ...asset,
-      ...(construction ? { account: asset.constructionAccount! } : {}),
-      // Mit den nachträglichen Kosten bis zum Ende des Jahres
+      // Im Bau: Konto im Bau und Tag der ersten Kosten, auch nachdem die Fertigstellung beide an der Anlage ersetzt hat. Nutzungsdauer
+      // und Satz gibt es erst mit der Fertigstellung; Art und Abschreibung zeigen Verzeichnis und Export dann nicht
+      ...(construction
+        ? { account: asset.constructionAccount!, acquisitionDate: asset.constructionStart!, usefulLifeMonths: null, degressiveRate: null, linearFromYear: null }
+        : {}),
+      // Mit den nachträglichen Kosten bis zum Ende des Jahres; die Herabsetzung (§ 7g Abs. 2 EStG) erst im Jahr der Fertigstellung
       anschaffungskosten: kosten,
-      steuerlicheAnschaffungskosten: kosten - minderung,
+      steuerlicheAnschaffungskosten: kosten - (construction ? 0 : minderung),
       schedule,
       year: row,
       construction,
