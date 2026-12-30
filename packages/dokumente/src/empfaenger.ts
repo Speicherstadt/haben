@@ -19,6 +19,7 @@ export function kaeuferAusEmpfaenger(kaeufer: Buyer, beleg: Beleg, inland: strin
   const { empfaenger } = kaeufer;
   if (!empfaenger) return null;
   const { name, strasse = "", plz = "", ort = "", adresszusatz, email = kaeufer.email } = empfaenger;
+  // Nur das Land darf vom Sammelkontakt kommen, wenn der Empfänger keines nennt: Er wird je Land angelegt
   const land = (empfaenger.land || kaeufer.land).toUpperCase();
   const anschrift = (strasse && plz && ort) || istKleinbetragsrechnung(beleg);
   const steuer = treatmentIssues(

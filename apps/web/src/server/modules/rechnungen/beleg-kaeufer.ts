@@ -46,38 +46,50 @@ export async function belegKaeufer(
   return kundennummer && kundennummer !== buyer.kundennummer ? { ...buyer, kundennummer } : buyer;
 }
 
-/**
- * Empfänger aus dem Käuferstand des Vorgängers. Bei Rechnungen, die vor #4484 auf einem Sammelkontakt übernommen wurden,
- * aus der gespeicherten E-Rechnung; die festgeschriebene Zeile bleibt, wie sie ist. Eine Korrektur ohne eigenen Empfänger
- * führt zu ihrer Rechnung zurück.
- */
+/** Der Vorgänger und was er selbst korrigiert oder ersetzt, bis zur ersten Rechnung */
+async function vorgaengerKette(q: Db | Tx, id: string): Promise<Invoice[]> {
+  const [beleg] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, id));
+  if (!beleg) return [];
+  const davor = beleg.correctsId ?? beleg.replacesInvoiceId;
+  return [beleg, ...(davor ? await vorgaengerKette(q, davor) : [])];
+}
+
+/** Empfänger aus dem Käuferstand, vor #4484 aus der gespeicherten E-Rechnung; die festgeschriebene Zeile bleibt, wie sie ist */
+function gespeicherterEmpfaenger(beleg: Invoice): Empfaenger | undefined {
+  return beleg.buyer?.empfaenger ?? (istUebernommen(beleg) && beleg.xml ? empfaengerAusXml(beleg.xml) : undefined);
+}
+
+/** Empfänger des Vorgängers; ohne eigenen führt eine Korrektur oder Ersatzrechnung zu ihrer Rechnung zurück */
 async function empfaengerDesVorgaengers(q: Db | Tx, { id, buyer }: Vorgaenger, contact: Contact): Promise<Empfaenger | undefined> {
   if (buyer?.empfaenger) return buyer.empfaenger;
   if (!contact.isSammelkontakt) return undefined;
-  const [beleg] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, id));
-  if (!beleg) return undefined;
-  const ausDerDatei = istUebernommen(beleg) && beleg.xml ? empfaengerAusXml(beleg.xml) : undefined;
-  if (ausDerDatei || !beleg.correctsId) return ausDerDatei;
-  const [davor] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, beleg.correctsId));
-  return davor && empfaengerDesVorgaengers(q, davor, contact);
+  return (await vorgaengerKette(q, id)).map(gespeicherterEmpfaenger).find(Boolean);
 }
 
 /**
- * Ob vor dem Festschreiben der Hinweis fällig ist, dass der Beleg den Sammelkontakt statt des Empfängers nennt: bei einem
- * Entwurf für diesen, bei einer festgeschriebenen Rechnung für ihr Storno. Eine neue Rechnung hat keinen Vorgänger.
+ * Was Storno, Korrektur oder Ersatzrechnung zu `beleg` als Käufer nennen: bei einem Entwurf für ihn selbst, bei einer
+ * festgeschriebenen Rechnung für ihr Storno. `kaeufer` steht, wenn der Beleg den Empfänger nennt; `fehlt`, wenn er
+ * stattdessen den Sammelkontakt nennt. Eine neue Rechnung hat keinen Vorgänger.
  */
-export async function empfaengerFehlt(beleg: Invoice, q: Db | Tx = db): Promise<boolean> {
+export async function nachfolgeKaeufer(beleg: Invoice, q: Db | Tx = db): Promise<{ kaeufer: Buyer | null; fehlt: boolean }> {
+  const ohne = { kaeufer: null, fehlt: false };
   const vorgaengerId = beleg.status === "final" ? beleg.id : (beleg.correctsId ?? normalReplacementId(beleg));
-  if (!vorgaengerId || !beleg.contactId) return false;
+  if (!vorgaengerId || !beleg.contactId) return ohne;
   const [vorgaenger] = await q.select().from(schema.invoices).where(eq(schema.invoices.id, vorgaengerId));
   const [contact] = await q.select().from(schema.contacts).where(eq(schema.contacts.id, beleg.contactId));
-  if (!vorgaenger || !contact) return false;
+  if (!vorgaenger || !contact) return ohne;
   const empfaenger = await empfaengerDesVorgaengers(q, vorgaenger, contact);
-  // Ohne Empfänger zählt nur, was übernommen ist oder darauf beruht: Eine Rechnung aus Haben meint den Sammelkontakt selbst
-  if (!empfaenger) return contact.isSammelkontakt && (istUebernommen(vorgaenger) || vorgaenger.correctsId !== null);
+  // Ohne Empfänger zählt nur, was auf einer Übernahme beruht: Eine Rechnung aus Haben meint den Sammelkontakt selbst
+  if (!empfaenger) return { kaeufer: null, fehlt: contact.isSammelkontakt && (await vorgaengerKette(q, vorgaenger.id)).some(istUebernommen) };
   const format = beleg.status === "final" ? await nachfolgeFormat(q, beleg) : beleg.format;
-  const kaeufer = { ...(vorgaenger.buyer ?? buyerFrom(contact)), empfaenger };
-  return !kaeuferAusEmpfaenger(kaeufer, { ...beleg, format }, land.inland);
+  const stand = { ...(vorgaenger.buyer ?? buyerFrom(contact)), empfaenger };
+  const kaeufer = kaeuferAusEmpfaenger(stand, { ...beleg, format }, land.inland);
+  return { kaeufer, fehlt: !kaeufer };
+}
+
+/** Ob vor dem Stornieren oder Festschreiben der Hinweis fällig ist, dass der Beleg den Sammelkontakt statt des Empfängers nennt */
+export async function empfaengerFehlt(beleg: Invoice, q: Db | Tx = db): Promise<boolean> {
+  return (await nachfolgeKaeufer(beleg, q)).fehlt;
 }
 
 /**

@@ -8,7 +8,8 @@ import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
-import { customerEmail } from "./mail-empfaenger.ts";
+import { customerEmail, rechnungsEmpfaenger } from "./mail-empfaenger.ts";
+import { nachfolgeKaeufer } from "./beleg-kaeufer.ts";
 import { belegVersand } from "./mail-vorlagen.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
@@ -43,11 +44,18 @@ const refused = (code: "not_found" | "forbidden" | "unprocessable", message: str
   ...(issues ? { issues } : {}),
 });
 
+/** Wohin die Mail nach dem Festschreiben geht: Nennt der Beleg den Empfänger (#4486), nur an dessen Adresse */
+async function versandAdresse(invoice: Invoice): Promise<string | undefined> {
+  if (invoice.status === "final") return (await rechnungsEmpfaenger(invoice)).to;
+  const { kaeufer } = await nachfolgeKaeufer(invoice);
+  return kaeufer ? kaeufer.empfaenger?.email?.trim() : customerEmail(invoice);
+}
+
 /** Warum die Mail mit der Vorlage nicht gehen könnte (wie in sendInvoiceMailWithTemplate), schon am Entwurf; sonst null */
 export async function mailProblem(invoice: Invoice, anhaenge = false): Promise<string | null> {
   const settings = await loadMailSettings();
   if (!settings) return "Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).";
-  if (!(await customerEmail(invoice))) return "Der Kunde hat keine E-Mail-Adresse.";
+  if (!(await versandAdresse(invoice))) return "Der Kunde hat keine E-Mail-Adresse.";
   if (!anhaenge || settings.transport !== "graph") return null;
   // Das Logo der Signatur (#4021) geht mit. Das PDF der Rechnung kommt noch dazu; seine Größe steht erst nach dem Festschreiben fest
   const { signatur } = await belegVersand(invoice);

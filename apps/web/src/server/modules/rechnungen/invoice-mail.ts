@@ -19,6 +19,7 @@ import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
 import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
 import { ansprechpartnerEmailOf, empfaengerMitQuelle, rechnungsEmpfaenger } from "./mail-empfaenger.ts";
+import { kaeuferLautBeleg } from "./sammelkontakt-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment, invoiceXml } from "../../erzeugtes-pdf.ts";
 import { assertNotHeld } from "./dunning-hold.ts";
 import { today as serverToday } from "../../today.ts";
@@ -132,7 +133,7 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
     subject: templates[0]!.subject,
     body: templates[0]!.body,
     templates,
-    ansprechpartnerEmail: ansprechpartnerEmailOf(invoice.buyer),
+    ansprechpartnerEmail: ansprechpartnerEmailOf(kaeuferLautBeleg(invoice) ?? invoice.buyer),
     ...signaturVorschau(versand, invoice.language),
     attachments: (await invoiceAttachments(invoice)).map((a) => a.filename),
     /** Zusätzliche Anhänge an der Rechnung zur Auswahl */
@@ -161,10 +162,12 @@ export async function deliverInvoiceMail(actor: string, invoiceId: string, input
   const { settings, company, marke, signatur } = await belegVersand(invoice);
   if (!settings) throw new MailError(NO_ACCESS);
   const extra = await attachmentsForMail(invoiceId, mail.attachmentIds);
+  // Nennt der Beleg den Empfänger hinter einem Sammelkontakt (#4486), gibt es dessen Ansprechpartner dort nicht
+  const kopieAn = ansprechpartnerEmailOf(kaeuferLautBeleg(invoice) ?? invoice.buyer);
   return send(actor, {
     kind: "rechnung",
     to: mail.to,
-    ...(mail.ansprechpartnerCopy && ansprechpartnerEmailOf(invoice.buyer) ? { cc: ansprechpartnerEmailOf(invoice.buyer) } : {}),
+    ...(mail.ansprechpartnerCopy && kopieAn ? { cc: kopieAn } : {}),
     ...blindCopy(mail, settings),
     ...(marke ? { absender: marke } : {}),
     subject: mail.subject,
