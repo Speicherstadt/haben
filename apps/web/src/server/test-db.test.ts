@@ -149,6 +149,27 @@ describe.skipIf(!testDatabaseUrl)("Worker-Datenbank wiederverwenden (Postgres)",
     }
   }, 30_000);
 
+  it("leert mit der Firma ihren Kleinunternehmer-Verlauf: Der Stand der nächsten gilt auch für frühere Jahre", async () => {
+    const sql = await setupTestDb();
+    const firma = (kleinunternehmer: boolean) =>
+      sql`insert into company (id, name, kontenrahmen, kleinunternehmer) values (1, 'Musterfirma', 'SKR03', ${kleinunternehmer})`;
+    try {
+      await firma(false);
+      await sql.begin(async (tx) => {
+        const [buchung] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+          values ('2025-06-01', 'Erlös', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
+        await tx`insert into journal_lines (entry_id, account, debit, credit) values (${buchung!.id}, '1200', 100, 0), (${buchung!.id}, '8200', 0, 100)`;
+        await tx`update journal_entries set locked_at = now() where id = ${buchung!.id}`;
+      });
+      await leeren(sql)`truncate journal_lines, journal_entries, company cascade`;
+      await firma(true);
+      // Nur eine Änderung: Vor der ersten gilt ihr Wert, also auch 2025 (packages/core/src/kleinunternehmer-stand.ts)
+      expect(await sql`select kleinunternehmer from kleinunternehmer_changes order by id`).toEqual([{ kleinunternehmer: true }]);
+    } finally {
+      await sql.end();
+    }
+  }, 30_000);
+
   it("klont nach Schema-, Default-, Constraint-, Schema-Namensraum- und DB-Parameter-Änderung frisch", async () => {
     await mutateAndVerifyFreshClone(
       async (sql) => {
