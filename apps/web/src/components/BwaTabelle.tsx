@@ -110,7 +110,10 @@ const betragText = (betrag: Cents | null | undefined) => (betrag == null ? "–"
 /** Über, unter oder im Plan; die Auskunft darunter sagt, ob das für das Ergebnis besser oder schlechter ist */
 function Richtung({ richtung: { text, bewertung } }: { richtung: PlanRichtung }) {
   return (
-    <Status tone={bewertung === "besser" ? "ok" : bewertung === "schlechter" ? "warn" : "neutral"} detail={bewertung === null ? undefined : `Ergebnis ${bewertung}`}>
+    <Status
+      tone={bewertung === "besser" ? "ok" : bewertung === "schlechter" ? "warn" : "neutral"}
+      detail={bewertung === null ? undefined : `Ergebnis ${bewertung}`}
+    >
       {text}
     </Status>
   );

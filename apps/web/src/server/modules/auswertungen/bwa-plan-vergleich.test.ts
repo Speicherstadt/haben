@@ -160,9 +160,7 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
     const csvDatei = await auswertungen.bwaDatei(auswahl, "csv", "2026-04-03");
     expect(csvDatei.format === "csv" && csvDatei.csv).toContain("Raumkosten;Von Hand;Nullplan;0,00");
     const { bwaPdfData } = await import("@haben/dokumente");
-    expect(bwaPdfData(exportBericht).planHerkunft).toEqual([
-      { zeile: "Raumkosten", herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: "0,00" },
-    ]);
+    expect(bwaPdfData(exportBericht).planHerkunft).toEqual([{ zeile: "Raumkosten", herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: "0,00" }]);
   }, 60_000);
 
   it("Ist-Betrag 0: ohne Prozent nur im Plan, Vorjahr und Vorperiode bleiben bei −100 %", async () => {

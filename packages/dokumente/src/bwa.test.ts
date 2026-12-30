@@ -118,7 +118,18 @@ describe("BWA als PDF", () => {
       ...["Kumuliert Jan–Mär 2026", "Plan kumuliert Jan–Mär 2026", "Noch offen im Jahr"],
     ]);
     expect(data.zeilen.map((z) => z.zellen)).toEqual([
-      ["Umsatzerlöse", "12.000,00", "100,0\u00a0%", "10.000,00", "2.000,00", "+20,0\u00a0%", "Über Plan\nErgebnis besser", "30.000,00", "25.000,00", "90.000,00"],
+      [
+        "Umsatzerlöse",
+        "12.000,00",
+        "100,0\u00a0%",
+        "10.000,00",
+        "2.000,00",
+        "+20,0\u00a0%",
+        "Über Plan\nErgebnis besser",
+        "30.000,00",
+        "25.000,00",
+        "90.000,00",
+      ],
       ["Bestandsveränderungen", "50,00", "0,0\u00a0%", "–", "–", "–", "–", "0,00", "–", "–"],
     ]);
     expect(data.hinweise[0]).toBe("Hinweis zum Plan");
