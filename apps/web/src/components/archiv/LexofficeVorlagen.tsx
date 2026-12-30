@@ -13,8 +13,9 @@ export function LexofficeVorlagen({ recurring }: { recurring: Recurring | undefi
   if (unavailable) {
     return (
       <p className="small" style={{ margin: 0 }}>
-        Serienvorlagen enthält die Sicherung nicht. Lege sie als <Link to="/rechnungen/wiederkehrend">wiederkehrende Rechnungen</Link> neu an, bevor du in
-        Lexware Office kündigst.
+        Die Sicherung enthält keine Serienvorlagen. Hast du welche, lege sie vor der Kündigung als{" "}
+        <Link to="/rechnungen/wiederkehrend">wiederkehrende Rechnungen</Link> neu an und beende sie in Lexware Office, sonst kommt die nächste Rechnung nicht
+        oder doppelt.
       </p>
     );
   }
@@ -23,7 +24,8 @@ export function LexofficeVorlagen({ recurring }: { recurring: Recurring | undefi
     <p className="small" style={{ margin: 0 }}>
       {taken > 0 && (
         <>
-          {vorlagen(taken)} für <Link to="/rechnungen/wiederkehrend">wiederkehrende Rechnungen</Link> pausiert übernommen; prüfe und aktiviere sie dort.
+          {vorlagen(taken)} für <Link to="/rechnungen/wiederkehrend">wiederkehrende Rechnungen</Link>{" "}
+          {recurring.imported > 0 ? "pausiert übernommen; prüfe und aktiviere sie dort." : "schon früher übernommen."}
         </>
       )}
       {taken > 0 && ended > 0 && " "}

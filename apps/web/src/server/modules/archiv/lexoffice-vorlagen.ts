@@ -20,7 +20,8 @@ const endsRun = (error: unknown, signal: AbortSignal) =>
   signal.aborted || (error instanceof Error && error.name === "AbortError") || (error instanceof LexofficeApiError && error.status === 401);
 
 const forbidden = (error: unknown) => error instanceof LexofficeApiError && error.status === 403;
-const NO_ACCESS = "Der API-Schlüssel darf Serienvorlagen nicht lesen. Lege in Lexware Office einen neuen Schlüssel an und starte den Abruf erneut.";
+const NO_ACCESS =
+  "Der API-Schlüssel darf Serienvorlagen nicht lesen. Vielleicht hilft ein neuer: Lege in Lexware Office einen neuen Schlüssel an und starte den Abruf erneut.";
 
 type RecurringSource = Required<Pick<LexofficeSource, "recurringTemplates" | "recurringTemplate">>;
 type Defaults = { paymentTermDays: number; smallBusiness: boolean; units: string[] };
@@ -34,11 +35,12 @@ export async function importLexofficeRecurring(
 ): Promise<void> {
   const result: NonNullable<LexofficeImportProgress["lexofficeRecurring"]> = { imported: 0, known: 0, ended: 0 };
   progress.lexofficeRecurring = result;
+  const known = new Set((await db.select({ id: schema.lexofficeRecurringTemplates.lexofficeId }).from(schema.lexofficeRecurringTemplates)).map((r) => r.id));
   if (!hasRecurring(client)) {
-    result.unavailable = true;
+    // Kam schon etwas über die API, riete der Hinweis zum doppelten Anlegen
+    if (known.size === 0) result.unavailable = true;
     return;
   }
-  const known = new Set((await db.select({ id: schema.lexofficeRecurringTemplates.lexofficeId }).from(schema.lexofficeRecurringTemplates)).map((r) => r.id));
   const defaults = await loadDefaults();
   try {
     for await (const listed of client.recurringTemplates()) {

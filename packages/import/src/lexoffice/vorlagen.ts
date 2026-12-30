@@ -5,6 +5,7 @@ import {
   type Recurrence,
   type ServicePeriodMode,
   TAX_RATES,
+  TAX_TREATMENTS,
   type TaxTreatment,
   nextRecurrenceDate,
   terminAbStichtag,
@@ -112,7 +113,7 @@ function taxTreatmentOf(raw: LexRecurringTemplate, smallBusiness: boolean, hints
   const treatment = type === "vatfree" ? vatfree : TAX_TYPES.get(type);
   if (!treatment) return { reason: `Steuerart „${type}“ ist nicht eindeutig zuzuordnen. Bitte von Hand anlegen.` };
   if (treatment === "steuerfrei") hints.push("Umsatzsteuer: in Lexware Office steuerfrei, ohne Grund in den Daten. Steuerart und Befreiungsgrund prüfen.");
-  else if (treatment !== "regulaer") hints.push(`Umsatzsteuer: Steuerart „${type}“ aus Lexware Office übernommen. Prüfen.`);
+  else if (treatment !== "regulaer") hints.push(`Umsatzsteuer: übernommen als „${TAX_TREATMENTS[treatment].kurz}“. Prüfen.`);
   return { treatment };
 }
 
@@ -196,7 +197,9 @@ function scheduleOf(settings: Settings, recurrence: Recurrence, today: string, h
     hints.push(`Nächster Termin in Lexware Office ${germanDate(next)}; „Nächste Rechnung am“ ist der erste Termin ab heute. Prüfen, ob schon abgerechnet ist.`);
   // In Haben heißt nur der 31. Monatsende; wie Lexware Office weiterzählt, sagt die Doku nicht
   if (!recurrence.endsWith("W") && anchorDay < 31 && isMonthEnd(base))
-    hints.push(`Der Termin liegt am Monatsletzten. Haben rechnet am ${anchorDay}. weiter; für das Monatsende den 31. als Termin wählen.`);
+    hints.push(
+      `Der Termin liegt am Monatsletzten. Haben rechnet am ${anchorDay}. weiter; für das Monatsende einen Termin am 31. wählen, sobald der Monat einen hat.`,
+    );
   return { nextDate, anchorDay };
 }
 
@@ -204,9 +207,9 @@ function scheduleOf(settings: Settings, recurrence: Recurrence, today: string, h
 function shippingHint(settings: Settings): string | null {
   const shipping = text(settings.shippingType);
   if (!shipping || shipping === "none") return null;
-  if (!shipping.endsWith("period")) return "Lexware Office setzt je Rechnung ein Leistungs- oder Lieferdatum. Bitte den Leistungszeitraum setzen.";
+  if (!shipping.endsWith("period")) return "Lexware Office setzt je Rechnung ein Leistungs- oder Lieferdatum. Leistungszeitraum setzen.";
   const direction = settings.retroactiveInvoice ? "rückwirkend, also für die Zeit vor der Rechnung" : "ab dem Rechnungsdatum";
-  return `Lexware Office berechnet den Leistungszeitraum ${direction}. Bitte den Leistungszeitraum setzen.`;
+  return `Lexware Office berechnet den Leistungszeitraum ${direction}. Leistungszeitraum setzen.`;
 }
 
 /** Was Haben nicht oder anders übernimmt und deshalb vor dem Aktivieren zu prüfen ist */
@@ -215,11 +218,13 @@ function settingHints(raw: LexRecurringTemplate, settings: Settings, nextDate: s
   // Die API-Doku nennt endDate „the end date of the first recurring invoice“, die Hilfe „Aktiv bis einschließlich“: nennen statt ausschließen
   if (endDate && endDate < nextDate)
     hints.push(
-      `Das Enddatum ${germanDate(endDate)} aus Lexware Office liegt vor dem nächsten Termin, die Serie ist wohl abgelaufen. Löschen oder Enddatum ändern.`,
+      `Das Enddatum ${germanDate(endDate)} aus Lexware Office liegt vor dem nächsten Termin, die Serie ist wohl abgelaufen. Vorlage löschen oder „Letzte Rechnung bis“ ändern.`,
     );
-  else if (endDate) hints.push(`Enddatum ${germanDate(endDate)} aus Lexware Office übernommen. Prüfen.`);
+  else if (endDate) hints.push(`„Letzte Rechnung bis“ ist das Enddatum ${germanDate(endDate)} aus Lexware Office. Prüfen.`);
   if (settings.finalize)
-    hints.push("Lexware Office schreibt diese Rechnungen fest und verschickt sie per E-Mail. In Haben entstehen Entwürfe, bis du es umstellst.");
+    hints.push(
+      "Lexware Office schreibt diese Rechnungen fest und verschickt sie per E-Mail. In Haben entstehen Entwürfe; ändern kannst du das unter „Am Termin“.",
+    );
   const shipping = shippingHint(settings);
   if (shipping) hints.push(shipping);
   const skonto = raw.paymentConditions?.paymentDiscountConditions;
@@ -262,8 +267,8 @@ export function mapLexRecurring(raw: LexRecurringTemplate, { units, smallBusines
     hints,
     template: {
       name: clip(text(raw.title) || "Serienvorlage aus Lexware Office", 200, hints, "Bezeichnung"),
-      intro: clip([richText(raw.introduction), ...positions.intro].filter(Boolean).join("\n\n"), 2000, hints, "Einleitung"),
-      note: clip(richText(raw.remark), 2000, hints, "Schlusstext"),
+      intro: clip([richText(raw.introduction), ...positions.intro].filter(Boolean).join("\n\n"), 2000, hints, "Kopftext"),
+      note: clip(richText(raw.remark), 2000, hints, "Fußtext"),
       taxTreatment: tax.treatment,
       priceMode: raw.taxConditions?.taxType === "gross" ? "brutto" : "netto",
       lines: positions.lines,

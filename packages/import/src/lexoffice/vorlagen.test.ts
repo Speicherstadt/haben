@@ -119,7 +119,7 @@ describe("mapLexRecurring", () => {
     expect(ok({ lineItems: [{ ...LINE, unitName: "Kiste" }] }, {}, { units: ["Kiste"] }).template.lines[0]!.unit).toBe("Kiste");
   });
 
-  it("Text vor der ersten Position kommt in die Einleitung", () => {
+  it("Text vor der ersten Position kommt in den Kopftext", () => {
     const { template } = ok({ lineItems: [{ type: "text", name: "Paket A" }, LINE] });
     expect(template.intro).toBe("Wie vereinbart berechnen wir:\n\nPaket A");
     expect(template.lines[0]!.textAfter).toBe("");

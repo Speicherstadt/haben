@@ -48,7 +48,7 @@ Entferne dann den API-Schlüssel mit **Schlüssel entfernen**, damit Haben den K
 
 ## Serienvorlagen neu anlegen
 
-Die Sicherung und die Exporte enthalten keine Serienvorlagen. Lege sie vor der Kündigung unter **Rechnungen › Wiederkehrend › Neue Vorlage** an ([Vorlage anlegen](rechnungen-wiederkehrend.md#vorlage-anlegen)) und beende sie in Lexware Office, sonst wird die nächste Rechnung nicht oder doppelt gestellt.
+Die Sicherung und die Exporte enthalten keine Serienvorlagen. Hast du sie nicht schon über die [Public API](lexoffice.md#serienvorlagen) übernommen, lege sie vor der Kündigung unter **Rechnungen › Wiederkehrend › Neue Vorlage** an ([Vorlage anlegen](rechnungen-wiederkehrend.md#vorlage-anlegen)) und beende sie in Lexware Office, sonst wird die nächste Rechnung nicht oder doppelt gestellt.
 
 ## Nur über die Exporte
 

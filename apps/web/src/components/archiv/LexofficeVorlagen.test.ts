@@ -17,8 +17,14 @@ describe("Serienvorlagen aus Lexware Office in der Importkarte (#4518)", () => {
     expect(text({ imported: 0, known: 0, ended: 2 })).toBe("2 Vorlagen nicht übernommen, weil in Lexware Office beendet.");
   });
 
+  it("fordert nach einem Abruf ohne neue Vorlagen nicht erneut zum Aktivieren auf", () => {
+    expect(text({ imported: 0, known: 1, ended: 0 })).toBe("1 Vorlage für wiederkehrende Rechnungen schon früher übernommen.");
+  });
+
   it("nennt die Lücke der Sicherung aus der Web-Oberfläche", () => {
-    expect(text({ imported: 0, known: 0, ended: 0, unavailable: true })).toContain("Serienvorlagen enthält die Sicherung nicht.");
+    expect(text({ imported: 0, known: 0, ended: 0, unavailable: true })).toBe(
+      "Die Sicherung enthält keine Serienvorlagen. Hast du welche, lege sie vor der Kündigung als wiederkehrende Rechnungen neu an und beende sie in Lexware Office, sonst kommt die nächste Rechnung nicht oder doppelt.",
+    );
   });
 
   it("bleibt still ohne Vorlagen und bei Läufen von vor dem Feld", () => {

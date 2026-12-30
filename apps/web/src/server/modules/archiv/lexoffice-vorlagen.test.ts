@@ -142,18 +142,29 @@ describe.skipIf(!testDatabaseUrl)("Serienvorlagen aus Lexware Office (Postgres)"
     await expect(run({ liste: 401 })).rejects.toThrow();
   });
 
-  it("die Sicherung aus der Web-Oberfläche liest keine Serienvorlagen; Haben merkt die Lücke", async () => {
-    const source = importPkg.webExportSource({
-      createdAt: "",
-      contacts: [],
-      articles: [],
-      articlesProblem: null,
-      entries: new Map(),
-      files: new Map(),
-      failures: new Map(),
+  describe("Sicherung aus der Web-Oberfläche", () => {
+    const runBackup = async () => {
+      const source = importPkg.webExportSource({
+        createdAt: "",
+        contacts: [],
+        articles: [],
+        articlesProblem: null,
+        entries: new Map(),
+        files: new Map(),
+        failures: new Map(),
+      });
+      const progress = { failed: [] } as unknown as LexofficeImportProgress;
+      await vorlagen.importLexofficeRecurring(actor, importId, source, progress, new AbortController().signal);
+      return progress;
+    };
+
+    it("liest keine Serienvorlagen; Haben merkt die Lücke", async () => {
+      expect(await runBackup()).toEqual({ failed: [], lexofficeRecurring: { imported: 0, known: 0, ended: 0, unavailable: true } });
     });
-    const progress = { failed: [] } as unknown as LexofficeImportProgress;
-    await vorlagen.importLexofficeRecurring(actor, importId, source, progress, new AbortController().signal);
-    expect(progress).toEqual({ failed: [], lexofficeRecurring: { imported: 0, known: 0, ended: 0, unavailable: true } });
+
+    it("rät nicht zum Neuanlegen, wenn die Vorlagen schon über die API kamen", async () => {
+      await run({ vorlagen: [TEMPLATE] });
+      expect(await runBackup()).toEqual({ failed: [], lexofficeRecurring: { imported: 0, known: 0, ended: 0 } });
+    });
   });
 });
