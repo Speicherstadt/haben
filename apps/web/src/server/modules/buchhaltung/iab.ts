@@ -50,13 +50,15 @@ export const iabZuordnungSchema = z.object({
 });
 
 export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
+  const company = await loadCompany(q);
   // Anlagen bis zum Ende des Wirtschaftsjahres `bisJahr` (#2880)
   // Eine Anlage im Bau ist noch nicht angeschafft: Die Hinzurechnung kommt mit der Fertigstellung (#3466); die Bedingung ist
-  // isUnderConstruction aus @haben/core
+  // isUnderConstruction aus @haben/core. Ohne `bisJahr` bindet die Zuordnung zu ihr den Betrag nur bis zum Ende der Frist: Ist
+  // sie dann noch im Bau, wurde nichts hinzugerechnet, und der Rest ist offen (§ 7g Abs. 3 EStG)
   const bis =
     bisJahr === undefined
-      ? sql``
-      : sql`and a.acquisition_date <= ${wirtschaftsjahrDerFirma(await loadCompany(q), bisJahr).bis}::date and (a.construction_account is null or a.completion_entry_id is not null)`;
+      ? sql`and not (a.construction_account is not null and a.completion_entry_id is null and iab_abzuege.jahr + 3 < ${aktuellesJahr(company)})`
+      : sql`and a.acquisition_date <= ${wirtschaftsjahrDerFirma(company, bisJahr).bis}::date and (a.construction_account is null or a.completion_entry_id is not null)`;
   return q
     .select({
       ...getTableColumns(abzug),
@@ -67,6 +69,11 @@ export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
     })
     .from(abzug)
     .orderBy(asc(abzug.jahr), asc(abzug.createdAt));
+}
+
+/** Das Wirtschaftsjahr von heute; die Frist eines Abzugs aus `jahr` ist abgelaufen, wenn jahr + 3 davor liegt (§ 7g Abs. 3 EStG) */
+function aktuellesJahr(company: { wirtschaftsjahrBeginn: number }): number {
+  return wirtschaftsjahrZu(germanDay(), { beginnMonat: company.wirtschaftsjahrBeginn }).jahr;
 }
 
 /** Die Betriebe für die Erfassung (Auswahl im Formular); null ohne eingeschaltete Betriebe */
@@ -321,7 +328,7 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db, betrieb?: stri
     iabHerabsetzung: zuordnungen.reduce((sum, row) => sum + row.herabsetzung, 0),
   };
   const offeneIabReste =
-    jahr + 3 < wirtschaftsjahrZu(germanDay(), { beginnMonat: company.wirtschaftsjahrBeginn }).jahr
+    jahr + 3 < aktuellesJahr(company)
       ? // Stand am Ende der Frist (§ 7g Abs. 3 EStG): Eine Anlage, die dann noch im Bau ist, hat nichts hinzugerechnet (#3466)
         (await iabBestand(q, jahr + 3)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0 && dazu(row)).length
       : 0;
@@ -342,6 +349,15 @@ export async function iabRestZuruecknehmen(actor: string, iabId: string): Promis
       .update(abzug)
       .set({ korrektur: row.korrektur + row.offen })
       .where(eq(abzug.id, iabId));
+    // Die Zuordnung zu einer Anlage, die am Ende der Frist noch im Bau ist, zählt der Rest schon mit (iabBestand); sie kann nicht
+    // mehr wirken und fällt mit weg. Noch keine AfA, also keine Differenzbuchung wie in iabZuordnungZuruecknehmen (#3466)
+    if (row.jahr + 3 < aktuellesJahr(await loadCompany(tx))) {
+      const imBau = tx
+        .select({ id: schema.assets.id })
+        .from(schema.assets)
+        .where(and(isNotNull(schema.assets.constructionAccount), isNull(schema.assets.completionEntryId)));
+      await tx.delete(zuordnung).where(and(eq(zuordnung.iabId, iabId), inArray(zuordnung.assetId, imBau)));
+    }
     return row.offen;
   });
 }
