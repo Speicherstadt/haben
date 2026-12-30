@@ -257,4 +257,37 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     const [ergebnis] = await invoices.pruefeFreigabe([entwurf], { quelle: "shop", datum: today }, kleinunternehmerStand);
     expect(ergebnis!.grund).toMatch(/Sammelkontakt statt des Empfängers/);
   }, 60_000);
+  async function zugang(templates: Record<string, { subject: string; body: string }>) {
+    await (await import("../mail/mail.ts")).saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "rechnung@testfirma.example",
+      reminderTo: "max@testfirma.example",
+      remindersEnabled: false,
+      reminderDays: [],
+      templates,
+    });
+  }
+
+  /** Ersatzrechnung an Erika Muster, als Entwurf */
+  async function ersatzAnErika() {
+    const contactId = await sammelkontakt();
+    const id = await ausPdf(contactId, erika);
+    await invoices.cancelInvoice(actor, id, today);
+    return { contactId, entwurf: await ersatz(contactId, id, wiePdf) };
+  }
+
+  it("Ratenzahlung: die Mail nennt denselben Namen wie das Schreiben und geht an den Sammelkontakt", async () => {
+    const { entwurf } = await ersatzAnErika();
+    const { id } = await festschreiben(entwurf);
+    await zugang({ "ratenzahlung:de": { subject: "Raten für {kunde}", body: "Hallo {kunde}," } });
+    const installments = ["2026-12-01", "2027-01-04"].map((dueDate) => ({ dueDate, amount: 59_500 }));
+    const plan = await invoices.ratenzahlungVereinbaren(actor, { invoiceId: id, installments }, "2026-11-10");
+    const vorschlag = await invoices.ratenzahlungMailDraft(plan.id);
+    expect(vorschlag.to).toBe("shop@example.com");
+    expect(vorschlag.subject).toBe("Raten für Webshop-Kunden");
+  }, 60_000);
 });

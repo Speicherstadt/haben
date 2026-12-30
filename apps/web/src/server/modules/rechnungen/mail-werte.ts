@@ -148,9 +148,11 @@ export function uebersichtValues(uebersicht: {
 /** Vereinbarung über Ratenzahlung (#4065) in der Sprache der Rechnung, wie das Schreiben */
 export function ratenzahlungValues(raten: readonly Rate[], invoice: typeof schema.invoices.$inferSelect): MailValues<"ratenzahlung"> {
   const t = texts(invoice.language);
-  const { art, nummer, datum, kunde, kundennummer, ansprechpartner } = invoiceValues(invoice, 0, "");
+  const { art, nummer, datum } = invoiceValues(invoice, 0, "");
   return {
-    ...{ art, nummer, datum, kunde, kundennummer, ansprechpartner },
+    ...{ art, nummer, datum },
+    // Wie die Mahnung an den Schuldner, am Sammelkontakt also an diesen; so nennt ihn auch das Schreiben
+    ...kundenNamen(invoice.buyer),
     betrag: t.money(raten.reduce((s, r) => s + r.amount, 0)),
     anzahl: String(raten.length),
     termin: t.date(raten[0]!.dueDate),
