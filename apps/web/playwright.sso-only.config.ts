@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { testLogos } from "../firmenportal/src/test-logos.ts";
 import { appDatabaseUrlFuer } from "./e2e/durchlaeufe.ts";
-import { BASE as baseURL, ISSUER as issuer, PORTAL, ZWEITE } from "./e2e/sso-helfer.ts";
+import { BASE as baseURL, ISSUER as issuer, PORTAL, PORTAL_ANSTEHEND, ZWEITE } from "./e2e/sso-helfer.ts";
 import { ssoTestTls } from "./e2e/sso-tls.ts";
 
 /**
@@ -156,6 +156,7 @@ export default defineConfig({
           "Zentrale Voll|https://voll.example.de|haben-voll-inhaber||voll.png",
         ].join(";"),
         PORTAL_LOGOS,
+        PORTAL_ANSTEHEND_FILE: PORTAL_ANSTEHEND,
         OIDC_ISSUER: issuer,
         OIDC_CLIENT_ID: "haben",
         OIDC_CLIENT_SECRET: "secret",

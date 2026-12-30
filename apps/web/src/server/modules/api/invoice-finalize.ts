@@ -31,9 +31,9 @@ export const versandSchema = z
     status: z
       .enum(["gesendet", "schon_gesendet", "nicht_verlangt", "fehlgeschlagen"])
       .describe(
-        "gesendet: jetzt per E-Mail; schon_gesendet: schon erfolgreich gegangen, keine zweite Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
+        "gesendet: jetzt per E-Mail; schon_gesendet: schon erfolgreich gegangen oder von Hand als versendet markiert, keine Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
       ),
-    fehler: z.string().optional().describe("Bei fehlgeschlagen: warum; in Haben auf der Rechnung unter „Per E-Mail“ nachholbar"),
+    fehler: z.string().optional().describe("Bei fehlgeschlagen: warum; in Haben auf der Rechnung unter „Versand“ nachholbar"),
   })
   .register(responseSchemas, { id: "InvoiceDispatch" });
 
@@ -77,7 +77,7 @@ export const INVOICE_FINALIZE_ROUTES: ApiRoute[] = [
       "andere Zahlungsarten (Überweisung, Lastschrift) nur mit einem Token, an dem in Haben „Auch unbezahlte Entwürfe“ gewählt ist. " +
       "Haben schreibt fest wie bei „Sofort festschreiben“ der wiederkehrenden Rechnungen: Nummer, PDF, E-Rechnung und Buchung. " +
       "Mit senden geht die Rechnung danach mit der Vorlage an die E-Mail-Adresse des Kunden, mit anhaenge samt den Anhängen des Entwurfs. Idempotent: Eine festgeschriebene " +
-      "Rechnung kommt unverändert zurück, eine Mail geht nur, solange noch keine erfolgreich gegangen ist. Storno und Korrektur gibt es nur in Haben, ebenso das Festschreiben und Versenden von Abschlags- und Schlussrechnungen.",
+      "Rechnung kommt unverändert zurück, eine Mail geht nur, solange noch keine erfolgreich gegangen und die Rechnung nicht von Hand als versendet markiert ist. Storno und Korrektur gibt es nur in Haben, ebenso das Festschreiben und Versenden von Abschlags- und Schlussrechnungen.",
     requestBody: "InvoiceFinalize",
     responses: {
       200: { schema: "InvoiceFinalized", description: "Festgeschrieben (oder schon festgeschrieben), mit dem Ergebnis des Versands" },

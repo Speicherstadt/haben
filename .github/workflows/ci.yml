@@ -807,6 +807,8 @@ jobs:
           grep -E "^firma2 +firma2\.haben\.test +${version//./\\.} " "$RUNNER_TEMP/status.txt"
           # Zeichen der Firma für das Firmenportal (#1036): ab Werk weder Farbe noch Logo, haben kennzeichen endet mit 3
           (cd "$HABEN_INSTANZEN/firma1" && docker compose exec -T app haben status --json | jq -e '.zeichen == {"farbe": null, "logo": null}')
+          # Überfällige Rechnungen und nächste Frist (#4220): Fehlt dafür etwas im Bündel, endet haben status trotzdem mit 0
+          if (cd "$HABEN_INSTANZEN/firma1" && docker compose exec -T app haben status --json 2>&1 > /dev/null) | grep "konnten nicht gelesen werden"; then exit 1; fi
           rc=0; (cd "$HABEN_INSTANZEN/firma1" && docker compose exec -T app haben kennzeichen > /dev/null) || rc=$?; test "$rc" = 3
           # portal richtet das Firmenportal hinter dem gemeinsamen Caddy ein; die Instanzen hier haben kein SSO, die
           # Liste bleibt leer. Ein zweiter Aufruf ändert nichts und startet nichts neu

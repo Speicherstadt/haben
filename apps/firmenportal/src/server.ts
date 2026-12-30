@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type PortalZeile, portalFirmenFuer, ssoEinstieg } from "@haben/core";
+import { type AnstehendStand, anstehendZeilen } from "./anstehend.ts";
 import type { PortalConfig } from "./env.ts";
 import type { Firmenstand } from "./firmenliste.ts";
 import { type Begrenzer, begrenzer, clientAdresse } from "./grenze.ts";
@@ -26,8 +27,8 @@ import {
 
 /*
  * Das Firmenportal (#504, Stufe 2): Anmeldung per SSO, danach die Firmen, in deren Inhaber-Gruppe die Person ist, als Links
- * auf ihre Instanzen. Keine Datenbank, keine Buchhaltungsdaten, kein Proxy: Die Instanz meldet beim selben
- * Anmeldedienst selbst an.
+ * auf ihre Instanzen. Keine Datenbank, keine Beträge, Kundennamen oder Rechnungsnummern, nur auf Wunsch die Anzahl
+ * überfälliger Rechnungen und die nächste Frist (#4220), kein Proxy: Die Instanz meldet beim selben Anmeldedienst selbst an.
  */
 
 /**
@@ -134,9 +135,10 @@ async function abmelden(config: PortalConfig, request: Request, jetzt: number): 
   return weiter(abmeldeAdresse(config, meta, hinweis?.idToken), cookies);
 }
 
-/** Logos der Kacheln (#1036), geladen mit der Liste (firmenliste) */
+/** Logos der Kacheln (#1036), geladen mit der Liste (firmenliste), und was je Firma ansteht (#4220) */
 interface Zeichen {
   logos: ReadonlyMap<string, LogoDatei>;
+  anstehend: AnstehendStand;
 }
 
 /**
@@ -161,11 +163,12 @@ function farbenAntwort(config: PortalConfig, request: Request, jetzt: number): R
 }
 
 /** Eine Firma, wie die Seite sie zeigt: das Logo als Adresse, nur wenn es geladen ist, sonst der Buchstabe */
-const kachelFuer = (zeichen: Zeichen, firma: PortalZeile): FirmaKachel => ({
+const kachelFuer = (zeichen: Zeichen, firma: PortalZeile, jetzt: number): FirmaKachel => ({
   name: firma.name,
   url: firma.url,
   farbe: firma.farbe,
   logo: (firma.logo && zeichen.logos.get(firma.logo)?.adresse) || null,
+  anstehend: anstehendZeilen(zeichen.anstehend.get(firma.url), jetzt),
 });
 
 /**
@@ -204,7 +207,7 @@ async function route(config: PortalConfig, zeichen: Zeichen, request: Request, j
     // die Weiterleitung danach, deshalb steht dessen Origin in der CSP dieser Seite
     const meta = await entdecken(config, jetzt).catch(() => null);
     const abmeldeZiel = meta?.endSessionEndpoint ? [new URL(meta.endSessionEndpoint).origin] : [];
-    const kacheln = sitzung.firmen.map((firma) => kachelFuer(zeichen, firma));
+    const kacheln = sitzung.firmen.map((firma) => kachelFuer(zeichen, firma, jetzt));
     const seite = firmenSeite(kacheln, url.searchParams.get("suche") ?? "", sitzung.anzeige, ssoEinstieg, farbenAdresse(sitzung.firmen));
     return antwort(seite, 200, { "content-security-policy": csp(abmeldeZiel) });
   }
@@ -231,19 +234,21 @@ function zuViele(grenze: Begrenzer, request: Request, verbindung: string | undef
 
 /**
  * Der Request-Handler des Firmenportals; `verbindung` ist die Adresse der Verbindung (Bun: server.requestIP), `jetzt`
- * nur für Tests, `stand` die Firmen und Logos, die gerade gelten (firmenliste)
+ * nur für Tests, `stand` die Firmen und Logos, die gerade gelten (firmenliste), `anstehend` die Angaben aus anstehend.ts
  */
 export function portal(
   grund: PortalConfig,
   jetzt: () => number = Date.now,
   stand: () => Firmenstand = () => ({ firmen: grund.firmen, logos: new Map() }),
+  anstehend: () => AnstehendStand = () => new Map(),
 ): (request: Request, verbindung?: string) => Promise<Response> {
   const grenze = begrenzer();
   return async (request, verbindung) => {
     const zeit = jetzt();
     // Eine Anfrage rechnet durchgehend mit derselben Liste, auch wenn währenddessen eine neue gilt
-    const zeichen = stand();
-    const config = { ...grund, firmen: zeichen.firmen };
+    const { firmen, logos } = stand();
+    const zeichen = { logos, anstehend: anstehend() };
+    const config = { ...grund, firmen };
     try {
       const begrenzt = zuViele(grenze, request, verbindung, zeit);
       if (begrenzt) return begrenzt;

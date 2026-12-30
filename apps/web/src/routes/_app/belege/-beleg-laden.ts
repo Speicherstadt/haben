@@ -4,11 +4,14 @@ import {
   verteileSteuerLautBeleg,
   type Allocation,
   formatDecimal,
+  privaterAnteil,
   PRIVATENTNAHME,
+  prozentText,
   taxOf,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
+  type Prozent,
 } from "@haben/core";
 import { nurKostenstelle } from "./-beleg-kostenstelle-vorgabe.ts";
 import { type Basis, nettoAus, nextPositionKey, type PositionState } from "./-beleg-positionen.ts";
@@ -74,11 +77,22 @@ function nettoUndSteuer(positionen: readonly GespeichertePosition[], saetze: rea
 }
 
 /**
+ * Privatanteil eines festgeschriebenen Altbelegs (#4504): Der Prozentsatz steht am Beleg, seine Position je Satz hat keine
+ * Entnahme daneben. Die Unterzeile zeigt den Teil jeder Position, Netto und Steuer je für sich gerundet wie gebucht
+ * (documentPosting); gerechnet wird weiter mit dem Prozentsatz am Beleg (vorsteuerVorschau)
+ */
+function anteilAmBeleg(p: GespeichertePosition, privatanteil: Prozent) {
+  if (privatanteil === 0 || p.category === PRIVATENTNAHME || (p.net === 0 && p.tax === 0)) return null;
+  return { prozent: prozentText(privatanteil), fest: { net: privaterAnteil(p.net, privatanteil), tax: privaterAnteil(p.tax, privatanteil) }, flaeche: null };
+}
+
+/**
  * Gespeicherte Positionen fürs Formular; `fremd`: Netto laut Beleg statt Euro. Brutto steht, wie es gespeichert ist:
  * Netto und Anteil an der Steuer des Satzes, so bleiben 119,00 € zu 7 % auch nach dem Neuöffnen 119,00 €. Eine Entnahme
  * mit Verweis wird die Unterzeile „davon privat“ direkt unter ihrer Position, die dann ihr ganzes Netto trägt
  * (zeilenAusGespeichert). Trägt eine Position nur eine Kostenstelle, bleibt ihr Betrag leer (#3501). Bei § 13b und
- * Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie.
+ * Erwerb (`selbstGerechnet`) weist der Beleg keine Steuer aus, Haben rechnet sie. `privatanteil` ist der Prozentsatz am
+ * Beleg, nur beim Altbestand (anteilAmBeleg).
  */
 export function positionenAusDetail(
   positionen: readonly GespeichertePosition[],
@@ -86,6 +100,7 @@ export function positionenAusDetail(
   fremd: boolean,
   basis: Basis,
   selbstGerechnet = false,
+  privatanteil: Prozent = 0,
 ): PositionState[] {
   const werte = nettoUndSteuer(positionen, saetze, fremd);
   const inBelegwaehrung = positionen.map((p, i) => ({ ...p, net: werte[i]!.net, tax: werte[i]!.tax }));
@@ -93,7 +108,8 @@ export function positionenAusDetail(
     const imSatz = inBelegwaehrung.filter((p) => p.taxRate === rate);
     return { net: imSatz.reduce((s, p) => s + p.net, 0), tax: imSatz.reduce((s, p) => s + p.tax, 0) };
   };
-  return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil }) => {
+  return zeilenAusGespeichert(inBelegwaehrung, fremd).flatMap(({ position: p, anteil: gespeicherterAnteil }) => {
+    const anteil = gespeicherterAnteil ?? anteilAmBeleg(p, privatanteil);
     const position: PositionState = {
       key: nextPositionKey(),
       category: (p.category ?? "") as ExpenseCategory | "",

@@ -67,7 +67,7 @@ Nach `neu` nennt das Werkzeug die Gruppen und die Redirect-URI `https://<domain>
 
 ## Firmenportal regelmäßig abgleichen
 
-Damit eine neue Farbe oder ein neues Logo ohne Zutun im [Firmenportal](installation-firmenportal.md#firmenportal) erscheint, lässt du `portal` etwa stündlich laufen, mit cron (`crontab -e` als der Nutzer, der Docker bedienen darf):
+Damit eine neue Farbe, ein neues Logo oder, falls eingeschaltet, der Stand bei [überfälligen Rechnungen und Fristen](installation-firmenportal.md#überfällige-rechnungen-und-nächste-frist) ohne Zutun im [Firmenportal](installation-firmenportal.md#firmenportal) erscheint, lässt du `portal` etwa stündlich laufen, mit cron (`crontab -e` als der Nutzer, der Docker bedienen darf):
 
 ```sh
 0 * * * * cd ~/haben-werkzeug && ~/.bun/bin/bun deploy/instanzen/haben-instanzen.ts portal > /dev/null

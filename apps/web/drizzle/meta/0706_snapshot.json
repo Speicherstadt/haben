@@ -1,5 +1,5 @@
 {
-  "id": "c4798c6e-e720-4890-8440-d0f046922e8c",
+  "id": "dbcfdc8b-f730-412a-8d24-a108d48d20db",
   "prevId": "f77f342c-0c59-4a3c-9655-30f76067b867",
   "version": "7",
   "dialect": "postgresql",
@@ -11602,7 +11602,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"documents\".\"replaces_document_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -22828,6 +22827,81 @@
         "mail_settings_transport": {
           "name": "mail_settings_transport",
           "value": "(\"mail_settings\".\"transport\" = 'smtp' and \"mail_settings\".\"host\" is not null and \"mail_settings\".\"port\" is not null and \"mail_settings\".\"secure\" is not null and \"mail_settings\".\"username\" is not null and \"mail_settings\".\"ciphertext\" is not null)\n        or (\"mail_settings\".\"transport\" = 'graph' and \"mail_settings\".\"graph_tenant_id\" is not null and \"mail_settings\".\"graph_client_id\" is not null and \"mail_settings\".\"graph_auth\" is not null and \"mail_settings\".\"ciphertext\" is not null\n        and (\"mail_settings\".\"graph_auth\" <> 'certificate' or \"mail_settings\".\"graph_thumbprint\" is not null))\n        or (\"mail_settings\".\"transport\" = 'instance' and \"mail_settings\".\"host\" is null and \"mail_settings\".\"port\" is null and \"mail_settings\".\"secure\" is null and \"mail_settings\".\"username\" is null and \"mail_settings\".\"ciphertext\" is null\n        and \"mail_settings\".\"from_address\" = '' and \"mail_settings\".\"imap_host\" = '' and \"mail_settings\".\"graph_tenant_id\" is null and \"mail_settings\".\"graph_client_id\" is null and \"mail_settings\".\"graph_auth\" is null and \"mail_settings\".\"graph_thumbprint\" is null and \"mail_settings\".\"graph_mailbox\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.manual_dispatches": {
+      "name": "manual_dispatches",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_on": {
+          "name": "sent_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "manual_dispatches_invoice_id_invoices_id_fk": {
+          "name": "manual_dispatches_invoice_id_invoices_id_fk",
+          "tableFrom": "manual_dispatches",
+          "tableTo": "invoices",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "manual_dispatches_invoice_id_unique": {
+          "name": "manual_dispatches_invoice_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "invoice_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "manual_dispatches_channel": {
+          "name": "manual_dispatches_channel",
+          "value": "\"manual_dispatches\".\"channel\" in ('email', 'post', 'personal', 'other')"
+        },
+        "manual_dispatches_note": {
+          "name": "manual_dispatches_note",
+          "value": "length(btrim(\"manual_dispatches\".\"note\")) > 0"
         }
       },
       "isRLSEnabled": false

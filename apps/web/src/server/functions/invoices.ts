@@ -15,6 +15,7 @@ import {
   undeliveredMails,
   undeliveredMailsOf,
   mailsForInvoice,
+  manualDispatchesFor,
   ratenHindernis,
   ratenzahlungenZu,
   scheduledMailOf,
@@ -222,6 +223,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
           ? await listDeliveryNotes({ invoiceId: data })
           : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
+      manualDispatch: (await manualDispatchesFor([data])).get(data) ?? null,
       scheduledMail: result.invoice.status === "final" ? await scheduledMailOf({ kind: "rechnung", id: data }) : null,
       undelivered: result.invoice.status === "final" ? await undeliveredMailsOf({ kind: "rechnung", id: data }) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */

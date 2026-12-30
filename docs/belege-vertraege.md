@@ -21,6 +21,8 @@ Das gilt auch für ein Anschreiben, das nur eine künftige Zahlung ankündigt. B
 - **Keine eigene Rechnungsnummer:** Der genannte Betrag ist keine Ausgabe.
 - **Kundennummer:** Die Vertrags- oder Kundennummer steht dann nicht als Rechnungsnummer am Beleg, wenn die KI sie auch als Vertrags-, Kunden- oder Zählernummer meldet.
 
+Die Beitragsrechnung einer Versicherung bleibt ein Beleg, auch ohne Rechnungsnummer und für einen künftigen Zeitraum.
+
 ## Abschlagsplan: Wann er ein Beleg ist
 
 | Abschlagsplan | Ergebnis |

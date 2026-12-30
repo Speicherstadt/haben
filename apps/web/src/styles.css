@@ -2685,6 +2685,8 @@ fieldset.card > legend + * { clear: both; }
      zu schrumpfen; :where hält die Ausnahme dafür ohne Spezifität. In einer Zeile mit Verlauf nimmt die Knopfzeile die
      ganze Breite statt nur die ihrer Knöpfe */
   .actions > .btn:not(:where(table, .table, .banner) .btn-sm) { flex: 1 1 auto; }
+  .actions > .split-btn { display: flex; flex: 1 1 auto; }
+  .actions > .split-btn > .btn:first-child { flex: 1 1 auto; }
   .history-row > .actions { width: 100%; }
   /* Kopf-Aktionen brechen am Handy um, statt seitlich aus dem Bild zu laufen (#1790);
      Knöpfe füllen die Zeile, die Hauptaktion bleibt rechts (DESIGN.md, Reihenfolge der Knöpfe) */

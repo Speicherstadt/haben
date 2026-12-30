@@ -10,12 +10,12 @@ export const titleOf = (invoice: Detail["invoice"]) => invoiceTitle(invoice.kind
 export const versendet = (mails: Detail["mails"]) => mails.some((m) => m.kind === "rechnung" && m.ok);
 
 /**
- * Ob die Rechnung schon beim Kunden ist: per E-Mail aus Haben versendet, beim Umzug als offener Posten übernommen
- * (docs/rechnungen-fremdsystem.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt, das sie selbst verschickt
- * (Ausgangsrechnung hochladen, `external_source` „fremdsystem“)
+ * Ob die Rechnung schon beim Kunden ist: per E-Mail aus Haben versendet, von Hand als versendet markiert (#4488), beim Umzug als
+ * offener Posten übernommen (docs/rechnungen-fremdsystem.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt,
+ * das sie selbst verschickt (Ausgangsrechnung hochladen, `external_source` „fremdsystem“)
  */
-export const beimKunden = ({ mails, invoice }: Pick<Detail, "mails" | "invoice">) =>
-  versendet(mails) || invoice.lexofficeVoucherId !== null || invoice.externalSource === "fremdsystem";
+export const beimKunden = ({ mails, manualDispatch, invoice }: Pick<Detail, "mails" | "manualDispatch" | "invoice">) =>
+  versendet(mails) || manualDispatch !== null || invoice.lexofficeVoucherId !== null || invoice.externalSource === "fremdsystem";
 
 /**
  * Der eine nächste Schritt einer festgeschriebenen Rechnung, dessen Knopf `btn-primary` trägt (DESIGN.md, Knöpfe; #2113).

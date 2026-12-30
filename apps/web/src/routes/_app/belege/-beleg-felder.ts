@@ -166,7 +166,9 @@ export function useDocumentRows(data: Detail, aenderbar: boolean) {
   // auf dem Beleg, so zeigen die Positionen sie wie gelesen
   const [basis, setBasis] = useState<Basis>(doc.reverseCharge || data.lautBeleg?.zeilen ? "netto" : "brutto");
   const [positionen, setPositionen] = useState<PositionState[]>(() => {
-    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis, Boolean(doc.reverseCharge));
+    // Der Prozentsatz am Beleg zählt nur am gebuchten Altbeleg; ein offener Entwurf bekäme sonst beim Speichern Entnahmen
+    const privatanteil = doc.status === "gebucht" ? doc.privateShare : 0;
+    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis, Boolean(doc.reverseCharge), privatanteil);
     return geladen.length > 0 ? geladen : [neuePosition([], 1900)];
   });
   // Steuer laut Beleg je Satz: ausgelesen (KI, E-Rechnung) steht sie da, wie sie auf dem Beleg steht; von Hand erfasst nur,

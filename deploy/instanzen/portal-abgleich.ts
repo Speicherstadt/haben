@@ -15,6 +15,7 @@ import { adresse, nurMitGruppen, pruefeFirmenname } from "./firmen.ts";
 import { type Instanz, instanzen } from "./instanzen.ts";
 import { abbrechen, type Kontext } from "./kontext.ts";
 import { tabelle } from "./liste.ts";
+import { type Anstehend, anstehendAblegen, anstehendAus, anstehendZiel, bisherAnstehend } from "./portal-anstehend.ts";
 import { KEIN_ZEICHEN, logoPruefen, sha256, type Zeichen, zeichenAus } from "./portal-zeichen.ts";
 import { dienste, lauf, wartenAufApp } from "./zustand.ts";
 
@@ -40,6 +41,8 @@ interface Eintrag {
   zeichen: Zeichen;
   /** Dateiname in logos/, wenn das Logo da ist */
   logo: string | null;
+  /** Überfällige Rechnungen und nächste Frist (#4220); geschrieben nur, wenn das Firmenportal sie zeigen soll */
+  anstehend: Anstehend | null;
 }
 
 /** Was in eine Datei soll; `inhalt` null heißt löschen */
@@ -58,12 +61,20 @@ function pruefeGruppe(i: Instanz, gruppe: string | undefined): string {
   return gruppe;
 }
 
-/** Farbe und Logo je Adresse aus dem bisherigen PORTAL_FIRMEN, für Instanzen, die gerade nicht laufen */
-function bisherige(liste: string): Map<string, { farbe: string | null; logo: string | null }> {
-  const bisher = new Map<string, { farbe: string | null; logo: string | null }>();
+/** Was vom letzten Lauf für Instanzen gilt, die gerade nicht laufen */
+interface Bisher {
+  gruppe: string | null;
+  farbe: string | null;
+  logo: string | null;
+  anstehend: Anstehend | null;
+}
+
+/** Je Adresse aus dem bisherigen PORTAL_FIRMEN und den Angaben zu Rechnungen und Fristen */
+function bisherige(liste: string, angaben: ReadonlyMap<string, Anstehend>): Map<string, Bisher> {
+  const bisher = new Map<string, Bisher>();
   for (const eintrag of liste.split(";")) {
-    const [, url, , farbe, logo] = eintrag.split("|").map((t) => t.trim());
-    if (url) bisher.set(url, { farbe: farbe || null, logo: logo || null });
+    const [, url, gruppe, farbe, logo] = eintrag.split("|").map((t) => t.trim());
+    if (url) bisher.set(url, { gruppe: gruppe || null, farbe: farbe || null, logo: logo || null, anstehend: angaben.get(url) ?? null });
   }
   return bisher;
 }
@@ -95,9 +106,16 @@ async function auswaehlen(k: Kontext): Promise<{ mitSso: { i: Instanz; laeuft: b
 /** Warum ein Befehl scheiterte, für die Warnung */
 const grundVon = (befehl: string, code: number) => `${befehl}: ${code === ZEITLIMIT ? "Zeitüberschreitung" : `Exit-Code ${code}`}`;
 
-/** Farbe und Logo von bisher, wenn die Datei des Logos noch da ist */
-function behalten(logos: string, vorher: { farbe: string | null; logo: string | null } | undefined) {
-  return { farbe: vorher?.farbe ?? null, logo: vorher?.logo && existsSync(join(logos, vorher.logo)) ? vorher.logo : null };
+/**
+ * Farbe und Logo von bisher, wenn die Datei des Logos noch da ist. Rechnungen und Fristen nur bei derselben Gruppe: Hat die
+ * Adresse inzwischen eine andere Firma, sähen deren Inhaber sonst die Angaben der alten
+ */
+function behalten(logos: string, vorher: Bisher | undefined, gruppe: string) {
+  return {
+    farbe: vorher?.farbe ?? null,
+    logo: vorher?.logo && existsSync(join(logos, vorher.logo)) ? vorher.logo : null,
+    anstehend: vorher?.gruppe === gruppe ? vorher.anstehend : null,
+  };
 }
 
 /**
@@ -130,11 +148,17 @@ async function logoHolen(
 }
 
 /**
- * Die Einträge mit Zeichen; laufende Instanzen fragt er, gestoppte und nicht erreichte behalten Farbe und Logo von
- * bisher. `nichtErreicht` nennt die laufenden, die nicht antworteten (Fehler oder Zeitlimit), mit Warnung auf stderr.
+ * Die Einträge mit Zeichen; laufende Instanzen fragt er, gestoppte und nicht erreichte behalten Farbe, Logo und die Angaben
+ * zu Rechnungen und Fristen von bisher. `nichtErreicht` nennt die laufenden, die nicht antworteten (Fehler oder Zeitlimit),
+ * mit Warnung auf stderr.
  */
-async function eintraege(k: Kontext, portalDir: string, mitSso: { i: Instanz; laeuft: boolean }[], bisher: string, neueLogos: Map<string, Uint8Array>) {
-  const alt = bisherige(bisher);
+async function eintraege(
+  k: Kontext,
+  portalDir: string,
+  mitSso: { i: Instanz; laeuft: boolean }[],
+  alt: Map<string, Bisher>,
+  neueLogos: Map<string, Uint8Array>,
+) {
   const logos = join(portalDir, "logos");
   const liste: Eintrag[] = [];
   const nichtErreicht: string[] = [];
@@ -153,28 +177,30 @@ async function eintraege(k: Kontext, portalDir: string, mitSso: { i: Instanz; la
       if (andere) abbrechen(`${art} „${wert}“ tragen ${andere} und ${i.name}; nichts geändert.`);
       gesehen.set(`${art}:${wert}`, i.name);
     }
-    const vorher = behalten(logos, alt.get(url));
-    const eintrag = (zeichen: Zeichen, logo: string | null) => liste.push({ instanz: i, name, url, gruppe, zeichen, logo });
+    const vorher = behalten(logos, alt.get(url), gruppe);
+    const eintrag = (zeichen: Zeichen, logo: string | null, anstehend: Anstehend | null) =>
+      liste.push({ instanz: i, name, url, gruppe, zeichen, logo, anstehend });
+    const wieBisher = (anstehend = vorher.anstehend) => eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo, anstehend);
     const nichtDa = (grund: string) => {
       k.fehler(`Warnung: ${i.name} nicht erreicht (${grund}); Farbe und Logo bleiben, wie sie waren.`);
       nichtErreicht.push(i.name);
     };
     if (!laeuft) {
-      eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo);
+      wieBisher();
       continue;
     }
     const r = await compose(k, i.dir, ["exec", "-T", "app", "haben", "status", "--json"], false, { zeitlimit: ABFRAGE_ZEITLIMIT_MS });
     if (r.code !== 0 && !keinBefehl(r)) {
       nichtDa(grundVon("haben status", r.code));
-      eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo);
+      wieBisher();
       continue;
     }
     const zeichen = r.code === 0 ? zeichenAus(r.stdout) : KEIN_ZEICHEN;
     const { logo, fehler } = await logoHolen(k, logos, i, zeichen, neueLogos);
     if (fehler) {
       nichtDa(fehler);
-      eintrag({ farbe: vorher.farbe, logo: null }, vorher.logo);
-    } else eintrag(zeichen, logo);
+      wieBisher(anstehendAus(r.stdout));
+    } else eintrag(zeichen, logo, anstehendAus(r.stdout));
   }
   return { liste, nichtErreicht };
 }
@@ -318,9 +344,11 @@ export async function abgleichen(k: Kontext, portalDir: string, erstmals: boolea
   if (envWerte(envAlt).get("PORTAL_FIRMEN_FILE"))
     abbrechen(`${envPfad} nennt PORTAL_FIRMEN_FILE. portal schreibt PORTAL_FIRMEN, und mit beidem startet das Firmenportal nicht; nichts geändert.`);
   const portalUrl = envWerte(envAlt).get("PORTAL_URL") ?? "";
+  const ziel = anstehendZiel(envWerte(envAlt).get("PORTAL_ANSTEHEND_FILE"));
+  const alt = bisherige(envWerte(envAlt).get("PORTAL_FIRMEN") ?? "", await bisherAnstehend(portalDir, ziel));
   const { mitSso, ohneSso } = await auswaehlen(k);
   const neueLogos = new Map<string, Uint8Array>();
-  const { liste, nichtErreicht } = await eintraege(k, portalDir, mitSso, envWerte(envAlt).get("PORTAL_FIRMEN") ?? "", neueLogos);
+  const { liste, nichtErreicht } = await eintraege(k, portalDir, mitSso, alt, neueLogos);
 
   const envNeu = envSetzen(envAlt, "PORTAL_FIRMEN", liste.map(zeile).join(";"), true);
   const geleert: string[] = [];
@@ -344,6 +372,7 @@ export async function abgleichen(k: Kontext, portalDir: string, erstmals: boolea
     ...instanzen.map((d) => d.datei),
     offenDatei(portalDir, neustarts.offen),
   ]);
+  const angaben = await anstehendAblegen(portalDir, ziel, liste);
   const alle = [...mitSso.map((m) => m.i), ...ohneSso];
   const { gestartet, gestoppt, portalGestoppt } = await neuStarten(k, portalDir, neustarts.offen, neustarts.starten, neustarts.portalLaeuft, alle);
 
@@ -352,6 +381,8 @@ export async function abgleichen(k: Kontext, portalDir: string, erstmals: boolea
   if (geleert.length > 0) k.aus(`HABEN_FIRMEN geleert (die Liste kommt jetzt aus dem Firmenportal): ${geleert.join(" ")}`);
   if (ohneSso.length > 0) k.aus(`Ohne SSO, nicht im Firmenportal: ${ohneSso.map((i) => i.name).join(" ")}`);
   if (nichtErreicht.length > 0) k.aus(`Nicht erreicht, Farbe und Logo wie bisher: ${nichtErreicht.join(" ")}`);
+  for (const zeile of angaben.zeilen) k.aus(zeile);
+  if (angaben.warnung) k.fehler(angaben.warnung);
   if (gestoppt.length > 0) k.aus(`Gestoppt, nur die .env geändert: ${gestoppt.join(" ")}`);
   if (portalGestoppt) k.aus(`Das Firmenportal ist gestoppt; die Änderungen gelten nach: cd ${portalDir} && docker compose up -d`);
   k.aus(gestartet.length > 0 ? `Neu gestartet: ${gestartet.join(" ")}` : geaendert ? "Keine Neustarts nötig." : "Nichts geändert.");

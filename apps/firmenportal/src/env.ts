@@ -22,6 +22,8 @@ export interface PortalConfig {
   firmen: PortalFirma[];
   /** Mit PORTAL_FIRMEN_FILE: die Datei und was beim Start darin stand (firmenliste.ts) */
   firmenDatei?: { pfad: string; gelesen: Gelesen };
+  /** Datei mit überfälligen Rechnungen und nächster Frist je Firma (#4220, anstehend.ts); ohne sie zeigt die Seite keine */
+  anstehendDatei?: string;
   /** Verzeichnis der Logos (#1036); nur nötig, wenn die Firmenliste welche nennt */
   logos?: string;
   /** Ob http für loopback-Adressen des Anmeldedienstes gilt (nicht mit NODE_ENV=production) */
@@ -36,6 +38,8 @@ const schema = z.object({
   PORTAL_FIRMEN: z.string().default(""),
   /** Datei mit einer Firma je Zeile statt PORTAL_FIRMEN, ohne Neustart änderbar (#1284) */
   PORTAL_FIRMEN_FILE: z.string().optional(),
+  /** Überfällige Rechnungen und nächste Frist je Firma (#4220); ab Werk aus. Eine fehlende Datei verhindert den Start nicht */
+  PORTAL_ANSTEHEND_FILE: z.string().optional(),
   /** Verzeichnis mit den Logos, die die Firmenliste nennt (#1036), im Container schreibgeschützt eingebunden */
   PORTAL_LOGOS: z.string().optional(),
   OIDC_ISSUER: z.url(),
@@ -95,6 +99,7 @@ export function ladeKonfiguration(quelle: Record<string, string | undefined>): {
       groupsClaim: env.OIDC_GROUPS_CLAIM,
       ...firmen,
       ...(env.PORTAL_LOGOS ? { logos: env.PORTAL_LOGOS } : {}),
+      ...(env.PORTAL_ANSTEHEND_FILE ? { anstehendDatei: env.PORTAL_ANSTEHEND_FILE } : {}),
       httpLoopback,
     },
   };

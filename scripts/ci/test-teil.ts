@@ -20,10 +20,11 @@ const ECHTE_PDF = /echtePdf\s*:\s*true/;
 const TEST_AUFRUF = /\b(?:it|test)\s*(?:\.\s*(?:each|concurrent|skipIf)\s*)?\(/g;
 const EACH_MATRIX = /\b(?:it|test|describe)\s*\.\s*each\s*\(/g;
 const ISOLATION_NOETIG =
-  /\bvi\.(?:mock|doMock|stubEnv|stubGlobal|useFakeTimers|resetModules|spyOn)\b|\bprocess\.env\b|\bcloseDatabase\b|\bfreshDb\b|\bglobalThis\b|\bglobal\.fetch\b|\b(?:redirectTempDirs|removeAbandonedRunDirs|createRunDir|bank-sync|eb-zugang|runDuePruefwertMail|bankabrufTest)\b|@vitest-environment/;
+  /\bvi\.(?:mock|doMock|stubEnv|stubGlobal|useFakeTimers|resetModules|spyOn)\b|\bprocess\.env(?:\.[A-Za-z0-9_]+|\[[^\]]+\])\s*(?:\?\?|\|\||&&|\+)?=(?!=)|\bdelete\s+process\.env\b|\bObject\.assign\(\s*process\.env\b|\bReflect\.(?:set|deleteProperty)\(\s*process\.env\b|\bcloseDatabase\b|\bfreshDb\b|\bglobalThis\b|\bglobal\.fetch\b|\b(?:redirectTempDirs|removeAbandonedRunDirs|createRunDir|bank-sync|eb-zugang|runDuePruefwertMail|bankabrufTest)\b|@vitest-environment/;
 
 /**
- * Prüft, ob eine Testdatei Modul-Mocks, Env-/Global-Änderungen oder eigene Umgebungen nutzt und daher isoliert laufen muss.
+ * Prüft, ob eine Testdatei Modul-Mocks, Env-Schreibzugriffe, Global-Änderungen oder eigene Umgebungen nutzt und daher
+ * isoliert laufen muss. Reines Lesen von `process.env` (z. B. `TEST_DATABASE_URL`, `CI`) verlangt keine Isolation.
  * Geprüft wird nur die Datei selbst: Ein Helfer, der für sie eigene Werte in `process.env` setzt, steht mit Namen in
  * ISOLATION_NOETIG. `setupTestDb` gehört nicht dazu, es setzt überall dieselben.
  */
@@ -151,11 +152,19 @@ if (import.meta.main) {
     liste.map((pfad) => ({ pfad, gewicht: gewichtFuer(inhalte.get(pfad)!, pfad) })),
     gemessen,
   );
-  const gewaehlt = verteileDateien(dateien, gesamt)[teil - 1] ?? [];
-  const ohneIsolation = gewaehlt.filter((pfad) => !brauchtIsolation(inhalte.get(pfad)!));
-  const mitIsolation = gewaehlt.filter((pfad) => brauchtIsolation(inhalte.get(pfad)!));
+  // Geteilte und isolierte Dateien getrennt per LPT verteilen, damit kein Teil deutlich mehr isolierte Import-Last trägt
+  const ohneIsolation =
+    verteileDateien(
+      dateien.filter(({ pfad }) => !brauchtIsolation(inhalte.get(pfad)!)),
+      gesamt,
+    )[teil - 1] ?? [];
+  const mitIsolation =
+    verteileDateien(
+      dateien.filter(({ pfad }) => brauchtIsolation(inhalte.get(pfad)!)),
+      gesamt,
+    )[gesamt - teil] ?? [];
   console.log(
-    `Vitest-Teil ${teil}/${gesamt}: ${gewaehlt.length} von ${dateien.length} Dateien (${ohneIsolation.length} geteilt, ${mitIsolation.length} isoliert)`,
+    `Vitest-Teil ${teil}/${gesamt}: ${ohneIsolation.length + mitIsolation.length} von ${dateien.length} Dateien (${ohneIsolation.length} geteilt, ${mitIsolation.length} isoliert)`,
   );
   const ordner = mkdtempSync(join(tmpdir(), "vitest-bericht-"));
   try {

@@ -49,7 +49,7 @@ Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
 | `entfernen <name>` | Räumt nach dem Löschen einer Instanz den gemeinsamen Caddy auf, siehe [Instanz löschen](installation-instanzen-uebergabe.md#instanz-löschen) |
 | `firmen [<name> …]` | Schreibt die Liste für [Firma wechseln](installation-instanzen-von-hand.md#firma-wechseln) in die `.env` der Instanzen und startet laufende Apps neu |
 | `backup-zeit <name> HH:MM` | Ändert die Uhrzeit des täglichen Backups einer Instanz (`BACKUP_TIME` in der `.env`) und startet nur den Dienst `backup` neu; App und Datenbank laufen weiter. Läuft die Instanz nicht, ändert er nur die `.env`. Warum man die Zeiten verteilt, steht unter [Uhrzeit des Backups ändern](installation-backup.md#uhrzeit-des-backups-ändern) |
-| `portal [<domain> --oidc-…]` | Richtet beim ersten Aufruf das [Firmenportal](installation-firmenportal.md#firmenportal) ein und gleicht es danach mit den Instanzen mit SSO ab |
+| `portal [<domain> --oidc-…]` | Richtet beim ersten Aufruf das [Firmenportal](installation-firmenportal.md#firmenportal) ein und gleicht es danach mit den Instanzen mit SSO ab, auf Wunsch samt [überfälligen Rechnungen und nächster Frist](installation-firmenportal.md#überfällige-rechnungen-und-nächste-frist) |
 
 Bei `update` folgen auf das Backup die neue Version in `compose.override.yml`, das Laden der Images und `up -d`. Das Werkzeug wartet auf eine gesunde App. Gestoppte Instanzen überspringt es. Lässt sich die Version nicht laden, steht wieder die alte in der Datei. Beim ersten Fehler hält es an ([Update zurücknehmen](installation-updates.md#update-zurücknehmen)).
 

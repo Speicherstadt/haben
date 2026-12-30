@@ -404,6 +404,17 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(sent).toHaveLength(0);
   }, 30_000);
 
+  it("sendet eine von Hand als versendet markierte Rechnung bei einem wiederholten Aufruf nicht noch einmal (#4488)", async () => {
+    await mailSettings();
+    const draft = await ebayDraft();
+    mailFails = true;
+    expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: true, versand: { status: "fehlgeschlagen" } });
+    mailFails = false;
+    await rechnungen.markDispatched(actor, { invoiceId: draft.id, sentOn: "2026-09-02", channel: "post" }, "2026-09-02");
+    expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "schon_gesendet" } });
+    expect(sent).toHaveLength(0);
+  }, 30_000);
+
   it("zwei gleichzeitige Aufrufe liefern beide die Rechnung, statt dass einer mit 422 scheitert", async () => {
     const draft = await ebayDraft();
     const results = await Promise.all([run(draft.id), run(draft.id)]);

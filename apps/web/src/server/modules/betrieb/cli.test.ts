@@ -14,7 +14,8 @@ describe("haben: Argumente der Befehle", () => {
   it.each([
     ["ohne Befehl", []],
     ["unbekannter Befehl", ["nichtda"]],
-    ["zu viele Wörter", ["status", "foo"]],
+    ["status (startet deploy/haben.sh)", ["status"]],
+    ["zu viele Wörter", ["kennzeichen", "foo"]],
     ["--json bei kennzeichen", ["kennzeichen", "--json"]],
     ["--json bei dateien-aufraeumen", ["dateien-aufraeumen", "--json"]],
     ["--json ohne Befehl", ["--json"]],
@@ -22,8 +23,8 @@ describe("haben: Argumente der Befehle", () => {
     ["--loeschen bei eric pruefen", ["eric", "pruefen", "--loeschen"]],
     ["--help und --json bei kennzeichen", ["kennzeichen", "--help", "--json"]],
     ["--help und --json bei dateien-aufraeumen", ["dateien-aufraeumen", "--help", "--json"]],
-    ["--help und --loeschen bei status", ["status", "--help", "--loeschen"]],
-    ["zwei Wörter und --help", ["status", "foo", "--help"]],
+    ["--help und --loeschen bei kennzeichen", ["kennzeichen", "--help", "--loeschen"]],
+    ["zwei Wörter und --help", ["kennzeichen", "foo", "--help"]],
     ["hilfe mit --json", ["hilfe", "--json"]],
     ["--help mit --json ohne Befehl", ["--help", "--json"]],
   ])("lehnt %s mit Exit-Code 2 und der Hilfe ab", (_, args) => {

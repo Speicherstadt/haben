@@ -28,10 +28,10 @@ const HAKEN = "; dann setz den Haken unter den Positionen";
 /** Bei § 13b und Erwerb nimmt das Buchen nur 19 und 7 % an, unabhängig vom Datum (taxRatesOn) */
 const DEUTSCHER_SATZ = "Bei § 13b und innergemeinschaftlichem Erwerb gilt der deutsche Satz: Ergänze die Position mit dem Nettobetrag zu 19 oder 7 %";
 /**
- * Ausländische Umsatzsteuer zählt zum Aufwand. Netto eingegeben ließe der Wechsel auf 0 % die Steuer als Rest stehen, und an
- * der gelesenen Steuer ohne Position hält das Buchen an (Belegseite, „Satz ohne Position“).
+ * Ausländische Umsatzsteuer und Versicherungsteuer (#4478) zählen zum Aufwand. Netto eingegeben ließe der Wechsel auf 0 %
+ * die Steuer als Rest stehen, und an der gelesenen Steuer ohne Position hält das Buchen an (Belegseite, „Satz ohne Position“).
  */
-const bruttoNull = (saetze: readonly string[]) =>
+export const bruttoNull = (saetze: readonly string[]) =>
   `Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen die ${saetze.length > 1 ? "Zeilen" : "Zeile"} zu ${saetze.join(" und ")}`;
 
 const prozentAus = (text: string) => (text.length > MAX_ZEICHEN ? null : parsePercent(text));

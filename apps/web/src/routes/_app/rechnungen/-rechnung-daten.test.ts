@@ -26,13 +26,15 @@ describe("Nächster Schritt einer festgeschriebenen Rechnung", () => {
     expect(naechsterSchritt({ listStatus: null, beimKunden: false, mahnwesen: true })).toBeNull();
   });
 
-  it("beim Kunden: per E-Mail versendet, beim Umzug übernommen oder aus einem anderen Programm, nicht nach einem fehlgeschlagenen Versand", () => {
+  it("beim Kunden: per E-Mail versendet, von Hand markiert, beim Umzug übernommen oder aus einem anderen Programm, nicht nach einem fehlgeschlagenen Versand", () => {
     const rechnung = { lexofficeVoucherId: null, externalSource: null };
     const mail = (kind: string, ok: boolean) => ({ kind, ok });
-    const fall = (invoice: object, mails: object[] = []) => beimKunden({ invoice, mails } as unknown as Parameters<typeof beimKunden>[0]);
+    const fall = (invoice: object, mails: object[] = [], manualDispatch: object | null = null) =>
+      beimKunden({ invoice, mails, manualDispatch } as unknown as Parameters<typeof beimKunden>[0]);
     expect(fall(rechnung)).toBe(false);
     expect(fall(rechnung, [mail("rechnung", false), mail("mahnung", true)])).toBe(false);
     expect(fall(rechnung, [mail("rechnung", true)])).toBe(true);
+    expect(fall(rechnung, [], { sentOn: "2026-12-28", channel: "post", note: null })).toBe(true);
     expect(fall({ ...rechnung, lexofficeVoucherId: "8f6f1c1e-0000-4000-8000-000000000001" })).toBe(true);
     expect(fall({ ...rechnung, externalSource: "fremdsystem" })).toBe(true);
     expect(fall({ ...rechnung, externalSource: "api" })).toBe(false);

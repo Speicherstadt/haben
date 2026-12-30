@@ -38,7 +38,7 @@ export interface Todo {
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
   kontakt?: string;
-  /** Der Beleg, wenn to „/rechnungen/$id“ oder „/angebote/$id“ ist; der Link führt zur Karte „Per E-Mail“ */
+  /** Der Beleg, wenn to „/rechnungen/$id“ oder „/angebote/$id“ ist; der Link führt zur Karte mit dem Versand */
   beleg?: string;
   /** Das Konto, wenn to „/bank“ ist; ohne Angabe alle, das Standardkonto versteckte sonst offene Umsätze anderer */
   konto?: string;

@@ -6,6 +6,8 @@ import {
   dunningMailDraft,
   invoiceMailDraft,
   invoiceMailSchema,
+  manualDispatchSchema,
+  markDispatched,
   offeneRechnungenMailDraft,
   outgoingMailSchema,
   planMail,
@@ -19,9 +21,12 @@ import {
   sendQuoteReminderMail,
   sendRatenzahlungMail,
   uebersichtMailSchema,
+  unmarkDispatched,
 } from "../modules/rechnungen/index.ts";
 import { UserError } from "../errors.ts";
-import { verkaufMiddleware } from "../middleware.ts";
+import { authMiddleware, verkaufMiddleware } from "../middleware.ts";
+import { today } from "../today.ts";
+import { detailId } from "./schemas.ts";
 
 /** Bei der Übersicht offener Rechnungen (#4060) ist `id` der Kontakt, sonst der Beleg */
 const target = z.object({ kind: z.enum(["rechnung", "mahnung", "angebot", "nachfassen", "uebersicht", "ratenzahlung"]), id: z.uuid() });
@@ -108,3 +113,14 @@ export const dismissUndeliveredMail = createServerFn({ method: "POST" })
     nurAngebot(context.user.role, doc.kind);
     await dismissUndelivered(context.user.id, doc, bounceIds);
   });
+
+/** „Als versendet markieren …“ an der Rechnung (#4488), gesendet wird dabei nichts */
+export const markDispatchedFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(manualDispatchSchema)
+  .handler(({ data, context }) => markDispatched(context.user.id, data, today()));
+
+export const unmarkDispatchedFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(detailId)
+  .handler(({ data, context }) => unmarkDispatched(context.user.id, data));

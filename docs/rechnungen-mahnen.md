@@ -109,7 +109,7 @@ Haben hält eine Erinnerung an und nennt den Grund, wenn
     - Vom Rechnungsdatum bis vor höchstens drei Tagen müssen sie ohne Lücke da sein.
     - Umsätze von Hand und gefilterte Exporte zählen nicht.
     - Nennt eine Datei weder Zeitraum noch Saldo, etwa von N26, C24 oder der Commerzbank, zählen ihr erster und letzter Umsatz. Ob zwischen zwei solchen Dateien eine fehlt, erkennt Haben nicht.
-- Haben die Rechnung nicht per E-Mail gesendet hat,
+- Haben die Rechnung nicht per E-Mail gesendet hat, auch wenn sie [als versendet markiert](rechnungen-versenden.md#anders-versendet) ist,
 - die Rechnung vom Mahnen [ausgenommen](#vom-mahnen-ausnehmen), abgetreten, als bereits bezahlt ausgestellt oder in fremder Währung ist oder per Lastschrift eingezogen wird.
 
 Beim Senden prüft Haben jede Rechnung noch einmal.
