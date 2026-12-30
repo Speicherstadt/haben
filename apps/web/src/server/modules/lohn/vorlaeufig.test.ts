@@ -61,4 +61,16 @@ describe.skipIf(!testDatabaseUrl)("Lohnsteuer 2027 vorläufig (Postgres)", () =>
     expect(text).toContain("Auszahlungsbetrag");
     expect(text).not.toContain("vorläufig");
   });
+
+  // Gilt der PAP 2027, sagt das Jahr nicht mehr, womit ein offener Entwurf gerechnet ist; 2026 steht hier für ein Jahr mit eigenem PAP
+  it.each([
+    ["mit Vermerk gespeichert, Jahr mit eigenem PAP", 2026, [VERMERK], true],
+    ["ohne Vermerk gespeichert, Jahr nach der Übergangsregel", 2027, [], false],
+  ] as const)("Das PDF nimmt den Vermerk aus der gespeicherten Abrechnung, nicht aus dem Jahr: %s", async (_, year, hinweise, erwartet) => {
+    const p = await abgerechnet(GGF, year, 1);
+    await sql`update payslips set hinweise = ${JSON.stringify(hinweise)}::jsonb where id = ${p.id}`;
+    const text = await pdfText(p.id, `${year}-01-28`);
+    expect(text).toContain("Auszahlungsbetrag");
+    expect(text.includes(VERMERK)).toBe(erwartet);
+  });
 });

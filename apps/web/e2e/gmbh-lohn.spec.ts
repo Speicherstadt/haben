@@ -131,9 +131,12 @@ test("Sphären an KOST1 erfassen, auswerten und wieder ausschalten (#497)", asyn
  * Programmablaufplan des Jahres ab: BMF-Steuerrechner, 6.000 € in Klasse I ohne Renten- und Arbeitslosenversicherung,
  * KVZ 2,9 %, kinderlos, evangelisch.
  */
-const LOHN_BMF: Record<number, { lohnsteuer: string; kirchensteuer: string; auszahlung: string; gesamt: string }> = {
-  // gesamt: Kz 83 der Lohnsteuer-Anmeldung, Lohnsteuer und Kirchensteuer (kein Soli unter der Freigrenze)
-  2026: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36" },
+const LOHN_BMF: Record<number, { lohnsteuer: string; kirchensteuer: string; auszahlung: string; gesamt: string; kvMinijob: string }> = {
+  // gesamt: Kz 83 der Lohnsteuer-Anmeldung, Lohnsteuer und Kirchensteuer (kein Soli unter der Freigrenze); kvMinijob: Pauschalbeitrag zur
+  // Krankenversicherung auf 520 € (§ 249b SGB V: 2026 13 %, ab 2027 17,5 %)
+  2026: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36", kvMinijob: "67,60" },
+  // Vorläufig nach dem PAP 2026 (BMF-Schreiben vom 4.12.2026); mit dem PAP 2027 neu aus dem BMF-Steuerrechner
+  2027: { lohnsteuer: "1.289,33", kirchensteuer: "116,03", auszahlung: "4.594,64", gesamt: "1.405,36", kvMinijob: "91,00" },
 };
 const [lohnJahr, lohnMonat, lohnTag] = currentDay().split("-").map(Number) as [number, number, number];
 const mm = String(lohnMonat).padStart(2, "0");
@@ -428,10 +431,11 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
 /*
  * SV-Meldeportal im laufenden Monat (docs/lohn-sv.md): Minijob ab dem Ersten anlegen, abrechnen und festschreiben;
  * die Ausfüllliste zeigt den Beitragsnachweis an die Minijob-Zentrale und die Anmeldung, der Vermerk mit Protokoll
- * erledigt die Frist. Läuft nach der Lohnsteuerbescheinigung, damit deren Personalnummern unverändert bleiben. Beträge: 520 € × 13 % KV-Pauschale = 67,60 €, × 2 % Pauschsteuer = 10,40 €.
+ * erledigt die Frist. Läuft nach der Lohnsteuerbescheinigung, damit deren Personalnummern unverändert bleiben. Beträge: 520 € × 2 % Pauschsteuer = 10,40 €, Krankenversicherung je Jahr in LOHN_BMF.
  */
 test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen, Abgabe mit Protokoll vermerken", async () => {
-  test.skip(!LOHN_BMF[lohnJahr], `Werte für ${lohnJahr} fehlen`);
+  const bmf = LOHN_BMF[lohnJahr];
+  test.skip(!bmf, `Werte für ${lohnJahr} fehlen`);
   await go("/lohn/mitarbeiter/neu");
   const form = page.getByRole("form", { name: "Stammdaten des Mitarbeiters" });
   await form.getByLabel("Vorname").fill("Mia");
@@ -477,7 +481,7 @@ test("SV-Meldeportal: Minijob abrechnen, Beitragsnachweis und Anmeldung abtippen
   const nachweis = page.getByRole("region", { name: `Beitragsnachweis ${lohnMonatsname} ${lohnJahr} · Minijob-Zentrale` });
   await expect(nachweis.getByText("Offen", { exact: true })).toBeVisible();
   await expect(nachweis.getByRole("row", { name: /Betriebsnummer der Einzugsstelle/ })).toContainText("98000006");
-  await expect(nachweis.getByRole("row", { name: /Pauschalbeiträge zur Krankenversicherung/ })).toContainText("67,60");
+  await expect(nachweis.getByRole("row", { name: /Pauschalbeiträge zur Krankenversicherung/ })).toContainText(bmf!.kvMinijob);
   await expect(nachweis.getByRole("row", { name: /Einheitliche Pauschsteuer/ })).toContainText("10,40");
   await expect(nachweis.getByRole("row", { name: /Steuernummer des Arbeitgebers/ })).toContainText("60 145 12347");
 
