@@ -40,7 +40,7 @@ const testbank = {
       key: "giro",
       iban: GIRO,
       produkt: "Girokonto",
-      umsaetze: [{ tag: tag(-41), betrag: "-1.00", name: "Vor dem Abruf", zweck: "nicht holen", ref: "G0" }, MIETE, RECHNUNG, OHNE_REFERENZ, VORGEMERKT],
+      umsaetze: [{ tag: addDays(AB, -1), betrag: "-1.00", name: "Vor dem Abruf", zweck: "nicht holen", ref: "G0" }, MIETE, RECHNUNG, OHNE_REFERENZ, VORGEMERKT],
     },
   ],
 };
