@@ -26,6 +26,9 @@ export const STEUERSAETZE = [
   { value: "0", label: "0 %" },
 ];
 
+/** Ohne Umsatzsteuer „–“ wie auf dem Blatt: „0 %“ läse sich wie der Nullsteuersatz (§ 12 Abs. 3 UStG), der ausgewiesen wird (#4498) */
+const OHNE_STEUERSATZ = [{ value: "0", label: "–" }];
+
 /**
  * Meldung eines Felds der Position aus useSubmitCheck. Rot erst, wenn eine Aktion an ihm scheitert (Speichern,
  * Festschreiben, Als Artikel speichern), nicht schon beim Verlassen der Position (#355)
@@ -178,7 +181,7 @@ export function LineZahlen({
             {...control}
             label={`Steuersatz Position ${nummer}`}
             value={String(fixedRate ?? line.taxRate)}
-            options={STEUERSAETZE}
+            options={preisBasis ? STEUERSAETZE : OHNE_STEUERSATZ}
             disabled={fixedRate !== null}
             onChange={(rate) => update({ taxRate: Number(rate) as 1900 | 700 | 0 })}
           />

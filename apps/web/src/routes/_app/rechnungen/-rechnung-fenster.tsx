@@ -50,6 +50,7 @@ export function RechnungFenster({
 function RechnungAngaben({ invoice, rolle }: { invoice: Rechnungszeile; rolle: string }) {
   const { daten, fehler } = useVorschauDaten(invoice.id, ladeRechnung, JSON.stringify(invoice));
   const { wort } = belegartWorte(invoice.documentType);
+  const steuerAusgewiesen = weistSteuerAus(invoice.taxTreatment);
   return (
     <>
       <section className="card" aria-label={invoice.documentType ? `Daten der ${wort}` : "Rechnungsdaten"}>
@@ -58,10 +59,14 @@ function RechnungAngaben({ invoice, rolle }: { invoice: Rechnungszeile; rolle: s
           <dd>{invoice.number ?? "–"}</dd>
           <dt>Datum</dt>
           <dd>{formatDate(invoice.issueDate)}</dd>
-          <dt>{summenName(weistSteuerAus(invoice.taxTreatment))}</dt>
+          <dt>{summenName(steuerAusgewiesen)}</dt>
           <dd>{formatEuro(invoice.gross)}</dd>
-          <dt>Steuersatz</dt>
-          <dd>{daten ? formatSaetze(daten.lines.map((l) => l.taxRate)) : "…"}</dd>
+          {steuerAusgewiesen && (
+            <>
+              <dt>Steuersatz</dt>
+              <dd>{daten ? formatSaetze(daten.lines.map((l) => l.taxRate)) : "…"}</dd>
+            </>
+          )}
         </dl>
         <InvoiceStatus invoice={invoice} />
         <Link to="/rechnungen/$id" params={{ id: invoice.id }} className="btn">

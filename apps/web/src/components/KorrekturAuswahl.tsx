@@ -9,7 +9,7 @@ export type KorrekturPosition = Pick<
   "id" | "description" | "quantity" | "unit" | "unitPrice" | "taxRate" | "discountAmount" | "discountPercent"
 > & { nummer: string };
 
-function Positionsangabe({ zeile, waehrung }: { zeile: KorrekturPosition; waehrung: string }) {
+function Positionsangabe({ zeile, waehrung, mitSteuersatz }: { zeile: KorrekturPosition; waehrung: string; mitSteuersatz: boolean }) {
   const discount = discountFromColumns(zeile.discountPercent, zeile.discountAmount);
   const betrag = discountedLineAmount({ ...zeile, discount });
   return (
@@ -17,7 +17,8 @@ function Positionsangabe({ zeile, waehrung }: { zeile: KorrekturPosition; waehru
       <span className="korrektur-bezeichnung">
         {zeile.nummer}. {zeile.description}
         <span className="small muted">
-          {formatQuantityWithUnit(zeile.quantity, zeile.unit)} · {formatRate(zeile.taxRate)}
+          {formatQuantityWithUnit(zeile.quantity, zeile.unit)}
+          {mitSteuersatz && ` · ${formatRate(zeile.taxRate)}`}
         </span>
       </span>
       <span className="num">{formatCurrency(betrag, waehrung)}</span>
@@ -69,7 +70,7 @@ export function KorrekturAuswahl({
                   setIds((alt) => (checked ? [...alt, zeile.id] : alt.filter((id) => id !== zeile.id)));
                 }}
               />
-              <Positionsangabe zeile={zeile} waehrung={waehrung} />
+              <Positionsangabe zeile={zeile} waehrung={waehrung} mitSteuersatz={preise !== null} />
             </label>
           ))}
         </fieldset>

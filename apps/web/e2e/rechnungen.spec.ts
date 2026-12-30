@@ -372,6 +372,7 @@ test("Ohne Umsatzsteuer nennen die Editoren weder netto noch brutto, der Wechsel
   const positionen = page.getByRole("region", { name: "Positionen", exact: true });
   const steuer = page.getByLabel("Umsatzsteuer", { exact: true });
   const preis = (name: string) => positionen.getByLabel(`${name} Position 1 in Euro`, { exact: true });
+  const satz = positionen.getByLabel("Steuersatz Position 1", { exact: true });
   for (const [route, abschnitt] of [
     ["/rechnungen/neu", "Steuer und Währung"],
     ["/angebote/neu", "Steuer und Währung"],
@@ -386,9 +387,13 @@ test("Ohne Umsatzsteuer nennen die Editoren weder netto noch brutto, der Wechsel
       await pickOption(steuer, TAX_TREATMENTS.reverse_charge.label);
       await expect(preis("Einzelpreis")).toHaveValue("100,00");
       await expect(positionen.getByText("Betrag", { exact: true })).toBeVisible();
+      await expect(satz).toHaveText("–");
+      await expect(satz).toBeDisabled();
       await expect(positionen).not.toContainText(/netto|brutto/i);
 
       await pickOption(steuer, TAX_TREATMENTS.regulaer.label);
+      await expect(satz).toHaveText(/^\d+ %$/);
+      await expect(satz).toBeEnabled();
       await expect(preis("Einzelpreis netto")).toHaveValue("100,00");
       await expect(positionen.getByText("Gesamt netto", { exact: true })).toBeVisible();
     });

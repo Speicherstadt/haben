@@ -88,6 +88,13 @@ describe("Position im Editor", () => {
     expect(html).toContain('<span class="line-cell-label">Betrag</span>');
   });
 
+  it("zeigt ohne Umsatzsteuer „–“ statt „0 %“, den Nullsteuersatz weiter als „0 %“ (#4498)", () => {
+    const satz = (html: string) => /aria-label="Steuersatz Position 1"[^>]*>.*?<span class="select-value">([^<]*)</.exec(html)?.[1];
+    expect(satz(render({ taxRate: 0 }, null))).toBe("–");
+    expect(satz(render({ taxRate: 0 }))).toBe("0 %");
+    expect(satz(render({ taxRate: 0 }, "brutto"))).toBe("0 %");
+  });
+
   it("rechnet den Betrag in der Währung des Belegs (#2063)", () => {
     const line = { ...emptyLine("Std.", 1900), description: "Beratung", quantity: "1", unitPrice: "4800" };
     const editor = {
