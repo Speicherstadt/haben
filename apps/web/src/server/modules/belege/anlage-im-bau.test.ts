@@ -348,4 +348,17 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
     await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
   });
+
+  it("Rest zurücknehmen nach der Frist hebt die Zuordnung zu einer Anlage auf, die noch im Bau ist", async () => {
+    await reset();
+    const { id } = await imBau();
+    // Abzug 2020: Die Frist endete 2023 (§ 7g Abs. 3 EStG); die Anlage ist noch im Bau, hinzugerechnet wurde nichts
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 400_000, nutzungBestaetigt: true });
+    await expect(iab.iabRestZuruecknehmen(actor, abzug.id)).resolves.toBe(400_000);
+    // Die Zuordnung bindet danach nichts mehr und steht der Fertigstellung nicht im Weg
+    expect((await iab.iabZuordnungen()).filter((z) => z.assetId === id)).toEqual([]);
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
+    expect((await zeileIm(id, 2026)).steuerlicheAnschaffungskosten).toBe(1_800_000);
+  });
 });
