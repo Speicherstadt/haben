@@ -1,5 +1,5 @@
 import { withAdditions } from "./asset-nachtrag.ts";
-import { constructionRow, imBau, underConstructionIn, planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
+import { constructionRow, underConstructionIn, planDerAnlage, scheduleInput, scheduleOf, zaehltImJahr } from "./asset-plan.ts";
 import { UserError } from "../../errors.ts";
 import {
   germanDay,
@@ -15,6 +15,7 @@ import {
   type PrivateUse,
   iabAbgangZuFrueh,
   nutztHandelsplan,
+  isUnderConstruction,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { z } from "zod";
@@ -103,7 +104,7 @@ export function yearPlan(
   herabsetzung = 0,
 ) {
   // Die Herabsetzung nach § 7g Abs. 2 EStG gehört ins Jahr der Anschaffung, bei einer Anlage im Bau der Fertigstellung
-  const minderung = tax && !imBau(asset) && wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) === year ? herabsetzung : 0;
+  const minderung = tax && !isUnderConstruction(asset) && wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat) === year ? herabsetzung : 0;
   const { schedule, fehler } = planDerAnlage(asset, year, { beginnMonat, tax, herabsetzung });
   const row = schedule.find((r) => r.year === year) ?? null;
   const privateUse = privateUseForYear(asset, year, kleinunternehmer);
@@ -191,6 +192,8 @@ export async function getAsset(id: string) {
   const beginnMonat = company.wirtschaftsjahrBeginn;
   return {
     asset,
+    // Anlage im Bau (#3466): ohne Plan, mit dem Formular „Fertigstellen“
+    underConstruction: isUnderConstruction(asset),
     schedule: scheduleOf(asset, wirtschaftsjahrZu(germanDay(), { beginnMonat }).jahr, {
       beginnMonat,
       tax: !nutztHandelsplan(company.rechtsform),
@@ -317,7 +320,7 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
     if (iab !== undefined && (next.cost !== asset.cost || next.acquisitionDate !== asset.acquisitionDate || next.openingDate !== asset.openingDate)) {
       throw new AssetUserError("Anschaffungskosten, Anschaffungsdatum und Eröffnungswert sind durch die IAB-Zuordnung gebunden.");
     }
-    if (imBau(asset)) {
+    if (isUnderConstruction(asset)) {
       // Bis zur Fertigstellung kein Plan (asset-bau.ts); Art, Methode und Nutzungsdauer setzt erst die Fertigstellung fest
       if (next.specialDepreciation.length > 0 || next.disposalDate !== null || next.privateUse !== null)
         throw new AssetUserError("Eine Anlage im Bau hat bis zur Fertigstellung keine Sonder-AfA, keinen Abgang und keine Privatnutzung.");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { depreciationSchedule, type ScheduleAsset } from "./afa.ts";
-import { asCompleted, completionIssues, constructionCost } from "./afa-herstellung.ts";
+import { asCompleted, completionIssues, constructionAccountIssues, constructionCost, isUnderConstruction } from "./afa-herstellung.ts";
 
 /*
  * Beispiel aus #3466: Rechnungen über 10.000 € (März 2026), 5.000 € (Juni 2026) und 3.000 € (September 2026), fertig im
@@ -67,5 +67,14 @@ describe("Anlage im Bau (#3466)", () => {
     expect(completionIssues({ ...basis, datum: "2027-02-15", method: "gwg" })).toEqual([
       "Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben",
     ]);
+  });
+
+  it("im Bau nur mit Konto im Bau und ohne Umbuchung; ein Konto im Bau aus dem anderen Kontenrahmen meldet sich", () => {
+    expect(isUnderConstruction({ constructionAccount: "0498", completionEntryId: null })).toBe(true);
+    expect(isUnderConstruction({ constructionAccount: "0498", completionEntryId: "e1" })).toBe(false);
+    expect(isUnderConstruction({ constructionAccount: null, completionEntryId: null })).toBe(false);
+    expect(constructionAccountIssues("0498", "SKR03")).toEqual([]);
+    expect(constructionAccountIssues("0785", "SKR04")).toEqual([]);
+    expect(constructionAccountIssues("0498", "SKR04")).toEqual(["Die Anlage steht auf Konto 0498 eines früheren Kontenrahmens"]);
   });
 });

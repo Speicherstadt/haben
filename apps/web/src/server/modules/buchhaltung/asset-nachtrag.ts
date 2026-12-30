@@ -1,6 +1,5 @@
 import {
   additionParts,
-  ASSET_ACCOUNTS,
   assetAccount,
   assetIssues,
   type Cents,
@@ -9,11 +8,14 @@ import {
   type ScheduleYear,
   wertgrenzenIssues,
   wirtschaftsjahrNummer,
+  isUnderConstruction,
+  constructionAccountIssues,
+  earlierChartIssue,
 } from "@haben/core";
 import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { Company } from "../stammdaten/index.ts";
-import { imBau, scheduleInput } from "./asset-plan.ts";
+import { scheduleInput } from "./asset-plan.ts";
 import { belegNetto, nettoNachMinderung } from "./asset-wertgrenzen.ts";
 import { type Asset, type AssetRow, assetsOfDocument } from "./assets.ts";
 import { iabHerabsetzungen } from "./iab.ts";
@@ -94,16 +96,14 @@ export interface AdditionInput {
  * keine Sperre durch einen Investitionsabzugsbetrag; der kommt erst im Jahr der Fertigstellung zum Zug (§ 7g Abs. 2 EStG).
  */
 function constructionProblems(company: Company, asset: Asset, input: AdditionInput): string[] {
-  const problems: string[] = [];
-  if (asset.constructionAccount !== ASSET_ACCOUNTS[company.kontenrahmen].imBau)
-    problems.push(`Die Anlage steht auf Konto ${asset.constructionAccount} eines früheren Kontenrahmens`);
+  const problems = constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen);
   if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");
   return problems;
 }
 
 /** Warum die Anlage diese nachträglichen Kosten nicht annimmt; leer = in Ordnung */
 export async function additionProblems(q: Db | Tx, company: Company, asset: Asset, input: AdditionInput): Promise<string[]> {
-  if (imBau(asset)) return constructionProblems(company, asset, input);
+  if (isUnderConstruction(asset)) return constructionProblems(company, asset, input);
   // Bis zur Fertigstellung sind es Herstellungskosten; sie stünden nach der Umbuchung noch auf dem Konto im Bau
   if (asset.completionEntryId && input.date <= asset.acquisitionDate)
     return [`Die Anlage ist am ${datumDeutsch(asset.acquisitionDate)} fertiggestellt; Kosten bis zu diesem Tag nimmt sie nicht mehr an`];
@@ -116,8 +116,7 @@ export async function additionProblems(q: Db | Tx, company: Company, asset: Asse
   const mitNachtrag: Asset = { ...asset, additions: [...asset.additions, { date: input.date, amount: input.net, documentId: "", documentAssetNumber: 1 }] };
   const problems = assetIssues({ ...scheduleInput(mitNachtrag, { beginnMonat }), specialDepreciation: asset.specialDepreciation });
   // Ein Wechsel des Kontenrahmens ließe Beleg und AfA auf verschiedene Konten buchen
-  if (assetAccount(asset.kind, asset.method, company.kontenrahmen) !== asset.account)
-    problems.push(`Die Anlage steht auf Konto ${asset.account} eines früheren Kontenrahmens`);
+  if (assetAccount(asset.kind, asset.method, company.kontenrahmen) !== asset.account) problems.push(earlierChartIssue(asset.account));
   if ((await iabHerabsetzungen([asset.id], q)).has(asset.id))
     problems.push("Mit zugeordnetem Investitionsabzugsbetrag nimmt die Anlage keine nachträglichen Anschaffungskosten an");
   if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");

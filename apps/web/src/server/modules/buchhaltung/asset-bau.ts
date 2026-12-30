@@ -1,5 +1,4 @@
 import {
-  ASSET_ACCOUNTS,
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
   AssetError,
@@ -10,6 +9,8 @@ import {
   iabAnlagenbasis,
   inBasisPoints,
   wirtschaftsjahrNummer,
+  isUnderConstruction,
+  constructionAccountIssues,
 } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -18,7 +19,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { withAdditions } from "./asset-nachtrag.ts";
 import { elektroIssues, methodValues } from "./asset-methoden.ts";
-import { imBau, scheduleInput } from "./asset-plan.ts";
+import { scheduleInput } from "./asset-plan.ts";
 import { type Asset, AssetUserError, issuesMessage } from "./assets.ts";
 import { openBooks, post } from "./ledger.ts";
 
@@ -74,7 +75,7 @@ export async function completeAsset(actor: string, id: string, input: AssetCompl
   return withActor(actor, async (tx) => {
     const [asset] = await withAdditions(tx, await tx.select().from(schema.assets).where(eq(schema.assets.id, id)).for("update"));
     if (!asset) throw new AssetUserError("Anlage nicht gefunden.");
-    if (!imBau(asset)) throw new AssetUserError("Die Anlage ist nicht im Bau.");
+    if (!isUnderConstruction(asset)) throw new AssetUserError("Die Anlage ist nicht im Bau.");
     const books = await openBooks(tx);
     const company = await loadCompany(tx);
     const beginnMonat = company.wirtschaftsjahrBeginn;
@@ -93,9 +94,7 @@ export async function completeAsset(actor: string, id: string, input: AssetCompl
       ...completionIssues({ datum: data.date, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
       ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(scheduleInput(next, { beginnMonat }))),
       ...elektroIssues(next, company.rechtsform),
-      ...(asset.constructionAccount === ASSET_ACCOUNTS[company.kontenrahmen].imBau
-        ? []
-        : [`Die Anlage steht auf Konto ${asset.constructionAccount} eines früheren Kontenrahmens`]),
+      ...constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen),
       ...(await iabProblems(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten)),
     ];
     if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));

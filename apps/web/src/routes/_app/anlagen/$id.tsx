@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_app/anlagen/$id")({
 });
 
 function AssetPage() {
-  const { asset, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
+  const { asset, underConstruction, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
   const { rechtsform, wirtschaftsjahrBeginn } = Route.useRouteContext();
   const wjahr = (date: string) => wirtschaftsjahrNummer(date, wirtschaftsjahrBeginn);
   const router = useRouter();
@@ -60,8 +60,6 @@ function AssetPage() {
   const switchEditable = asset.method === "degressiv" && (lastBooked === null || asset.linearFromYear === null || asset.linearFromYear > lastBooked);
   // Abgang und Entnahme nur in ein Jahr ohne gebuchte AfA
   const disposalLocked = asset.disposalDate !== null && lastBooked !== null && wjahr(asset.disposalDate) <= lastBooked;
-  // Anlage im Bau (#3466): kein Plan bis zur Fertigstellung
-  const imBau = asset.constructionAccount !== null && asset.completionEntryId === null;
 
   return (
     <>
@@ -77,7 +75,7 @@ function AssetPage() {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        {imBau ? (
+        {underConstruction ? (
           <div className="stack">
             <ConstructionCosts asset={asset} />
             <CompleteAsset asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} />
@@ -89,7 +87,7 @@ function AssetPage() {
           <h2 id="edit-heading">Angaben</h2>
           {(booked || withDocument) && (
             <p className="small muted" style={{ margin: 0 }}>
-              {imBau
+              {underConstruction
                 ? "Art, Abschreibung und Nutzungsdauer legt die Fertigstellung fest; bis dahin lassen sich Bezeichnung, Notiz und Kostenstellen ändern."
                 : booked
                   ? "Es ist schon gebucht; änderbar sind Bezeichnung und Notiz sowie für ungebuchte Jahre Abgang samt Entnahme, Sonder-AfA und der Wechsel von degressiver zu linearer AfA."
@@ -98,7 +96,7 @@ function AssetPage() {
                     : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
             </p>
           )}
-          {!imBau && (asset.method === "linear" || asset.method === "degressiv") && (
+          {!underConstruction && (asset.method === "linear" || asset.method === "degressiv") && (
             <SpecialDepreciationForm
               key={`${asset.id}-${firstYear}-${lastBooked}`}
               firstYear={firstYear}
@@ -120,9 +118,9 @@ function AssetPage() {
             sperren={{
               locked: booked || withDocument,
               // Im Bau gibt es bis zur Fertigstellung weder Privatnutzung noch Abgang (#3466)
-              privateUseLocked: booked || imBau,
-              disposalLocked: disposalLocked || imBau,
-              lifeEditable: !booked && !imBau,
+              privateUseLocked: booked || underConstruction,
+              disposalLocked: disposalLocked || underConstruction,
+              lifeEditable: !booked && !underConstruction,
               switchEditable,
               costCenterLocked: booked,
             }}

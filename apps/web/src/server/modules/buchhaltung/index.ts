@@ -25,7 +25,7 @@ export { documentInputVat } from "./asset-entnahme.ts";
 export { kleinunternehmerInYear } from "./asset-kleinunternehmer.ts";
 export { validTripLogPosting } from "./trip-log-postings.ts";
 export { additionProblems, assetsForDocument, documentPageAssets, sammelpostenParts } from "./asset-nachtrag.ts";
-export { afaPlanFehlerFeld, afaPlanFehlerListe, constructionRow, imBau, underConstructionIn } from "./asset-plan.ts";
+export { afaPlanFehlerFeld, afaPlanFehlerListe, constructionRow, underConstructionIn } from "./asset-plan.ts";
 export { assetCompletionSchema, completeAsset, type AssetCompletion } from "./asset-bau.ts";
 export { sammelpostenAnschaffungen } from "./sammelposten-anschaffungen.ts";
 export { afaSperren } from "./asset-sperre.ts";

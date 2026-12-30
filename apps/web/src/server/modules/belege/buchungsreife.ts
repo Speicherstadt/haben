@@ -30,6 +30,7 @@ import {
   type BasisPoints,
   type Cents,
   type Rechtsform,
+  constructionMethodIssues,
 } from "@haben/core";
 import type { Tx } from "../../db/index.ts";
 import { periodReported } from "../buchhaltung/index.ts";
@@ -289,9 +290,7 @@ function anlagenIssues(doc: Document, positionen: readonly Belegposition[], bele
     const net = doc.abrechnung ? belegNetto : eigene.reduce((s, p) => s + p.net, 0);
     // Eine Anlage im Bau sammelt Kosten über mehrere Belege; die Wertgrenzen gelten für sie nicht (#3466)
     const issues = asset.underConstruction
-      ? asset.method === "gwg" || asset.method === "sammelposten"
-        ? ["Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben"]
-        : assetIssues(documentScheduleAsset(asset, tag, net))
+      ? [...constructionMethodIssues(asset.method), ...assetIssues(documentScheduleAsset(asset, tag, net))]
       : [...assetIssues(documentScheduleAsset(asset, tag, net)), ...wertgrenzenIssues(asset.method, net)];
     return doc.furtherAssets?.length ? issues.map((issue) => `„${asset.name}“: ${issue}`) : issues;
   });

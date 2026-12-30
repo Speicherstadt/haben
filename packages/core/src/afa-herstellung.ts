@@ -1,7 +1,8 @@
-import type { AssetMethod, ScheduleAsset } from "./afa.ts";
+import { ASSET_ACCOUNTS, type AssetMethod, type ScheduleAsset } from "./afa.ts";
 import type { AssetAddition } from "./afa-nachtrag.ts";
 import type { Cents } from "./money.ts";
 import { datumDeutsch } from "./period.ts";
+import type { Kontenrahmen } from "./posting.ts";
 
 /*
  * Anlage im Bau (#3466): Ein Wirtschaftsgut, das über Monate aus mehreren Rechnungen hergestellt wird, sammelt seine Kosten bis
@@ -10,6 +11,24 @@ import { datumDeutsch } from "./period.ts";
  * Fertiggestellt ist es, sobald es seiner Zweckbestimmung entsprechend genutzt werden kann (H 7.4 „Fertigstellung“ EStH).
  * Quellen: https://www.gesetze-im-internet.de/estdv_1955/__9a.html, https://www.gesetze-im-internet.de/estg/__7.html
  */
+
+/**
+ * Im Bau ist eine Anlage mit Konto im Bau und ohne Umbuchung der Fertigstellung. Dieselbe Bedingung steht als SQL in
+ * apps/web/src/server/modules/buchhaltung/iab.ts (iabBestand und iabEuerWerte).
+ */
+export const isUnderConstruction = (asset: { constructionAccount: string | null; completionEntryId: string | null }): boolean =>
+  asset.constructionAccount !== null && asset.completionEntryId === null;
+
+/** GWG und Sammelposten setzt die Belegbuchung je Beleg fest (Konto und Wertgrenze); eine Anlage im Bau sammelt Kosten über mehrere */
+export const constructionMethodIssues = (method: AssetMethod): string[] =>
+  method === "gwg" || method === "sammelposten" ? ["Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben"] : [];
+
+/** Ein Wechsel des Kontenrahmens ließe Kosten oder Umbuchung auf ein Konto des früheren buchen */
+export const earlierChartIssue = (account: string): string => `Die Anlage steht auf Konto ${account} eines früheren Kontenrahmens`;
+
+/** Konto im Bau aus einem früheren Kontenrahmen: weitere Kosten und Fertigstellung gehen dann nicht */
+export const constructionAccountIssues = (constructionAccount: string, kontenrahmen: Kontenrahmen): string[] =>
+  constructionAccount === ASSET_ACCOUNTS[kontenrahmen].imBau ? [] : [earlierChartIssue(constructionAccount)];
 
 /**
  * Plan einer fertiggestellten Anlage im Bau: `acquisitionDate` ist der Tag der Fertigstellung, alle Kosten bis dahin sind
@@ -29,10 +48,7 @@ export const constructionCost = (cost: Cents, additions: readonly Pick<AssetAddi
 export const lastCostDate = (erster: string, additions: readonly Pick<AssetAddition, "date">[]): string =>
   [erster, ...additions.map((a) => a.date)].sort().at(-1)!;
 
-/**
- * Was gegen die Fertigstellung spricht; leer = in Ordnung. GWG und Sammelposten setzen Haben bei der Belegbuchung fest
- * (Konto und Wertgrenze je Beleg); eine Anlage im Bau sammelt dagegen Kosten über mehrere Belege.
- */
+/** Was gegen die Fertigstellung spricht; leer = in Ordnung */
 export function completionIssues({
   datum,
   ersteKosten,
@@ -48,6 +64,5 @@ export function completionIssues({
   const letzte = lastCostDate(ersteKosten, additions);
   // Kosten nach der Fertigstellung wären nachträgliche Herstellungskosten; sie stehen aber schon auf dem Konto im Bau
   if (datum < letzte) issues.push(`Die Fertigstellung liegt vor den letzten Kosten vom ${datumDeutsch(letzte)}`);
-  if (method === "gwg" || method === "sammelposten") issues.push("Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben");
-  return issues;
+  return [...issues, ...constructionMethodIssues(method)];
 }

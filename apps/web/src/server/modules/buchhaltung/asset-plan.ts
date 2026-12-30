@@ -7,14 +7,12 @@ import {
   type Cents,
   type ScheduleAsset,
   type ScheduleYear,
+  isUnderConstruction,
 } from "@haben/core";
 import type { Asset, AssetRow } from "./assets.ts";
 
 /** Stand einer Anlage im Bau (#3466, asset-bau.ts) */
 type Bau = Pick<AssetRow, "constructionAccount" | "constructionStart" | "completionEntryId" | "acquisitionDate">;
-
-/** Ob die Anlage noch im Bau ist */
-export const imBau = (asset: Pick<Bau, "constructionAccount" | "completionEntryId">): boolean => Boolean(asset.constructionAccount) && !asset.completionEntryId;
 
 /** Ob die Anlage am Ende des Wirtschaftsjahres im Bau stand: nach den ersten Kosten und vor dem Jahr der Fertigstellung */
 export function underConstructionIn(asset: Bau, year: number, beginnMonat: number): boolean {
@@ -59,7 +57,7 @@ type PlanOptionen = { beginnMonat: number; tax?: boolean; herabsetzung?: number 
  */
 export function planDerAnlage(asset: Asset, untilYear: number, { beginnMonat, tax = false, herabsetzung = 0 }: PlanOptionen) {
   // Im Bau keine AfA (§ 7 Abs. 1 Satz 4 EStG): Der Plan beginnt mit der Fertigstellung
-  if (imBau(asset)) return { schedule: [] as ScheduleYear[], fehler: null };
+  if (isUnderConstruction(asset)) return { schedule: [] as ScheduleYear[], fehler: null };
   try {
     const schedule = depreciationSchedule(
       { ...scheduleInput(asset, { beginnMonat, herabsetzung: tax ? herabsetzung : 0 }), specialDepreciation: tax ? asset.specialDepreciation : undefined },
@@ -80,7 +78,7 @@ export const scheduleOf = (asset: Asset, untilYear: number, optionen: PlanOption
 /** Ob die Anlage in diesem Wirtschaftsjahr zählt: schon angeschafft bzw. übernommen und nicht in einem früheren Jahr abgegangen */
 export function zaehltImJahr(asset: Asset, year: number, beginnMonat: number): boolean {
   const { method, acquisitionDate, openingDate, disposalDate } = asset;
-  if (imBau(asset)) return false;
+  if (isUnderConstruction(asset)) return false;
   const start = openingDate ?? acquisitionDate;
   // Der Sammelposten läuft trotz Abgang weiter (§ 6 Abs. 2a Satz 3 EStG)
   const abgegangen = method !== "sammelposten" && disposalDate !== null && disposalDate >= start && wirtschaftsjahrNummer(disposalDate, beginnMonat) < year;

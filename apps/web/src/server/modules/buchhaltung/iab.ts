@@ -8,6 +8,7 @@ import {
   nutztHandelsplan,
   wirtschaftsjahrNummer,
   wirtschaftsjahrZu,
+  isUnderConstruction,
 } from "@haben/core";
 import { and, asc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
@@ -16,7 +17,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { euerAbgegeben, loadCostCenterCodes, type Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { withAdditions } from "./asset-nachtrag.ts";
-import { imBau, scheduleInput } from "./asset-plan.ts";
+import { scheduleInput } from "./asset-plan.ts";
 import { wertgrenzenNachMinderung } from "./asset-wertgrenzen.ts";
 import { betriebVon, IabError, iabImBauPruefen, iabOffenesJahr, imBetrieb, ladeBetriebe, pruefeBetrieb, pruefeBetriebDerAnlage } from "./iab-pruefungen.ts";
 
@@ -50,7 +51,8 @@ export const iabZuordnungSchema = z.object({
 
 export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
   // Anlagen bis zum Ende des Wirtschaftsjahres `bisJahr` (#2880)
-  // Eine Anlage im Bau ist noch nicht angeschafft: Die Hinzurechnung kommt mit der Fertigstellung (#3466)
+  // Eine Anlage im Bau ist noch nicht angeschafft: Die Hinzurechnung kommt mit der Fertigstellung (#3466); die Bedingung ist
+  // isUnderConstruction aus @haben/core
   const bis =
     bisJahr === undefined
       ? sql``
@@ -167,7 +169,7 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
       .from(zuordnung)
       .innerJoin(abzug, eq(abzug.id, zuordnung.iabId))
       .where(eq(zuordnung.assetId, assetId));
-    if (imBau(asset)) {
+    if (isUnderConstruction(asset)) {
       // Investitionsjahr und Herstellungskosten stehen erst mit der Fertigstellung fest; sie prüft fertigstellen (asset-bau.ts)
       iabImBauPruefen(data, quelle.offen, bisher);
       const [row] = await tx
@@ -303,7 +305,7 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db, betrieb?: stri
         and(
           gte(schema.assets.acquisitionDate, wj.von),
           lte(schema.assets.acquisitionDate, wj.bis),
-          // Eine Anlage im Bau zählt erst im Jahr ihrer Fertigstellung (§ 7g Abs. 2 EStG, #3466)
+          // Eine Anlage im Bau zählt erst im Jahr ihrer Fertigstellung (§ 7g Abs. 2 EStG, #3466); Gegenstück zu isUnderConstruction
           or(isNull(schema.assets.constructionAccount), isNotNull(schema.assets.completionEntryId)),
         ),
       ),
