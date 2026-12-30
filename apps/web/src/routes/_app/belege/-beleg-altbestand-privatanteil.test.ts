@@ -22,20 +22,27 @@ interface Satz {
   originalTax?: number;
 }
 
-/** Ein Beleg mit Privatanteil am Beleg, geöffnet wie im Formular; gebucht liest der Server ihn als eine Position je Satz (altbestand) */
-function oeffne(privateShare: Prozent, betraege: readonly Satz[], beleg: { category?: string; currency?: string; reverseCharge?: "eu"; status?: string } = {}) {
-  const { category = "telefon", currency = "EUR", reverseCharge = null, status = "gebucht" } = beleg;
+interface Zeile {
+  category: string;
+  taxRate: number;
+  net: number;
+  tax: number;
+  parentId?: number;
+}
+
+/**
+ * Ein Beleg, geöffnet wie im Formular. Ohne `gespeichert` hat er eine Position je Satz, wie der Server einen Altbeleg liest
+ * (altbestand)
+ */
+function oeffne(
+  privateShare: Prozent,
+  betraege: readonly Satz[],
+  beleg: { category?: string; currency?: string; reverseCharge?: "eu"; status?: string; gespeichert?: readonly Zeile[] } = {},
+) {
+  const { category = "telefon", currency = "EUR", reverseCharge = null, status = "gebucht", gespeichert } = beleg;
   const amounts = betraege.map((a) => ({ originalNet: null, originalTax: null, vorsteuerAnteil: null, ...a }));
-  const positionen = amounts.map(({ taxRate, net, tax }) => ({
-    category,
-    ownAccountId: null,
-    description: "",
-    taxRate,
-    net,
-    tax,
-    originalNet: null,
-    parentId: null,
-  }));
+  const zeilen = gespeichert ?? amounts.map(({ taxRate, net, tax }) => ({ category, taxRate, net, tax }));
+  const positionen = zeilen.map((z) => ({ ownAccountId: null, description: "", originalNet: null, parentId: null, ...z }));
   const data = {
     document: { ...{ vorsteuerAbzug: true, currency, reverseCharge, status }, ...{ abrechnung: null, statedGross: null, extractedBy: null, privateShare } },
     ...{ amounts, positionen, privatanteilAmBeleg: privateShare !== 0, categories: [], ownAccounts: [], kostenstellen: [], entnahme: null },
@@ -44,11 +51,11 @@ function oeffne(privateShare: Prozent, betraege: readonly Satz[], beleg: { categ
   } as unknown as Detail;
   const kopf = { ...felder, currency, reverseCharge, exchangeRate: currency === "EUR" ? "" : "2,0000" } as typeof felder;
   const gebucht = status === "gebucht";
-  const zeilen = belegzeilen(data);
-  const zahlen = documentFigures(kopf, zeilen, data, gebucht);
-  const fehler = documentFieldErrors(kopf, zeilen, zahlen);
-  const f = { ...kopf, ...zeilen, ...zahlen, locked: gebucht, readOnly: gebucht, error: (feld: string) => fehler[feld] ?? undefined, touch: () => () => {} };
-  return { f: f as unknown as DocumentFormState, data, gespeichert: () => documentInput(kopf, zeilen, zahlen) };
+  const stand = belegzeilen(data);
+  const zahlen = documentFigures(kopf, stand, data, gebucht);
+  const fehler = documentFieldErrors(kopf, stand, zahlen);
+  const f = { ...kopf, ...stand, ...zahlen, locked: gebucht, readOnly: gebucht, error: (feld: string) => fehler[feld] ?? undefined, touch: () => () => {} };
+  return { f: f as unknown as DocumentFormState, data, eingabe: () => documentInput(kopf, stand, zahlen) };
 }
 
 /** Der Anfangszustand der Positionen, wie das Formular ihn aus den Daten des Servers baut */
@@ -125,9 +132,19 @@ describe("Privatanteil am gebuchten Altbeleg (#4504)", () => {
     expect(unterzeilen(oeffne(25, [{ taxRate: 1900, net: 10_000, tax: 1_900 }], { category: "privatentnahme" }).f)).toEqual([]);
   });
 
+  it("lässt neuere gebuchte Belege, wie sie sind: Ihre gespeicherte Entnahme zählt, ohne Prozentsatz in der Vorschau", () => {
+    const gespeichert = [
+      { category: "telefon", taxRate: 1900, net: 7_500, tax: 1_425 },
+      { category: "privatentnahme", taxRate: 1900, net: 2_500, tax: 475, parentId: 1 },
+    ];
+    const { f } = oeffne(0, [{ taxRate: 1900, net: 10_000, tax: 1_900 }], { gespeichert });
+    expect(unterzeilen(f)).toEqual([["25", "29,75", "89,25 €"]]);
+    expect(vorschau(f)).toBe("Abziehbare Vorsteuer 14,25 € · Nicht abziehbare Steuer 0,00 € · Aufwand 75,00 € (nach Privatanteil).");
+  });
+
   it("ändert einen offenen Entwurf nicht: Der Prozentsatz neben seinen Positionen wird beim Speichern keine Entnahme", () => {
-    // Die Umstellung auf Positionen ließ solche Entwürfe stehen (0352_belege_positionen.sql), buchen lassen sie sich so nicht
-    const { f, gespeichert } = oeffne(
+    // Die Umstellung auf Positionen ließ solche Entwürfe stehen (0352_belege_positionen.sql)
+    const { f, eingabe } = oeffne(
       25,
       [
         { taxRate: 1900, net: 10_000, tax: 1_900 },
@@ -136,7 +153,7 @@ describe("Privatanteil am gebuchten Altbeleg (#4504)", () => {
       { status: "neu" },
     );
     expect(unterzeilen(f)).toEqual([]);
-    expect(gespeichert().positions).toMatchObject([
+    expect(eingabe().positions).toMatchObject([
       { category: "telefon", net: 10_000 },
       { category: "telefon", net: 5_000 },
     ]);
