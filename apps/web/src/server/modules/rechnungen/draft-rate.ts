@@ -76,7 +76,10 @@ export async function applyRateToDraft(tx: Tx, invoice: Invoice): Promise<boolea
   );
   if (
     !rate.exchangeRate ||
-    (invoice.exchangeRate && parseExchangeRate(invoice.exchangeRate) === rate.exchangeRate && invoice.exchangeRateSource === rate.exchangeRateSource)
+    (invoice.exchangeRate &&
+      parseExchangeRate(invoice.exchangeRate) === rate.exchangeRate &&
+      invoice.exchangeRateSource === rate.exchangeRateSource &&
+      invoice.exchangeRateDate === rate.exchangeRateDate)
   )
     return false;
   const rows = await tx.select().from(schema.invoiceTaxes).where(eq(schema.invoiceTaxes.invoiceId, invoice.id));

@@ -334,7 +334,7 @@ export const copyInvoiceAsDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
-    const draft = await copyInvoice(context.user.id, data, today());
+    const draft = await copyInvoice(context.user.id, data, today(), { dateOnFinalize: true });
     return { id: draft.id };
   });
 
@@ -342,7 +342,7 @@ export const copyInvoiceAsReplacementDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
-    const draft = await copyInvoice(context.user.id, data, today(), { replacement: true });
+    const draft = await copyInvoice(context.user.id, data, today(), { replacement: true, dateOnFinalize: true });
     return { id: draft.id };
   });
 
