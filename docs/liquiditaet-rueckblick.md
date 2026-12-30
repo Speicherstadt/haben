@@ -46,7 +46,7 @@ Ob eine Zahlung nur später kommt oder ausbleibt, zeigt erst die Zeit danach. An
 
 ## Als CSV und PDF herunterladen
 
-**CSV** und **PDF** im Kopf der Seite laden die gewählte Aufnahme im gewählten Raster herunter, ohne Dialog: mit der Aufnahme und ihren Konten im Kopf, den Kennzahlen, „Woher die Abweichung kommt“ und dem Vergleich je Woche oder Monat. Was noch nicht bekannt ist, steht als Text in der Zelle; gibt es noch keine Aufnahme, nennt die Datei den leeren Zustand der Seite. Das PDF ist quer auf A4. Auch die [Steuerberatung](steuerberatung.md) kann beide Links abrufen.
+**CSV** und **PDF** im Kopf der Seite laden die gewählte Aufnahme im gewählten Raster herunter, ohne Dialog: mit der Aufnahme und ihren Konten im Kopf, den Kennzahlen, „Woher die Abweichung kommt“ und dem Vergleich je Woche oder Monat. Was noch nicht bekannt ist, steht als Text in der Zelle. Die Links erscheinen, sobald es eine Aufnahme gibt. Das PDF ist quer auf A4. Auch die [Steuerberatung](steuerberatung.md) kann beide Links abrufen.
 
 ## Momentaufnahmen
 
