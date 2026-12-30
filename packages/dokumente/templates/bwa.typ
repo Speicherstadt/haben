@@ -3,6 +3,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "barrierefreiheit.typ": titel-h1
+#import "footer-format.typ": zellentext
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -71,13 +72,14 @@
 #if d.planHerkunft.len() > 0 {
   v(3mm)
   heading(level: 2, outlined: false, "Planherkunft")
+  // Nur die Bezeichnung ist frei vom Nutzer; zellentext bricht auch ein Wort ohne Leerzeichen in der tatsächlichen Zellbreite.
   table(
     columns: (1fr, 1fr, 1fr, auto),
     align: (x, y) => if x == 3 { right + bottom } else { left + bottom },
     stroke: (x, y) => if y == 0 { (bottom: 0.6pt + ink) } else { (bottom: 0.4pt + rule) },
     inset: (x: 0.7em, y: 0.42em),
     table.header("Zeile", "Herkunft", "Bezeichnung", "Plan (EUR)"),
-    ..d.planHerkunft.map(h => (h.zeile, h.herkunft, h.bezeichnung, h.betrag)).flatten(),
+    ..d.planHerkunft.map(h => (h.zeile, h.herkunft, zellentext(h.bezeichnung), h.betrag)).flatten(),
   )
 }
 
