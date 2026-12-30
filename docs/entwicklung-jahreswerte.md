@@ -12,6 +12,8 @@ search:
 
 Haben verwendet für die Lohnsteuer den Programmablaufplan (PAP) des BMF in `packages/core/src/lohnsteuer/` und für gewerbliche Minijobs die Sätze und Grenzen des jeweiligen Kalenderjahres in `packages/core/src/sozialversicherung/`. Fehlen sie für ein Jahr, rechnet Haben nicht, auch nicht mit denen des Vorjahres (`packages/core/src/jahressperre.ts`).
 
+Eine Ausnahme gibt es bei der Lohnsteuer: Ordnet das BMF an, bis auf Weiteres nach dem PAP des Vorjahres zu rechnen, steht das Jahr mit Fundstelle in `PAP_UEBERGANG` (`lohnsteuer/index.ts`), und die Abrechnung nennt ihre Lohnsteuer vorläufig. Den PAP des Jahres meldet der Workflow unten trotzdem, sobald er erscheint.
+
 Fehlen die Werte des laufenden Jahres, schlagen die Jahreswechsel-Tests in der CI fehl, also frühestens am 1. Januar. Die des nächsten Jahres meldet ab Dezember der Workflow unten als Issue, ohne Pull Requests zu blockieren.
 
 Ebenso hängen die Verpflegungspauschalen im Ausland am jährlichen BMF-Schreiben (`packages/core/src/auslandspauschalen.ts`; fehlt ein Jahr, bietet Haben dort nur das Inland an), die E-Bilanz an der jährlichen Taxonomie, ELSTER an der ERiC-Version, die Kontenzuordnung an SKR03 und SKR04 von DATEV, das Finanzamt zur Steuernummer an der Finanzamtsliste von ELSTER (`packages/core/src/finanzaemter.json`) und die Vorgaben des Steuersatzes am Eingangsbeleg an der Tabelle `TAX_RATE_TABLE` mit Gültigkeit (`packages/core/src/tax-rate.ts`).

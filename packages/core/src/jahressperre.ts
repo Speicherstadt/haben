@@ -2,7 +2,8 @@ import { currentMonth } from "./period.ts";
 
 /**
  * Jahressperre für Rechenwerte, die jedes Jahr neu erscheinen (PAP der Lohnsteuer, Abgaben für
- * gewerbliche Minijobs). Haben rechnet ein Jahr ohne hinterlegte Werte nicht, auch nicht mit denen des Vorjahres.
+ * gewerbliche Minijobs). Haben rechnet ein Jahr ohne hinterlegte Werte nicht, auch nicht mit denen des Vorjahres; bei
+ * der Lohnsteuer nur, wenn das BMF es anordnet (`PAP_UEBERGANG` in lohnsteuer/index.ts).
  */
 
 /**

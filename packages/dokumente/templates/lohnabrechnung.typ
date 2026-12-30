@@ -134,6 +134,7 @@
 
 #betraege("Bruttoentgelte", d.brutto)
 #if d.abzuege.len() > 0 { betraege("Gesetzliche Abzüge (laufend)", d.abzuege) }
+#if d.vorlaeufig != none { d.vorlaeufig }
 
 #block(breakable: false, {
   table(

@@ -124,6 +124,21 @@ describe("Stufe A: Gesellschafter-Geschäftsführer ohne SV-Pflicht", () => {
   });
 });
 
+describe("Lohnsteuer 2027 vorläufig nach dem PAP 2026 (#2327)", () => {
+  it("rechnet den Geschäftsführer wie 2026 und sagt, dass die Lohnsteuer vorläufig ist", () => {
+    const { hinweise, ...r } = rechne(eingabe(GGF, { jahr: 2027, monat: 1 }));
+    const { hinweise: ohne, ...vorjahr } = rechne(eingabe(GGF, { jahr: 2026, monat: 1 }));
+    expect(r).toEqual(vorjahr);
+    expect(r.lohnsteuer).toBeGreaterThan(0);
+    expect(ohne).toEqual([]);
+    expect(hinweise).toEqual([expect.stringMatching(/^Lohnsteuer vorläufig: Der Programmablaufplan 2027 fehlt noch\./)]);
+  });
+
+  it("nicht beim Minijob: Die Pauschsteuer kommt nicht aus dem PAP", () => {
+    expect(rechne(eingabe(MINIJOB, { jahr: 2027, monat: 1 })).hinweise).toEqual([]);
+  });
+});
+
 describe("Stufe B: Minijob mit Pauschsteuer", () => {
   it("keine Lohnsteuer; Pauschsteuer, Pauschalen und Umlagen trägt der Arbeitgeber, der Beschäftigte 3,6 % RV", () => {
     // Werte wie im Test der Minijob-Zentrale in sozialversicherung.test.ts: 603 € → AN 21,71 €, AG 187,95 €

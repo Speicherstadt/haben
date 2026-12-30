@@ -1,4 +1,4 @@
-import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, legalInfo, monatsgrenzen } from "@haben/core";
+import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, legalInfo, monatsgrenzen, vorlaeufigHinweis } from "@haben/core";
 import { buildLohnabrechnungPdf, type LohnabrechnungDocument } from "@haben/dokumente";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import type { PayslipMitarbeiter } from "../../db/schema.ts";
@@ -89,6 +89,7 @@ export async function abrechnungDokument(p: Payslip, options: { entwurf: boolean
       zuschuss: p.auszahlung - p.netto,
       auszahlung: p.auszahlung,
     },
+    vorlaeufig: vorlaeufigHinweis(p.hinweise),
     entwurf: options.entwurf,
   };
 }

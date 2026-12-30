@@ -61,7 +61,7 @@ const neuerPap = (jahr: number, a: { sha256: string; stand: string | null }) =>
       "",
       standZeile(a),
       "",
-      `Haben hat für ${jahr} noch keinen PAP (\`PAP_JAHRE\` in \`packages/core/src/lohnsteuer/index.ts\`) und rechnet die Lohnsteuer ${jahr} deshalb nicht.`,
+      `Haben hat für ${jahr} noch keinen PAP (\`PAP_JAHRE\` in \`packages/core/src/lohnsteuer/index.ts\`) und rechnet die Lohnsteuer ${jahr} deshalb nicht oder, wenn das BMF es angeordnet hat, vorläufig nach dem des Vorjahres (\`PAP_UEBERGANG\`, dort). Dann sind die Monate davor in der Regel zu korrigieren (§ 41c EStG).`,
       "",
       `Zu tun: das XML als \`Lohnsteuer${jahr}.xml\` ablegen, \`pap-${jahr}.ts\` mit Test anlegen, Prüffälle des BMF abrufen – Schritte in [Skill jahreswerte, „Lohnsteuer: PAP“](${DOKU_PAP}).`,
     ].join("\n"),

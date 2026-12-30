@@ -1,4 +1,4 @@
-import { lohnabrechnung, lohnkonto, type LohnStammdaten } from "@haben/core";
+import { lohnabrechnung, lohnkonto, type LohnStammdaten, lohnsteuerVorlaeufig } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { buildLohnabrechnungPdf, type LohnabrechnungDocument, lohnabrechnungPdfData } from "./lohnabrechnung.ts";
 import { buildLohnkontoPdf, lohnkontoPdfData } from "./lohnkonto.ts";
@@ -50,6 +50,7 @@ function dokument(stammdaten: LohnStammdaten, mehr: Partial<LohnabrechnungDocume
     sv: stammdaten.art === "ggf" ? null : { personengruppe: "109", beitragsgruppen: "6500", einzugsstelle: "Minijob-Zentrale", pflegeKennziffer: "–" },
     bestandteile: r.bestandteile,
     betraege: { ...r, zuschuss: 0 },
+    vorlaeufig: null,
     entwurf: false,
     ...mehr,
   };
@@ -104,6 +105,14 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(data.abzuege).toEqual([{ label: "Rentenversicherung", value: "-21,71 €" }]);
     expect(data.brutto).toContainEqual({ label: "Pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG)", value: "603,00 €" });
     expect(data.arbeitgeber).toContainEqual({ label: "Pauschsteuer (§ 40a Abs. 2 EStG)", value: "12,06 €" });
+  });
+
+  // Der Text im fertigen PDF: apps/web/src/server/modules/lohn/vorlaeufig.test.ts
+  it("nennt eine vorläufige Lohnsteuer, sonst nichts dazu (#2327)", () => {
+    const vorlaeufig = lohnsteuerVorlaeufig(2027);
+    expect(vorlaeufig).not.toBeNull();
+    expect(lohnabrechnungPdfData(dokument(GGF, { vorlaeufig })).vorlaeufig).toBe(vorlaeufig);
+    expect(lohnabrechnungPdfData(dokument(GGF)).vorlaeufig).toBeNull();
   });
 
   it("kennzeichnet Entwürfe", () => {

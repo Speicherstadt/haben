@@ -60,6 +60,8 @@ export interface LohnabrechnungDocument extends Letterhead {
     zuschuss: number;
     auszahlung: number;
   };
+  /** Vermerk zu einer vorläufigen Lohnsteuer (`vorlaeufigHinweis` in @haben/core), sonst null */
+  vorlaeufig: string | null;
   /** Noch nicht festgeschrieben: Kennzeichnung als Entwurf */
   entwurf: boolean;
 }
@@ -202,6 +204,7 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
     auszahlung: row("Auszahlungsbetrag", formatEuro(b.auszahlung)),
     ueberweisung: n.iban ? `Überwiesen auf IBAN ${formatIban(n.iban)}` : null,
     arbeitgeber: arbeitgeberZeilen(d),
+    vorlaeufig: d.vorlaeufig,
     hinweis: "Abzüge ohne einmalige Bezüge: Haben rechnet nur laufendes Entgelt. Das Kirchensteuermerkmal darfst du schwärzen (§ 2 Abs. 2 EntgBV).",
     footer: [[a.name, a.strasse, `${a.plz} ${a.ort}`], [], []],
     legal: legalLine(d.legalInfo),

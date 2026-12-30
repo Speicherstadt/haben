@@ -1,4 +1,4 @@
-import { lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe } from "../lohnsteuer/index.ts";
+import { lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe, lohnsteuerVorlaeufig } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
 import type { Bestandteil, LohnabrechnungEingabe, LohnabrechnungErgebnis, LohnStammdaten } from "./typen.ts";
@@ -166,6 +166,7 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
   const pauschal = s.art === "minijob";
   const netto = entgelt - st.lohnsteuer - st.soli - st.kirchensteuer - beitraege.arbeitnehmer;
   const zuschuss = s.kv.art === "privat" ? s.kv.arbeitgeberzuschuss : 0;
+  const vorlaeufig = pauschal ? null : lohnsteuerVorlaeufig(e.jahr);
   return {
     ok: true,
     stufe: pauschal ? "B" : "A",
@@ -180,6 +181,6 @@ export function lohnabrechnung(e: LohnabrechnungEingabe): LohnabrechnungErgebnis
     auszahlung: netto + zuschuss,
     steuertage: 30,
     svTage: s.art === "ggf" ? 0 : 30,
-    hinweise: [],
+    hinweise: vorlaeufig ? [vorlaeufig] : [],
   };
 }
