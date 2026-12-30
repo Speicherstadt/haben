@@ -27,7 +27,7 @@ export const herstellungskosten = (cost: Cents, additions: readonly Pick<AssetAd
 
 /** Letzter Tag mit Kosten an der Anlage im Bau */
 export const letzteKosten = (erster: string, additions: readonly Pick<AssetAddition, "date">[]): string =>
-  additions.reduce((tag, a) => (a.date > tag ? a.date : tag), erster);
+  [erster, ...additions.map((a) => a.date)].sort().at(-1)!;
 
 /**
  * Was gegen die Fertigstellung spricht; leer = in Ordnung. GWG und Sammelposten setzen Haben bei der Belegbuchung fest

@@ -123,6 +123,7 @@ function anlagenspiegel(
     const g: AnlagenspiegelZeile = groups.get(position) ?? { position, akAnfang: 0, zugaenge: 0, abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 };
     for (const key of ["akAnfang", "zugaenge", "abgaenge", "afaAnfang", "afaJahr", "afaAbgaenge"] as const) g[key] += z[key];
     if (z.sonderAfa) g.sonderAfa = (g.sonderAfa ?? 0) + z.sonderAfa;
+    if (z.umbuchungen) g.umbuchungen = (g.umbuchungen ?? 0) + z.umbuchungen;
     groups.set(position, g);
   };
   groups.set("bs.ass.fixAss", { position: "bs.ass.fixAss", akAnfang: 0, zugaenge: 0, abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 });
@@ -135,7 +136,8 @@ function anlagenspiegel(
   const lines: string[] = [];
   for (const g of [...groups.values()].sort((a, b) => a.position.localeCompare(b.position))) {
     const id = `D-AS-${g.position}`;
-    const gross = g.akAnfang + g.zugaenge - g.abgaenge;
+    // Umbuchungen: etwa eine Anlage im Bau bei ihrer Fertigstellung (#3466); auf bs.ass.fixAss heben sie sich auf
+    const gross = g.akAnfang + g.zugaenge - g.abgaenge + (g.umbuchungen ?? 0);
     const accDepr = g.afaAnfang + g.afaJahr - g.afaAbgaenge;
     const buchwert = gross - accDepr;
     const bilanzwert = summen.get(g.position) ?? 0;
@@ -150,7 +152,7 @@ function anlagenspiegel(
       ["gross.addition", g.zugaenge],
       ["gross.release", g.abgaenge],
       ["gross.diff", 0],
-      ["gross.movements", 0],
+      ["gross.movements", g.umbuchungen ?? 0],
       ["gross.currChanges", 0],
       ["gross", gross],
       ["accDepr.beginning", g.afaAnfang],

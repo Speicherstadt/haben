@@ -1,4 +1,5 @@
 import { depreciationSchedule, type ScheduleAsset, type ScheduleYear } from "./afa.ts";
+import { alsHergestellt } from "./afa-herstellung.ts";
 import { additionParts, additionsIn, costUntil, hasSeparateAdditions, withFirstYearAdditions } from "./afa-nachtrag.ts";
 import { afaJahr as wirtschaftsjahrVon } from "./afa-stufenplan.ts";
 import { EBILANZ_KONTEN } from "./ebilanz.ts";
@@ -20,6 +21,8 @@ export interface AnlagenspiegelZeile {
   sonderAfa?: Cents;
   /** Kumulierte AfA der Abgänge */
   afaAbgaenge: Cents;
+  /** Umbuchung zwischen Positionen, etwa einer Anlage im Bau bei ihrer Fertigstellung (#3466); fehlt ohne */
+  umbuchungen?: Cents;
 }
 
 /**
@@ -67,6 +70,53 @@ export function anlagenspiegelZeile(
     // Beim Abgang ist alles bis auf den Restbuchwert abgeschrieben; der Restbuchwert geht als Aufwand ab
     afaAbgaenge: gone ? cost - (row?.disposal ?? 0) : 0,
   };
+}
+
+/**
+ * Eine Anlage im Bau (#3466): `constructionStart` ist der Tag der ersten Kosten, `fertig` ob `acquisitionDate` schon die
+ * Fertigstellung ist; `herabsetzung` nach § 7g Abs. 2 EStG mindert wie bei jeder Anlage den Zugang ihres Anlagekontos.
+ */
+export interface AnlagenspiegelBau {
+  constructionAccount: string;
+  constructionStart: string;
+  fertig: boolean;
+  herabsetzung?: Cents;
+}
+
+/**
+ * Anlagenspiegel einer Anlage im Bau: bis zum Jahr der Fertigstellung ihre Kosten als Zugang unter der Position des Kontos im
+ * Bau („Anlagen im Bau“, § 266 Abs. 2 A.II.4 HGB), im Jahr der Fertigstellung die Herstellungskosten als Umbuchung auf die
+ * Position des Anlagekontos (§ 284 Abs. 3 HGB), danach wie jede Anlage. `eingabe.cost` sind die Kosten des ersten Belegs, ohne
+ * Herabsetzung. Leer vor den ersten Kosten.
+ */
+export function anlagenspiegelBau(
+  kontenrahmen: Kontenrahmen,
+  eingabe: ScheduleAsset & { account: string },
+  bau: AnlagenspiegelBau,
+  schedule: readonly ScheduleYear[],
+  year: number,
+): AnlagenspiegelZeile[] {
+  const jahr = (datum: string) => wirtschaftsjahrVon(datum, eingabe);
+  const start = jahr(bau.constructionStart);
+  const fertig = bau.fertig ? jahr(eingabe.acquisitionDate) : Number.POSITIVE_INFINITY;
+  if (year < start) return [];
+  const hergestellt = alsHergestellt(eingabe);
+  const anlage = { ...hergestellt, cost: hergestellt.cost - (bau.herabsetzung ?? 0), account: eingabe.account };
+  if (year > fertig) {
+    const zeile = anlagenspiegelZeile(kontenrahmen, anlage, schedule, year);
+    return zeile ? [zeile] : [];
+  }
+  const position = EBILANZ_KONTEN[kontenrahmen][bau.constructionAccount]?.[0];
+  if (!position) throw new Error(`Konto im Bau ${bau.constructionAccount} hat keine Position in der E-Bilanz`);
+  const akAnfang = year > start ? costUntil(eingabe, year - 1) : 0;
+  const leer = { abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 };
+  if (year < fertig) return [{ position, akAnfang, zugaenge: costUntil(eingabe, year) - akAnfang, ...leer }];
+  // Die Zeile des Anlagekontos zählte die Herstellungskosten als Zugang; sie kommen aber aus der Umbuchung
+  const zeile = anlagenspiegelZeile(kontenrahmen, anlage, schedule, year)!;
+  return [
+    { position, akAnfang, zugaenge: hergestellt.cost - akAnfang, ...leer, umbuchungen: -hergestellt.cost },
+    { ...zeile, zugaenge: zeile.zugaenge - hergestellt.cost, umbuchungen: hergestellt.cost },
+  ];
 }
 
 const addiert = (a: AnlagenspiegelZeile, b: AnlagenspiegelZeile): AnlagenspiegelZeile => ({

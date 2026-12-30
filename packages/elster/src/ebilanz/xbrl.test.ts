@@ -172,6 +172,25 @@ describe("E-Bilanz: Summen nach den Rechenregeln der Taxonomie 6.9", () => {
     expect(xml).toContain(`accDepr.DeprPeriod.impairment ${context}>2000.00<`);
   });
 
+  it("weist die Fertigstellung einer Anlage im Bau als Umbuchung aus, die sich im Anlagevermögen aufhebt (#3466)", () => {
+    const imBau = "bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr";
+    const anlage = "bs.ass.fixAss.tan.otherEquipm.passengerCars";
+    const ohne = { abgaenge: 0, afaAnfang: 0, afaAbgaenge: 0 };
+    const xml = buildEbilanzXml({
+      ...gmbh,
+      werte: { [anlage]: 1_525_000, "bs.eqLiab.equity.subscribed.corp": 1_525_000 },
+      bvv: { eigenkapitalVorjahr: 0, ausschuettungen: 0, einlagen: 1_525_000 },
+      anlagen: [
+        { position: imBau, akAnfang: 1_800_000, zugaenge: 0, afaJahr: 0, umbuchungen: -1_800_000, ...ohne },
+        { position: anlage, akAnfang: 0, zugaenge: 0, afaJahr: 275_000, umbuchungen: 1_800_000, ...ohne },
+      ],
+    });
+    const fakt = (position: string) => `gross.movements contextRef="D-AS-${position}" unitRef="EUR" decimals="2">`;
+    expect(xml).toContain(`${fakt(imBau)}-18000.00<`);
+    expect(xml).toContain(`${fakt(anlage)}18000.00<`);
+    expect(xml).toContain(`${fakt("bs.ass.fixAss")}0.00<`);
+  });
+
   it("Absender im Format des Übertragungsprotokolls", () => {
     expect(datenlieferant({ name: "Nordlicht; GmbH", strasse: "Hafenallee 3a", plz: "28217", ort: "Bremen", email: "a@b.de" })).toBe(
       "Nordlicht, GmbH; Hafenallee; 3; a; ; 28217; Bremen; Deutschland; ; a@b.de",
