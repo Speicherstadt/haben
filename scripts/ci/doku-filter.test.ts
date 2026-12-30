@@ -220,6 +220,23 @@ describe("Filter des Jobs changes in ci.yml", () => {
     expect(ausgabe.webkit).toBe(webkit);
   });
 
+  it("überspringt Vitest-Jobs nur bei reinen E2E-Änderungen ohne von Vitest importierte E2E-Helfer", () => {
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n" } })).toMatchObject({ code: "true", tests: "false" });
+    expect(filterFuer({ schreiben: { "apps/web/e2e/vorbereiten.ts": "neu\n", "docs/seite.md": "neu\n" } })).toMatchObject({ code: "true", tests: "false" });
+    // Diese E2E-Dateien werden von Vitest-Tests (e2e-vorab, e2e-keep-alive, e2e-teile) importiert oder gelesen
+    for (const pfad of [
+      "apps/web/e2e/vorab.ts",
+      "apps/web/e2e/keep-alive.ts",
+      "apps/web/e2e/durchlaeufe.ts",
+      "apps/web/e2e/zuschnitt.ts",
+      "apps/web/e2e/laufzeiten.json",
+    ]) {
+      expect(filterFuer({ schreiben: { [pfad]: "neu\n" } }).tests, pfad).toBe("true");
+    }
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n", "src/a.ts": "neu\n" } }).tests).toBe("true");
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n" }, loeschen: ["docs/seite.md"] }).tests).toBe("true");
+  });
+
   it("prüft auf main alles, wenn der Stand vor dem Push fehlt, und lässt bild, sso und webkit leer", () => {
     const ausgabe = filterFuer({ schreiben: { "src/a.ts": "neu\n" } }, { EREIGNIS: "push", VORHER: "0000000000000000000000000000000000000000" });
     expect(ausgabe).toEqual({ code: "true", erechnung: "true", deploy: "true" });
