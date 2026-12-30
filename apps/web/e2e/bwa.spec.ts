@@ -238,13 +238,14 @@ test.describe("BWA mit gespeichertem Plan", () => {
   planSperre(test, "allein");
 
   test("BWA: Vergleich mit dem Plan, Richtung mit Wort, noch offen im Jahr und Herkunft, hell, dunkel und am Handy (#1611)", async ({ page }) => {
+    const bezeichnung = "MieteHalleNordOstSehrLangeUnunterbrocheneBezeichnungFuerDenUmbruchUndPdfNachweis1611OhneLeerzeichen";
     const sql = testClient(databaseUrlFuer(), { max: 1, onnotice: () => {} });
     // Je Monat 1 Mio. € Raumkosten: weit über allem, was andere Dateien nebenher buchen
     const [plan] = await sql`insert into business_plans (fiscal_year, period_from, period_to, basis_from, basis_to, distribution, adjustment, adjustments)
     values (${YEAR}, ${`${YEAR}-01-01`}, ${`${YEAR}-12-31`}, ${`${YEAR - 1}-01-01`}, ${`${YEAR - 1}-12-31`}, 'gleichmaessig', 0, '{}') returning id`;
     try {
       await sql`insert into business_plan_values (plan_id, cost_type, source, label, amounts)
-      values (${plan!.id}, 'raum', 'hand', '', to_jsonb(array_fill(100000000::bigint, array[12])))`;
+      values (${plan!.id}, 'raum', 'hand', ${bezeichnung}, to_jsonb(array_fill(100000000::bigint, array[12])))`;
       await gehe(page, `/auswertungen/bwa?jahr=${YEAR}&zeitraum=q1&vergleich=plan`);
       const tabelle = page.getByRole("table", { name: `BWA 1. Quartal ${YEAR}` });
       for (const name of [`Plan Q1/${YEAR}`, "Zum Plan", `Plan kumuliert Jan–Mär ${YEAR}`, "Noch offen im Jahr"])
@@ -258,6 +259,7 @@ test.describe("BWA mit gespeichertem Plan", () => {
       await raum.getByRole("link", { name: "Raumkosten" }).click();
       const herkunft = page.getByRole("region", { name: `Raumkosten · 1. Quartal ${YEAR}` }).getByRole("region", { name: "Woher der Plan kommt" });
       await expect(herkunft.getByRole("row", { name: /Von Hand/ })).toContainText("3.000.000,00");
+      await expect(herkunft.getByRole("row", { name: /Von Hand/ })).toContainText(bezeichnung);
       await expect(page.getByRole("region", { name: "Warum?" })).toHaveCount(0);
 
       for (const modus of ["hell", "dunkel"]) {
@@ -267,6 +269,9 @@ test.describe("BWA mit gespeichertem Plan", () => {
         expect(await axeVerstoesse(page), modus).toEqual([]);
       }
       await page.setViewportSize(HANDY);
+      const herkunftsTabelle = herkunft.getByRole("table", { name: "Woher der Plan kommt" });
+      await expect(herkunftsTabelle).toBeVisible();
+      expect(await herkunftsTabelle.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     } finally {
       await sql`delete from business_plan_values where plan_id = ${plan!.id}`;
