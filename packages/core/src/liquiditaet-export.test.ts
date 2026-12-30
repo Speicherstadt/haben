@@ -8,7 +8,7 @@ import {
   liquiditaetsVorschau,
   mindestbestandHinweisTexte,
   vorschauKennzahlen,
-  zeitraumText,
+  liquiditaetZeitraumText,
   type LiquiditaetsPosten,
   type Vorschau,
 } from "./liquiditaet.ts";
@@ -61,11 +61,11 @@ const vorschau = (eingang = "2026-12-01"): Vorschau =>
 
 const csvZeilen = (csv: string) => csv.replace(/^\ufeff/, "").trimEnd().split("\r\n");
 
-describe("zeitraumText (von der Seite in den Kern gezogen)", () => {
+describe("liquiditaetZeitraumText (von der Seite in den Kern gezogen)", () => {
   it("Woche kurz, ganzer Monat mit Namen, angeschnittener Monat mit beiden Tagen", () => {
-    expect(zeitraumText({ von: "2026-11-20", bis: "2026-11-22" }, "woche")).toBe("20.11.–22.11.");
-    expect(zeitraumText({ von: "2026-12-01", bis: "2026-12-31" }, "monat")).toBe("Dezember 2026");
-    expect(zeitraumText({ von: "2026-11-20", bis: "2026-11-30" }, "monat")).toBe("20.11.–30.11.2026");
+    expect(liquiditaetZeitraumText({ von: "2026-11-20", bis: "2026-11-22" }, "woche")).toBe("20.11.–22.11.");
+    expect(liquiditaetZeitraumText({ von: "2026-12-01", bis: "2026-12-31" }, "monat")).toBe("Dezember 2026");
+    expect(liquiditaetZeitraumText({ von: "2026-11-20", bis: "2026-11-30" }, "monat")).toBe("20.11.–30.11.2026");
   });
 });
 
@@ -102,7 +102,7 @@ describe("Mindestbestand-Hinweis als Text", () => {
   it("nennt Tag, Stand und Fehlbetrag, im Szenario mit Vorsatz", () => {
     const texte = mindestbestandHinweisTexte(basis, vorschau("2027-01-04"), 2000_00);
     expect(texte[0]).toBe(
-      "Kontostand unterschreitet Mindestbestand am 20.11.2026. Erwartet 1.000,00 €, 1.000,00 € unter dem Mindestbestand von 2.000,00 €.",
+      "Kontostand unterschreitet Mindestbestand am 20.11.2026. Erwartet 1.000,00 €, 1.000,00 € unter dem Mindestbestand von 2.000,00 €.",
     );
     expect(texte[1]).toMatch(/^Im Szenario: Kontostand unterschreitet Mindestbestand am /);
     expect(mindestbestandHinweisTexte(basis, null, 2000_00)).toHaveLength(1);
@@ -129,10 +129,10 @@ describe("Szenario-Texte", () => {
         nachDemEnde: { anzahl: 2, betrag: 500_00 },
       }),
     ).toBe(
-      "Alle Kunden, Zahlung 1 Tag später; ohne Planposten „Laptop“. 2 Eingänge über 500,00 € kommen dadurch erst nach dem 18.02.2027 und fehlen im Stand am Ende.",
+      "Alle Kunden, Zahlung 1 Tag später; ohne Planposten „Laptop“. 2 Eingänge über 500,00 € kommen dadurch erst nach dem 18.02.2027 und fehlen im Stand am Ende.",
     );
     expect(szenarioHinweisText({ ohne: "ohne Planposten", bis: "2027-02-18", nachDemEnde: { anzahl: 1, betrag: 100_00 } })).toBe(
-      "ohne Planposten. Ein Eingang über 100,00 € kommt dadurch erst nach dem 18.02.2027 und fehlt im Stand am Ende.",
+      "ohne Planposten. Ein Eingang über 100,00 € kommt dadurch erst nach dem 18.02.2027 und fehlt im Stand am Ende.",
     );
   });
 
@@ -258,9 +258,9 @@ describe("Rückblick: Kennzahlen, Gründe, leerer Zustand", () => {
   });
 
   it("mitVorzeichen und abweichungText wie auf der Seite", () => {
-    expect(mitVorzeichen(4590)).toBe("+45,90 €");
-    expect(mitVorzeichen(-4590)).toBe("-45,90 €");
-    expect(mitVorzeichen(0)).toBe("0,00 €");
+    expect(mitVorzeichen(4590)).toBe("+45,90 €");
+    expect(mitVorzeichen(-4590)).toBe("-45,90 €");
+    expect(mitVorzeichen(0)).toBe("0,00 €");
     expect(abweichungText(0)).toBe("wie vorhergesagt");
     expect(abweichungText(-1)).toBe("niedriger als vorhergesagt");
     expect(abweichungText(1)).toBe("höher als vorhergesagt");
@@ -270,7 +270,7 @@ describe("Rückblick: Kennzahlen, Gründe, leerer Zustand", () => {
     const g = r.gruende!;
     expect(g).not.toBeNull();
     expect(g.bis).toBe("2026-12-09");
-    expect(rueckblickGruendeText(g)).toBe("Größte Abweichung: Noch nicht zugeordnet. Der Kontostand liegt dadurch 200,00 € niedriger als vorhergesagt.");
+    expect(rueckblickGruendeText(g)).toBe("Größte Abweichung: Noch nicht zugeordnet. Der Kontostand liegt dadurch 200,00 € niedriger als vorhergesagt.");
     expect(rueckblickGruendeFussnote("2026-12-10", g.bis)).toBe(
       "Gezählt sind nur ganze Wochen, die Kennzahlen oben reichen bis 10.12.2026. Zu ihrer Gruppe zählt eine Zahlung, sobald sie im Bankabgleich zugeordnet ist.",
     );
@@ -278,7 +278,7 @@ describe("Rückblick: Kennzahlen, Gründe, leerer Zustand", () => {
       "Gezählt sind nur ganze Wochen. Zu ihrer Gruppe zählt eine Zahlung, sobald sie im Bankabgleich zugeordnet ist.",
     );
     const zeilen = rueckblickGruendeZeilen(g, r.start);
-    expect(zeilen[0]).toEqual({ label: "Startstand", erwartet: 10000_00, tatsaechlich: 9000_00, abweichung: -1000_00 });
+    expect(zeilen[0]).toEqual({ label: "Startstand", erwartet: 10000_00, tatsaechlich: 9000_00, abweichung: -1000_00, hint: "Stand vor der Aufnahme nachträglich geändert" });
     expect(zeilen.map((z) => z.label)).toEqual(["Startstand", "Noch nicht zugeordnet", "Rechnungen"]);
     // Ohne Abweichung des Startstands fehlt die Zeile
     expect(rueckblickGruendeZeilen({ ...g, start: 0 }, { erwartet: 10000_00, tatsaechlich: 10000_00 })[0]?.label).not.toBe("Startstand");
@@ -326,7 +326,7 @@ describe("Kopf und CSV des Rückblicks", () => {
       abweichung: g.abweichung,
     },
     zeitraeume: r.zeitraeume.map((z) => ({
-      text: zeitraumText(z, "woche"),
+      text: liquiditaetZeitraumText(z, "woche"),
       stichtagText: z.stichtag !== z.bis ? `Stand ${z.stichtag.split("-").reverse().join(".").slice(0, 6)}` : null,
       erwartet: z.erwartet,
       tatsaechlich: z.tatsaechlich,
@@ -363,7 +363,7 @@ describe("Kopf und CSV des Rückblicks", () => {
     expect(zeilen).toContain("Woher die Abweichung bis 09.12.2026 kommt");
     expect(zeilen).toContain("Gruppe;Vorhergesagt (EUR);Tatsächlich (EUR);Abweichung (EUR)");
     expect(zeilen).toContain("Startstand;10000,00;9000,00;-1000,00");
-    expect(zeilen).toContain("Abweichung am 09.12.2026;;;");
+    expect(zeilen).toContain("Abweichung am 09.12.2026;;;-1000,00");
     expect(zeilen).toContain("Vergleich je Woche");
     expect(zeilen).toContain("Kontostand am letzten Tag des Zeitraums, vorhergesagt am 09.12.2026.");
     expect(zeilen).toContain("Woche;Vorhergesagt (EUR);Tatsächlich (EUR);Abweichung (EUR)");

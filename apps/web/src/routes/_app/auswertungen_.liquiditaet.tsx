@@ -9,6 +9,7 @@ import {
   SZENARIO_TAGE_MAX,
   SZENARIO_TAGE_STANDARD,
   addDays,
+  szenarioKundeName,
   type Horizont,
   type Vorschau,
 } from "@haben/core";
@@ -18,7 +19,7 @@ import { BalanceChart } from "../../components/BalanceChart.tsx";
 import { Field } from "../../components/Field.tsx";
 import { LiquiditaetHinweise } from "../../components/LiquiditaetHinweise.tsx";
 import { LiquiditaetKennzahlen, MindestbestandHinweis } from "../../components/LiquiditaetKennzahlen.tsx";
-import { ohnePlanpostenText, PlanpostenWeglassen, SzenarioHinweis, SzenarioWahl, szenarioKunde } from "../../components/LiquiditaetSzenario.tsx";
+import { ohnePlanpostenText, PlanpostenWeglassen, SzenarioHinweis, SzenarioWahl } from "../../components/LiquiditaetSzenario.tsx";
 import { LiquiditaetVerlauf } from "../../components/LiquiditaetVerlauf.tsx";
 import { LohnVorschauKarte } from "../../components/LohnVorschauKarte.tsx";
 import { ZahlungsverhaltenKarte } from "../../components/ZahlungsverhaltenKarte.tsx";
@@ -140,7 +141,7 @@ function LiquiditaetPage() {
         <div aria-live="polite" aria-atomic="true">
           {szenario && (
             <SzenarioHinweis
-              kunde={suche.szenario ? { name: szenarioKunde(kunden, suche.szenario), tage } : undefined}
+              kunde={suche.szenario ? { name: szenarioKundeName(kunden, suche.szenario), tage } : undefined}
               ohne={ohnePlan && ohnePlanpostenText(planposten, ohnePlan)}
               bis={vorschau.bis}
               nachDemEnde={szenario.nachDemEnde}

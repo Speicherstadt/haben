@@ -1,3 +1,4 @@
+import { aufnahmeNichtGefundenText } from "@haben/core";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod/mini";
 import { Field } from "../../components/Field.tsx";
@@ -36,9 +37,8 @@ function RueckblickPage() {
   const navigate = useNavigate({ from: Route.fullPath });
   const raster = suche.raster ?? "woche";
   const neu = (s: Partial<Suche>) => navigate({ search: { ...suche, ...s }, resetScroll: false });
-  const geloescht = suche.aufnahme && rueckblick && suche.aufnahme !== rueckblick.datum ? suche.aufnahme : null;
   const alleHinweise = [
-    ...(geloescht && rueckblick ? [`Eine Aufnahme vom ${formatDate(geloescht)} gibt es nicht; hier steht die vom ${formatDate(rueckblick.datum)}.`] : []),
+    ...(suche.aufnahme && rueckblick && suche.aufnahme !== rueckblick.datum ? [aufnahmeNichtGefundenText(suche.aufnahme, rueckblick.datum)] : []),
     ...hinweise,
   ];
 
