@@ -435,6 +435,20 @@ describe("Übersicht: Aufbau", () => {
     expect(html).toContain("Voranmeldung Oktober 2026 · abgegeben</a>");
   });
 
+  it("ein Hinweis zum Monatswechsel lässt den Link zum gesendeten Quartal stehen (#4344, #1857)", () => {
+    state.data.period = { year: 2026, month: 44 };
+    state.data.current = { status: "sent", kz83: 1900, sentAt: "2027-01-09T12:00:00Z" };
+    state.data.monatswechsel = {
+      titel: "Umsatzsteuer 2027 monatlich anmelden",
+      detail: "Hinweis",
+      datum: "2027-02-10",
+      link: "/umsatzsteuer/2027-01#ust-fristen",
+    };
+    const html = render();
+    expect(html).toContain("/umsatzsteuer/2027-01#ust-fristen");
+    expect(html).toContain("Voranmeldung 4. Quartal 2026 · abgegeben</a>");
+  });
+
   it("vierteljährlich gesendet: das Quartal trägt den Zusatz, ein Entwurf nicht (#1857)", () => {
     state.data.period = { year: 2026, month: 43 };
     state.data.current = { status: "sent", kz83: 1900, sentAt: "2026-10-09T12:00:00Z" };

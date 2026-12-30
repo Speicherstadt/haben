@@ -8,6 +8,8 @@ import {
   formatEuroKurz,
   frequencyAt,
   kalenderjahr,
+  MONTHS,
+  parsePeriodKey,
   periodKey,
   sondervorauszahlungTermin,
   VAT_FREQUENCY_LABEL,
@@ -16,7 +18,7 @@ import {
 } from "@haben/core";
 import { loadCompany, type Company } from "../stammdaten/index.ts";
 import { loadDauerfrist } from "./dauerfrist.ts";
-import { frequencyOverview, loadFrequencies } from "./zeitraum.ts";
+import { frequencyOverview, loadFrequencies, voranmeldungenAb } from "./zeitraum.ts";
 
 /** Für Übersicht und Fristen-Mail. Die Fristen bei monatlicher Abgabe sind ein Hinweis, die gespeicherte Einstellung bleibt bestehen. */
 export async function monatswechselHinweis(heute: string, firma?: Company, einstellungen?: VatFrequencySetting[]) {
@@ -27,22 +29,30 @@ export async function monatswechselHinweis(heute: string, firma?: Company, einst
   // Ohne abweichende Übernahme ersparen wir der Übersicht die Berechnung aller vier Quartale.
   if (bisher === "monatlich" || zeitraeume.some((z) => z.year === year)) return null;
 
-  const { foundedOn, bundesland } = firma ?? (await loadCompany());
+  const company = firma ?? (await loadCompany());
+  const { foundedOn, bundesland } = company;
+  // Der Hinweis setzt Buchungen im Vorjahr voraus. Nur ein späterer Beginn aus den Firmendaten verschiebt die erste Frist (#3662).
+  const ab = voranmeldungenAb(company, periodKey(januar));
+  const ersterMonat = ab > periodKey(januar) ? parsePeriodKey(ab)! : januar;
+  if (ersterMonat.year > year) return null;
+
   const { previousYearTax, suggestion, kleinunternehmer } = await frequencyOverview(year, foundedOn, zeitraeume);
   // § 18 Abs. 2 Satz 2 UStG. Ein Monatsvorschlag allein wegen einer Gründung (Satz 4) betrifft diesen Hinweis nicht.
   const { monthlyAbove } = voranmeldungsGrenzen(year);
   if (suggestion?.frequency !== "monatlich" || previousYearTax === null || previousYearTax <= monthlyAbove) return null;
 
   const dauerfrist = await loadDauerfrist();
-  const faellig = dueDate(januar, bundesland, dauerfristActiveAt(dauerfrist, januar));
-  const sonder = dauerfristActive(dauerfrist, year)
+  const faellig = dueDate(ersterMonat, bundesland, dauerfristActiveAt(dauerfrist, ersterMonat));
+  const termin = dauerfristActive(dauerfrist, year)
     ? sondervorauszahlungTermin([{ year, fromMonth: 1, frequency: "monatlich" }], year, bundesland, foundedOn, dauerfristFromMonth(dauerfrist, year))
     : null;
+  const sonder = termin && periodKey(termin.zeitraum) >= ab ? termin : null;
   const detail = [
     `Steuer ${year - 1} laut Buchungen ${formatEuro(previousYearTax)} (Grenze ${formatEuroKurz(monthlyAbove)}).`,
     `Übernommen wurde „${VAT_FREQUENCY_LABEL[bisher]}“.`,
     sonder && `Mit Dauerfristverlängerung die Sondervorauszahlung bis ${datumDeutsch(sonder.datum)} anmelden und zahlen.`,
-    `Voranmeldung für Januar bis ${datumDeutsch(faellig)} abgeben${kleinunternehmer ? ", als Kleinunternehmer nur bei selbst geschuldeter Umsatzsteuer" : ""}.`,
+    // Kleinunternehmer nur bei eigener Steuerschuld (§ 18 Abs. 4a UStG).
+    `Voranmeldung für ${MONTHS[ersterMonat.month - 1]} bis ${datumDeutsch(faellig)} abgeben${kleinunternehmer ? ", als Kleinunternehmer nur bei selbst geschuldeter Umsatzsteuer" : ""}.`,
     suggestion.unvollstaendig,
   ]
     .filter(Boolean)
@@ -51,6 +61,6 @@ export async function monatswechselHinweis(heute: string, firma?: Company, einst
     titel: `Umsatzsteuer ${year} monatlich anmelden`,
     detail,
     datum: sonder && sonder.datum < faellig ? sonder.datum : faellig,
-    link: `/umsatzsteuer/${periodKey(januar)}#ust-fristen`,
+    link: `/umsatzsteuer/${periodKey(ersterMonat)}#ust-fristen`,
   };
 }

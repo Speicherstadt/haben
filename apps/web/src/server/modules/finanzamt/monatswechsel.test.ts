@@ -80,6 +80,18 @@ describe.skipIf(!testDatabaseUrl)("Monatliche Voranmeldung zum Jahreswechsel (#4
     expect(await ust.monatswechselHinweis("2027-01-02")).toBeNull();
   });
 
+  it("erinnert erst im eigenen Abgabejahr und nur ab der ersten Voranmeldung aus Haben (#3662)", async () => {
+    await vorjahr("SKR03");
+    await sql`update company set erste_voranmeldung = '2028-01'`;
+    expect(await ust.monatswechselHinweis("2027-01-01")).toBeNull();
+    await sql`update company set erste_voranmeldung = '2027-07'`;
+    await sql`insert into vat_extensions (year, active) values (2026, true)`;
+    const hinweis = await ust.monatswechselHinweis("2027-01-01");
+    expect(hinweis).toMatchObject({ datum: "2027-09-10", link: "/umsatzsteuer/2027-07#ust-fristen" });
+    expect(hinweis?.detail).toContain("Juli bis 10.09.2027");
+    expect(hinweis?.detail).not.toContain("Sondervorauszahlung");
+  });
+
   it("bei Befreiung nur mit Monatsvorschlag, nie bei übernommenem Monat", async () => {
     await vorjahr("SKR03");
     await sql`update vat_frequencies set frequency = 'keine'`;
