@@ -278,6 +278,13 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect(await saldo("0380", SPAETER)).toBe(0);
   });
 
+  it("lehnt eine Fertigstellung in der Zukunft ab", async () => {
+    await reset();
+    const { id } = await imBau();
+    await expect(buchhaltung.completeAsset(actor, id, FERTIG, "2027-02-14")).rejects.toThrow(/Fertigstellung liegt in der Zukunft/);
+    await buchhaltung.completeAsset(actor, id, FERTIG, "2027-02-15");
+  });
+
   it("lehnt die Fertigstellung ab, wenn der IAB nicht mehr passt", async () => {
     await reset();
     const { id } = await imBau();
