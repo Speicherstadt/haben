@@ -52,6 +52,6 @@ describe("Regel in der Umsatzliste (#4497)", () => {
       }),
     );
     expect(text(markup)).toContain("Regel: Nicht steuerbare Einnahme");
-    expect(markup).toContain('class="trait"');
+    expect(markup).toContain('class="badge"');
   });
 });
