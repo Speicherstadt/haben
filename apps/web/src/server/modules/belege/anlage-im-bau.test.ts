@@ -416,6 +416,25 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     ]);
   });
 
+  it("Ein IAB, dessen Betrag nach der Frist anderweitig zugeordnet wurde, wird nicht ein zweites Mal hinzugerechnet", async () => {
+    await reset();
+    const anlage = async (name: string, asset: Partial<Angaben>) => {
+      const beleg = await gebucht("2022-03-05", 1_000_000, { ...ANHAENGER, name, ...asset });
+      return (await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`)[0]!.id;
+    };
+    const bau = await anlage("Anhänger im Bau", {});
+    const gekauft = await anlage("Gekaufter Anhänger", { underConstruction: false });
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    const ganz = { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true } as const;
+    await iab.iabZuordnen(actor, bau, ganz);
+    // Jede der beiden Stellen darf ablehnen; zusammen darf nicht mehr hinzugerechnet werden als abgezogen (§ 7g Abs. 2 Satz 1 EStG)
+    await iab.iabZuordnen(actor, gekauft, ganz).catch(() => undefined);
+    await buchhaltung.completeAsset(actor, bau, { ...FERTIG, date: "2023-11-01" }, SPAETER).catch(() => undefined);
+    const [zeile] = await sql<{ summe: number }[]>`select coalesce(sum(z.hinzurechnung), 0)::int as summe from iab_zuordnungen z
+      join assets a on a.id = z.asset_id where z.iab_id = ${abzug.id} and (a.construction_account is null or a.completion_entry_id is not null)`;
+    expect(zeile!.summe).toBeLessThanOrEqual(400_000);
+  });
+
   it("IAB-Formular: Die Zeile einer Anlage, die noch im Bau ist, bietet es für jedes Abzugsjahr an", async () => {
     await reset();
     const { passtZurZuordnung } = await import("../../../routes/_app/anlagen/-iab-zuordnen.tsx");
