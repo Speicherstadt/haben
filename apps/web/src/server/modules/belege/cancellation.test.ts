@@ -461,8 +461,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg stornieren (Postgres)", () => {
     // Der stornierte Beleg behält seinen Verweis
     const [alt] = await sql`select recurring_document_id, recurring_period from documents where id = ${termin!.id}`;
     expect(alt).toEqual({ recurring_document_id: vorlage.id, recurring_period: termin!.recurring_period });
-    // Die Periode entsteht durch die Neuerfassung kein zweites Mal: ein weiterer Beleg derselben Vorlage und Periode
-    // wird abgewiesen, der Lauf legt keinen an
+    // Die Periode entsteht durch die Neuerfassung kein zweites Mal: ein weiterer Terminbeleg derselben Vorlage und Periode
+    // wird abgewiesen (den Schutz des Laufs selbst prüft dauerbelege.test.ts)
     await expect(
       sql`insert into documents (sha256, filename, mime_type, size, recurring_document_id, recurring_period)
         values (${"b".repeat(64)}, 'x.pdf', 'application/pdf', 1, ${vorlage.id}, ${termin!.recurring_period})`,

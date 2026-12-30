@@ -80,7 +80,7 @@ Zu jedem Termin entsteht:
 
 - **Ein Beleg „Zu prüfen“** mit Lieferant, Vertragsnummer, Termin als Belegdatum, Fälligkeit, Bezahlung und den Positionen der Vorlage. In der Liste steht er mit „Dauerbeleg“. Du buchst ihn wie jeden Beleg, auch im Bankabgleich mit **Buchen und zuordnen**.
 - **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](exporte-jahresarchiv.md) liegt er bei jedem Beleg.
-- **Höchstens ein Beleg je Termin**, bei Monaten je Monat, auch nach einem Neustart.
+- **Höchstens ein Terminbeleg je Termin**, bei Monaten je Monat, auch nach einem Neustart.
 
 Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornieren.md#löschen), etwa für einen mietfreien Monat; Haben legt ihn nicht neu an.
 
