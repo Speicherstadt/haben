@@ -42,14 +42,15 @@ describe("mapLexContactDetails", () => {
       ways: [],
       persons: [{ name: "Mia Muster", email: "mia@amt.example", telefon: "030 5", primary: true }],
       leitwegId: "04011000-1234512345-35",
+      kaeuferreferenz: "",
       unsereLieferantennummer: "70123456",
       note: "Nur vormittags\nSteuernummer: 12/345/67890",
     });
   });
 
-  it("führt eine Käuferreferenz ohne Form einer Leitweg-ID in der Notiz", () => {
-    expect(details({ xRechnung: { buyerReference: "Einkauf 9" } })).toMatchObject({ leitwegId: "", note: "Käuferreferenz: Einkauf 9" });
-    expect(details({})).toEqual({ ways: [], persons: [], leitwegId: "", unsereLieferantennummer: "", note: "" });
+  it("trennt eine Käuferreferenz ohne Form einer Leitweg-ID von der Leitweg-ID", () => {
+    expect(details({ xRechnung: { buyerReference: "Einkauf 9" } })).toMatchObject({ leitwegId: "", kaeuferreferenz: "Einkauf 9", note: "" });
+    expect(details({})).toEqual({ ways: [], persons: [], leitwegId: "", kaeuferreferenz: "", unsereLieferantennummer: "", note: "" });
   });
 
   it("Sicherung aus der Web-Oberfläche: Kontaktwege und Notiz; Listen mit unbekannter Form sind gekennzeichnet", () => {

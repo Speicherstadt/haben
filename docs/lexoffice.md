@@ -52,7 +52,7 @@ Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprech
 | Alle gültigen Telefon-, Mobil- und Faxnummern | [Telefon](kontakte-felder.md#telefon) mit Zweck Arbeit, Mobil, Privat oder Fax. Ein Kontakt fasst je Art höchstens fünf, was darüber liegt, steht in der Notiz |
 | Notiz und Steuernummer | [Notiz am Kontakt](kontakte-notizen.md#notizen); für die Steuernummer hat der Kontakt kein eigenes Feld |
 | Ansprechpartner mit Name, E-Mail und Telefon, nur Public API | [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), der Hauptansprechpartner als Standard, wenn der Kontakt noch keine Personen hat |
-| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form steht in der Notiz. Neue Rechnungen an den Kontakt schlägt Haben dann als XRechnung vor, wenn er kein eigenes Format hat |
+| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form wird eine eigene Notiz. Neue Rechnungen an den Kontakt schlägt Haben dann als XRechnung vor, wenn er kein eigenes Format hat |
 | Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
 
 Schon vorhandene Kontakte, auch gleichnamige, ergänzt der Abruf um die Angaben aus der Tabelle. Was am Kontakt steht, bleibt, nur eine ungültige E-Mail-Adresse entfällt, sobald der Kontakt eine gültige hat. Was du in Haben geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach.

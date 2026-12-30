@@ -1,11 +1,11 @@
 import { type KommunikationArt, telefonProblem } from "@haben/core";
 import { type ImportedContact, type LexContactDetails, type LexContactPerson, type LexofficeSource, mapContact, mapLexContactDetails } from "@haben/import";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { MAX_LIEFERANSCHRIFTEN, vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
-import { contactPersonInputSchema, deliveryAddressSchema, importLegacyContactNotes, insertContactPerson } from "../stammdaten/index.ts";
+import { contactPersonInputSchema, deliveryAddressSchema, importLegacyContactNotes, insertContactPerson, lockContacts } from "../stammdaten/index.ts";
 import { storableText } from "./umzug-gemeinsam.ts";
 import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
 
@@ -29,7 +29,7 @@ export async function importLexofficeContacts(
   save: () => Promise<void>,
 ) {
   const isKnownPerson = await knownPersons();
-  const notes: { contactId: string; externalId: string; text: string; createdAt: Date }[] = [];
+  const notes: ContactNote[] = [];
   const unread: Record<keyof typeof UNREAD, string[]> = { personen: [], bankverbindung: [] };
   for await (const source of client.contacts()) {
     // Die Sicherung aus der Web-Oberfläche liest ohne Netz und kennt das Signal nicht: selbst prüfen
@@ -44,6 +44,14 @@ export async function importLexofficeContacts(
     // Lexware Office nennt keine Zeit der Notiz
     const text = [details.note, ...overflow.map((way) => `${OVERFLOW_LABELS[way.art]}: ${way.wert}`)].filter(Boolean).join("\n");
     if (text) notes.push({ contactId: id, externalId: contact.lexofficeId, text, createdAt: new Date() });
+    // Eigene Notiz: Die Sicherung nennt die Käuferreferenz nicht und kürzte sonst die Notiz aus einem Abruf über die API
+    if (details.kaeuferreferenz)
+      notes.push({
+        contactId: id,
+        externalId: `${contact.lexofficeId}/kaeuferreferenz`,
+        text: `Käuferreferenz: ${details.kaeuferreferenz}`,
+        createdAt: new Date(),
+      });
     for (const kind of raw.unreadInBackup ?? []) if (missing[kind]) unread[kind].push(contact.name);
     const failed = (suffix: string, message: string) =>
       progress.failed.push({
@@ -55,7 +63,7 @@ export async function importLexofficeContacts(
     if (hint) failed("/mail", hint);
     await save();
   }
-  if (notes.length > 0) await withActor(actor, (tx) => importLegacyContactNotes(tx, actor, "lexoffice", notes));
+  if (notes.length > 0) await withActor(actor, (tx) => writeNotes(tx, actor, notes));
   for (const kind of ["personen", "bankverbindung"] as const)
     if (unread[kind].length > 0)
       progress.failed.push({
@@ -63,6 +71,21 @@ export async function importLexofficeContacts(
         number: "Kontakte",
         message: `${UNREAD[kind]} stehen in der Sicherung, Haben liest sie dort noch nicht. Trag sie von Hand nach bei: ${unread[kind].join(", ")}`,
       });
+}
+
+type ContactNote = Parameters<typeof importLegacyContactNotes>[3][number];
+
+/** Ohne die Notizen von Kontakten, die jemand während des Abrufs gelöscht hat; die übrigen sind bis zum Schreiben vor dem Löschen gesperrt */
+async function writeNotes(tx: Tx, actor: string, notes: readonly ContactNote[]): Promise<void> {
+  const c = schema.contacts;
+  const rows = await tx.select({ id: c.id }).from(c).where(isNotNull(c.lexofficeId)).orderBy(asc(c.id)).for("key share");
+  const existing = new Set(rows.map((row) => row.id));
+  await importLegacyContactNotes(
+    tx,
+    actor,
+    "lexoffice",
+    notes.filter((note) => existing.has(note.contactId)),
+  );
 }
 
 /** Kontakt aus einem früheren Lauf, sonst ein gleichnamiger ohne ID aus Lexware Office, sonst ein neuer */
@@ -111,7 +134,7 @@ type IsKnownPerson = (contactId: string, name: string) => boolean;
 async function supplement(tx: Tx, actor: string, contactId: string, details: LexContactDetails, isKnownPerson: IsKnownPerson) {
   const { contacts: c, contactPersons: p } = schema;
   // Gesperrt bis zum Ende der Transaktion: Eine Änderung in Haben, die gleichzeitig läuft, überschreibt der Abruf nicht
-  await tx.select({ id: c.id }).from(c).where(eq(c.id, contactId)).for("update");
+  await lockContacts(tx, [contactId]);
   const history = await contactHistory(tx, contactId);
   const before = await offerPersonEmail(tx, contactId);
   const personProblems = await addPersons(tx, actor, contactId, details.persons, isKnownPerson);

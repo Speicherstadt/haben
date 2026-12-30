@@ -123,7 +123,9 @@ function recipientHint(before: KommunikationEintrag[], after: KommunikationEintr
     const recipients = (ways: KommunikationEintrag[], person: string) => (versand === "angebot" && person ? [person] : empfaengerFuer(ways, versand));
     const [old, now] = [recipients(before, offer.before), recipients(after, offer.after)];
     if (joinEmails(old).toLowerCase() === joinEmails(now).toLowerCase() || (old.length === 0 && now.length < 2)) continue;
-    const change = `gehen an ${joinEmails(now)}${old.length > 0 ? ` statt an ${joinEmails(old)}` : ""}.`;
+    const previous = old.length > 0 ? ` statt an ${joinEmails(old)}` : "";
+    // Kommen Personen zu einer einzigen dazu, ist keine mehr vorausgewählt
+    const change = now.length > 0 ? `gehen an ${joinEmails(now)}${previous}.` : `haben keinen vorausgewählten Empfänger mehr, bisher ${joinEmails(old)}.`;
     changes.set(change, [...(changes.get(change) ?? []), DISPATCH_LABELS[versand]]);
   }
   if (changes.size === 0) return null;

@@ -44,8 +44,10 @@ export interface LexContactPerson {
 export interface LexContactDetails {
   ways: KommunikationEintrag[];
   persons: LexContactPerson[];
-  /** Leer, wenn Lexware Office keine nennt oder der Wert keine Leitweg-ID ist; dann steht er in `note` */
+  /** Leer, wenn Lexware Office keine nennt oder der Wert keine Leitweg-ID ist; dann steht er in `kaeuferreferenz` */
   leitwegId: string;
+  /** Wert ohne die Form einer Leitweg-ID: Mit Leitweg-ID schlägt Haben XRechnung vor. Nur die Public API nennt ihn */
+  kaeuferreferenz: string;
   unsereLieferantennummer: string;
   /** Notiz aus Lexware Office, darunter Angaben, für die der Kontakt in Haben kein Feld hat */
   note: string;
@@ -66,14 +68,8 @@ export function mapLexContactDetails(c: LexContact): LexContactDetails {
       }))
       .filter((p) => p.name),
     leitwegId: isLeitwegId ? buyerReference : "",
+    kaeuferreferenz: isLeitwegId ? "" : buyerReference,
     unsereLieferantennummer: text(c.xRechnung?.vendorNumberAtCustomer),
-    note: [
-      text(c.note),
-      taxNumber && `Steuernummer: ${taxNumber}`,
-      // Mit Leitweg-ID schlägt Haben XRechnung vor, deshalb nur ein Wert in ihrer Form
-      buyerReference && !isLeitwegId && `Käuferreferenz: ${buyerReference}`,
-    ]
-      .filter(Boolean)
-      .join("\n"),
+    note: [text(c.note), taxNumber && `Steuernummer: ${taxNumber}`].filter(Boolean).join("\n"),
   };
 }

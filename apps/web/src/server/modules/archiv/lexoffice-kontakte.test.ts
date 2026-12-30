@@ -161,7 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
         "E-Mail-Adresse „keine-adresse“ von Mia Muster; Telefonnummer „keine Nummer“ von Mia Muster",
     ]);
     expect([...(await persons())]).toEqual([{ name: "Mia Muster", email: "", telefon: "", is_default: false }]);
-    expect(await notes()).toEqual(["lexoffice: Tor 2\nSteuernummer: 12/345/67890\nKäuferreferenz: Einkauf 9"]);
+    expect((await notes()).sort()).toEqual(["lexoffice: Käuferreferenz: Einkauf 9", "lexoffice: Tor 2\nSteuernummer: 12/345/67890"]);
   });
 
   it("nennt Ansprechpartner und Bankverbindungen, die nur in der Sicherung stehen, solange sie in Haben fehlen", async () => {
