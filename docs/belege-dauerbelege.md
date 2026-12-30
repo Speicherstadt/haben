@@ -86,6 +86,8 @@ Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornie
 
 Einen gebuchten Termin hebst du über [Stornieren und neu erfassen](belege-stornieren.md#stornieren-und-neu-erfassen) auf. Die Neuerfassung gehört weiter zur Vorlage und tritt in ihre Periode ein; der stornierte Beleg bleibt mit seinem Verweis stehen.
 
+Eine ältere Neuerfassung ohne Vorlagenverweis erbt Vorlage und Periode erst mit der nächsten Neuerfassung über die Kette; bis dahin zählt die [Planung](bwa-planung.md#grenzen) sie ebenfalls einmal, mit ihrem eigenen Betrag und Datum. In der Liste stehen der stornierte Terminbeleg und seine Neuerfassung getrennt als zwei Belege; das ist die gewollte Historie.
+
 ## Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
 
 - Vorsteuer ziehst du nur aus einer Rechnung ab, die die Umsatzsteuer gesondert ausweist (§ 15 Abs. 1 Satz 1 Nr. 1 und § 14 Abs. 4 Satz 1 Nr. 8 UStG).

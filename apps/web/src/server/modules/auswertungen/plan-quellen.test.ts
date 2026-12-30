@@ -993,7 +993,7 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     expect((await dauerzeile())!.betraege).toEqual(MONATE.map((_, i) => (i < 1 ? 82_050 : 90_000)));
   }, 60_000);
 
-  it("Altfall: Neuerfassung ohne Vorlage zählt mit ihrem gebuchten Betrag, nicht mit dem der Vorlage (#4525)", async () => {
+  it("Altfall: Neuerfassung ohne Vorlage zählt mit ihrem eigenen Betrag und Datum, nicht mit dem der Vorlage (#4525)", async () => {
     await reset();
     await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
     const { id } = await vertrag({ nextDate: "2027-01-04" });
