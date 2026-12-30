@@ -155,4 +155,11 @@ describe("E-Rechnung aus dem Ausland zu einem deutschen Satz (#4480)", () => {
     expect(fieldsFromEInvoice(rechnung({ vatId: "DE123456789", country: "CY" })).warnings).toEqual([]);
     expect(fieldsFromEInvoice(rechnung({ country: "DE" })).warnings).toEqual([]);
   });
+
+  // § 27 Abs. 1, § 28 Abs. 1 UStG: Es gilt der Satz am Tag der Leistung, im Dezember 2020 also 16 %
+  it("maßgeblich ist das Ende der Leistung (BT-74), nicht das Rechnungsdatum", () => {
+    const leistung = { issueDate: "2021-01-15", serviceFrom: "2020-12-01", serviceTo: "2020-12-20" };
+    const zu16 = { ...rechnung({ country: "CY" }), ...leistung, taxes: [{ rate: 1600, category: "S", base: 100_000, tax: 16_000 }], tax: 16_000 };
+    expect(fieldsFromEInvoice({ ...zu16, gross: 116_000, duePayable: 116_000 }).warnings).toEqual([hinweis("Zypern", "die Zeile zu 16\u00a0%")]);
+  });
 });
