@@ -207,7 +207,8 @@ function DepreciationPlan() {
         asset.additions.length > 0 && (
           <>
             <p className="small" style={{ margin: 0 }}>
-              Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich
+              Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:{" "}
+              {formatEuro(asset.additions.reduce((s, a) => s + a.amount, 0))}
             </p>
             <KostenTabelle label="Nachträgliche Anschaffungskosten" kosten={asset.additions} />
           </>
