@@ -26,6 +26,7 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   iban: "DE02120300000000202051",
   problem: null,
   warning: null,
+  hinweis: null,
   problemImKontakt: false,
   problemAmKonto: false,
   varianten,
@@ -53,6 +54,13 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     expect(html).toMatch(/<input type="radio" name="girocode-betrag" checked=""\/>Offener Betrag/);
     expect(html).toContain(encodeURIComponent(ohne.svg));
     expect(html).not.toContain(encodeURIComponent(mit.svg));
+  });
+
+  it("mit Anzahlung nennt der Bereich den Zahlbetrag und warum er vom offenen Betrag abweicht", () => {
+    const html = render(code([ohne, mit], { open: 31_563, hinweis: "Laut E-Rechnung sind nur noch 215,63 € zu zahlen, offen sind hier 315,63 €" }));
+    expect(html).toContain('role="note">Laut E-Rechnung sind nur noch 215,63 € zu zahlen, offen sind hier 315,63 €.</p>');
+    expect(html).toContain("Zahlbetrag 215,63");
+    expect(html).not.toContain("Offener Betrag");
   });
 
   it("ohne Code steht der Grund, ohne Betrag in der Überschrift; der Link zum Kontakt nur, wenn der Kontakt das Problem behebt", () => {

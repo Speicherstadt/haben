@@ -27,7 +27,7 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 | --- | --- |
 | Empfänger | Kontoinhaber der [Bankverbindung](kontakte-bankdaten.md#bankverbindungen), sonst der Lieferant am Beleg |
 | IBAN | [Bankverbindung](kontakte-bankdaten.md#bankverbindungen) des Lieferanten oder die am Beleg bestätigte (siehe unten) |
-| Betrag | Offener Betrag, mit Skonto abzüglich Skonto |
+| Betrag | Offener Betrag, mit Skonto abzüglich Skonto; nennt die E-Rechnung einen kleineren [Zahlbetrag](#anzahlung-in-der-e-rechnung), dieser |
 | Verwendungszweck | Rechnungsnummer des Lieferanten, ohne Nummer „Rechnung vom …“ |
 | Auftraggeber | Kontoinhaber aus den Firmendaten, sonst der Firmenname |
 
@@ -37,6 +37,17 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 - **E-Rechnung weicht ab:** die [am Beleg entschiedene](belege-iban.md#abweichende-iban-in-der-e-rechnung).
 - **Verwendungszweck mit Skonto:** zusätzlich „abzgl. 2,00 Prozent Skonto 4,31 EUR“.
 - **BIC des Auftraggebers:** nur wenn die IBAN der Firmendaten das gewählte Konto ist.
+
+### Anzahlung in der E-Rechnung
+
+Eine E-Rechnung nennt neben dem Gesamtbetrag (BT-112), was schon gezahlt ist (BT-113) und was noch zu zahlen ist, den Zahlbetrag (BT-115). Gebucht wird der Gesamtbetrag. Offen ist er, bis du die Anzahlung im [Bankabgleich](bank.md) dem Beleg zuordnest.
+
+- **Zahlbetrag kleiner als der offene Betrag:** SEPA-Datei und GiroCode lauten über den Zahlbetrag. Ein Hinweis nennt beide Beträge.
+- **Zahlbetrag 0,00 €:** Der Beleg ist nicht auswählbar, einen GiroCode gibt es nicht. Ordne die geleistete Zahlung zu.
+- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, der Hinweis entfällt.
+
+> [!WARNING]
+> Hast du die Anzahlung schon mit einer eigenen Rechnung gebucht, zählen Aufwand und Vorsteuer mit der Schlussrechnung über den Gesamtbetrag doppelt. Buche die Schlussrechnung dann nur über die Differenz (§ 14 Abs. 5 Satz 2 UStG).
 
 ### Vermerk am Beleg
 
@@ -58,6 +69,7 @@ Nicht überweisen kann Haben einen Beleg:
 - mit einer IBAN außerhalb des Europäischen Wirtschaftsraums (EU, Island, Liechtenstein, Norwegen): Solche Zahlungen gibst du direkt im Online-Banking ein,
 - mit einer IBAN, die Haben aus einem Zahlungseingang übernommen hat und die noch niemand [geprüft](kontakte-bankdaten.md#bankverbindungen) hat: Wähl im Kontakt an der Bankverbindung **Ändern**, prüf sie und speicher,
 - ohne Lieferant oder in Fremdwährung,
+- dessen E-Rechnung [nichts mehr fordert](#anzahlung-in-der-e-rechnung), weil sie schon bezahlt ist,
 - solange über eine [abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung) nicht entschieden ist.
 
 Der Grund steht in der Zeile, der Haken ist gesperrt.
@@ -79,7 +91,7 @@ Die [Liquiditätsvorschau](liquiditaet-abschlaege.md#skonto) nimmt dieselben Stu
 Einen einzelnen Beleg bezahlst du auch ohne Datei, etwa unterwegs vom Handy. Ist er gebucht, nicht storniert, über das Geschäftskonto zu bezahlen und noch offen, steht auf der Belegseite oben der Bereich **Zum Überweisen**, mit dem Betrag, wenn sich ein Code erzeugen lässt.
 
 1. Bereich aufklappen: Er zeigt einen [GiroCode](rechnungen-zahlungswege.md#girocode) (EPC-QR-Code nach EPC069-12, Version 002, wie auf deinen Rechnungen) und darunter dieselben Angaben zum Gegenlesen.
-2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
+2. Läuft eine [Skontofrist](#skonto), zwischen dem offenen Betrag oder [Zahlbetrag](#anzahlung-in-der-e-rechnung) (vorgewählt) und **Mit 2 % Skonto bis …** wählen; maßgeblich ist der heutige Tag. Der Verwendungszweck nennt dann den Abzug.
 3. Code mit der Banking-App scannen: Sie liest Empfänger, IBAN, Betrag und Verwendungszweck. Prüfen und die Überweisung dort freigeben.
 4. Nach der Abbuchung schlägt der [Bankabgleich](bank.md) den Beleg vor, über Betrag, Rechnungsnummer, IBAN und Name ([Vorschläge](bank-vorschlaege.md)); einen Skonto-Rest buchst du dort als erhaltenes Skonto aus ([Rest ausbuchen](bank-skonto.md#rest-ausbuchen-skonto-und-forderungsausfall)).
 

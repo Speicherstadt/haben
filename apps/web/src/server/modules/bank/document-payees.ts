@@ -1,4 +1,12 @@
-import { aktiveBankverbindungen, compactIban, geltendeIban, type IbanEntscheidung, type IbanQuellen, type KontaktBankverbindung } from "@haben/core";
+import {
+  aktiveBankverbindungen,
+  compactIban,
+  geltendeIban,
+  type Cents,
+  type IbanEntscheidung,
+  type IbanQuellen,
+  type KontaktBankverbindung,
+} from "@haben/core";
 import { eq, inArray, sql } from "drizzle-orm";
 import { zugangName } from "../../zugang-name.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -13,6 +21,8 @@ export interface DocumentPayee {
   einvoiceIban: string | null;
   /** Zahlungsbedingungen der E-Rechnung (BT-20), darin ggf. Skonto */
   paymentTerms: string | null;
+  /** Zahlbetrag der E-Rechnung in Cent (BT-115), nach Abzug von schon Gezahltem (BT-113) */
+  duePayable: Cents | null;
   /** EndToEndIds der SEPA-Überweisungen, die Haben für den Beleg erzeugt hat */
   references: string[];
   /** IBANs, auf die diese Überweisungen gingen */
@@ -38,6 +48,9 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
       paymentTerms: sql<
         string | null
       >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then ${schema.documents.extraction} ->> 'paymentTerms' end`,
+      duePayable: sql<
+        number | null
+      >`case when ${schema.documents.extractedBy} in ('zugferd', 'xrechnung') then (${schema.documents.extraction} ->> 'duePayable')::float8 end`,
     })
     .from(schema.documents)
     .leftJoin(schema.contacts, eq(schema.contacts.id, schema.documents.supplierContactId))
@@ -56,6 +69,7 @@ export async function documentPayees(ids: string[], q: Db | Tx = db): Promise<Ma
           deaktivierteIbans: (r.bankverbindungen ?? []).filter((b) => !b.aktiv).map((b) => b.iban),
           einvoiceIban: blankToNull(r.einvoiceIban),
           paymentTerms: r.paymentTerms,
+          duePayable: r.duePayable,
           references: own.map((i) => i.endToEndId),
           transferIbans: [...new Set(own.map((i) => i.iban))],
         },

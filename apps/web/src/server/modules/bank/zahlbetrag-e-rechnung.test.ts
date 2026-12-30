@@ -1,0 +1,235 @@
+import { computeInvoiceTotals, type Cents } from "@haben/core";
+import type { InvoiceDocument } from "@haben/dokumente";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { sepaPosten } from "../../testdaten/test-sepa-posten.ts";
+import { mitKontierung } from "../belege/test-kontierung.ts";
+
+/*
+ * Anzahlung in einer eingehenden E-Rechnung: Überwiesen wird höchstens der Zahlbetrag (BT-115 = BT-112 − BT-113 + BT-114,
+ * EN 16931 BR-CO-16), gebucht bleibt der ganze Betrag (BT-112). Alle Rechnungen sind erfunden.
+ */
+
+const KONTO_IBAN = "DE89370400440532013000";
+const LIEFERANT_IBAN = "DE02120300000000202051";
+const FORMATE = ["zugferd", "xrechnung-cii", "xrechnung-ubl"] as const;
+const lines = [{ description: "Zaunmaterial", quantity: 1000, unit: "Stk.", unitPrice: 100_000, taxRate: 1900 as const }];
+const now = new Date("2026-09-16T08:00:00Z");
+
+/** 1.000,00 € netto, 1.190,00 € brutto */
+const rechnung = (format: (typeof FORMATE)[number]): InvoiceDocument => ({
+  kind: "rechnung",
+  format,
+  number: "ZB-1",
+  issueDate: "2026-09-15",
+  dueDate: "2026-09-29",
+  paymentTermDays: 14,
+  serviceFrom: "2026-09-14",
+  serviceTo: "2026-09-14",
+  currency: "EUR",
+  seller: {
+    name: "Zaunbau Beispiel GmbH",
+    strasse: "Musterweg 7",
+    plz: "20095",
+    ort: "Hamburg",
+    land: "DE",
+    email: "rechnung@zaunbau.example",
+    telefon: "+49 40 1234567",
+    ustId: "DE123456788",
+    iban: LIEFERANT_IBAN,
+  },
+  buyer: {
+    name: "Testfirma",
+    strasse: "Musterstraße 1",
+    plz: "93047",
+    ort: "Regensburg",
+    land: "DE",
+    email: "eingang@testfirma.example",
+    leitwegId: "04011000-12345-34",
+  },
+  lines: lines.map((l, i) => ({ ...l, position: i + 1, net: l.unitPrice })),
+  totals: computeInvoiceTotals(lines),
+  skonto: [{ days: 10, percent: 200 }],
+});
+
+const euro = (cents: Cents) => (cents / 100).toFixed(2);
+
+/** Trägt die Anzahlung (BT-113), eine Rundung (BT-114) und den Zahlbetrag (BT-115) in die Summen ein */
+function mitAnzahlung(xml: string, { gezahlt = 0, rundung = 0 }: { gezahlt?: Cents; rundung?: Cents }) {
+  const zahlbetrag = euro(119_000 - gezahlt + rundung);
+  const ubl = xml.replace(
+    '<cbc:PayableAmount currencyID="EUR">1190.00</cbc:PayableAmount>',
+    `<cbc:PrepaidAmount currencyID="EUR">${euro(gezahlt)}</cbc:PrepaidAmount>` +
+      `<cbc:PayableRoundingAmount currencyID="EUR">${euro(rundung)}</cbc:PayableRoundingAmount>` +
+      `<cbc:PayableAmount currencyID="EUR">${zahlbetrag}</cbc:PayableAmount>`,
+  );
+  const cii = ubl.replace(
+    "<ram:DuePayableAmount>1190.00</ram:DuePayableAmount>",
+    `<ram:TotalPrepaidAmount>${euro(gezahlt)}</ram:TotalPrepaidAmount><ram:DuePayableAmount>${zahlbetrag}</ram:DuePayableAmount>`,
+  );
+  expect(cii).not.toBe(xml);
+  return cii;
+}
+
+describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Postgres)", () => {
+  let bank: typeof import("./index.ts");
+  let belege: typeof import("../belege/index.ts");
+  let dokumente: typeof import("@haben/dokumente");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+    belege = await import("../belege/index.ts");
+    dokumente = await import("@haben/dokumente");
+  }, 30_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate document_iban_decisions, sepa_transfer_items, sepa_transfers, write_offs, allocations, bank_transactions, bank_imports,
+      bank_accounts, journal_lines, journal_entries, document_amounts, documents, contacts, company cascade`;
+    await sql`insert into company (id, name, iban, kontenrahmen) values (1, 'Testfirma', ${KONTO_IBAN}, 'SKR03')`;
+  });
+
+  /** Lädt die E-Rechnung hoch, bucht sie mit dem ganzen Betrag und bestätigt ihre IBAN */
+  async function gebucht(datei: { bytes: Uint8Array; filename: string }, vorDemBuchen?: (id: string) => Promise<void>) {
+    const { id } = await belege.uploadDocument(actor, datei);
+    await vorDemBuchen?.(id);
+    await belege.updateDocument(
+      actor,
+      id,
+      mitKontierung({
+        supplierName: "Zaunbau Beispiel GmbH",
+        supplierUstId: "DE123456788",
+        invoiceNumber: "ZB-1",
+        documentDate: "2026-09-15",
+        dueDate: "2026-09-29",
+        category: "buero",
+        payment: "bank",
+        note: "",
+        amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+      }),
+    );
+    await belege.bookDocument(actor, id);
+    if (!vorDemBuchen) await bank.decideDocumentIban(actor, id, { wahl: "e-rechnung", kontaktIban: null, rechnungsIban: LIEFERANT_IBAN });
+    return id;
+  }
+
+  async function xmlMitAnzahlung(format: "xrechnung-cii" | "xrechnung-ubl", betraege: Parameters<typeof mitAnzahlung>[1]) {
+    const { xml } = await dokumente.buildEInvoice(rechnung(format));
+    return gebucht({ bytes: new TextEncoder().encode(mitAnzahlung(xml, betraege)), filename: "ZB-1.xml" });
+  }
+
+  const konto = () => bank.createAccount(actor, { name: "Geschäftskonto", iban: KONTO_IBAN });
+
+  async function abbuchung(documentId: string, cents: Cents) {
+    const bytes = new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><GrpHdr><MsgId>T</MsgId><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm></GrpHdr>
+<Stmt><Id>1</Id><CreDtTm>2026-09-30T06:00:00+02:00</CreDtTm><Acct><Id><IBAN>${KONTO_IBAN}</IBAN></Id><Ccy>EUR</Ccy></Acct>
+<Ntry><Amt Ccy="EUR">${euro(cents)}</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-09-12</Dt></BookgDt>
+<AcctSvcrRef>BANK-1</AcctSvcrRef><NtryDtls><TxDtls><RmtInf><Ustrd>Anzahlung</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry></Stmt></BkToCstmrStmt></Document>`);
+    await bank.importStatement(actor, { bytes, filename: "auszug.xml" }, null);
+    const [tx] = await sql`select id from bank_transactions`;
+    await bank.allocate(actor, { kind: "document", transactionId: tx!.id as string, documentId, amount: -cents });
+  }
+
+  it.each(["xrechnung-cii", "xrechnung-ubl"] as const)(
+    "%s, 500,00 € angezahlt: SEPA-Datei und GiroCode über 690,00 € mit Hinweis, offen bleiben 1.190,00 €",
+    async (format) => {
+      const id = await xmlMitAnzahlung(format, { gezahlt: 50_000 });
+      const { id: bankAccountId } = await konto();
+      const datei = await bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [await sepaPosten(id)] }, now);
+      expect((await bank.sepaTransferFile(datei.id))!.xml).toContain('<InstdAmt Ccy="EUR">690.00</InstdAmt>');
+
+      const [c] = await bank.transferCandidates([id]);
+      expect(c).toMatchObject({ open: 119_000, zahlbetrag: 69_000, problem: null });
+      expect(c!.zahlbetragHinweis).toBe(
+        "Laut E-Rechnung sind nur noch 690,00\u00a0€ zu zahlen, offen sind hier 1.190,00\u00a0€. Eine schon geleistete Anzahlung im Bankabgleich zuordnen",
+      );
+      const code = await bank.belegGirocode(id, "2026-09-16");
+      // Skonto ohne Grundwert rechnet vom Zahlbetrag (BT-115): 2 % von 690,00 €
+      expect(code!.varianten.map((v) => v.amount)).toEqual([69_000, 67_620]);
+      expect(code!.hinweis).toBe(c!.zahlbetragHinweis);
+      // Gebucht wird nichts anders: Der Beleg ist mit dem ganzen Betrag offen
+      expect((await bank.openItems()).map((i) => Math.abs(i.open))).toEqual([119_000]);
+    },
+    60_000,
+  );
+
+  it("ist die Anzahlung zugeordnet, stimmen offener Betrag und Zahlbetrag überein und der Hinweis entfällt", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+    await konto();
+    await abbuchung(id, 50_000);
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 69_000, zahlbetrag: 69_000, zahlbetragHinweis: null, problem: null });
+  }, 60_000);
+
+  it("nach einer Zahlung über den Zahlbetrag hinaus gilt der kleinere offene Rest", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+    await konto();
+    await abbuchung(id, 80_000);
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 39_000, zahlbetrag: 39_000, zahlbetragHinweis: null });
+  }, 60_000);
+
+  it.each(FORMATE)(
+    "%s, schon ganz bezahlt (Zahlbetrag 0,00 €): weder SEPA-Datei noch GiroCode, der Grund steht dabei",
+    async (format) => {
+      const { xml, pdf } = await dokumente.buildEInvoice({ ...rechnung(format), skonto: [], paidPayment: { paidVia: "Karte", paidOn: "2026-09-15" } });
+      const id = (
+        await belege.uploadDocument(
+          actor,
+          format === "zugferd" ? { bytes: pdf, filename: "ZB-1.pdf" } : { bytes: new TextEncoder().encode(xml), filename: "ZB-1.xml" },
+        )
+      ).id;
+      const lieferant = await sql`insert into contacts (name, iban, is_supplier) values ('Zaunbau Beispiel GmbH', ${LIEFERANT_IBAN}, true) returning id`;
+      await belege.updateDocument(
+        actor,
+        id,
+        mitKontierung({
+          supplierName: "Zaunbau Beispiel GmbH",
+          supplierUstId: "DE123456788",
+          supplierContactId: lieferant[0]!.id as string,
+          invoiceNumber: "ZB-1",
+          documentDate: "2026-09-15",
+          dueDate: null,
+          category: "buero",
+          payment: "bank",
+          note: "",
+          amounts: [{ taxRate: 1900, net: 100_000, tax: 19_000 }],
+        }),
+      );
+      await belege.bookDocument(actor, id);
+      const problem = "Laut E-Rechnung ist nichts mehr zu zahlen: die geleistete Zahlung im Bankabgleich zuordnen";
+      expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 0, problem });
+      expect(await bank.belegGirocode(id, "2026-09-16")).toMatchObject({ problem, varianten: [] });
+      const { id: bankAccountId } = await konto();
+      await expect(bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-17", items: [await sepaPosten(id)] }, now)).rejects.toThrow(problem);
+    },
+    60_000,
+  );
+
+  it("Rundung (BT-114): abgerundet gilt der Zahlbetrag, aufgerundet höchstens der offene Betrag", async () => {
+    const ab = await xmlMitAnzahlung("xrechnung-ubl", { rundung: -4 });
+    expect((await bank.transferCandidates([ab]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 118_996 });
+    await leeren(sql)`truncate document_iban_decisions, journal_lines, journal_entries, document_amounts, documents cascade`;
+    const auf = await xmlMitAnzahlung("xrechnung-ubl", { rundung: 4 });
+    expect((await bank.transferCandidates([auf]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, zahlbetragHinweis: null });
+  }, 60_000);
+
+  it("ohne Anzahlung und ohne E-Rechnung bleibt der offene Betrag", async () => {
+    const { xml } = await dokumente.buildEInvoice(rechnung("xrechnung-ubl"));
+    const id = await gebucht({ bytes: new TextEncoder().encode(xml), filename: "ZB-1.xml" });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, zahlbetragHinweis: null });
+  }, 60_000);
+
+  it("Beleg von Hand erfasst: Reste einer Auslesung zählen nicht als Zahlbetrag", async () => {
+    const id = await gebucht({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]), filename: "foto.jpg" }, async (beleg) => {
+      await sql`update documents set extracted_by = 'manuell', extraction = '{"duePayable": 100}'::jsonb where id = ${beleg}`;
+    });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, zahlbetragHinweis: null });
+  }, 60_000);
+});

@@ -2,7 +2,7 @@ import { type KontaktBankverbindung, sepaText, skontoOffer, type Cents } from "@
 import { girocodeSvg } from "@haben/dokumente";
 import { transferCandidates, ueberweisung } from "./sepa-transfers.ts";
 
-/** Ein GiroCode zur Wahl: über den offenen Betrag oder, solange eine Skontofrist läuft, abzüglich Skonto */
+/** Ein GiroCode zur Wahl: über den Zahlbetrag oder, solange eine Skontofrist läuft, abzüglich Skonto */
 export interface GirocodeVariante {
   amount: Cents;
   /** Verwendungszweck wie in der SEPA-Datei, im SEPA-Zeichensatz */
@@ -20,6 +20,8 @@ export interface BelegGirocode {
   problem: string | null;
   /** Dass am Beleg jemand entschieden hat, wohin das Geld geht, oder dass diese Wahl nicht mehr gilt (#915) */
   warning: string | null;
+  /** Der Code lautet über weniger, als am Beleg offen ist (Zahlbetrag der E-Rechnung, BT-115) */
+  hinweis: string | null;
   /** Das Problem behebt man im Kontakt des Lieferanten (IBAN fehlt oder ist dort ungültig): Link zum Kontakt */
   problemImKontakt: boolean;
   /** Das Problem liegt am Konto: Eine andere Bankverbindung des Lieferanten kann helfen (#915) */
@@ -34,7 +36,7 @@ const NAME_LENGTH = 70;
 const REMITTANCE_LENGTH = 140;
 
 /**
- * GiroCode für einen offenen Beleg, aus denselben Angaben wie die Sammelüberweisung (transferCandidates): offener Rest,
+ * GiroCode für einen offenen Beleg, aus denselben Angaben wie die Sammelüberweisung (transferCandidates): Zahlbetrag,
  * geltende IBAN (#410), Verwendungszweck und Skonto zum Stichtag. null, wenn der Beleg nicht über die Bank offen ist
  * (ungebucht, storniert, bezahlt, privat oder bar bezahlt). Gebucht oder vermerkt wird nichts.
  */
@@ -42,11 +44,11 @@ export async function belegGirocode(documentId: string, datum: string): Promise<
   const [c] = await transferCandidates([documentId]);
   if (!c) return null;
   const name = sepaText(c.empfaenger, NAME_LENGTH);
-  const { open, warning, problemImKontakt, problemAmKonto, bankverbindungen } = c;
-  const base = { open, name, iban: c.iban, warning, problemImKontakt, problemAmKonto, bankverbindungen };
+  const { open, zahlbetragHinweis: hinweis, warning, problemImKontakt, problemAmKonto, bankverbindungen } = c;
+  const base = { open, hinweis, name, iban: c.iban, warning, problemImKontakt, problemAmKonto, bankverbindungen };
   if (c.problem || !c.iban) return { ...base, problem: c.problem ?? "IBAN fehlt", varianten: [] };
   const iban = c.iban;
-  const offer = c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, datum, c.open) : null;
+  const offer = c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, datum, c.zahlbetrag) : null;
   const skontos = [null, ...(offer ? [{ percent: offer.term.percent, amount: offer.amount, until: offer.until }] : [])];
   const varianten = skontos.flatMap((skonto) => {
     const { amount, remittance: zweck } = ueberweisung(c, skonto);

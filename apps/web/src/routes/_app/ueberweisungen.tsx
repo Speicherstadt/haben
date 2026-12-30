@@ -58,8 +58,8 @@ function TransferForm({ data }: { data: Data }) {
   const [skonto, setSkonto] = useState<Set<string>>(new Set());
   const [executionDate, setExecutionDate] = useState(data.today);
   const payable = data.candidates.filter((c) => c.problem === null);
-  const offer = (c: Candidate) => (c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, executionDate, c.open) : null);
-  const amountOf = (c: Candidate) => c.open - (skonto.has(c.documentId) ? (offer(c)?.amount ?? 0) : 0);
+  const offer = (c: Candidate) => (c.documentDate ? skontoOffer(c.skontoTerms, c.documentDate, executionDate, c.zahlbetrag) : null);
+  const amountOf = (c: Candidate) => c.zahlbetrag - (skonto.has(c.documentId) ? (offer(c)?.amount ?? 0) : 0);
   const chosen = payable.filter((c) => selected.has(c.documentId));
   const total = chosen.reduce((sum, c) => sum + amountOf(c), 0);
 
@@ -228,10 +228,15 @@ function CandidateRow(props: {
             {c.warning}
           </span>
         )}
+        {c.zahlbetragHinweis && (
+          <span style={{ display: "block", color: "var(--warn-ink)" }} role="note">
+            {c.zahlbetragHinweis}.
+          </span>
+        )}
       </div>
       <div className="num">
         {formatEuro(props.amount)}
-        {props.amount !== c.open && (
+        {c.zahlbetrag > 0 && props.amount !== c.open && (
           <span className="small muted" style={{ display: "block" }}>
             statt {formatEuro(c.open)}
           </span>

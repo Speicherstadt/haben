@@ -52,6 +52,11 @@ export function BelegGirocode({
     >
       {variante ? (
         <div className="stack">
+          {code.hinweis && (
+            <p style={{ color: "var(--warn-ink)", margin: 0 }} role="note">
+              {code.hinweis}.
+            </p>
+          )}
           {code.varianten.length > 1 && <SkontoWahl code={code} mitSkonto={mitSkonto} onChange={setMitSkonto} />}
           <div className="girocode-bild">
             <img
@@ -101,7 +106,7 @@ export function BelegGirocode({
   );
 }
 
-/** Offener Betrag oder abzüglich Skonto, mit der Frist */
+/** Offener Betrag (mit Anzahlung der Zahlbetrag) oder abzüglich Skonto, mit der Frist */
 function SkontoWahl({ code, mitSkonto, onChange }: { code: Girocode; mitSkonto: boolean; onChange: (on: boolean) => void }) {
   const [ohne, mit] = code.varianten;
   if (!ohne || !mit?.skonto) return null;
@@ -110,7 +115,7 @@ function SkontoWahl({ code, mitSkonto, onChange }: { code: Girocode; mitSkonto: 
       <legend className="small muted">Betrag</legend>
       <label className="checkbox">
         <input type="radio" name="girocode-betrag" checked={!mitSkonto} onChange={() => onChange(false)} />
-        Offener Betrag {formatEuro(ohne.amount)}
+        {code.hinweis ? "Zahlbetrag" : "Offener Betrag"} {formatEuro(ohne.amount)}
       </label>
       <label className="checkbox">
         <input type="radio" name="girocode-betrag" checked={mitSkonto} onChange={() => onChange(true)} />
