@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { datumDeutsch, germanDay, parseOrigin } from "@haben/core";
 import { z } from "zod";
 import { dateiNeuLesen, type Gelesen } from "./firmenliste.ts";
@@ -12,10 +13,25 @@ import { dateiNeuLesen, type Gelesen } from "./firmenliste.ts";
 /** Ältere Angaben zeigt die Seite nicht: Eine Frist kann erledigt, eine Rechnung bezahlt sein */
 const HOECHSTALTER_MS = 86_400_000;
 
+/** Reicht für mehr als 15.000 Firmen. Der Server liest die Datei alle paar Sekunden, eine beliebig große hielte ihn jedes Mal auf */
+const HOECHSTGROESSE = 5_000_000;
+
+async function lesen(pfad: string): Promise<Gelesen> {
+  // Fehlt die Datei, nennt dateiNeuLesen den Grund
+  const groesse = await stat(pfad).then(
+    ({ size }) => size,
+    () => 0,
+  );
+  return groesse > HOECHSTGROESSE ? { text: "", fehler: "größer als 5 MB" } : dateiNeuLesen(pfad);
+}
+
 /** Nur diese Felder; was sonst in der Datei steht, etwa ein Betrag, fällt beim Lesen weg */
 const angabe = z.object({
   /** Wann die Instanz die Angaben berechnet hat, mit Zeitzone */
-  stand: z.iso.datetime({ offset: true }).transform((zeit) => Date.parse(zeit)),
+  stand: z.iso
+    .datetime({ offset: true })
+    .max(40)
+    .transform((zeit) => Date.parse(zeit)),
   ueberfaelligeRechnungen: z.int().min(0),
   naechsteFrist: z
     .object({
@@ -82,7 +98,7 @@ export function anstehendes(pfad: string | undefined, melden: (text: string) => 
   let gemeldet: string | undefined;
   const pruefen = async () => {
     if (!pfad) return;
-    const { angaben, fehler } = anstehendPruefen(await dateiNeuLesen(pfad));
+    const { angaben, fehler } = anstehendPruefen(await lesen(pfad));
     stand = angaben;
     if (fehler && fehler !== gemeldet) melden(`Firmenportal: ${pfad}: ${fehler}. Betroffene Firmen stehen ohne Rechnungen und Fristen da.`);
     if (!fehler && gemeldet) melden(`Firmenportal: ${pfad} wieder gelesen`);

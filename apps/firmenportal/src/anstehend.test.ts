@@ -183,6 +183,7 @@ describe("Ab Werk aus und bei Fehlern wie bisher", () => {
       `${NORD}: naechsteFrist.name`,
     ],
     ["langer Name", () => schreibe({ [NORD]: angabe({ naechsteFrist: { name: "x".repeat(121), tag: "2027-01-11" } }) }), `${NORD}: naechsteFrist.name`],
+    ["zu groß", () => schreibe(JSON.stringify({ [NORD]: angabe() }).padEnd(5_000_001)), "größer als 5 MB"],
   ])("Datei %s: die Firmen stehen ohne Angaben da, der Fehler einmal im Log und ohne Inhalt der Datei", async (_fall, stoeren, fehler) => {
     schreibe({ [NORD]: angabe(), [SUED]: angabe() });
     stoeren();

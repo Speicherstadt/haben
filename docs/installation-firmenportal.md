@@ -62,25 +62,25 @@ Kommen oft Firmen dazu, legst du die Liste in eine Datei. Änderungen daran gelt
 
 ## Überfällige Rechnungen und nächste Frist
 
-Auf Wunsch steht unter jeder Firma, wie viele Rechnungen überfällig sind, welche Frist als nächste ansteht und von wann der Stand ist. Das sieht nur, wer die Firma im Firmenportal sieht. Ab Werk ist es aus.
+Auf Wunsch steht unter jeder Firma, wie viele Rechnungen überfällig sind, welche Frist als nächste ansteht und von wann der Stand ist. Das sieht nur, wer die Firma im Firmenportal sieht.
 
-Die Angaben liest das Firmenportal aus einer Datei neben `compose.yml`:
+Die Angaben liest das Firmenportal aus einer Datei neben `compose.yml`. Aktualisiere zuerst die Instanzen, mit dem Werkzeug vorher auch [das Werkzeug](installation-instanzen-uebergabe.md#werkzeug-aktualisieren); ältere liefern keine Angaben.
 
 1. Ergänze in `compose.yml` unter `volumes` die Zeile `- ./anstehend:/anstehend:ro`; in neuen Vorlagen steht sie schon auskommentiert da.
 2. Trage in die `.env` des Firmenportals `PORTAL_ANSTEHEND_FILE=/anstehend/firmen.json` ein.
 3. Lass die Datei schreiben, mit dem [Werkzeug](installation-instanzen-werkzeug.md#mit-dem-werkzeug) durch `portal`, sonst durch ein [eigenes Skript](#datei-ohne-werkzeug-schreiben).
-4. Starte das Firmenportal mit `docker compose pull && docker compose up -d`.
+4. Starte das Firmenportal mit `docker compose pull && docker compose up -d`, erst jetzt: Fehlt das Verzeichnis `anstehend/`, legt Docker es als root an.
 
 Danach lässt du `portal` oder dein Skript [etwa stündlich laufen](installation-instanzen-uebergabe.md#firmenportal-regelmäßig-abgleichen). Neue Angaben gelten nach wenigen Sekunden, ohne Neustart.
 
 - **Alte Angaben:** Sind sie älter als 24 Stunden, blendet das Firmenportal sie aus. Antwortet eine Instanz nicht, behält `portal` ihren letzten Stand.
-- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Es fehlen Vorauszahlungen, weil Haben nicht weiß, ob sie festgesetzt oder schon bezahlt sind, und Kündigungstage von Verträgen, weil deren Name den Vertragspartner nennen kann.
+- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Es fehlen Vorauszahlungen zur Einkommen-, Körperschaft- und Gewerbesteuer, weil Haben nicht weiß, ob sie festgesetzt oder schon bezahlt sind, und Kündigungstage von Verträgen, weil deren Name den Vertragspartner nennen kann.
 - **Datei fehlt oder ist fehlerhaft:** Die Firmen stehen ohne Angaben da, bei einem einzelnen fehlerhaften Eintrag nur diese eine. Der Grund steht im Log (`docker compose logs firmenportal`).
-- **Abschalten:** Lösche `PORTAL_ANSTEHEND_FILE` aus der `.env`, starte mit `docker compose up -d` und lösche das Verzeichnis `anstehend/`.
+- **Abschalten:** Halte ein eigenes Skript an, lösche `PORTAL_ANSTEHEND_FILE` aus der `.env` und die Zeile `- ./anstehend:/anstehend:ro` aus `compose.yml`, starte mit `docker compose up -d` und lösche das Verzeichnis `anstehend/`.
 
 ### Datei ohne Werkzeug schreiben
 
-In der Datei steht je Adresse der Firma, was `haben status --json` in ihrer Instanz unter `anstehend` nennt:
+In der Datei steht je Adresse der Firma, wie sie in `PORTAL_FIRMEN` steht, was `haben status --json` in ihrer Instanz unter `anstehend` nennt:
 
 ```json
 {
@@ -92,12 +92,12 @@ In der Datei steht je Adresse der Firma, was `haben status --json` in ihrer Inst
 }
 ```
 
-`naechsteFrist` ist `null`, wenn keine Frist offen ist. Für Instanzen in den Verzeichnissen `nord` und `werkstatt` neben dem des Firmenportals genügt dieses Skript, aufgerufen im Verzeichnis des Firmenportals (es braucht `jq`):
+`naechsteFrist` ist `null`, wenn keine Frist offen ist. Für Instanzen in den Verzeichnissen `nord` und `werkstatt` neben dem des Firmenportals genügt dieses Skript, aufgerufen im Verzeichnis des Firmenportals, auch von cron (es braucht `jq`). Eine Instanz, die nicht antwortet, steht bis zum nächsten Lauf ohne Angaben da. Bekommt eine Firma die Adresse einer anderen, rufst du das Skript gleich auf, sonst stehen dort noch deren Angaben:
 
 ```sh
 mkdir -p anstehend
 for firma in nord werkstatt; do
-  (cd "../$firma" && timeout 60 docker compose exec -T app haben status --json) |
+  (cd "../$firma" && timeout -k 5 60 docker compose exec -T app haben status --json) |
     jq --arg adresse "https://$firma.example.de" '{($adresse): .anstehend}'
 done | jq -s 'add // {}' > anstehend/firmen.neu
 chmod 755 anstehend && chmod 644 anstehend/firmen.neu && mv anstehend/firmen.neu anstehend/firmen.json

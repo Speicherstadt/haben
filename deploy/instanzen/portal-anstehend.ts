@@ -1,10 +1,10 @@
 /**
  * Überfällige Rechnungen und nächste Frist je Instanz für das Firmenportal (#4220): aus `haben status --json` (Feld
  * `anstehend`) in eine Datei neben dem Firmenportal, die es selbst neu liest. Nur, wenn PORTAL_ANSTEHEND_FILE in dessen .env
- * steht. Was fehlt oder nicht passt, heißt „keine Angaben“, nie ein Abbruch.
+ * steht. Was fehlt, nicht passt oder sich nicht schreiben lässt, heißt „keine Angaben“, nie ein Abbruch: Firmen, Farben und
+ * Logos gleicht portal trotzdem ab.
  */
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export interface Anstehend {
@@ -16,16 +16,19 @@ export interface Anstehend {
 
 /** So heißt die Datei im Container (compose.yml bindet ./anstehend dorthin ein); eine andere schreibt der Betreiber selbst */
 const IM_CONTAINER = "/anstehend/firmen.json";
-export const ANSTEHEND_ORDNER = "anstehend";
-export const anstehendDatei = (portalDir: string) => join(portalDir, ANSTEHEND_ORDNER, "firmen.json");
+const datei = (portalDir: string) => join(portalDir, "anstehend", "firmen.json");
 
 type Objekt = Record<string, unknown>;
 const objekt = (wert: unknown): Objekt | null => (typeof wert === "object" && wert !== null && !Array.isArray(wert) ? (wert as Objekt) : null);
 
 /** Ein Kalendertag, den es gibt: Der 30. Februar käme als 2. März zurück */
 const istTag = (wert: string) => /^\d{4}-\d{2}-\d{2}$/.test(wert) && new Date(`${wert}T00:00:00Z`).toJSON()?.slice(0, 10) === wert;
+/** Höchstens 40 Zeichen: Mit endlosen Nachkommastellen machte eine einzelne Instanz die Datei für alle beliebig groß */
 const istZeit = (wert: string) =>
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(wert) && istTag(wert.slice(0, 10)) && !Number.isNaN(Date.parse(wert));
+  wert.length <= 40 &&
+  /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(wert) &&
+  istTag(wert.slice(0, 10)) &&
+  !Number.isNaN(Date.parse(wert));
 
 function fristAus(wert: unknown): Anstehend["naechsteFrist"] | undefined {
   if (wert === null) return null;
@@ -55,16 +58,16 @@ function jsonObjekt(text: string): Objekt {
 export const anstehendAus = (stdout: string): Anstehend | null => angabeAus(jsonObjekt(stdout).anstehend);
 
 /** Schreibt das Werkzeug die Datei? `fremd`: Das Firmenportal liest eine andere */
-export function anstehendZiel(wert: string | undefined): "aus" | "an" | "fremd" {
+type Ziel = "aus" | "an" | "fremd";
+export function anstehendZiel(wert: string | undefined): Ziel {
   return !wert ? "aus" : wert === IM_CONTAINER ? "an" : "fremd";
 }
 
 /** Je Adresse die Angaben vom letzten Lauf, für Instanzen, die gerade nicht antworten */
-export async function bisherAnstehend(portalDir: string): Promise<Map<string, Anstehend>> {
-  const pfad = anstehendDatei(portalDir);
-  const eintraege = existsSync(pfad) ? Object.entries(jsonObjekt(await readFile(pfad, "utf8"))) : [];
+export async function bisherAnstehend(portalDir: string, ziel: Ziel): Promise<Map<string, Anstehend>> {
+  const text = ziel === "an" ? await readFile(datei(portalDir), "utf8").catch(() => "") : "";
   return new Map(
-    eintraege.flatMap(([url, wert]) => {
+    Object.entries(jsonObjekt(text)).flatMap(([url, wert]) => {
       const angabe = angabeAus(wert);
       return angabe ? [[url, angabe] as const] : [];
     }),
@@ -72,24 +75,56 @@ export async function bisherAnstehend(portalDir: string): Promise<Map<string, An
 }
 
 interface Firma {
+  instanz: { name: string };
   url: string;
   anstehend: Anstehend | null;
 }
 
-export const anstehendText = (firmen: readonly Firma[]) =>
-  `${JSON.stringify(Object.fromEntries(firmen.flatMap((f) => (f.anstehend ? [[f.url, f.anstehend]] : []))), null, 2)}\n`;
+/** Für den Container lesbar (USER bun), auch bei umask 027 oder 077; der Grund, wenn es nicht geht */
+async function schreiben(portalDir: string, firmen: readonly Firma[]): Promise<string | null> {
+  const ziel = datei(portalDir);
+  const neu = `${ziel}.portal-neu`;
+  const angaben = Object.fromEntries(firmen.flatMap((f) => (f.anstehend ? [[f.url, f.anstehend]] : [])));
+  try {
+    await mkdir(join(portalDir, "anstehend"), { recursive: true });
+    await chmod(join(portalDir, "anstehend"), 0o755);
+    await writeFile(neu, `${JSON.stringify(angaben, null, 2)}\n`);
+    await chmod(neu, 0o644);
+    await rename(neu, ziel);
+    return null;
+  } catch (error) {
+    await rm(neu, { force: true }).catch(() => {});
+    return (error as { code?: string }).code ?? "Fehler";
+  }
+}
 
-/** Was portal dazu ausgibt; nur Namen der Instanzen, nie die Angaben */
-export function anstehendMeldungen(ziel: ReturnType<typeof anstehendZiel>, firmen: readonly (Firma & { instanz: { name: string } })[]): string[] {
-  if (ziel === "aus") return [];
-  if (ziel === "fremd") return [`Rechnungen und Fristen nicht geschrieben: PORTAL_ANSTEHEND_FILE nennt nicht ${IM_CONTAINER}.`];
+/**
+ * Schreibt die Datei und nennt, was portal dazu ausgibt: nur Namen der Instanzen, nie die Angaben. Eigens und nicht mit der .env
+ * und den Logos, weil deren Abgleich nicht daran hängen soll; ohne Neustart, das Firmenportal liest die Datei selbst neu.
+ */
+export async function anstehendAblegen(portalDir: string, ziel: Ziel, firmen: readonly Firma[]): Promise<{ zeilen: string[]; warnung?: string }> {
+  if (ziel === "aus") return { zeilen: [] };
+  if (ziel === "fremd") return { zeilen: [`Rechnungen und Fristen nicht geschrieben: PORTAL_ANSTEHEND_FILE nennt nicht ${IM_CONTAINER}.`] };
+  const grund = await schreiben(portalDir, firmen);
+  // Docker legt das Verzeichnis als root an, wenn das Firmenportal vor dem ersten portal damit startet
+  if (grund)
+    return {
+      zeilen: [],
+      warnung: `Warnung: ${datei(portalDir)} nicht geschrieben (${grund}). Gehört sie dir nicht, lösche das Verzeichnis anstehend/ und rufe portal noch einmal auf.`,
+    };
   const namen = (mit: boolean) =>
     firmen
       .filter((f) => (f.anstehend !== null) === mit)
       .map((f) => f.instanz.name)
       .join(" ");
-  return [
-    ...(namen(true) ? [`Rechnungen und Fristen geschrieben: ${namen(true)}`] : []),
-    ...(namen(false) ? [`Ohne Angaben zu Rechnungen und Fristen (nicht erreicht, älteres Haben oder noch keine Firma): ${namen(false)}`] : []),
-  ];
+  return {
+    zeilen: [
+      ...(namen(true) ? [`Rechnungen und Fristen geschrieben: ${namen(true)}`] : []),
+      ...(namen(false)
+        ? [
+            `Ohne Angaben zu Rechnungen und Fristen (nicht erreicht, älteres Haben, noch keine Firma oder ein Fehler, den haben status --json dort nennt): ${namen(false)}`,
+          ]
+        : []),
+    ],
+  };
 }

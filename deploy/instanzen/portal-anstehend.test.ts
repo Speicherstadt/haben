@@ -2,7 +2,7 @@
  * portal schreibt überfällige Rechnungen und nächste Frist je Instanz für das Firmenportal (#4220): nur eingeschaltet, nur die
  * bekannten Felder, und eine nicht erreichbare Instanz hält weder die übrigen auf noch verliert sie ihre Angaben.
  */
-import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { anstehendPruefen } from "../../apps/firmenportal/src/anstehend.ts";
@@ -70,7 +70,9 @@ describe("portal: überfällige Rechnungen und nächste Frist", () => {
     expect(inhalt()).toEqual({ [NORD]: ANGABE });
     expect(r.stdout + r.stderr).not.toContain("Rheinpixel");
     expect(r.stdout).toContain("Rechnungen und Fristen geschrieben: nord");
-    expect(r.stdout).toContain("Ohne Angaben zu Rechnungen und Fristen (nicht erreicht, älteres Haben oder noch keine Firma): sued");
+    expect(r.stdout).toContain(
+      "Ohne Angaben zu Rechnungen und Fristen (nicht erreicht, älteres Haben, noch keine Firma oder ein Fehler, den haben status --json dort nennt): sued",
+    );
   });
 
   it("behält die Angaben einer nicht erreichten oder gestoppten Instanz mit altem Stand und aktualisiert die übrigen", async () => {
@@ -102,7 +104,9 @@ describe("portal: überfällige Rechnungen und nächste Frist", () => {
     t.docker.z.statusFehler.set("nord", { code: 1 });
     const r = await t.lauf("portal");
     expect(Object.keys(inhalt())).toEqual([SUED]);
-    expect(r.stdout).toContain("Ohne Angaben zu Rechnungen und Fristen (nicht erreicht, älteres Haben oder noch keine Firma): nord");
+    expect(r.stdout).toContain(
+      "Ohne Angaben zu Rechnungen und Fristen (nicht erreicht, älteres Haben, noch keine Firma oder ein Fehler, den haben status --json dort nennt): nord",
+    );
   });
 
   it("lässt Angaben weg, die eine Instanz nicht mehr meldet, und die einer Firma, die nicht mehr im Firmenportal steht", async () => {
@@ -115,6 +119,68 @@ describe("portal: überfällige Rechnungen und nächste Frist", () => {
     t.docker.z.gestoppt.add("sued");
     await t.lauf("portal");
     expect(inhalt()).toEqual({ [SUED]: ANGABE });
+  });
+
+  it("gibt einer Instanz, die gerade nicht antwortet, nie die Angaben der Firma, die vorher ihre Adresse hatte", async () => {
+    einschalten();
+    await t.lauf("portal");
+    const domain = (name: string, wert: string) => {
+      const env = join(t.basis, name, ".env");
+      writeFileSync(env, readFileSync(env, "utf8").replace(/^DOMAIN=.*$/m, `DOMAIN=${wert}`));
+    };
+    domain("nord", "nord-neu.example.de");
+    domain("sued", "nord.example.de");
+    t.docker.z.gestoppt.add("sued");
+    const r = await t.lauf("portal");
+    expect(r.status).toBe(0);
+    expect(inhalt()).toEqual({ "https://nord-neu.example.de": ANGABE });
+  });
+
+  describe("ist die Datei nicht zu lesen oder zu schreiben, läuft der Abgleich von Farben und Logos trotzdem", () => {
+    const mitNeuerFarbe = async () => {
+      t.docker.z.zeichen.set("nord", { farbe: "#0F766E", logo: null });
+      const r = await t.lauf("portal");
+      expect(r.status).toBe(0);
+      expect(readFileSync(join(portalDir(), ".env"), "utf8")).toContain("haben-nord-inhaber|#0F766E");
+      return r;
+    };
+
+    it("aus: ein Verzeichnis, wo die Datei sein sollte, bleibt unbemerkt", async () => {
+      mkdirSync(datei(), { recursive: true });
+      expect((await mitNeuerFarbe()).stderr).toBe("");
+    });
+
+    it("an: eine nicht lesbare Datei wird ersetzt", async () => {
+      einschalten();
+      await t.lauf("portal");
+      chmodSync(datei(), 0o000);
+      expect((await mitNeuerFarbe()).stderr).toBe("");
+      expect(Object.keys(inhalt())).toEqual([NORD, SUED]);
+    });
+
+    it("an: ein Verzeichnis ohne Schreibrecht gibt eine Warnung mit dem Ausweg, und nichts bleibt liegen", async () => {
+      einschalten();
+      // Wie das von Docker als root angelegte Verzeichnis: Das Anlegen der Datei darin scheitert
+      mkdirSync(datei(), { recursive: true });
+      const r = await mitNeuerFarbe();
+      expect(r.stderr).toContain(`Warnung: ${datei()} nicht geschrieben (`);
+      expect(r.stderr).toContain("lösche das Verzeichnis anstehend/ und rufe portal noch einmal auf");
+      expect(r.stdout).not.toContain("Rechnungen und Fristen geschrieben");
+      expect(existsSync(`${datei()}.portal-neu`)).toBe(false);
+      rmSync(datei(), { recursive: true });
+      expect((await t.lauf("portal")).stdout).toContain("Rechnungen und Fristen geschrieben: nord sued");
+    });
+  });
+
+  it("ist auch bei strenger umask für den Container lesbar", async () => {
+    einschalten();
+    const vorher = process.umask(0o077);
+    try {
+      expect((await t.lauf("portal")).status).toBe(0);
+    } finally {
+      process.umask(vorher);
+    }
+    expect([statSync(join(portalDir(), "anstehend")).mode & 0o777, statSync(datei()).mode & 0o777]).toEqual([0o755, 0o644]);
   });
 
   it("ersetzt eine kaputte Datei, statt daran abzubrechen", async () => {
@@ -152,6 +218,10 @@ describe("Regeln wie im Firmenportal", () => {
     ["Schalttag", frist({ tag: "2028-02-29" }), true],
     ["Tag mit Uhrzeit", frist({ tag: "2027-01-11T00:00:00Z" }), false],
     ["Stand ohne Zeitzone", mit({ stand: "2027-01-05T14:00:00" }), false],
+    ["Stand um 24 Uhr", mit({ stand: "2027-01-05T24:00:00Z" }), false],
+    ["Stand mit neun Nachkommastellen", mit({ stand: "2027-01-05T13:00:00.123456789+01:00" }), true],
+    ["Stand mit endlosen Nachkommastellen", mit({ stand: `2027-01-05T13:00:00.${"0".repeat(5000)}Z` }), false],
+    ["Name aus 120 Emojis, je zwei Codeeinheiten", frist({ name: "😀".repeat(120) }), true],
     ["Stand als Zahl", mit({ stand: 1_799_000_000 }), false],
     ["Stand am 30. Februar", mit({ stand: "2027-02-30T14:00:00Z" }), false],
     ["Anzahl mit Nachkommastellen", mit({ ueberfaelligeRechnungen: 1.5 }), false],
