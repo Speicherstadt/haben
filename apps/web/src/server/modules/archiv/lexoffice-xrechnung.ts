@@ -1,13 +1,16 @@
 import { readEInvoice } from "@haben/dokumente";
-import { and, eq, or, sql } from "drizzle-orm";
+import { LexofficeApiError, type LexofficeSource } from "@haben/import";
+import { and, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
+import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { UserError } from "../../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { loadFile, sniff } from "../../storage.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles } from "./legacy-store.ts";
 import { IST_XRECHNUNG, offeneDateien } from "./lexoffice-belege.ts";
+import { progressMessage } from "./umzug-gemeinsam.ts";
 
 /*
  * XML verschickter XRechnungen aus Lexware Office (#4515). Das PDF dazu ist laut Lexware „solely a preview“ und „not a valid
@@ -33,7 +36,10 @@ const xmlVon = (tx: Tx | typeof db, voucherId: string) =>
 async function eingebettet(voucherId: string): Promise<boolean> {
   const f = schema.lexofficeVoucherFiles;
   const files = await db.select({ filename: f.filename, mimeType: f.mimeType, sha256: f.sha256 }).from(f).where(eq(f.voucherId, voucherId));
-  for (const { sha256, ...file } of files) if (await readEInvoice({ ...file, bytes: await loadFile(sha256) }).catch(() => null)) return true;
+  for (const { sha256, ...file } of files) {
+    const bytes = await loadFile(sha256);
+    if (await readEInvoice({ ...file, bytes }).catch(() => null)) return true;
+  }
   return false;
 }
 
@@ -41,10 +47,10 @@ async function eingebettet(voucherId: string): Promise<boolean> {
  * Vermerkt am Ende eines Laufs jede E-Rechnung ohne XML, auch früher übernommene. Für den Beleg zählt sein jüngster Stand: Fehlt
  * noch eine andere Datei, bleibt es dabei; ist sie da, vermerkt der nächste Lauf das XML, sonst stünde der Beleg als vollständig da.
  */
-export async function vermerkeFehlendeXrechnungen(actor: string, importId: string): Promise<void> {
+export async function vermerkeFehlendeXrechnungen(actor: string, importId: string, progress: LexofficeImportProgress): Promise<void> {
   const v = schema.lexofficeVouchers;
   const rows = await db
-    .select({ id: v.id, xrechnung: IST_XRECHNUNG })
+    .select({ id: v.id, lexofficeId: v.lexofficeId, number: v.number, xrechnung: IST_XRECHNUNG })
     .from(v)
     .where(
       and(
@@ -55,8 +61,14 @@ export async function vermerkeFehlendeXrechnungen(actor: string, importId: strin
           not in ('anhang_fehlt', 'abruf_fehlgeschlagen')`,
       ),
     );
-  for (const { id, xrechnung } of rows) {
-    if (!xrechnung && (await eingebettet(id))) continue;
+  for (const { id, lexofficeId, number, xrechnung } of rows) {
+    try {
+      if (!xrechnung && (await eingebettet(id))) continue;
+    } catch {
+      // Ob das XML im PDF steckt, bleibt offen; die übrigen Belege und der Lauf gehen weiter
+      progress.failed.push({ lexofficeId, number, message: "Eine archivierte Datei dieses Belegs lässt sich nicht lesen; ob sein XML fehlt, ist ungeprüft." });
+      continue;
+    }
     const message = xrechnung ? "XRechnung ohne XML übernommen; das PDF ist nur eine Ansicht." : "E-Rechnung ohne XML übernommen.";
     await withActor(actor, async (tx) => {
       // Gesperrt wie beim Nachreichen von Hand: Kam das XML inzwischen, fehlt nichts mehr
@@ -68,8 +80,56 @@ export async function vermerkeFehlendeXrechnungen(actor: string, importId: strin
 }
 
 /**
+ * Frühere Abrufe haben von empfangenen XRechnungen nur die PDF-Ansicht geholt. Fragt zu jeder dieser PDF-Dateien einmal nach
+ * dem XML; die Quelle nennt eins nur, wenn es das Original ist. Kam überall eine Antwort, fragen weitere Läufe nicht mehr.
+ */
+export async function ladeFruehereXml(actor: string, importId: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal) {
+  if (!client.fileXml) return;
+  const { lexofficeImports: lauf, lexofficeVouchers: v, lexofficeVoucherFiles: f } = schema;
+  const gefragt = and(eq(lauf.status, "fertig"), sql`${lauf.progress}->>'xmlGefragt' = 'true'`);
+  if ((await db.select({ id: lauf.id }).from(lauf).where(gefragt).limit(1)).length > 0) return;
+  const rows = await db
+    .select({ voucherId: v.id, lexofficeId: v.lexofficeId, number: v.number, fileId: f.lexofficeFileId })
+    .from(f)
+    .innerJoin(v, eq(v.id, f.voucherId))
+    .where(
+      and(
+        eq(v.source, "lexoffice"),
+        ne(v.importId, importId),
+        eq(f.role, "anhang"),
+        eq(f.mimeType, "application/pdf"),
+        isNotNull(f.lexofficeFileId),
+        sql`coalesce(${v.raw}->>'quelle', '') <> 'lexware-web'`,
+        sql`not exists (select 1 from lexoffice_voucher_files x where x.voucher_id = ${v.id} and x.mime_type like '%xml')`,
+      ),
+    );
+  const fehlerVorher = progress.failed.length;
+  for (const { voucherId, lexofficeId, number, fileId } of rows) {
+    signal.throwIfAborted();
+    try {
+      const xml = await client.fileXml(fileId!);
+      if (!xml) continue;
+      const filename = xml.filename ?? `${number || lexofficeId}.xml`;
+      await withActor(actor, async (tx) => {
+        progress.files += await attachVoucherFiles(tx, voucherId, [
+          { role: "anhang", sourceFileId: fileId, filename, mimeType: xml.mimeType, bytes: xml.bytes },
+        ]);
+        const message = "XML der E-Rechnung bei einem späteren Import nachgeladen.";
+        await recordFileState(tx, voucherId, { state: "nachgeladen", role: "anhang", sourceFileId: fileId, message }, { actor, importId });
+      });
+      progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
+    } catch (error) {
+      // Ungültiger Schlüssel und Abbruch (Status 0) gelten für den ganzen Lauf
+      if (signal.aborted || (error instanceof LexofficeApiError && [0, 401, 403].includes(error.status))) throw error;
+      progress.failed.push({ lexofficeId, number, message: `Ob es zu diesem Beleg ein XML gibt, ließ sich nicht abfragen: ${progressMessage(error)}` });
+    }
+  }
+  progress.xmlGefragt = progress.failed.length === fehlerVorher;
+}
+
+/**
  * Reicht das XML einer E-Rechnung nach und schließt damit den Dateistand. Auch ohne Vermerk: Ob die Web-Oberfläche jede XRechnung
- * kennzeichnet, ist nicht belegt, und frühere Abrufe haben von empfangenen nur die PDF-Ansicht geholt.
+ * kennzeichnet, ist nicht belegt.
  */
 export async function attachLexofficeXml(actor: string, voucherId: string, upload: { filename: string; bytes: Uint8Array }): Promise<void> {
   if (upload.bytes.byteLength > MAX_DOCUMENT_SIZE || sniff(upload.bytes)?.kind !== "xml") throw new UserError("Wähle das XML der E-Rechnung.");

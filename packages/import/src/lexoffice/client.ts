@@ -260,6 +260,16 @@ export class LexofficeClient {
     }
   }
 
+  /** XML zu einem Anhang; null, wenn sein Original keins ist (404, dieselbe Tabelle), auch bei ZUGFeRD */
+  async fileXml(id: string): Promise<LexFile | null> {
+    try {
+      return await this.#binary(`/files/${enc(id)}`, "application/xml");
+    } catch (e) {
+      if (isStatus(e, 404)) return null;
+      throw e;
+    }
+  }
+
   /** Zahlungsinformationen zu einem Beleg; null, wenn die API dafür keine liefert (404). */
   async payments(voucherId: string): Promise<LexPayments | null> {
     try {

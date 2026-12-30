@@ -26,7 +26,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Public API: XML von XRechnung
   let sql: postgres.Sql;
   const VOUCHER = JSON.parse(readFileSync(packages("import/test-fixtures/lexoffice/voucher-gross.json"), "utf8"));
   const INVOICE = JSON.parse(readFileSync(packages("import/test-fixtures/lexoffice/invoice-two-rates.json"), "utf8"));
-  const state = { preview: false, list: [] as unknown[] };
+  const state = { preview: false, list: [] as unknown[], asked: 0 };
 
   // Antwortet nach den Tabellen der Doku: ein XML-Original nur auf application/xml und */*, sonst seine PDF-Ansicht
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -39,7 +39,9 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Public API: XML von XRechnung
     if (path === "/voucherlist") return json({ content: url.searchParams.get("archived") === "true" ? [] : state.list, last: true });
     if (path === `/vouchers/${VOUCHER.id}`) return json({ ...VOUCHER, files: ["datei-1"] });
     if (path === `/invoices/${INVOICE.id}`) return json({ ...INVOICE, electronicDocumentProfile: "XRechnung" });
-    if (path === "/files/datei-1" && accept === "*/*") return new Response(xrechnung("4711"), { headers: { "content-type": "application/xml" } });
+    if (path === "/files/datei-1" && accept === "application/xml") state.asked += 1;
+    if (path === "/files/datei-1" && ["*/*", "application/xml"].includes(accept))
+      return new Response(xrechnung("4711"), { headers: { "content-type": "application/xml" } });
     if (path === "/files/datei-1" && !state.preview) return json({ message: "Fehler" }, 500);
     if (path === "/files/datei-1" || (path.endsWith("/file") && accept === "application/pdf"))
       return new Response(PDF, { headers: { "content-type": "application/pdf" } });
@@ -86,6 +88,21 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Public API: XML von XRechnung
     expect(await filesOf(INVOICE.id)).toEqual([{ role: "pdf", mime_type: "application/pdf" }]);
     const [row] = await sql`select id from lexoffice_vouchers where lexoffice_id = ${INVOICE.id}`;
     expect((await archive.legacyVoucherDetail(row!.id))!.fileState.status).toBe("anhang_fehlt");
+  });
+
+  it("fragt zu früher übernommenen PDF-Ansichten einmal nach dem XML und lädt es nach", async () => {
+    // Stand einer früheren Version: nur die Ansicht im Archiv, kein Lauf hat nach dem XML gefragt
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from lexoffice_voucher_files where mime_type = 'application/xml'`;
+      await tx`update lexoffice_imports set progress = progress - 'xmlGefragt'`;
+    });
+    state.asked = 0;
+    await lex.startImport(actor, { wait: true });
+    expect((await lex.latestImport())!.progress).toMatchObject({ nachgeladen: 1, xmlGefragt: true, failed: [] });
+    expect((await filesOf(VOUCHER.id)).map((f) => f.mime_type)).toEqual(["application/pdf", "application/xml"]);
+    await lex.startImport(actor, { wait: true });
+    expect(state.asked).toBe(1);
   });
 });
 

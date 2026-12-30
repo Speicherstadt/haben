@@ -6239,6 +6239,8 @@ export type LexofficeImportProgress = {
   nachgezogen?: number;
   /** In Lexware Office geändert, in Haben schon gebucht oder mit anderem Betrag: nur genannt, nicht geändert (#4516) */
   nurGenannt?: { lexofficeId: string; number: string; message: string }[];
+  /** Lexware Office, Public API: Dieser Lauf hat zu jeder früher übernommenen PDF-Datei einmal nach dem XML gefragt (#4515) */
+  xmlGefragt?: boolean;
   /** sevDesk: Vorlagen wiederkehrender Belege, in diesem Lauf als Dauerbelege übernommen */
   recurring?: number;
   /** sevDesk: Lauf aus einer Sicherung aus der Web-Oberfläche (#3629), mit dem Zeitpunkt der Sicherung */

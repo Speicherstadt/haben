@@ -357,6 +357,7 @@ describe("Dateien", () => {
     );
     expect((await client.file("f1")).mimeType).toBe("application/xml");
     expect((await client.filePreview("f1"))!.mimeType).toBe("application/pdf");
+    expect((await client.fileXml("f1"))!.mimeType).toBe("application/xml");
   });
 });
 

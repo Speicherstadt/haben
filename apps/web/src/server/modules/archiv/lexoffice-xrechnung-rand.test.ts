@@ -109,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML von XRechnungen, Randfäl
     await haelt;
     const nachreichen = attach(id, "RE-7");
     await warte(1500);
-    const vermerk = xr.vermerkeFehlendeXrechnungen(actor, importId);
+    const vermerk = xr.vermerkeFehlendeXrechnungen(actor, importId, { failed: [] } as never);
     await warte(1500);
     frei();
     await Promise.all([sperre, nachreichen, vermerk]);
@@ -168,13 +168,16 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML von XRechnungen, Randfäl
     const PURCHASE = JSON.parse(readFileSync(packages("import/test-fixtures/lexoffice-web/purchase-gross.json"), "utf8"));
     const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
     /** Beleg mit eigener Kennung und nur seinem PDF; laut Belegansicht ist er eine E-Rechnung (consideredEInvoice) */
-    const uebernehme = async (pdf: Uint8Array) => {
-      const id = randomUUID();
+    const uebernehme = async (pdf: Uint8Array, xml: Uint8Array | null = null, id: string = randomUUID()) => {
       const path = `dateien/${id}/1-beleg.pdf`;
+      const xmlPath = `dateien/${id}/2-beleg.xml`;
       const entry = {
         ...PURCHASE,
         list: { ...PURCHASE.list, entityId: id },
-        files: [{ path, role: "anhang", mimeType: "application/pdf", filename: "beleg.pdf" }],
+        files: [
+          { path, role: "anhang", mimeType: "application/pdf", filename: "beleg.pdf" },
+          ...(xml ? [{ path: xmlPath, role: "xml", mimeType: "application/xml", filename: null }] : []),
+        ],
       };
       const bytes = zipSync({
         "manifest.json": encode({ format: "haben-lexware-web", version: 3, part: 1, createdAt: new Date().toISOString(), vouchers: 1, failed: [] }),
@@ -182,6 +185,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML von XRechnungen, Randfäl
         "artikel.json": encode([]),
         [`belege/${id}.json`]: encode(entry),
         [path]: pdf,
+        ...(xml && { [xmlPath]: xml }),
       });
       await lex.startWebImport(actor, [{ name: "teil-01.zip", bytes }], { wait: true });
       const [row] = await sql`select id from lexoffice_vouchers where lexoffice_id = ${id}`;
@@ -193,6 +197,29 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML von XRechnungen, Randfäl
       expect(await status(id)).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
       await attach(id, PURCHASE.list.identificationNumber);
       expect(await status(id)).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+    });
+
+    it("holt das XML aus einer späteren Sicherung nach, die es enthält", async () => {
+      const pdf = new TextEncoder().encode("%PDF-1.4\n% Ansicht 2\n%%EOF\n");
+      const quelle = randomUUID();
+      const id = await uebernehme(pdf, null, quelle);
+      await uebernehme(pdf, null, quelle);
+      expect((await status(id)).status).toBe("anhang_fehlt");
+      await uebernehme(pdf, xrechnung("X-1"), quelle);
+      expect((await status(id)).status).toBe("vollstaendig");
+      expect(await sql`select 1 from lexoffice_voucher_files where voucher_id = ${id} and mime_type = 'application/xml'`).toHaveLength(1);
+    });
+
+    it("meldet eine nicht lesbare Archivdatei am Beleg und bricht den Lauf nicht ab", async () => {
+      const { pdf } = await buildEInvoice({ ...sampleDocument(), number: "R-UNLESBAR" });
+      const id = await uebernehme(pdf);
+      const [file] = await sql`select sha256 from lexoffice_voucher_files where voucher_id = ${id}`;
+      await (await import("../../storage.ts")).removeFile(file!.sha256);
+      await uebernehme(new TextEncoder().encode("%PDF-1.4\n% andere\n%%EOF\n"), xrechnung("X-2"));
+      expect(await lex.latestImport()).toMatchObject({
+        status: "fertig",
+        progress: { failed: [{ message: expect.stringContaining("lässt sich nicht lesen") }] },
+      });
     });
 
     it("meldet nichts, wenn das XML im PDF steckt (ZUGFeRD)", async () => {

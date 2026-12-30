@@ -100,8 +100,8 @@ Eine Sicherung, die älter ist als der Stand in Haben, ändert an vorhandenen Be
 
 Bei einer XRechnung ist das XML das Original; das PDF dazu erzeugt Lexware Office nur als [Ansicht](https://developers.lexware.io/docs/#invoices-endpoint-download-an-invoice-file). Bewahre deshalb das XML auf ([§ 14b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)). Bei ZUGFeRD steckt es im PDF.
 
-- **Public API:** Das XML kommt mit, dazu die PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, ergänzt ein weiterer Abruf das XML nicht.
-- **Sicherung aus der Web-Oberfläche:** Bei empfangenen E-Rechnungen kommt das XML mit, wenn Lexware Office es herausgibt, bei deinen eigenen XRechnungen nicht. Fehlt es, steht am Beleg „Anhang fehlt“, der Abgleich zählt ihn mit, und als offener Posten lässt er sich erst mit dem XML übernehmen.
+- **Public API:** Das XML kommt mit, dazu die PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, lädt der nächste Abruf das XML nach.
+- **Sicherung aus der Web-Oberfläche:** Bei empfangenen E-Rechnungen kommt das XML mit, wenn Lexware Office es herausgibt, bei deinen eigenen XRechnungen nicht. Erkennt Haben, dass es fehlt, steht am Beleg „Anhang fehlt“, der Abgleich zählt ihn mit, und als offener Posten lässt er sich erst mit dem XML übernehmen.
 
 Fehlt ein XML, lade es in Lexware Office herunter und reiche es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Die Rechnungsnummer muss übereinstimmen.
 

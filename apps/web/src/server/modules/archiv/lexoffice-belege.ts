@@ -133,6 +133,15 @@ async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; t
     throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
 }
 
+/** XML eines Buchhaltungsbelegs, dessen frühere Sicherung keins enthielt (#4515) */
+async function xmlEinesBelegs(client: LexofficeSource, id: string): Promise<LexFile | null> {
+  for (const fileId of (await client.voucher(id)).files ?? []) {
+    const file = await client.file(fileId);
+    if (file.mimeType.includes("xml")) return file;
+  }
+  return null;
+}
+
 /** Holt die offenen Dateien eines früheren Belegs nach; true, wenn mindestens eine ankam */
 export async function nachladenDateien(
   actor: string,
@@ -150,7 +159,10 @@ export async function nachladenDateien(
       if (eintrag.fileId !== null) anfragen.push(anhang(client, eintrag.fileId));
       continue;
     }
-    if (salesType === null) continue;
+    if (salesType === null) {
+      if (eintrag.role === "xml") anfragen.push({ role: "xml", fileId: null, laden: () => xmlEinesBelegs(client, item.id) });
+      continue;
+    }
     const role = eintrag.role;
     anfragen.push({
       role,
@@ -166,8 +178,8 @@ export async function nachladenDateien(
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
   const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
-  // Eine XRechnung hat ein XML; nennt die Quelle keins, fehlt es weiter (#4515)
-  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null) && !offen.some((eintrag) => eintrag.xrechnung);
+  // Eine XRechnung hat ein XML, eine empfangene E-Rechnung mit diesem Vermerk auch; nennt die Quelle keins, fehlt es weiter (#4515)
+  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null) && salesType !== null && !offen.some((eintrag) => eintrag.xrechnung);
   // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
   const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
   if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);
