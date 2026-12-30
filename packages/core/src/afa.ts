@@ -61,6 +61,9 @@ export const ASSET_ACCOUNTS = {
   SKR03: {
     // DATEV-Kontenrahmen SKR03 2026: 0380 „Sonstige Transportmittel“ in der Gruppe der Fahrzeuge neben 0320 Pkw und 0350 Lkw
     anlage: { kfz: "0320", edv: "0420", buero: "0420", sonstiges: "0490", transport: "0380" },
+    // Anlage im Bau (#3466): „Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau“, passt zu allen Arten oben; bei der
+    // Fertigstellung bucht Haben die Herstellungskosten auf das Anlagekonto der Art um
+    imBau: "0498",
     gwg: "0480",
     sammelposten: "0485",
     afa: "4830",
@@ -86,6 +89,8 @@ export const ASSET_ACCOUNTS = {
   SKR04: {
     // DATEV-Kontenrahmen SKR04 2026: 0560 „Sonstige Transportmittel“ neben 0520 Pkw und 0540 Lkw
     anlage: { kfz: "0520", edv: "0650", buero: "0650", sonstiges: "0690", transport: "0560" },
+    // In der Gruppe 0700 „Geleistete Anzahlungen und Anlagen im Bau“
+    imBau: "0785",
     gwg: "0670",
     sammelposten: "0675",
     afa: "6220",
@@ -112,6 +117,7 @@ export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> =
     "0480": "Geringwertige Wirtschaftsgüter",
     "0485": "Wirtschaftsgüter Sammelposten",
     "0490": "Sonstige Betriebs- und Geschäftsausstattung",
+    "0498": "Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau",
     "2310": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchverlust)",
     "2315": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchgewinn)",
     "4830": "Abschreibungen auf Sachanlagen",
@@ -138,6 +144,7 @@ export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> =
     "0670": "Geringwertige Wirtschaftsgüter",
     "0675": "Wirtschaftsgüter Sammelposten",
     "0690": "Sonstige Betriebs- und Geschäftsausstattung",
+    "0785": "Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau",
     "4844": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchgewinn)",
     "4845": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchgewinn)",
     "4848": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchgewinn)",

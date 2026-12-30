@@ -25,6 +25,8 @@ export function anlagenKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel]
     [anlagen.anlage.transport, [`${EQUIPM}.otherTransportMeans`]],
     [anlagen.gwg, [`${EQUIPM}.gwg`]],
     [anlagen.sammelposten, [`${EQUIPM}.gwgsammelposten`]],
+    // „Geleistete Anzahlungen und Anlagen im Bau“ (§ 266 Abs. 2 A.II.4 HGB), darunter die Ausstattung im Bau (#3466)
+    [anlagen.imBau, ["bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr"]],
     [anlagen.afa, [`${DEPR}.other`]],
     [anlagen.afaKfz, [`${DEPR}.other`]],
     [anlagen.afaGwg, [`${DEPR}.lowValueAs`]],

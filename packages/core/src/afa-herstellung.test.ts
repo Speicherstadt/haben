@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { depreciationSchedule, type ScheduleAsset } from "./afa.ts";
+import { alsHergestellt, fertigstellungIssues, herstellungskosten } from "./afa-herstellung.ts";
+
+/*
+ * Beispiel aus #3466: Rechnungen über 10.000 € (März 2026), 5.000 € (Juni 2026) und 3.000 € (September 2026), fertig im
+ * Februar 2027, linear über 6 Jahre. Gegenrechnung: 18.000 € / 72 × 11 = 2.750 € für 2027, je 3.000 € bis 2032, 250 € im
+ * Januar 2033.
+ */
+const anlage: ScheduleAsset = {
+  acquisitionDate: "2027-02-15",
+  cost: 1_000_000,
+  method: "linear",
+  usefulLifeMonths: 72,
+  additions: [
+    { date: "2026-06-10", amount: 500_000 },
+    { date: "2026-09-20", amount: 300_000 },
+  ],
+};
+
+const afaJeJahr = (asset: ScheduleAsset) => depreciationSchedule(alsHergestellt(asset)).map(({ year, depreciation }) => [year, depreciation]);
+
+describe("Anlage im Bau (#3466)", () => {
+  it("rechnet alle Kosten bis zur Fertigstellung als Herstellungskosten und schreibt ab deren Monat ab", () => {
+    const plan = depreciationSchedule(alsHergestellt(anlage));
+    expect(plan[0]).toMatchObject({ year: 2027, opening: 0, addition: 1_800_000, depreciation: 275_000, closing: 1_525_000 });
+    expect(afaJeJahr(anlage)).toEqual([
+      [2027, 275_000],
+      [2028, 300_000],
+      [2029, 300_000],
+      [2030, 300_000],
+      [2031, 300_000],
+      [2032, 300_000],
+      [2033, 25_000],
+    ]);
+    expect(plan.reduce((s, r) => s + r.depreciation, 0)).toBe(1_800_000);
+    expect(herstellungskosten(anlage.cost, anlage.additions!)).toBe(1_800_000);
+  });
+
+  it("schreibt nach einer Herabsetzung um den IAB von 9.000 € nur die übrige Hälfte ab (§ 7g Abs. 2 EStG)", () => {
+    // Die Herabsetzung mindert die Herstellungskosten; scheduleInput zieht sie im Server von den gesamten Kosten ab
+    const hergestellt = alsHergestellt(anlage);
+    const gemindert = { ...hergestellt, cost: hergestellt.cost - 900_000 };
+    expect(depreciationSchedule(gemindert).map(({ year, depreciation }) => [year, depreciation])).toEqual([
+      [2027, 137_500],
+      [2028, 150_000],
+      [2029, 150_000],
+      [2030, 150_000],
+      [2031, 150_000],
+      [2032, 150_000],
+      [2033, 12_500],
+    ]);
+  });
+
+  it("lässt Kosten nach der Fertigstellung nachträgliche Herstellungskosten bleiben", () => {
+    const mitSpaeteren = { ...anlage, additions: [...anlage.additions!, { date: "2028-03-01", amount: 120_000 }] };
+    const hergestellt = alsHergestellt(mitSpaeteren);
+    expect(hergestellt.cost).toBe(1_800_000);
+    expect(hergestellt.additions).toEqual([{ date: "2028-03-01", amount: 120_000 }]);
+  });
+
+  it("lehnt eine Fertigstellung vor den letzten Kosten und GWG oder Sammelposten ab", () => {
+    const basis = { ersteKosten: "2026-03-05", additions: anlage.additions!, method: "linear" as const };
+    expect(fertigstellungIssues({ ...basis, datum: "2027-02-15" })).toEqual([]);
+    expect(fertigstellungIssues({ ...basis, datum: "2026-09-20" })).toEqual([]);
+    expect(fertigstellungIssues({ ...basis, datum: "2026-08-31" })).toEqual(["Die Fertigstellung liegt vor den letzten Kosten vom 20.09.2026"]);
+    expect(fertigstellungIssues({ ...basis, datum: "2027-02-15", method: "gwg" })).toEqual([
+      "Eine Anlage im Bau wird nicht als GWG oder Sammelposten abgeschrieben",
+    ]);
+  });
+});
