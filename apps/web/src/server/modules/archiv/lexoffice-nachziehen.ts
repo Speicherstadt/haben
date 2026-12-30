@@ -19,6 +19,8 @@ export interface BekannterBeleg {
   id: string;
   status: string;
   gross: number;
+  /** Brutto der Quelle vor Abzug der Abschläge; bei einer Schlussrechnung mehr als `gross` */
+  vollerBetrag: number | null;
   payment: LegacyPayment | null;
   /** Von wann der Stand in Haben ist */
   standVom: Date;
@@ -37,6 +39,9 @@ export async function bekannteBelege(): Promise<Map<string, BekannterBeleg>> {
         id: v.id,
         status: effectiveStatus("lexoffice_vouchers"),
         gross: v.gross,
+        vollerBetrag: sql<
+          number | null
+        >`round(coalesce(${v.raw}#>>'{web,list,totalGrossAmount}', ${v.raw}#>>'{totalPrice,totalGrossAmount}')::numeric * 100)::int`,
         payment: effectivePayment("lexoffice_vouchers"),
         stateAt: paymentStateAt("lexoffice_vouchers"),
         createdAt: v.createdAt,
@@ -69,7 +74,8 @@ function vielleichtGeaendert(item: LexVoucherListItem, bekannt: BekannterBeleg):
 const gleicherStand = (a: LegacyPayment, b: LegacyPayment | null) =>
   b !== null &&
   a.status === b.status &&
-  a.openAmount === b.openAmount &&
+  // Die API nennt den offenen Betrag einer Ausgabe positiv, die Sicherung negativ
+  Math.abs(a.openAmount) === Math.abs(b.openAmount) &&
   a.paidDate === b.paidDate &&
   a.items.length === b.items.length &&
   a.items.every((item, i) => item.type === b.items[i]!.type && item.date === b.items[i]!.date && item.amount === b.items[i]!.amount);
@@ -86,7 +92,9 @@ function restUnpassend(gross: number, payment: LegacyPayment): string | null {
 function betragGeaendert(item: LexVoucherListItem, bekannt: BekannterBeleg, ausSicherung: boolean): string | null {
   if (item.totalAmount == null || item.voucherStatus === "voided") return null;
   const jetzt = Math.abs(lexToCents(item.totalAmount));
-  if (jetzt === Math.abs(bekannt.gross) || !(ausSicherung || Date.parse(item.updatedDate ?? "") > bekannt.standVom.getTime())) return null;
+  // Ob die Liste bei einer Schlussrechnung das volle Brutto nennt, ist nicht dokumentiert: Beides gilt als unverändert
+  if ([bekannt.gross, bekannt.vollerBetrag ?? bekannt.gross].some((betrag) => Math.abs(betrag) === jetzt)) return null;
+  if (!(ausSicherung || Date.parse(item.updatedDate ?? "") > bekannt.standVom.getTime())) return null;
   return `Betrag in Lexware Office jetzt ${formatEuro(jetzt)} statt ${formatEuro(Math.abs(bekannt.gross))}.`;
 }
 

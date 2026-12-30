@@ -1,5 +1,6 @@
 import { AUFLADUNG } from "@haben/core";
 import { sql, type SQL } from "drizzle-orm";
+import { gueltigeFassung } from "../auswertungen/index.ts";
 
 /** Belegfeld 1 fasst 36 Zeichen; sevDesk schreibt von längeren Nummern die letzten 36 hinein (#472). */
 const BELEGFELD_LENGTH = 36;
@@ -57,7 +58,7 @@ export function datevBelegnummern() {
       case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichen} end,
       case when v.source = 'sevdesk' and ${nummer.lang} then ${nummer.hintereZeichenOhneLeerraum} end
     ]) as nummern(schluessel)
-    where v.number <> '' and schluessel is not null`;
+    where v.number <> '' and schluessel is not null and ${gueltigeFassung("v")}`;
 }
 
 /** Derselbe Nummernvergleich für den DATEV-Abgleich und den Nachtrag eines sevDesk-Belegbildes. */
@@ -70,7 +71,7 @@ export function datevVoucherNumberMatches(alias: string, value: SQL): SQL<boolea
 
 /** Gibt es zur Belegnummer der Buchung einen Beleg? Ohne Leerzeichen und führende Nullen, Groß-/Kleinschreibung egal. */
 export function datevVoucherFound(field: string): SQL<boolean> {
-  return sql<boolean>`exists (select 1 from lexoffice_vouchers v where ${datevVoucherNumberMatches("v", sql.raw(field))})`;
+  return sql<boolean>`exists (select 1 from lexoffice_vouchers v where ${datevVoucherNumberMatches("v", sql.raw(field))} and ${gueltigeFassung("v")})`;
 }
 
 /** Die GUID aus einem Beleglink `BEDI "<guid>"`, sonst null */
