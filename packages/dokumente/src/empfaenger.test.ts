@@ -49,6 +49,14 @@ describe("kaeuferAusEmpfaenger (#4486)", () => {
     expect(kaeuferAusEmpfaenger({ ...sammel, empfaenger: anders }, { ...beleg, ...mehr }, "DE")).toBeNull();
   });
 
+  it.each([
+    ["Zeichen ohne Glyphe im Namen", { ...empfaenger, name: "Erika \uFFFF" }],
+    ["Schrift, die nur Systemschriften setzen", { ...empfaenger, name: "张伟" }],
+    ["Emoji in der Straße", { ...empfaenger, strasse: "Gartenweg 5 😀" }],
+  ])("bleibt beim Sammelkontakt, damit das PDF/A entsteht: %s", (_fall, anders) => {
+    expect(kaeuferAusEmpfaenger({ ...sammel, empfaenger: anders }, beleg, "DE")).toBeNull();
+  });
+
   it("genügt bei der Kleinbetragsrechnung der Name (§ 33 UStDV), auch beim Storno", () => {
     const kaeufer = kaeuferAusEmpfaenger({ ...sammel, empfaenger: { name: "Erika Muster" } }, { ...beleg, gross: -25_000 }, "DE");
     expect(kaeufer).toMatchObject({ name: "Erika Muster", strasse: "", plz: "", ort: "" });

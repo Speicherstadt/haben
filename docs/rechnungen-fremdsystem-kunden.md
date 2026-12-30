@@ -54,12 +54,13 @@ Mahnungen aus Haben sind an den Sammelkontakt gerichtet, nicht an den Käufer; s
 
 ### Storno, Korrektur und Ersatzrechnung aus Haben
 
-Zu einer übernommenen Rechnung nennen sie in PDF und E-Rechnung Name und Anschrift des Empfängers; gebucht wird weiter auf den Sammelkontakt. Ohne E-Mail-Adresse des Empfängers steht in der E-Rechnung die des Sammelkontakts, die E-Mail zum Beleg bekommt aber nie dessen Adresse vorbelegt. Storno und Korrektur aus dem Shop [übernimmst](rechnungen-fremdsystem-storno.md) du.
+Zu einer übernommenen Rechnung nennen sie in PDF und E-Rechnung Name und Anschrift des Empfängers; gebucht wird weiter auf den Sammelkontakt. Ohne E-Mail-Adresse des Empfängers steht in der E-Rechnung die des Sammelkontakts, die E-Mail zum Beleg bekommt aber nie dessen Adresse vorbelegt. Nennt der Empfänger statt einer Adresse mehrere, bleibt das Feld leer. Storno und Korrektur aus dem Shop [übernimmst](rechnungen-fremdsystem-storno.md) du.
 
 Der Beleg nennt den Sammelkontakt, wenn die Angaben zum Empfänger nicht reichen:
 
 - Name oder Anschrift fehlen (bei einer Kleinbetragsrechnung als ZUGFeRD genügt der Name),
 - der Ländercode ist unbekannt,
+- Name oder Anschrift enthalten Zeichen, die sich nicht ins PDF setzen lassen,
 - die Steuerbehandlung verlangt eine USt-IdNr. oder einen anderen Sitz.
 
 Haben weist vor dem Stornieren und Festschreiben darauf hin; in der [Sammelfreigabe](rechnungen-freigeben.md) schreibst du einen solchen Beleg einzeln fest. Nachtragen lässt sich der Empfänger nicht.

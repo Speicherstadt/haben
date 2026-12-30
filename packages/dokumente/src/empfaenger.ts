@@ -1,5 +1,6 @@
 import { istKleinbetragsrechnung, type TaxTreatment, treatmentIssues } from "@haben/core";
 import { COUNTRY_CODES } from "@speicherstadt/einvoice/code-lists";
+import { isPrintable } from "./printable-text.ts";
 import type { Buyer, InvoiceDocument } from "./types.ts";
 
 /** Was am Beleg darüber entscheidet, welche Angaben zum Empfänger er braucht */
@@ -11,8 +12,8 @@ type Beleg = Pick<InvoiceDocument, "format" | "currency"> & { variant?: string |
  * die E-Mail-Adresse, ohne die eine XRechnung nicht geht; Anschrift, Zusatz, Anrede, Ansprechpartner und USt-IdNr.
  * gehören nicht zum Empfänger und werden nie mit seinem Namen gemischt.
  *
- * null, wenn die Angaben für den Beleg nicht reichen; dann nennt er wie bisher den Kontakt, damit ein Storno immer möglich
- * bleibt. Ohne Anschrift reicht der Name nur bei der Kleinbetragsrechnung (§ 33 UStDV). Behandlungen, die eine USt-IdNr.
+ * null, wenn die Angaben für den Beleg nicht reichen oder sich nicht ins PDF/A setzen lassen; dann nennt er wie bisher den
+ * Kontakt, damit ein Storno immer möglich bleibt. Ohne Anschrift reicht der Name nur bei der Kleinbetragsrechnung (§ 33 UStDV). Behandlungen, die eine USt-IdNr.
  * oder einen bestimmten Sitz verlangen, prüft treatmentIssues wie beim Festschreiben.
  */
 export function kaeuferAusEmpfaenger(kaeufer: Buyer, beleg: Beleg, inland: string): Buyer | null {
@@ -27,7 +28,10 @@ export function kaeuferAusEmpfaenger(kaeufer: Buyer, beleg: Beleg, inland: strin
     { rates: [], buyerCountry: land, buyerPostalCode: plz, correctsInvoice: true, sellerUstId: "-", exemptionReason: "-" },
     inland,
   );
-  if (!name || !anschrift || !COUNTRY_CODES.has(land) || steuer.length > 0) return null;
+  // Den Empfänger bestimmt, wer bestellt hat, und versiegelt ändert ihn niemand: Ein Zeichen ohne Glyphe sperrte sonst
+  // jedes Storno (PDF/A, #3363)
+  const druckbar = [name, adresszusatz, strasse, plz, ort, email].every((wert) => isPrintable(wert ?? ""));
+  if (!name || !anschrift || !druckbar || !COUNTRY_CODES.has(land) || steuer.length > 0) return null;
   const { kundennummer, leitwegId, unsereLieferantennummer } = kaeufer;
   return {
     name,

@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
   const today = "2026-10-20";
 
   beforeAll(async () => {
-    sql = await setupTestDb();
+    sql = await setupTestDb({ echtePdf: true });
     foreign = await import("./fremdrechnung.ts");
     invoices = await import("./index.ts");
     mail = await import("./invoice-mail.ts");
@@ -252,6 +252,20 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     await invoices.cancelInvoice(actor, id, today);
     return (await invoices.getInvoice(await ersatz(contactId, id, wiePdf)))!.invoice;
   }
+
+  it("lässt das Storno auch bei einem Namen mit Zeichen ohne Glyphe zu", async () => {
+    const contactId = await sammelkontakt();
+    const id = await ausPdf(contactId, { ...erika, name: "Erika \uFFFF" });
+    const storno = await invoices.cancelInvoice(actor, id, today);
+    expect(empfaengerAusXml((await zeile(storno.id)).xml)).toMatchObject({ name: "Webshop-Kunden" });
+  }, 60_000);
+
+  it("schickt nicht an eine Liste von Adressen aus dem Empfängerfeld", async () => {
+    const contactId = await sammelkontakt();
+    const id = await ausPdf(contactId, { ...erika, email: "erika.muster@example.com, opfer@example.net" });
+    const storno = await invoices.cancelInvoice(actor, id, today);
+    expect((await mail.invoiceMailDraft(storno.id)).to).toBe("");
+  }, 60_000);
 
   it("bietet beim Beleg an den Empfänger keine Kopie an den Ansprechpartner des Sammelkontakts an", async () => {
     const contactId = await sammelkontakt();

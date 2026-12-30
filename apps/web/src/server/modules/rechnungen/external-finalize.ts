@@ -8,7 +8,7 @@ import { DRAFT_CHANGED, withDraftVersion } from "./draft-version.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 import { sendInvoiceMailWithTemplate } from "./invoice-mail.ts";
-import { customerEmail, rechnungsEmpfaenger } from "./mail-empfaenger.ts";
+import { adresseVomBeleg, customerEmail, rechnungsEmpfaenger } from "./mail-empfaenger.ts";
 import { nachfolgeKaeufer } from "./beleg-kaeufer.ts";
 import { belegVersand } from "./mail-vorlagen.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
@@ -48,7 +48,7 @@ const refused = (code: "not_found" | "forbidden" | "unprocessable", message: str
 async function versandAdresse(invoice: Invoice): Promise<string | undefined> {
   if (invoice.status === "final") return (await rechnungsEmpfaenger(invoice)).to;
   const { kaeufer } = await nachfolgeKaeufer(invoice);
-  return kaeufer ? kaeufer.empfaenger?.email?.trim() : customerEmail(invoice);
+  return kaeufer ? adresseVomBeleg(kaeufer) : customerEmail(invoice);
 }
 
 /** Warum die Mail mit der Vorlage nicht gehen könnte (wie in sendInvoiceMailWithTemplate), schon am Entwurf; sonst null */
