@@ -32,19 +32,9 @@ export const IST_XRECHNUNG = sql<boolean>`coalesce(${schema.lexofficeVouchers.ra
   ${schema.lexofficeVouchers.raw}#>>'{web,document,voucher,electronicDocumentProfile}', '') ilike '%xrechnung%'`;
 
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
-/**
- * `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf. `xrechnung` steht nur
- * an einer vermerkten Datei.
- */
-export type OffeneDatei = {
-  voucherId: string;
-  number: string;
-  type: string;
-  role: "pdf" | "xml" | "anhang";
-  fileId: string | null;
-  vermerkt: boolean;
-  xrechnung?: boolean;
-};
+/** `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf */
+export type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null; vermerkt: boolean };
+type VermerkteDatei = OffeneDatei & { xrechnung: boolean; state: "abruf_fehlgeschlagen" | "anhang_fehlt"; message: string };
 /** Eintrag der Belegliste, soweit der Lauf ihn braucht */
 export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
 export const listedVoucher = (item: LexVoucherListItem & { voucherType: string }): ListedVoucher => ({
@@ -76,7 +66,7 @@ const anhang = (client: LexofficeSource, fileId: string): Anfrage => ({
  * E-Rechnung). Ein späterer Lauf holt deshalb jede offene Datei nach und nicht nur eine je Beleg (#1504, #1624). PDF und
  * XML der Rechnung tragen keine Kennung; sie kommen nur mit dem Beleg selbst und stehen deshalb mit leerer Kennung da.
  */
-export async function offeneDateien(tx: Tx | typeof db = db): Promise<Map<string, OffeneDatei[]>> {
+export async function offeneDateien(tx: Tx | typeof db = db): Promise<Map<string, VermerkteDatei[]>> {
   const rows = await tx
     .selectDistinctOn([schema.legacyFileStates.voucherId, schema.legacyFileStates.role, schema.legacyFileStates.sourceFileId], {
       lexofficeId: schema.lexofficeVouchers.lexofficeId,
@@ -86,6 +76,7 @@ export async function offeneDateien(tx: Tx | typeof db = db): Promise<Map<string
       role: schema.legacyFileStates.role,
       fileId: schema.legacyFileStates.sourceFileId,
       state: schema.legacyFileStates.state,
+      message: schema.legacyFileStates.message,
       xrechnung: IST_XRECHNUNG,
     })
     .from(schema.legacyFileStates)
@@ -98,12 +89,13 @@ export async function offeneDateien(tx: Tx | typeof db = db): Promise<Map<string
       desc(schema.legacyFileStates.createdAt),
       desc(schema.legacyFileStates.id),
     );
-  const out = new Map<string, OffeneDatei[]>();
+  const out = new Map<string, VermerkteDatei[]>();
   for (const row of rows) {
     // Vorlagen- und DATEV-Dateien kommen aus sevDesk, nicht aus diesem API-Abruf.
     if ((row.state !== "abruf_fehlgeschlagen" && row.state !== "anhang_fehlt") || !row.role || row.role === "vorlage" || row.role === "datev-export") continue;
     const liste = out.get(row.lexofficeId) ?? [];
-    liste.push({ voucherId: row.voucherId, number: row.number, type: row.type, role: row.role, fileId: row.fileId, xrechnung: row.xrechnung, vermerkt: true });
+    const { lexofficeId: _, ...datei } = row;
+    liste.push({ ...datei, role: row.role, state: row.state, vermerkt: true });
     out.set(row.lexofficeId, liste);
   }
   return out;
@@ -179,7 +171,7 @@ export async function nachladenDateien(
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
   const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
   // Eine XRechnung hat ein XML, eine empfangene E-Rechnung mit diesem Vermerk auch; nennt die Quelle keins, fehlt es weiter (#4515)
-  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null) && salesType !== null && !offen.some((eintrag) => eintrag.xrechnung);
+  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null) && salesType !== null && !offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
   // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
   const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
   if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);

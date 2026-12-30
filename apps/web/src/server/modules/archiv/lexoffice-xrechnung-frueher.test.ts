@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/* Nachladen des XML früherer Belege (#4515): Dateistand, Netzfehler, mehrere Anhänge, Zählung. Alle Daten erfunden. */
+const packages = (path: string) => new URL(`../../../../../../packages/${path}`, import.meta.url);
+const VOUCHER = JSON.parse(readFileSync(packages("import/test-fixtures/lexoffice/voucher-gross.json"), "utf8"));
+const UBL = readFileSync(packages("dokumente/test-fixtures/e-rechnung/abschlag-xrechnung-ubl.xml"), "utf8");
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const pdf = (name: string) => new Response(`%PDF-1.4\n% ${name}\n%%EOF\n`, { headers: { "content-type": "application/pdf" } });
+const xml = (name: string) => new Response(`${UBL}<!-- ${name} -->`, { headers: { "content-type": "application/xml" } });
+const actor = "test-user";
+
+describe.skipIf(!testDatabaseUrl)("Lexware Office: XML früherer Belege nachladen (Postgres)", () => {
+  let lex: typeof import("./lexoffice.ts");
+  let archive: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  let files: string[] = [];
+  let asked: string[] = [];
+  let onOrders: () => unknown = () => {};
+  let answer: (file: string, accept: string) => Response = (file) => pdf(file);
+
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const path = url.pathname.replace(/^\/v1/, "");
+    const accept = new Headers(init?.headers).get("accept") ?? "";
+    if (path === "/profile") return json({ organizationId: "o", companyName: "Testfirma" });
+    if (path === "/posting-categories") return json([]);
+    if (path === "/articles" || path === "/contacts") return json({ content: [], last: true });
+    if (path === "/voucherlist") {
+      if (url.searchParams.get("voucherType")!.includes("quotation")) {
+        await onOrders();
+        return json({ content: [], last: true });
+      }
+      const list = [{ id: VOUCHER.id, voucherType: "purchaseinvoice", voucherStatus: "paid", voucherNumber: "4711" }];
+      return json({ content: url.searchParams.get("archived") === "true" ? [] : list, last: true });
+    }
+    if (path === `/vouchers/${VOUCHER.id}`) return json({ ...VOUCHER, files });
+    if (path.startsWith("/files/")) {
+      const file = path.slice("/files/".length);
+      if (accept === "application/xml") asked.push(file);
+      return answer(file, accept);
+    }
+    return json({ message: "not found" }, 404);
+  }) as typeof fetch;
+
+  /** Früherer Lauf: Er bekam nur die PDF-Ansicht, nach dem XML hat noch niemand gefragt */
+  const frueher = async (names: string[], alt: typeof answer = (file) => pdf(file)) => {
+    files = names;
+    answer = (file, accept) => (accept === "application/xml" ? json({}, 404) : alt(file, accept));
+    await lex.startImport(actor, { wait: true });
+    await sql`update lexoffice_imports set progress = progress - 'xmlGefragt'`;
+    asked = [];
+  };
+  const lauf = async () => {
+    await lex.startImport(actor, { wait: true });
+    return (await lex.latestImport())!;
+  };
+  const detail = async () => {
+    const [row] = await sql`select id from lexoffice_vouchers where lexoffice_id = ${VOUCHER.id}`;
+    return (await archive.legacyVoucherDetail(row!.id))!;
+  };
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    lex = await import("./lexoffice.ts");
+    archive = await import("./index.ts");
+    const { LexofficeClient } = await import("@haben/import");
+    lex.setLexofficeClientFactory((o) => new LexofficeClient({ ...o, fetch: fetchFn, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
+  }, 60_000);
+  beforeEach(async () => {
+    await sql?.end();
+    sql = await setupTestDb();
+    onOrders = () => {};
+    await lex.saveApiKey(actor, "schluessel-1234567890-abcdefghij");
+  }, 60_000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  it("lässt einen Beleg offen, dem neben dem nachgeladenen XML noch ein Anhang fehlt", async () => {
+    await frueher(["a", "b"], (file) => (file === "b" ? json({}, 500) : pdf(file)));
+    expect((await detail()).fileState.status).toBe("abruf_fehlgeschlagen");
+    answer = (file, accept) => (file === "b" ? json({}, accept === "application/xml" ? 404 : 500) : accept === "application/xml" ? xml(file) : pdf(file));
+    await lauf();
+    expect((await detail()).fileState.status).toBe("abruf_fehlgeschlagen");
+    await lauf();
+    expect((await detail()).fileState.status).toBe("abruf_fehlgeschlagen");
+  });
+
+  it("ein Netzfehler bei der Frage nach einem XML beendet nicht den ganzen Lauf", async () => {
+    await frueher(["a"]);
+    answer = () => {
+      throw new TypeError("fetch failed");
+    };
+    let orders = 0;
+    onOrders = () => (orders += 1);
+    const run = await lauf();
+    expect({ status: run.status, orders: orders > 0, failed: run.progress.failed.length }).toEqual({ status: "fertig", orders: true, failed: 1 });
+  });
+
+  it("fragt den zweiten Anhang nach einem Fehler erneut, auch wenn der erste sein XML schon hat", async () => {
+    await frueher(["a", "b"]);
+    answer = (file, accept) => (accept !== "application/xml" ? pdf(file) : file === "b" ? json({}, 500) : xml(file));
+    expect((await lauf()).progress.failed).toHaveLength(1);
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : pdf(file));
+    await lauf();
+    const rows = await sql`select lexoffice_file_id as id from lexoffice_voucher_files where mime_type = 'application/xml' order by 1`;
+    expect(rows.map((r) => r.id)).toEqual(["a", "b"]);
+  });
+
+  it("zählt einen Beleg mit zwei nachgeladenen XML einmal", async () => {
+    await frueher(["a", "b"]);
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : pdf(file));
+    expect((await lauf()).progress).toMatchObject({ nachgeladen: 1, files: 2 });
+  });
+
+  it("kennzeichnet nur das XML als nachgeladen, nicht das PDF aus dem ersten Lauf", async () => {
+    await frueher(["a"]);
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : pdf(file));
+    await lauf();
+    expect((await detail()).files.map((f) => ({ mime: f.mimeType, nachgeladen: f.reloadedAt !== null }))).toEqual([
+      { mime: "application/pdf", nachgeladen: false },
+      { mime: "application/xml", nachgeladen: true },
+    ]);
+  });
+
+  it("fragt nicht noch einmal, wenn der Lauf erst nach der Frage abbricht", async () => {
+    await frueher(["a"]);
+    onOrders = async () => {
+      const [row] = await sql`select id from lexoffice_imports where status = 'laeuft'`;
+      lex.cancelImport(row!.id);
+    };
+    const { status } = await lauf();
+    onOrders = () => {};
+    await lauf();
+    expect({ status, asked }).toEqual({ status: "abgebrochen", asked: ["a"] });
+  });
+
+  it("fragt nach einem Fehler erneut, danach nicht mehr", async () => {
+    await frueher(["a"]);
+    answer = (file, accept) => (accept === "application/xml" ? json({}, 500) : pdf(file));
+    await lauf();
+    answer = (file, accept) => (accept === "application/xml" ? json({}, 404) : pdf(file));
+    await lauf();
+    await lauf();
+    expect(asked).toEqual(["a", "a"]);
+  });
+});

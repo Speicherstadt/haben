@@ -105,6 +105,7 @@ async function filesOfVoucher(voucherId: string) {
       size: schema.lexofficeVoucherFiles.size,
       sha256: schema.lexofficeVoucherFiles.sha256,
       lexofficeFileId: schema.lexofficeVoucherFiles.lexofficeFileId,
+      createdAt: schema.lexofficeVoucherFiles.createdAt,
     })
     .from(schema.lexofficeVoucherFiles)
     .where(eq(schema.lexofficeVoucherFiles.voucherId, voucherId))
@@ -180,12 +181,15 @@ export async function legacyVoucherDetail(id: string) {
       accountingTypeDecidable: accountingTypeDecidable(voucher.accountingType),
       tags,
     },
-    // Von einem späteren Abruf angehängt: Zeitpunkt des Stands „nachgeladen“ zu Rolle und Quell-ID der Datei
-    files: files.map((f) => ({
+    // Von einem späteren Abruf angehängt: Zeitpunkt des Stands „nachgeladen“ zu Rolle und Quell-ID der Datei. Das PDF neben einem
+    // nachgeladenen XML trägt dieselbe Kennung, lag aber schon vorher im Archiv
+    files: files.map(({ createdAt, ...f }) => ({
       ...f,
       reloadedAt:
-        fileState.history.find((s) => s.state === "nachgeladen" && s.role === f.role && s.sourceFileId === (f.role === "anhang" ? f.lexofficeFileId : null))
-          ?.createdAt ?? null,
+        fileState.history.find(
+          (s) =>
+            s.state === "nachgeladen" && s.role === f.role && s.sourceFileId === (f.role === "anhang" ? f.lexofficeFileId : null) && s.createdAt <= createdAt,
+        )?.createdAt ?? null,
     })),
     dunnings,
     fileState,

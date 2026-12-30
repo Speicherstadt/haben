@@ -44,6 +44,14 @@ async function eingebettet(voucherId: string): Promise<boolean> {
 }
 
 /**
+ * Reiht Änderungen am Beleg über die Sperre der Hash-Kette auf, die jedes Schreiben ohnehin nimmt. Eine Zeilensperre davor
+ * verklemmte sich mit einem Abruf, der die Kette hält und per Fremdschlüssel auf den Beleg wartet.
+ */
+async function sperreArchiv(tx: Tx): Promise<void> {
+  await tx.execute(sql`select haben_lock_audit_chain()`);
+}
+
+/**
  * Vermerkt am Ende eines Laufs jede E-Rechnung ohne XML, auch früher übernommene. Für den Beleg zählt sein jüngster Stand: Fehlt
  * noch eine andere Datei, bleibt es dabei; ist sie da, vermerkt der nächste Lauf das XML, sonst stünde der Beleg als vollständig da.
  */
@@ -72,11 +80,35 @@ export async function vermerkeFehlendeXrechnungen(actor: string, importId: strin
     const message = xrechnung ? "XRechnung ohne XML übernommen; das PDF ist nur eine Ansicht." : "E-Rechnung ohne XML übernommen.";
     await withActor(actor, async (tx) => {
       // Gesperrt wie beim Nachreichen von Hand: Kam das XML inzwischen, fehlt nichts mehr
-      await tx.select({ id: v.id }).from(v).where(eq(v.id, id)).for("update");
+      await sperreArchiv(tx);
       if ((await xmlVon(tx, id)).length > 0) return;
       await recordFileState(tx, id, { state: "anhang_fehlt", role: "xml", sourceFileId: null, message }, { actor, importId });
     });
   }
+}
+
+async function schonNachgeladen(tx: Tx, voucherId: string, importId: string): Promise<boolean> {
+  const s = schema.legacyFileStates;
+  const stand = and(eq(s.voucherId, voucherId), eq(s.importId, importId), eq(s.state, "nachgeladen"));
+  return (await tx.select({ id: s.id }).from(s).where(stand).limit(1)).length > 0;
+}
+
+/**
+ * Der jüngste Stand gilt für den ganzen Beleg: Fehlt neben der nachgeladenen noch eine Datei, wird sie mit späterem Zeitpunkt erneut
+ * vermerkt. Sonst stünde der Beleg als vollständig da und ließe sich übernehmen (#1624).
+ */
+async function haltOffen(tx: Tx, voucherId: string, lexofficeId: string, by: { actor: string; importId: string }): Promise<void> {
+  for (const { role, fileId, state, message } of (await offeneDateien(tx)).get(lexofficeId) ?? [])
+    await tx.insert(schema.legacyFileStates).values({
+      voucherId,
+      importId: by.importId,
+      createdBy: by.actor,
+      state,
+      role,
+      sourceFileId: fileId,
+      message,
+      createdAt: sql`clock_timestamp()`,
+    });
 }
 
 /**
@@ -86,7 +118,7 @@ export async function vermerkeFehlendeXrechnungen(actor: string, importId: strin
 export async function ladeFruehereXml(actor: string, importId: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal) {
   if (!client.fileXml) return;
   const { lexofficeImports: lauf, lexofficeVouchers: v, lexofficeVoucherFiles: f } = schema;
-  const gefragt = and(eq(lauf.status, "fertig"), sql`${lauf.progress}->>'xmlGefragt' = 'true'`);
+  const gefragt = sql`${lauf.progress}->>'xmlGefragt' = 'true'`;
   if ((await db.select({ id: lauf.id }).from(lauf).where(gefragt).limit(1)).length > 0) return;
   const rows = await db
     .select({ voucherId: v.id, lexofficeId: v.lexofficeId, number: v.number, fileId: f.lexofficeFileId })
@@ -100,7 +132,8 @@ export async function ladeFruehereXml(actor: string, importId: string, client: L
         eq(f.mimeType, "application/pdf"),
         isNotNull(f.lexofficeFileId),
         sql`coalesce(${v.raw}->>'quelle', '') <> 'lexware-web'`,
-        sql`not exists (select 1 from lexoffice_voucher_files x where x.voucher_id = ${v.id} and x.mime_type like '%xml')`,
+        sql`not exists (select 1 from lexoffice_voucher_files x where x.voucher_id = ${v.id}
+          and (x.role = 'xml' or (x.mime_type like '%xml' and x.lexoffice_file_id = ${f.lexofficeFileId})))`,
       ),
     );
   const fehlerVorher = progress.failed.length;
@@ -114,13 +147,14 @@ export async function ladeFruehereXml(actor: string, importId: string, client: L
         progress.files += await attachVoucherFiles(tx, voucherId, [
           { role: "anhang", sourceFileId: fileId, filename, mimeType: xml.mimeType, bytes: xml.bytes },
         ]);
+        if (!(await schonNachgeladen(tx, voucherId, importId))) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
         const message = "XML der E-Rechnung bei einem späteren Import nachgeladen.";
         await recordFileState(tx, voucherId, { state: "nachgeladen", role: "anhang", sourceFileId: fileId, message }, { actor, importId });
+        await haltOffen(tx, voucherId, lexofficeId, { actor, importId });
       });
-      progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
     } catch (error) {
-      // Ungültiger Schlüssel und Abbruch (Status 0) gelten für den ganzen Lauf
-      if (signal.aborted || (error instanceof LexofficeApiError && [0, 401, 403].includes(error.status))) throw error;
+      // Ein ungültiger Schlüssel gilt für den ganzen Lauf, ein Netzfehler (Status 0) nur für diese Datei
+      if (signal.aborted || (error instanceof LexofficeApiError && [401, 403].includes(error.status))) throw error;
       progress.failed.push({ lexofficeId, number, message: `Ob es zu diesem Beleg ein XML gibt, ließ sich nicht abfragen: ${progressMessage(error)}` });
     }
   }
@@ -137,11 +171,11 @@ export async function attachLexofficeXml(actor: string, voucherId: string, uploa
   if (!read) throw new UserError("Das XML ist keine lesbare E-Rechnung.");
   const v = schema.lexofficeVouchers;
   await withActor(actor, async (tx) => {
+    await sperreArchiv(tx);
     const [voucher] = await tx
       .select({ lexofficeId: v.lexofficeId, number: v.number, ohneBeleg: sql<boolean>`coalesce(${v.raw}->>'ohneBeleg', '') = 'true'` })
       .from(v)
-      .where(and(eq(v.id, voucherId), eq(v.source, "lexoffice")))
-      .for("update");
+      .where(and(eq(v.id, voucherId), eq(v.source, "lexoffice")));
     if (!voucher) throw new UserError("Beleg nicht gefunden.");
     if (voucher.ohneBeleg) throw new UserError("Diese Buchung hat in Lexware Office keinen Beleg.");
     if ((await xmlVon(tx, voucherId)).length > 0) throw new UserError("Zu diesem Beleg liegt schon ein XML im Archiv.");
