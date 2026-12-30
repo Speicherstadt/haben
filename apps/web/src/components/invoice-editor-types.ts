@@ -207,6 +207,8 @@ type GespeicherterEntwurf = {
   assistant?: string | null;
   /** Schlussrechnung: Eine abgezogene Abschlagsrechnung ist seit dem Speichern berichtigt, storniert oder anderswo abgezogen (#3861) */
   abzugVeraltet?: boolean;
+  /** Der Beleg nennt den Sammelkontakt statt des Empfängers (#4486) */
+  empfaengerFehlt?: boolean;
   corrects?: {
     number: string | null;
     issueDate: string;

@@ -118,8 +118,8 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await neuBeginnen();
   });
 
-  /** Die Testinstanz, aus der exportiert wird; alle Werte so, wie die Formulare sie annehmen */
-  async function testinstanz() {
+  /** Die Testinstanz, aus der exportiert wird; alle Werte so, wie die Formulare sie annehmen. Eigene Layouts nur dort, wo Layout-Übernahme geprüft wird (spart ~70 Typst-Probekompilierungen). */
+  async function testinstanz({ mitLayout = false }: { mitLayout?: boolean } = {}) {
     await sql`insert into company(id, name, strasse, plz, ort, postanschrift_adresszusatz, postanschrift_strasse, postanschrift_plz, postanschrift_ort, email, steuernummer, ust_id, iban, bic, kontenrahmen, versteuerung, payment_term_days,
         invoice_number_format, quote_number_format, delivery_note_number_format, invoice_counter_running, invoice_counter_monthly, customer_number_format, customer_number_next, datev_berater_nr, datev_mandant_nr,
         taxpayer, belegtexte, nav_color, archive_search, mcp_enabled, firmendaten_gespeichert_at, mindestbestand, zahlungssatz, schlusssatz_angebot, liquiditaet_lohn,
@@ -149,11 +149,16 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     await sql`insert into units(label, code) values ('Lizenz', 'C62')`;
     await sql`insert into articles(number, description, description_en, detail_en, unit, unit_price, tax_rate) values ('L-1', 'Jahreslizenz', 'Annual licence', 'One seat', 'Lizenz', 49000, 1900)`;
     await sql`insert into own_accounts(kontenrahmen, account, name, parent_category, created_by) values ('SKR04', '6999', 'Software-Abos', 'software', 'test-user')`;
-    await sql`insert into beleg_layouts(id, name, art, source, sha256, schema_version, packages)
-      values (${LAYOUT}, 'Mein Layout', 'beleg', ${startvorlage("beleg")}, 'x', 1, '[]'::jsonb)`;
+    if (mitLayout) {
+      await sql`insert into beleg_layouts(id, name, art, source, sha256, schema_version, packages)
+        values (${LAYOUT}, 'Mein Layout', 'beleg', ${startvorlage("beleg")}, 'x', 1, '[]'::jsonb)`;
+    }
     // Wie ein Profil seit Migration 0312 (#113), mit accentFromLayout; ohne gilt es als Datei von davor
+    const profilSettings = mitLayout
+      ? { accent: "#1F6FEB", font: "plex-sans", accentFromLayout: false, layouts: { rechnung: { kind: "eigen", id: LAYOUT } } }
+      : { accent: "#1F6FEB", font: "plex-sans", accentFromLayout: false };
     await sql`insert into letterhead_profiles(name, is_default, settings, logo, logo_format, logo_sha256)
-      values ('Standard', true, ${JSON.stringify({ accent: "#1F6FEB", font: "plex-sans", accentFromLayout: false, layouts: { rechnung: { kind: "eigen", id: LAYOUT } } })}::jsonb,
+      values ('Standard', true, ${JSON.stringify(profilSettings)}::jsonb,
         ${Buffer.from(PNG)}, 'png', 'x')`;
     await sql`insert into custom_fonts(family, style, filename, font, sha256, embedding_restricted)
       values ('Testschrift A', 'Regular', 'Haus schrift.ttf', ${Buffer.from(SCHRIFT)}, 'x', false)`;
@@ -178,9 +183,19 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     return text;
   }
 
+  /** Gecachtes Basis-ZIP einer unveränderten Testinstanz (spart wiederholte 25-Tabellen-Inserts und Exporte) */
+  const basisCache = new Map<boolean, Uint8Array>();
+  async function basisZip(mitLayout = false): Promise<Uint8Array> {
+    const vorhanden = basisCache.get(mitLayout);
+    if (vorhanden) return vorhanden;
+    await testinstanz({ mitLayout });
+    const zip = await exportierenUndNeu();
+    basisCache.set(mitLayout, zip);
+    return zip;
+  }
+
   it("übernimmt Firmendaten, Gestaltung und Stammdaten mit ihren Verweisen", async () => {
-    await testinstanz();
-    const text = await exportierenUndNeu();
+    const text = await basisZip(true);
     await mailEinrichten();
 
     const result = await instanzwechsel.importSettings(actor, text, HEUTE);
@@ -307,8 +322,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest Einstellungen der Version 33 ohne monatliche Zähler weiter", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const {
       invoiceCounterMonthly: _invoiceMonthly,
@@ -339,8 +353,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("ergibt nach dem Übernehmen wieder dieselbe Datei, bis auf neue IDs und Zeitpunkte", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip(true);
     const vorher = einstellungen(zip);
     await mailEinrichten();
 
@@ -372,7 +385,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   ])(
     "ergibt auch mit $fall nach dem Übernehmen wieder dieselbe Datei",
     async ({ kontenrahmen, versteuerung, kleinunternehmer, regelbesteuerungAb, rechtsform, konto }) => {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       const gmbh = rechtsform === "gmbh";
       await sql`update company set kontenrahmen = ${kontenrahmen}, versteuerung = ${versteuerung}, kleinunternehmer = ${kleinunternehmer}, rechtsform = ${rechtsform},
       regelbesteuerung_ab = ${regelbesteuerungAb}, registergericht = ${gmbh ? "Amtsgericht Leipzig" : ""}, registernummer = ${gmbh ? "HRB 12345" : ""}, geschaeftsfuehrer = ${gmbh ? "Erika Mustermann" : ""},
@@ -433,8 +446,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("wartet auf eine gleichzeitige Änderung der Fußzeile, damit zusammengeführt keine fünfte Spalte entsteht (#1651)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     await mailEinrichten();
     let freigeben!: () => void;
     const offen = new Promise<void>((resolve) => {
@@ -458,8 +470,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt Logo, Schriften, Layout samt Zuordnung, Standardanhang und E-Mail-Vorlagen, ohne den Zugang zu ändern", async () => {
-    await testinstanz();
-    const text = await exportierenUndNeu();
+    const text = await basisZip(true);
     await mailEinrichten();
 
     await instanzwechsel.importSettings(actor, text, HEUTE);
@@ -488,7 +499,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt jedes eingebaute Layout aus dem Katalog samt Optionen (#113)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const settings = {
       accent: "#1F6FEB",
       font: "layout",
@@ -505,7 +516,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt mit einem Layout, das sich selbst beschreibt, seine Angabe und die gewählten Optionen (#1472)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const angabe =
       '#metadata((logo: ("links", "rechts"), optionen: ((id: "fuss", name: "Fuß", werte: ((id: "unten", name: "Unten"), (id: "seite", name: "Seitlich")))))) <haben-layout>';
     const settings = {
@@ -526,7 +537,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei von vor Migration 0312 wie die Migration: bisheriges Layout, bisherige Schrift, eigene Farbe (#113)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     // So stand das Profil vor 0312 in der Datenbank: eingebaut hieß „klassisch“, Schrift und accentFromLayout fehlen
     const alt = {
       accent: "#1F6FEB",
@@ -549,7 +560,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt ein Layout mit Paketen als freigegeben, geladen werden sie erst auf Klick; Pakete müssen zum Quelltext passen", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const source = `#import "@preview/cetz:0.3.4": canvas\n${startvorlage("beleg")}`;
     const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
     await sql`update beleg_layouts set source = ${source}, packages = ${JSON.stringify(cetz)}::jsonb where id = ${LAYOUT}`;
@@ -559,7 +570,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     expect(layout).toEqual({ packages: cetz, sha256: createHash("sha256").update(source).digest("hex"), approved_sha256: layout!.sha256 });
 
     await neuBeginnen();
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`update beleg_layouts set source = ${source}, packages = '[]'::jsonb where id = ${LAYOUT}`;
     await expect(instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE)).rejects.toThrow(
       "Layout „Mein Layout“: Die Pakete passen nicht zum Quelltext.",
@@ -567,7 +578,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("setzt ein eigenes Layout ohne Pakete wie beim Hochladen zur Probe und lehnt eines ohne Pflichtangaben ab", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`update beleg_layouts set source = '#let rechnung(daten) = [Rechnung]' where id = ${LAYOUT}`;
 
     await expect(instanzwechsel.importSettings(actor, await exportierenUndNeu(), HEUTE)).rejects.toThrow(
@@ -581,7 +592,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     // Kein #import: Typst lädt nichts, die Meldung kommt aus dem Layout selbst
     ["nur die Meldung eines fehlenden Pakets nachahmt", `// @preview/cetz:0.3.4\n#panic("failed to download package")\n${startvorlage("beleg")}`],
   ])("gibt ein Layout nicht frei, das %s", async (_, source) => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
     await sql`update beleg_layouts set source = ${source}, packages = ${JSON.stringify(cetz)}::jsonb where id = ${LAYOUT}`;
 
@@ -590,7 +601,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("gibt ein Layout nicht frei, das ein anderes Paket lädt als die Datei nennt", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
     // cetz steht nur im Kommentar; den zusammengesetzten Namen sieht erst Typst beim Setzen
     const source = `// @preview/cetz:0.3.4\n#import "@preview/" + "tablex:0.0.8": tablex\n${startvorlage("beleg")}`;
@@ -601,7 +612,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("gibt ein Layout nicht frei, wenn nur die Paketliste das zusammengesetzt geladene Paket nennt", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     // „Pakete neu laden“ lädt die Pakete aus dem Quelltext, nicht die Liste der Datei
     const liste = [
       { name: "@preview/cetz", version: "0.3.4" },
@@ -615,7 +626,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("gibt ein Layout frei, das ohne seine Pakete auch an einer Folge davon scheitert", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
     // Ohne cetz fehlt der Wert, den der zweite #context abfragt; Typst meldet dazu „array is empty“
     const source = `#context { import "@preview/cetz:0.3.4": canvas; [#metadata(1) <wert>] }\n#context query(<wert>).first().value\n${startvorlage("beleg")}`;
@@ -628,7 +639,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("speichert ein Layout, das ohne seine Pakete setzt, wie eines ohne Pakete: geprüft und ohne Freigabe", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
     const source = `// Früher: #import "@preview/cetz:0.3.4": canvas\n${startvorlage("beleg")}`;
     await sql`update beleg_layouts set source = ${source}, packages = ${JSON.stringify(cetz)}::jsonb where id = ${LAYOUT}`;
@@ -639,7 +650,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("lehnt ein Layout ab, dessen Quelltext kein Paket lädt, wenn die Datei trotzdem Pakete nennt", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     // Die Liste in der Datei allein macht kein Layout mit Paketen: Ohne #import im Quelltext gäbe es nichts nachzuladen,
     // „Pakete neu laden“ prüfte es nie, es bliebe ohne Probesatz freigegeben und setzte trotzdem
     const cetz = [{ name: "@preview/cetz", version: "0.3.4" }];
@@ -652,8 +663,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("schreibt jede Änderung mit der Person ins Änderungsprotokoll", async () => {
-    await testinstanz();
-    const text = await exportierenUndNeu();
+    const text = await basisZip();
     const vorher = (await sql`select coalesce(max(id), 0) as id from audit_log`)[0]!.id;
 
     await instanzwechsel.importSettings(actor, text, HEUTE);
@@ -664,8 +674,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("legt ohne eingerichteten Versand keine E-Mail-Einstellungen an und sagt es", async () => {
-    await testinstanz();
-    const text = await exportierenUndNeu();
+    const text = await basisZip();
 
     expect((await instanzwechsel.importSettings(actor, text, HEUTE)).mail).toBe(false);
     expect(await sql`select id from mail_settings`).toEqual([]);
@@ -715,8 +724,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("lehnt eine Instanz ab, in der schon Stammdaten oder Belege angelegt sind, und ändert nichts", async () => {
-    await testinstanz();
-    const text = await exportierenUndNeu();
+    const text = await basisZip();
     await sql`insert into company(id, name) values (1, 'Neue Firma')`;
     await sql`insert into contacts(name) values ('Schon da GmbH')`;
 
@@ -728,7 +736,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt weitere Markenprofile mit Kontaktangaben, Zahlungskonto, Logo und den Verweis am Kontakt (#245)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`insert into letterhead_profiles(id, name, is_default, settings, brand, email, phone, website, bankverbindung_id, logo, logo_format, logo_sha256)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb, 'Muster Studio', 'hallo@studio.example', '+49 341 1234', 'studio.example',
         ${NORD}, ${Buffer.from(PNG)}, 'png', 'm')`;
@@ -758,7 +766,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt Absender, Vorlagen und Belegtexte der Markenprofile und ihre Standard-Textbausteine (#245)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     const vorlagen = { "rechnung:de": { subject: "", body: "Liebe Grüße\n{marke}" } };
     const belegtexte = { "rechnung.storno": { de: "Das Studio hebt die Rechnung auf." } };
     await sql`insert into letterhead_profiles(id, name, is_default, settings, mail_from_address, mail_from_name, mail_reply_to, mail_templates, belegtexte)
@@ -794,8 +802,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 51: Kontakte ohne Kundenart kommen als ungeklärt an, auch mit Rechtsform im Namen (#781)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ name: "Nordwerk GmbH", kundenart: "gmbh" }));
     const kontakte = inhalt.contacts.map(({ kundenart: _k, ...alt }: Zeile) => alt);
@@ -805,7 +812,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 41: Markenprofile ohne Absender und Texte nehmen die der Firma (#245)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`insert into letterhead_profiles(id, name, is_default, settings, mail_from_address) values (${MARKE}, 'Studio', false, '{}', 'hallo@studio.example')`;
     const zip = await exportierenUndNeu();
     const { sha256: _, ...inhalt } = einstellungen(zip);
@@ -823,7 +830,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("überschreibt ein Markenprofil gleichen Namens in der neuen Instanz wie die übrige Gestaltung (#245)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`insert into letterhead_profiles(id, name, is_default, settings, brand)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb, 'Muster Studio')`;
     await sql`update contacts set letterhead_profile_id = ${MARKE} where id = ${KUNDE}`;
@@ -840,7 +847,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("ein gleichnamiges Markenprofil bekommt auch die Gestaltung aus der Datei (#245)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`insert into letterhead_profiles(id, name, is_default, settings)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
     const zip = await exportierenUndNeu();
@@ -853,7 +860,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("nimmt die Ränder neben dem Briefpapier je Markenprofil mit; aus einer Datei der Version 46 kommen keine (#665)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`insert into letterhead_profiles(id, name, is_default, settings)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ backgroundMarginLeft: null, backgroundMarginRight: 55 })}::jsonb)`;
     const raender = () =>
@@ -874,7 +881,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("lehnt Ränder ab, die das Speichern auch nicht nimmt, und übernimmt dann nichts (#665)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`insert into letterhead_profiles(id, name, is_default, settings)
       values (${MARKE}, 'Studio', false, ${JSON.stringify({ backgroundMarginLeft: 60, backgroundMarginRight: 60 })}::jsonb)`;
     const zip = await exportierenUndNeu();
@@ -883,7 +890,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("meldet ein weiteres Markenprofil, das wie das Standardprofil der neuen Instanz heißt (#245)", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`update letterhead_profiles set name = 'Hauptmarke' where is_default`;
     await sql`insert into letterhead_profiles(name, is_default, settings) values ('Standard', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
     const zip = await exportierenUndNeu();
@@ -901,7 +908,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
 
     /** Die Datei hat das Standardprofil und `inDatei`; die neue Instanz hat schon das Standardprofil und `inInstanz` */
     async function dateiFuerInstanz(inDatei: string[], inInstanz: string[]) {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       for (const name of inDatei)
         await sql`insert into letterhead_profiles(name, is_default, settings) values (${name}, false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb)`;
       const zip = await exportierenUndNeu();
@@ -958,8 +965,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 36: Logo und Briefpapier daneben gehören zum Standardprofil (#245)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const logo = { format: "png", file: "logo.png", sha256: createHash("sha256").update(PNG).digest("hex") };
     const profile = inhalt.letterheadProfiles.map(
@@ -1005,7 +1011,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt alles oder nichts und nennt den Eintrag, der nicht passt", async () => {
-    await testinstanz();
+    await testinstanz({ mitLayout: true });
     await sql`update contacts set email = 'keine-adresse' where id = ${KUNDE}`;
     const text = await exportierenUndNeu();
 
@@ -1015,8 +1021,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 1: die Standard-Einleitungen der Firmendaten werden Standard-Bausteine (#1494)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const alt = withChecksum({ ...inhalt, version: 1, company: { ...inhalt.company, invoiceIntro: "Für meine Leistungen berechne ich:", quoteIntro: "" } });
     await instanzwechsel.importSettings(actor, neuGepackt(unzipSync(zip), { "einstellungen.json": strToU8(JSON.stringify(alt)) }), HEUTE);
@@ -1095,8 +1100,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 5: Kontakte ohne Adresszusatz bekommen einen leeren (#914)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ adresszusatz: "Abteilung Einkauf" }));
     const kontakte = inhalt.contacts.map(({ adresszusatz: _z, ...rest }: Record<string, unknown>) => rest);
@@ -1121,8 +1125,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 27: Kontakte ohne Umsatzsteuer-Vorgabe bekommen keine (#2512)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ taxTreatment: "steuerfrei", taxExemption: { number: "21" } }));
     const kontakte = inhalt.contacts.map(({ taxTreatment: _b, taxExemption: _v, ...rest }: Record<string, unknown>) => rest);
@@ -1132,8 +1135,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 34: Kontakte ohne Zahlungsziel bekommen keins (#2585)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ paymentTermDays: 30 }));
     const kontakte = inhalt.contacts.map(({ paymentTermDays: _ziel, ...rest }: Record<string, unknown>) => rest);
@@ -1143,8 +1145,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 44: Kontakte ohne Bestellung und Vertrag bekommen keine (#688)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ buyerOrderReference: "B-RAHMEN", contractReference: "RV-7" }));
     const kontakte = inhalt.contacts.map(({ buyerOrderReference: _b, contractReference: _v, ...rest }: Record<string, unknown>) => rest);
@@ -1156,8 +1157,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 66: Ohne geschätzte Gewinnanteile (#4219) und Haken zur Gewerbesteuer (#4380) bekommt die Firma keine", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const { gewinnanteile, keineGewerbesteuerVorauszahlungen, ...taxpayer } = inhalt.company.taxpayer;
     expect(gewinnanteile).toEqual(GEWINNANTEILE);
@@ -1168,8 +1168,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 40: Kontakte ohne Anrede bekommen eine leere (#3847)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ anrede: "Hallo Nordwerk-Team" }));
     const kontakte = inhalt.contacts.map(({ anrede: _anrede, ...rest }: Record<string, unknown>) => rest);
@@ -1201,8 +1200,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 30: Kontakte ohne externe Referenz bekommen keine (#3500)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contacts).toContainEqual(expect.objectContaining({ externalSource: "abo", externalId: "K-4711" }));
     const kontakte = inhalt.contacts.map(({ externalSource: _q, externalId: _k, ...rest }: Record<string, unknown>) => rest);
@@ -1215,8 +1213,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt eigene Seiten der Version 21 hinter der Navigation und behält das Öffnen bei (#3242)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const customPages = [
       { name: "Lager", url: "https://lager.example/" },
@@ -1236,8 +1233,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 6: E-Mail-Einstellungen ohne Antwortadresse bekommen eine leere (#2045)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip(true);
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.mail.replyTo).toBe("antworten@muster.example");
     const { replyTo: _r, ...mail } = inhalt.mail;
@@ -1253,7 +1249,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     const webdesign = { id: "w2", name: "Webdesign", kind: "angebot", language: "en", subject: "Website quote {nummer}", body: "" };
 
     it("übernimmt die benannten Vorlagen aus einer Datei der aktuellen Version", async () => {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       await sql`update mail_settings set named_templates = ${JSON.stringify([wartung, webdesign])}::jsonb`;
       const zip = await exportierenUndNeu();
       expect(einstellungen(zip).mail.namedTemplates).toEqual([wartung, webdesign]);
@@ -1265,7 +1261,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     });
 
     it("eine Datei der Version 16 hat keine; die Instanz behält ihre", async () => {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       const zip = await exportierenUndNeu();
       const { sha256: _, ...inhalt } = einstellungen(zip);
       const { namedTemplates: _n, ...mail } = inhalt.mail;
@@ -1291,7 +1287,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     };
 
     it("geht mit, allgemein und je Markenprofil, samt dem Schalter für das Logo", async () => {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       await mitSignaturen("Max Mustermann\nIT-Beratung", "Dein Studio", true);
       const zip = await exportierenUndNeu();
       await mailEinrichten();
@@ -1303,7 +1299,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     });
 
     it("eine Datei der Version 52 hat keine; Einstellungen und Profil dieser Instanz behalten ihre", async () => {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       await mitSignaturen("aus der Datei", "aus der Datei", true);
       const zip = await exportierenUndNeu();
       const { sha256: _, ...inhalt } = einstellungen(zip);
@@ -1322,7 +1318,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
     it.each([{ signature: "x".repeat(2001) }, { signature: { html: "<b>" } }, { signatureLogo: "ja" }])(
       "lehnt %j ab, die Signatur dieser Instanz bleibt",
       async (falsch) => {
-        await testinstanz();
+        await testinstanz({ mitLayout: true });
         const zip = await exportierenUndNeu();
         const { sha256: _, ...inhalt } = einstellungen(zip);
         const datei = withChecksum({ ...inhalt, mail: { ...inhalt.mail, ...falsch } });
@@ -1337,8 +1333,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 7: Firmendaten ohne Mindestbestand bekommen keinen (#1381)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.mindestbestand).toBe(500000);
     const { mindestbestand: _m, ...company } = inhalt.company;
@@ -1348,8 +1343,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 50: ohne Tage vor dem Ablauf eines Angebots gelten die üblichen sieben (#4052)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.quoteReminderDays).toBe(14);
     const { quoteReminderDays: _q, ...company } = inhalt.company;
@@ -1359,8 +1353,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 54: ohne Schalter für Personenkonten aus der Kundennummer bleibt der dieser Instanz (#4174)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.datevPersonenkontoAusNummer).toBe(true);
     const { datevPersonenkontoAusNummer: _p, ...company } = inhalt.company;
@@ -1372,8 +1365,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 8: Firmendaten ohne abweichende Postanschrift bekommen eine leere (#923)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.postanschriftAdresszusatz).toBe("c/o Musterbüro#12");
     const { postanschriftAdresszusatz: _z, postanschriftStrasse: _s, postanschriftPlz: _p, postanschriftOrt: _o, ...company } = inhalt.company;
@@ -1415,8 +1407,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 55: Firmendaten ohne Zahlungslink bekommen keinen (#1912)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const { zahlungslink: _l, zahlungslinkText: _t, ...company } = inhalt.company;
     const alt = withChecksum({ ...inhalt, version: 55, company });
@@ -1425,8 +1416,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("lehnt einen Zahlungslink ohne https:// aus einer fremden Datei ab (#1912)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const boese = withChecksum({ ...inhalt, company: { ...inhalt.company, zahlungslink: "javascript:alert(1)" } });
     await expect(
@@ -1436,8 +1426,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 9: Firmendaten ohne eigenen Satz unter der Summe bekommen die Vorgabe (#1211)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.zahlungssatz).toBe("Bitte zahle bis {faellig}.");
     const { zahlungssatz: _z, schlusssatzAngebot: _s, ...company } = inhalt.company;
@@ -1449,8 +1438,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("überführt Zahlungssätze aus einer Datei der Version 32 in Belegtexte (#3630)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const { belegtexte: _b, ...company } = inhalt.company;
     const alt = withChecksum({
@@ -1473,8 +1461,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 10: Firmendaten ohne Schalter für den Lohn in der Liquiditätsvorschau bekommen „automatisch“ (#1381)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.company.liquiditaetLohn).toBe(false);
     const { liquiditaetLohn: _l, ...company } = inhalt.company;
@@ -1498,8 +1485,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 11: Artikel ohne englische Texte kommen ohne an (#2150)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const articles = inhalt.articles.map(({ descriptionEn: _d, detailEn: _t, ...artikel }: Zeile) => artikel);
     const alt = withChecksum({ ...inhalt, version: 11, articles });
@@ -1523,8 +1509,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it.each([21, 22])("liest eine Datei der Version %i: Ansprechpartner ohne Anrede bekommen eine leere (#3129)", async (version) => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contactPersons).toContainEqual(expect.objectContaining({ anrede: "Sehr geehrte Frau Peters" }));
     const personen = inhalt.contactPersons.map(({ anrede: _a, ...person }: Zeile) => person);
@@ -1534,8 +1519,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("liest eine Datei der Version 39: Ansprechpartner ohne Angabe zum Standard sind keiner (#3880)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     expect(inhalt.contactPersons).toContainEqual(expect.objectContaining({ name: "Jana Peters", isDefault: true }));
     const personen = inhalt.contactPersons.map(({ isDefault: _s, ...person }: Zeile) => person);
@@ -1545,8 +1529,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("übernimmt eine deaktivierte Person nie als Standard, auch wenn die Datei das behauptet (#3880)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     const { sha256: _, ...inhalt } = einstellungen(zip);
     const personen = inhalt.contactPersons.map((person: Zeile) => ({ ...person, deactivatedAt: "2026-12-01T08:00:00.000Z" }));
     const datei = withChecksum({ ...inhalt, contactPersons: personen });
@@ -1557,8 +1540,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("nimmt Notizen am Kontakt mit ihrer Zeit mit; eine Datei der Version 44 hat keine (#2378)", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip();
     await instanzwechsel.importSettings(actor, zip, HEUTE);
     expect(
       await sql`select contact_id, text, created_by, extract(epoch from created_at)::int as created_at, updated_by,
@@ -1590,8 +1572,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("lehnt ein verändertes oder beschädigtes ZIP ab, bevor es etwas schreibt", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip(true);
     const dateien = unzipSync(zip);
 
     const geaendert = einstellungen(zip);
@@ -1618,8 +1599,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("akzeptiert PDF-Briefpapier, aber kein PDF als Firmenlogo", async () => {
-    await testinstanz();
-    const zip = await exportierenUndNeu();
+    const zip = await basisZip(true);
     const dateien = unzipSync(zip);
     const { sha256: _sha256, ...inhalt } = einstellungen(zip);
     const { readSettingsZip } = await import("./lesen.ts");
@@ -1667,8 +1647,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
   });
 
   it("lässt bei Microsoft Graph ohne eigenes Postfach das Postfach des Versands, wie es war", async () => {
-    await testinstanz();
-    const text = await exportierenUndNeu();
+    const text = await basisZip();
     await sql`insert into mail_settings(id, transport, graph_tenant_id, graph_client_id, graph_auth, ciphertext, from_address, reminder_to)
       values (1, 'graph', 'firma.onmicrosoft.com', '0b6a1c1e-5d7e-4f0a-9a43-1f2d3c4b5a61', 'secret', ${Buffer.from("x")}, 'versand@echt.example', 'erika@echt.example')`;
 
@@ -1726,7 +1705,7 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen übernehmen (Postgres)", { time
 
     /** Export mit einem zweiten Profil, dann die JSON umgebaut und neu gepackt, Prüfsumme passend */
     async function praepariert(umbauen: (inhalt: Datei) => Datei, dateien: Record<string, Uint8Array> = {}) {
-      await testinstanz();
+      await testinstanz({ mitLayout: true });
       await sql`insert into letterhead_profiles(id, name, is_default, settings, logo, logo_format, logo_sha256)
         values (${MARKE}, 'Studio', false, ${JSON.stringify({ accent: "#AA3355" })}::jsonb, ${Buffer.from(PNG)}, 'png', 'm')`;
       const zip = await exportierenUndNeu();

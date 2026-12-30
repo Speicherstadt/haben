@@ -1,6 +1,9 @@
 import { gekuerzterDateiname, kontaktMitEmpfaenger } from "@haben/core";
-import { readEInvoiceDocument, type Empfaenger } from "@haben/dokumente";
+import { type Buyer, type Empfaenger, kaeuferAusEmpfaenger, readEInvoiceDocument } from "@haben/dokumente";
 import { z } from "zod";
+import { land } from "../../../lib/land.ts";
+import { schema } from "../../db/index.ts";
+import type { Invoice } from "./invoices.ts";
 import type { TakenOverInvoice } from "./rechnung-uebernehmen.ts";
 
 /*
@@ -82,4 +85,16 @@ export function empfaengerDerUebernahme(p: Pick<TakenOverInvoice, "contact" | "x
 export function buchungsName(beleg: TakenOverInvoice): string {
   const empfaenger = empfaengerDerUebernahme(beleg) ?? (beleg.storno ?? beleg.korrektur?.original)?.buyer?.empfaenger;
   return kontaktMitEmpfaenger(beleg.contact.name, empfaenger?.name);
+}
+
+/** Ob Haben die Rechnung übernommen hat (Fremdsystem oder Lexware Office), statt sie selbst auszustellen */
+export const istUebernommen = (beleg: Pick<Invoice, "externalSource" | "lexofficeVoucherId">): boolean =>
+  beleg.externalSource === schema.FREMDSYSTEM || beleg.lexofficeVoucherId !== null;
+
+/**
+ * An wen das Schreiben zu einem Beleg aus Haben geht, wenn der den Empfänger statt des Sammelkontakts nennt (#4486);
+ * sonst null
+ */
+export function kaeuferLautBeleg(beleg: Invoice): Buyer | null {
+  return beleg.buyer && !istUebernommen(beleg) ? kaeuferAusEmpfaenger(beleg.buyer, beleg, land.inland) : null;
 }

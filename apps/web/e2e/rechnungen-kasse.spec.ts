@@ -255,7 +255,8 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   const zahlungen = page.getByRole("region", { name: "Zahlungen" });
   await expect(zahlungen).toContainText("Noch keine Zahlung");
   // Offen und nicht versendet: genau eine Hauptaktion, der Versand (#2113)
-  const hauptaktionen = page.locator("main .btn-primary").filter({ visible: true });
+  // Der Pfeil neben „Rechnung senden“ gehört zur selben Hauptaktion (DESIGN.md, Knöpfe)
+  const hauptaktionen = page.locator("main .btn-primary:not([aria-haspopup])").filter({ visible: true });
   await expect(hauptaktionen).toHaveCount(1);
   await expect(hauptaktionen).toHaveText("Rechnung senden");
 
@@ -336,7 +337,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await expect(page.getByText("Bezahlt").first()).toBeVisible();
   await expect(zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" })).toBeHidden();
   // Bezahlt: kein nächster Schritt, also keine Hauptaktion; der Versand bleibt als normaler Knopf
-  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Versand" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
   await expect(hauptaktionen).toHaveCount(0);
 
   // Storno der Restzahlung als Gegenzeile: Die Rechnung ist wieder teilweise offen

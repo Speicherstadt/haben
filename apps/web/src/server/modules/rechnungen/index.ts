@@ -77,6 +77,7 @@ export {
 export { loadRatenzahlungPdf, ratenzahlungenZu } from "./ratenzahlung-schreiben.ts";
 export { ratenzahlungMailDraft, sendRatenzahlungMail } from "./ratenzahlung-mail.ts";
 export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
+export { type ManualDispatch, manualDispatchesFor, manualDispatchSchema, markDispatched, unmarkDispatched } from "./manual-dispatch.ts";
 export {
   dunningMailDraft,
   invoiceMailDraft,
@@ -166,6 +167,7 @@ export { pruefeVertriebsangebot, pruefeVertriebsentwurf } from "./vertriebsentwu
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { arbeitsanteilIssues, invoiceDraftLineSchema } from "./draft-line.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
+export { empfaengerFehlt } from "./beleg-kaeufer.ts";
 export { correctionDetails } from "./correction-remainder.ts";
 export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";

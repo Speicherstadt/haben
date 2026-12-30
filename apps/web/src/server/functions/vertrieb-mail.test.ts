@@ -30,6 +30,7 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   invoiceMailSchema: (await import("zod")).z.any(),
   outgoingMailSchema: (await import("zod")).z.any(),
   uebersichtMailSchema: (await import("zod")).z.any(),
+  manualDispatchSchema: (await import("zod")).z.any(),
 }));
 const mail = await import("../functions/invoice-mail.ts");
 const call = (fn: unknown, data: unknown) =>

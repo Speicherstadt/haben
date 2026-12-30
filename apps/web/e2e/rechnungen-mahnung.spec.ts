@@ -520,7 +520,7 @@ test("Zahlungserinnerung vorbereiten lassen: am Kunden einschalten, freigeben, g
   await go(adresse);
   // Eine Mahnung, beide Versuche im Protokoll
   await expect(page.getByRole("region", { name: "Mahnungen" }).getByText("von Haben vorbereitet")).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByText("von Haben vorbereitet")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Versand" }).getByText("von Haben vorbereitet")).toHaveCount(2);
 });
 
 test("Unzustellbare E-Mail: in den Einstellungen einschalten, Hinweis in „Zu erledigen“ und an der Rechnung abhaken (#4222)", async () => {
@@ -549,7 +549,7 @@ test("Unzustellbare E-Mail: in den Einstellungen einschalten, Hinweis in „Zu e
   await aufgabe.click();
   await page.waitForURL((url) => url.pathname === `/rechnungen/${invoice!.id}` && url.hash === "#mail-heading");
   await warteAufSeite(page);
-  const karte = page.getByRole("region", { name: "Per E-Mail" });
+  const karte = page.getByRole("region", { name: "Versand" });
   const hinweis = karte.getByText(/Rechnung nicht zugestellt an chef@kaiwerk\.example \(Zustellbericht vom /);
   await expect(hinweis).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);

@@ -33,7 +33,8 @@ type InvoiceData = NonNullable<Awaited<ReturnType<typeof getInvoice>>>;
 
 /** Empfänger des Entwurfs, wie beim Festschreiben */
 async function draftBuyer({ invoice, contact, corrects }: InvoiceData, company: Company): Promise<Buyer> {
-  const buyer = contact ? await belegKaeufer(db, company, { original: corrects, contact, contactPersonId: invoice.contactPersonId }) : corrects?.buyer;
+  const ersetzt = await loadReplacement(invoice, db);
+  const buyer = contact ? await belegKaeufer(db, company, { original: corrects, ersetzt, contact, contactPersonId: invoice.contactPersonId }) : corrects?.buyer;
   if (!buyer) throw new DraftPdfError(NO_CUSTOMER);
   return buyer;
 }

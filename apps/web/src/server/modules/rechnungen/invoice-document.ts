@@ -15,7 +15,15 @@ import {
 } from "@haben/core";
 import { invoiceTitle as titelNachArt } from "../../../lib/invoice.ts";
 import { land } from "../../../lib/land.ts";
-import type { Buyer, DirectDebit, InvoiceDocument, InvoiceDocumentLine, InvoiceFormat, Seller } from "@haben/dokumente";
+import {
+  belegAnEmpfaenger,
+  type Buyer,
+  type DirectDebit,
+  type InvoiceDocument,
+  type InvoiceDocumentLine,
+  type InvoiceFormat,
+  type Seller,
+} from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { schema, type Db, type Tx } from "../../db/index.ts";
@@ -200,7 +208,7 @@ export function documentFor(
   unitCodes: Readonly<Record<string, string>> = {},
 ): InvoiceDocument {
   const paidPayment = paidPaymentOf(invoice);
-  return {
+  return belegAnEmpfaenger({
     kind: invoice.kind,
     format: invoice.format as InvoiceFormat,
     number,
@@ -260,7 +268,7 @@ export function documentFor(
     ...(invoice.kind === "rechnung" && invoice.variant ? { variant: invoice.variant } : {}),
     ...(deducted.length > 0 ? { deducted } : {}),
     ...(directDebit ? { directDebit } : {}),
-  };
+  });
 }
 
 /** Positionsrabatt einer gespeicherten Position, für PDF, XML und neue Entwürfe */

@@ -46,6 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.filter.outputs.code }}
+      tests: ${{ steps.filter.outputs.tests }}
       erechnung: ${{ steps.filter.outputs.erechnung }}
       deploy: ${{ steps.filter.outputs.deploy }}
       synology: ${{ steps.filter.outputs.synology }}
@@ -88,6 +89,16 @@ jobs:
             code=true
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          # Vitest-Jobs (test-teil, test-ohne-poppler, sollbestand-postgres) nur überspringen, wenn außer Doku
+          # ausschließlich E2E-Dateien geändert wurden, die kein Vitest-Test importiert oder liest.
+          non_e2e="$(grep -Ev '\.md$|^docs/|^website/|^LICENSE$|^apps/web/e2e/' <<< "$changed" || true)"
+          e2e_vitest="$(grep -E '^apps/web/e2e/(vorab|keep-alive|durchlaeufe|zuschnitt|dauer-reporter|dauern|server-env|ustid-bestaetigung)\.ts$|^apps/web/e2e/(seiten|barrierefreiheit)\.spec\.ts$|^apps/web/e2e/laufzeiten\.json$' <<< "$changed" || true)"
+          if [ -n "$changed" ] && [ "$code" = true ] && [ "$drizzle" = false ] && [ -z "$non_e2e" ] && [ -z "$e2e_vitest" ] && [ -z "$deleted" ]; then
+            tests=false
+          else
+            tests=true
+          fi
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
           # Ob etwas die E-Rechnung (Jobs kosit, zugferd) oder die Images und Migrationen der Nutzer (backup, db-upgrade)
           # ändern kann; dazu immer die Abhängigkeiten und dieser Workflow (Versionen der Prüfer)
           always='^(bun\.lock|package\.json|\.github/workflows/ci\.yml)$'
@@ -147,7 +158,7 @@ jobs:
   # seine eigene Vorlage. Ein Teil mehr: eine Zahl mehr in der Matrix
   test-teil:
     needs: changes
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -213,7 +224,7 @@ jobs:
   # mit Poppler, um die erzeugten PDFs unabhängig zu prüfen
   test-ohne-poppler:
     needs: changes
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -255,7 +266,7 @@ jobs:
   # test-teil prüft sie auf der neuesten (postgres:19, wie das Image tristanteu/haben-db), dieser Job auf der ältesten.
   sollbestand-postgres:
     needs: changes
-    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -302,7 +313,7 @@ jobs:
   # always() auch nach einem Abbruch, damit ein abgebrochener Pull-Request-Lauf nicht als übersprungen = grün zählt;
   # auf main (push) gibt es kein Merge-Gate, dort bleibt ein abgebrochener Lauf grau statt rot. Gilt auch für e2e
   test:
-    if: ${{ always() && (github.event_name != 'push' || !cancelled()) && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' }}
+    if: ${{ always() && (github.event_name != 'push' || !cancelled()) && !github.event.pull_request.draft && needs.changes.outputs.code != 'false' && needs.changes.outputs.tests != 'false' }}
     needs: [changes, test-teil, test-ohne-poppler, sollbestand-postgres]
     runs-on: ubuntu-latest
     steps:
@@ -796,6 +807,8 @@ jobs:
           grep -E "^firma2 +firma2\.haben\.test +${version//./\\.} " "$RUNNER_TEMP/status.txt"
           # Zeichen der Firma für das Firmenportal (#1036): ab Werk weder Farbe noch Logo, haben kennzeichen endet mit 3
           (cd "$HABEN_INSTANZEN/firma1" && docker compose exec -T app haben status --json | jq -e '.zeichen == {"farbe": null, "logo": null}')
+          # Überfällige Rechnungen und nächste Frist (#4220): Fehlt dafür etwas im Bündel, endet haben status trotzdem mit 0
+          if (cd "$HABEN_INSTANZEN/firma1" && docker compose exec -T app haben status --json 2>&1 > /dev/null) | grep "konnten nicht gelesen werden"; then exit 1; fi
           rc=0; (cd "$HABEN_INSTANZEN/firma1" && docker compose exec -T app haben kennzeichen > /dev/null) || rc=$?; test "$rc" = 3
           # portal richtet das Firmenportal hinter dem gemeinsamen Caddy ein; die Instanzen hier haben kein SSO, die
           # Liste bleibt leer. Ein zweiter Aufruf ändert nichts und startet nichts neu

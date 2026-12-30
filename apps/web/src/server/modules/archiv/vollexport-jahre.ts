@@ -4,6 +4,7 @@ import { ERSTES_JAHR, LETZTES_JAHR } from "../../../lib/jahre.ts";
 import { bankAccountArchivedSql } from "../../db/bank-open.ts";
 import { db } from "../../db/index.ts";
 import { today } from "../../today.ts";
+import { gebuchteJahre } from "../auswertungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { exportYears } from "./export.ts";
 import { yearsWithAssets } from "./export-bookings.ts";
@@ -70,4 +71,19 @@ async function jahreMitAnlagen(heute: string): Promise<number[]> {
 /** Jahre zur Auswahl beim Jahresarchiv, absteigend: alle mit Inhalt, die der Download annimmt (#3803) */
 export async function archivJahre(now = new Date()): Promise<number[]> {
   return [...new Set(await jahreMitDaten(now))].filter((jahr) => jahr >= ERSTES_JAHR && jahr <= LETZTES_JAHR).sort((a, b) => b - a);
+}
+
+/**
+ * Jahre zur Auswahl beim DATEV-Export, absteigend. Der Stapel umfasst ein Wirtschaftsjahr, benannt nach dem Kalenderjahr
+ * seines Endes (§ 4a Abs. 2 Nr. 2 EStG, § 7 Abs. 4 Satz 2 KStG): Beginnt es nicht im Januar, sind es die Wirtschaftsjahre
+ * mit Buchungen, das laufende und das vorige (#4421), soweit der Download sie annimmt.
+ * Im Kalenderjahr sind es die Jahre aus exportYears.
+ */
+export async function datevJahre(now = new Date()): Promise<number[]> {
+  const { wirtschaftsjahrBeginn } = await loadCompany();
+  if (wirtschaftsjahrBeginn === 1) return exportYears(now);
+  const laufendes = wirtschaftsjahrNummer(today(now), wirtschaftsjahrBeginn);
+  return [...new Set([laufendes, laufendes - 1, ...(await gebuchteJahre())])]
+    .filter((jahr) => jahr >= ERSTES_JAHR && jahr <= LETZTES_JAHR)
+    .sort((a, b) => b - a);
 }

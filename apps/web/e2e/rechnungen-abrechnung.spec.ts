@@ -38,8 +38,13 @@ const go = (path: string) => gehe(page, path);
 
 /** Die Firma „Mustermann IT · Max Mustermann“ am Ende der Dateinamen (#2535) */
 const BETRIEB = "Mustermann-IT-Max-Mustermann";
-/** Anhänge des neuesten Versands im Mail-Protokoll, wenn es mehrere sind: je Name ein Eintrag */
-const anhaengeImProtokoll = () => page.getByRole("region", { name: "Per E-Mail" }).getByRole("list", { name: "Anhänge:" }).first().getByRole("listitem");
+/** Anhänge des neuesten Versands im Mail-Protokoll der Rechnung, des Angebots oder der Übersicht, wenn es mehrere sind: je Name ein Eintrag */
+const anhaengeImProtokoll = () =>
+  page
+    .getByRole("region", { name: /^(Versand|Per E-Mail)$/ })
+    .getByRole("list", { name: "Anhänge:" })
+    .first()
+    .getByRole("listitem");
 
 test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand (#2501), Fehler im Protokoll", async () => {
   await go("/einstellungen?bereich=email");
@@ -125,7 +130,7 @@ test("Rechnung per E-Mail: Zugang einrichten, Vorlagen mit Auswahl beim Versand 
 
   const rechnung = await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/);
   await go(rechnung!);
-  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  const bereich = page.getByRole("region", { name: "Versand" });
   await bereich.getByRole("button", { name: "Rechnung senden" }).click();
   const formular = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
   await expect(formular.getByLabel("Betreff", { exact: true })).toHaveValue(/^Rechnung \d{4}-\d{3} von Mustermann IT/);
@@ -206,7 +211,7 @@ test("Signatur unter Kundenmails: einmal hinterlegt, Logo ab Werk aus, das Versa
   await expect(logo).toBeChecked();
 
   await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
-  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  const bereich = page.getByRole("region", { name: "Versand" });
   await bereich
     .getByRole("button", { name: /senden$/ })
     .first()
@@ -292,7 +297,7 @@ test("Marken im E-Mail-Versand: Absender, Vorlage und Test-Mail je Markenprofil,
   await expect(signatur.getByRole("status")).toContainText("Signatur gespeichert.");
 
   await go((await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/))!);
-  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  const bereich = page.getByRole("region", { name: "Versand" });
   await bereich
     .getByRole("button", { name: /senden$/ })
     .first()
@@ -339,7 +344,7 @@ test("Empfänger nach Zweck: die Rechnung geht nur an das E-Rechnungs-Postfach (
 
   // Rechnung an den Kunden: der Dialog schlägt nur das E-Rechnungs-Postfach vor und nennt die Quelle
   await rechnungFestschreiben(page, { customer: "Rheinpixel GmbH · Köln", date: day(-1), lines: [["Beratung Kontaktwege", "1", "100,00"]], gross: "119,00" });
-  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  const bereich = page.getByRole("region", { name: "Versand" });
   await bereich.getByRole("button", { name: "Rechnung senden" }).click();
   const formular = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
   await expect(formular.getByLabel("An", { exact: true })).toHaveValue("e-rechnung@rheinpixel.example");
@@ -395,7 +400,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   expect((await rechnungDatei).suggestedFilename()).toBe(`Rechnung-${number}-${BETRIEB}.pdf`);
 
   // Der Zugang aus dem Test davor zeigt auf einen Port ohne Mailserver: der Versand scheitert, das Protokoll nennt die Dateien
-  const bereich = page.getByRole("region", { name: "Per E-Mail" });
+  const bereich = page.getByRole("region", { name: "Versand" });
   await bereich.getByRole("button", { name: "Rechnung senden" }).click();
   const formular = bereich.getByRole("form", { name: "Rechnung per E-Mail senden" });
   const mitsenden = formular.getByRole("group", { name: "Zusätzliche Anhänge mitsenden" }).getByRole("checkbox", { name: "stundenzettel.pdf" });
@@ -409,7 +414,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
 
   // Abgewählt geht nur die Rechnung mit
   // Kein Versand ging durch, der Knopf heißt also weiter „Rechnung senden“
-  await page.getByRole("region", { name: "Per E-Mail" }).getByRole("button", { name: "Rechnung senden" }).click();
+  await page.getByRole("region", { name: "Versand" }).getByRole("button", { name: "Rechnung senden" }).click();
   const zweites = page.getByRole("form", { name: "Rechnung per E-Mail senden" });
   await zweites.getByRole("checkbox", { name: "stundenzettel.pdf" }).uncheck();
   await zweites.getByLabel("An", { exact: true }).fill("buchhaltung@alpenblick.example");
@@ -417,7 +422,7 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(zweites.getByRole("alert")).toContainText("Nicht gesendet");
   await page.reload();
   await warteAufHydrierung(page);
-  await expect(page.getByRole("region", { name: "Per E-Mail" })).toContainText(`Anhang: Rechnung-${number}-${BETRIEB}.pdf`);
+  await expect(page.getByRole("region", { name: "Versand" })).toContainText(`Anhang: Rechnung-${number}-${BETRIEB}.pdf`);
 
   // Nachreichen direkt im Abschnitt „Anhänge“, der mit einer Datei offen steht: dauerhaft gespeichert, kein Entfernen-Knopf
   await editorAbschnittOffen(page, "Anhänge", true);
@@ -426,8 +431,8 @@ test("Anhänge an der Rechnung: PDF hochladen, entfernen, festschreiben und beim
   await expect(anhaenge.getByRole("link", { name: "nachtrag.pdf (öffnet in neuem Tab)", exact: true })).toBeVisible();
   await expect(anhaenge.getByRole("button", { name: /entfernen/ })).toHaveCount(0);
 
-  // Nachreichen im Dialog „Per E-Mail“: versehentliche Datei vor dem Senden wieder entfernen, andere mit versenden
-  await page.getByRole("region", { name: "Per E-Mail" }).getByRole("button", { name: "Rechnung senden" }).click();
+  // Nachreichen im Versandformular: versehentliche Datei vor dem Senden wieder entfernen, andere mit versenden
+  await page.getByRole("region", { name: "Versand" }).getByRole("button", { name: "Rechnung senden" }).click();
   const drittes = page.getByRole("form", { name: "Rechnung per E-Mail senden" });
   await drittes.locator('input[type="file"]').setInputFiles([
     { name: "versehen.pdf", mimeType: "application/pdf", buffer: attachmentPdf("Versehen") },
@@ -537,6 +542,45 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
   await page.waitForURL((url) => /angebote\/[0-9a-f-]{36}$/.test(url.pathname) && url.href !== original);
   await warteAufSeite(page);
   await expect((await editorAbschnittOeffnen(page, "Anhänge")).getByRole("button", { name: "AGB.pdf entfernen" })).toBeVisible();
+});
+
+test("Als versendet markieren: ohne E-Mail beim Kunden, Zeichen in der Liste, Markierung aufheben (#4488)", async () => {
+  await rechnungFestschreiben(page, { customer: "Rheinpixel GmbH · Köln", date: day(-1), lines: [["Beratung vor Ort", "1", "100,00"]], gross: "119,00" });
+  const rechnung = new URL(page.url()).pathname;
+  // Der Pfeil neben „Rechnung senden“ gehört zur selben Hauptaktion (DESIGN.md, Knöpfe)
+  const hauptaktionen = page.locator("main .btn-primary:not([aria-haspopup])").filter({ visible: true });
+  await expect(hauptaktionen).toHaveText("Rechnung senden");
+  const bereich = page.getByRole("region", { name: "Versand" });
+  await bereich.getByRole("button", { name: "Anders versendet" }).click();
+  await page.getByRole("menuitem", { name: "Als versendet markieren …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Als versendet markieren" });
+  // Ohne Datum bleibt der Dialog offen und nennt es
+  const datum = dialog.getByLabel("Versendet am");
+  const heute = await datum.inputValue();
+  await datum.fill("");
+  await dialog.getByRole("button", { name: "Als versendet markieren" }).click();
+  await expect(dialog).toContainText("Wähle das Datum.");
+  await datum.fill(heute);
+  await pickOption(dialog.getByRole("combobox", { name: "Weg" }), "Post");
+  await dialog.getByLabel("Notiz (optional)").fill("Einschreiben");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await dialog.getByRole("button", { name: "Als versendet markieren" }).click();
+
+  // Der Auslöser ist weg: Der Fokus geht auf die Meldung
+  await expect(bereich.getByRole("status").filter({ hasText: "ist markiert: per Post versendet am" })).toBeFocused();
+  await expect(bereich).toContainText("Von Hand markiert · Einschreiben");
+  await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
+  await expect(bereich.getByRole("button", { name: "Anders versendet" })).toHaveCount(0);
+  await expect(hauptaktionen).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await go("/rechnungen");
+  await expect(page.locator(`a[href="${rechnung}"]`).getByTitle(/^per Post versendet am /)).toBeVisible();
+
+  await go(rechnung);
+  await bereich.getByRole("button", { name: "Markierung aufheben" }).click();
+  await expect(bereich.getByRole("status").filter({ hasText: "Die Markierung ist aufgehoben." })).toBeFocused();
+  await expect(hauptaktionen).toHaveText("Rechnung senden");
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

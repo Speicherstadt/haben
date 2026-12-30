@@ -33,7 +33,7 @@ Erlaubt sind PDF-Dateien bis 20 MB, höchstens zehn je Rechnung, den [Stundennac
 
 ### Nach dem Festschreiben
 
-Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gesperrt. Weitere PDFs reichst du über **PDF anhängen** nach, auch direkt im Formular unter **Per E-Mail**.
+Mit dem Festschreiben sind die bestehenden Anhänge im Siegel der Rechnung gesperrt. Weitere PDFs reichst du über **PDF anhängen** nach, auch direkt im Formular unter **Versand**.
 
 Sie werden dauerhaft an der Rechnung gespeichert, lassen sich nicht mehr löschen und stehen mit Datum im Änderungsprotokoll sowie im [Jahresarchiv](exporte-jahresarchiv.md#jahresexport) unter `rechnungen/anhaenge/`. Rechnung und Siegel bleiben unverändert.
 
@@ -51,10 +51,10 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 
 ## Per E-Mail versenden
 
-Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-raten.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
+Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-raten.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Versand**:
 
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular.
-2. Empfänger, Betreff und Text prüfen. Vorbelegt sind der Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte-felder.md#e-mail)) und Betreff und Text aus der Vorlage.
+2. Empfänger, Betreff und Text prüfen. Vorbelegt sind der Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte-felder.md#e-mail)) und Betreff und Text aus der Vorlage. Nennt die Rechnung den [Empfänger hinter einem Sammelkontakt](rechnungen-fremdsystem-kunden.md#storno-korrektur-und-ersatzrechnung-aus-haben), ist nur dessen Adresse vorbelegt.
 3. Unter **Zusätzliche Anhänge mitsenden** abhaken, was nicht mitgehen soll.
 4. Bei Bedarf **Kopie an …** und **Blindkopie an mich** wählen.
 5. **Jetzt senden** verschickt die Mail sofort, **Später senden …** [zu einem gewählten Zeitpunkt](#später-senden).
@@ -73,7 +73,7 @@ Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den ge
 
 ### Kopien
 
-- **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
+- **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Nennt die Rechnung den Empfänger hinter einem Sammelkontakt, gibt es dessen Ansprechpartner dort nicht. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
 - **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen.
 
 Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht die Blindkopie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist.
@@ -90,7 +90,18 @@ Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 | [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
 | Ratenzahlung | das PDF der Vereinbarung, `Ratenzahlung-<Nummer>-<Betrieb>.pdf`, bei englischen Rechnungen `Instalment-agreement-…` |
 
-Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
+Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Versand**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
+
+## Anders versendet
+
+Ging eine Rechnung mit deinem eigenen Mailprogramm, per Post oder persönlich zum Kunden, trägst du das nach. Haben sendet dabei nichts:
+
+1. Auf der Seite der Rechnung unter **Versand** den Pfeil neben **Rechnung senden** öffnen und **Als versendet markieren …** wählen.
+2. Datum (vorgeschlagen ist heute) und Weg wählen, auf Wunsch eine interne Notiz wie „Einschreiben“.
+
+Danach ist **Rechnung senden** nicht mehr der [nächste Schritt](rechnungen-liste.md#der-nächste-schritt), und die Liste zeigt einen Papierflieger mit Weg und Datum. **Markierung aufheben** nimmt sie jederzeit zurück; beides steht im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll).
+
+Das geht nur bei festgeschriebenen Rechnungen, die Haben noch nicht per E-Mail gesendet hat, nicht bei [übernommenen](rechnungen-fremdsystem.md) und nicht bei Angebot, Storno, Korrektur und Mahnung. Ist noch eine E-Mail [geplant](#später-senden), nimm sie zuerst mit **Versand zurücknehmen** zurück; ging die geplante nicht hinaus, klick zuerst auf **Meldung verwerfen**.
 
 ## Später senden
 
@@ -98,7 +109,7 @@ Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Per E-Mail**
 
 **Versand planen** hält Empfänger, Kopien, Betreff, Text und Anhänge so fest, wie sie im Formular stehen; Absender und Signatur kommen beim Senden aus den Einstellungen.
 
-Unter **Per E-Mail** steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Versand zurücknehmen**. Über **Ändern** und **Jetzt senden …** schickst du die E-Mail doch sofort.
+Unter **Versand** (beim Angebot **Per E-Mail**) steht dann „Geplant für 12.05., 8 Uhr“ mit **Ändern** und **Versand zurücknehmen**. Über **Ändern** und **Jetzt senden …** schickst du die E-Mail doch sofort.
 
 ### Wenn sie nicht hinausgeht
 

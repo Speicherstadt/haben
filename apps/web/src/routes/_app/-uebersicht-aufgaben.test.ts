@@ -367,7 +367,7 @@ describe("Übersicht: geplanter Versand (#4062)", () => {
 });
 
 describe("Übersicht: unzustellbare Mails (#4222)", () => {
-  it("nennt Beleg, Empfänger und Tag und führt zur Karte „Per E-Mail“", () => {
+  it("nennt Beleg, Empfänger und Tag und führt zur Karte mit dem Versand", () => {
     const mail = {
       kind: "rechnung" as const,
       id: "r1",

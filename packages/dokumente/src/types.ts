@@ -112,8 +112,8 @@ export interface Buyer extends Address {
   /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
   anrede?: string;
   /**
-   * Nur im Käuferstand übernommener Rechnungen auf einem Sammelkontakt (#4484), mitversiegelt; der Kontakt daneben bleibt
-   * unverändert. Steht weder im PDF noch in der E-Rechnung
+   * Nur im Käuferstand von Belegen auf einem Sammelkontakt (#4484), mitversiegelt; der Kontakt daneben bleibt unverändert.
+   * Belege, die Haben ausstellt, nennen ihn als Käufer (kaeuferAusEmpfaenger, #4486)
    */
   empfaenger?: Empfaenger;
   /** Kundenart des Kontakts beim Festschreiben (#781), nur im Käuferstand von Angeboten ab dann; steht weder im PDF noch in der E-Rechnung */

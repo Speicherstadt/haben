@@ -57,8 +57,8 @@ async function nurNochOffen(year: number, month: number, gebucht: Cents): Promis
 }
 
 /**
- * Lohnabrechnungen eines Monats zum Überweisen. `nurNochOffen` warnt, etwa wenn ohne Datei schon bezahlt wurde. Zahlungen
- * hängen an keiner Abrechnung: Was von älteren Monaten noch offen ist, zählt mit und kann die Warnung verdecken.
+ * Lohnabrechnungen eines Monats zum Überweisen. `nurNochOffen` über 0 warnt, etwa wenn ohne Datei ein Teil bezahlt wurde; 0 nennt den Lohn bezahlt.
+ * Zahlungen hängen an keiner Abrechnung: Was von älteren Monaten noch offen ist, zählt mit und kann die Warnung verdecken.
  */
 export async function lohnZahlungen(year: number, month: number): Promise<{ abrechnungen: LohnZahlung[]; nurNochOffen: Cents | null }> {
   const [auszahlungen, frueher] = await Promise.all([lohnAuszahlungen(year, month), fruehereUeberweisungen(year, month)]);

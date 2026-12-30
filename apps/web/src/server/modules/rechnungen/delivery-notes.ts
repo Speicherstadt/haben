@@ -5,6 +5,7 @@ import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { deliveryAddressSchema, loadLetterhead, standardTexte, withCustomLayout } from "../stammdaten/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { lockDeliveryNotes } from "./delivery-note-billed.ts";
 import { activeDeliveryNote, changeableNote } from "./delivery-note-changes.ts";
 import { vorhandenZurReferenz } from "./delivery-note-reference.ts";
@@ -376,6 +377,7 @@ export async function finalizeDeliveryNote(
       externalId: draft.externalId,
     });
     await tx.delete(drafts).where(eq(drafts.id, id));
+    await melden(tx, "lieferschein.festgeschrieben", id);
     return { id, number };
   });
 }

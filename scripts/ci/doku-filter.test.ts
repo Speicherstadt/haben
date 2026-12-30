@@ -125,7 +125,7 @@ describe("Filter des Jobs changes in ci.yml", () => {
 
   it("prüft auch nicht zugeordnetes Markdown im Migrationsverzeichnis", () => {
     const ausgabe = filterFuer({ schreiben: { "apps/web/drizzle/alt.md": "Rest" } });
-    expect(ausgabe).toMatchObject({ code: "true", migrationen: "true" });
+    expect(ausgabe).toMatchObject({ code: "true", tests: "true", migrationen: "true" });
   });
 
   // kosit und zugferd prüfen nur, was packages/dokumente mit @speicherstadt/einvoice erzeugt (neue Version: bun.lock); backup und db-upgrade nur Images und Migrationen
@@ -218,6 +218,29 @@ describe("Filter des Jobs changes in ci.yml", () => {
     const ausgabe = filterFuer(aenderung, { EREIGNIS: "pull_request" });
     expect(ausgabe.sso).toBe(sso);
     expect(ausgabe.webkit).toBe(webkit);
+  });
+
+  it("überspringt Vitest-Jobs nur bei reinen E2E-Änderungen ohne von Vitest importierte E2E-Helfer", () => {
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n" } })).toMatchObject({ code: "true", tests: "false" });
+    expect(filterFuer({ schreiben: { "apps/web/e2e/vorbereiten.ts": "neu\n", "docs/seite.md": "neu\n" } })).toMatchObject({ code: "true", tests: "false" });
+    // Diese E2E-Dateien werden von Vitest-Tests importiert oder gelesen
+    for (const pfad of [
+      "apps/web/e2e/vorab.ts",
+      "apps/web/e2e/keep-alive.ts",
+      "apps/web/e2e/durchlaeufe.ts",
+      "apps/web/e2e/zuschnitt.ts",
+      "apps/web/e2e/dauer-reporter.ts",
+      "apps/web/e2e/dauern.ts",
+      "apps/web/e2e/server-env.ts",
+      "apps/web/e2e/ustid-bestaetigung.ts",
+      "apps/web/e2e/seiten.spec.ts",
+      "apps/web/e2e/barrierefreiheit.spec.ts",
+      "apps/web/e2e/laufzeiten.json",
+    ]) {
+      expect(filterFuer({ schreiben: { [pfad]: "neu\n" } }).tests, pfad).toBe("true");
+    }
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n", "src/a.ts": "neu\n" } }).tests).toBe("true");
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n" }, loeschen: ["docs/seite.md"] }).tests).toBe("true");
   });
 
   it("prüft auf main alles, wenn der Stand vor dem Push fehlt, und lässt bild, sso und webkit leer", () => {

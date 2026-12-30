@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import { melden } from "../webhooks/index.ts";
 import { invoicesOfNotes, lockDeliveryNotes, onInvoice } from "./delivery-note-billed.ts";
 import { DeliveryNoteError } from "./delivery-note-error.ts";
 import { recipientFrom, freeLine } from "./delivery-notes-free.ts";
@@ -49,6 +50,7 @@ export async function cancelDeliveryNote(actor: string, id: string, today: strin
     const [draft] = await tx.select({ id: drafts.id }).from(drafts).where(eq(drafts.replacesId, id));
     if (draft) throw new DeliveryNoteError("Für den Lieferschein gibt es einen Korrekturentwurf. Schreibe ihn fest oder lösche ihn zuerst.");
     await tx.insert(cancellations).values({ deliveryNoteId: id, date: today });
+    await melden(tx, "lieferschein.storniert", id);
     return { date: today };
   });
 }

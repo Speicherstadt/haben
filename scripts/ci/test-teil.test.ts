@@ -59,10 +59,20 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     expect(gewichtFuer(unit, "packages/dokumente/src/layout-schema.test.ts")).toBeGreaterThan(gewichtFuer(unit) * 5);
   });
 
-  it("erkennt Testdateien mit Mocks, Env-Änderungen oder eigener Umgebung für isolierte Ausführung", () => {
+  it("erkennt Testdateien mit Mocks, Env-Schreibzugriffen oder eigener Umgebung für isolierte Ausführung", () => {
     expect(brauchtIsolation("const sql = await setupTestDb();")).toBe(false);
+    // Reines Lesen von process.env (z. B. TEST_DATABASE_URL, CI) verlangt keine Isolation
+    expect(brauchtIsolation("const url = process.env.TEST_DATABASE_URL;")).toBe(false);
+    expect(brauchtIsolation("if (process.env.CI === 'true') expect(1).toBe(1);")).toBe(false);
+    expect(brauchtIsolation("const { PATH, TMPDIR } = process.env;")).toBe(false);
     expect(brauchtIsolation("vi.mock('./x.ts', () => ({}));")).toBe(true);
     expect(brauchtIsolation("process.env.FOO = 'bar';")).toBe(true);
+    expect(brauchtIsolation('process.env["FOO"] = "bar";')).toBe(true);
+    expect(brauchtIsolation("process.env.FOO ??= 'bar';")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO ||= 'bar';")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO &&= 'bar';")).toBe(true);
+    expect(brauchtIsolation("delete process.env.FOO;")).toBe(true);
+    expect(brauchtIsolation("Object.assign(process.env, { FOO: 'bar' });")).toBe(true);
     expect(brauchtIsolation(`// ${"@vitest-"}environment jsdom`)).toBe(true);
     expect(brauchtIsolation("await setupTestDb({ freshDb: true });")).toBe(true);
     expect(brauchtIsolation("await pruefwertMail.runDuePruefwertMail(now);")).toBe(true);

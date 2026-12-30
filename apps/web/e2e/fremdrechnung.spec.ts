@@ -706,6 +706,15 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   await page.getByRole("searchbox").first().fill("Erika Muster");
   await expect(zeile).toBeVisible();
   await expect(page.locator("a.table-row")).toHaveCount(1);
+
+  // Nur der Name ist bekannt: Das Storno nennt den Sammelkontakt, die Rückfrage sagt das vorher (#4486)
+  await zeile.click();
+  await page.getByRole("button", { name: "Stornieren", exact: true }).click();
+  const storno = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  await expect(storno.getByRole("status")).toContainText("Sammelkontakt statt des Empfängers");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await storno.getByRole("button", { name: "Stornieren", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /^Stornorechnung/ })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

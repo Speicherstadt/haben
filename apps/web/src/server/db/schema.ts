@@ -7534,6 +7534,29 @@ export const dunningHolds = pgTable(
 );
 
 /**
+ * Von Hand als versendet markiert (#4488): Die Rechnung ging nicht per E-Mail aus Haben zum Kunden, sondern auf dem Weg
+ * `channel`. Je Rechnung höchstens eine Zeile, löschbar, Setzen und Aufheben stehen im Audit-Log. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Buchung und Steuer. Die Notiz ist intern.
+ */
+export const manualDispatches = pgTable(
+  "manual_dispatches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    sentOn: date("sent_on", { mode: "string" }).notNull(),
+    channel: text("channel", { enum: ["email", "post", "personal", "other"] }).notNull(),
+    note: text("note"),
+  },
+  (t) => [
+    check("manual_dispatches_channel", sql`${t.channel} in ('email', 'post', 'personal', 'other')`),
+    check("manual_dispatches_note", sql`length(btrim(${t.note})) > 0`),
+  ],
+);
+
+/**
  * Ratenzahlung zu einer offenen Rechnung (#4065) mit dem Schreiben dazu, je Rechnung höchstens eine geltende. Wie eine Mahnung
  * unveränderlich, nur Fälligstellen und Aufheben kommen dazu; eine aufgehobene bleibt stehen. Außerhalb jedes Siegels, ohne
  * Wirkung auf Rechnung, Buchung und Steuer. Was an welcher Rate fehlt, steht nicht hier, sondern folgt aus dem offenen Betrag

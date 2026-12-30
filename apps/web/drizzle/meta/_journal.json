@@ -4943,6 +4943,20 @@
       "when": 1798630299269,
       "tag": "0705_empfaenger_suche",
       "breakpoints": true
+    },
+    {
+      "idx": 706,
+      "version": "7",
+      "when": 1798655376380,
+      "tag": "0706_anders_versendet",
+      "breakpoints": true
+    },
+    {
+      "idx": 707,
+      "version": "7",
+      "when": 1798655388936,
+      "tag": "0707_anders_versendet_trigger",
+      "breakpoints": true
     }
   ]
 }

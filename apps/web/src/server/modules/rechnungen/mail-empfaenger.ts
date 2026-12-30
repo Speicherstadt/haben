@@ -1,6 +1,10 @@
 import { empfaengerFuerBeleg, empfaengerStufe, joinEmails, KOMMUNIKATION_ZWECKE, kontaktwege, MAX_EMAIL_RECIPIENTS, type Versandart } from "@haben/core";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
+import type { Buyer } from "@haben/dokumente";
 import { db, schema } from "../../db/index.ts";
+import type { Invoice } from "./invoices.ts";
+import { kaeuferLautBeleg } from "./sammelkontakt-empfaenger.ts";
 
 /** Empfänger des Versands an den Kunden (#912): Kontaktwege, Ansprechpartner und Adresse auf dem Beleg */
 
@@ -42,4 +46,24 @@ export async function empfaengerMitQuelle(invoice: { buyer: unknown; contactId: 
 /** Nur die Empfängeradressen, für Aufrufe, die keine Quelle brauchen */
 export async function customerEmail(invoice: { buyer: unknown; contactId: string | null }, versand: Versandart = "rechnung"): Promise<string> {
   return (await empfaengerMitQuelle(invoice, versand)).to;
+}
+
+/**
+ * Die eine Adresse des Empfängers auf dem Beleg, sonst leer. BT-49 und BT-58 nennen eine Adresse; wer bestellt, darf über
+ * eine Liste darin nicht weitere Postfächer anschreiben lassen.
+ */
+export function adresseVomBeleg(kaeufer: Buyer): string {
+  const email = kaeufer.empfaenger?.email?.trim() ?? "";
+  return z.email().safeParse(email).success ? email : "";
+}
+
+/**
+ * Empfänger einer Rechnung. Nennt sie den Empfänger hinter einem Sammelkontakt (#4486), geht die Mail nur an dessen
+ * Adresse vom Beleg, nie an die des Sammelkontakts.
+ */
+export async function rechnungsEmpfaenger(rechnung: Invoice): Promise<Empfaenger> {
+  const kaeufer = kaeuferLautBeleg(rechnung);
+  if (!kaeufer) return empfaengerMitQuelle(rechnung);
+  const to = adresseVomBeleg(kaeufer);
+  return { to, quelle: to ? "vom Beleg" : "" };
 }

@@ -2,9 +2,10 @@ import { buildEInvoice } from "@haben/dokumente";
 import { sampleDocument } from "@haben/dokumente/samples";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { empfaengerAusXml } from "./sammelkontakt-empfaenger.ts";
+import { sammelkontaktStand } from "./test-sammelkontakt-stand.ts";
 
 /** Empfänger hinter einem Sammelkontakt (#4484): Käuferstand, Buchungstexte, Listen, Suche und Bankabgleich */
 const erika = {
@@ -37,7 +38,6 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
   let korrektur: typeof import("./fremdkorrektur-uebernommen.ts");
   let umsatzsteuer: typeof import("../umsatzsteuer/index.ts");
   let datev: typeof import("../auswertungen/datev-export.ts");
-  let contacts: typeof import("../stammdaten/contacts.ts");
   let auswertungen: typeof import("../auswertungen/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -53,37 +53,12 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
     korrektur = await import("./fremdkorrektur-uebernommen.ts");
     umsatzsteuer = await import("../umsatzsteuer/index.ts");
     datev = await import("../auswertungen/datev-export.ts");
-    contacts = await import("../stammdaten/contacts.ts");
     auswertungen = await import("../auswertungen/index.ts");
   }, 30_000);
 
   afterAll(async () => {
     await sql?.end();
   });
-
-  async function setup(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", isSammelkontakt = true, name = "Webshop-Kunden") {
-    await leeren(sql)`truncate write_offs, allocations, cash_entries, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries,
-      invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
-    await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen,
-                                   payment_term_days, skonto)
-      values (1, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567', '13/345/67890',
-              'DE123456789', 'BE', 'DE89370400440532013000', ${versteuerung}, ${kontenrahmen}, 14, '[]'::jsonb)`;
-    const { id } = await contacts.createContact(actor, {
-      kundennummer: "",
-      name,
-      strasse: "Am Markt 1",
-      plz: "93047",
-      ort: "Regensburg",
-      land: "DE",
-      email: "",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-      isSammelkontakt,
-    });
-    return id;
-  }
 
   const input = (contactId: string, over: Record<string, unknown> = {}) => ({
     number: "WS-2001",
@@ -100,6 +75,9 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
     const proposal = await foreign.foreignInvoiceProposal(datei);
     return foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId, ...over }, datei, kleinunternehmerStand);
   }
+
+  const setup = (kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", isSammelkontakt = true, name = "Webshop-Kunden") =>
+    sammelkontaktStand(sql, actor, { kontenrahmen, versteuerung, isSammelkontakt, name });
 
   const zeile = async (id: string) => (await sql`select buyer from invoices where id = ${id}`)[0]!.buyer;
   const buchungstexte = async () => (await sql`select description from journal_entries order by created_at`).map((r) => r.description);
