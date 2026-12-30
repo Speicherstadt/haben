@@ -20,6 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
   let buchhaltung: typeof import("../buchhaltung/index.ts");
   let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
+  let iab: typeof import("../buchhaltung/iab.ts");
   const actor = "anlage-im-bau-review";
   let seq = 0;
 
@@ -29,6 +30,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     buchhaltung = await import("../buchhaltung/index.ts");
     ebilanz = await import("../jahreserklaerung/ebilanz.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    iab = await import("../buchhaltung/iab.ts");
   }, 30_000);
   afterAll(async () => {
     await sql?.end();
@@ -109,5 +111,18 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     // Bilanz 2025: 0785 steht mit 5.000 € unter „Anlagen im Bau“; der Anlagenspiegel muss dazu passen
     expect(await spiegel(2025)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 500_000, ...leer }]);
     expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 500_000, zugaenge: 1_000_000, ...leer }]);
+  });
+
+  it("IAB: Ist die Anlage am Ende der Frist noch im Bau, bleibt der IAB als offener Rest zu prüfen (§ 7g Abs. 3 EStG)", async () => {
+    await reset();
+    // Abzug 2020: Hinzurechnung bis Ende 2023 nötig, sonst ist der Abzug rückgängig zu machen
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    const erste = await gebucht("2023-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    await iab.iabZuordnen(actor, row!.id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 400_000, nutzungBestaetigt: true });
+    // Die Anlage ist bis heute nicht fertiggestellt, eine Hinzurechnung gab es also in keinem Jahr bis 2023
+    expect((await iab.iabEuerWerte(2023)).figures).toEqual({});
+    // Dann muss Haben den Abzug 2020 als offenen Rest melden, wie bei einem IAB ohne Zuordnung
+    expect((await iab.iabEuerWerte(2020)).offeneIabReste).toBe(1);
   });
 });
