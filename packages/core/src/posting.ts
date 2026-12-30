@@ -1,7 +1,7 @@
 import type { BasisPoints, Cents } from "./money.ts";
 import { formatRate, type InvoiceTotals, type TaxRate } from "./invoice.ts";
 import { hatErloesziel, invoiceRevenueShares, type Erloeswaehrung, type InvoiceRevenuePosition } from "./invoice-revenue.ts";
-import { fixedRate, type TaxTreatment } from "./treatment.ts";
+import { fixedRate, istOss, type TaxTreatment } from "./treatment.ts";
 import { anlagenverkaufKonto } from "./anlagenverkauf.ts";
 import type { ReverseChargeIn } from "./reverse-charge-in.ts";
 import { ACCOUNTS, type Kontenrahmen, type Versteuerung } from "./kontenplan.ts";
@@ -65,9 +65,12 @@ const TREATMENT_TAX_CODES = {
   steuerfrei: "Steuerfrei",
   kleinunternehmer: "KU",
   nicht_steuerbar: null,
+  oss_lieferung: "OSS",
+  oss_leistung: "OSS",
 } satisfies Record<TaxTreatment, TaxCode | null>;
 
 export function revenueTaxCode(rate: BasisPoints, treatment: TaxTreatment = "regulaer"): TaxCode | null {
+  if (istOss(treatment)) return TREATMENT_TAX_CODES[treatment]; // jeder Satz des Verbrauchslands, geprüft in ossIssues
   const fixed = fixedRate(treatment); // fester Satz: Schlüssel der Behandlung, sonst der des Satzes
   if (fixed !== null) {
     if (rate !== fixed) throw new RangeError(`${treatment}: Steuersatz muss ${formatRate(fixed)} sein`);
@@ -121,6 +124,16 @@ function revenueAccount(kontenrahmen: Kontenrahmen, treatment: TaxTreatment, rat
 }
 
 /**
+ * Umsatzsteuerkonto einer Ausgangsrechnung. Im One-Stop-Shop das Konto der Art, bei Ist und Soll gleich: In der deutschen
+ * Voranmeldung wird diese Steuer nie fällig. Wann sie zu erklären ist, regelt § 13 Abs. 1 Nr. 1 Buchst. g UStG (#3658).
+ */
+function umsatzsteuerKonto(kontenrahmen: Kontenrahmen, versteuerung: Versteuerung, treatment: TaxTreatment, rate: BasisPoints): string {
+  const accounts = ACCOUNTS[kontenrahmen];
+  if (istOss(treatment)) return accounts.ustOss[treatment];
+  return (versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust)[vatRate(rate)];
+}
+
+/**
  * Buchung einer festgeschriebenen Ausgangsrechnung: Forderung an Erlöse und Umsatzsteuer.
  * Bei Ist-Versteuerung auf „Umsatzsteuer nicht fällig“; fällig wird sie mit dem Zahlungseingang.
  * Negative Summen (Storno, Korrektur) drehen die Seiten. Reverse Charge, Drittland, steuerfreie
@@ -142,7 +155,6 @@ export function invoicePosting(
   steuer?: SteuerDerKorrektur,
 ): PostingLine[] {
   const accounts = ACCOUNTS[kontenrahmen];
-  const taxAccounts = versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust;
   const lines: PostingLine[] = [side(accounts.forderungen, totals.gross, true, null)];
   const ziele = positionen?.some(hatErloesziel) ? invoiceRevenueShares(positionen, totals.taxes, waehrung) : undefined;
   for (const [index, { rate, base, tax }] of totals.taxes.entries()) {
@@ -155,7 +167,7 @@ export function invoicePosting(
     const gewichte = erloese.map((teil) => ({ kost1: teil.kost1 ?? null, betrag: teil.betrag }));
     const vorgabe = typeof steuer === "object" ? kost1AlsGewichte(steuer).steuer.get(rate) : undefined;
     const teile = vorgabe ?? (steuer === "jeErloes" ? korrekturNachKost1(tax, gewichte, rate, 10_000) : nachKost1(tax, gewichte));
-    lines.push(...steuerzeilen(teile, index, (betrag) => side(taxAccounts[vatRate(rate)], betrag, false, code)));
+    lines.push(...steuerzeilen(teile, index, (betrag) => side(umsatzsteuerKonto(kontenrahmen, versteuerung, treatment, rate), betrag, false, code)));
   }
   // Eine Kaution ist zurückzuzahlen: Verbindlichkeit statt Erlös, ohne Steuerschlüssel (kaution.ts)
   if (totals.kaution) lines.push(side(accounts.erhalteneKautionen, totals.kaution, false, null));
@@ -253,7 +265,7 @@ export function invoiceWriteOffPosting(
     const teile = kost1Teile(kost1, share);
     for (const teil of teile) {
       if (teil.tax !== 0) {
-        const konto = (versteuerung === "ist" ? accounts.ustNichtFaellig : accounts.ust)[vatRate(share.rate)];
+        const konto = umsatzsteuerKonto(kontenrahmen, versteuerung, treatment, share.rate);
         lines.push({ ...side(konto, teil.tax, true, code), ...kost1Kennung(teil, teile.length, index) });
       }
     }

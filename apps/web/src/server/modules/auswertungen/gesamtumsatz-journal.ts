@@ -29,6 +29,7 @@ const outgoingCodes = new Set([
   "IGL",
   "Ausfuhr",
   "SteuerfreiVSt",
+  "OSS",
 ]);
 const incomingCodes = new Set([
   "VSt19",

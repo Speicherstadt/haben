@@ -4,6 +4,7 @@ const steuerkonten = (a: (typeof ACCOUNTS)[Kontenrahmen]) =>
   new Set<string>([
     ...Object.values(a.ust),
     ...Object.values(a.ustNichtFaellig),
+    ...Object.values(a.ustOss),
     ...Object.values(a.vorsteuer),
     a.vorsteuerNochNichtAbziehbar,
     a.ustRc,

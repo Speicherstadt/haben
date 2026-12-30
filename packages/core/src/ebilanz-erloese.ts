@@ -10,7 +10,10 @@ export function erloesZiele(a: (typeof ACCOUNTS)[Kontenrahmen], gs: string): [st
     [a.erloese[0], [`${gs}.unknownVAT`]],
     [a.erloeseNullsatz, [`${gs}.0VATrateUStG12_3`]],
     // Leistungsort im Ausland: in Deutschland nicht steuerbar; Bauleistung im Inland, der Kunde schuldet die Steuer (§ 13b UStG)
-    ...(["reverse_charge", "drittland", "eu_sonstige"] as const).map((k): [string, EbilanzZiel] => [a.erloeseSonder[k], [`${gs}.untaxable`]]),
+    ...(["reverse_charge", "drittland", "eu_sonstige", "oss_lieferung", "oss_leistung"] as const).map((k): [string, EbilanzZiel] => [
+      a.erloeseSonder[k],
+      [`${gs}.untaxable`],
+    ]),
     [a.erloeseSonder.bauleistung_13b, [`${gs}.UStG13b`]],
     // Steuerfreie Umsätze mit Vorsteuerabzug: innergemeinschaftlich an Abnehmer mit USt-IdNr., Ausfuhr, § 4 Nr. 2 bis 7
     [a.erloeseSonder.ig_lieferung, [`${gs}.taxExemptUStG4_1b.VIES_ID`]],

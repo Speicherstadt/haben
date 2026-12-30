@@ -1,5 +1,5 @@
 import type { Section4Provision, TurnoverClassification } from "./gesamtumsatz.ts";
-import type { TaxTreatment } from "./treatment.ts";
+import { istOss, type TaxTreatment } from "./treatment.ts";
 import { vatTerritory, type VatTerritory } from "./vat-territories.ts";
 
 /**
@@ -18,7 +18,7 @@ export interface EuConsumerDetails {
 export interface OutgoingTaxDetails {
   exemption: Section4Provision | null;
   ancillary: boolean | null;
-  /** Tatsächlicher Leistungsort; noForeignVat bestätigt gesondert, dass keine ausländische Steuer auszuweisen ist. */
+  /** Tatsächlicher Leistungsort; noForeignVat bestätigt gesondert, dass keine ausländische Steuer auszuweisen ist (im One-Stop-Shop false). */
   foreignPlace: { country: string; postalCode?: string; vatTerritory?: VatTerritory; noForeignVat: boolean } | null;
   assetDisposal: boolean;
   /** Fehlt es, hat niemand die Frage beantwortet; ältere Belege haben es nie */
@@ -36,7 +36,7 @@ export function outgoingTaxDetailConflict(
   if ((treatment === "steuerfrei" || treatment === "steuerfrei_vorsteuer") && a && b && (a.number !== b.number || (a.letter || "") !== (b.letter || "")))
     return "exemption";
   if (
-    (treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige") &&
+    (treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige" || istOss(treatment)) &&
     first?.foreignPlace &&
     second?.foreignPlace &&
     foreignPlacesDiffer(first.foreignPlace, second.foreignPlace)
@@ -69,7 +69,9 @@ export function outgoingTaxClassification(treatment: TaxTreatment, details: Outg
       return details?.exemption ? { kind: "section4", provision: details.exemption, ancillary: null } : { kind: "domestic" };
     case "reverse_charge":
     case "drittland":
-    case "eu_sonstige": {
+    case "eu_sonstige":
+    case "oss_lieferung":
+    case "oss_leistung": {
       const place = details?.foreignPlace;
       const country = place?.country;
       // Ob eine ausländische Steuer anfällt, ändert nicht den ausländischen Leistungsort (§ 1 Abs. 1 Nr. 1 UStG).

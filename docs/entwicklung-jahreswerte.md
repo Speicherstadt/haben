@@ -29,6 +29,7 @@ Eine Quelle, die nicht antwortet oder sich nicht lesen lässt, ist nur eine Warn
 | `eric`, `eric-<Version>-entfernt` | Auf download.elster.de gibt es eine neuere Version als `DEFAULT_ERIC_VERSION`, die keine BETA ist, oder die eingestellte ist weg; mit ihr kommen auch neue Taxonomien der E-Bilanz |
 | `datev-skr03`, `datev-skr04` | Der Stand im DATEV-Shop ist ein anderer als `HABEN_KONTENRAHMEN_STAND` in `scripts/jahreswerte/datev.ts` |
 | `finanzaemter` | Die Finanzamtsliste auf download.elster.de hat neue, entfallene oder umbenannte Finanzämter gegenüber `packages/core/src/finanzaemter.json`; ein neuer Stand ohne solche Änderung zählt nicht |
+| `oss-saetze` | Die [Taxes in Europe Database](https://ec.europa.eu/taxation_customs/tedb/) der EU-Kommission nennt für den Stand in 30 Tagen andere Umsatzsteuersätze eines EU-Lands als `OSS_SAETZE` in `packages/core/src/oss-saetze.ts` |
 | `norm-<id>` | Der Text einer Norm aus `scripts/jahreswerte/normen.json` hat einen anderen SHA-256, oder die Seite ist weg (Gesetzeswächter) |
 | `normen-unerreichbar` | Normen aus `normen.json` waren in diesem und im vorigen Lauf nicht abrufbar |
 

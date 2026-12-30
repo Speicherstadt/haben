@@ -242,6 +242,8 @@ function kontenOf(kontenrahmen: Kontenrahmen): Record<string, EbilanzZiel> {
       // Entstandene Einfuhrumsatzsteuer: Vorsteuer wie die übrigen
       EXPENSE_CATEGORIES.einfuhrumsatzsteuer[kontenrahmen],
     ].map((k): [string, EbilanzZiel] => [k, UMSATZSTEUER]),
+    // Steuer des Verbrauchslands im One-Stop-Shop: bei DATEV nur Verbindlichkeit, auch mit Soll-Saldo (hgb.ts)
+    ...Object.values(a.ustOss).map((k): [string, EbilanzZiel] => [k, [TAX_LIABILITY]]),
     // Umsatzsteuer nicht fällig (Ist-Versteuerung): im DATEV-Kontenrahmen unter den Rückstellungen
     ...Object.values(a.ustNichtFaellig).map((k): [string, EbilanzZiel] => [k, [VAT_RECEIVABLE, "bs.eqLiab.accruals.tax.other"]]),
     [a.gesellschafter, GESELLSCHAFTER],

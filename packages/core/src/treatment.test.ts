@@ -12,7 +12,7 @@ import {
 
 // #2557: Die Aufrufer fragen diese Eigenschaften ab statt „regulaer“ zu vergleichen; die Tabelle hält den heutigen Stand fest
 describe("Eigenschaften je Behandlung", () => {
-  it("nur „regulaer“ weist Steuer aus, schuldet sie und lässt 19 %, 7 % und 0 % zu", () => {
+  it("nur „regulaer“ weist deutsche Steuer aus und schuldet sie; der One-Stop-Shop weist die des Verbrauchslands aus", () => {
     const eigenschaften = Object.fromEntries(
       TAX_TREATMENT_KEYS.map((key) => {
         const { showsVat, vatPayable, rates, category, note } = TAX_TREATMENTS[key];
@@ -22,6 +22,8 @@ describe("Eigenschaften je Behandlung", () => {
     const ohneSteuer = { showsVat: false, vatPayable: false, rates: [0], fixedRate: 0, hasNote: true };
     expect(eigenschaften).toEqual({
       regulaer: { showsVat: true, vatPayable: true, rates: [1900, 700, 0], fixedRate: null, category: null, hasNote: false },
+      oss_lieferung: { showsVat: true, vatPayable: false, rates: [], fixedRate: null, category: null, hasNote: false },
+      oss_leistung: { showsVat: true, vatPayable: false, rates: [], fixedRate: null, category: null, hasNote: false },
       reverse_charge: { ...ohneSteuer, category: "AE" },
       bauleistung_13b: { ...ohneSteuer, category: "AE" },
       drittland: { ...ohneSteuer, category: "O" },

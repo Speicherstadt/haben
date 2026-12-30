@@ -1,4 +1,4 @@
-import { inEuVatArea, type TaxTreatment } from "./treatment.ts";
+import { inEuVatArea, istOss, type TaxTreatment } from "./treatment.ts";
 import type { OutgoingTaxDetails } from "./outgoing-tax.ts";
 import { vatTerritory } from "./vat-territories.ts";
 
@@ -67,6 +67,9 @@ export function outgoingTaxIssues(
       issues.push(
         "Als Kleinunternehmer bitte den tatsächlichen ausländischen Leistungsort und die Behandlung ohne auszuweisende ausländische Umsatzsteuer bestätigen",
       );
+    } else if (istOss(treatment)) {
+      // Umsätze nach § 19 Abs. 1 UStG sind steuerfrei; im anderen Mitgliedstaat gälte das eigene Verfahren nach § 19a UStG
+      issues.push("Als Kleinunternehmer gibt es keinen One-Stop-Shop mit ausgewiesener Steuer; das Verfahren nach § 19a UStG kennt Haben nicht");
     } else if (treatment === "bauleistung_13b") {
       // § 13b erfasst nur steuerpflichtige Umsätze; die eines Kleinunternehmers sind steuerfrei (§ 19 Abs. 1 UStG, #1934)
       issues.push("Als Kleinunternehmer gibt es keine Bauleistung nach § 13b: deine Umsätze sind steuerfrei (§ 19 Abs. 1 UStG); bitte § 19 wählen");

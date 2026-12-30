@@ -38,6 +38,17 @@ Rechnungen zu 0 %, die schon auf 8200 bzw. 4200 mit `frei` stehen, bleiben so; i
 
 Storno und Rechnungskorrektur haben negative Beträge; dabei tauschen Soll und Haben die Seiten.
 
+## Steuer des Verbrauchslands (One-Stop-Shop)
+
+Weist eine Rechnung an Privatkunden in der EU die Umsatzsteuer des Verbrauchslands aus, bucht Haben Entgelt und Steuer auf eigene Konten:
+
+| Umsatzsteuer | Erlöse SKR03 | Steuer SKR03 | Erlöse SKR04 | Steuer SKR04 | Steuerschlüssel |
+| --- | --- | --- | --- | --- | --- |
+| Ware (Fernverkauf) | 8320 | 1767 | 4320 | 3817 | `OSS` (Kz 45) |
+| Digitale Leistung | 8331 | 1728 | 4331 | 3798 | `OSS` (Kz 45) |
+
+In die Voranmeldung geht nur das Entgelt (Kz 45); die Steuer meldest du im One-Stop-Shop (§ 18j UStG). Bei Ist-Versteuerung bucht Haben die Steuer genauso mit der Rechnung und bei der Zahlung nicht um. Konten nach den DATEV-Kontenrahmen 2026 ([SKR03](https://www.datev.de/dnlexom/v2/content/files/st63581358731_de.pdf), S. 10, 11 und 27; [SKR04](https://www.datev.de/dnlexom/v2/content/files/st63581360395_de.pdf), S. 13 und 15).
+
 ## Ohne Steuerausweis
 
 Rechnungen ohne Steuerausweis gehen ohne Steuerzeile auf eigene Erlöskonten:

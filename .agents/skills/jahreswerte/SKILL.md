@@ -98,6 +98,10 @@ Kein eigener Befund: Anlass ist ein Gesetz, das einen Satz nach § 12 UStG ände
 3. Tests an den Grenzen (letzter alter, erster neuer Tag) in `tax-rate.test.ts` und `tax-rate-field.test.ts`, eine Buchung in SKR03 und SKR04 gegen Postgres (`average-tax-rate.test.ts`).
 4. Den Durchschnittssatz nach § 24 UStG pflegt Haben nicht als Vorgabe: Er ist ein eigener Satz mit Bestätigung.
 
+## Steuersätze der EU-Länder
+
+Befund `oss-saetze` (One-Stop-Shop): Schritte in [references/oss-saetze.md](references/oss-saetze.md).
+
 ## Abschlussbericht
 
 Issue, Pull Request, je Wert die Quelle, was offen blieb und warum. Der Workflow schließt keine Issues: Der Pull Request mit den Werten nennt neben `pap-<Jahr>` bzw. `sv-<Jahr>` auch das Issue `…-fehlt` mit `Umgesetzt #…`.

@@ -13,7 +13,21 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
  */
 
 /** Steuerschlüssel einer Erlöszeile (revenueTaxCode) */
-const ERLOES_SCHLUESSEL = new Set(["USt19", "USt7", "USt0", "frei", "RC", "RC13bBau", "Drittland", "Steuerfrei", "IGL", "Ausfuhr", "SteuerfreiVSt", "KU"]);
+const ERLOES_SCHLUESSEL = new Set([
+  "USt19",
+  "USt7",
+  "USt0",
+  "frei",
+  "RC",
+  "RC13bBau",
+  "Drittland",
+  "Steuerfrei",
+  "IGL",
+  "Ausfuhr",
+  "SteuerfreiVSt",
+  "KU",
+  "OSS",
+]);
 
 export interface BelegZeile {
   zeitraum: string;

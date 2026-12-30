@@ -39,6 +39,8 @@ const EN_NOTES: Record<TaxTreatment, string | null> = {
   bauleistung_13b: "Reverse charge: VAT liability of the recipient for construction services (§ 13b(2) No. 4, (5) UStG).",
   drittland: "Not taxable in Germany (place of supply outside the EU).",
   eu_sonstige: "Not taxable in Germany (confirmed place of supply in another EU member state).",
+  oss_lieferung: null,
+  oss_leistung: null,
   ig_lieferung: "VAT-exempt intra-Community supply of goods (Art. 138 VAT Directive; § 4 No. 1(b), § 6a UStG).",
   ausfuhr: "VAT-exempt export of goods outside the EU (Art. 146 VAT Directive; § 4 No. 1(a), § 6 UStG).",
   steuerfrei: "VAT exempt under § 4 UStG.",
