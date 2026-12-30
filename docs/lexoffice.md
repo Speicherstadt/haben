@@ -52,12 +52,12 @@ Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprech
 | Alle gültigen Telefon-, Mobil- und Faxnummern | [Telefon](kontakte-felder.md#telefon) mit Zweck Arbeit, Mobil, Privat oder Fax. Ein Kontakt fasst je Art höchstens fünf, was darüber liegt, steht in der Notiz |
 | Notiz und Steuernummer | [Notiz am Kontakt](kontakte-notizen.md#notizen); für die Steuernummer hat der Kontakt kein eigenes Feld |
 | Ansprechpartner mit Name, E-Mail und Telefon, nur Public API | [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), der Hauptansprechpartner als Standard, wenn der Kontakt noch keine Personen hat |
-| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form wird eine eigene Notiz. Mit Leitweg-ID schlägt Haben neue Rechnungen als XRechnung vor, wenn der Kontakt kein eigenes Format hat |
+| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form steht in einer Notiz. Mit Leitweg-ID schlägt Haben neue Rechnungen als XRechnung vor, wenn der Kontakt kein eigenes Format hat |
 | Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
 
 Bei schon vorhandenen Kontakten, auch gleichnamigen, füllt der Abruf nur leere Felder aus der Tabelle; Adresse und USt-IdNr. bleiben, wie sie sind. Hat der Kontakt schon eine E-Mail-Adresse, eine Telefonnummer, einen Ansprechpartner, eine Leitweg-ID oder eine Lieferantennummer, bleibt es dabei, und andere Werte aus Lexware Office stehen in einer Notiz am Kontakt. Was du daran geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück; einen ganz gelöschten Kontakt legt er neu an. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach dieser Regel nach.
 
-Eine ungültige E-Mail-Adresse oder Telefonnummer steht ebenfalls in der Notiz; trag sie vor der Kündigung richtig nach. Ungültige Lieferanschriften und Ansprechpartner ohne Namen entfallen ohne Hinweis.
+Eine ungültige E-Mail-Adresse oder Telefonnummer steht ebenfalls in einer Notiz, hatte der Kontakt noch keine, auch bei den offenen Punkten; trag sie vor der Kündigung richtig nach. Eine Notiz, die du in Haben geändert oder gelöscht hast, ergänzt ein weiterer Abruf nicht mehr. Ungültige Lieferanschriften und Ansprechpartner ohne Namen entfallen ohne Hinweis.
 
 **Nicht übernommen** werden Bankverbindungen, Webseite, weitere Rechnungsadressen, die Anrede, Tags, Dateien am Kontakt und das Kennzeichen für steuerfreie Rechnungen. Aus der Sicherung der Web-Oberfläche liest Haben auch Ansprechpartner noch nicht: Bei welchen Kontakten sie oder Bankverbindungen fehlen, steht bei den offenen Punkten. Eine Leitweg-ID trägst du dort von Hand nach, Haben erkennt sie in der Sicherung nicht.
 

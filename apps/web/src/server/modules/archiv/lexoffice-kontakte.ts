@@ -11,8 +11,9 @@ import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
 
 /*
  * Kontakte aus Lexware Office beim Abruf (lexoffice.ts): neu anlegen, über den Namen verknüpfen oder ergänzen. Bei einem
- * vorhandenen füllt der Abruf nur leere Felder, was dort nicht hineinpasst, steht in einer Notiz (#4517). Was in Haben geändert, geleert oder gelöscht wurde, bringt ein weiterer Lauf nicht zurück. Was Haben nicht annimmt, nennt der Abruf in
- * der Liste der fehlgeschlagenen Belege; angelegt ist der Kontakt trotzdem.
+ * vorhandenen füllt der Abruf nur leere Felder, was dort nicht hineinpasst, steht in einer Notiz (#4517). Was in Haben
+ * geändert, geleert oder gelöscht wurde, bringt ein weiterer Lauf nicht zurück. Was Haben nicht annimmt, nennt der Abruf in der
+ * Liste der fehlgeschlagenen Belege; angelegt ist der Kontakt trotzdem.
  */
 
 /** Kontaktwege, die nicht an den Kontakt kommen, stehen in der Notiz, sonst gingen sie mit dem Konto in Lexware Office verloren */
@@ -183,7 +184,7 @@ async function fillEmpty(tx: Tx, contactId: string, details: LexContactDetails, 
   };
   if (Object.keys(values).length > 0) await tx.update(schema.contacts).set(values).where(eq(schema.contacts.id, contactId));
   return {
-    problems: fillVendorNumber && tooLong ? [`Unsere Lieferantennummer: höchstens ${MAX_VENDOR_NUMBER} Zeichen`] : [],
+    problems: fillVendorNumber && tooLong ? [`Unsere Lieferantennummer „${unsereLieferantennummer}“: höchstens ${MAX_VENDOR_NUMBER} Zeichen`] : [],
     other: [
       isOther("leitweg_id", leitwegId) && `Leitweg-ID in Lexware Office: ${leitwegId}`,
       isOther("unsere_lieferantennummer", unsereLieferantennummer) && `Unsere Lieferantennummer in Lexware Office: ${unsereLieferantennummer}`,

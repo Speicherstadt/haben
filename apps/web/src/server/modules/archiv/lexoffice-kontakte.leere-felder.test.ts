@@ -54,6 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: nur leere Felder (Postgres)",
   }
   const notes = async () => (await sql`select text from contact_notes order by text`).map((n) => n.text as string);
   const contact = async () => (await sql`select * from contacts`)[0]!;
+  const lex = (emails: string[], extra: object = {}) => [{ id: ID, company: { name: "Amt" }, emailAddresses: { business: emails }, ...extra }];
   const FILLED = [
     { art: "email", zweck: "buchhaltung", wert: "eigene@amt.example" },
     { art: "telefon", zweck: "mobil", wert: "040 7" },
@@ -175,5 +176,74 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: nur leere Felder (Postgres)",
     await run();
     expect(await notes()).toEqual(first);
     expect((await contact()).kommunikation).toEqual(FILLED);
+  });
+
+  it("ungültige Adresse aus altem Abruf in Haben berichtigt: die alte kommt nicht als Notiz zurück", async () => {
+    await sql`insert into contacts (name, lexoffice_id, email) values ('Amt', ${ID}, 'info@amt')`;
+    await sql`update contacts set email = 'info@amt.example', kommunikation = ${JSON.stringify([{ art: "email", zweck: "allgemein", wert: "info@amt.example" }])}::text::jsonb`;
+    contacts = lex(["info@amt"]);
+    expect(await run()).toEqual([]);
+    expect(await notes()).toEqual([]);
+  });
+
+  it("ungültige Adresse steht noch am Kontakt: keine Notiz 'Weitere'", async () => {
+    await sql`insert into contacts (name, lexoffice_id, email) values ('Amt', ${ID}, 'info@amt')`;
+    contacts = lex(["info@amt"]);
+    await run();
+    expect((await contact()).email).toBe("info@amt");
+    expect(await notes()).toEqual([]);
+  });
+
+  it("E-Mail in Haben geleert: ein weiterer Lauf füllt das Feld nicht mit dem Wert aus der Notiz", async () => {
+    await sql`insert into contacts (name, lexoffice_id, email) values ('Amt', ${ID}, 'eigene@amt.example')`;
+    contacts = lex(["neu@amt.example"]);
+    await run();
+    await sql`update contacts set email = '', kommunikation = '[]'::jsonb`;
+    await run();
+    expect((await contact()).email).toBe("");
+  });
+
+  it("Text mit mehreren Adressen, nur das Telefon kommt dazu: E-Mail bleibt", async () => {
+    await sql`insert into contacts (name, lexoffice_id, email) values ('Amt', ${ID}, 'a@amt.example, b@amt.example')`;
+    contacts = lex(["c@amt.example"], { phoneNumbers: { mobile: ["0170 1"] } });
+    await run();
+    expect(await contact()).toMatchObject({ email: "a@amt.example, b@amt.example", telefon: "0170 1" });
+  });
+
+  it("sieben gültige und eine ungültige, dreimal abgerufen: stabil", async () => {
+    contacts = lex(["1@a.example", "2@a.example", "3@a.example", "4@a.example", "5@a.example", "6@a.example", "7@a.example", "kaputt@"]);
+    await run();
+    const [n, c] = [await notes(), (await contact()).email];
+    expect(n.join()).toMatch(/kaputt@[\s\S]*6@a[\s\S]*7@a/);
+    for (const _ of [1, 2]) {
+      expect(await run()).toEqual([]);
+      expect(await notes()).toEqual(n);
+      expect((await contact()).email).toBe(c);
+    }
+  });
+
+  it("Ansprechpartner geändert, gelöscht; übernommene Nummern geändert, geleert: nichts kommt zurück", async () => {
+    contacts = [
+      {
+        id: ID,
+        company: {
+          name: "Amt",
+          contactPersons: [
+            { firstName: "Mia", lastName: "Muster", emailAddress: "mia@amt.example", phoneNumber: "030 5" },
+            { lastName: "Ole", emailAddress: "ole@amt.example" },
+          ],
+        },
+        emailAddresses: { business: ["a@amt.example", "b@amt.example"] },
+        xRechnung: { buyerReference: "04011000-1234512345-35", vendorNumberAtCustomer: "8" },
+      },
+    ];
+    await run();
+    await sql`update contact_persons set telefon = '', email = 'x@amt.example' where name = 'Mia Muster'`;
+    await sql`delete from contact_persons where name = 'Ole'`;
+    await sql`update contacts set leitweg_id = '', unsere_lieferantennummer = '9', email = 'a@amt.example', kommunikation = ${JSON.stringify([{ art: "email", zweck: "allgemein", wert: "a@amt.example" }])}::text::jsonb`;
+    await run();
+    expect(await notes()).toEqual([]);
+    expect(await contact()).toMatchObject({ leitweg_id: "", unsere_lieferantennummer: "9", email: "a@amt.example" });
+    expect([...(await sql`select name, email, telefon from contact_persons`)]).toEqual([{ name: "Mia Muster", email: "x@amt.example", telefon: "" }]);
   });
 });

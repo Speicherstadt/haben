@@ -171,7 +171,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
       },
     ];
     expect(await run()).toEqual([
-      "10001: Kontakt übernommen, ohne: Unsere Lieferantennummer: höchstens 40 Zeichen; E-Mail-Adresse „kaputt“: Keine gültige E-Mail-Adresse; " +
+      `10001: Kontakt übernommen, ohne: Unsere Lieferantennummer „${"7".repeat(41)}“: höchstens 40 Zeichen; E-Mail-Adresse „kaputt“: Keine gültige E-Mail-Adresse; ` +
         "E-Mail-Adresse „keine-adresse“ von Mia Muster; Telefonnummer „keine Nummer“ von Mia Muster",
     ]);
     expect([...(await persons())]).toEqual([{ name: "Mia Muster", email: "", telefon: "", is_default: false }]);

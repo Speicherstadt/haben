@@ -16,8 +16,8 @@ import { kommunikationSchema } from "../stammdaten/index.ts";
 /*
  * E-Mail-Adressen, Telefonnummern und Webseiten der Kontakte aus sevDesk (#916) und Lexware Office (#4517), Zuordnung in
  * packages/import. Haben ergänzt nur: Was am Kontakt steht, bleibt mit seinem Zweck, und was dort einmal stand und in
- * Haben geändert oder entfernt wurde, kommt nicht wieder. Das zeigen die früheren Stände in contact_versions. Aus Lexware Office kommen Werte
- * nur in ein leeres Feld (`onlyEmpty`).
+ * Haben geändert oder entfernt wurde, kommt nicht wieder. Das zeigen die früheren Stände in contact_versions.
+ * Aus Lexware Office kommen Werte nur in ein Feld, das nie gefüllt war (`onlyEmpty`).
  */
 
 const TYPE_LABELS: Record<KommunikationArt, string> = { email: "E-Mail-Adresse", telefon: "Telefonnummer", webseite: "Webseite" };
@@ -65,8 +65,8 @@ export type OfferRecipient = { before: string; after: string };
  * Adressen gehen als vorher: Eine zweite allgemeine Adresse bekommt sie mit, auch beim automatischen Versand. Was Haben nicht
  * annimmt, steht nur da, wenn dieser Lauf den Kontakt ergänzt oder dem Kontakt diese Art ganz fehlt: Sonst bliebe der Abruf für
  * immer offen, auch wenn der richtige Wert längst in Haben steht. `overflow` sind neue Werte, die nicht an den Kontakt
- * kommen: gültige über der Höchstzahl je Art und mit `onlyEmpty` alle ungültigen und alle einer Art, die der Kontakt schon hat.
- * Diese Art bleibt dann, wie sie ist, und steht nicht in `problems`.
+ * kommen: gültige über der Höchstzahl je Art und mit `onlyEmpty` alle ungültigen und alle einer Art, die der Kontakt hat oder
+ * hatte. Diese Art bleibt dann, wie sie ist, und steht nicht in `problems`.
  */
 export async function addContactWays(
   tx: Tx,
@@ -77,6 +77,10 @@ export async function addContactWays(
 ): Promise<{ problems: string[]; hint: string | null; overflow: KommunikationEintrag[] }> {
   const c = schema.contacts;
   const [contact] = await tx.select({ kommunikation: c.kommunikation, email: c.email, telefon: c.telefon }).from(c).where(eq(c.id, contactId));
+  const before = kontaktwege(contact!);
+  const earlier = [...before, ...history.flatMap((version) => kontaktwege(version as Parameters<typeof kontaktwege>[0]))];
+  const known = new Set(earlier.map(keyOf));
+  const isFilled = (art: KommunikationArt) => onlyEmpty && earlier.some((e) => e.art === art);
   const rejected = new Map<string, { art: KommunikationArt; problem: string }>();
   const reject = (way: KommunikationEintrag, reason: string) =>
     rejected.set(keyOf(way), { art: way.art, problem: `${TYPE_LABELS[way.art]} „${way.wert}“: ${reason}` });
@@ -87,13 +91,10 @@ export async function addContactWays(
     if (checked.success) incoming.push(...checked.data);
     else {
       reject(way, checked.error.issues[0]!.message);
-      if (onlyEmpty) overflow.push(way);
+      if (onlyEmpty && !known.has(keyOf(way))) overflow.push(way);
     }
   }
-  const before = kontaktwege(contact!);
   const current = onlyEmpty ? before : currentWays(contact!, incoming);
-  const isFilled = (art: KommunikationArt) => onlyEmpty && before.some((e) => e.art === art);
-  const known = new Set(history.flatMap((version) => kontaktwege(version as Parameters<typeof kontaktwege>[0]).map(keyOf)));
   const fresh = incoming.filter((way) => !known.has(keyOf(way)));
   const invalid = onlyEmpty ? [] : invalidMails(current, fresh);
   for (const way of invalid) reject(way, "ungültig, deshalb am Kontakt entfernt");
