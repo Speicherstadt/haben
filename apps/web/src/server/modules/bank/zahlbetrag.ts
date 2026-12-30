@@ -28,8 +28,14 @@ export interface RechnungsBetraege {
 export interface Erledigt {
   /** Zuordnungen, Skonto und verrechnete Gutschriften */
   summe: Cents;
-  /** Davon Abbuchungen mit Buchungstag vor dem Belegdatum: Nur sie können die Anzahlung sein */
-  vorDerRechnung: Cents;
+  zahlungen: readonly ZugeordneteZahlung[];
+}
+
+/** Was von einem Umsatz dem Beleg zugeordnet ist, positiv */
+export interface ZugeordneteZahlung {
+  betrag: Cents;
+  /** Buchungstag vor dem Belegdatum */
+  vorDerRechnung: boolean;
 }
 
 /** Gelesen werden nur BT-112 und BT-115. Unter 1,00 € Unterschied bleibt offen, ob gezahlt oder gerundet wurde */
@@ -40,24 +46,40 @@ const RUNDUNG_UNTER: Cents = 100;
  * und gerundet (BT-114), EN 16931 BR-CO-16. Offen ist der Beleg mit dem Gesamtbetrag, bis der Bankabgleich die Anzahlung
  * zuordnet. Vorher wäre der offene Betrag zu viel, danach ist er der kleinere: Es gilt immer der kleinere von beiden.
  * Alles andere Erledigte mindert den Zahlbetrag: Sonst stünde nach dessen Zahlung die Anzahlung noch einmal zum
- * Überweisen da. Am Betrag ist sie nicht zu erkennen (halb angezahlt, halb Rest), deshalb am Buchungstag. Im Zweifel ist
- * das zu wenig statt zu viel.
+ * Überweisen da. Im Zweifel ist das zu wenig statt zu viel.
  */
 export function zahlbetragVon(open: Cents, rechnung: RechnungsBetraege | null, erledigt: Erledigt): Zahlbetrag {
   const ohneAbzug = { zahlbetrag: open, aufstellung: null, zahlbetragProblem: null };
   if (rechnung === null) return ohneAbzug;
   const { gross: gesamt, duePayable } = rechnung;
-  const mitAnzahlung = gesamt - duePayable >= RUNDUNG_UNTER;
-  const anzahlung = mitAnzahlung ? Math.min(erledigt.vorDerRechnung, gesamt - duePayable) : 0;
-  const rest = duePayable - (erledigt.summe - anzahlung);
+  const rest = duePayable - (erledigt.summe - zugeordneteAnzahlung(rechnung, erledigt.zahlungen));
   if (rest >= open) return ohneAbzug;
-  if (rest <= 0) return { zahlbetrag: 0, aufstellung: null, zahlbetragProblem: nichtsZuZahlen(duePayable, mitAnzahlung) };
+  if (rest <= 0) return { zahlbetrag: 0, aufstellung: null, zahlbetragProblem: nichtsZuZahlen(rechnung) };
   const gezahlt = gesamt - rest;
   return { zahlbetrag: rest, aufstellung: { gesamt, gezahlt: gezahlt < RUNDUNG_UNTER ? null : gezahlt, rest }, zahlbetragProblem: null };
 }
 
-function nichtsZuZahlen(duePayable: Cents, mitAnzahlung: boolean): string {
+const etwaGleich = (a: Cents, b: Cents) => Math.abs(a - b) < RUNDUNG_UNTER;
+
+/**
+ * Was von den Zahlungen die Anzahlung ist. Eine über genau ihren Betrag ist es, auch wenn die Bank sie erst nach der
+ * Rechnung bucht, eine über den Zahlbetrag nicht. Sind beide gleich hoch oder passt keine genau, entscheidet der Buchungstag.
+ */
+function zugeordneteAnzahlung({ gross, duePayable }: RechnungsBetraege, zahlungen: readonly ZugeordneteZahlung[]): Cents {
+  const anzahlung = gross - duePayable;
+  if (anzahlung < RUNDUNG_UNTER) return 0;
+  const amBetragErkennbar = !etwaGleich(anzahlung, duePayable);
+  const genau = amBetragErkennbar && zahlungen.find((z) => etwaGleich(z.betrag, anzahlung));
+  if (genau) return genau.betrag;
+  const vorher = zahlungen.filter((z) => z.vorDerRechnung && !(amBetragErkennbar && etwaGleich(z.betrag, duePayable)));
+  return Math.min(
+    vorher.reduce((sum, z) => sum + z.betrag, 0),
+    anzahlung,
+  );
+}
+
+function nichtsZuZahlen({ gross, duePayable }: RechnungsBetraege): string {
   if (duePayable <= 0) return "Laut E-Rechnung ist nichts mehr zu zahlen: die geleistete Zahlung im Bankabgleich zuordnen";
-  if (mitAnzahlung) return "Der Restbetrag der E-Rechnung ist schon bezahlt: die Anzahlung im Bankabgleich zuordnen";
-  return "Laut E-Rechnung ist nichts mehr zu zahlen";
+  if (gross - duePayable < RUNDUNG_UNTER) return "Laut E-Rechnung ist nichts mehr zu zahlen";
+  return "Der Restbetrag der E-Rechnung ist schon bezahlt: im Bankabgleich prüfen, ob die Anzahlung zugeordnet ist";
 }

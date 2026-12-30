@@ -178,7 +178,7 @@ ${zeilen.join("\n")}</Stmt></BkToCstmrStmt></Document>`);
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
     const { id: bankAccountId } = await konto();
     await abbuchungen(id, [69_000], "2026-09-18");
-    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: die Anzahlung im Bankabgleich zuordnen";
+    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: im Bankabgleich prüfen, ob die Anzahlung zugeordnet ist";
     expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 50_000, zahlbetrag: 0, aufstellung: null, problem });
     expect(await bank.belegGirocode(id, "2026-09-18")).toMatchObject({ problem, varianten: [] });
     await expect(bank.createSepaTransfer(actor, { bankAccountId, executionDate: "2026-09-18", items: [await sepaPosten(id)] }, now)).rejects.toThrow(problem);
@@ -189,7 +189,9 @@ ${zeilen.join("\n")}</Stmt></BkToCstmrStmt></Document>`);
     { fall: "ein Teil des Rests zählt auf den Zahlbetrag", vorher: [], danach: [30_000], open: 89_000, zahlbetrag: 39_000 },
     { fall: "ein Teil der Anzahlung nicht", vorher: [30_000], danach: [], open: 89_000, zahlbetrag: 69_000 },
     { fall: "Anzahlung in zwei Teilen und ein Teil des Rests", vorher: [30_000, 20_000], danach: [10_000], open: 59_000, zahlbetrag: 59_000 },
-    { fall: "vom Rest genau so viel wie die Anzahlung", vorher: [], danach: [50_000], open: 69_000, zahlbetrag: 19_000 },
+    { fall: "Anzahlung erst nach der Rechnung gebucht", vorher: [], danach: [50_000], open: 69_000, zahlbetrag: 69_000 },
+    { fall: "mehr als die Hälfte angezahlt, erst nach der Rechnung gebucht", gezahlt: 71_400, vorher: [], danach: [71_400], open: 47_600, zahlbetrag: 47_600 },
+    { fall: "Rest vor dem Belegdatum bezahlt", vorher: [69_000], danach: [], open: 50_000, zahlbetrag: 0 },
     { fall: "halb angezahlt, Anzahlung zugeordnet", gezahlt: 59_500, vorher: [59_500], danach: [], open: 59_500, zahlbetrag: 59_500 },
     { fall: "halb angezahlt, Rest bezahlt", gezahlt: 59_500, vorher: [], danach: [59_500], open: 59_500, zahlbetrag: 0 },
     { fall: "abgerundet, Anzahlung zugeordnet", rundung: -4, vorher: [50_000], danach: [], open: 69_000, zahlbetrag: 68_996 },

@@ -44,9 +44,9 @@ Eine E-Rechnung nennt neben dem Gesamtbetrag (BT-112), was schon gezahlt ist (BT
 
 - **Zahlbetrag kleiner als der offene Betrag:** SEPA-Datei und GiroCode lauten über den Zahlbetrag. Daneben stehen Gesamtbetrag, bereits gezahlt und Restbetrag. Bei weniger als 1,00 € Unterschied fehlt „Bereits gezahlt“, denn das kann auch eine Rundung sein.
 - **Zahlbetrag 0,00 €:** Der Beleg ist nicht auswählbar, einen GiroCode gibt es nicht. Ordne die geleistete Zahlung zu.
-- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, die Aufstellung entfällt. Als Anzahlung zählt eine Abbuchung mit Buchungstag vor dem Belegdatum.
-- **Anderes zugeordnet, ausgebucht oder verrechnet:** Es zählt zu „Bereits gezahlt“ und mindert den Restbetrag. Ist er bezahlt, ist der Beleg nicht auswählbar, bis du die Anzahlung zuordnest. So überweist Haben sie nicht noch einmal.
-- **Skonto:** Es rechnet vom Zahlbetrag. Ordne nach der Abbuchung erst die Anzahlung zu und buch dann den Rest als Skonto aus, sonst steckt die Anzahlung mit im Skonto.
+- **Anzahlung zugeordnet:** Offen ist noch der Zahlbetrag, die Aufstellung entfällt (bei abgerundetem Zahlbetrag bleibt sie). Haben erkennt die Anzahlung am genauen Betrag. Ist sie so hoch wie der Zahlbetrag oder in Teilen gezahlt, zählen Abbuchungen mit Buchungstag vor dem Belegdatum.
+- **Anderes zugeordnet, ausgebucht oder verrechnet:** Es zählt zu „Bereits gezahlt“ und mindert den Restbetrag. Ist er bezahlt und die Anzahlung nicht zugeordnet, ist der Beleg nicht auswählbar. So überweist Haben sie nicht noch einmal.
+- **Skonto:** Es rechnet vom Zahlbetrag, wenn die Rechnung keinen eigenen Grundwert nennt. Ordne nach der Abbuchung erst die Anzahlung zu und buch dann den Rest als Skonto aus, sonst steckt die Anzahlung mit im Skonto.
 - **Bis zur Zuordnung** rechnen offene Posten, [Liquiditätsvorschau](liquiditaet-posten.md) und [Zahlung von Hand eintragen](bank-von-hand.md) mit dem Gesamtbetrag.
 - **Fremdwährung:** Die Beträge der E-Rechnung zählen nur, wenn sie in Euro stehen.
 

@@ -65,7 +65,7 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
   });
 
   it("ist nichts mehr zu überweisen, führt der Grund zum Bankabgleich", () => {
-    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: die Anzahlung im Bankabgleich zuordnen";
+    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: im Bankabgleich prüfen, ob die Anzahlung zugeordnet ist";
     const html = render(code([], { problem, problemImBankabgleich: true }));
     expect(html).toContain(`${problem}.`);
     expect(html).toContain('<a href="/bank">Zum Bankabgleich</a>');

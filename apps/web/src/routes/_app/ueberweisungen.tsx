@@ -242,7 +242,7 @@ function CandidateRow(props: {
         )}
       </div>
       <div className="num">
-        {formatEuro(c.problemImBankabgleich ? c.open : props.amount)}
+        {formatEuro(c.zahlbetrag === 0 ? c.open : props.amount)}
         {props.amount !== c.zahlbetrag && (
           <span className="small muted" style={{ display: "block" }}>
             statt {formatEuro(c.zahlbetrag)}

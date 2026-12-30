@@ -14,7 +14,7 @@ import {
   type SepaTransaction,
   type SkontoTerm,
 } from "@haben/core";
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -25,7 +25,7 @@ import { documentPayments } from "./settled-amounts.ts";
 import { documentPayees, ibanDecisions, ibanQuellen, type DocumentPayee } from "./document-payees.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { skontoMoeglich } from "./skonto-moeglich.ts";
-import { zahlbetragVon, type Zahlungsaufstellung } from "./zahlbetrag.ts";
+import { zahlbetragVon, type Zahlungsaufstellung, type ZugeordneteZahlung } from "./zahlbetrag.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 
 export { auftraggeber, newId, schreibeUeberweisungsdatei };
@@ -139,9 +139,9 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       ),
     );
   const found = documents.map((d) => d.id);
-  const [paid, vorher, payees, transfers, decisions, entnahme] = await Promise.all([
+  const [paid, zahlungen, payees, transfers, decisions, entnahme] = await Promise.all([
     documentPayments(found),
-    vorDerRechnungGezahlt(found),
+    zahlungenJeBeleg(found),
     documentPayees(found),
     transfersByDocument(found),
     ibanDecisions(found),
@@ -155,7 +155,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       const { konto, ...account } = payeeAccount(payee, decisions.get(doc.id) ?? []);
       const { zahlbetrag, aufstellung, zahlbetragProblem } = zahlbetragVon(open, payee?.betraege ?? null, {
         summe: -paidSoFar,
-        vorDerRechnung: vorher.get(doc.id) ?? 0,
+        zahlungen: zahlungen.get(doc.id) ?? [],
       });
       const problem =
         doc.currency !== "EUR"
@@ -199,18 +199,25 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
     .sort((a, b) => (a.dueDate ?? a.documentDate ?? "").localeCompare(b.dueDate ?? b.documentDate ?? ""));
 }
 
-/** Zugeordnete Abbuchungen je Beleg mit Buchungstag vor dem Belegdatum, positiv; eine aufgehobene hebt ihre Gegenzeile auf */
-async function vorDerRechnungGezahlt(ids: string[]): Promise<Map<string, Cents>> {
+/** Je Beleg, was von jedem Umsatz zugeordnet ist, positiv; Aufgehobenes fällt mit seiner Gegenzeile weg */
+async function zahlungenJeBeleg(ids: string[]): Promise<Map<string, ZugeordneteZahlung[]>> {
   if (ids.length === 0) return new Map();
   const { allocations, bankTransactions, documents } = schema;
   const rows = await db
-    .select({ id: documents.id, summe: sql<number>`-sum(${allocations.amount})::float8` })
+    .select({
+      id: documents.id,
+      betrag: sql<number>`-sum(${allocations.amount})::float8`,
+      vorDerRechnung: sql<boolean>`coalesce(${bankTransactions.bookingDate} < ${documents.documentDate}, false)`,
+    })
     .from(allocations)
     .innerJoin(documents, eq(documents.id, allocations.documentId))
     .innerJoin(bankTransactions, eq(bankTransactions.id, allocations.transactionId))
-    .where(and(inArray(documents.id, ids), lt(bankTransactions.bookingDate, documents.documentDate)))
-    .groupBy(documents.id);
-  return new Map(rows.map((r) => [r.id, r.summe]));
+    .where(inArray(documents.id, ids))
+    .groupBy(documents.id, bankTransactions.id)
+    .having(sql`sum(${allocations.amount}) <> 0`);
+  const map = new Map<string, ZugeordneteZahlung[]>();
+  for (const { id, ...zahlung } of rows) map.set(id, [...(map.get(id) ?? []), zahlung]);
+  return map;
 }
 
 async function transfersByDocument(ids: string[]): Promise<Map<string, TransferCandidate["transfers"]>> {
