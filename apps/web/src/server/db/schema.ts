@@ -7065,6 +7065,16 @@ export const assets = pgTable(
     openingDate: date("opening_date", { mode: "string" }),
     openingBookValue: bigint("opening_book_value", { mode: "number" }).$type<Cents>(),
     openingEntryId: uuid("opening_entry_id"),
+    /**
+     * Anlage im Bau (#3466): Konto, auf dem die Herstellungskosten bis zur Fertigstellung stehen (SKR03 0498, SKR04 0785); null
+     * bei einer angeschafften Anlage. Bis zur Fertigstellung ist `account` dasselbe Konto und `acquisition_date` der Tag des
+     * ersten Belegs; die Fertigstellung setzt Art, Methode, Anlagekonto und als Herstellungsdatum ihren Tag (§ 9a EStDV).
+     */
+    constructionAccount: text("construction_account"),
+    /** Tag der ersten Kosten der Anlage im Bau; `acquisition_date` wird bei der Fertigstellung deren Tag */
+    constructionStart: date("construction_start", { mode: "string" }),
+    /** Umbuchung vom Konto im Bau auf das Anlagekonto bei der Fertigstellung; null, solange die Anlage im Bau ist */
+    completionEntryId: uuid("completion_entry_id"),
     specialDepreciation: jsonb("special_depreciation").$type<{ year: number; amount: Cents }[]>().notNull().default([]),
     disposalDate: date("disposal_date", { mode: "string" }),
     /** Abgang als Entnahme ins Privatvermögen (#1970): Entnahmewert netto und ob beim Kauf Vorsteuer gezogen wurde; null = Verkauf oder Verschrottung */
@@ -7091,6 +7101,11 @@ export const assets = pgTable(
     check("assets_linear_from_year", sql`${t.linearFromYear} is null or ${t.method} = 'degressiv'`),
     check("assets_elektro_kfz", sql`${t.method} <> 'elektro' or ${t.kind} = 'kfz'`),
     foreignKey({ name: "assets_opening_entry_fk", columns: [t.openingEntryId], foreignColumns: [journalEntries.id] }),
+    foreignKey({ name: "assets_completion_entry_fk", columns: [t.completionEntryId], foreignColumns: [journalEntries.id] }),
+    check("assets_completion_construction", sql`${t.completionEntryId} is null or ${t.constructionAccount} is not null`),
+    check("assets_construction_start", sql`(${t.constructionAccount} is null) = (${t.constructionStart} is null)`),
+    // Bis zur Fertigstellung stehen die Kosten auf dem Konto im Bau
+    check("assets_construction_account", sql`${t.completionEntryId} is not null or ${t.constructionAccount} is null or ${t.account} = ${t.constructionAccount}`),
     check("assets_document_asset_number", sql`${t.documentAssetNumber} is null or (${t.documentId} is not null and ${t.documentAssetNumber} >= 1)`),
     uniqueIndex("assets_document_asset_number_key").on(t.documentId, sql`coalesce(${t.documentAssetNumber}, 1)`),
     index("assets_name_trgm_idx").using("gin", sql`haben_unaccent(${t.name}) gin_trgm_ops`),
