@@ -2581,6 +2581,7 @@ export const invoices = pgTable(
     index("invoices_buyer_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.buyerOrderReference}) gin_trgm_ops`),
     index("invoices_seller_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.sellerOrderReference}) gin_trgm_ops`),
     index("invoices_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
+    index("invoices_empfaenger_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} -> 'empfaenger' ->> 'name') gin_trgm_ops`),
     // Einleitung, Hinweis und Lieferscheinnummer für die Suche (#2075), Ausdruck aus volltext.ts
     index("invoices_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note, t.despatchAdviceReference)}) gin_trgm_ops`),
     index("invoices_gross_search_idx").on(t.gross),

@@ -68,7 +68,7 @@ export async function ratenzahlungVorschlag(invoiceId: string, today: string) {
     id: invoiceId,
     number: listed!.number ?? "",
     documentType: listed!.documentType,
-    customer: listed!.customer,
+    customer: listed!.customerLabel,
     dueDate: listed!.dueDate,
     bundesland: (await loadCompany()).bundesland,
     ...(await pruefen(db, zeile, today)),

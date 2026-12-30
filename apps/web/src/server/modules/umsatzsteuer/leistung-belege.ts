@@ -1,4 +1,4 @@
-import { kost1Zuwachs, nachKost1, periodRange, type AdvanceVatChange, type Kost1Betrag, type TaxTreatment, type VatPeriod } from "@haben/core";
+import { kost1Zuwachs, nachKost1, periodRange, type AdvanceVatChange, type Kost1Betrag, type TaxTreatment, type VatPeriod, kaeuferAnzeige } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments, anzahlungenImStorno, anzahlungsAbzuege, invoiceTaxReader, invoiceTotalsById, rechnungKost1Gewichte } from "../rechnungen/index.ts";
@@ -62,7 +62,7 @@ export async function rechnungenNachLeistung(period: VatPeriod, behandlungen: re
     date: tage.get(r.id)!,
     invoiceId: r.id,
     number: r.number ?? "",
-    customer: r.buyer?.name ?? "",
+    customer: kaeuferAnzeige(r.buyer),
     treatment: r.taxTreatment,
     exemptionReason: r.exemptionReason,
     rate: 0,
@@ -99,7 +99,7 @@ export async function ausbuchungenNachLeistung(period: VatPeriod, behandlungen: 
       date,
       invoiceId: rechnung.id,
       number: rechnung.number ?? "",
-      customer: rechnung.buyer?.name ?? "",
+      customer: kaeuferAnzeige(rechnung.buyer),
       treatment: rechnung.taxTreatment,
       exemptionReason: rechnung.exemptionReason,
       rate: 0,
@@ -201,7 +201,7 @@ export async function gehalteneMinderungen(
           date,
           invoiceId: r.id,
           number: r.number ?? "",
-          customer: r.buyer?.name ?? "",
+          customer: kaeuferAnzeige(r.buyer),
           treatment: r.taxTreatment,
           exemptionReason: r.exemptionReason,
           rate: 0,

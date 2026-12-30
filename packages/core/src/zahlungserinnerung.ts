@@ -57,13 +57,14 @@ function bankWoerter(name: string, mindestens?: number): Set<string> {
  */
 export function vomKundenGezahlt(
   eingang: Pick<MatchTransaction, "counterpartyName" | "counterpartyIban">,
-  kunde: Pick<OpenItem, "partyName" | "partyIbans">,
+  kunde: Pick<OpenItem, "partyName" | "partyIbans" | "empfaenger">,
 ): boolean {
   if (eingang.counterpartyIban && kunde.partyIbans.map(compactIban).includes(compactIban(eingang.counterpartyIban))) return true;
+  const name = kunde.empfaenger ?? kunde.partyName;
   // „XY AG“ hat kein Wort ab drei Buchstaben: Dann zählen auch die kürzeren
-  const mindestens = bankWoerter(kunde.partyName).size > 0 ? undefined : 1;
+  const mindestens = bankWoerter(name).size > 0 ? undefined : 1;
   const zahler = bankWoerter(eingang.counterpartyName, mindestens);
-  return [...bankWoerter(kunde.partyName, mindestens)].some((wort) => zahler.has(wort));
+  return [...bankWoerter(name, mindestens)].some((wort) => zahler.has(wort));
 }
 
 /** Warum die Zahlungserinnerung nicht hinausgeht; null, wenn nichts dagegen spricht */

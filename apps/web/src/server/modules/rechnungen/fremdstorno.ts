@@ -1,4 +1,4 @@
-import { belegartWorte } from "@haben/core";
+import { belegartWorte, kaeuferAnzeige } from "@haben/core";
 import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
 import { cancellationMismatch, hebtGanzAuf } from "./fremdstorno-pruefung.ts";
 import { and, eq, inArray } from "drizzle-orm";
@@ -18,6 +18,7 @@ import { referenceColumns } from "./order-references.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { bookTakenOverInvoice, postForeignInvoice, createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { buchungsName } from "./sammelkontakt-empfaenger.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -92,7 +93,7 @@ export async function cancellationProposal(xml: IncomingInvoice, q: Db | Tx = db
     number: invoice.number!,
     issueDate: invoice.issueDate,
     gross: invoice.gross,
-    contactName: invoice.buyer?.name ?? null,
+    contactName: kaeuferAnzeige(invoice.buyer) || null,
     problem: problem && `Die E-Rechnung passt nicht: ${problem}.`,
   };
 }
@@ -196,7 +197,7 @@ export async function bereiteStornoVor(
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
     storno: original,
   };
-  return { beleg, corrects: original, description: `Storno ${input.number} aus dem Fremdsystem · ${contact.name}` };
+  return { beleg, corrects: original, description: `Storno ${input.number} aus dem Fremdsystem · ${buchungsName(beleg)}` };
 }
 
 /** Übernimmt das Storno als festgeschriebenen Beleg und bucht es. Ohne lesbare E-Rechnung lehnt Haben ab: Nur sie belegt Bezug (BT-25) und Beträge. */

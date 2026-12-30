@@ -15,6 +15,8 @@ export interface ContactChoice {
   land?: string | undefined;
   plz?: string | undefined;
   vatTerritory?: VatTerritory | null | undefined;
+  /** Nur in Formularen, die bei einem Sammelkontakt nach dem Empfänger fragen (#4484) */
+  isSammelkontakt?: boolean | undefined;
   isCustomer: boolean;
   isSupplier: boolean;
   /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
@@ -92,7 +94,7 @@ export async function listCustomerChoicesWithDelivery() {
 
 /** Kunden zur Auswahl beim Übernehmen einer Fremdrechnung, dazu Land und Sondergebiet für die Frage nach Privatkunden im EU-Ausland (#3656) */
 export async function listCustomerChoicesWithCountry(): Promise<ContactChoice[]> {
-  return choices("kunde", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory }));
+  return choices("kunde", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory, isSammelkontakt: c.isSammelkontakt }));
 }
 
 async function choices<T extends object>(role: ContactRole, extra: (contact: Contact) => T): Promise<(ContactChoice & T)[]> {

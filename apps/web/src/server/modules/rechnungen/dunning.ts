@@ -1,3 +1,4 @@
+import type { Buyer } from "@haben/dokumente";
 import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
@@ -13,6 +14,7 @@ import {
   MAX_DUNNING_FEE,
   mahnText,
   inCents,
+  kontaktMitEmpfaenger,
 } from "@haben/core";
 import {
   buildDunningDraftPdf,
@@ -143,6 +145,13 @@ export function zuMahnen(invoice: Parameters<typeof faelligeForderung>[0] & { do
   );
 }
 
+/** Kunde wie auf dem Blatt, also der Kontakt von heute; zur Anzeige auf einem Sammelkontakt mit Empfänger (#4484) */
+async function kundeHeute(invoice: { customer: string; customerLabel: string }, beleg: { buyer: Buyer | null; contactId: string | null } | undefined) {
+  if (!beleg?.buyer) return { customer: invoice.customer, customerLabel: invoice.customerLabel };
+  const { name, empfaenger } = await withCurrentBuyer(db, beleg.buyer, beleg.contactId);
+  return { customer: name, customerLabel: kontaktMitEmpfaenger(name, empfaenger?.name) };
+}
+
 /**
  * Vorschlag für eine neue Mahnung: nächste Stufe, Frist, Gebühr und Texte aus den Einstellungen. null, wenn es die
  * Rechnung nicht gibt: Die Mahnungsseite zeigt dann 404 wie jede Detailseite.
@@ -170,8 +179,7 @@ export async function dunningDraft(invoiceId: string, today: string) {
       documentType: invoice.documentType,
       issueDate: invoice.issueDate,
       dueDate: forderung.seit,
-      // Der Empfänger wie auf dem Blatt: der Kontakt von heute, nicht der auf der Rechnung
-      customer: beleg?.buyer ? (await withCurrentBuyer(db, beleg.buyer, beleg.contactId)).name : invoice.customer,
+      ...(await kundeHeute(invoice, beleg)),
       ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
       kundennummer: beleg?.buyer?.kundennummer ?? "",
       open: forderung.betrag,

@@ -1,4 +1,4 @@
-import { belegartWorte, formatEuro } from "@haben/core";
+import { belegartWorte, formatEuro, kaeuferAnzeige } from "@haben/core";
 import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import { correctionBasis } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import { referenceColumns } from "./order-references.ts";
 import { bookTakenOverInvoice, createTakenOverInvoice, postForeignInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { buchungsName } from "./sammelkontakt-empfaenger.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -83,7 +84,7 @@ export async function correctionProposal(xml: IncomingInvoice, q: Db | Tx = db) 
     number: invoice.number!,
     issueDate: invoice.issueDate,
     gross: invoice.gross,
-    contactName: invoice.buyer?.name ?? null,
+    contactName: kaeuferAnzeige(invoice.buyer) || null,
     /** Brutto der Rechnung mit ihren festgeschriebenen Korrekturen, vor und nach dieser */
     vorher,
     danach,
@@ -170,7 +171,7 @@ export async function bereiteKorrekturVor(
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
     korrektur: { correctsId: original.id, original },
   };
-  const description = `Korrektur ${input.number} zu Rechnung ${original.number} aus dem Fremdsystem · ${contact.name}`;
+  const description = `Korrektur ${input.number} zu Rechnung ${original.number} aus dem Fremdsystem · ${buchungsName(beleg)}`;
   return { beleg, corrects: original, description };
 }
 

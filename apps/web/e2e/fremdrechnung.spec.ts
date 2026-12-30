@@ -676,6 +676,35 @@ test("Kostenstelle wählen: Die Rückfrage nennt sie, und die Buchung trägt sie
   expect(pageErrors).toEqual([]);
 });
 
+test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter dem Kontakt (#4484)", async () => {
+  await kontaktAnlegen(page, { name: "Webshop-Kunden", street: "Am Markt 1", zip: "93047", city: "Regensburg" });
+  await page.getByLabel("Sammelkontakt", { exact: true }).check();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+
+  await formularOeffnen(page);
+  await datei(page, "FS-4484.pdf", await fremdesPdf(page, "FS-4484"));
+  await angabenEintragen("FS-4484");
+  const form = page.getByRole("form", { name: "Angaben zur Rechnung" });
+  await expect(form.getByLabel("Empfänger")).toHaveCount(0);
+  await kundeWaehlen(page, "Webshop-Kunden · Regensburg");
+  await form.getByLabel("Empfänger").fill("Erika Muster");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  const dialog = await rueckfrage(page);
+  await expect(dialog.locator("dl")).toContainText("Webshop-Kunden (Erika Muster)");
+  await dialog.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.locator("section[aria-labelledby=facts-heading]")).toContainText("Webshop-Kunden (Erika Muster)");
+
+  await gehe(page, "/rechnungen");
+  const zeile = page.locator("a.table-row").filter({ hasText: "FS-4484" });
+  await expect(zeile).toContainText("Webshop-Kunden (Erika Muster)");
+  await page.getByRole("searchbox").first().fill("Erika Muster");
+  await expect(zeile).toBeVisible();
+  await expect(page.locator("a.table-row")).toHaveCount(1);
+  expect(pageErrors).toEqual([]);
+});
+
 test("Mit Sphären steht die fehlende KOST1 am Feld, ohne Rückfrage (#3806)", async () => {
   // Nach den Buchungen dieses Durchlaufs lässt sich die Rechtsform nicht mehr ändern: an den Triggern vorbei
   await mitDatenbank(async (sql) => {

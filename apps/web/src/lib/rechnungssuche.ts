@@ -5,6 +5,8 @@ export interface DurchsuchbareRechnung extends Suchbetraege {
   id: string;
   number: string | null;
   customer: string;
+  /** Empfänger hinter einem Sammelkontakt (#4484); die Zeilen der Liste nennen ihn schon in `customer` */
+  recipientName?: string | null;
   contactName: string | null;
   buyerOrderReference: string | null;
   sellerOrderReference: string | null;
@@ -22,7 +24,7 @@ export function sucheRechnungen<T extends DurchsuchbareRechnung>(liste: T[], suc
     (invoice) =>
       nachText.has(invoice.id) ||
       (range !== null && suchbetragPasst(range, invoice)) ||
-      [invoice.number, invoice.customer, invoice.contactName, invoice.buyerOrderReference, invoice.sellerOrderReference].some((v) =>
+      [invoice.number, invoice.customer, invoice.recipientName, invoice.contactName, invoice.buyerOrderReference, invoice.sellerOrderReference].some((v) =>
         v?.toLowerCase().includes(needle),
       ),
   );

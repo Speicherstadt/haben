@@ -4936,6 +4936,13 @@
       "when": 1798624057554,
       "tag": "0704_rechnung_xml_original",
       "breakpoints": true
+    },
+    {
+      "idx": 705,
+      "version": "7",
+      "when": 1798630299269,
+      "tag": "0705_empfaenger_suche",
+      "breakpoints": true
     }
   ]
 }

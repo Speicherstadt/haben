@@ -274,3 +274,4 @@ export { einzelKapitalZuordnung } from "./ebilanz-privatkapital.ts";
 export { gekuerzterDateiname, ohneSteuerzeichen } from "./dateiname.ts";
 export * from "./tags.ts";
 export * from "./textzeilen.ts";
+export * from "./sammelkontakt.ts";

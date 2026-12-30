@@ -24,7 +24,7 @@ Die Gründe, wie angezeigt:
 - **IBAN bekannt vom Kontakt** bzw. **IBAN des Lieferanten**: Es zählen alle aktiven [Bankverbindungen](kontakte-bankdaten.md#bankverbindungen).
 
     Eine IBAN aus einer E-Rechnung zählt erst, wenn du sie am Beleg bestätigt oder im Kontakt gespeichert hast: Eine ausgetauschte Bankverbindung soll nicht vertrauenswürdig aussehen ([Abweichende IBAN in der E-Rechnung](belege-iban.md#abweichende-iban-in-der-e-rechnung));
-- **Name passt**: gemeinsame Wörter ab drei Buchstaben, ohne Rechtsformen wie GmbH;
+- **Name passt**: gemeinsame Wörter ab drei Buchstaben, ohne Rechtsformen wie GmbH; bei einem [Sammelkontakt](rechnungen-fremdsystem-kunden.md#empfänger) mit den Wörtern des Empfängers;
 - **Auf das Konto der Rechnung**, wenn die Rechnung auf ein [weiteres Zahlungskonto](rechnungen-zahlungswege.md#zahlungskonto) lautet;
 - **Datum passt (± 5 Tage)**, nur bei Belegen;
 - **Teilbetrag des offenen Betrags**.

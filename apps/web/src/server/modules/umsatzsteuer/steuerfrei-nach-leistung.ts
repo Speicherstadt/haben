@@ -1,4 +1,13 @@
-import { nachKost1, periodRange, STEUERFREI_NACH_LEISTUNG, type Cents, type TaxTreatment, type VatPeriod, type Versteuerung } from "@haben/core";
+import {
+  nachKost1,
+  periodRange,
+  STEUERFREI_NACH_LEISTUNG,
+  type Cents,
+  type TaxTreatment,
+  type VatPeriod,
+  type Versteuerung,
+  kaeuferAnzeige,
+} from "@haben/core";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -116,7 +125,7 @@ async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | T
       date,
       invoiceId: r.id,
       number: r.number ?? "",
-      customer: r.buyer?.name ?? "",
+      customer: kaeuferAnzeige(r.buyer),
       treatment: r.taxTreatment,
       exemptionReason: r.exemptionReason,
       rate: 0,

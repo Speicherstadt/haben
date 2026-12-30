@@ -1,4 +1,4 @@
-import { direktMitKostenstelle, formatDecimal, NOTIZ_MAX_ZEICHEN } from "@haben/core";
+import { direktMitKostenstelle, formatDecimal, NOTIZ_MAX_ZEICHEN, kontaktMitEmpfaenger } from "@haben/core";
 import { DarlehenFelder, type DarlehenOptionen } from "../../components/DarlehenFelder.tsx";
 import { Field } from "../../components/Field.tsx";
 import { KategorieFelder, type KategorieOptionen } from "../../components/KategorieFelder.tsx";
@@ -43,7 +43,7 @@ export function SplitTargetField({
           <optgroup label="Rechnungen, Belege und Voranmeldungen">
             {candidates.map((candidate) => (
               <option key={`${candidate.type}:${candidate.id}`} value={`${candidate.type}:${candidate.id}`}>
-                {itemLabel(candidate)} · {candidate.partyName} · offen {signed(candidate.open)} €
+                {itemLabel(candidate)} · {kontaktMitEmpfaenger(candidate.partyName, candidate.empfaenger)} · offen {signed(candidate.open)} €
               </option>
             ))}
           </optgroup>
