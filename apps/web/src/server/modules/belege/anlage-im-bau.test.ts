@@ -173,13 +173,19 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     },
   );
 
-  it("nimmt weitere Kosten bis zur Fertigstellung an, danach nur spätere; keine Sonder-AfA im Bau", async () => {
+  it("nimmt weitere Kosten bis zur Fertigstellung an, danach nur spätere; im Bau keine Sonder-AfA, kein Abgang, keine Privatnutzung", async () => {
     await reset();
     await expect(gebucht("2026-02-01", 50_000, { ...ANHAENGER, method: "gwg", usefulLifeMonths: null })).rejects.toThrow(/nicht als GWG/);
     const { id } = await imBau();
+    // Bis zur Fertigstellung weder Sonder-AfA noch Abgang noch Privatnutzung (updateAsset)
+    const imBauNicht = /keine Sonder-AfA, keinen Abgang und keine Privatnutzung/;
     await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", specialDepreciation: [{ year: 2026, amount: 10_000 }] })).rejects.toThrow(
-      /keine Sonder-AfA/,
+      imBauNicht,
     );
+    await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", disposalDate: "2026-12-01" })).rejects.toThrow(imBauNicht);
+    const fahrrad = { vehicle: "fahrrad", listPrice: 300_000, vat: true, withCostDeduction: false } as const;
+    await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", privateUse: fahrrad })).rejects.toThrow(imBauNicht);
+    await buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger mit Kran" });
     await buchhaltung.completeAsset(actor, id, FERTIG);
     await expect(gebucht("2027-02-10", 20_000, zu(id))).rejects.toThrow(/fertiggestellt/);
     await gebucht("2028-04-01", 20_000, zu(id));
@@ -253,6 +259,9 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
 
     await buchhaltung.completeAsset(actor, id, FERTIG);
     expect((await iab.iabEuerWerte(2027)).figures).toMatchObject({ iabHinzurechnungVorjahr: 900_000, iabHerabsetzung: 900_000 });
+    // Im Verzeichnis 2026 noch ohne Herabsetzung, 2027 mit
+    expect((await zeileIm(id, 2026)).steuerlicheAnschaffungskosten).toBe(1_800_000);
+    expect((await zeileIm(id, 2027)).steuerlicheAnschaffungskosten).toBe(900_000);
     for (let jahr = 2027; jahr <= 2033; jahr++) await buchhaltung.bookDepreciation(actor, jahr, SPAETER);
     // Herabsetzung nach § 7g Abs. 2 Satz 2 EStG im Jahr der Fertigstellung (SKR03 4853)
     expect(await saldo("4853", "2026-12-31")).toBe(0);
