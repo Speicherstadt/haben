@@ -25,7 +25,7 @@ import { documentPayments } from "./settled-amounts.ts";
 import { documentPayees, ibanDecisions, ibanQuellen, type DocumentPayee } from "./document-payees.ts";
 import { documentsMitEntnahme } from "../umsatzsteuer/index.ts";
 import { skontoMoeglich } from "./skonto-moeglich.ts";
-import { zahlbetragVon } from "./zahlbetrag.ts";
+import { zahlbetragVon, type Zahlungsaufstellung } from "./zahlbetrag.ts";
 import { belegKategorieSql } from "../../db/beleg-kategorie.ts";
 
 export { auftraggeber, newId, schreibeUeberweisungsdatei };
@@ -41,8 +41,8 @@ export interface TransferCandidate {
   open: Cents;
   /** Zu überweisen: der offene Betrag, höchstens der Zahlbetrag der E-Rechnung (BT-115) */
   zahlbetrag: Cents;
-  /** Warum weniger zu überweisen ist, als offen ist */
-  zahlbetragHinweis: string | null;
+  /** Beträge der E-Rechnung, wenn weniger zu überweisen ist, als offen ist */
+  aufstellung: Zahlungsaufstellung | null;
   iban: string | null;
   ibanSource: "kontakt" | "e-rechnung" | null;
   /** Empfänger der Überweisung: der Kontoinhaber der Bankverbindung (#915), sonst der Lieferant vom Beleg; die Bank vergleicht ihn mit der IBAN */
@@ -150,7 +150,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
       const open = -documentOpen(doc.gross, paidSoFar);
       const payee = payees.get(doc.id);
       const { konto, ...account } = payeeAccount(payee, decisions.get(doc.id) ?? []);
-      const { zahlbetrag, zahlbetragHinweis, zahlbetragProblem } = zahlbetragVon(open, payee?.duePayable ?? null);
+      const { zahlbetrag, aufstellung, zahlbetragProblem } = zahlbetragVon(open, payee?.betraege ?? null);
       const problem =
         doc.currency !== "EUR"
           ? `Rechnung in ${doc.currency}: SEPA überweist nur Euro`
@@ -175,7 +175,7 @@ export async function transferCandidates(ids?: string[]): Promise<TransferCandid
         dueDate: doc.dueDate,
         open,
         zahlbetrag,
-        zahlbetragHinweis,
+        aufstellung,
         ...account,
         empfaenger: konto?.kontoinhaber || doc.supplierName,
         bic: konto?.bic || null,

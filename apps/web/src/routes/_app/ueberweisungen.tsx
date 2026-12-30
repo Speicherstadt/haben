@@ -8,6 +8,7 @@ import { formatDate, formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { createSepaTransferFn, getTransferPage } from "../../server/functions/sepa.ts";
 import { groupedIban, KontoUndDatum, ladeUeberweisung } from "../../components/SepaDatei.tsx";
+import { Zahlungsaufstellung } from "../../components/Zahlungsaufstellung.tsx";
 import { menueGruppe } from "../../lib/menue-gruppe.ts";
 import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
@@ -228,17 +229,17 @@ function CandidateRow(props: {
             {c.warning}
           </span>
         )}
-        {c.zahlbetragHinweis && (
-          <span style={{ display: "block", color: "var(--warn-ink)" }} role="note">
-            {c.zahlbetragHinweis}.
-          </span>
+        {c.aufstellung && (
+          <div style={{ marginTop: 8 }}>
+            <Zahlungsaufstellung {...c.aufstellung} />
+          </div>
         )}
       </div>
       <div className="num">
         {formatEuro(props.amount)}
-        {c.zahlbetrag > 0 && props.amount !== c.open && (
+        {c.zahlbetrag > 0 && props.amount !== c.zahlbetrag && (
           <span className="small muted" style={{ display: "block" }}>
-            statt {formatEuro(c.open)}
+            statt {formatEuro(c.zahlbetrag)}
           </span>
         )}
       </div>

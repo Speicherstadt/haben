@@ -139,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
   }
 
   it.each(["xrechnung-cii", "xrechnung-ubl"] as const)(
-    "%s, 500,00 € angezahlt: SEPA-Datei und GiroCode über 690,00 € mit Hinweis, offen bleiben 1.190,00 €",
+    "%s, 500,00 € angezahlt: SEPA-Datei und GiroCode über 690,00 € mit Aufstellung, offen bleiben 1.190,00 €",
     async (format) => {
       const id = await xmlMitAnzahlung(format, { gezahlt: 50_000 });
       const { id: bankAccountId } = await konto();
@@ -148,31 +148,37 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
 
       const [c] = await bank.transferCandidates([id]);
       expect(c).toMatchObject({ open: 119_000, zahlbetrag: 69_000, problem: null });
-      expect(c!.zahlbetragHinweis).toBe(
-        "Laut E-Rechnung sind nur noch 690,00\u00a0€ zu zahlen, offen sind hier 1.190,00\u00a0€. Eine schon geleistete Anzahlung im Bankabgleich zuordnen",
-      );
+      expect(c!.aufstellung).toEqual({ gesamt: 119_000, gezahlt: 50_000, rest: 69_000 });
       const code = await bank.belegGirocode(id, "2026-09-16");
       // Skonto ohne Grundwert rechnet vom Zahlbetrag (BT-115): 2 % von 690,00 €
       expect(code!.varianten.map((v) => v.amount)).toEqual([69_000, 67_620]);
-      expect(code!.hinweis).toBe(c!.zahlbetragHinweis);
+      expect(code!.aufstellung).toEqual(c!.aufstellung);
       // Gebucht wird nichts anders: Der Beleg ist mit dem ganzen Betrag offen
       expect((await bank.openItems()).map((i) => Math.abs(i.open))).toEqual([119_000]);
     },
     60_000,
   );
 
-  it("ist die Anzahlung zugeordnet, stimmen offener Betrag und Zahlbetrag überein und der Hinweis entfällt", async () => {
+  it("ist die Anzahlung zugeordnet, stimmen offener Betrag und Zahlbetrag überein und die Aufstellung entfällt", async () => {
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
     await konto();
     await abbuchung(id, 50_000);
-    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 69_000, zahlbetrag: 69_000, zahlbetragHinweis: null, problem: null });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 69_000, zahlbetrag: 69_000, aufstellung: null, problem: null });
+  }, 60_000);
+
+  it("ist erst ein Teil der Anzahlung zugeordnet, nennt die Aufstellung weiter die Beträge der E-Rechnung", async () => {
+    const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
+    await konto();
+    await abbuchung(id, 30_000);
+    const aufstellung = { gesamt: 119_000, gezahlt: 50_000, rest: 69_000 };
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 89_000, zahlbetrag: 69_000, aufstellung });
   }, 60_000);
 
   it("nach einer Zahlung über den Zahlbetrag hinaus gilt der kleinere offene Rest", async () => {
     const id = await xmlMitAnzahlung("xrechnung-ubl", { gezahlt: 50_000 });
     await konto();
     await abbuchung(id, 80_000);
-    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 39_000, zahlbetrag: 39_000, zahlbetragHinweis: null });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 39_000, zahlbetrag: 39_000, aufstellung: null });
   }, 60_000);
 
   it.each(FORMATE)(
@@ -214,22 +220,27 @@ describe.skipIf(!testDatabaseUrl)("Zahlbetrag einer E-Rechnung mit Anzahlung (Po
 
   it("Rundung (BT-114): abgerundet gilt der Zahlbetrag, aufgerundet höchstens der offene Betrag", async () => {
     const ab = await xmlMitAnzahlung("xrechnung-ubl", { rundung: -4 });
-    expect((await bank.transferCandidates([ab]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 118_996 });
+    expect((await bank.transferCandidates([ab]))[0]).toMatchObject({
+      open: 119_000,
+      zahlbetrag: 118_996,
+      // Kein „Bereits gezahlt 0,04 €“: Gezahlt ist nichts
+      aufstellung: { gesamt: 119_000, gezahlt: null, rest: 118_996 },
+    });
     await leeren(sql)`truncate document_iban_decisions, journal_lines, journal_entries, document_amounts, documents cascade`;
     const auf = await xmlMitAnzahlung("xrechnung-ubl", { rundung: 4 });
-    expect((await bank.transferCandidates([auf]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, zahlbetragHinweis: null });
+    expect((await bank.transferCandidates([auf]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, aufstellung: null });
   }, 60_000);
 
   it("ohne Anzahlung und ohne E-Rechnung bleibt der offene Betrag", async () => {
     const { xml } = await dokumente.buildEInvoice(rechnung("xrechnung-ubl"));
     const id = await gebucht({ bytes: new TextEncoder().encode(xml), filename: "ZB-1.xml" });
-    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, zahlbetragHinweis: null });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, aufstellung: null });
   }, 60_000);
 
   it("Beleg von Hand erfasst: Reste einer Auslesung zählen nicht als Zahlbetrag", async () => {
     const id = await gebucht({ bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]), filename: "foto.jpg" }, async (beleg) => {
-      await sql`update documents set extracted_by = 'manuell', extraction = '{"duePayable": 100}'::jsonb where id = ${beleg}`;
+      await sql`update documents set extracted_by = 'manuell', extraction = '{"gross": 119000, "duePayable": 100}'::jsonb where id = ${beleg}`;
     });
-    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, zahlbetragHinweis: null });
+    expect((await bank.transferCandidates([id]))[0]).toMatchObject({ open: 119_000, zahlbetrag: 119_000, aufstellung: null });
   }, 60_000);
 });

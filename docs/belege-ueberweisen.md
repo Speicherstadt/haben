@@ -42,9 +42,9 @@ In der Liste stehen alle gebuchten, nicht stornierten Belege mit Bezahlung über
 
 Eine E-Rechnung nennt neben dem Gesamtbetrag (BT-112), was schon gezahlt ist (BT-113) und was noch zu zahlen ist, den Zahlbetrag (BT-115). Gebucht wird der Gesamtbetrag. Offen ist er, bis du die Anzahlung im [Bankabgleich](bank.md) dem Beleg zuordnest.
 
-- **Zahlbetrag kleiner als der offene Betrag:** SEPA-Datei und GiroCode lauten über den Zahlbetrag. Ein Hinweis nennt beide Beträge.
+- **Zahlbetrag kleiner als der offene Betrag:** SEPA-Datei und GiroCode lauten über den Zahlbetrag. Daneben stehen Gesamtbetrag, bereits gezahlt und Restbetrag. Bei weniger als 1,00 € Unterschied fehlt „Bereits gezahlt“, denn das kann auch eine Rundung sein.
 - **Zahlbetrag 0,00 €:** Der Beleg ist nicht auswählbar, einen GiroCode gibt es nicht. Ordne die geleistete Zahlung zu.
-- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, der Hinweis entfällt.
+- **Anzahlung zugeordnet:** Der offene Betrag ist der Zahlbetrag, die Aufstellung entfällt.
 
 > [!WARNING]
 > Hast du die Anzahlung schon mit einer eigenen Rechnung gebucht, zählen Aufwand und Vorsteuer mit der Schlussrechnung über den Gesamtbetrag doppelt. Buche die Schlussrechnung dann nur über die Differenz (§ 14 Abs. 5 Satz 2 UStG).

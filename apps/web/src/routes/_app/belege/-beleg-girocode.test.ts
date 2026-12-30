@@ -26,7 +26,7 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   iban: "DE02120300000000202051",
   problem: null,
   warning: null,
-  hinweis: null,
+  aufstellung: null,
   problemImKontakt: false,
   problemAmKonto: false,
   varianten,
@@ -56,10 +56,10 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     expect(html).not.toContain(encodeURIComponent(mit.svg));
   });
 
-  it("mit Anzahlung nennt der Bereich den Zahlbetrag und warum er vom offenen Betrag abweicht", () => {
-    const html = render(code([ohne, mit], { open: 31_563, hinweis: "Laut E-Rechnung sind nur noch 215,63 € zu zahlen, offen sind hier 315,63 €" }));
-    expect(html).toContain('role="note">Laut E-Rechnung sind nur noch 215,63 € zu zahlen, offen sind hier 315,63 €.</p>');
-    expect(html).toContain("Zahlbetrag 215,63");
+  it("mit Anzahlung stehen Gesamtbetrag, bereits Gezahltes und Restbetrag da, gewählt wird der Restbetrag", () => {
+    const html = render(code([ohne, mit], { open: 31_563, aufstellung: { gesamt: 31_563, gezahlt: 10_000, rest: 21_563 } }));
+    expect(html.replace(/<[^>]+>/g, " ")).toMatch(/Gesamtbetrag\s+315,63\s€\s+Bereits gezahlt\s+100,00\s€\s+Restbetrag\s+215,63\s€/);
+    expect(html).toContain("Restbetrag 215,63");
     expect(html).not.toContain("Offener Betrag");
   });
 
