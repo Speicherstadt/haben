@@ -20,7 +20,7 @@ const ECHTE_PDF = /echtePdf\s*:\s*true/;
 const TEST_AUFRUF = /\b(?:it|test)\s*(?:\.\s*(?:each|concurrent|skipIf)\s*)?\(/g;
 const EACH_MATRIX = /\b(?:it|test|describe)\s*\.\s*each\s*\(/g;
 const ISOLATION_NOETIG =
-  /\bvi\.(?:mock|doMock|stubEnv|stubGlobal|useFakeTimers|resetModules|spyOn)\b|\bprocess\.env(?:\.[A-Za-z0-9_]+|\[[^\]]+\])\s*=(?!=)|\bdelete\s+process\.env\b|\bObject\.assign\(\s*process\.env\b|\bReflect\.(?:set|deleteProperty)\(\s*process\.env\b|\bcloseDatabase\b|\bfreshDb\b|\bglobalThis\b|\bglobal\.fetch\b|\b(?:redirectTempDirs|removeAbandonedRunDirs|createRunDir|bank-sync|eb-zugang|runDuePruefwertMail|bankabrufTest)\b|@vitest-environment/;
+  /\bvi\.(?:mock|doMock|stubEnv|stubGlobal|useFakeTimers|resetModules|spyOn)\b|\bprocess\.env(?:\.[A-Za-z0-9_]+|\[[^\]]+\])\s*(?:\?\?|\|\||&&|\+)?=(?!=)|\bdelete\s+process\.env\b|\bObject\.assign\(\s*process\.env\b|\bReflect\.(?:set|deleteProperty)\(\s*process\.env\b|\bcloseDatabase\b|\bfreshDb\b|\bglobalThis\b|\bglobal\.fetch\b|\b(?:redirectTempDirs|removeAbandonedRunDirs|createRunDir|bank-sync|eb-zugang|runDuePruefwertMail|bankabrufTest)\b|@vitest-environment/;
 
 /**
  * Prüft, ob eine Testdatei Modul-Mocks, Env-Schreibzugriffe, Global-Änderungen oder eigene Umgebungen nutzt und daher

@@ -68,6 +68,9 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     expect(brauchtIsolation("vi.mock('./x.ts', () => ({}));")).toBe(true);
     expect(brauchtIsolation("process.env.FOO = 'bar';")).toBe(true);
     expect(brauchtIsolation('process.env["FOO"] = "bar";')).toBe(true);
+    expect(brauchtIsolation("process.env.FOO ??= 'bar';")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO ||= 'bar';")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO &&= 'bar';")).toBe(true);
     expect(brauchtIsolation("delete process.env.FOO;")).toBe(true);
     expect(brauchtIsolation("Object.assign(process.env, { FOO: 'bar' });")).toBe(true);
     expect(brauchtIsolation(`// ${"@vitest-"}environment jsdom`)).toBe(true);
