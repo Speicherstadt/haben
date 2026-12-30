@@ -129,8 +129,8 @@ function AssetsPage() {
                 <div>
                   {asset.name}
                   <div className="small muted">
-                    {/* Art und Abschreibung legt erst die Fertigstellung fest (#3466) */}
-                    {asset.construction ? "Anlage im Bau" : `${ASSET_KINDS[asset.kind].label} · ${ASSET_METHODS[asset.method]}`}
+                    {/* Art und Abschreibung legt erst die Fertigstellung fest; „im Bau“ steht im Status (#3466) */}
+                    {!asset.construction && `${ASSET_KINDS[asset.kind].label} · ${ASSET_METHODS[asset.method]}`}
                     {privatnutzungText(asset)}
                   </div>
                 </div>
@@ -145,7 +145,10 @@ function AssetsPage() {
                 <div className="num">{formatEuro(asset.year?.closing ?? asset.closing ?? 0)}</div>
                 <div>
                   {asset.construction ? (
-                    <Status detail="ohne AfA bis zur Fertigstellung">Im Bau</Status>
+                    // Läuft bis zur Fertigstellung (DESIGN.md, Status): Ton info, ohne Betonung; die Datumsspalte nennt die ersten Kosten
+                    <Status tone="info" detail={`seit ${formatDate(asset.acquisitionDate)}`}>
+                      Im Bau
+                    </Status>
                   ) : asset.bookedYears.includes(year) ? (
                     <Status tone="ok">Gebucht</Status>
                   ) : offenGrund(asset) ? (
