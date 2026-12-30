@@ -362,8 +362,12 @@ export async function iabRestZuruecknehmen(actor: string, iabId: string): Promis
   });
 }
 
-/** Bestehende Zuordnungen für das Anlagenverzeichnis. */
+/**
+ * Bestehende Zuordnungen für das Anlagenverzeichnis. `entfaelltMitRest`: Die Anlage ist am Ende der Frist noch im Bau, „Rest
+ * zurücknehmen“ hebt die Zuordnung mit auf (iabRestZuruecknehmen, #3466); die Rückfrage nennt das.
+ */
 export async function iabZuordnungen() {
+  const jahr = aktuellesJahr(await loadCompany());
   return db
     .select({
       assetId: zuordnung.assetId,
@@ -371,7 +375,9 @@ export async function iabZuordnungen() {
       hinzurechnung: zuordnung.hinzurechnung,
       herabsetzung: zuordnung.herabsetzung,
       name: schema.assets.name,
+      entfaelltMitRest: sql<boolean>`(${schema.assets.constructionAccount} is not null and ${schema.assets.completionEntryId} is null and ${abzug.jahr} + 3 < ${jahr})`,
     })
     .from(zuordnung)
-    .innerJoin(schema.assets, eq(schema.assets.id, zuordnung.assetId));
+    .innerJoin(schema.assets, eq(schema.assets.id, zuordnung.assetId))
+    .innerJoin(abzug, eq(abzug.id, zuordnung.iabId));
 }
