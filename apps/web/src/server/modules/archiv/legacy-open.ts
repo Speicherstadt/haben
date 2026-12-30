@@ -54,7 +54,8 @@ async function shownCutoff(requested?: string | null): Promise<TakeoverCutoff> {
 
 /**
  * Rechnungen, Eingangsbelege und Gutschriften aus Lexoffice oder sevDesk, die am Stichtag offen waren und in Haben bezahlt
- * werden, dazu heute offene nach dem Stichtag, Einnahmebelege (je mit Grund, nicht übernehmbar) und schon übernommene.
+ * werden, dazu heute offene nach dem Stichtag, Einnahmebelege und Abschlagsrechnungen (je mit Grund, nicht übernehmbar) und
+ * schon übernommene.
  */
 export async function openLegacyItems(requestedCutoff?: string | null): Promise<OpenLegacyItem[]> {
   return itemsAt((await legacyTakeoverCutoff(requestedCutoff)).date);
