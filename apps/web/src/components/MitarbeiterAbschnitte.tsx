@@ -23,7 +23,7 @@ export interface AbschnittProps {
 
 const STEUERKLASSEN = ["I", "II", "III", "IV", "V", "VI"];
 
-function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
+export function Abschnitt({ titel, children }: { titel: string; children: ReactNode }) {
   return (
     <fieldset className="form-section">
       <legend>{titel}</legend>

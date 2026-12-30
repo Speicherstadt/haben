@@ -11,6 +11,8 @@ description: >-
 
 Beim Festschreiben bucht Haben den Aufwand des Monats an die Verbindlichkeiten gegenüber Beschäftigtem, Finanzamt und Minijob-Zentrale, auf den letzten Tag des abgerechneten Monats; ein Storno bucht dieselben Zeilen mit getauschten Seiten am selben Tag. Konten und Buchungssätze stehen unter [Buchungssätze](buchhaltung-buchungssaetze-lohn.md#buchung-der-lohnabrechnung).
 
+Den Sachbezug für den [Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) bucht Haben als eigenen Personalaufwand und zugleich als Erlös mit Umsatzsteuer.
+
 **Bezahlen** ordnest du im [Bankabgleich](bank-direkt-buchen.md) mit **Direkt buchen** zu:
 
 - „Lohn/Gehalt an Mitarbeiter“,
@@ -21,7 +23,7 @@ Die Zuordnung bucht die Verbindlichkeit an Bank. Das geht erst, wenn es eine fes
 
 Was offen ist und an den nächsten Zahltagen kommt, zeigt die [Liquiditätsvorschau](liquiditaet.md#liquiditätsvorschau).
 
-**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung-manuell.md) darauf lehnt Haben ab.
+**Nebenbuch:** Die Lohnkonten (Aufwand und Verbindlichkeiten) bebucht nur die Lohnabrechnung; eine [manuelle Buchung](buchhaltung-manuell.md) darauf lehnt Haben ab. Die Konten für den Sachbezug bleiben frei bebuchbar.
 
 Ausnahme ist die Eröffnung: Offene Lohnverbindlichkeiten aus der bisherigen Buchhaltung, etwa die Lohnsteuer für Dezember, übernimmst du dort und bezahlst sie im neuen Jahr über die Bank.
 

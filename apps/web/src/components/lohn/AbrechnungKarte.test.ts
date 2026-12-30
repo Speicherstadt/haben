@@ -19,6 +19,7 @@ const entwurf = {
   stufe: "A",
   zahltag: "2026-11-30",
   brutto: 300000,
+  bestandteile: [],
   lohnsteuer: 0,
   soli: 0,
   kirchensteuer: 0,
@@ -56,5 +57,40 @@ describe("Entwurf einer Lohnabrechnung (#2108)", () => {
       .filter(Boolean);
     expect(texte).toContain("Leer lassen für das Monatsgehalt");
     expect(html).not.toContain("(leer: Monatsgehalt)");
+  });
+});
+
+describe("Abrechnung mit Dienstwagen (#2293)", () => {
+  const bezug = { laufend: true, steuerpflichtig: true, pauschalBesteuert: false, svPflichtig: false, gesamtbrutto: true };
+  const mit = {
+    ...entwurf,
+    brutto: 6609_00,
+    lohnsteuer: 1500_00,
+    netto: 5109_00,
+    auszahlung: 4500_00,
+    bestandteile: [
+      { ...bezug, bezeichnung: "Geschäftsführergehalt", betrag: 6000_00 },
+      { ...bezug, bezeichnung: "Dienstwagen, private Nutzung (1 %)", betrag: 420_00, sachbezug: "kfz" },
+      { ...bezug, bezeichnung: "Dienstwagen, Fahrten zur ersten Tätigkeitsstätte (0,03 % je km, 15 km)", betrag: 189_00, sachbezug: "kfz" },
+    ],
+  } as unknown as Abrechnung;
+  const karte = (p: Abrechnung) => renderToStaticMarkup(createElement(AbrechnungKarte, { p, nummer: 1, name: "Erika Muster" }));
+  const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\u00a0/g, " ");
+
+  it("zieht den Sachbezug zwischen Netto und Auszahlung ab, damit die Beträge aufgehen", () => {
+    const zeilen = text(/<table.*?<\/table>/s.exec(karte(mit))![0]);
+    expect(zeilen).toMatch(/Netto\|+5\.109,00 €\|+Sachbezug Dienstwagen \(im Brutto enthalten, nicht ausgezahlt\)\|+-609,00 €\|+Auszahlung\|+4\.500,00 €/);
+  });
+
+  it("schlägt als Entgelt des Monats den Barlohn vor, nicht das Brutto samt Sachbezug", () => {
+    const html = karte(mit);
+    expect(html.replace(/\u00a0/g, " ")).toContain('placeholder="6.000,00 €"');
+    expect(html).toContain("Leer lassen für das Monatsgehalt. Den Sachbezug Dienstwagen rechnet Haben hinzu.");
+  });
+
+  it("ohne Dienstwagen bleibt die Karte wie bisher", () => {
+    const html = karte(entwurf);
+    expect(html).not.toContain("Sachbezug");
+    expect(html.replace(/\u00a0/g, " ")).toContain('placeholder="3.000,00 €"');
   });
 });

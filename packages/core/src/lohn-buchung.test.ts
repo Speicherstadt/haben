@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ASSET_ACCOUNTS } from "./afa.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { postenForSaldo, postenOf } from "./hgb.ts";
+import { euerZuordnung } from "./journal-euer.ts";
 import { lohnabrechnung, type LohnStammdaten } from "./lohnabrechnung/index.ts";
-import { LOHN_KONTEN, lohnBuchung, lohnStornoBuchung, type LohnBuchungsAbrechnung } from "./lohn-buchung.ts";
+import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN, lohnBuchung, lohnStornoBuchung, type LohnBuchungsAbrechnung, type LohnSachbezug } from "./lohn-buchung.ts";
 import { ledgerManagedAccounts, manualPostingIssues } from "./manual.ts";
 import { PAUSCHALE_KONTEN } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, type Kontenrahmen, type PostingLine } from "./posting.ts";
@@ -170,6 +171,114 @@ describe("Lohnbuchung je Abrechnung", () => {
   });
 });
 
+describe("Lohnbuchung mit Dienstwagen aus der eigenen Abrechnung (#2293)", () => {
+  // 5.500 € Barlohn und 1 % von 50.000 € Listenpreis: 500 € Sachbezug, Lohnsteuer und Kirchensteuer wie für 6.000 €
+  // (lohnabrechnung.test.ts). Umsatzsteuer aus dem Bruttowert: 500 € × 19/119 = 79,83 €, Erlös 420,17 €
+  // (Abschnitt 15.23 Abs. 11 UStAE: lohnsteuerliche Werte als Bruttowerte, kein Abschlag von 20 %)
+  const MIT_WAGEN: LohnStammdaten = {
+    ...GGF,
+    monatsgehalt: 5500_00,
+    dienstwagen: { listenpreis: 50_000_00, antrieb: "verbrenner", entfernungKm: 0, ab: "2024-01-01", bis: null },
+  };
+  const mitSteuerschluessel = (lines: PostingLine[]) => lines.map((l) => [l.account, l.debit, l.credit, l.taxCode]);
+
+  function sachbezug(kleinunternehmer = false): LohnSachbezug {
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, bundesland: "HB", stammdaten: MIT_WAGEN });
+    if (!r.ok) throw new Error(r.meldung);
+    return { sachbezugKfz: r.sachbezugKfz, fahrtkostenzuschuss: 0, kleinunternehmer };
+  }
+
+  function bucheMitWagen(kontenrahmen: Kontenrahmen, kleinunternehmer = false) {
+    const r = lohnBuchung(abrechnung(MIT_WAGEN), kontenrahmen, "gmbh", sachbezug(kleinunternehmer));
+    if (!r.ok) throw new Error(r.meldung);
+    return r.lines;
+  }
+
+  it("SKR03: Barlohn auf 4124, Sachbezug auf 4153, Erlös auf 8611 mit herausgerechneter Umsatzsteuer", () => {
+    expect(mitSteuerschluessel(bucheMitWagen("SKR03"))).toEqual([
+      ["4124", 5500_00, 0, null],
+      ["4153", 500_00, 0, null],
+      ["1740", 0, 4094_64, null],
+      ["1741", 0, 1289_33 + 116_03, null],
+      ["8611", 0, 420_17, "USt19"],
+      ["1776", 0, 79_83, "USt19"],
+    ]);
+  });
+
+  it("SKR04: Barlohn auf 6024, Sachbezug auf 6073, Erlös auf 4947", () => {
+    expect(mitSteuerschluessel(bucheMitWagen("SKR04"))).toEqual([
+      ["6024", 5500_00, 0, null],
+      ["6073", 500_00, 0, null],
+      ["3720", 0, 4094_64, null],
+      ["3730", 0, 1289_33 + 116_03, null],
+      ["4947", 0, 420_17, "USt19"],
+      ["3806", 0, 79_83, "USt19"],
+    ]);
+  });
+
+  it.each([
+    ["SKR03", "8614"],
+    ["SKR04", "4949"],
+  ] as const)("%s als Kleinunternehmer: der ganze Sachbezug ohne Umsatzsteuer auf %s", (kr, konto) => {
+    const lines = bucheMitWagen(kr, true);
+    expect(mitSteuerschluessel(lines).at(-1)).toEqual([konto, 0, 500_00, null]);
+    expect(lines.every((l) => l.taxCode === null)).toBe(true);
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: ausgeglichen, mit und ohne Umsatzsteuer", (kr) => {
+    for (const kleinunternehmer of [false, true]) {
+      expect(bucheMitWagen(kr, kleinunternehmer).reduce((sum, l) => sum + l.debit - l.credit, 0)).toBe(0);
+    }
+  });
+
+  it("Storno: getauschte Seiten, der Steuerschlüssel bleibt, damit die Umsatzsteuer aus der Voranmeldung wieder herausgeht", () => {
+    const lines = bucheMitWagen("SKR03");
+    expect(mitSteuerschluessel(lohnStornoBuchung(lines))).toEqual(lines.map((l) => [l.account, l.credit, l.debit, l.taxCode]));
+  });
+
+  it("lehnt ab, wenn der Sachbezug fehlt oder nicht vom Netto abgezogen ist, und nennt den Grund", () => {
+    const a = abrechnung(MIT_WAGEN);
+    const grund = { ok: false, meldung: expect.stringMatching(/Netto abzüglich des Sachbezugs Dienstwagen/) };
+    expect(lohnBuchung(a, "SKR03", "gmbh")).toEqual(grund);
+    expect(lohnBuchung({ ...a, auszahlung: a.netto }, "SKR03", "gmbh", sachbezug())).toEqual(grund);
+  });
+
+  it("lehnt einen Sachbezug über dem Brutto ab", () => {
+    const sb = { ...sachbezug(), sachbezugKfz: 6000_01 };
+    expect(lohnBuchung(abrechnung(MIT_WAGEN), "SKR03", "gmbh", sb)).toEqual({ ok: false, meldung: expect.stringMatching(/nicht höher/) });
+  });
+});
+
+describe("Lohnbuchung mit Sachbezug und Fahrtkostenzuschuss für Beschäftigte ohne Gesellschafter-Geschäftsführer (#3052)", () => {
+  // Von Hand gerechnet aus BESTAND (4.000,00 € Brutto, 2.640,17 € Netto): Im Brutto stecken 357,00 € Sachbezug Dienstwagen
+  // und 49,00 € steuerfreier Fahrtkostenzuschuss. Gehalt 4.000,00 − 357,00 − 49,00 = 3.594,00 €, Auszahlung
+  // 2.640,17 − 357,00 = 2.283,17 €, Umsatzsteuer aus dem Bruttowert 357,00 × 19/119 = 57,00 €, Erlös 300,00 €.
+  // Konten nach dem DATEV-Kontenrahmen 2026: SKR03 4152 / SKR04 6072 „Sachzuwendungen und Dienstleistungen an
+  // Arbeitnehmer“ (nicht 4153 / 6073 „an Gesellschafter-Geschäftsführer“), 4175 / 6090 „Fahrtkostenerstattung
+  // Wohnung/Arbeitsstätte“
+  const a: LohnBuchungsAbrechnung = { ...BESTAND, auszahlung: 2283_17 };
+  const sb: LohnSachbezug = { sachbezugKfz: 357_00, fahrtkostenzuschuss: 49_00, kleinunternehmer: false };
+
+  it.each([
+    ["SKR03", ["4120", "4152", "4175", "4130", "1740", "1741", "1742", "8611", "1776"]],
+    ["SKR04", ["6020", "6072", "6090", "6110", "3720", "3730", "3740", "4947", "3806"]],
+  ] as const)("%s: Sachbezug auf dem Konto für Arbeitnehmer, der Zuschuss auf der Fahrtkostenerstattung, beides nicht im Gehalt", (kr, k) => {
+    const r = lohnBuchung(a, kr, "gmbh", sb);
+    if (!r.ok) throw new Error(r.meldung);
+    expect(r.lines.map((l) => [l.account, l.debit, l.credit, l.taxCode])).toEqual([
+      [k[0], 3594_00, 0, null],
+      [k[1], 357_00, 0, null],
+      [k[2], 49_00, 0, null],
+      [k[3], 937_60, 0, null],
+      [k[4], 0, 2283_17, null],
+      [k[5], 0, 539_83, null],
+      [k[6], 0, 820_00 + 937_60, null],
+      [k[7], 0, 300_00, "USt19"],
+      [k[8], 0, 57_00, "USt19"],
+    ]);
+  });
+});
+
 describe("Lohnkonten im Kontenrahmen", () => {
   /** Alle anderen Konten, die Haben bebucht */
   function andereKonten(kr: Kontenrahmen): Set<string> {
@@ -185,6 +294,24 @@ describe("Lohnkonten im Kontenrahmen", () => {
   it.each(["SKR03", "SKR04"] as const)("%s: keine Kollision mit anderen Konten von Haben", (kr) => {
     const andere = andereKonten(kr);
     for (const konto of Object.values(LOHN_KONTEN[kr])) expect(andere.has(konto), konto).toBe(false);
+    // Sachbezug und Fahrtkostenzuschuss (#3052) auf eigenen Konten, auch nicht auf denen der Lohnbuchung
+    for (const konto of Object.values(LOHN_SACHBEZUG_KONTEN[kr])) {
+      expect(andere.has(konto), konto).toBe(false);
+      expect(Object.values(LOHN_KONTEN[kr]), konto).not.toContain(konto);
+    }
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Sachbezug und Zuschuss im Personalaufwand, der Erlös unter den sonstigen Erträgen (#3052)", (kr) => {
+    const s = LOHN_SACHBEZUG_KONTEN[kr];
+    for (const konto of [s.sachzuwendungen, s.sachzuwendungenGgf, s.fahrtkosten]) {
+      expect(postenOf(kr, konto), konto).toBe("personalaufwand");
+      expect(carriesForward(kr, konto), konto).toBe(false);
+    }
+    // DATEV-Kontenrahmen 2026, Spalte GuV: „Sonstige betriebliche Erträge“
+    for (const konto of [s.kfz, s.kfzOhneUst]) {
+      expect(postenOf(kr, konto), konto).toBe("sonstigeErtraege");
+      expect(carriesForward(kr, konto), konto).toBe(false);
+    }
   });
 
   it.each(["SKR03", "SKR04"] as const)("%s: Aufwand im Personalaufwand, Verbindlichkeiten unter den Verbindlichkeiten", (kr) => {
@@ -217,12 +344,47 @@ describe("Lohnkonten im Kontenrahmen", () => {
     expect(ebilanzPosition(kr, k.verbSv, -100)).toBe("bs.eqLiab.liab.other.thereoffSocSec");
     expect(ebilanzPosition(kr, k.verbSv, 100)).toBe("bs.ass.currAss.receiv.other.socInsur");
   });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: EÜR-Zeilen für Sachbezug und Fahrtkostenzuschuss (#3052)", (kr) => {
+    const s = LOHN_SACHBEZUG_KONTEN[kr];
+    for (const konto of [s.sachzuwendungen, s.sachzuwendungenGgf, s.fahrtkosten]) expect(euerZuordnung(kr, konto), konto).toBe("personal");
+    expect(euerZuordnung(kr, s.kfz)).toBe("einnahmenSteuerpflichtig");
+    expect(euerZuordnung(kr, s.kfzOhneUst)).toBe("einnahmenSteuerfrei");
+    expect(euerZuordnung(kr, s.kfzOhneUst, "sonst", true)).toBe("einnahmenKleinunternehmer");
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: E-Bilanz-Positionen für Sachbezug und Fahrtkostenzuschuss (#3052)", (kr) => {
+    const s = LOHN_SACHBEZUG_KONTEN[kr];
+    const staff = "is.netIncome.regular.operatingTC.staff";
+    // Mussfelder der Taxonomie 6.9 und 6.10: Sachbezüge im Personalaufwand, Sachbezug Kfz-Gestellung bei den sonstigen Erträgen
+    expect(ebilanzPosition(kr, s.sachzuwendungen, 100)).toBe(`${staff}.salaries.inKind`);
+    expect(ebilanzPosition(kr, s.sachzuwendungenGgf, 100)).toBe(`${staff}.salaries.inKind`);
+    expect(ebilanzPosition(kr, s.fahrtkosten, 100)).toBe(`${staff}.salaries.misc`);
+    const kfz = "is.netIncome.regular.operatingTC.otherOpRevenue.ownConsumption.nonCashBenefitsCompCar";
+    expect(ebilanzPosition(kr, s.kfz, -100)).toBe(kfz);
+    expect(ebilanzPosition(kr, s.kfzOhneUst, -100)).toBe(kfz);
+  });
 });
 
 describe("Nebenbuch Lohn (manuelle Buchungen)", () => {
   it.each(["SKR03", "SKR04"] as const)("%s: alle Lohnkonten führt das Nebenbuch Lohn", (kr) => {
     const managed = ledgerManagedAccounts(kr);
     for (const konto of Object.values(LOHN_KONTEN[kr])) expect(managed.get(konto), konto).toBe("Lohn");
+  });
+
+  it.each(["SKR03", "SKR04"] as const)("%s: Konten für Sachbezug und Zuschuss bleiben frei bebuchbar (#3052)", (kr) => {
+    const managed = ledgerManagedAccounts(kr);
+    for (const konto of Object.values(LOHN_SACHBEZUG_KONTEN[kr])) expect(managed.get(konto), konto).toBeUndefined();
+    // Etwa ein Gutschein an eine Beschäftigte gegen „Sonstige Verbindlichkeiten“ (SKR03 1700, SKR04 3500)
+    const gutschein = manualPostingIssues(
+      [
+        { account: LOHN_SACHBEZUG_KONTEN[kr].sachzuwendungen, debit: 50_00, credit: 0 },
+        { account: kr === "SKR03" ? "1700" : "3500", debit: 0, credit: 50_00 },
+      ],
+      kr,
+      "gmbh",
+    );
+    expect(gutschein).toEqual([]);
   });
 
   it("SKR03: manuelle Umbuchung auf 4120 abgelehnt", () => {

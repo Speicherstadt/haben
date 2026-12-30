@@ -9,7 +9,7 @@ description: >-
 
 Nutzt du ein Betriebsfahrzeug zu mehr als 50 % betrieblich (nachweisen lässt es sich etwa mit dem [Fahrtenbuch](fahrtenbuch.md)) und setzt nicht die [tatsächlichen Kosten](fahrtenbuch.md#privatanteil-buchen) an, rechnet Haben die private Nutzung nach der Listenpreismethode ([§ 6 Abs. 1 Nr. 4 EStG](https://www.gesetze-im-internet.de/estg/__6.html)).
 
-Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung; in GmbH und UG fehlt das Feld deshalb.
+Fährt der Gesellschafter einen Wagen der GmbH oder UG privat, ist das Arbeitslohn (Sachbezug) in der Lohnabrechnung ([Dienstwagen](lohn-dienstwagen.md)); in GmbH und UG fehlt das Feld deshalb.
 
 ## So gehst du vor
 

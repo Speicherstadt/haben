@@ -24,7 +24,8 @@ Kz 81 ist die Bemessungsgrundlage zu 19 %, Kz 86 die zu 7 %. Dazu zählen:
 - Bankumsätze, die [direkt auf eine Einnahmekategorie](bank-kategorie.md) gebucht sind, bei Ist und Soll am Buchungstag; eine nicht steuerbare Einnahme zählt nicht,
 - Bareinnahmen ohne Rechnung im [Kassenbuch](kasse-bareinnahme.md) und [freie Buchungen mit Steuerschlüssel](buchhaltung-manuell.md) einschließlich der Sachentnahme,
 - in Kz 81 die private Nutzung von [Firmenwagen](anlagen-firmenwagen.md#private-nutzung-von-firmenwagen), auch [gemieteter und geleaster](anlagen-leasing.md#gemietete-und-geleaste-fahrzeuge), und von [Fahrrädern](anlagen-fahrrad.md#private-nutzung-von-fahrrädern-und-e-bikes) im Monat der Nutzung und die Entnahme einer Anlage mit Vorsteuerabzug im Monat der Entnahme ([Entnahme](anlagen-abgang.md#entnahme)), beide auch bei Ist,
-- in Kz 81 der [Privatanteil laut Fahrtenbuch](fahrtenbuch.md#privatanteil-buchen) im letzten Monat seines Zeitraums, auch bei Ist.
+- in Kz 81 der [Privatanteil laut Fahrtenbuch](fahrtenbuch.md#privatanteil-buchen) im letzten Monat seines Zeitraums, auch bei Ist,
+- in Kz 81 der [Sachbezug Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) aus dem Lohn im abgerechneten Monat, auch bei Ist.
 
 Kz 87 ist die Bemessungsgrundlage zu 0 % nach [§ 12 Abs. 3 UStG](https://www.gesetze-im-internet.de/ustg_1980/__12.html) für Photovoltaikanlagen ([Anleitung zur Umsatzsteuer-Voranmeldung 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/2025-12-29-vordruckmuster-USt-voranmeldung-2026.pdf?__blob=publicationFile&v=7#page=9), Zeile 15); wann 0 % gilt, steht unter [Umsatzsteuer auf der Rechnung](rechnungen-steuerbehandlungen.md#regulaer).
 

@@ -1,4 +1,13 @@
-import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoZeile, type LohnStammdaten } from "@haben/core";
+import {
+  BESCHAEFTIGUNGSARTEN,
+  KONFESSIONEN,
+  lohnkonto,
+  lohnkontoCsv,
+  sachbezugKfzAus,
+  type Lohnkonto,
+  type LohnkontoZeile,
+  type LohnStammdaten,
+} from "@haben/core";
 import { buildLohnkontoPdf, companyFilename, namePart } from "@haben/dokumente";
 import type { PayslipMitarbeiter } from "../../db/schema.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -44,6 +53,7 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
     storno: false,
     merkmale: merkmale(a.mitarbeiter.lohn, true),
     brutto: a.brutto,
+    sachbezug: sachbezugKfzAus(a.bestandteile),
     steuerBrutto: a.steuerBrutto,
     steuerfrei: 0,
     pauschalBrutto: a.pauschalBrutto,
@@ -65,6 +75,7 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
       zahltag: a.storno.date,
       storno: true,
       brutto: negativ(zeile.brutto),
+      sachbezug: negativ(zeile.sachbezug),
       steuerBrutto: negativ(zeile.steuerBrutto),
       pauschalBrutto: negativ(zeile.pauschalBrutto),
       lohnsteuer: negativ(zeile.lohnsteuer),

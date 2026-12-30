@@ -58,6 +58,8 @@ export interface LohnabrechnungDocument extends Letterhead {
     sv: SvBeitraege;
     netto: number;
     zuschuss: number;
+    /** Sachbezug Dienstwagen: im Gesamtbrutto, aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EntgBV); 0 ohne Dienstwagen */
+    sachbezug: number;
     auszahlung: number;
   };
   /** Vermerk zu einer vorläufigen Lohnsteuer (`vorlaeufigHinweis` in @haben/core), sonst null */
@@ -201,6 +203,7 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
     abzuege: abzuege(d),
     netto: row("Nettoentgelt", formatEuro(b.netto)),
     zuschuss: b.zuschuss > 0 ? row("Zuschuss zur privaten Kranken- und Pflegeversicherung", formatEuro(b.zuschuss)) : null,
+    sachbezug: b.sachbezug > 0 ? row("Sachbezug Dienstwagen (im Gesamtbrutto enthalten, nicht ausgezahlt)", minus(b.sachbezug)) : null,
     auszahlung: row("Auszahlungsbetrag", formatEuro(b.auszahlung)),
     ueberweisung: n.iban ? `Überwiesen auf IBAN ${formatIban(n.iban)}` : null,
     arbeitgeber: arbeitgeberZeilen(d),
