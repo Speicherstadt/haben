@@ -14,9 +14,15 @@ const datenbanken = JSON.parse(process.env.E2E_VORBEREITEN ?? "[]") as Datenbank
 
 const migrationsUrl = (datenbank: Datenbank) => new URL(datenbank.MIGRATION_DATABASE_URL || datenbank.DATABASE_URL);
 
-function e2eName(datenbank: Datenbank): string {
-  const name = migrationsUrl(datenbank).pathname.slice(1);
+function pruefeDatenbank(datenbank: Datenbank): string {
+  const mig = migrationsUrl(datenbank);
+  const name = mig.pathname.slice(1);
   if (!/e2e$/i.test(name)) throw new Error(`Die E2E-Datenbank muss auf „e2e“ enden, nicht „${name}“: sie wird geleert.`);
+  if (datenbank.MIGRATION_DATABASE_URL) {
+    const app = new URL(datenbank.DATABASE_URL);
+    if (app.hostname !== mig.hostname || (app.port || "5432") !== (mig.port || "5432") || app.pathname !== mig.pathname)
+      throw new Error("DATABASE_URL und MIGRATION_DATABASE_URL müssen dieselbe Testdatenbank verwenden.");
+  }
   return name;
 }
 
@@ -27,7 +33,7 @@ function gruppeFuer(datenbank: Datenbank): string {
   return `${mig.host}|${mig.username}|${app.username}`;
 }
 
-function vorbereiten(datenbank: Datenbank): Promise<void> {
+function vorbereiten(datenbank: Datenbank, name: string): Promise<void> {
   return new Promise((fertig, fehler) => {
     const kind = spawn("bun e2e/reset-db.ts && bun run db:migrate", {
       shell: true,
@@ -40,50 +46,62 @@ function vorbereiten(datenbank: Datenbank): Promise<void> {
     kind.on("error", fehler);
     kind.on("exit", (code) => {
       if (code === 0) return fertig();
-      fehler(new Error(`Vorbereiten von ${e2eName(datenbank)} schlug fehl (Code ${code}):\n${ausgabe}`));
+      fehler(new Error(`Vorbereiten von ${name} schlug fehl (Code ${code}):\n${ausgabe}`));
     });
   });
 }
 
-async function klonen(vorlage: Datenbank, ziele: readonly Datenbank[]): Promise<void> {
-  if (ziele.length === 0) return;
-  const vorlageName = e2eName(vorlage);
+async function klonen(vorlage: Datenbank, vorlageName: string, ziele: readonly { datenbank: Datenbank; name: string }[]): Promise<number> {
+  if (ziele.length === 0) return 0;
   const mig = migrationsUrl(vorlage);
   const app = new URL(vorlage.DATABASE_URL);
   const migRole = decodeURIComponent(mig.username);
   const appRole = decodeURIComponent(app.username);
   const adminUrl = Object.assign(new URL(mig), { pathname: "/postgres" }).toString();
   const admin = testClient(adminUrl, { max: 1, onnotice: () => {} });
+  let geklont = 0;
   try {
-    for (const ziel of ziele) {
-      const zielName = e2eName(ziel);
+    for (const { name: zielName } of ziele) {
       if (zielName === vorlageName) continue;
       await admin`drop database if exists ${admin(zielName)} with (force)`;
-      await admin`create database ${admin(zielName)} template ${admin(vorlageName)}`;
+      for (let versuch = 1; ; versuch++) {
+        await admin`select pg_terminate_backend(pid) from pg_stat_activity where datname = ${vorlageName} and pid <> pg_backend_pid()`;
+        try {
+          await admin`create database ${admin(zielName)} template ${admin(vorlageName)}`;
+          break;
+        } catch (error) {
+          // 55006 object_in_use: noch auslaufende oder fremde Verbindung auf der Vorlagen-DB (analog e2e/abzug.ts)
+          if ((error as { code?: string }).code !== "55006" || versuch === 50) throw error;
+          await new Promise((weiter) => setTimeout(weiter, 100));
+        }
+      }
       // CREATE DATABASE … TEMPLATE übernimmt Objekte und Schema-/Tabellenrechte, aber keine Rechte auf Datenbankebene
       // (REVOKE TEMPORARY / GRANT CONNECT aus grantApplicationAccess in src/server/db/roles.ts).
       if (appRole && appRole !== migRole) {
         await admin`revoke temporary on database ${admin(zielName)} from public`;
         await admin`grant connect on database ${admin(zielName)} to ${admin(appRole)}`;
       }
+      geklont++;
     }
   } finally {
     await admin.end();
   }
+  return geklont;
 }
 
-const gruppen = new Map<string, Datenbank[]>();
-for (const datenbank of datenbanken) {
-  const schluessel = gruppeFuer(datenbank);
-  gruppen.set(schluessel, [...(gruppen.get(schluessel) ?? []), datenbank]);
+const geprueft = datenbanken.map((datenbank) => ({ datenbank, name: pruefeDatenbank(datenbank) }));
+const gruppen = new Map<string, { datenbank: Datenbank; name: string }[]>();
+for (const eintrag of geprueft) {
+  const schluessel = gruppeFuer(eintrag.datenbank);
+  gruppen.set(schluessel, [...(gruppen.get(schluessel) ?? []), eintrag]);
 }
 
+let geklont = 0;
 for (const [erste, ...rest] of gruppen.values()) {
   if (!erste) continue;
-  await vorbereiten(erste);
-  await klonen(erste, rest);
+  await vorbereiten(erste.datenbank, erste.name);
+  geklont += await klonen(erste.datenbank, erste.name, rest);
 }
-const geklont = Math.max(0, datenbanken.length - gruppen.size);
 console.log(
   `${datenbanken.length} Datenbanken zurückgesetzt und migriert (${gruppen.size} ${gruppen.size === 1 ? "Vorlage" : "Vorlagen"}, ${geklont} geklont)`,
 );
