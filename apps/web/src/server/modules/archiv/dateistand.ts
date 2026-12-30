@@ -312,6 +312,7 @@ export async function legacyVoucherFileState(
   },
   files: number,
   rawQuelle: string | null,
+  hatXml: boolean,
 ) {
   const history = await fileStateHistory(voucher.id);
   const status = legacyFileStatus(history.at(-1)?.state ?? null, files, voucher.ohneBeleg);
@@ -325,8 +326,8 @@ export async function legacyVoucherFileState(
     history,
     canConfirmWithoutFile,
     canAttachOriginal,
-    /** Das XML einer Rechnung aus Lexware Office lässt sich von Hand nachreichen (#4515) */
-    canAttachXml: voucher.source === "lexoffice" && status === "anhang_fehlt",
+    /** Das XML einer E-Rechnung aus Lexware Office lässt sich von Hand nachreichen (#4515) */
+    canAttachXml: voucher.source === "lexoffice" && !hatXml && !voucher.ohneBeleg,
     // Die Rückfrage beim Zurücknehmen unterscheidet am gespeicherten Merkmal die Buchung ohne Beleg von sevDesk (#1317).
     ohneBeleg: voucher.ohneBeleg,
     ohneBelegGrund: ohneBelegGrund(origin),

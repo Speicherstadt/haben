@@ -250,9 +250,14 @@ export class LexofficeClient {
     return this.#binary(`/files/${enc(id)}`, "*/*");
   }
 
-  /** PDF-Ansicht zu einem Anhang, dessen Original ein XML ist */
+  /** PDF-Ansicht zu einem Anhang, dessen Original ein XML ist; null, wenn es keine gibt */
   async filePreview(id: string): Promise<LexFile | null> {
-    return this.#binary(`/files/${enc(id)}`, "application/pdf");
+    try {
+      return await this.#binary(`/files/${enc(id)}`, "application/pdf");
+    } catch (e) {
+      if (isStatus(e, 404) || isStatus(e, 406)) return null;
+      throw e;
+    }
   }
 
   /** Zahlungsinformationen zu einem Beleg; null, wenn die API dafür keine liefert (404). */

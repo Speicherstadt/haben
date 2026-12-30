@@ -163,12 +163,11 @@ export async function nachladenDateien(
   const weiterhin: FehlendeDatei[] = [];
   const ohneAnhang: ("pdf" | "xml" | "anhang")[] = [];
   await ladeDateien(files, weiterhin, anfragen, ohneAnhang);
-  // Eine XRechnung hat ein XML; nennt die Quelle keins, fehlt es weiter (#4515)
-  if (offen.some((eintrag) => eintrag.xrechnung)) ohneAnhang.length = 0;
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
   const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
-  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null);
+  // Eine XRechnung hat ein XML; nennt die Quelle keins, fehlt es weiter (#4515)
+  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null) && !offen.some((eintrag) => eintrag.xrechnung);
   // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
   const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
   if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);

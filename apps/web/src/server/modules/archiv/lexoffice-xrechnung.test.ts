@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { unzipSync, zipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -160,7 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Sicherung: XML verschickter X
     ]);
     expect(await fileCheck()).toMatchObject({ ok: true });
     await expect(archive.attachLexofficeXml(actor, id, { filename: "RE0042.xml", bytes: xrechnung("RE0042") })).rejects.toThrow(
-      "Zu diesem Beleg fehlt kein XML.",
+      "Zu diesem Beleg liegt schon ein XML im Archiv.",
     );
   });
 
@@ -169,5 +170,38 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Sicherung: XML verschickter X
     sql = await setupTestDb();
     await lex.startWebImport(actor, await runScript("EN16931"), { wait: true });
     expect(await fileCheck()).toMatchObject({ ok: true, detail: "alle mit Datei" });
+  });
+
+  it("nimmt das XML auch an, wenn Haben die XRechnung nicht erkannt hat", async () => {
+    const [row] = await sql`select id from lexoffice_vouchers where number = 'RE0042'`;
+    expect((await archive.legacyVoucherDetail(row!.id))!.fileState).toMatchObject({ status: "vollstaendig", canAttachXml: true });
+    await archive.attachLexofficeXml(actor, row!.id, { filename: "RE0042.xml", bytes: xrechnung("RE0042") });
+    expect((await archive.legacyVoucherDetail(row!.id))!.fileState).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
+
+  it("nennt das fehlende XML weiter, wenn eine spätere Sicherung das PDF nachbringt", async () => {
+    await sql.end();
+    sql = await setupTestDb();
+    // Das PDF steht im Beleg, die Datei fehlt aber im ZIP (#1504)
+    const ohnePdf = backup.map((part) => ({
+      ...part,
+      bytes: zipSync(Object.fromEntries(Object.entries(unzipSync(part.bytes)).filter(([name]) => !name.startsWith("dateien/")))),
+    }));
+    await lex.startWebImport(actor, ohnePdf, { wait: true });
+    await lex.startWebImport(actor, backup, { wait: true });
+    const [row] = await sql`select id from lexoffice_vouchers where number = 'RE0042'`;
+    expect((await archive.legacyVoucherDetail(row!.id))!.fileState).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
+    await lex.startWebImport(actor, backup, { wait: true });
+    const [last] = await sql`select count(*)::int as n from legacy_file_states where voucher_id = ${row!.id} and state = 'anhang_fehlt'`;
+    expect(last!.n).toBe(2);
+  });
+
+  it("vermerkt das fehlende XML auch bei einem Beleg, den eine frühere Version ohne Vermerk übernommen hat", async () => {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from legacy_file_states`;
+    });
+    await lex.startWebImport(actor, backup, { wait: true });
+    expect(await fileCheck()).toMatchObject({ ok: false, detail: "1 mit fehlendem Anhang" });
   });
 });

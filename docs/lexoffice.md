@@ -98,12 +98,13 @@ Eine Sicherung, die älter ist als der Stand in Haben, ändert an vorhandenen Be
 
 ### XML von XRechnungen
 
-Bei einer XRechnung ist das XML das Original; das PDF dazu erzeugt Lexware Office nur als [Ansicht](https://developers.lexware.io/docs/#invoices-endpoint-download-an-invoice-file). Aufzubewahren ist das XML ([§ 14b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)). Bei ZUGFeRD steckt es im PDF.
+Bei einer XRechnung ist das XML das Original; das PDF dazu erzeugt Lexware Office nur als [Ansicht](https://developers.lexware.io/docs/#invoices-endpoint-download-an-invoice-file). Bewahre deshalb das XML auf ([§ 14b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)). Bei ZUGFeRD steckt es im PDF.
 
-- **Public API:** Das XML kommt mit, bei empfangenen Rechnungen neben der PDF-Ansicht.
-- **Sicherung aus der Web-Oberfläche:** Bei empfangenen Rechnungen kommt das XML mit, bei deinen eigenen nicht. Erkennt Haben eine eigene XRechnung, steht am Beleg und im Abgleich „Anhang fehlt“, und als offener Posten lässt sie sich erst mit dem XML übernehmen. Lade das XML in Lexware Office herunter und reiche es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach.
+- **Public API:** Das XML kommt mit, bei empfangenen Rechnungen neben der PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, ergänzt ein weiterer Abruf das XML nicht.
+- **Sicherung aus der Web-Oberfläche:** Bei empfangenen Rechnungen kommt das XML mit, bei deinen eigenen nicht. Erkennt Haben eine eigene XRechnung, steht am Beleg und im Abgleich „Anhang fehlt“, und als offener Posten lässt sie sich erst mit dem XML übernehmen. 
+Ein XML, das fehlt, lädst du in Lexware Office herunter und reichst es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Haben nimmt es an, wenn die Rechnungsnummer übereinstimmt.
 
-Woran die Web-Oberfläche eine XRechnung kennzeichnet, ist nicht dokumentiert und an keinem echten Konto geprüft. Sieh deshalb vor der Kündigung selbst nach, ob zu jeder verschickten XRechnung das XML im Archiv liegt.
+Woran die Web-Oberfläche eine XRechnung kennzeichnet, ist nicht dokumentiert und an keinem echten Konto geprüft. Sieh deshalb vor der Kündigung selbst nach, ob zu jeder XRechnung das XML im Archiv liegt.
 
 ## Voraussetzungen
 

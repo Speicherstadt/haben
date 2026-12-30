@@ -9,6 +9,7 @@ import { uploadPapierkramOriginal } from "../../server/functions/papierkram.ts";
 import { ConfirmDialog, type ConfirmFact } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
+import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
 import { ohneBelegText, ruecknahmeHinweis, ruecknahmeText, type OhneBelegGrund } from "./dateistand-texte.ts";
@@ -82,7 +83,7 @@ export function MissingFileBanner({
 /** Karte mit Stand, Verlauf, der Bestätigung „ohne Datei“ und ihrer Rücknahme (#1317) */
 export function FileStateCard({ voucherId, fileState, product, facts }: { voucherId: string; fileState: FileState; product: string; facts: ConfirmFact[] }) {
   // Ohne Verlauf gibt es nichts zu zeigen, außer es lässt sich etwas bestätigen (Buchung ohne Beleg aus dem Stapel)
-  if (fileState.history.length === 0 && !fileState.canConfirmWithoutFile) return null;
+  if (fileState.history.length === 0 && !fileState.canConfirmWithoutFile && !fileState.canAttachXml) return null;
   const look = LOOK[fileState.status];
   return (
     <section className="card stack" aria-labelledby="file-state-heading">
@@ -103,7 +104,7 @@ export function FileStateCard({ voucherId, fileState, product, facts }: { vouche
       )}
       {fileState.status === "ohne_datei_bestaetigt" && <RevokeConfirmation voucherId={voucherId} facts={facts} ohneBeleg={fileState.ohneBeleg} />}
       {fileState.canAttachOriginal && <PapierkramOriginalForm voucherId={voucherId} />}
-      {fileState.canAttachXml && <LexofficeXmlForm voucherId={voucherId} />}
+      {fileState.canAttachXml && <LexofficeXml voucherId={voucherId} fehlt={fileState.status === "anhang_fehlt"} />}
     </section>
   );
 }
@@ -147,7 +148,18 @@ function PapierkramOriginalForm({ voucherId }: { voucherId: string }) {
   );
 }
 
-/** Fehlendes XML einer Rechnung aus Lexware Office (#4515); mit dem XML ist der Dateistand vollständig und das Formular weg */
+/** Weiß Haben, dass das XML fehlt, steht das Formular offen da; sonst zugeklappt, denn die meisten Belege haben keines */
+function LexofficeXml({ voucherId, fehlt }: { voucherId: string; fehlt: boolean }) {
+  const [offen, setOffen] = useState(false);
+  if (fehlt) return <LexofficeXmlForm voucherId={voucherId} />;
+  return (
+    <EinklappAbschnitt id="lexoffice-xml" titel="XML einer E-Rechnung nachreichen" offen={offen} onOffen={setOffen}>
+      <LexofficeXmlForm voucherId={voucherId} />
+    </EinklappAbschnitt>
+  );
+}
+
+/** XML einer Rechnung aus Lexware Office (#4515); mit dem XML ist der Dateistand vollständig und das Formular weg */
 function LexofficeXmlForm({ voucherId }: { voucherId: string }) {
   const router = useRouter();
   const upload = useServerFn(uploadLexofficeXml);

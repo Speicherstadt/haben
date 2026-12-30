@@ -162,7 +162,12 @@ export async function legacyVoucherDetail(id: string) {
   const tagKey = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
   const tags = tagKey ? await legacyTagsOf(tagKey.slice(0, tagKey.indexOf("/")), tagKey.slice(tagKey.indexOf("/") + 1)) : [];
   const { positionAccounts, rawQuelle, papierkramLines, ...shown } = voucher;
-  const fileState = await legacyVoucherFileState(shown, files.length, rawQuelle);
+  const fileState = await legacyVoucherFileState(
+    shown,
+    files.length,
+    rawQuelle,
+    files.some((f) => f.mimeType.endsWith("xml")),
+  );
   const categories = positionAccounts ? sevdeskCategories(voucher.categories, positionAccounts, await loadSevdeskAccountCategories()) : voucher.categories;
   return {
     voucher: {
