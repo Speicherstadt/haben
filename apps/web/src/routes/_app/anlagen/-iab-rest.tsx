@@ -1,15 +1,10 @@
 import { formatEuro, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { ConfirmDialog, type ConfirmFact } from "../../../components/ConfirmDialog.tsx";
+import { anlagenNamen } from "../../../lib/anlagen-namen.ts";
 import { jahrText } from "../../../lib/jahre.ts";
 import { correctIabFn } from "../../../server/functions/assets.ts";
 import type { Aendern, Position, Zuordnung } from "./-iab.tsx";
-
-/** Namen in Anführungszeichen, ohne Komma verbunden: Namen enthalten selbst Kommas („Anhänger 3,5 t“) */
-function namen(liste: readonly string[]): string {
-  const zitiert = liste.map((name) => `„${name}“`);
-  return zitiert.length <= 2 ? zitiert.join(" und ") : `${zitiert.slice(0, -1).join("; ")} und ${zitiert.at(-1)}`;
-}
 
 /**
  * Was „Rest zurücknehmen“ außer dem Betrag noch ändert: Ist die zugeordnete Anlage am Ende der Frist noch im Bau, fällt die
@@ -23,7 +18,7 @@ export function restFolgen(
 ): { facts: ConfirmFact[]; satz: string | null; meldung: string } {
   const anlagen = zuordnungen.filter((z) => z.iabId === iabId && z.entfaelltMitRest).map((z) => z.name);
   if (anlagen.length === 0) return { facts: [], satz: null, meldung: `IAB-Rest für ${abzugsjahr} korrigiert.` };
-  const liste = namen(anlagen);
+  const liste = anlagenNamen(anlagen);
   const eine = anlagen.length === 1;
   return {
     facts: [{ label: eine ? "Zuordnung fällt weg" : "Zuordnungen fallen weg", value: liste }],

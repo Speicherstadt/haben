@@ -1,9 +1,9 @@
 import { betriebeAktiv, germanDay, wirtschaftsjahrZu } from "@haben/core";
 import { eq, sql } from "drizzle-orm";
 import type { z } from "zod";
-import type { Db, Tx } from "../../db/index.ts";
-import { schema } from "../../db/index.ts";
+import { type Db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
+import { anlagenNamen } from "../../../lib/anlagen-namen.ts";
 import { type Betrieb, listBetriebe } from "../kostenstellen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import type { iabZuordnungSchema } from "./iab.ts";
@@ -37,9 +37,10 @@ export async function iabFrei(tx: Tx, quelle: { id: string; betrag: number; korr
     .innerJoin(schema.assets, eq(schema.assets.id, schema.iabZuordnungen.assetId))
     .where(eq(schema.iabZuordnungen.iabId, quelle.id));
   const frei = quelle.betrag - quelle.korrektur - rows.reduce((summe, row) => summe + row.hinzurechnung, 0);
-  const imBau = rows.filter((row) => row.imBau).map((row) => `„${row.name}“`);
+  const imBau = rows.filter((row) => row.imBau).map((row) => row.name);
   if (hinzurechnung > frei && imBau.length > 0) {
-    throw new IabError(`Der Betrag ist noch der Anlage im Bau ${imBau.join(" und ")} zugeordnet. Nimm diese Zuordnung zuerst zurück.`);
+    const [anlagen, zuordnungen] = imBau.length === 1 ? ["der Anlage im Bau", "diese Zuordnung"] : ["den Anlagen im Bau", "diese Zuordnungen"];
+    throw new IabError(`Der Betrag ist noch ${anlagen} ${anlagenNamen(imBau)} zugeordnet. Nimm ${zuordnungen} zuerst zurück.`);
   }
   return frei;
 }
