@@ -234,7 +234,10 @@ function WebhookAnlegen({
                   <label key={e.id} className="checkbox">
                     <input type="checkbox" name="events" value={e.id} />
                     <span>
-                      {e.label} <span className="mono small muted">{e.id}</span>
+                      {e.label}{" "}
+                      <span className="mono small muted" style={{ overflowWrap: "anywhere" }}>
+                        {e.id}
+                      </span>
                     </span>
                   </label>
                 ))}

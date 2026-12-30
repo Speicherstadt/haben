@@ -63,6 +63,12 @@ test("Webhook anlegen, signiert testen, pausieren und löschen", async ({ page }
   await expect(zeile.getByText(/In den Einstellungen angelegt/)).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
+  // Am Handy bricht auch der längste Ereignisname um, statt die Seite zu verbreitern (#4491)
+  const groesse = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(groesse);
+
   // Das Testereignis kommt signiert an; geprüft wie in docs/webhooks.md beschrieben
   await zeile.getByRole("button", { name: "Test senden" }).click();
   await expect(karte.getByText("Zugestellt (HTTP 200).")).toBeVisible();
