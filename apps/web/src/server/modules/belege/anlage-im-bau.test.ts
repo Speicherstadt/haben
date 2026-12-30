@@ -496,6 +496,22 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await iab.iabZuordnen(actor, gekauft, ganz);
   });
 
+  it("IAB nach der Frist: Die Meldung nennt alle Anlagen im Bau, denen der Betrag noch zugeordnet ist", async () => {
+    await reset();
+    const anlage = async (name: string, asset: Partial<Angaben>) => {
+      const beleg = await gebucht("2022-03-05", 1_000_000, { ...ANHAENGER, name, ...asset });
+      return (await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`)[0]!.id;
+    };
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    const teil = (hinzurechnung: number) => ({ iabId: abzug.id, hinzurechnung, herabsetzung: 0, nutzungBestaetigt: true }) as const;
+    // Namen enthalten selbst Kommas; verbunden wird wie in der Rückfrage zum IAB-Rest
+    for (const name of ["Anhänger 3,5 t", "Kofferanhänger", "Pritschenanhänger"]) await iab.iabZuordnen(actor, await anlage(name, {}), teil(100_000));
+    const gekauft = await anlage("Gekaufter Anhänger", { underConstruction: false });
+    await expect(iab.iabZuordnen(actor, gekauft, teil(400_000))).rejects.toThrow(
+      "Der Betrag ist noch den Anlagen im Bau „Anhänger 3,5 t“; „Kofferanhänger“ und „Pritschenanhänger“ zugeordnet. Nimm diese Zuordnungen zuerst zurück.",
+    );
+  });
+
   it("Fertigstellung: Je IAB rechnen alle Zuordnungen zusammen nicht mehr hinzu als abgezogen", async () => {
     await reset();
     const { id } = await imBau();
