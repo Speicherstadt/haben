@@ -252,6 +252,7 @@ test.describe("BWA mit gespeichertem Plan", () => {
       const raum = tabelle.getByRole("row", { name: /^Raumkosten/ });
       await expect(raum).toContainText("3.000.000,00");
       await expect(raum).toContainText("Unter Plan");
+      await expect(raum).toContainText("Ergebnis besser");
       await expect(tabelle.getByRole("rowheader", { name: "Ergebnis ohne Umsatzsteuer" })).toBeVisible();
 
       await raum.getByRole("link", { name: "Raumkosten" }).click();

@@ -47,7 +47,9 @@ describe("BwaTabelle mit Plan", () => {
     ]);
     const [raum, erloese, vorsteuer] = html.split("<tbody>")[1]!.split("</tr>");
     expect(raum).toMatch(/status-warn.*Über Plan/);
+    expect(raum).toContain('class="status-detail">Ergebnis schlechter</span>');
     expect(erloese).toMatch(/status-ok.*Über Plan/);
+    expect(erloese).toContain('class="status-detail">Ergebnis besser</span>');
     // Anteil, Plan, Abweichung, %, Richtung, Plan kumuliert und noch offen
     expect(vorsteuer!.match(/>–</g)).toHaveLength(7);
   });

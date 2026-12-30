@@ -102,7 +102,7 @@ describe("BWA als PDF", () => {
     expect(data.kopf.find((k) => k.label === "Firma")?.wert).toBe("Nordlicht Software GmbH");
   });
 
-  it("mit dem Plan: Richtung und „Noch offen im Jahr“, nicht geplante Zeilen mit „–“", () => {
+  it("mit dem Plan: Richtung mit sichtbarer Bewertung und „Noch offen im Jahr“, nicht geplante Zeilen mit „–“", () => {
     const [umsatz, bestand] = beispiel.zeilen;
     const mitPlan: BwaExport = {
       ...beispiel,
@@ -118,11 +118,18 @@ describe("BWA als PDF", () => {
       ...["Kumuliert Jan–Mär 2026", "Plan kumuliert Jan–Mär 2026", "Noch offen im Jahr"],
     ]);
     expect(data.zeilen.map((z) => z.zellen)).toEqual([
-      ["Umsatzerlöse", "12.000,00", "100,0\u00a0%", "10.000,00", "2.000,00", "+20,0\u00a0%", "Über Plan", "30.000,00", "25.000,00", "90.000,00"],
+      ["Umsatzerlöse", "12.000,00", "100,0\u00a0%", "10.000,00", "2.000,00", "+20,0\u00a0%", "Über Plan\nErgebnis besser", "30.000,00", "25.000,00", "90.000,00"],
       ["Bestandsveränderungen", "50,00", "0,0\u00a0%", "–", "–", "–", "–", "0,00", "–", "–"],
     ]);
     expect(data.hinweise[0]).toBe("Hinweis zum Plan");
-    expect(buildBwaPdf(mitPlan).length).toBeGreaterThan(1_000);
+    const pdf = buildBwaPdf(mitPlan);
+    expect(pdf.length).toBeGreaterThan(1_000);
+    const worte = worteErsteSeite(pdf);
+    const ueber = worte.find((wort) => wort.text === "Über");
+    const besser = worte.find((wort) => wort.text === "besser");
+    expect(ueber).toBeDefined();
+    expect(besser).toBeDefined();
+    expect(besser!.yMin).toBeGreaterThan(ueber!.yMin);
   });
 
   // Absichtlich entgegen der exportierten Zeilen: raum vor umsatzerloese.
