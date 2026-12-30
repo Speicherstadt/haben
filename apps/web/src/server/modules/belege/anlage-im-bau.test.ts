@@ -382,6 +382,37 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect(fehler).not.toContain("deadlock detected");
   });
 
+  it("Rest zurücknehmen und späte Fertigstellung gleichzeitig: Der Betrag wird nicht zurückgenommen und auch noch hinzugerechnet", async () => {
+    await reset();
+    const beleg = await gebucht("2022-03-05", 1_000_000, ANHAENGER);
+    const id = (await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`)[0]!.id;
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 0, nutzungBestaetigt: true });
+    const wartende = async () =>
+      (await sql<{ n: number }[]>`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)[0]!.n;
+    const bis = async (fertig: () => Promise<boolean>) => {
+      for (let i = 0; i < 200 && !(await fertig()); i++) await new Promise((weiter) => setTimeout(weiter, 25));
+    };
+    let laeufe: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    // Eine Sperre auf dem Abzug hält „Rest zurücknehmen“ zwischen dem Lesen des Bestands und dem Schreiben an
+    await sql.begin(async (tx) => {
+      await tx`select id from iab_abzuege where id = ${abzug.id} for update`;
+      const rest = iab.iabRestZuruecknehmen(actor, abzug.id);
+      await bis(async () => (await wartende()) === 1);
+      let beendet = false;
+      // In der Frist fertig, erst jetzt eingetragen (§ 7g Abs. 2 und 3 EStG)
+      const fertigstellen = buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2023-11-01" }, SPAETER).finally(() => {
+        beendet = true;
+      });
+      laeufe = Promise.allSettled([rest, fertigstellen]);
+      await bis(async () => beendet || (await wartende()) === 2);
+    });
+    await laeufe;
+    const [zeile] = await sql<{ summe: number }[]>`select (a.korrektur + coalesce((select sum(z.hinzurechnung) from iab_zuordnungen z
+      where z.iab_id = a.id), 0))::int as summe from iab_abzuege a where a.id = ${abzug.id}`;
+    expect(zeile!.summe).toBeLessThanOrEqual(400_000);
+  });
+
   it("Fertigstellung: Die Hinzurechnung darf 50 % der Herstellungskosten nicht übersteigen", async () => {
     await reset();
     const { id } = await imBau();
