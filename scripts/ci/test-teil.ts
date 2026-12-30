@@ -122,10 +122,13 @@ export function warnungenNeueDateien(bericht: readonly BerichtDatei[], gemessen:
 }
 
 /** In der CI schreibt Vitest zusätzlich einen JSON-Bericht nach `bericht`; ohne --reporter nähme es dort `default` und `github-actions` */
-function starteVitest(optionen: readonly string[], dateien: readonly string[], bericht?: string): number {
+function starteVitest(optionen: readonly string[], dateien: readonly string[], vorlagePfad: string, bericht?: string): number {
   if (dateien.length === 0) return 0;
   const berichte = bericht ? ["--reporter=default", "--reporter=github-actions", "--reporter=json", `--outputFile.json=${bericht}`] : [];
-  const res = spawnSync("bun", ["--bun", "vitest", "run", ...berichte, ...optionen, ...dateien], { stdio: "inherit" });
+  const res = spawnSync("bun", ["--bun", "vitest", "run", ...berichte, ...optionen, ...dateien], {
+    stdio: "inherit",
+    env: { ...process.env, HABEN_TEST_VORLAGE_JSON: vorlagePfad },
+  });
   return res.status ?? 1;
 }
 
@@ -154,14 +157,18 @@ if (import.meta.main) {
   console.log(
     `Vitest-Teil ${teil}/${gesamt}: ${gewaehlt.length} von ${dateien.length} Dateien (${ohneIsolation.length} geteilt, ${mitIsolation.length} isoliert)`,
   );
-  const ordner = process.env.GITHUB_ACTIONS ? mkdtempSync(join(tmpdir(), "vitest-bericht-")) : undefined;
-  const berichte = ordner ? [join(ordner, "geteilt.json"), join(ordner, "isoliert.json")] : [];
-  const s1 = starteVitest(["--no-isolate", ...rest], ohneIsolation, berichte[0]);
-  const s2 = starteVitest(rest, mitIsolation, berichte[1]);
-  for (const bericht of berichte.filter((pfad) => existsSync(pfad))) {
-    const { testResults } = JSON.parse(readFileSync(bericht, "utf8")) as { testResults: BerichtDatei[] };
-    for (const warnung of warnungenNeueDateien(testResults, gemessen, process.cwd())) console.log(warnung);
+  const ordner = mkdtempSync(join(tmpdir(), "vitest-bericht-"));
+  try {
+    const vorlagePfad = join(ordner, "vorlage.json");
+    const berichte = process.env.GITHUB_ACTIONS ? [join(ordner, "geteilt.json"), join(ordner, "isoliert.json")] : [];
+    const s1 = starteVitest(["--no-isolate", ...rest], ohneIsolation, vorlagePfad, berichte[0]);
+    const s2 = starteVitest(rest, mitIsolation, vorlagePfad, berichte[1]);
+    for (const bericht of berichte.filter((pfad) => existsSync(pfad))) {
+      const { testResults } = JSON.parse(readFileSync(bericht, "utf8")) as { testResults: BerichtDatei[] };
+      for (const warnung of warnungenNeueDateien(testResults, gemessen, process.cwd())) console.log(warnung);
+    }
+    process.exitCode = s1 || s2;
+  } finally {
+    rmSync(ordner, { recursive: true, force: true });
   }
-  if (ordner) rmSync(ordner, { recursive: true, force: true });
-  process.exit(s1 || s2);
 }

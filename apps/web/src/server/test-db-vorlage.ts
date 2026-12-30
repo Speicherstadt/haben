@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type postgres from "postgres";
 import { testClient, zeilenAusJsonEinfuegen } from "./test-db-client.ts";
 
-const VORLAGE_DATEI = "vorlage.json";
+export const VORLAGE_DATEI = "vorlage.json";
 
 export interface VorlageStand {
   fingerprint: string;

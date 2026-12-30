@@ -1,9 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, statfsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createRunDir, leeren, migrateTestDb, redirectTempDirs, removeAbandonedRunDirs, setupTestDb, testDatabaseUrl, workerDocumentsDir } from "./test-db.ts";
+import {
+  createRunDir,
+  leeren,
+  migrateTestDb,
+  redirectTempDirs,
+  removeAbandonedRunDirs,
+  setup,
+  setupTestDb,
+  testDatabaseUrl,
+  workerDocumentsDir,
+} from "./test-db.ts";
+import { VORLAGE_DATEI } from "./test-db-vorlage.ts";
 
 // Testläufe ließen je Testdatei einen Belegordner in $TMPDIR liegen (zuletzt rund 46.000 Ordner, 25 GB)
 describe("Temp-Ordner der Tests", () => {
@@ -246,4 +257,25 @@ describe.skipIf(!testDatabaseUrl)("Worker-Datenbank wiederverwenden (Postgres)",
       },
     );
   }, 120_000);
+
+  it("übernimmt eine vorbereitete vorlage.json über HABEN_TEST_VORLAGE_JSON, ohne die Vorlage neu zu migrieren", async () => {
+    const inhalt = readFileSync(join(tmpdir(), VORLAGE_DATEI), "utf8");
+    const ablage = mkdtempSync(join(tmpdir(), "vorlage-kopie-"));
+    const vorgefertigt = join(ablage, VORLAGE_DATEI);
+    writeFileSync(vorgefertigt, inhalt);
+    const vorher = process.env.HABEN_TEST_VORLAGE_JSON;
+    process.env.HABEN_TEST_VORLAGE_JSON = vorgefertigt;
+    let teardown: (() => void) | undefined;
+    try {
+      const start = Date.now();
+      teardown = await setup();
+      // Eine volle Migration bräuchte > 10 s; das Kopieren von vorlage.json liegt im Millisekundenbereich
+      expect(Date.now() - start).toBeLessThan(2000);
+      expect(readFileSync(join(tmpdir(), VORLAGE_DATEI), "utf8")).toBe(inhalt);
+    } finally {
+      teardown?.();
+      if (vorher === undefined) delete process.env.HABEN_TEST_VORLAGE_JSON;
+      else process.env.HABEN_TEST_VORLAGE_JSON = vorher;
+    }
+  });
 });
