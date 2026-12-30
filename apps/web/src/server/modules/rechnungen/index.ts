@@ -192,7 +192,6 @@ export {
 } from "./zahlungserinnerung.ts";
 export { dunExternalInvoice, dunningStatus, type ExternalDunningInput, type ZuMahnendeRechnung } from "./external-dunning.ts";
 export { contactNumbering, numbering, setNextNumber } from "./invoice-numbering.ts";
-export type { Verjaehrung } from "./verjaehrung.ts";
 export { getInvoice, invoiceSummary, listInvoices, type Invoice, type InvoiceLine, type InvoiceListStatus } from "./invoices.ts";
 export { confirmationPdf, OrderDocumentError } from "./order-documents.ts";
 export { DeliveryNoteError, DeliveryNoteLockedError } from "./delivery-note-error.ts";

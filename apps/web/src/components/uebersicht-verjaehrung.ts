@@ -1,13 +1,15 @@
 import { formatEuro, kalenderjahrZeitraum } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
-import type { Verjaehrung } from "../server/modules/rechnungen/index.ts";
+import type { invoiceSummary } from "../server/modules/rechnungen/index.ts";
 import type { Todo } from "./UebersichtAufgaben.tsx";
+
+type Verjaehrung = Awaited<ReturnType<typeof invoiceSummary>>["verjaehrung"];
 
 /**
  * Hinweis ab Herbst, keine Rechtsaussage (#4379). Eine Forderung führt zu ihrer Rechnung, mehrere zu den offenen bis zur jüngsten von ihnen.
  * `frist` ist der 31.12. und rückt die Aufgabe in den letzten zwei Wochen nach oben.
  */
-export function verjaehrungsAufgaben(verjaehrung: Verjaehrung | null): Todo[] {
+export function verjaehrungsAufgaben(verjaehrung: Verjaehrung): Todo[] {
   if (!verjaehrung) return [];
   const { jahr, count, open, erste, bis } = verjaehrung;
   const ende = kalenderjahrZeitraum(jahr).bis;
