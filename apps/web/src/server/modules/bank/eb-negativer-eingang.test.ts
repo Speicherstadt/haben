@@ -125,7 +125,7 @@ describe.skipIf(!testDatabaseUrl)("Eingang mit negativem Betrag im Abruf über E
   it("nennt den Umsatz auch, wenn danach der Abruf des nächsten Kontos scheitert", async () => {
     api.umsaetze.a = [umsatz("r2", "2026-10-21", "CRDT", "-5.00")];
     api.ausfall = "b";
-    const fehler = `${negativ("Umsatz")} Abruf fehlgeschlagen: HTTP 500`;
+    const fehler = `${negativ("Umsatz")} Abruf fehlgeschlagen: HTTP 500.`;
     expect(await abrufen("2026-10-21")).toMatchObject({ error: fehler, konflikt: false });
     expect(await meldungen()).toMatchObject({ ergebnis: "fehler", meldung: fehler });
     expect((await bank.listConnections())[0]!.lastError).toBe(fehler);

@@ -13,6 +13,9 @@ const templates = join(PACKAGE_DIR, "templates");
 const workspace = mkdtempSync(join(tmpdir(), "haben-render-test-"));
 const client = createRenderClient({ timeoutMs: 3_000 });
 
+/** Läuft bis ins Zeitlimit. Verschachtelt, weil Typst bei range die ganze Liste anlegt: range(4000000000) belegt etwa 3 GB je Sekunde */
+const ENDLOS = "#{ for i in range(100000) { for j in range(100000) { } } }";
+
 afterAll(() => {
   client.close();
   rmSync(workspace, { recursive: true, force: true });
@@ -66,13 +69,13 @@ describe("Render-Prozess", () => {
   });
 
   it("beendet eine zu lange Vorlage hart und rendert danach weiter", async () => {
-    const lang = vorlage("lang.typ", "#{ for i in range(4000000000) { } }");
+    const lang = vorlage("lang.typ", ENDLOS);
     await expect(client.render(lang)).rejects.toThrow(/Zeitlimit/);
     await expect(client.render(vorlage("kurz.typ", "Hallo"))).resolves.toMatchObject({ pages: 1 });
   }, 15_000);
 
   it("arbeitet Aufträge hinter einem abgebrochenen ab", async () => {
-    const lang = client.render(vorlage("lang2.typ", "#{ for i in range(4000000000) { } }"));
+    const lang = client.render(vorlage("lang2.typ", ENDLOS));
     const danach = client.render(vorlage("danach.typ", "Danach"));
     await expect(lang).rejects.toThrow(/Zeitlimit/);
     await expect(danach).resolves.toMatchObject({ pages: 1 });
@@ -103,7 +106,7 @@ describe("Render-Prozess", () => {
     const fonts = [{ sha256: "testschrift-neustart", base64: Buffer.from(testschrift()).toString("base64") }];
     const job = { ...vorlage("neustart.typ", `#set text(font: "${TESTSCHRIFT_FAMILIE}")\nHallo`), fonts };
     expect((await client.render(job)).missingFonts).toEqual([]);
-    await expect(client.render(vorlage("lang3.typ", "#{ for i in range(4000000000) { } }"))).rejects.toThrow(/Zeitlimit/);
+    await expect(client.render(vorlage("lang3.typ", ENDLOS))).rejects.toThrow(/Zeitlimit/);
     expect((await client.render(job)).missingFonts).toEqual([]);
   }, 15_000);
 

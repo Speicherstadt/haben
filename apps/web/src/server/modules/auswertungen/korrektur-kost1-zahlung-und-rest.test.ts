@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, type Fall, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -101,7 +101,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
   }
 
   // 23,80 € sind 20,00 € und 3,80 € Umsatzsteuer
-  it.each(paarweise(FAELLE.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
+  nachts.each(paarweise(FAELLE.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, $weg: Skonto mindert nur die Kostenstelle, der etwas bleibt",
     async ({ weg, ...fall }) => {
       await ablauf(fall, weg);
@@ -110,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
     60_000,
   );
 
-  it.each(paarweise(FAELLE.flatMap((fall) => (["Bank", "Ausbuchung zuerst"] as const).map((weg) => ({ ...fall, weg })))))(
+  nachts.each(paarweise(FAELLE.flatMap((fall) => (["Bank", "Ausbuchung zuerst"] as const).map((weg) => ({ ...fall, weg })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, $weg: ebenso ein Forderungsausfall",
     async ({ weg, ...fall }) => {
       await ablauf(fall, weg, { art: "forderungsausfall", rest: 59_500 });
@@ -130,7 +130,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
       LEHRE: [10_000, 700],
     },
   ];
-  it.each(paarweise(SKR04.flatMap((fall) => WEGE.flatMap((weg) => VARIANTEN.map((v) => ({ ...fall, weg, ...v }))))))(
+  nachts.each(paarweise(SKR04.flatMap((fall) => WEGE.flatMap((weg) => VARIANTEN.map((v) => ({ ...fall, weg, ...v }))))))(
     "$versteuerung, Leistung $leistung, $weg: $name",
     async ({ weg, name: _, angaben, PV, LEHRE, ...fall }) => {
       await ablauf(fall, weg, angaben);
@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
 
   // Nach der Korrektur bleiben „PV“ 1.000,00 € und „LEHRE“ 60,00 €, vom Skonto also 3,58 € und 0,22 € Umsatzsteuer. Die EÜR teilt
   // danach auch dessen Entgelt: 18,84 € und 1,16 €. Die Bemessung in der Voranmeldung rundet je nach Buchungsweg bis zu 3 Cent anders
-  it.each(paarweise(SKR04.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
+  nachts.each(paarweise(SKR04.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
     "$versteuerung, Leistung $leistung, $weg: Nimmt die Korrektur nur einen Teil zurück, trägt die Kostenstelle ihren Anteil am Rest",
     async ({ weg, ...fall }) => {
       await ablauf(fall, weg, { zurueck: [{ ...LEHRE, netto: -4_000 }] });
@@ -164,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
   );
 
   // Vom Skonto entfallen 19,22 € und 3,65 € Umsatzsteuer auf 19 %, davon 1,75 € und 0,33 € auf „LEHRE“, 0,87 € und 0,06 € auf 7 %
-  it.each(paarweise(SKR04.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
+  nachts.each(paarweise(SKR04.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
     "$versteuerung, Leistung $leistung, $weg: Hängt die Korrektur eine Position um, behält die neue Kostenstelle ihren Umsatz",
     async ({ weg, ...fall }) => {
       await ablauf(fall, weg, { positionen: [PV, OHNE, SIEBEN], zurueck: NACHGETRAGEN });
@@ -176,7 +176,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle erstattet, danac
   );
 
   // „PV“ hier zu 7 %. Zum Betrieb „PV“ zählt auch der Umsatz ohne Kostenstelle; vom Skonto entfallen auf beide je 10,53 €
-  it.each(paarweise(SKR04.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
+  nachts.each(paarweise(SKR04.flatMap((fall) => WEGE.map((weg) => ({ ...fall, weg })))))(
     "$versteuerung, Leistung $leistung, $weg: Bleibt zu 19 % nur Umsatz ohne Kostenstelle, trägt ihn keine",
     async ({ weg, ...fall }) => {
       await ablauf(fall, weg, { positionen: [SIEBEN, LEHRE, OHNE] });

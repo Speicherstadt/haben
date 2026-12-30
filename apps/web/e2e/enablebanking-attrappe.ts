@@ -29,10 +29,11 @@ const pem = (schluessel: KeyObject) => schluessel.export({ type: "pkcs8", format
 const schluesselpaar = () => generateKeyPairSync("rsa", { modulusLength: 2048 });
 
 /**
- * Welchen Status und Text Enable Banking zu einem Fehler nennt, ist nicht am Original geprüft. Haben liest `message` und hält bei
- * den Umsätzen 401 und 403 für eine abgelaufene oder widerrufene Zustimmung (bank-sync.ts)
+ * Welchen Status Enable Banking zu einem Fehler nennt, ist nicht am Original geprüft; 401 zu EXPIRED_SESSION steht in seiner FAQ
+ * (https://enablebanking.com/docs/faq/). Haben übersetzt `error` und den Status, `message` zeigt es nicht, und hält bei den Umsätzen
+ * 401 und 403 für eine abgelaufene oder widerrufene Zustimmung (bank-sync.ts)
  */
-const fehler = (status: number, message: string): Antwort => ({ status, inhalt: { code: status, message } });
+const fehler = (status: number, message: string, error?: string): Antwort => ({ status, inhalt: { code: status, message, error } });
 
 /** Prüft Verfahren, Unterschrift, Anwendung und Laufzeit. Höchstens 24 Stunden sind eine Annahme; Haben nimmt eine Stunde */
 function angemeldet(anmeldung: string, anwendung: string, schluessel: KeyObject): boolean {
@@ -175,7 +176,7 @@ function sitzungenMitKonten() {
       const sitzung = [...sitzungen.values()].find((s) => s.konten.has(uid));
       const k = sitzung?.konten.get(uid);
       if (!k || sitzung?.widerrufen || Date.parse(sitzung!.bis) <= Date.now())
-        return { anfrage: `${art} ${k?.key ?? "unbekannt"} ohne gültige Sitzung`, antwort: fehler(401, "Session is expired") };
+        return { anfrage: `${art} ${k?.key ?? "unbekannt"} ohne gültige Sitzung`, antwort: fehler(401, "Session is expired", "EXPIRED_SESSION") };
       if (sitzung!.gestoert) return { anfrage: `${art} ${k.key} gestört`, antwort: fehler(500, "Bank nicht erreichbar") };
       return art === "transactions" ? umsaetze(k, suche) : { anfrage: `Kontostand ${k.key}`, antwort: { status: 200, inhalt: saldenAntwort(k) } };
     },

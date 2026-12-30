@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { alteAusbuchungen, AUSBUCHUNG, LEISTUNG, MIT_UNTERSCHIED, NUR_19, OHNE_NEUEN_SATZ, SKONTO, TEILZAHLUNG, ZAHLUNGEN } from "./test-alte-ausbuchung.ts";
 import { actor, alteAusbuchung, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
@@ -9,7 +10,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
   const { beleg, verrechne, zahle, kennzahlen, genannt } = neuerSatz(u);
   const { mitOffenerKorrektur, aufNull, ausbuchen, alteZahlung, aufheben, benannt, hinweise } = alteAusbuchungen(u);
 
-  it.each([
+  nachts.each([
     { jahr: 2025, genannteZeilen: 0, mitHinweis: 0 },
     { jahr: 2026, genannteZeilen: 2, mitHinweis: 1 },
   ])(
@@ -54,42 +55,50 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it("Ist: Hat 2025 schon eine Zahlung falsch gemeldet, bleibt 2025 genannt, auch wenn das Skonto 2026 neu gebucht ist", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
-    const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
-    await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
-    await verrechne(id, korrekturId, 5_350, "2025-10-06");
-    await zahle(id, 60_000, "2025-10-08");
-    await u.sql`insert into year_closings (year) values (2025)`;
-    await aufheben(id, "2026-02-01");
-    const genannt2025 = await benannt(2025);
-    expect(genannt2025.map(([monat, was]) => [monat, was])).toEqual([
-      ["2025-10", "Zahlung 19"],
-      ["2025-10", "Zahlung 7"],
-    ]);
-    expect(await hinweise(2025)).toEqual([]);
-    await ausbuchen("skonto", id, "2026-02-01", SKONTO);
-    await zahle(id, 124_350 - TEILZAHLUNG - 60_000 - SKONTO, "2026-02-02");
-    // Die Zahlung 2026 gleicht aus, was die von 2025 falsch gemeldet hat; falsch bleibt nur 2025
-    expect(await benannt(2025)).toEqual(genannt2025);
-    expect(await hinweise(2025)).toHaveLength(1);
-    expect(await benannt(2026)).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: Hat 2025 schon eine Zahlung falsch gemeldet, bleibt 2025 genannt, auch wenn das Skonto 2026 neu gebucht ist",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
+      await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
+      await verrechne(id, korrekturId, 5_350, "2025-10-06");
+      await zahle(id, 60_000, "2025-10-08");
+      await u.sql`insert into year_closings (year) values (2025)`;
+      await aufheben(id, "2026-02-01");
+      const genannt2025 = await benannt(2025);
+      expect(genannt2025.map(([monat, was]) => [monat, was])).toEqual([
+        ["2025-10", "Zahlung 19"],
+        ["2025-10", "Zahlung 7"],
+      ]);
+      expect(await hinweise(2025)).toEqual([]);
+      await ausbuchen("skonto", id, "2026-02-01", SKONTO);
+      await zahle(id, 124_350 - TEILZAHLUNG - 60_000 - SKONTO, "2026-02-02");
+      // Die Zahlung 2026 gleicht aus, was die von 2025 falsch gemeldet hat; falsch bleibt nur 2025
+      expect(await benannt(2025)).toEqual(genannt2025);
+      expect(await hinweise(2025)).toHaveLength(1);
+      expect(await benannt(2026)).toEqual([]);
+    },
+    60_000,
+  );
 
-  it("Ist: Zahlt der Kunde erst 2026, steht dort die Zahlung und 2025 nichts mehr", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
-    await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
-    await verrechne(id, korrekturId, 5_350, "2025-10-06");
-    expect(await benannt(2025)).toEqual(AUSBUCHUNG);
-    await zahle(id, 124_350 - TEILZAHLUNG - SKONTO, "2026-01-08");
-    expect(await benannt(2025)).toEqual([]);
-    // Von den 980,00 € und 49,00 € stehen 458,75 € und 45,88 € schon in 2025
-    expect(await benannt(2026)).toEqual([
-      ["2026-01", "Zahlung 19", 96_026 - 45_875, 98_000 - 45_875],
-      ["2026-01", "Zahlung 7", 7_096 - 4_588, 4_900 - 4_588],
-    ]);
-  }, 60_000);
+  nachts(
+    "Ist: Zahlt der Kunde erst 2026, steht dort die Zahlung und 2025 nichts mehr",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
+      await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
+      await verrechne(id, korrekturId, 5_350, "2025-10-06");
+      expect(await benannt(2025)).toEqual(AUSBUCHUNG);
+      await zahle(id, 124_350 - TEILZAHLUNG - SKONTO, "2026-01-08");
+      expect(await benannt(2025)).toEqual([]);
+      // Von den 980,00 € und 49,00 € stehen 458,75 € und 45,88 € schon in 2025
+      expect(await benannt(2026)).toEqual([
+        ["2026-01", "Zahlung 19", 96_026 - 45_875, 98_000 - 45_875],
+        ["2026-01", "Zahlung 7", 7_096 - 4_588, 4_900 - 4_588],
+      ]);
+    },
+    60_000,
+  );
 
   it.each(["2025-11-20", "2026-01-20"])(
     "Ist: Nach dem Storno nimmt die Rückzahlung am %s auch den Fehler zurück",
@@ -125,7 +134,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     expect([await benannt(2025), await benannt(2026)]).toEqual([[], []]);
   }, 60_000);
 
-  it.each([
+  nachts.each([
     { leistungsdatum: "ohne Leistungsdatum", angaben: undefined },
     { leistungsdatum: "mit Leistungsdatum", angaben: LEISTUNG },
   ])(
@@ -195,7 +204,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(["soll", "ist"] as const)(
+  nachts.each(["soll", "ist"] as const)(
     "%s: Fehlt 2026 einer Buchung der neue Satz einer zweiten Korrektur, bleibt 2025 genannt",
     async (versteuerung) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
@@ -216,40 +225,48 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it("Ist: Sind zwei entgegengesetzt falsche Skonti aufgehoben, bleibt 2026 das neue genannt, das gegen sie gerechnet ist", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
-    await verrechne(id, korrekturId, 5_350, "2025-09-15");
-    await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
-    await zahle(id, 30_000, "2025-10-08");
-    const andersherum = [
-      { rate: 1900, base: -2_200, tax: -418 },
-      { rate: 700, base: 3_381, tax: 237 },
-    ];
-    await alteAusbuchung(id, andersherum, { date: "2026-02-05" });
-    await ausbuchen("skonto", id, "2026-02-10", 1_000);
-    await aufheben(id, "2026-02-15");
-    await aufheben(id, "2026-02-16");
-    // Neu gebucht trüge das Skonto 8,04 € und 0,40 €; der Cent zu 19 % stammt aus der Rundung der Zahlungen
-    expect(await benannt(2026)).toEqual([
-      ["2026-02", "Ausbuchung 19", 1_835, 805],
-      ["2026-02", "Ausbuchung 7", -1_105, 40],
-    ]);
-  }, 60_000);
+  nachts(
+    "Ist: Sind zwei entgegengesetzt falsche Skonti aufgehoben, bleibt 2026 das neue genannt, das gegen sie gerechnet ist",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
+      await verrechne(id, korrekturId, 5_350, "2025-09-15");
+      await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
+      await zahle(id, 30_000, "2025-10-08");
+      const andersherum = [
+        { rate: 1900, base: -2_200, tax: -418 },
+        { rate: 700, base: 3_381, tax: 237 },
+      ];
+      await alteAusbuchung(id, andersherum, { date: "2026-02-05" });
+      await ausbuchen("skonto", id, "2026-02-10", 1_000);
+      await aufheben(id, "2026-02-15");
+      await aufheben(id, "2026-02-16");
+      // Neu gebucht trüge das Skonto 8,04 € und 0,40 €; der Cent zu 19 % stammt aus der Rundung der Zahlungen
+      expect(await benannt(2026)).toEqual([
+        ["2026-02", "Ausbuchung 19", 1_835, 805],
+        ["2026-02", "Ausbuchung 7", -1_105, 40],
+      ]);
+    },
+    60_000,
+  );
 
-  it("Soll: Wird 2026 nur das alte Skonto aufgehoben, das ein neues ausgeglichen hat, sind beide Jahre falsch", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
-    const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
-    await verrechne(id, korrekturId, 5_350, "2025-09-15");
-    await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
-    await ausbuchen("skonto", id, "2026-01-05", 1_000);
-    expect(await benannt(2026)).toEqual([]);
-    await aufheben(id, "2026-01-15");
-    expect(await benannt(2025)).toEqual(AUSBUCHUNG);
-    // Richtig: 8,04 € und 0,41 € für das neue Skonto, abzüglich der aufgehobenen 20,00 € und 1,00 €
-    expect(await benannt(2026)).toEqual([
-      ["2026-01", "Ausbuchung 19", 804 - 1_974 - 3_974, 804 - 2_000],
-      ["2026-01", "Ausbuchung 7", 41 + 2_196 + 2_096, 41 - 100],
-    ]);
-  }, 60_000);
+  nachts(
+    "Soll: Wird 2026 nur das alte Skonto aufgehoben, das ein neues ausgeglichen hat, sind beide Jahre falsch",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+      const { id, korrekturId } = await mitOffenerKorrektur({ netto: 5_000 });
+      await verrechne(id, korrekturId, 5_350, "2025-09-15");
+      await alteAusbuchung(id, MIT_UNTERSCHIED, { date: "2025-10-05" });
+      await ausbuchen("skonto", id, "2026-01-05", 1_000);
+      expect(await benannt(2026)).toEqual([]);
+      await aufheben(id, "2026-01-15");
+      expect(await benannt(2025)).toEqual(AUSBUCHUNG);
+      // Richtig: 8,04 € und 0,41 € für das neue Skonto, abzüglich der aufgehobenen 20,00 € und 1,00 €
+      expect(await benannt(2026)).toEqual([
+        ["2026-01", "Ausbuchung 19", 804 - 1_974 - 3_974, 804 - 2_000],
+        ["2026-01", "Ausbuchung 7", 41 + 2_196 + 2_096, 41 - 100],
+      ]);
+    },
+    60_000,
+  );
 });

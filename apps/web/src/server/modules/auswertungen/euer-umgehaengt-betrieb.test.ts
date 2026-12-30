@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { FAELLE, SKR03_IST, SKR04_SOLL, umgehaengtJeBetrieb } from "./test-umgehaengt-betrieb.ts";
 
@@ -51,7 +51,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   ];
 
-  it.each(paarweise(FAELLE.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf })))))(
+  nachts.each(paarweise(FAELLE.flatMap((fall) => ABLAEUFE.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/$versteuerung $leistung: $ablauf",
     async ({ kontenrahmen, versteuerung, mitLeistung, buche }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -64,7 +64,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
 
   // Von 1.362,50 € kommen 1.352,50 € an: zu 19 % 1.091,93 € und 207,47 €, zu 7 % 49,63 € und 3,47 €. Bei „LEHRE“ bleiben von 100,00 €
   // rund 99,27 €: Das Skonto folgt dort seiner auf Cent gebuchten Umsatzsteuer (#4180), wie in der Voranmeldung
-  it.each(paarweise(FAELLE.flatMap((fall) => ["vor der Zahlung", "im selben Schritt"].map((skonto) => ({ ...fall, skonto })))))(
+  nachts.each(paarweise(FAELLE.flatMap((fall) => ["vor der Zahlung", "im selben Schritt"].map((skonto) => ({ ...fall, skonto })))))(
     "$kontenrahmen/$versteuerung $leistung: verrechnet, 10,00 € Skonto $skonto, Rest bezahlt",
     async ({ kontenrahmen, versteuerung, mitLeistung, skonto }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -85,17 +85,20 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   );
 
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: zwei Korrekturen hängen je einen Teil um", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
-    await firma(u, { kontenrahmen, versteuerung });
-    const angaben = mitLeistung ? { serviceFrom: "2026-09-01" } : {};
-    const id = await beleg([position(100_000, 1900, "PV"), position(10_000, 1900), position(10_000, 700, "PV")], "2026-09-01", undefined, angaben);
-    const korrektur = (netto: number, gemindert: number) =>
-      beleg([position(-netto, 1900), position(netto, 1900, "LEHRE"), position(-gemindert, 700, "PV")], "2026-09-10", id, angaben);
-    await verrechne(id, await korrektur(6_000, 5_000), 5_350);
-    await verrechne(id, await korrektur(4_000, 1_000), 1_070);
-    await zahle(id, 135_180, "2026-10-05");
-    expect(await entgelt()).toEqual({ PV: 104_000, LEHRE: 10_000 });
-  });
+  nachts.each(FAELLE)(
+    "$kontenrahmen/$versteuerung $leistung: zwei Korrekturen hängen je einen Teil um",
+    async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      const angaben = mitLeistung ? { serviceFrom: "2026-09-01" } : {};
+      const id = await beleg([position(100_000, 1900, "PV"), position(10_000, 1900), position(10_000, 700, "PV")], "2026-09-01", undefined, angaben);
+      const korrektur = (netto: number, gemindert: number) =>
+        beleg([position(-netto, 1900), position(netto, 1900, "LEHRE"), position(-gemindert, 700, "PV")], "2026-09-10", id, angaben);
+      await verrechne(id, await korrektur(6_000, 5_000), 5_350);
+      await verrechne(id, await korrektur(4_000, 1_000), 1_070);
+      await zahle(id, 135_180, "2026-10-05");
+      expect(await entgelt()).toEqual({ PV: 104_000, LEHRE: 10_000 });
+    },
+  );
 
   // Rechnung 1.404,00 €, nach der Korrektur 1.344,50 €; davon kommen 1.334,50 € an. Von den 7,00 € Umsatzsteuer bei „LEHRE“ nimmt das
   // Skonto 0,05 €, also 0,75 € vom Entgelt
@@ -127,7 +130,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
   );
 
   // 0,01 € weniger bei „LEHRE“: Die 19 % ergeben nur fast null, gerundet auf die Hälfte wäre es alles oder nichts
-  it.each([SKR03_IST, SKR04_SOLL])(
+  nachts.each([SKR03_IST, SKR04_SOLL])(
     "$kontenrahmen/$versteuerung: fast gleicher Betrag, in zwei Hälften verrechnet",
     async ({ kontenrahmen, versteuerung, mitLeistung }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -154,7 +157,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   );
 
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: Verrechnung aufgehoben und nachgezahlt", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+  nachts.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: Verrechnung aufgehoben und nachgezahlt", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
     const { id, korrektur } = await umgehaengt(mitLeistung);
     const verrechnung = await verrechne(id, korrektur, 5_350);
@@ -166,7 +169,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
 
   // Bei Soll zählt die EÜR wie die Voranmeldung: Der Ausfall mindert, was nach der Korrektur übrig ist (#4136), mit 45,16 € Entgelt,
   // davon 3,95 € bei „LEHRE“ (#4180)
-  it.each([
+  nachts.each([
     { ...SKR03_IST, erwartet: { PV: 100_000, LEHRE: 10_000 } },
     { ...SKR04_SOLL, erwartet: { PV: 100_879, LEHRE: 9_605 } },
   ])("$kontenrahmen/$versteuerung: aufgehoben und erstattet, der Rest fällt aus", async ({ kontenrahmen, versteuerung, mitLeistung, erwartet }) => {
@@ -180,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     expect(await entgelt()).toEqual(erwartet);
   });
 
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: nie bezahlt, keine Einnahme je Betrieb", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+  nachts.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: nie bezahlt, keine Einnahme je Betrieb", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
     const { id, korrektur } = await umgehaengt(mitLeistung);
     await bucheAus(id, "forderungsausfall", 60_000, "2026-09-12");
@@ -210,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
   );
 
   // Zahlung und Rückzahlung verteilen sich gleich, auch wenn sich die Beträge eines Satzes nur fast aufheben
-  it.each([SKR03_IST, SKR04_SOLL])(
+  nachts.each([SKR03_IST, SKR04_SOLL])(
     "$kontenrahmen/$versteuerung: Korrektur mit fast gleichen Beträgen zu einem Viertel erstattet, dann alles storniert",
     async ({ kontenrahmen, versteuerung, mitLeistung }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -249,7 +252,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     expect(await entgelt()).toEqual({ PV: -803, LEHRE: 321 });
   });
 
-  it.each([SKR03_IST, SKR04_SOLL])(
+  nachts.each([SKR03_IST, SKR04_SOLL])(
     "$kontenrahmen/$versteuerung: Rechnung mit Abzug ohne Korrektur, angezahlt, storniert, erstattet",
     async ({ kontenrahmen, versteuerung }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -261,7 +264,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb, wenn eine Korrektur Umsatz u
     },
   );
 
-  it.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: aufgehoben, storniert und erstattet", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
+  nachts.each(FAELLE)("$kontenrahmen/$versteuerung $leistung: aufgehoben, storniert und erstattet", async ({ kontenrahmen, versteuerung, mitLeistung }) => {
     await firma(u, { kontenrahmen, versteuerung });
     const { id, korrektur } = await umgehaengt(mitLeistung);
     const verrechnung = await verrechne(id, korrektur, 5_350);

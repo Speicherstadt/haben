@@ -28,15 +28,45 @@ async function nameSetzen(page: Page, name: string): Promise<void> {
     }, name);
 }
 
-test("zeigt den Namen der Firma unter „Haben“", async ({ page }) => {
+test("der Name der Firma steht unter „Haben“: ganz in bis zu zwei Zeilen ohne Aufklappen, ein langer wird gekürzt", async ({ page }) => {
   await page.goto("/");
-  const marke = nav(page).getByRole("link", { name: `Haben ${FIRMA}` });
-  await expect(marke).toBeVisible();
-  // Den ganzen Namen zeigt das Aufklappen beim Überfahren (unten), kein title: der ist nicht gestaltbar und nicht per Tastatur zu erreichen
-  await expect(marke.locator(".brand-firma")).not.toHaveAttribute("title");
-  // Ohne HABEN_FIRMEN gibt es keine Zeile zum Wechseln (firmen.spec.ts)
-  await expect(nav(page).getByText("Firma wechseln")).toHaveCount(0);
-  expect(await axeVerstoesse(page)).toEqual([]);
+  await test.step("zeigt den Namen der Firma unter „Haben“", async () => {
+    const marke = nav(page).getByRole("link", { name: `Haben ${FIRMA}` });
+    await expect(marke).toBeVisible();
+    // Den ganzen Namen zeigt das Aufklappen beim Überfahren (unten), kein title: der ist nicht gestaltbar und nicht per Tastatur zu erreichen
+    await expect(marke.locator(".brand-firma")).not.toHaveAttribute("title");
+    // Ohne HABEN_FIRMEN gibt es keine Zeile zum Wechseln (firmen.spec.ts)
+    await expect(nav(page).getByText("Firma wechseln")).toHaveCount(0);
+    expect(await axeVerstoesse(page)).toEqual([]);
+  });
+  await test.step("ein Name, der in zwei Zeilen passt, klappt nicht auf", async () => {
+    await expect(nav(page).getByText(FIRMA)).toBeVisible();
+    await marke(page).hover();
+    await expect(voll(page)).toHaveCount(0);
+    await marke(page).focus();
+    await expect(voll(page)).toHaveCount(0);
+    await page.mouse.move(900, 500);
+    await marke(page).blur();
+  });
+  // Firmen desselben Inhabers unterscheiden sich oft erst am Ende des Namens; am Desktop darf er deshalb zwei Zeilen
+  // nehmen, statt nach rund 20 Zeichen abzubrechen (Rückmeldung in #599)
+  await test.step("am Desktop steht der Name ganz da, in höchstens zwei Zeilen", async () => {
+    await expect(nav(page).getByText(FIRMA)).toBeVisible();
+    expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: false });
+    // Auch ein längerer Name (36 Zeichen) passt noch ganz hinein
+    await nameSetzen(page, "Steuerberatungsgesellschaft Nord mbH");
+    expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: false });
+  });
+  await test.step("ein langer Firmenname wird nach zwei Zeilen gekürzt und läuft nicht aus der Navigation", async () => {
+    await nameSetzen(page, LANG);
+    expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: true });
+    const ueberlauf = await page.evaluate(() => {
+      const navigation = document.querySelector<HTMLElement>("nav.nav")!;
+      const marke = navigation.querySelector<HTMLElement>(".brand")!;
+      return { nav: navigation.scrollWidth - navigation.clientWidth, marke: marke.scrollWidth - marke.clientWidth };
+    });
+    expect(ueberlauf).toEqual({ nav: 0, marke: 0 });
+  });
 });
 
 /** Zeilen des Namens und ob er abgeschnitten ist */
@@ -48,30 +78,6 @@ async function nameGemessen(page: Page): Promise<{ zeilen: number; gekuerzt: boo
       gekuerzt: el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
     }));
 }
-
-// Firmen desselben Inhabers unterscheiden sich oft erst am Ende des Namens; am Desktop darf er deshalb zwei Zeilen
-// nehmen, statt nach rund 20 Zeichen abzubrechen (Rückmeldung in #599)
-test("am Desktop steht der Name ganz da, in höchstens zwei Zeilen", async ({ page }) => {
-  await page.goto("/");
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: false });
-  // Auch ein längerer Name (36 Zeichen) passt noch ganz hinein
-  await nameSetzen(page, "Steuerberatungsgesellschaft Nord mbH");
-  expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: false });
-});
-
-test("ein langer Firmenname wird nach zwei Zeilen gekürzt und läuft nicht aus der Navigation", async ({ page }) => {
-  await page.goto("/");
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await nameSetzen(page, LANG);
-  expect(await nameGemessen(page)).toEqual({ zeilen: 2, gekuerzt: true });
-  const ueberlauf = await page.evaluate(() => {
-    const navigation = document.querySelector<HTMLElement>("nav.nav")!;
-    const marke = navigation.querySelector<HTMLElement>(".brand")!;
-    return { nav: navigation.scrollWidth - navigation.clientWidth, marke: marke.scrollWidth - marke.clientWidth };
-  });
-  expect(ueberlauf).toEqual({ nav: 0, marke: 0 });
-});
 
 // „Haben“ bleibt so groß und weiß wie ohne Firmennamen (18px, halbfett); der Name steht kleiner darunter, voll deckend
 // und im Grau der Navigation (--nav-ink), damit „Haben“ die Hauptzeile bleibt
@@ -239,7 +245,7 @@ test("das Zeichen ist fest quadratisch, am Desktop 40 und am Handy 36 Pixel, auc
   expect(zeichenLinks).toBe(symbolLinks);
 });
 
-test("am Handy bleibt zwischen Name und Menüknopf Platz", async ({ page }) => {
+test("am Handy bleibt zwischen Name und Menüknopf Platz, und auch ein langer Name klappt nicht auf", async ({ page }) => {
   const abstaende: Record<string, number> = {};
   for (const breite of [375, 320]) {
     await page.setViewportSize({ width: breite, height: 812 });
@@ -251,6 +257,10 @@ test("am Handy bleibt zwischen Name und Menüknopf Platz", async ({ page }) => {
       const knopf = document.querySelector(".nav-toggle")!.getBoundingClientRect();
       return Math.round(knopf.left - name.right);
     });
+    await marke(page).hover();
+    await expect(voll(page), `${breite}px`).not.toBeVisible();
+    await marke(page).focus();
+    await expect(voll(page), `${breite}px`).not.toBeVisible();
   }
   expect(abstaende["375px"]).toBeGreaterThanOrEqual(8);
   expect(abstaende["320px"]).toBeGreaterThanOrEqual(8);
@@ -263,133 +273,104 @@ test("am Handy bleibt zwischen Name und Menüknopf Platz", async ({ page }) => {
 const voll = (page: Page) => nav(page).locator(".brand-firma-voll");
 const marke = (page: Page) => nav(page).locator(".brand");
 
-test("ein langer Name klappt beim Überfahren nach unten ganz auf, ohne die Marke zu verschieben", async ({ page }) => {
+test("ein langer Name klappt mit Tastaturfokus und beim Überfahren ganz auf, ohne die Marke zu verschieben; Escape, Verlassen und Mausklick", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(nav(page).getByText(FIRMA)).toBeVisible();
   await nameSetzen(page, LANG);
-  const lage = () =>
-    page.evaluate(() => ({
-      mark: document.querySelector(".brand-mark")!.getBoundingClientRect().top,
-      firma: document.querySelector(".brand-firma")!.getBoundingClientRect().top,
-    }));
-  const vorher = await lage();
-  await expect(voll(page)).toHaveCount(0);
-  await marke(page).hover();
-  await expect(voll(page)).toBeVisible();
-  await expect(voll(page)).toHaveText(LANG);
-  await expect(voll(page)).toHaveAttribute("aria-hidden", "true");
-  expect(await lage()).toEqual(vorher);
-  const gemessen = await page.evaluate(() => {
-    const el = document.querySelector<HTMLElement>(".brand-firma-voll")!;
-    const rahmen = el.getBoundingClientRect();
-    const navigation = document.querySelector<HTMLElement>("nav.nav")!.getBoundingClientRect();
-    const mitte = document.elementFromPoint(rahmen.left + rahmen.width / 2, rahmen.top + rahmen.height - 4);
-    const zeichen = document.querySelector<HTMLElement>(".brand-mark")!.getBoundingClientRect();
-    const haben = document.querySelector<HTMLElement>(".brand-text")!.getBoundingClientRect();
-    const name = document.querySelector<HTMLElement>(".brand-firma")!.getBoundingClientRect();
-    return {
-      // Das Zeichen „H“ und die Zeile „Haben“ bleiben frei; der Text steht dort, wo vorher der gekürzte Name stand
-      zeichenFrei: rahmen.left >= zeichen.right || rahmen.top >= zeichen.bottom,
-      habenFrei: rahmen.top >= haben.top + (name.top - haben.top) - 6,
-      textGleich: Math.abs(el.getBoundingClientRect().left - name.left) <= 8 + 1,
-      ganz: el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth,
-      inDerNavigation: rahmen.left >= navigation.left && rahmen.right <= navigation.right,
-      oben: el.contains(mitte),
-      hintergrund: getComputedStyle(el).backgroundColor,
-      navAktiv: (() => {
-        const probe = document.createElement("span");
-        probe.style.backgroundColor = "var(--nav-active)";
-        document.querySelector(".nav")!.append(probe);
-        const farbe = getComputedStyle(probe).backgroundColor;
-        probe.remove();
-        return farbe;
-      })(),
-    };
-  });
-  expect(gemessen.zeichenFrei).toBe(true);
-  expect(gemessen.habenFrei).toBe(true);
-  expect(gemessen.textGleich).toBe(true);
-  expect(gemessen.ganz).toBe(true);
-  expect(gemessen.inDerNavigation).toBe(true);
-  expect(gemessen.oben).toBe(true);
-  expect(gemessen.hintergrund).toBe(gemessen.navAktiv);
-  await page.mouse.move(900, 500);
-  await expect(voll(page)).toHaveCount(0);
-});
-
-test("der aufgeklappte Name bleibt unter dem Zeiger und mit Fokus, Escape schließt ihn", async ({ page }) => {
-  await page.goto("/");
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await nameSetzen(page, LANG);
-  await marke(page).hover();
-  await expect(voll(page)).toBeVisible();
-  // Mit dem Zeiger auf dem aufgeklappten Namen bleibt er offen
-  await voll(page).hover();
-  await expect(voll(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(voll(page)).toHaveCount(0);
-  // Mit der Tastatur: Fokus auf „Haben“ öffnet, Escape schließt, Verlassen des Links ebenso
-  await page.mouse.move(900, 500);
-  await marke(page).focus();
-  await expect(voll(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(voll(page)).toHaveCount(0);
-  await marke(page).blur();
-  await marke(page).focus();
-  await expect(voll(page)).toBeVisible();
-  await page.keyboard.press("Tab");
-  await expect(voll(page)).toHaveCount(0);
-});
-
-// WCAG 1.4.13 („persistent“): Steht der Fokus per Tastatur auf „Haben“, schließt ein Zeiger, der darüberfährt und wieder
-// weggeht, den Namen nicht. Nach einem Mausklick (Fokus ohne Tastaturfokus) schließt das Verlassen ihn dagegen, sonst
-// bliebe er nach jedem Klick offen
-test("mit Tastaturfokus bleibt der Name offen, auch wenn der Zeiger darüberfährt und weggeht", async ({ page }) => {
-  await page.goto("/");
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await nameSetzen(page, LANG);
-  await page.mouse.move(900, 500);
-  for (let i = 0; i < 10 && !(await marke(page).evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
-  await expect(marke(page)).toBeFocused();
-  await expect(voll(page)).toBeVisible();
-  await marke(page).hover();
-  await page.mouse.move(900, 500);
-  await expect(voll(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(voll(page)).toHaveCount(0);
-});
-
-test("nach einem Mausklick schließt das Verlassen des Zeigers den Namen", async ({ page }) => {
-  await page.goto("/");
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await nameSetzen(page, LANG);
-  await marke(page).hover();
-  await expect(voll(page)).toBeVisible();
-  await marke(page).click();
-  await page.mouse.move(900, 500);
-  await expect(voll(page)).toHaveCount(0);
-});
-
-test("ein Name, der in zwei Zeilen passt, klappt nicht auf", async ({ page }) => {
-  await page.goto("/");
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await marke(page).hover();
-  await expect(voll(page)).toHaveCount(0);
-  await marke(page).focus();
-  await expect(voll(page)).toHaveCount(0);
-});
-
-test("am Handy klappt nichts auf, auch bei einem langen Namen", async ({ page }) => {
-  for (const breite of [375, 320]) {
-    await page.setViewportSize({ width: breite, height: 812 });
-    await page.goto("/");
-    await expect(nav(page).getByText(FIRMA)).toBeVisible();
-    await nameSetzen(page, LANG);
+  // WCAG 1.4.13 („persistent“): Steht der Fokus per Tastatur auf „Haben“, schließt ein Zeiger, der darüberfährt und wieder
+  // weggeht, den Namen nicht. Nach einem Mausklick (Fokus ohne Tastaturfokus) schließt das Verlassen ihn dagegen, sonst
+  // bliebe er nach jedem Klick offen
+  await test.step("mit Tastaturfokus bleibt der Name offen, auch wenn der Zeiger darüberfährt und weggeht", async () => {
+    await page.mouse.move(900, 500);
+    for (let i = 0; i < 10 && !(await marke(page).evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
+    await expect(marke(page)).toBeFocused();
+    await expect(voll(page)).toBeVisible();
     await marke(page).hover();
-    await expect(voll(page), `${breite}px`).not.toBeVisible();
+    await page.mouse.move(900, 500);
+    await expect(voll(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(voll(page)).toHaveCount(0);
+    await marke(page).blur();
+  });
+  await test.step("ein langer Name klappt beim Überfahren nach unten ganz auf, ohne die Marke zu verschieben", async () => {
+    const lage = () =>
+      page.evaluate(() => ({
+        mark: document.querySelector(".brand-mark")!.getBoundingClientRect().top,
+        firma: document.querySelector(".brand-firma")!.getBoundingClientRect().top,
+      }));
+    const vorher = await lage();
+    await expect(voll(page)).toHaveCount(0);
+    await marke(page).hover();
+    await expect(voll(page)).toBeVisible();
+    await expect(voll(page)).toHaveText(LANG);
+    await expect(voll(page)).toHaveAttribute("aria-hidden", "true");
+    expect(await lage()).toEqual(vorher);
+    const gemessen = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>(".brand-firma-voll")!;
+      const rahmen = el.getBoundingClientRect();
+      const navigation = document.querySelector<HTMLElement>("nav.nav")!.getBoundingClientRect();
+      const mitte = document.elementFromPoint(rahmen.left + rahmen.width / 2, rahmen.top + rahmen.height - 4);
+      const zeichen = document.querySelector<HTMLElement>(".brand-mark")!.getBoundingClientRect();
+      const haben = document.querySelector<HTMLElement>(".brand-text")!.getBoundingClientRect();
+      const name = document.querySelector<HTMLElement>(".brand-firma")!.getBoundingClientRect();
+      return {
+        // Das Zeichen „H“ und die Zeile „Haben“ bleiben frei; der Text steht dort, wo vorher der gekürzte Name stand
+        zeichenFrei: rahmen.left >= zeichen.right || rahmen.top >= zeichen.bottom,
+        habenFrei: rahmen.top >= haben.top + (name.top - haben.top) - 6,
+        textGleich: Math.abs(el.getBoundingClientRect().left - name.left) <= 8 + 1,
+        ganz: el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth,
+        inDerNavigation: rahmen.left >= navigation.left && rahmen.right <= navigation.right,
+        oben: el.contains(mitte),
+        hintergrund: getComputedStyle(el).backgroundColor,
+        navAktiv: (() => {
+          const probe = document.createElement("span");
+          probe.style.backgroundColor = "var(--nav-active)";
+          document.querySelector(".nav")!.append(probe);
+          const farbe = getComputedStyle(probe).backgroundColor;
+          probe.remove();
+          return farbe;
+        })(),
+      };
+    });
+    expect(gemessen.zeichenFrei).toBe(true);
+    expect(gemessen.habenFrei).toBe(true);
+    expect(gemessen.textGleich).toBe(true);
+    expect(gemessen.ganz).toBe(true);
+    expect(gemessen.inDerNavigation).toBe(true);
+    expect(gemessen.oben).toBe(true);
+    expect(gemessen.hintergrund).toBe(gemessen.navAktiv);
+    await page.mouse.move(900, 500);
+    await expect(voll(page)).toHaveCount(0);
+  });
+  await test.step("der aufgeklappte Name bleibt unter dem Zeiger und mit Fokus, Escape schließt ihn", async () => {
+    await marke(page).hover();
+    await expect(voll(page)).toBeVisible();
+    // Mit dem Zeiger auf dem aufgeklappten Namen bleibt er offen
+    await voll(page).hover();
+    await expect(voll(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(voll(page)).toHaveCount(0);
+    // Mit der Tastatur: Fokus auf „Haben“ öffnet, Escape schließt, Verlassen des Links ebenso
+    await page.mouse.move(900, 500);
     await marke(page).focus();
-    await expect(voll(page), `${breite}px`).not.toBeVisible();
-  }
+    await expect(voll(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(voll(page)).toHaveCount(0);
+    await marke(page).blur();
+    await marke(page).focus();
+    await expect(voll(page)).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(voll(page)).toHaveCount(0);
+  });
+  await test.step("nach einem Mausklick schließt das Verlassen des Zeigers den Namen", async () => {
+    await marke(page).hover();
+    await expect(voll(page)).toBeVisible();
+    await marke(page).click();
+    await page.mouse.move(900, 500);
+    await expect(voll(page)).toHaveCount(0);
+  });
 });
 
 // Escape gehört zuerst dem aufgeklappten Namen: In der Belegansicht führt Escape sonst zurück zur Liste, und wer nur den
@@ -408,36 +389,37 @@ async function ersterBeleg(page: Page): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
-test("Escape schließt in der Belegansicht nur den aufgeklappten Namen und bleibt im Beleg", async ({ page }) => {
-  const pfad = await ersterBeleg(page);
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await nameSetzen(page, LANG);
-  await marke(page).hover();
-  await expect(voll(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(voll(page)).toHaveCount(0);
-  // Ginge Escape auch an die Seite, hätte sie die Navigation zur Liste jetzt angestoßen
-  await abgearbeitet(page);
-  expect(new URL(page.url()).pathname).toBe(pfad);
-  // Mit Tastaturfokus auf „Haben“ ebenso
-  await page.mouse.move(900, 500);
-  await marke(page).focus();
-  await expect(voll(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(voll(page)).toHaveCount(0);
-  // Ginge Escape auch an die Seite, hätte sie die Navigation zur Liste jetzt angestoßen
-  await abgearbeitet(page);
-  expect(new URL(page.url()).pathname).toBe(pfad);
-});
-
-test("Escape bei geschlossenem Namen führt in der Belegansicht weiter zur Liste", async ({ page }) => {
-  await ersterBeleg(page);
-  await expect(nav(page).getByText(FIRMA)).toBeVisible();
-  await expect(voll(page)).toHaveCount(0);
-  await page.mouse.move(900, 500);
-  // Die Seite reagiert erst nach dem Hydrieren auf Escape; bis dahin wiederholen, es geht nur ums Ergebnis
-  await expect(async () => {
+test("Escape schließt in der Belegansicht zuerst den aufgeklappten Namen; ist er zu, führt Escape zur Liste", async ({ page }) => {
+  await test.step("Escape schließt in der Belegansicht nur den aufgeklappten Namen und bleibt im Beleg", async () => {
+    const pfad = await ersterBeleg(page);
+    await expect(nav(page).getByText(FIRMA)).toBeVisible();
+    await nameSetzen(page, LANG);
+    await marke(page).hover();
+    await expect(voll(page)).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(/\/belege(\?.*)?$/, { timeout: 1_000 });
-  }).toPass();
+    await expect(voll(page)).toHaveCount(0);
+    // Ginge Escape auch an die Seite, hätte sie die Navigation zur Liste jetzt angestoßen
+    await abgearbeitet(page);
+    expect(new URL(page.url()).pathname).toBe(pfad);
+    // Mit Tastaturfokus auf „Haben“ ebenso
+    await page.mouse.move(900, 500);
+    await marke(page).focus();
+    await expect(voll(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(voll(page)).toHaveCount(0);
+    // Ginge Escape auch an die Seite, hätte sie die Navigation zur Liste jetzt angestoßen
+    await abgearbeitet(page);
+    expect(new URL(page.url()).pathname).toBe(pfad);
+  });
+  await test.step("Escape bei geschlossenem Namen führt in der Belegansicht weiter zur Liste", async () => {
+    // Fokus wie nach dem Öffnen auf dem Inhalt
+    await page.locator("main.main").focus();
+    await expect(voll(page)).toHaveCount(0);
+    await page.mouse.move(900, 500);
+    // Die Seite reagiert erst nach dem Hydrieren auf Escape; bis dahin wiederholen, es geht nur ums Ergebnis
+    await expect(async () => {
+      await page.keyboard.press("Escape");
+      await expect(page).toHaveURL(/\/belege(\?.*)?$/, { timeout: 1_000 });
+    }).toPass();
+  });
 });

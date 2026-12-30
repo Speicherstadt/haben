@@ -2,6 +2,7 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { EuerResult } from "@haben/core";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { dkbCsv } from "../bank/test-kontoauszug.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -230,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     ["SKR03", "soll"],
     ["SKR04", "ist"],
   ] as const)("%s, %s: ein Jahr mit allem", (kr, versteuerung) => {
-    it("die Summe der Betriebe ist die gemeinsame EÜR (Invariante)", async () => {
+    nachts("die Summe der Betriebe ist die gemeinsame EÜR (Invariante)", async () => {
       await reset(kr, versteuerung);
       await rechnung("2025-09-05", 300_000, "BER", [["2025-10-01", 357_000]]);
       await rechnung("2025-09-06", 100_000, "PV", [["2025-10-02", 119_000]]);
@@ -320,7 +321,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     });
   });
 
-  it("Rechnung Beratung, in zwei Teilen über den Jahreswechsel bezahlt: der Anteil zählt im Jahr der Zahlung", async () => {
+  nachts("Rechnung Beratung, in zwei Teilen über den Jahreswechsel bezahlt: der Anteil zählt im Jahr der Zahlung", async () => {
     await reset("SKR04", "ist");
     await rechnung("2025-12-05", 100_000, "BER", [
       ["2025-12-20", 59_500],
@@ -397,7 +398,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
     expect((await annual.euerYear(2025, betriebe.BER)).figures.einlagen ?? 0).toBe(0);
   });
 
-  it.each(["SKR03", "SKR04"] as const)(
+  nachts.each(["SKR03", "SKR04"] as const)(
     "Anlage Photovoltaik als Beleg (%s), privat bezahlt: die Einlage zählt bei Photovoltaik (Anlagekonto als übrige Zeile der Buchung)",
     async (kr) => {
       await reset(kr, "ist");
@@ -825,7 +826,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage EÜR je Betrieb (Postgres, #484)", { t
       await expect(annual.euerYear(2025, "00000000-0000-4000-8000-000000000000")).rejects.toThrow(/Betrieb/);
     });
 
-    it("REST: ohne Parameter bytegleich zur bisherigen CSV, mit ?betrieb= die Zeilen des Betriebs, unbekannter Betrieb 404", async () => {
+    nachts("REST: ohne Parameter bytegleich zur bisherigen CSV, mit ?betrieb= die Zeilen des Betriebs, unbekannter Betrieb 404", async () => {
       await reset("SKR03", "ist");
       await rechnung("2025-09-05", 100_000, "PV", [["2025-10-01", 119_000]]);
       const { Route } = await import("../../../routes/api/auswertungen/$jahr.ts");

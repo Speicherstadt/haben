@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { FAELLE, type Fall, kost1Korrektur, minus, NACHGETRAGEN, OHNE, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
@@ -41,7 +41,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     return { id, verrechnung };
   }
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach der Verrechnung mindert nur, was bleibt",
     async (fall) => {
       const { id } = await angezahlt(fall);
@@ -71,7 +71,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto vor der Korrektur, danach fällt der Rest aus",
     async (fall) => {
       await firma(fall);
@@ -85,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // 59,00 € Skonto sind 9,42 € Umsatzsteuer, 8,56 € bei „PV“ und 0,86 € bei „LEHRE“; der Rest folgt der Korrektur
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
+  nachts.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
     "$versteuerung, Leistung $leistung: Skonto vor der Korrektur, diese teils verrechnet und teils erstattet",
     async (fall) => {
       await firma(fall);
@@ -100,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach einer erstatteten Korrektur mindert nur, was bleibt",
     async (fall) => {
       await firma(fall);
@@ -115,7 +115,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Die offene Korrektur nimmt 7 % und „LEHRE“ ganz zurück (#3906): 23,80 € Skonto sind 20,00 € und 3,80 € Umsatzsteuer bei „PV“
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Skonto nach Teilzahlung bei offener Korrektur eines ganzen Steuersatzes",
     async (fall) => {
       await firma(fall);
@@ -135,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
 
   // Die offene Korrektur hängt 100,00 € zu 19 % auf „LEHRE“ um und nimmt 50,00 € zu 7 % zurück. 27,25 € Skonto sind 2 % vom Rest:
   // zu 19 % 3,80 € Umsatzsteuer bei „PV“ und 0,38 € bei „LEHRE“, zu 7 % 0,07 € bei „PV“
-  it.each(paarweise(FAELLE.flatMap((fall) => [0, 59_500].map((angezahlt) => ({ ...fall, angezahlt })))))(
+  nachts.each(paarweise(FAELLE.flatMap((fall) => [0, 59_500].map((angezahlt) => ({ ...fall, angezahlt })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, angezahlt $angezahlt: Skonto, während die umhängende Korrektur offen ist (#3963)",
     async ({ angezahlt, ...fall }) => {
       await firma(fall);
@@ -153,7 +153,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Nur die Kostenstelle: Wie viel des Skontos der zurückgenommene Satz trägt, entscheiden die Steueranteile (invoiceTaxSharesWithRecorded)
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.leistung === null))(
+  nachts.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03" && f.leistung === null))(
     "$versteuerung: Skonto nach einer Korrektur, die einen ganzen Steuersatz zurücknimmt, bleibt bei der Kostenstelle",
     async (fall) => {
       await firma(fall);
@@ -168,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Forderungsausfall des Rests nach einer Teilzahlung",
     async (fall) => {
       const { id } = await angezahlt(fall);
@@ -180,7 +180,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: Forderungsausfall, während die Korrektur noch offen ist",
     async (fall) => {
       await firma(fall);
@@ -195,24 +195,28 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Zwei Skonti, zwei Korrekturen und zwei Zahlungen, jede für sich gerundet: Je Satz bleibt ein Cent, je KOST1 nicht mehr
-  it("ist, ohne Leistungsdatum: ein Cent aus Rundung hält nicht den ganzen Rest je KOST1 fest", async () => {
-    await firma({ kontenrahmen: "SKR03", versteuerung: "ist", leistung: null });
-    const pv = { netto: 21_853, satz: 700 as const, kost1: "PV" as const };
-    const lehre = { netto: 91_667, satz: 700 as const, kost1: "LEHRE" as const };
-    const id = await rechnung([pv, lehre]);
-    const korrekturen = [await korrektur(id, [minus(lehre)]), await korrektur(id, [{ ...pv, netto: -9_321 }])];
-    await skonto(id, 704, "2026-10-03");
-    await skonto(id, 1_225, "2026-10-04");
-    await zahle(id, 21_025, "2026-10-05");
-    await zahle(id, 7_639, "2026-10-06");
-    await verrechne(id, korrekturen[0]!, 90_873);
-    await zahle(korrekturen[0]!, -7_210, "2026-11-20");
-    await zahle(korrekturen[1]!, -9_973, "2026-11-20");
-    const reste = Object.values((await steuer()).nichtFaellig);
-    expect(Math.max(0, ...reste.map(Math.abs))).toBeLessThanOrEqual(1);
-  }, 60_000);
+  nachts(
+    "ist, ohne Leistungsdatum: ein Cent aus Rundung hält nicht den ganzen Rest je KOST1 fest",
+    async () => {
+      await firma({ kontenrahmen: "SKR03", versteuerung: "ist", leistung: null });
+      const pv = { netto: 21_853, satz: 700 as const, kost1: "PV" as const };
+      const lehre = { netto: 91_667, satz: 700 as const, kost1: "LEHRE" as const };
+      const id = await rechnung([pv, lehre]);
+      const korrekturen = [await korrektur(id, [minus(lehre)]), await korrektur(id, [{ ...pv, netto: -9_321 }])];
+      await skonto(id, 704, "2026-10-03");
+      await skonto(id, 1_225, "2026-10-04");
+      await zahle(id, 21_025, "2026-10-05");
+      await zahle(id, 7_639, "2026-10-06");
+      await verrechne(id, korrekturen[0]!, 90_873);
+      await zahle(korrekturen[0]!, -7_210, "2026-11-20");
+      await zahle(korrekturen[1]!, -9_973, "2026-11-20");
+      const reste = Object.values((await steuer()).nichtFaellig);
+      expect(Math.max(0, ...reste.map(Math.abs))).toBeLessThanOrEqual(1);
+    },
+    60_000,
+  );
 
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+  nachts.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
     "$versteuerung, Leistung $leistung: aufgehobenes Skonto und aufgehobene Zahlung hinterlassen nichts",
     async (fall) => {
       const { id } = await angezahlt(fall);
@@ -254,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
+  nachts.each(FAELLE.filter((f) => f.kontenrahmen === "SKR04"))(
     "$versteuerung, Leistung $leistung: Bareinnahmen vor und nach der Verrechnung",
     async (fall) => {
       await firma(fall);
@@ -272,7 +276,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Alle Positionen haben denselben Satz; der Mix der Rechnung ändert sich durch die Korrektur nur je KOST1
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+  nachts.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
     "$versteuerung, Leistung $leistung: Storno und Erstattung nach der Verrechnung",
     async (fall) => {
       const { id, verrechnung } = await angezahlt(fall);
@@ -286,7 +290,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Die Zahlung nach dem Skonto gleicht aus, dass es nur „PV“ gemindert hat; ohne das Skonto muss auch das wieder weg
-  it.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
+  nachts.each(FAELLE.filter((f) => f.kontenrahmen === "SKR03"))(
     "$versteuerung, Leistung $leistung: Skonto bei offener Korrektur aufgehoben, dann Storno und Erstattung",
     async (fall) => {
       await firma(fall);
@@ -304,7 +308,9 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
   );
 
   // Die Erstattung der Korrektur gleicht beide Kostenstellen aus; die Erstattung auf das Storno nimmt auch das zurück
-  it.each(paarweise(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst })))))(
+  nachts.each(
+    paarweise(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst })))),
+  )(
     "$versteuerung, Leistung $leistung, Rechnung zuerst $rechnungZuerst: Storno einer Rechnung, deren Korrektur erstattet ist",
     async ({ rechnungZuerst, ...fall }) => {
       await firma(fall);
@@ -321,7 +327,9 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it.each(paarweise(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst })))))(
+  nachts.each(
+    paarweise(FAELLE.filter((f) => f.kontenrahmen === "SKR03").flatMap((fall) => [true, false].map((rechnungZuerst) => ({ ...fall, rechnungZuerst })))),
+  )(
     "$versteuerung, Leistung $leistung, Rechnung zuerst $rechnungZuerst: Storno nach teils verrechneter, teils erstatteter Korrektur",
     async ({ rechnungZuerst, ...fall }) => {
       await firma(fall);
@@ -337,21 +345,25 @@ describe.skipIf(!testDatabaseUrl)("Korrektur einer Kostenstelle: Ausbuchung, Kas
     60_000,
   );
 
-  it("ist, ohne Leistungsdatum: Storno räumt auch, was die Erstattung der Korrektur ohne KOST1 gebucht hat", async () => {
-    await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung: null });
-    const id = await rechnung();
-    const korrekturId = await korrektur(id);
-    await zahle(korrekturId, -5_000, "2026-09-12");
-    await ohneKost1AnSteuer();
-    const verrechnung = await verrechne(id, korrekturId, 6_900);
-    await zahle(id, 124_000, "2026-10-01");
-    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-05", "Auftrag geplatzt");
-    await stornieren(id, false);
-    expect((await steuer()).faellig).toEqual({});
-  }, 60_000);
+  nachts(
+    "ist, ohne Leistungsdatum: Storno räumt auch, was die Erstattung der Korrektur ohne KOST1 gebucht hat",
+    async () => {
+      await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung: null });
+      const id = await rechnung();
+      const korrekturId = await korrektur(id);
+      await zahle(korrekturId, -5_000, "2026-09-12");
+      await ohneKost1AnSteuer();
+      const verrechnung = await verrechne(id, korrekturId, 6_900);
+      await zahle(id, 124_000, "2026-10-01");
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-05", "Auftrag geplatzt");
+      await stornieren(id, false);
+      expect((await steuer()).faellig).toEqual({});
+    },
+    60_000,
+  );
 
   // Die erste Zahlung bleibt stehen, wie sie ohne KOST1 gebucht ist; der Ausfall gehört ganz „PV“
-  it.each([null, "2026-09-01"])(
+  nachts.each([null, "2026-09-01"])(
     "ist, Leistung %s: Umsatzsteuer der ersten Zahlung ohne KOST1, danach fällt der Rest aus",
     async (leistung) => {
       await firma({ kontenrahmen: "SKR04", versteuerung: "ist", leistung });

@@ -143,7 +143,7 @@ jobs:
       # Alarmregeln für dieselben Metriken mit ihren Unit-Tests (#1871)
       - run: docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint promtool prom/prometheus:v3.5.0 test rules scripts/metriken/regeln.test.yml
 
-  # Acht Teile parallel, nach gemessener Dauer verteilt (scripts/ci/test-teil.ts, vitest-laufzeiten.json); jeder migriert
+  # Sieben Teile parallel, nach gemessener Dauer verteilt (scripts/ci/test-teil.ts, vitest-laufzeiten.json); jeder migriert
   # seine eigene Vorlage. Ein Teil mehr: eine Zahl mehr in der Matrix
   test-teil:
     needs: changes
@@ -152,7 +152,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [1, 2, 3, 4, 5, 6, 7, 8]
+        teil: [1, 2, 3, 4, 5, 6, 7]
     services:
       postgres:
         image: postgres:19
@@ -201,13 +201,13 @@ jobs:
           HABEN_ALLE_KOMBINATIONEN: ${{ github.event_name != 'pull_request' && !(github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '' }}
           TEST_DATABASE_URL: postgres://haben:haben@localhost:5432/haben_test
           TMPDIR: /dev/shm
-      # Budget je Teil 8 Minuten (docs/entwicklung-tests.md, Tests): ab 7:30 eine Warnung, kein Fehlschlag
+      # Budget je Teil 9 Minuten (docs/entwicklung-tests.md, Tests): ab 8:30 eine Warnung, kein Fehlschlag
       - name: Dauer des Teils
         if: always() && env.TEST_START != ''
         run: |
           dauer=$(( $(date +%s) - TEST_START ))
           echo "Vitest-Teil ${{ matrix.teil }}/${{ strategy.job-total }}: $((dauer / 60)):$(printf %02d $((dauer % 60))) min" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$dauer" -gt 450 ]; then echo "::warning::Vitest-Teil ${{ matrix.teil }}/${{ strategy.job-total }} brauchte ${dauer} s, Budget 480 s"; fi
+          if [ "$dauer" -gt 510 ]; then echo "::warning::Vitest-Teil ${{ matrix.teil }}/${{ strategy.job-total }} brauchte ${dauer} s, Budget 540 s"; fi
 
   # Das Image der Nutzer enthält kein Poppler: Was mit PDFs arbeitet, muss ohne auskommen. test-teil prüft dieselben Dateien
   # mit Poppler, um die erzeugten PDFs unabhängig zu prüfen

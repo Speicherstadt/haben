@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 const grenze = vi.hoisted(() => ({ aus: false }));
@@ -162,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
     );
 
   describe("Leistung im Jahr 1026", () => {
-    it.each(paarweise(FAELLE))(
+    nachts.each(paarweise(FAELLE))(
       "unbezahlt storniert: 2026 bleibt unberührt, die neue Rechnung zählt ganz (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -217,7 +217,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
   });
 
   describe("Leistung im Jahr 2206, Rechnung von 2026", () => {
-    it.each(paarweise(FAELLE))(
+    nachts.each(paarweise(FAELLE))(
       "lässt sich stornieren (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -230,7 +230,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       60_000,
     );
 
-    it.each(paarweise(FAELLE))(
+    nachts.each(paarweise(FAELLE))(
       "nimmt Zahlung und Storno danach an, die Steuer steht am Tag des Geldes (%s, %s, %s)",
       async (kontenrahmen, versteuerung, rechtsform) => {
         await firma(kontenrahmen, versteuerung, rechtsform);
@@ -248,7 +248,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
     );
   });
 
-  it.each(paarweise(FAELLE))(
+  nachts.each(paarweise(FAELLE))(
     "Leistung 2206, Zahlung wieder gelöst: Die Steuer verlässt 2026 (%s, %s, %s)",
     async (kontenrahmen, versteuerung, rechtsform) => {
       await firma(kontenrahmen, versteuerung, rechtsform);
@@ -275,7 +275,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
     60_000,
   );
 
-  it.each([
+  nachts.each([
     ["soll", "einzelunternehmen"],
     ["soll", "gmbh"],
     ["ist", "gmbh"],
@@ -299,7 +299,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       60_000,
     );
 
-    it.each(ALLGEMEIN)(
+    nachts.each(ALLGEMEIN)(
       "schon früher am Tag des Stornos gebucht: Die Quellen folgen dem Journal (%s, %s)",
       async (kontenrahmen, versteuerung) => {
         await firma(kontenrahmen, versteuerung);
@@ -315,7 +315,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
       60_000,
     );
 
-    it.each(ALLGEMEIN)(
+    nachts.each(ALLGEMEIN)(
       "19 % ohne Leistungsdatum und steuerfrei: das Storno mindert keine Kennzahl von 2026 (%s, %s)",
       async (kontenrahmen, versteuerung) => {
         await firma(kontenrahmen, versteuerung);
@@ -330,7 +330,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen mit vertipptem Jahr aufheben (Post
   });
 
   describe("Wechsel des Kontenrahmens nach der Rechnung", () => {
-    it.each([null, FALSCH])("Soll: Das Storno wird mit Begründung abgelehnt, nichts ändert sich (Leistung %s)", async (leistung) => {
+    nachts.each([null, FALSCH])("Soll: Das Storno wird mit Begründung abgelehnt, nichts ändert sich (Leistung %s)", async (leistung) => {
       await firma("SKR03", "soll");
       const alt = await alteRechnung(FALSCH, leistung);
       await sql`update company set kontenrahmen = 'SKR04'`;

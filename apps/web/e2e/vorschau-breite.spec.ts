@@ -59,63 +59,64 @@ test("Rechnung: Vorschau breiter ziehen behält die Eingaben, bleibt nach dem Ne
   expect(await page.evaluate(() => localStorage.getItem("haben-vorschau-breite"))).toBeNull();
 });
 
-test("Rechnung: Griff mit der Tastatur, benannt und mit Wert; am Handy und ohne angeheftete Vorschau fehlt er", async ({ page }) => {
+test("Rechnung: Griff 16 px breit (am Tablet 24 px), Klick, rechte Taste und Strg+Pfeil merken nichts, Tastatur mit Namen und Wert, am Handy und ohne Vorschau keiner", async ({
+  page,
+  browser,
+}) => {
   await gehe(page, "/rechnungen/neu");
-  await expect(rechnung(page)).toBeVisible();
-  const wert = async () => Number(await griff(page).getAttribute("aria-valuenow"));
-  const vorher = await wert();
-  await griff(page).focus();
-  // Die Vorschau steht rechts: Pfeil nach links verschiebt die Grenze nach links und macht sie breiter
-  await page.keyboard.press("ArrowLeft");
-  await expect.poll(wert).toBeGreaterThan(vorher);
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(wert).toBe(vorher);
-  await page.keyboard.press("Home");
-  await expect.poll(() => breite(rechnung(page)).then(Math.round)).toBe(420);
-  await page.keyboard.press("End");
-  await expect.poll(() => breite(page.locator("#invoice-form")).then(Math.round)).toBe(640);
-  expect(await axeVerstoesse(page)).toEqual([]);
-  await page.keyboard.press("Enter");
-  await expect.poll(wert).toBe(vorher);
+  await test.step("Rechnung am Tablet quer: Der Griff ist mit dem Finger 24 px breit, mit der Maus so breit wie der Abstand", async () => {
+    expect(await breite(griff(page))).toBe(16);
+    const tablet = await browser.newPage({ storageState: SESSION, viewport: { width: 1470, height: 900 }, hasTouch: true, isMobile: true });
+    await gehe(tablet, "/rechnungen/neu");
+    expect(await breite(griff(tablet))).toBe(24);
+    await tablet.close();
+  });
+  await test.step("Rechnung: Klick ohne Ziehen, Ziehen mit der rechten Taste und Strg+Pfeil merken sich keine Breite", async () => {
+    const gemerkt = () => page.evaluate(() => localStorage.getItem("haben-vorschau-breite"));
+    const box = (await griff(page).locator(".preview-splitter-grip").boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
 
-  await page.setViewportSize(HANDY);
-  await expect(griff(page)).toHaveCount(0);
-  await page.setViewportSize(LAPTOP);
-  await rechnung(page).getByRole("button", { name: "Ausblenden" }).click();
-  await expect(griff(page)).toHaveCount(0);
-});
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await bilder(page);
+    expect(await gemerkt(), "Klick").toBeNull();
 
-test("Rechnung: Klick ohne Ziehen, Ziehen mit der rechten Taste und Strg+Pfeil merken sich keine Breite", async ({ page }) => {
-  const gemerkt = () => page.evaluate(() => localStorage.getItem("haben-vorschau-breite"));
-  await gehe(page, "/rechnungen/neu");
-  const box = (await griff(page).locator(".preview-splitter-grip").boundingBox())!;
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(x - 40, y, { steps: 4 });
+    await page.mouse.up({ button: "right" });
+    await bilder(page);
+    expect(await gemerkt(), "rechte Taste").toBeNull();
 
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.up();
-  await bilder(page);
-  expect(await gemerkt(), "Klick").toBeNull();
+    await griff(page).focus();
+    await page.keyboard.press("Control+ArrowLeft");
+    await bilder(page);
+    expect(await gemerkt(), "Strg+Pfeil").toBeNull();
+  });
+  await test.step("Rechnung: Griff mit der Tastatur, benannt und mit Wert; am Handy und ohne angeheftete Vorschau fehlt er", async () => {
+    await expect(rechnung(page)).toBeVisible();
+    const wert = async () => Number(await griff(page).getAttribute("aria-valuenow"));
+    const vorher = await wert();
+    await griff(page).focus();
+    // Die Vorschau steht rechts: Pfeil nach links verschiebt die Grenze nach links und macht sie breiter
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(wert).toBeGreaterThan(vorher);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(wert).toBe(vorher);
+    await page.keyboard.press("Home");
+    await expect.poll(() => breite(rechnung(page)).then(Math.round)).toBe(420);
+    await page.keyboard.press("End");
+    await expect.poll(() => breite(page.locator("#invoice-form")).then(Math.round)).toBe(640);
+    expect(await axeVerstoesse(page)).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect.poll(wert).toBe(vorher);
 
-  await page.mouse.down({ button: "right" });
-  await page.mouse.move(x - 40, y, { steps: 4 });
-  await page.mouse.up({ button: "right" });
-  await bilder(page);
-  expect(await gemerkt(), "rechte Taste").toBeNull();
-
-  await griff(page).focus();
-  await page.keyboard.press("Control+ArrowLeft");
-  await bilder(page);
-  expect(await gemerkt(), "Strg+Pfeil").toBeNull();
-});
-
-test("Rechnung am Tablet quer: Der Griff ist mit dem Finger 24 px breit, mit der Maus so breit wie der Abstand", async ({ page, browser }) => {
-  await gehe(page, "/rechnungen/neu");
-  expect(await breite(griff(page))).toBe(16);
-  const tablet = await browser.newPage({ storageState: SESSION, viewport: { width: 1470, height: 900 }, hasTouch: true, isMobile: true });
-  await gehe(tablet, "/rechnungen/neu");
-  expect(await breite(griff(tablet))).toBe(24);
-  await tablet.close();
+    await page.setViewportSize(HANDY);
+    await expect(griff(page)).toHaveCount(0);
+    await page.setViewportSize(LAPTOP);
+    await rechnung(page).getByRole("button", { name: "Ausblenden" }).click();
+    await expect(griff(page)).toHaveCount(0);
+  });
 });
 
 test("Beleg: eingepasst wächst er mit, bleibt beim nächsten Beleg und hält die Mindestbreiten im schmaleren Fenster", async ({ page, browser }) => {

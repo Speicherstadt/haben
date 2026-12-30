@@ -17,7 +17,7 @@ const GRUND_MAX = 300;
 
 /**
  * Fehler am Konto, wie im Abrufprotokoll ohne Zugangsdaten. Dass der Abruf fehlschlug, sagt dort schon der Status. jsonb nimmt kein
- * halbes Surrogatpaar an, wie es im Text der Bank steht oder beim Kürzen entsteht: Der ganze Abrufstand ginge sonst verloren
+ * halbes Surrogatpaar an, wie es in einem fremden Text steht oder beim Kürzen entsteht: Der ganze Abrufstand ginge sonst verloren
  */
 export function kontoFehler(text: string) {
   const meldung = bereinigeMeldung(text.replace(/^Abruf fehlgeschlagen:\s*/, "")) ?? "Unbekannter Fehler";

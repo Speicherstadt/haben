@@ -2,6 +2,7 @@ import { parseDatevBuchungsstapel, datevAccountTotals } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /** #623: Eine bereits versteuerte Rechnung behält ihre Versteuerung nach dem Jahreswechsel (§ 20 UStG, UStAE 13.6 Abs. 3). */
@@ -166,60 +167,63 @@ describe.skipIf(!testDatabaseUrl)("Rücklastschrift und Wiederzahlung nach Verst
     for (const versteuerung of ["ist", "soll"] as const)
       for (const gmbh of [false, true])
         for (const method of ["Bank", "Kasse"] as const)
-          it(`${versteuerung} → ${versteuerung === "ist" ? "soll" : "ist"}: Rücklastschrift und Wiederzahlung über ${method} (${kontenrahmen}, ${gmbh ? "GmbH" : "Einzelunternehmen"})`, async () => {
-            const profile = { kontenrahmen, versteuerung, gmbh };
-            const original = await setup(profile);
-            const { invoice } = original;
-            const returned = await transaction(`12.01.${String(year).slice(-2)}`, `RUECKLASTSCHRIFT AM04 KD-1042-01 Rechnung ${invoice.number}`, "-1.190,00");
-            await bank.allocateDirectDebitReturn(actor, returned);
-            expect((await invoices.invoicePayments([invoice.id])).get(invoice.id)).toBe(0);
-            const january = { year, month: 1 };
-            expect.soft(await taxInMonth(1, profile)).toBe(versteuerung === "ist" ? -19_000 : 0);
-            expect
-              .soft(await vat.computeVatFigures(january))
-              .toMatchObject({ kz81: versteuerung === "ist" ? -100_000 : 0, tax81: versteuerung === "ist" ? -19_000 : 0 });
-            expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich(january)).zeilen)).toEqual([]);
-            if (!gmbh) {
-              expect.soft((await auswertungen.euerForYear(year)).gewinn).toBe(-119_000);
-              expect.soft(abgleich.abweichungen((await auswertungen.euerAbgleich(year)).zeilen)).toEqual([]);
-            }
-            if (method === "Bank") {
-              const repayment = await transaction(`08.02.${String(year).slice(-2)}`, `Wiederzahlung Rechnung ${invoice.number}`, "1.190,00");
-              await bank.allocate(actor, { kind: "invoice", transactionId: repayment, invoiceId: invoice.id, amount: 119_000 });
-            } else {
-              await bank.createCashInvoiceEntry(actor, { invoiceId: invoice.id, date: `${year}-02-08`, amount: 119_000 }, `${year}-02-08`);
-            }
-            expect((await invoices.invoicePayments([invoice.id])).get(invoice.id)).toBe(119_000);
-            expect.soft(await taxInMonth(2, profile)).toBe(versteuerung === "ist" ? 19_000 : 0);
-            expect
-              .soft(await vat.computeVatFigures({ year, month: 2 }))
-              .toMatchObject({ kz81: versteuerung === "ist" ? 100_000 : 0, tax81: versteuerung === "ist" ? 19_000 : 0 });
-            expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich({ year, month: 2 })).zeilen)).toEqual([]);
-            await expectDatevMatchesJournal();
-            if (!gmbh) {
-              expect.soft((await auswertungen.euerForYear(year)).gewinn).toBe(0);
-              expect.soft(abgleich.abweichungen((await auswertungen.euerAbgleich(year)).zeilen)).toEqual([]);
-            }
-            expect(await sql`select * from invoices where id = ${invoice.id}`).toEqual(original.originalInvoice);
-            expect(await sql`select * from journal_entries where date < ${`${year}-01-01`} order by id`).toEqual(original.originalEntries);
-            expect(
-              await sql`select l.* from journal_lines l join journal_entries e on e.id = l.entry_id where e.date < ${`${year}-01-01`} order by l.id`,
-            ).toEqual(original.originalLines);
-            expect(await sql`select * from vat_returns where id = ${original.oldReturn.id}`).toEqual(original.originalReturn);
-            expect(await vat.computeVatFigures({ year: previousYear, month: 12 })).toMatchObject({ kz81: 100_000, tax81: 19_000 });
-            if (method === "Bank") {
-              const [allocation] = await sql`select a.id from allocations a join bank_transactions b on b.id = a.transaction_id
-                where a.invoice_id = ${invoice.id} and b.booking_date = ${`${year}-02-08`} and a.reverses_id is null`;
-              // Aufhebung am Tag der Zahlung: der Test prüft die Periode, nicht das Aufhebungsdatum (#782)
-              await bank.reverseAllocation(actor, allocation!.id, `${year}-02-08`);
-              expect.soft(await taxInMonth(2, profile)).toBe(0);
-              expect.soft(await vat.computeVatFigures({ year, month: 2 })).toMatchObject({ kz81: 0, tax81: 0 });
-              const [payment] = await sql`select transaction_id from allocations where id = ${allocation!.id}`;
-              await bank.allocate(actor, { kind: "invoice", transactionId: payment!.transaction_id, invoiceId: invoice.id, amount: 119_000 });
+          nachts(
+            `${versteuerung} → ${versteuerung === "ist" ? "soll" : "ist"}: Rücklastschrift und Wiederzahlung über ${method} (${kontenrahmen}, ${gmbh ? "GmbH" : "Einzelunternehmen"})`,
+            async () => {
+              const profile = { kontenrahmen, versteuerung, gmbh };
+              const original = await setup(profile);
+              const { invoice } = original;
+              const returned = await transaction(`12.01.${String(year).slice(-2)}`, `RUECKLASTSCHRIFT AM04 KD-1042-01 Rechnung ${invoice.number}`, "-1.190,00");
+              await bank.allocateDirectDebitReturn(actor, returned);
+              expect((await invoices.invoicePayments([invoice.id])).get(invoice.id)).toBe(0);
+              const january = { year, month: 1 };
+              expect.soft(await taxInMonth(1, profile)).toBe(versteuerung === "ist" ? -19_000 : 0);
+              expect
+                .soft(await vat.computeVatFigures(january))
+                .toMatchObject({ kz81: versteuerung === "ist" ? -100_000 : 0, tax81: versteuerung === "ist" ? -19_000 : 0 });
+              expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich(january)).zeilen)).toEqual([]);
+              if (!gmbh) {
+                expect.soft((await auswertungen.euerForYear(year)).gewinn).toBe(-119_000);
+                expect.soft(abgleich.abweichungen((await auswertungen.euerAbgleich(year)).zeilen)).toEqual([]);
+              }
+              if (method === "Bank") {
+                const repayment = await transaction(`08.02.${String(year).slice(-2)}`, `Wiederzahlung Rechnung ${invoice.number}`, "1.190,00");
+                await bank.allocate(actor, { kind: "invoice", transactionId: repayment, invoiceId: invoice.id, amount: 119_000 });
+              } else {
+                await bank.createCashInvoiceEntry(actor, { invoiceId: invoice.id, date: `${year}-02-08`, amount: 119_000 }, `${year}-02-08`);
+              }
+              expect((await invoices.invoicePayments([invoice.id])).get(invoice.id)).toBe(119_000);
               expect.soft(await taxInMonth(2, profile)).toBe(versteuerung === "ist" ? 19_000 : 0);
+              expect
+                .soft(await vat.computeVatFigures({ year, month: 2 }))
+                .toMatchObject({ kz81: versteuerung === "ist" ? 100_000 : 0, tax81: versteuerung === "ist" ? 19_000 : 0 });
               expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich({ year, month: 2 })).zeilen)).toEqual([]);
-            }
-          });
+              await expectDatevMatchesJournal();
+              if (!gmbh) {
+                expect.soft((await auswertungen.euerForYear(year)).gewinn).toBe(0);
+                expect.soft(abgleich.abweichungen((await auswertungen.euerAbgleich(year)).zeilen)).toEqual([]);
+              }
+              expect(await sql`select * from invoices where id = ${invoice.id}`).toEqual(original.originalInvoice);
+              expect(await sql`select * from journal_entries where date < ${`${year}-01-01`} order by id`).toEqual(original.originalEntries);
+              expect(
+                await sql`select l.* from journal_lines l join journal_entries e on e.id = l.entry_id where e.date < ${`${year}-01-01`} order by l.id`,
+              ).toEqual(original.originalLines);
+              expect(await sql`select * from vat_returns where id = ${original.oldReturn.id}`).toEqual(original.originalReturn);
+              expect(await vat.computeVatFigures({ year: previousYear, month: 12 })).toMatchObject({ kz81: 100_000, tax81: 19_000 });
+              if (method === "Bank") {
+                const [allocation] = await sql`select a.id from allocations a join bank_transactions b on b.id = a.transaction_id
+                where a.invoice_id = ${invoice.id} and b.booking_date = ${`${year}-02-08`} and a.reverses_id is null`;
+                // Aufhebung am Tag der Zahlung: der Test prüft die Periode, nicht das Aufhebungsdatum (#782)
+                await bank.reverseAllocation(actor, allocation!.id, `${year}-02-08`);
+                expect.soft(await taxInMonth(2, profile)).toBe(0);
+                expect.soft(await vat.computeVatFigures({ year, month: 2 })).toMatchObject({ kz81: 0, tax81: 0 });
+                const [payment] = await sql`select transaction_id from allocations where id = ${allocation!.id}`;
+                await bank.allocate(actor, { kind: "invoice", transactionId: payment!.transaction_id, invoiceId: invoice.id, amount: 119_000 });
+                expect.soft(await taxInMonth(2, profile)).toBe(versteuerung === "ist" ? 19_000 : 0);
+                expect.soft(abgleich.abweichungen((await auswertungen.vatAbgleich({ year, month: 2 })).zeilen)).toEqual([]);
+              }
+            },
+          );
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const)
     for (const versteuerung of ["ist", "soll"] as const)

@@ -13,7 +13,6 @@ import { formatDate } from "../../../lib/format.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
-import { bereinigeMeldung } from "../abrufprotokoll/index.ts";
 import { syncStart } from "./abruf-beginn.ts";
 import { BankError } from "./bank-error.ts";
 import type { StoreBatchInput } from "./import-batch.ts";
@@ -60,8 +59,7 @@ async function umsaetzeHolen(api: EnableBankingClient, account: BankConnectionAc
     });
   } catch (error) {
     // Ohne neuen Abrufstand hält nur dieses Konto an, auch bei einem Folgeabruf; der nächste Abruf versucht es noch einmal
-    // Die Meldung bleibt an der Verbindung und im Audit-Log stehen, deshalb wie im Abrufprotokoll gekürzt
-    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${bereinigeMeldung(fehlertext(error))}`);
+    if (accountOnly(error)) throw new BankError(`Abruf fehlgeschlagen: ${fehlertext(error)}`);
     throw error;
   }
 }

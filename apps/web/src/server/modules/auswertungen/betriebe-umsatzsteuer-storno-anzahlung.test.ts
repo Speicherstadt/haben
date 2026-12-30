@@ -1,5 +1,6 @@
 import { describe, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { umgebung } from "./test-korrektur-ausbuchung.ts";
 import {
   frei,
@@ -23,7 +24,7 @@ import {
 describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit Anzahlung korrigiert und storniert (Postgres)", { timeout: 60_000 }, () => {
   const { pruefe } = stornoNachKorrektur(umgebung());
 
-  it.each([
+  nachts.each([
     { fall: SKR03_IST, weniger: 10_000, kennzahl: "kz48" },
     { fall: SKR04_SOLL, weniger: 5_000, kennzahl: "kz43" },
     { fall: SKR03_SOLL, weniger: 5_000, kennzahl: "kz48" },
@@ -65,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
       { anzahlung: 15_000 },
     ));
 
-  it.each([SKR03_IST, SKR04_SOLL])(
+  nachts.each([SKR03_IST, SKR04_SOLL])(
     "nur die korrigierte Rechnung bezahlt, Korrektur offen, $kontenrahmen $versteuerung: Das Storno allein ändert nichts",
     (fall) =>
       pruefe(
@@ -78,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
 
   // Die neue Schlussrechnung (200,00 € und 100,00 €) zieht die Anzahlung wieder ab. Ab da fehlt sie im Storno der alten, das sich
   // wie die Rechnung teilt: 150,00 € weniger gehalten sind 100,00 € und 50,00 €
-  it.each([
+  nachts.each([
     { fall: SKR03_IST, erstattet: 5_000, PV: [20_000, 0, 10_000, -10_000], LEHRE: [5_000, 0, 10_000, -5_000] },
     { fall: SKR04_SOLL, erstattet: 0, PV: [20_000, 0, 10_000, -10_000], LEHRE: [10_000, 0, 5_000, -5_000] },
   ] as const)("neue Schlussrechnung mit derselben Anzahlung nach dem Storno, auf die Korrektur $erstattet Cent erstattet", ({ fall, erstattet, PV, LEHRE }) =>
@@ -99,7 +100,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
   );
 
   // Bis zur ersten neuen Schlussrechnung hält Haben die Anzahlung, danach zählt sie dort. Die zweite ändert daran nichts
-  it("neue Schlussrechnung mit derselben Anzahlung, wieder storniert, danach eine zweite: Es zählt die erste", () =>
+  nachts("neue Schlussrechnung mit derselben Anzahlung, wieder storniert, danach eine zweite: Es zählt die erste", () =>
     pruefe(
       SKR03_IST,
       [
@@ -114,11 +115,12 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
       ],
       { PV: [20_000, 0, 0, 0], LEHRE: [5_000, 0, 0, 5_000] },
       { anzahlung: 15_000 },
-    ));
+    ),
+  );
 
   // Ende September gibt es nur die Korrektur der „LEHRE“. Die neue Schlussrechnung zählt mit 200,00 € und 100,00 €, auf die alte sind
   // ohne die Anzahlung 210,00 € bezahlt. Mit dem Storno sind davon 140,00 € und 70,00 € zu erstatten
-  it.each([
+  nachts.each([
     { fall: SKR03_IST, betrag: 9_000 },
     { fall: SKR04_SOLL, betrag: 10_000 },
   ])(
@@ -139,7 +141,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
   );
 
   // Das Storno der Rechnung nimmt die ganzen 300,00 € zurück. Die Anzahlung ist ein Teil davon und teilt sich wie sie
-  it.each([
+  nachts.each([
     { fall: SKR04_IST, erstattet: 5_000, LEHRE: [5_000, 0, -5_000, 0] },
     { fall: SKR03_SOLL, erstattet: 0, LEHRE: [10_000, 0, -5_000, -5_000] },
   ] as const)("Anzahlung auch storniert und vor der Rechnung erstattet, auf die Korrektur $erstattet Cent erstattet", ({ fall, erstattet, LEHRE }) =>
@@ -162,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
 
   // Die 30,00 € fehlen schon im Abzug (120,00 €): Im Storno der Rechnung stecken 180,00 € und 120,00 €, die Anzahlung bleibt bezahlt
   const KORRIGIERT: Schritt = { anzahlungskorrektur: 3_000, tag: "2026-08-27" };
-  it.each([
+  nachts.each([
     { fall: SKR03_IST, tag: "2026-08-28" },
     { fall: SKR04_SOLL, tag: "2026-09-03" },
   ])("Anzahlung vor der Schlussrechnung korrigiert, am $tag erstattet: Das ändert am Storno nichts", ({ fall, tag }) => {
@@ -184,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
     );
   });
 
-  it("dasselbe, die Anzahlung danach auch storniert: Zurück gehen 120,00 €, geteilt wie die Rechnung", () =>
+  nachts("dasselbe, die Anzahlung danach auch storniert: Zurück gehen 120,00 €, geteilt wie die Rechnung", () =>
     pruefe(
       SKR04_IST,
       [
@@ -200,10 +202,11 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 je Betrieb: Schlussrechnung mit 
       ],
       { PV: [20_000, 0, -8_000, -12_000], LEHRE: [5_000, 0, -4_000, -1_000] },
       { anzahlung: 15_000, vorab: [KORRIGIERT, zahlung("2026-08-28", "Anzahlungskorrektur", -3_000)] },
-    ));
+    ),
+  );
 
   // November: 30,00 € der Anzahlung zurück, 20,00 € und 10,00 €. Die neue Schlussrechnung zieht im Dezember die übrigen 120,00 € ab
-  it.each([
+  nachts.each([
     { fall: SKR03_SOLL, danach: "nichts", PV: -10_000, LEHRE: 0 },
     { fall: SKR03_IST, danach: "neue Schlussrechnung", PV: 2_000, LEHRE: 6_000 },
   ])("Anzahlung nach dem Storno korrigiert und erstattet, danach $danach: Der November bleibt gleich", ({ fall, danach, PV, LEHRE }) =>

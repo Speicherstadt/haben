@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { EnableBankingApiError } from "@haben/import";
+import { EnableBankingApiError, enableBankingZugangAbgelehnt } from "@haben/import";
 import { and, eq, gt } from "drizzle-orm";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { abrufLaeuft, einzelnerAbruf, SCHON_IM_ABRUF } from "./abruf-sperre.ts";
@@ -18,6 +18,7 @@ import { abrufNachVertrag } from "./vertrag-abruf.ts";
 import { client, enableBankingConfigured, envCredentials, listBanks, loadSettingsRow } from "./eb-zugang.ts";
 import { zustimmungenBeenden } from "./eb-verbindungen.ts";
 import { speichernMitVormerkungen } from "./vormerkungen.ts";
+import { mitPunkt } from "../../../lib/format.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
@@ -96,7 +97,7 @@ export async function startConnection(
       psuType,
     }));
   } catch (error) {
-    throw new BankError(`Die Verbindung konnte nicht gestartet werden: ${fehlertext(error)}`);
+    throw new BankError(mitPunkt(`Die Verbindung konnte nicht gestartet werden: ${fehlertext(error)}`));
   }
   await withActor(actor, async (tx) => {
     await abgebrocheneVersucheLoeschen(tx);
@@ -135,7 +136,7 @@ export async function completeConnection(
   try {
     session = await (await client()).createSession(input.code);
   } catch (error) {
-    return fehlversuchSpeichern(actor, connection, `Die Bank hat die Freigabe nicht bestätigt: ${fehlertext(error)}`);
+    return fehlversuchSpeichern(actor, connection, mitPunkt(`Die Verbindung konnte nicht abgeschlossen werden: ${fehlertext(error)}`));
   }
 
   const { konten, fremd, ohneIban } = freigegebeneKonten(session.accounts);
@@ -295,12 +296,14 @@ async function syncConnectionMitVerbindung(
     }
   } catch (error) {
     // Auch, was vorher Konten angehalten hat: Einen abgelehnten Umsatz (eb-konto-lesen.ts) nennt sonst nichts mehr
-    const message = [...konflikte, `Abruf fehlgeschlagen: ${fehlertext(error)}`].join(" ");
+    const message = [...konflikte, mitPunkt(`Abruf fehlgeschlagen: ${fehlertext(error)}`)].join(" ");
     const abzurufen = connection.accounts.filter((a) => !ohneAbruf.has(a.bankAccountId));
     uebrigeScheitern(stand, abzurufen, fehlertext(error));
     const expired = error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403);
     await abrufstandSchreiben(actor, connectionId, stand, { lastError: message, ...(expired ? { status: "abgelaufen" as const } : {}) });
-    result.error = expired ? `${message}. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.` : message;
+    // Auch bei einem bekannten anderen Grund: Die Verbindung ruht, bis man sich neu anmeldet
+    const vermutung = enableBankingZugangAbgelehnt(error) ? " Die Zustimmung ist vermutlich abgelaufen oder widerrufen." : "";
+    result.error = expired ? `${message}${vermutung} Melde dich mit „Neu anmelden“ noch einmal bei der Bank an.` : message;
     // Ein harter Fehler wiegt schwerer als vorherige Konflikte einzelner Konten
     result.konflikt = false;
   }

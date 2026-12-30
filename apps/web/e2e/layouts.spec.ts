@@ -56,41 +56,45 @@ async function einstellungen(browser: Browser): Promise<Page> {
 
 const ROT = `#place(top + left, dx: 5mm, dy: 5mm, text(14pt, fill: rgb("#d40000"))[EIGENES LAYOUT])`;
 
-// Hier statt in gestaltung-*.spec.ts: Die Tests dieser Datei ändern die Zuordnung und liefen dort parallel daneben
-test("Die Einstellungen nennen je Belegart das eingebaute Layout", async ({ browser }) => {
+test("Gestaltung: eingebautes Layout je Belegart, Muster vergrößern, Downloads; ein Layout ohne Pflichtangaben wird abgelehnt", async ({ browser }) => {
   const page = await einstellungen(browser);
-  // Die Kachel, die gilt, trägt „Aktuell“; die Tabelle je Belegart steht eingeklappt, solange alle dasselbe haben
-  await expect(karte(page).locator(".layout-kachel:has(.layout-kachel-aktuell)")).toContainText("Klar");
-  await expect(karte(page).locator(".layout-kachel-aktuell")).toHaveText("Aktuell: alle Belegarten");
-  await karte(page).getByText("Je Belegart abweichend wählen").click();
-  await expect(karte(page).getByRole("row")).toHaveCount(6);
-  // Ohne eigene Zuordnung steht je Belegart das eingebaute Layout in der Auswahl
-  const mahnung = karte(page).getByLabel("Layout für Mahnung");
-  await expect(mahnung).toHaveValue("eingebaut:klar");
-  await expect(mahnung.locator("option:checked")).toHaveText("Klar (eingebaut)");
-  await page.context().close();
-});
-
-test("Jedes Layout zeigt sein Muster; ein Klick vergrößert es, Escape schließt", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  await expect(karte(page).locator(".layout-kachel").filter({ hasText: "Eingebaut" })).toHaveCount(5);
-  await expect(karte(page).locator(".layout-kachel-seite img")).toHaveCount(5, { timeout: 60_000 });
-  await karte(page).getByRole("button", { name: "Muster Atelier vergrößern" }).click();
-  const dialog = page.getByRole("dialog", { name: "Atelier" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator("img")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await page.context().close();
-});
-
-test("Ein Layout ohne Pflichtangaben wird abgelehnt und nicht gespeichert", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  await expect(hochladen(page).locator(".banner-warn")).toContainText("keine Gewähr");
-  await datei(page, "Nur Titel", OHNE_PFLICHTANGABEN);
-  // Ohne die Pflichtfelder lehnt Haben schon vor dem Setzen ab
-  await expect(meldung(page)).toContainText("verwendet diese Pflichtfelder nicht");
-  await expect(karte(page).getByText("Nur Titel", { exact: true })).toHaveCount(0);
+  // Hier statt in gestaltung-*.spec.ts: Die Tests dieser Datei ändern die Zuordnung und liefen dort parallel daneben
+  await test.step("Die Einstellungen nennen je Belegart das eingebaute Layout", async () => {
+    // Die Kachel, die gilt, trägt „Aktuell“; die Tabelle je Belegart steht eingeklappt, solange alle dasselbe haben
+    await expect(karte(page).locator(".layout-kachel:has(.layout-kachel-aktuell)")).toContainText("Klar");
+    await expect(karte(page).locator(".layout-kachel-aktuell")).toHaveText("Aktuell: alle Belegarten");
+    await karte(page).getByText("Je Belegart abweichend wählen").click();
+    await expect(karte(page).getByRole("row")).toHaveCount(6);
+    // Ohne eigene Zuordnung steht je Belegart das eingebaute Layout in der Auswahl
+    const mahnung = karte(page).getByLabel("Layout für Mahnung");
+    await expect(mahnung).toHaveValue("eingebaut:klar");
+    await expect(mahnung.locator("option:checked")).toHaveText("Klar (eingebaut)");
+  });
+  await test.step("Jedes Layout zeigt sein Muster; ein Klick vergrößert es, Escape schließt", async () => {
+    await expect(karte(page).locator(".layout-kachel").filter({ hasText: "Eingebaut" })).toHaveCount(5);
+    await expect(karte(page).locator(".layout-kachel-seite img")).toHaveCount(5, { timeout: 60_000 });
+    await karte(page).getByRole("button", { name: "Muster Atelier vergrößern" }).click();
+    const dialog = page.getByRole("dialog", { name: "Atelier" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  });
+  await test.step("Die Downloads liefern die eingebauten Layouts, Beispieldaten, Feldvertrag und Anleitung", async () => {
+    expect(await startvorlage(page)).toContain("json(bytes(sys.inputs.data))");
+    const beispiele = (await (await page.request.get("/api/belegvorlagen?datei=beispiele&art=mahnung")).json()) as { name: string }[];
+    expect(beispiele.map((b) => b.name)).toContain("Mahnung");
+    const vertrag = (await (await page.request.get("/api/belegvorlagen?datei=feldvertrag")).json()) as { version: number };
+    expect(vertrag.version).toBe(1);
+    expect(await (await page.request.get("/api/belegvorlagen?datei=anleitung")).text()).toContain('name: "belegvorlage"');
+  });
+  await test.step("Ein Layout ohne Pflichtangaben wird abgelehnt und nicht gespeichert", async () => {
+    await expect(hochladen(page).locator(".banner-warn")).toContainText("keine Gewähr");
+    await datei(page, "Nur Titel", OHNE_PFLICHTANGABEN);
+    // Ohne die Pflichtfelder lehnt Haben schon vor dem Setzen ab
+    await expect(meldung(page)).toContainText("verwendet diese Pflichtfelder nicht");
+    await expect(karte(page).getByText("Nur Titel", { exact: true })).toHaveCount(0);
+  });
   await page.context().close();
 });
 
@@ -401,17 +405,6 @@ test("Ein Layout für alle Belegarten: wählen und übernehmen; weicht eine Bele
     await karte(page).getByRole("button", { name: "Übernehmen" }).click();
     await expect(aktuell("Klar")).toHaveText("Aktuell: alle Belegarten");
   }
-  await page.context().close();
-});
-
-test("Die Downloads liefern die eingebauten Layouts, Beispieldaten, Feldvertrag und Anleitung", async ({ browser }) => {
-  const page = await einstellungen(browser);
-  expect(await startvorlage(page)).toContain("json(bytes(sys.inputs.data))");
-  const beispiele = (await (await page.request.get("/api/belegvorlagen?datei=beispiele&art=mahnung")).json()) as { name: string }[];
-  expect(beispiele.map((b) => b.name)).toContain("Mahnung");
-  const vertrag = (await (await page.request.get("/api/belegvorlagen?datei=feldvertrag")).json()) as { version: number };
-  expect(vertrag.version).toBe(1);
-  expect(await (await page.request.get("/api/belegvorlagen?datei=anleitung")).text()).toContain('name: "belegvorlage"');
   await page.context().close();
 });
 

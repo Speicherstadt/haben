@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, type Fall, kost1Korrektur, LEHRE, minus, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Frühere Ausbuchung, erstattete Korrektur, da
   ];
   const WEGE = FAELLE.flatMap((fall) => (["Bank", "Kasse"] as const).map((weg) => ({ ...fall, weg })));
 
-  it.each(paarweise(WEGE.flatMap((fall) => ABLAEUFE.map((a) => ({ ...fall, ...a })))))(
+  nachts.each(paarweise(WEGE.flatMap((fall) => ABLAEUFE.map((a) => ({ ...fall, ...a })))))(
     "$kontenrahmen/$versteuerung, Leistung $leistung, $weg, $name: EÜR je Betrieb wie die Voranmeldung",
     async ({ weg, name: _, angaben, ...fall }) => {
       await ablauf(fall, weg, angaben);

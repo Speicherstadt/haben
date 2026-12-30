@@ -2,6 +2,7 @@ import { ACCOUNTS, type EuerLine, type EuerResult } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
@@ -197,82 +198,98 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
   // EÜR aus dem Journal (#542, Schritt 5b): Jede Zahlung zählt im Jahr der Zahlung mit ihrem Anteil an Rechnung bzw. Beleg
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     for (const versteuerung of ["ist", "soll"] as const) {
-      it(`EÜR je Zeile aus dem Journal: Teilzahlungen über den Jahreswechsel (${kontenrahmen}, ${versteuerung})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        // 3 × 39,67 € auf 119 €: einzeln gerundet wären es 18,99 € Steuer, zusammen genau 19 € (settlementTaxShares)
-        const a = await invoice("2026-12-10", [{ net: 10_000, rate: 1900 }]);
-        await bookedDocument("2026-12-15", [
-          { taxRate: 1900, net: 10_001, tax: 1_900 },
-          { taxRate: 700, net: 3_333, tax: 233 },
-        ]);
-        const txs = await transactions([
-          eingang("20.12.26", `RE ${a.number} Teil 1`, "39,67"),
-          eingang("08.01.27", `RE ${a.number} Teil 2`, "39,67"),
-          eingang("10.01.27", `RE ${a.number} Teil 3`, "39,66"),
-          ausgang("05.01.27", "Lieferant", "-50,00"),
-        ]);
-        const by = (amount: number) => txs.find((t) => t.amount === amount)!.id;
-        const [doc] = await sql`select id from documents`;
-        const raten = txs.filter((t) => t.amount > 0);
-        for (const t of raten) await bank.allocate(actor, { kind: "invoice", transactionId: t.id, invoiceId: a.id, amount: t.amount });
-        await bank.allocate(actor, { kind: "document", transactionId: by(-5_000), documentId: doc!.id, amount: -5_000 });
+      nachts(
+        `EÜR je Zeile aus dem Journal: Teilzahlungen über den Jahreswechsel (${kontenrahmen}, ${versteuerung})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          // 3 × 39,67 € auf 119 €: einzeln gerundet wären es 18,99 € Steuer, zusammen genau 19 € (settlementTaxShares)
+          const a = await invoice("2026-12-10", [{ net: 10_000, rate: 1900 }]);
+          await bookedDocument("2026-12-15", [
+            { taxRate: 1900, net: 10_001, tax: 1_900 },
+            { taxRate: 700, net: 3_333, tax: 233 },
+          ]);
+          const txs = await transactions([
+            eingang("20.12.26", `RE ${a.number} Teil 1`, "39,67"),
+            eingang("08.01.27", `RE ${a.number} Teil 2`, "39,67"),
+            eingang("10.01.27", `RE ${a.number} Teil 3`, "39,66"),
+            ausgang("05.01.27", "Lieferant", "-50,00"),
+          ]);
+          const by = (amount: number) => txs.find((t) => t.amount === amount)!.id;
+          const [doc] = await sql`select id from documents`;
+          const raten = txs.filter((t) => t.amount > 0);
+          for (const t of raten) await bank.allocate(actor, { kind: "invoice", transactionId: t.id, invoiceId: a.id, amount: t.amount });
+          await bank.allocate(actor, { kind: "document", transactionId: by(-5_000), documentId: doc!.id, amount: -5_000 });
 
-        await pruefe(2026, 2027);
-        // Verglichen wurde wirklich: Einnahmen in beiden Jahren nach Zahlung, die Ausgabe erst 2027
-        const zeile = async (year: number, key: string) => (await euerJournal.euerAusJournal(year)).summe.zeilen[key as "vorsteuer"];
-        expect(await zeile(2026, "einnahmenSteuerpflichtig")).toBeGreaterThan(0);
-        expect(await zeile(2027, "einnahmenSteuerpflichtig")).toBeGreaterThan(0);
-        expect(await zeile(2026, "vorsteuer")).toBeUndefined();
-        expect(await zeile(2027, "vorsteuer")).toBeGreaterThan(0);
-      }, 60_000);
+          await pruefe(2026, 2027);
+          // Verglichen wurde wirklich: Einnahmen in beiden Jahren nach Zahlung, die Ausgabe erst 2027
+          const zeile = async (year: number, key: string) => (await euerJournal.euerAusJournal(year)).summe.zeilen[key as "vorsteuer"];
+          expect(await zeile(2026, "einnahmenSteuerpflichtig")).toBeGreaterThan(0);
+          expect(await zeile(2027, "einnahmenSteuerpflichtig")).toBeGreaterThan(0);
+          expect(await zeile(2026, "vorsteuer")).toBeUndefined();
+          expect(await zeile(2027, "vorsteuer")).toBeGreaterThan(0);
+        },
+        60_000,
+      );
     }
   }
 
   // Review #562: Der Anteil einer Zahlung richtet sich nach dem gespeicherten Anteil (settlementTaxShares), nicht nach dem Datum
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
     for (const versteuerung of ["ist", "soll"] as const) {
-      it(`EÜR aus dem Journal: frühere Teilzahlung aufgehoben (${kontenrahmen}, ${versteuerung})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        const a = await invoice("2026-01-10", [{ net: 10_000, rate: 1900 }]);
-        const txs = await transactions([eingang("01.02.26", `RE ${a.number} Teil 1`, "39,67"), eingang("15.02.26", `RE ${a.number} Teil 2`, "39,67")]);
-        for (const t of txs) await bank.allocate(actor, { kind: "invoice", transactionId: t.id, invoiceId: a.id, amount: t.amount });
-        // Die erste Zahlung war für eine andere Rechnung gedacht und wird im November aufgehoben (festes Datum statt heute,
-        // die Erwartung unten führt die Gegenzeile im November)
-        const [first] = await sql`select a.id from allocations a join bank_transactions t on t.id = a.transaction_id where t.booking_date = '2026-02-01'`;
-        await bank.reverseAllocation(actor, first!.id, "2026-11-20");
-        await pruefe(2026);
-      }, 60_000);
+      nachts(
+        `EÜR aus dem Journal: frühere Teilzahlung aufgehoben (${kontenrahmen}, ${versteuerung})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          const a = await invoice("2026-01-10", [{ net: 10_000, rate: 1900 }]);
+          const txs = await transactions([eingang("01.02.26", `RE ${a.number} Teil 1`, "39,67"), eingang("15.02.26", `RE ${a.number} Teil 2`, "39,67")]);
+          for (const t of txs) await bank.allocate(actor, { kind: "invoice", transactionId: t.id, invoiceId: a.id, amount: t.amount });
+          // Die erste Zahlung war für eine andere Rechnung gedacht und wird im November aufgehoben (festes Datum statt heute,
+          // die Erwartung unten führt die Gegenzeile im November)
+          const [first] = await sql`select a.id from allocations a join bank_transactions t on t.id = a.transaction_id where t.booking_date = '2026-02-01'`;
+          await bank.reverseAllocation(actor, first!.id, "2026-11-20");
+          await pruefe(2026);
+        },
+        60_000,
+      );
 
-      it(`EÜR aus dem Journal: Zahlungen in anderer Reihenfolge zugeordnet, als sie gebucht sind (${kontenrahmen}, ${versteuerung})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        const a = await invoice("2026-12-01", [{ net: 10_000, rate: 1900 }]);
-        const txs = await transactions([eingang("20.12.26", `RE ${a.number} Teil 1`, "39,67"), eingang("08.01.27", `RE ${a.number} Teil 2`, "39,67")]);
-        // Erst die Januar-Zahlung zugeordnet, dann die vom Dezember
-        for (const t of [...txs].reverse()) await bank.allocate(actor, { kind: "invoice", transactionId: t.id, invoiceId: a.id, amount: t.amount });
-        await pruefe(2026, 2027);
-      }, 60_000);
+      nachts(
+        `EÜR aus dem Journal: Zahlungen in anderer Reihenfolge zugeordnet, als sie gebucht sind (${kontenrahmen}, ${versteuerung})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          const a = await invoice("2026-12-01", [{ net: 10_000, rate: 1900 }]);
+          const txs = await transactions([eingang("20.12.26", `RE ${a.number} Teil 1`, "39,67"), eingang("08.01.27", `RE ${a.number} Teil 2`, "39,67")]);
+          // Erst die Januar-Zahlung zugeordnet, dann die vom Dezember
+          for (const t of [...txs].reverse()) await bank.allocate(actor, { kind: "invoice", transactionId: t.id, invoiceId: a.id, amount: t.amount });
+          await pruefe(2026, 2027);
+        },
+        60_000,
+      );
 
-      it(`EÜR aus dem Journal: Rest nach Teilzahlung als Forderungsausfall ausgebucht (${kontenrahmen}, ${versteuerung})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        // Zahlung und Ausbuchung entstehen in einer Transaktion: gleiches Datum, gleiches created_at; mehrere Rechnungen,
-        // damit eine Reihenfolge nach der zufälligen id mindestens einmal die Ausbuchung zuerst liefert
-        const rechnungen = [];
-        for (let i = 0; i < 6; i++) rechnungen.push(await invoice("2026-01-10", [{ net: 10_000, rate: 1900 }]));
-        const txs = await transactions(
-          rechnungen.flatMap((r, i) => [
-            eingang(`0${i + 1}.02.26`, `RE ${r.number} Teil 1`, "39,67"),
-            eingang(`${10 + i}.03.26`, `RE ${r.number} Rest`, "78,56"),
-          ]),
-        );
-        for (const [i, r] of rechnungen.entries()) {
-          const teil = txs.find((t) => t.booking_date === `2026-02-0${i + 1}`)!;
-          const rest = txs.find((t) => t.booking_date === `2026-03-${10 + i}`)!;
-          await bank.allocate(actor, { kind: "invoice", transactionId: teil.id, invoiceId: r.id, amount: teil.amount });
-          // 77 Cent bleiben offen und werden als Forderungsausfall ausgebucht
-          await bank.allocateWithRest(actor, { transactionId: rest.id, target: { kind: "invoice", invoiceId: r.id }, rest: "forderungsausfall" });
-        }
-        await pruefe(2026);
-      }, 60_000);
+      nachts(
+        `EÜR aus dem Journal: Rest nach Teilzahlung als Forderungsausfall ausgebucht (${kontenrahmen}, ${versteuerung})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          // Zahlung und Ausbuchung entstehen in einer Transaktion: gleiches Datum, gleiches created_at; mehrere Rechnungen,
+          // damit eine Reihenfolge nach der zufälligen id mindestens einmal die Ausbuchung zuerst liefert
+          const rechnungen = [];
+          for (let i = 0; i < 6; i++) rechnungen.push(await invoice("2026-01-10", [{ net: 10_000, rate: 1900 }]));
+          const txs = await transactions(
+            rechnungen.flatMap((r, i) => [
+              eingang(`0${i + 1}.02.26`, `RE ${r.number} Teil 1`, "39,67"),
+              eingang(`${10 + i}.03.26`, `RE ${r.number} Rest`, "78,56"),
+            ]),
+          );
+          for (const [i, r] of rechnungen.entries()) {
+            const teil = txs.find((t) => t.booking_date === `2026-02-0${i + 1}`)!;
+            const rest = txs.find((t) => t.booking_date === `2026-03-${10 + i}`)!;
+            await bank.allocate(actor, { kind: "invoice", transactionId: teil.id, invoiceId: r.id, amount: teil.amount });
+            // 77 Cent bleiben offen und werden als Forderungsausfall ausgebucht
+            await bank.allocateWithRest(actor, { transactionId: rest.id, target: { kind: "invoice", invoiceId: r.id }, rest: "forderungsausfall" });
+          }
+          await pruefe(2026);
+        },
+        60_000,
+      );
 
       it(`EÜR aus dem Journal: Teilzahlung auf einen Beleg mit Privatanteil (${kontenrahmen}, ${versteuerung})`, async () => {
         await reset(versteuerung, kontenrahmen);
@@ -290,14 +307,18 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
     ["SKR03", "SKR04"],
     ["SKR04", "SKR03"],
   ] as const) {
-    it(`EÜR aus dem Journal: Rechnung im Vorjahr in ${vorher}, Zahlung nach dem Wechsel zu ${nachher}`, async () => {
-      await reset("soll", vorher);
-      const a = await invoice("2025-12-10", [{ net: 10_000, rate: 1900 }]);
-      await sql`update company set kontenrahmen = ${nachher} where id = 1`;
-      const [tx] = await transactions([eingang("15.01.26", `RE ${a.number}`, "119,00")]);
-      await bank.allocate(actor, { kind: "invoice", transactionId: tx!.id, invoiceId: a.id, amount: 11_900 });
-      await pruefe(2026);
-    }, 60_000);
+    nachts(
+      `EÜR aus dem Journal: Rechnung im Vorjahr in ${vorher}, Zahlung nach dem Wechsel zu ${nachher}`,
+      async () => {
+        await reset("soll", vorher);
+        const a = await invoice("2025-12-10", [{ net: 10_000, rate: 1900 }]);
+        await sql`update company set kontenrahmen = ${nachher} where id = 1`;
+        const [tx] = await transactions([eingang("15.01.26", `RE ${a.number}`, "119,00")]);
+        await bank.allocate(actor, { kind: "invoice", transactionId: tx!.id, invoiceId: a.id, amount: 11_900 });
+        await pruefe(2026);
+      },
+      60_000,
+    );
   }
 
   // Review #562, Runde 2: aufgeteilte Belege ohne Vorsteuerabzug fassen Netto und Steuer je Kategorie in einer Zeile zusammen
@@ -343,35 +364,43 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
       sql`select e.kontenrahmen, l.account from journal_entries e join journal_lines l on l.entry_id = e.id where e.reverses_id is not null`;
     const konten = (kr: "SKR03" | "SKR04") => new Set<string>(Object.values(ACCOUNTS[kr]).flatMap((v) => (typeof v === "string" ? [v] : Object.values(v))));
 
-    it(`Bareinnahme im Vorjahr in ${vorher}: Storno nach dem Wechsel zu ${nachher} bucht im neuen Kontenrahmen`, async () => {
-      await reset("soll", vorher);
-      const a = await invoice("2025-12-01", [{ net: 10_000, rate: 1900 }]);
-      const bar = await cashInvoice.createCashInvoiceEntry(actor, { invoiceId: a.id, date: "2025-12-20", amount: 11_900 }, "2025-12-20");
-      await sql`update company set kontenrahmen = ${nachher} where id = 1`;
-      await cash.reverseCashEntry(actor, bar.id, "2026-01-15");
-      const zeilen = await gegenbuchung();
-      expect(zeilen.map((z) => z.kontenrahmen)).toEqual(zeilen.map(() => nachher));
-      expect(zeilen.map((z) => z.account).sort()).toEqual([ACCOUNTS[nachher].forderungen, ACCOUNTS[nachher].kasse].sort());
-      expect(zeilen.every((z) => konten(nachher).has(z.account))).toBe(true);
-      await pruefe(2025, 2026);
-    }, 60_000);
+    nachts(
+      `Bareinnahme im Vorjahr in ${vorher}: Storno nach dem Wechsel zu ${nachher} bucht im neuen Kontenrahmen`,
+      async () => {
+        await reset("soll", vorher);
+        const a = await invoice("2025-12-01", [{ net: 10_000, rate: 1900 }]);
+        const bar = await cashInvoice.createCashInvoiceEntry(actor, { invoiceId: a.id, date: "2025-12-20", amount: 11_900 }, "2025-12-20");
+        await sql`update company set kontenrahmen = ${nachher} where id = 1`;
+        await cash.reverseCashEntry(actor, bar.id, "2026-01-15");
+        const zeilen = await gegenbuchung();
+        expect(zeilen.map((z) => z.kontenrahmen)).toEqual(zeilen.map(() => nachher));
+        expect(zeilen.map((z) => z.account).sort()).toEqual([ACCOUNTS[nachher].forderungen, ACCOUNTS[nachher].kasse].sort());
+        expect(zeilen.every((z) => konten(nachher).has(z.account))).toBe(true);
+        await pruefe(2025, 2026);
+      },
+      60_000,
+    );
 
-    it(`Ausbuchung im Vorjahr in ${vorher}: Aufheben nach dem Wechsel zu ${nachher} bucht im neuen Kontenrahmen, Zahlung danach zuordenbar`, async () => {
-      await reset("soll", vorher);
-      const a = await invoice("2025-11-01", [{ net: 10_000, rate: 1900 }]);
-      await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: a.id, date: "2025-12-15" });
-      const [row] = await sql`select id from write_offs`;
-      await sql`update company set kontenrahmen = ${nachher} where id = 1`;
-      // Zahlt der Kunde doch (§ 17 Abs. 2 Nr. 1 Satz 2 UStG): Ausbuchung aufheben und die Zahlung zuordnen
-      const [tx] = await transactions([eingang("02.03.26", `RE ${a.number}`, "119,00")]);
-      await bank.reverseWriteOff(actor, row!.id, "2026-03-02");
-      await bank.allocate(actor, { kind: "invoice", transactionId: tx!.id, invoiceId: a.id, amount: 11_900 });
-      const zeilen = await gegenbuchung();
-      expect(zeilen.map((z) => z.kontenrahmen)).toEqual(zeilen.map(() => nachher));
-      expect(zeilen.map((z) => z.account)).toContain(ACCOUNTS[nachher].forderungen);
-      expect(zeilen.map((z) => z.account)).toContain(ACCOUNTS[nachher].forderungsverluste);
-      await pruefe(2025, 2026);
-    }, 60_000);
+    nachts(
+      `Ausbuchung im Vorjahr in ${vorher}: Aufheben nach dem Wechsel zu ${nachher} bucht im neuen Kontenrahmen, Zahlung danach zuordenbar`,
+      async () => {
+        await reset("soll", vorher);
+        const a = await invoice("2025-11-01", [{ net: 10_000, rate: 1900 }]);
+        await bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: a.id, date: "2025-12-15" });
+        const [row] = await sql`select id from write_offs`;
+        await sql`update company set kontenrahmen = ${nachher} where id = 1`;
+        // Zahlt der Kunde doch (§ 17 Abs. 2 Nr. 1 Satz 2 UStG): Ausbuchung aufheben und die Zahlung zuordnen
+        const [tx] = await transactions([eingang("02.03.26", `RE ${a.number}`, "119,00")]);
+        await bank.reverseWriteOff(actor, row!.id, "2026-03-02");
+        await bank.allocate(actor, { kind: "invoice", transactionId: tx!.id, invoiceId: a.id, amount: 11_900 });
+        const zeilen = await gegenbuchung();
+        expect(zeilen.map((z) => z.kontenrahmen)).toEqual(zeilen.map(() => nachher));
+        expect(zeilen.map((z) => z.account)).toContain(ACCOUNTS[nachher].forderungen);
+        expect(zeilen.map((z) => z.account)).toContain(ACCOUNTS[nachher].forderungsverluste);
+        await pruefe(2025, 2026);
+      },
+      60_000,
+    );
 
     // Vor #570 übernahm die Gegenbuchung die alten Kontonummern unverändert; die EÜR aus dem Journal liest sie weiter richtig
     it(`Gegenbuchung von vor #570 mit den Konten aus ${vorher} unter ${nachher}: EÜR aus dem Journal ohne Abweichung`, async () => {
@@ -446,14 +475,18 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
       }, 60_000);
     }
 
-    it(`Gewinn nach der DATEV-Formel: Hardware (GWG) als Ausgabe, nicht als Anlage (${kontenrahmen})`, async () => {
-      await reset("ist", kontenrahmen);
-      const doc = await bookedDocument("2026-03-01", [{ taxRate: 1900, net: 50_000, tax: 9_500 }], { category: "hardware" });
-      const [tx] = await transactions([ausgang("05.03.26", "Lieferant", "-595,00")]);
-      await bank.allocate(actor, { kind: "document", transactionId: tx!.id, documentId: doc, amount: -59_500 });
-      await pruefe(2026);
-      expect(await formel(2026)).toMatchObject({ journal: -59_500, quelle: -59_500 });
-    }, 60_000);
+    nachts(
+      `Gewinn nach der DATEV-Formel: Hardware (GWG) als Ausgabe, nicht als Anlage (${kontenrahmen})`,
+      async () => {
+        await reset("ist", kontenrahmen);
+        const doc = await bookedDocument("2026-03-01", [{ taxRate: 1900, net: 50_000, tax: 9_500 }], { category: "hardware" });
+        const [tx] = await transactions([ausgang("05.03.26", "Lieferant", "-595,00")]);
+        await bank.allocate(actor, { kind: "document", transactionId: tx!.id, documentId: doc, amount: -59_500 });
+        await pruefe(2026);
+        expect(await formel(2026)).toMatchObject({ journal: -59_500, quelle: -59_500 });
+      },
+      60_000,
+    );
   }
 
   // Review von Dudeplayz, Punkt 2 (#274): Eine Verrechnung zweier Belege wirkt in der EÜR wie eine Zahlung auf BEIDE Belege,
@@ -477,15 +510,19 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal (Postgres)", () => {
         return ids;
       };
 
-      it(`EÜR aus dem Journal: Verrechnung gleicht Software-Rechnung und Hardware-Gutschrift (${kontenrahmen}, ${versteuerung})`, async () => {
-        await reset(versteuerung, kontenrahmen);
-        await beispiel();
-        const { summe } = await euerJournal.euerAusJournal(2026);
-        // Die Verrechnung zählt wie eine Zahlung von 35,70 auf die Rechnung (30,00 netto, 5,70 Steuer), den Rest zahlt die Bank
-        expect(summe.zeilen["ausgabe:software"]).toBe(10_000);
-        expect(summe.zeilen["ausgabe:hardware"]).toBe(-3_000);
-        expect(summe.zeilen.vorsteuer).toBe(1_330);
-      }, 60_000);
+      nachts(
+        `EÜR aus dem Journal: Verrechnung gleicht Software-Rechnung und Hardware-Gutschrift (${kontenrahmen}, ${versteuerung})`,
+        async () => {
+          await reset(versteuerung, kontenrahmen);
+          await beispiel();
+          const { summe } = await euerJournal.euerAusJournal(2026);
+          // Die Verrechnung zählt wie eine Zahlung von 35,70 auf die Rechnung (30,00 netto, 5,70 Steuer), den Rest zahlt die Bank
+          expect(summe.zeilen["ausgabe:software"]).toBe(10_000);
+          expect(summe.zeilen["ausgabe:hardware"]).toBe(-3_000);
+          expect(summe.zeilen.vorsteuer).toBe(1_330);
+        },
+        60_000,
+      );
 
       it(`EÜR aus dem Journal: aufgehobene Verrechnung zählt nicht mehr (${kontenrahmen}, ${versteuerung})`, async () => {
         await reset(versteuerung, kontenrahmen);

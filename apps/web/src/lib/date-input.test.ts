@@ -37,6 +37,22 @@ describe("parseDateInput", () => {
     for (const text of ["1.7.18", "1.7.19", "1.7.20", "010720", " 1.7.20 "]) expect(parseDateInput(text, "2026-12-25"), text).toBeNull();
   });
 
+  it.each(["03.11.2026.", "3.11.2026,", " 3.11.2026. ", "03112026.", "2026-11-03.", "3.11.26.", "031126,"])(
+    "überliest in %j das Satzzeichen hinter dem Datum (#4458)",
+    (text) => {
+      expect(parseDateInput(text, "2026-12-25")).toBe("2026-11-03");
+    },
+  );
+
+  it("überliest nur ein Satzzeichen und nur hinter einem vollständigen Datum (#4458)", () => {
+    for (const text of [".", ",", "3.", "3.11.", "3.11,", "3.11.2.", "3.11.202.", "3.11.2026..", "3.11.2026;", "29.02.2026."]) {
+      expect(parseDateInput(text, "2026-12-25"), text).toBeNull();
+    }
+    // „1.7.20“ gilt auch mit Satzzeichen erst, wenn das Feld fertig ist
+    expect(parseDateInput("1.7.20.", "2026-12-25")).toBeNull();
+    expect(shortDateInput("1.7.20.", "2026-12-25")).toBe("2020-07-01");
+  });
+
   it("zeigt das Datum deutsch, auch ein Jahr unter 1000 vierstellig", () => {
     expect(formatDateInput("2026-11-03")).toBe("03.11.2026");
     expect(formatDateInput("0002-01-02")).toBe("02.01.0002");
@@ -99,6 +115,7 @@ describe("Kalender", () => {
     expect(start("31.13.2026")).toBe("2026-12-08");
     expect(start("1.7.26")).toBe("2026-07-01");
     expect(start("31.04.26")).toBe("2026-04-30");
+    expect(start("31.04.2026.")).toBe("2026-04-30");
     expect(start("abc")).toBe("2026-12-08");
   });
 
@@ -147,6 +164,8 @@ describe("Fehler am Feld", () => {
     expect(fehler("12.13.2026")).toBe("Den 12.13.2026 gibt es nicht, ein Jahr hat 12 Monate.");
     expect(fehler("00.04.2026")).toBe("Den 00.04.2026 gibt es nicht.");
     expect(fehler("31.04.26")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
+    expect(fehler("31.04.2026.")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
+    expect(fehler("31.04.26.")).toBe("Den 31.04.2026 gibt es nicht, der April hat 30 Tage.");
     expect(fehler("290226")).toBe("Den 29.02.2026 gibt es nicht, der Februar 2026 hat 28 Tage.");
   });
 });

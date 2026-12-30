@@ -4,6 +4,7 @@ import { pickOption } from "./pick-option.ts";
 import { TAX_TREATMENTS } from "@haben/core";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { hinweisErscheint, leerOhneAbstand } from "./hinweis-ansage.ts";
+import { kombinationen } from "./nacht.ts";
 import { bezeichnungFeld } from "./positionen.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
@@ -52,7 +53,8 @@ export async function sondergebietePruefen(page: Page) {
   const contactUrl = new URL(page.url()).pathname;
   await expect(hint).toBeVisible();
 
-  for (const route of ["/rechnungen/neu", "/angebote/neu"]) {
+  // Im Pull Request die Rechnung, in der Nacht jeder Editor (nacht.ts)
+  for (const route of kombinationen(["/rechnungen/neu", "/angebote/neu"], (editor) => editor === "/rechnungen/neu")) {
     await gehe(page, route);
     await steuerOeffnen(page, route);
     const treatment = page.getByLabel("Umsatzsteuer", { exact: true });
@@ -104,7 +106,8 @@ export async function sondergebietsLeistungsortPruefen(page: Page) {
   await page.getByLabel("Ort", { exact: true }).fill("Berlin");
   await page.getByRole("button", { name: "Kontakt anlegen", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Versionen" })).toBeVisible();
-  for (const route of ["/rechnungen/neu", "/angebote/neu", "/rechnungen/wiederkehrend/neu"]) {
+  // Im Pull Request die Rechnung, in der Nacht jeder Editor (nacht.ts)
+  for (const route of kombinationen(["/rechnungen/neu", "/angebote/neu", "/rechnungen/wiederkehrend/neu"], (editor) => editor === "/rechnungen/neu")) {
     const series = route.includes("wiederkehrend");
     await gehe(page, route);
     await steuerOeffnen(page, route);
@@ -170,7 +173,8 @@ export async function manuelleSondergebietePruefen(page: Page) {
   await expect(bestaetigung).toHaveValue("ja");
   await expect(postalCode).toHaveAccessibleDescription(/Ausdrücklich angegeben und bestätigt/);
 
-  for (const route of ["/rechnungen/neu", "/angebote/neu"]) {
+  // Im Pull Request die Rechnung, in der Nacht jeder Editor (nacht.ts)
+  for (const route of kombinationen(["/rechnungen/neu", "/angebote/neu"], (editor) => editor === "/rechnungen/neu")) {
     await gehe(page, route);
     await steuerOeffnen(page, route);
     const treatment = page.getByLabel("Umsatzsteuer", { exact: true });

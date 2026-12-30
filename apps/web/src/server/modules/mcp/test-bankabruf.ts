@@ -17,9 +17,9 @@ const IBAN_VIVID = "DE89370400440532013000";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-/** Enable Banking mit einem Konto; `status` lässt den Umsatzabruf scheitern */
+/** Enable Banking mit einem Konto; `status` lässt den Umsatzabruf scheitern, `netzfehler` schon die Verbindung */
 export function fakeEnableBanking() {
-  const zustand = { status: 200, meldung: "abgelehnt", abrufe: 0, state: "" };
+  const zustand = { status: 200, meldung: "abgelehnt", netzfehler: "", abrufe: 0, state: "" };
   const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input));
     if (pathname === "/aspsps")
@@ -38,6 +38,7 @@ export function fakeEnableBanking() {
       return json({ balances: [{ balance_amount: { currency: "EUR", amount: "250.00" }, balance_type: "CLBD", reference_date: today() }] });
     if (pathname.endsWith("/transactions")) {
       zustand.abrufe++;
+      if (zustand.netzfehler) throw new TypeError(zustand.netzfehler);
       if (zustand.status !== 200) return json({ message: zustand.meldung }, zustand.status);
       const umsatz = {
         entry_reference: "e1",
@@ -171,7 +172,7 @@ async function aufbauen(t: Umgebung) {
   t.server = await import("./server.ts");
   t.bank = await import("../bank/index.ts");
   const { EnableBankingClient } = await import("@haben/import");
-  t.bank.setEnableBankingClientFactory((options) => new EnableBankingClient({ ...options, fetch: eb.fetchFn }));
+  t.bank.setEnableBankingClientFactory((options) => new EnableBankingClient({ ...options, fetch: eb.fetchFn, sleep: async () => {} }));
   t.bank.setVividClientFactory(() => vivid.client);
 }
 
@@ -179,7 +180,7 @@ async function aufbauen(t: Umgebung) {
 async function zuruecksetzen(t: Umgebung) {
   t.server.resetRateLimitForTests();
   Object.assign(t.testbank.zustand, { scaBeiAnmeldung: false, scaBeiUmsaetzen: false, freigegeben: false, nichtErreichbar: false });
-  Object.assign(eb.zustand, { status: 200, meldung: "abgelehnt", abrufe: 0 });
+  Object.assign(eb.zustand, { status: 200, meldung: "abgelehnt", netzfehler: "", abrufe: 0 });
   Object.assign(vivid.zustand, { abgelehnt: false, abrufe: 0 });
   umsaetze[IBAN_FINTS] = [{ tag: today(), betrag: "100,00", name: "Muster GmbH", zweck: "Rechnung RE-2026-0042", ref: "A1" }];
   await leeren(

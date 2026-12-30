@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
@@ -130,26 +131,34 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 bei Ist im Zeitraum der Leistung
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const)
     for (const behandlung of ["steuerfrei", "ausfuhr", "steuerfrei_vorsteuer"] as const)
-      it(`${kontenrahmen}/ist: ${behandlung}, ${KZ[behandlung]} mit Anzahlung im September, Leistung im Oktober, Rest im November`, async () => {
-        await firma(kontenrahmen, "ist");
-        await anzahlungUndSchluss(behandlung);
-        expect(await kennzahl(behandlung, SEP)).toBe(0);
-        expect(await kennzahl(behandlung, OKT)).toBe(100_000);
-        expect(await kennzahl(behandlung, NOV)).toBe(0);
-        await journalSauber([SEP, OKT, NOV]);
-      }, 60_000);
+      nachts(
+        `${kontenrahmen}/ist: ${behandlung}, ${KZ[behandlung]} mit Anzahlung im September, Leistung im Oktober, Rest im November`,
+        async () => {
+          await firma(kontenrahmen, "ist");
+          await anzahlungUndSchluss(behandlung);
+          expect(await kennzahl(behandlung, SEP)).toBe(0);
+          expect(await kennzahl(behandlung, OKT)).toBe(100_000);
+          expect(await kennzahl(behandlung, NOV)).toBe(0);
+          await journalSauber([SEP, OKT, NOV]);
+        },
+        60_000,
+      );
 
   for (const [kontenrahmen, behandlung] of [
     ["SKR03", "steuerfrei"],
     ["SKR04", "ausfuhr"],
     ["SKR03", "steuerfrei_vorsteuer"],
   ] as const)
-    it(`${kontenrahmen}/soll: ${behandlung}, ${KZ[behandlung]} mit Anzahlung ebenso im Monat der Leistung, die Anzahlung nicht`, async () => {
-      await firma(kontenrahmen, "soll");
-      await anzahlungUndSchluss(behandlung);
-      expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV)]).toEqual([0, 100_000, 0]);
-      await journalSauber([SEP, OKT, NOV]);
-    }, 60_000);
+    nachts(
+      `${kontenrahmen}/soll: ${behandlung}, ${KZ[behandlung]} mit Anzahlung ebenso im Monat der Leistung, die Anzahlung nicht`,
+      async () => {
+        await firma(kontenrahmen, "soll");
+        await anzahlungUndSchluss(behandlung);
+        expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV)]).toEqual([0, 100_000, 0]);
+        await journalSauber([SEP, OKT, NOV]);
+      },
+      60_000,
+    );
 
   for (const [kontenrahmen, versteuerung, behandlung] of [
     ["SKR03", "ist", "steuerfrei"],
@@ -157,23 +166,31 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 bei Ist im Zeitraum der Leistung
     ["SKR04", "soll", "steuerfrei"],
     ["SKR03", "soll", "ausfuhr"],
   ] as const)
-    it(`${kontenrahmen}/${versteuerung}: ${KZ[behandlung]} im Monat der Leistung, nicht der Rechnung oder Zahlung`, async () => {
-      await firma(kontenrahmen, versteuerung);
-      const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-10-03", serviceFrom: "2026-09-01", serviceTo: "2026-09-30" });
-      await zahlung(inv.id, "05.11.26", "500,00");
-      expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV)]).toEqual([50_000, 0, 0]);
-    }, 60_000);
+    nachts(
+      `${kontenrahmen}/${versteuerung}: ${KZ[behandlung]} im Monat der Leistung, nicht der Rechnung oder Zahlung`,
+      async () => {
+        await firma(kontenrahmen, versteuerung);
+        const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-10-03", serviceFrom: "2026-09-01", serviceTo: "2026-09-30" });
+        await zahlung(inv.id, "05.11.26", "500,00");
+        expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV)]).toEqual([50_000, 0, 0]);
+      },
+      60_000,
+    );
 
   for (const [kontenrahmen, behandlung] of [
     ["SKR04", "steuerfrei"],
     ["SKR03", "ausfuhr"],
   ] as const)
-    it(`${kontenrahmen}/ist: Storno im Monat des Stornos, mit umgekehrtem Vorzeichen`, async () => {
-      await firma(kontenrahmen, "ist");
-      const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-09-10", serviceFrom: "2026-09-10" });
-      await invoices.cancelInvoice(actor, inv.id, "2026-11-02");
-      expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV)]).toEqual([50_000, 0, -50_000]);
-    }, 60_000);
+    nachts(
+      `${kontenrahmen}/ist: Storno im Monat des Stornos, mit umgekehrtem Vorzeichen`,
+      async () => {
+        await firma(kontenrahmen, "ist");
+        const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-09-10", serviceFrom: "2026-09-10" });
+        await invoices.cancelInvoice(actor, inv.id, "2026-11-02");
+        expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV)]).toEqual([50_000, 0, -50_000]);
+      },
+      60_000,
+    );
 
   for (const [kontenrahmen, versteuerung, behandlung] of [
     ["SKR03", "ist", "steuerfrei"],
@@ -181,32 +198,40 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 bei Ist im Zeitraum der Leistung
     ["SKR04", "soll", "steuerfrei"],
     ["SKR03", "soll", "ausfuhr"],
   ] as const)
-    it(`${kontenrahmen}/${versteuerung}: Storno einer bezahlten Rechnung mindert ${KZ[behandlung]} erst mit der Rückzahlung`, async () => {
-      // #1228 bei Ist wie bei Soll: UStAE 17.1 Abs. 2 Satz 3; die Anleitung zur UStVA 2026 („in dem Voranmeldungszeitraum …, in
-      // dem die Änderung der Bemessungsgrundlage eingetreten ist“) sagt nichts anderes
-      await firma(kontenrahmen, versteuerung);
-      const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-09-10", serviceFrom: "2026-09-10" });
-      await zahlung(inv.id, "05.10.26", "500,00");
-      const storno = await invoices.cancelInvoice(actor, inv.id, "2026-11-02");
-      await zahlung(storno.id, "10.12.26", "-500,00");
-      const DEZ = { year: 2026, month: 12 };
-      expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV), await kennzahl(behandlung, DEZ)]).toEqual([
-        50_000, 0, 0, -50_000,
-      ]);
-      await journalSauber([SEP, OKT, NOV, DEZ]);
-    }, 60_000);
+    nachts(
+      `${kontenrahmen}/${versteuerung}: Storno einer bezahlten Rechnung mindert ${KZ[behandlung]} erst mit der Rückzahlung`,
+      async () => {
+        // #1228 bei Ist wie bei Soll: UStAE 17.1 Abs. 2 Satz 3; die Anleitung zur UStVA 2026 („in dem Voranmeldungszeitraum …, in
+        // dem die Änderung der Bemessungsgrundlage eingetreten ist“) sagt nichts anderes
+        await firma(kontenrahmen, versteuerung);
+        const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-09-10", serviceFrom: "2026-09-10" });
+        await zahlung(inv.id, "05.10.26", "500,00");
+        const storno = await invoices.cancelInvoice(actor, inv.id, "2026-11-02");
+        await zahlung(storno.id, "10.12.26", "-500,00");
+        const DEZ = { year: 2026, month: 12 };
+        expect([await kennzahl(behandlung, SEP), await kennzahl(behandlung, OKT), await kennzahl(behandlung, NOV), await kennzahl(behandlung, DEZ)]).toEqual([
+          50_000, 0, 0, -50_000,
+        ]);
+        await journalSauber([SEP, OKT, NOV, DEZ]);
+      },
+      60_000,
+    );
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const)
-    it(`${kontenrahmen}/ist: Skonto mindert Kz 48 im Monat der Ausbuchung, die Aufhebung gegenläufig`, async () => {
-      // Anleitung zur UStVA 2026, Allgemein: „Bitte berücksichtigen Sie Entgelterhöhungen und Entgeltminderungen bei den Bemessungsgrundlagen.“
-      await firma(kontenrahmen, "ist");
-      const inv = await rechnung("steuerfrei", 80_000, { issueDate: "2026-10-03", serviceFrom: "2026-09-01", serviceTo: "2026-09-30" });
-      await zahlung(inv.id, "05.10.26", "784,00");
-      await bank.writeOff(actor, { kind: "skonto", invoiceId: inv.id, date: "2026-10-05" });
-      const [skonto] = await bank.listWriteOffs({ invoiceId: inv.id });
-      await bank.reverseWriteOff(actor, skonto!.id, "2026-11-04");
-      expect([await kennzahl("steuerfrei", SEP), await kennzahl("steuerfrei", OKT), await kennzahl("steuerfrei", NOV)]).toEqual([80_000, -1_600, 1_600]);
-    }, 60_000);
+    nachts(
+      `${kontenrahmen}/ist: Skonto mindert Kz 48 im Monat der Ausbuchung, die Aufhebung gegenläufig`,
+      async () => {
+        // Anleitung zur UStVA 2026, Allgemein: „Bitte berücksichtigen Sie Entgelterhöhungen und Entgeltminderungen bei den Bemessungsgrundlagen.“
+        await firma(kontenrahmen, "ist");
+        const inv = await rechnung("steuerfrei", 80_000, { issueDate: "2026-10-03", serviceFrom: "2026-09-01", serviceTo: "2026-09-30" });
+        await zahlung(inv.id, "05.10.26", "784,00");
+        await bank.writeOff(actor, { kind: "skonto", invoiceId: inv.id, date: "2026-10-05" });
+        const [skonto] = await bank.listWriteOffs({ invoiceId: inv.id });
+        await bank.reverseWriteOff(actor, skonto!.id, "2026-11-04");
+        expect([await kennzahl("steuerfrei", SEP), await kennzahl("steuerfrei", OKT), await kennzahl("steuerfrei", NOV)]).toEqual([80_000, -1_600, 1_600]);
+      },
+      60_000,
+    );
 
   it("SKR04/ist: Bareinnahme ohne Rechnung zählt am Tag der Zahlung, eine Bareinnahme auf eine Rechnung nicht", async () => {
     await firma("SKR04", "ist");
@@ -250,17 +275,21 @@ describe.skipIf(!testDatabaseUrl)("Kz 43 und 48 bei Ist im Zeitraum der Leistung
     ["SKR03", "steuerfrei"],
     ["SKR04", "ausfuhr"],
   ] as const)
-    it(`${kontenrahmen}: nach dem Wechsel von Ist zu Soll zählen Zahlung und Skonto einer Leistung des Ist-Jahres ${KZ[behandlung]} nicht noch einmal`, async () => {
-      // TDD-Review: Die Leistung im Dezember (Ist) steht im Dezember; die Zahlung im Soll-Jahr meldete sie ein zweites Mal
-      await wechselVonIstZuSoll(kontenrahmen, behandlung);
-      const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-01-15", serviceFrom: "2025-12-01", serviceTo: "2025-12-20" });
-      await zahlung(inv.id, "10.02.26", "490,00");
-      await bank.writeOff(actor, { kind: "skonto", invoiceId: inv.id, date: "2026-02-10" });
-      const company = await import("../stammdaten/company.ts");
-      expect([await company.versteuerungForYear(2025), await company.versteuerungForYear(2026)]).toEqual(["ist", "soll"]);
-      expect([await kennzahl(behandlung, DEZ25), await kennzahl(behandlung, JAN26), await kennzahl(behandlung, FEB26)]).toEqual([50_000, 0, -1_000]);
-      await journalSauber([DEZ25, JAN26, FEB26]);
-    }, 60_000);
+    nachts(
+      `${kontenrahmen}: nach dem Wechsel von Ist zu Soll zählen Zahlung und Skonto einer Leistung des Ist-Jahres ${KZ[behandlung]} nicht noch einmal`,
+      async () => {
+        // TDD-Review: Die Leistung im Dezember (Ist) steht im Dezember; die Zahlung im Soll-Jahr meldete sie ein zweites Mal
+        await wechselVonIstZuSoll(kontenrahmen, behandlung);
+        const inv = await rechnung(behandlung, 50_000, { issueDate: "2026-01-15", serviceFrom: "2025-12-01", serviceTo: "2025-12-20" });
+        await zahlung(inv.id, "10.02.26", "490,00");
+        await bank.writeOff(actor, { kind: "skonto", invoiceId: inv.id, date: "2026-02-10" });
+        const company = await import("../stammdaten/company.ts");
+        expect([await company.versteuerungForYear(2025), await company.versteuerungForYear(2026)]).toEqual(["ist", "soll"]);
+        expect([await kennzahl(behandlung, DEZ25), await kennzahl(behandlung, JAN26), await kennzahl(behandlung, FEB26)]).toEqual([50_000, 0, -1_000]);
+        await journalSauber([DEZ25, JAN26, FEB26]);
+      },
+      60_000,
+    );
 
   it("SKR04: Storno nach dem Wechsel von Ist zu Soll mindert Kz 48 einer bezahlten Leistung des Ist-Jahres erst mit der Rückzahlung", async () => {
     await firma("SKR04", "ist");

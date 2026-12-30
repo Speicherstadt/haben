@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, type Position, PV, SIEBEN } from "./test-kost1-korrektur.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 
@@ -22,7 +22,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
    * 1.000,00 € „PV“ und 100,00 € „LEHRE“ zu 19 %, 1.000,00 € „PV“ zu 7 % (2.379,00 €, 279,00 € Umsatzsteuer). Die Korrektur nimmt 900,00 €
    * „PV“ zu 19 % zurück. Von 108,00 € Steuer sind 19,00 € und 70,00 € für „PV“ und 19,00 € für „LEHRE“.
    */
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Mindert die Korrektur nur „PV“, trägt „LEHRE“ genau die Umsatzsteuer auf ihr Entgelt",
     async (fall) => {
       await firma(fall);
@@ -36,7 +36,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
 
   // 1.416,00 € mit 216,00 €. Die Korrektur nimmt „LEHRE“ zurück und stellt 100,00 € „PV“ auf 7 % um (−131,00 €). Es bleiben 900,00 €
   // zu 19 % und 200,00 € zu 7 %, alles „PV“. Von den 185,00 € Steuer gehen zweimal 4,75 € ab.
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: „LEHRE“ ganz zurückgenommen, zugleich wächst „PV“ zu 7 %",
     async (fall) => {
       await firma(fall);
@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
 
   // 1.416,00 € mit „LEHRE“ zu 19 % (abgezogen) und zu 7 %. „LEHRE“ bleiben 100,00 € zu 7 %.
   // Die Erstattung für „PV“ nimmt ihr davon nichts.
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Die letzte Erstattung zu einem ganz zurückgenommenen Satz geht nur von „PV“ ab",
     async (fall) => {
       await firma(fall);
@@ -79,7 +79,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
       { was: "zwei Steuersätze", positionen: [PV, LEHRE, SIEBEN], betrag: 129_700 },
     ].flatMap((r) => ["Storno und volle Erstattung", "geplatzte Zahlung"].map((danach) => ({ ...fall, ...r, danach }))),
   );
-  it.each(paarweise(SAETZE))(
+  nachts.each(paarweise(SAETZE))(
     "$kontenrahmen/ist, $was, $danach: Es bleibt nur die Erstattung für „PV“",
     async ({ was: _, positionen, betrag, danach, ...fall }) => {
       await firma(fall);
@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
     { ...fall, verrechnet: true, zweite: 53_550, bleibt: 8_550, wieder: 19_000 },
     { ...fall, verrechnet: false, zweite: 53_550, bleibt: 8_550, wieder: 19_000 },
   ]);
-  it.each(paarweise(RATEN))(
+  nachts.each(paarweise(RATEN))(
     "$kontenrahmen/ist, verrechnet $verrechnet, zweite Zahlung $zweite: Platzt die erste, bleibt „LEHRE“ bei null",
     async ({ verrechnet, zweite, bleibt, wieder, ...fall }) => {
       await firma(fall);
@@ -122,7 +122,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   );
 
   // 1.297,00 € schon vor der Korrektur bezahlt: 197,85 € Umsatzsteuer, mit der Korrektur ist alles erledigt. Eine zweite nimmt 9,50 € zurück
-  it.each(IST.flatMap((fall) => [true, false].map((verrechnet) => ({ ...fall, verrechnet }))))(
+  nachts.each(IST.flatMap((fall) => [true, false].map((verrechnet) => ({ ...fall, verrechnet }))))(
     "$kontenrahmen/ist, zwei Steuersätze, verrechnet $verrechnet: Macht erst die Korrektur alles erledigt, gleicht die nächste Buchung aus",
     async ({ verrechnet, ...fall }) => {
       await firma(fall);
@@ -144,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
    * „LEHRE“ bleiben 374,50 €. Erstattet werden 1.074,50 € für „PV“, mehr als zu 19 % da ist, zu 7 % bleiben 74,90 € zu viel. Beides ist
    * „LEHRE“, zusammen genau ihr Entgelt: 29,40 € − 11,96 €.
    */
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Ist ein Satz zu viel und der andere zu viel erstattet, trägt beides, wer noch Entgelt hat",
     async (fall) => {
       await firma(fall);
@@ -160,7 +160,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   );
 
   // Die Erstattung für „PV“ macht alles erledigt und verteilt neu. War sie falsch zugeordnet, gilt wieder der Stand davor
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Wird die ausgleichende Erstattung aufgehoben, steht alles wie zuvor",
     async (fall) => {
       await firma(fall);
@@ -186,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   };
 
   // „LEHRE“ abgezogen, ein Cent fehlt: 1.189,99 € mit 190,00 €, davon gehen 4,75 € ab
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Fehlt an der letzten Zahlung ein Cent, bleibt „LEHRE“ auch danach bei null",
     async (fall) => {
       await firma(fall);
@@ -200,7 +200,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   );
 
   // Nach 27,00 € Skonto bleiben 197,00 € × 1.270 / 1.297 = 192,90 € Umsatzsteuer für „PV“. Davon gehen 4,75 € ab.
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist, zwei Steuersätze: Auch nach Abzug von Korrektur und Skonto ist alles erledigt",
     async (fall) => {
       await firma(fall);
@@ -245,7 +245,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   );
 
   // 130,90 € Skonto nach allen Erlösen, dann ist „LEHRE“ verrechnet. Ohne das Skonto sind die 595,00 € ganz für „PV“
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Ein aufgehobenes Skonto zählt bei der nächsten Zahlung nicht mehr mit",
     async (fall) => {
       await firma(fall);
@@ -305,7 +305,7 @@ describe.skipIf(!testDatabaseUrl)("Bezahltes nach einer Korrektur neu verteilt, 
   );
 
   // „LEHRE“ auf 7 % umgestellt, bezahlt, dann zu 7 % erstattet. Platzt die einzige Zahlung, ist nichts mehr umverteilt: −100,00 € × 7 %
-  it.each(IST)(
+  nachts.each(IST)(
     "$kontenrahmen/ist: Platzt die ganze Zahlung, bleibt die Erstattung zum neuen Satz bei „LEHRE“",
     async (fall) => {
       await firma(fall);

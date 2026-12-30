@@ -14,9 +14,18 @@ import { today } from "../today.ts";
 
 const ACTOR = "test-user";
 const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+const ZUGANG = "access_token=geheim123456";
 const IBAN = { a: "DE12500105170648489890", b: "DE02120300000000202051" };
 
-const gescheitert = (status: number, meldung = "Störung") => `Fehlgeschlagen: HTTP ${status}: ${meldung}`;
+const GRUND = {
+  400: "Enable Banking hat die Anfrage abgelehnt (HTTP 400).",
+  408: "Enable Banking antwortet gerade nicht (HTTP 408). Versuche es später noch einmal.",
+  503: "Enable Banking hat gerade eine Störung (HTTP 503). Versuche es später noch einmal.",
+};
+const gescheitert = (status: keyof typeof GRUND) => `Fehlgeschlagen: ${GRUND[status]}`;
+/** Der Text einer Fehlerantwort kommt nicht an das Konto, der eines Netzwerkfehlers schon */
+const NICHT_ERREICHBAR = "Enable Banking nicht erreichbar: ";
+const ohneAntwort = (text: string) => `Fehlgeschlagen: ${NICHT_ERREICHBAR}${text}`;
 
 const umsatz = (betrag: string) => ({
   entry_reference: "r1",
@@ -32,16 +41,15 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
   let sql: postgres.Sql;
   let bank: typeof import("../modules/bank/index.ts");
   let karten: typeof import("./bank-karten.ts");
-  /** HTTP-Status, mit dem die Umsätze eines Kontos scheitern */
-  const stoerung = new Map<string, number>();
-  /** Text der Bank zur Störung */
-  let meldung = "Störung";
+  /** HTTP-Status, mit dem die Umsätze eines Kontos scheitern, oder der Text eines Netzwerkfehlers */
+  const stoerung = new Map<string, number | string>();
   const umsaetze = new Map<string, ReturnType<typeof umsatz>[]>();
 
   const antworten = (async (url: string) => {
     const [, , uid = "", art] = new URL(url).pathname.split("/");
-    const status = art === "transactions" ? stoerung.get(uid) : undefined;
-    if (status) return Response.json({ code: status, message: meldung }, { status });
+    const fehler = art === "transactions" ? stoerung.get(uid) : undefined;
+    if (typeof fehler === "string") throw new TypeError(fehler);
+    if (fehler) return Response.json({ code: fehler, message: `Störung ${ZUGANG}` }, { status: fehler });
     return Response.json(art === "transactions" ? { transactions: umsaetze.get(uid) ?? [] } : { balances: [] });
   }) as unknown as typeof fetch;
 
@@ -59,7 +67,6 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
 
   beforeEach(async () => {
     stoerung.clear();
-    meldung = "Störung";
     umsaetze.clear();
     await leeren(sql)`truncate abruf_laeufe, import_sources, bank_connections, bank_transactions, bank_imports, bank_accounts cascade`;
   });
@@ -106,7 +113,7 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     expect(await zeiten()).toEqual(zuletzt);
   });
 
-  it.each([408, 400])("HTTP %i hält nur ein Konto an und steht nur dort", async (status) => {
+  it.each([408, 400] as const)("HTTP %i hält nur ein Konto an und steht nur dort", async (status) => {
     const id = await verbinden();
     stoerung.set("a", status);
     await bank.syncConnection(ACTOR, id);
@@ -120,21 +127,23 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     expect(await stand()).toEqual({ a: null, b: gescheitert(503) });
   });
 
-  it("Zugangsdaten aus der Meldung der Bank stehen nicht am Konto", async () => {
+  it("Zugangsdaten stehen nicht am Konto, weder aus der Antwort noch aus einem Netzwerkfehler", async () => {
     const id = await verbinden();
-    meldung = "Störung access_token=geheim123456";
     stoerung.set("a", 408).set("b", 503);
     await bank.syncConnection(ACTOR, id);
-    const ohne = "Störung access_token: [entfernt]";
-    expect(await stand()).toEqual({ a: gescheitert(408, ohne), b: gescheitert(503, ohne) });
+    expect(await stand()).toEqual({ a: gescheitert(408), b: gescheitert(503) });
+
+    stoerung.delete("a");
+    stoerung.set("b", `Störung ${ZUGANG}`);
+    await bank.syncConnection(ACTOR, id);
+    expect(await stand()).toEqual({ a: null, b: ohneAntwort("Störung access_token: [entfernt]") });
   });
 
-  it("ein halbes Zeichen im Fehlertext der Bank, das jsonb nicht annimmt, hält das Speichern des Abrufstands nicht auf", async () => {
+  it("ein halbes Zeichen im Fehlertext, das jsonb nicht annimmt, hält das Speichern des Abrufstands nicht auf", async () => {
     const id = await verbinden();
-    meldung = "Wartung \ud83d";
-    stoerung.set("a", 503);
+    stoerung.set("a", "Wartung \ud83d");
     expect((await bank.runDueBankSyncs(new Date())).errors).toHaveLength(1);
-    expect(await stand()).toEqual({ a: gescheitert(503, "Wartung \ufffd"), b: gescheitert(503, "Wartung \ufffd") });
+    expect(await stand()).toEqual({ a: ohneAntwort("Wartung \ufffd"), b: ohneAntwort("Wartung \ufffd") });
     // Der Fehlschlag zählt als Abruf: Der nächste stündliche Lauf fragt die Bank nicht noch einmal
     expect(await bank.runDueBankSyncs(new Date())).toMatchObject({ synced: 0, errors: [] });
 
@@ -143,12 +152,13 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über Enable Banking 
     expect(await stand()).toEqual({ a: "Abgelaufen", b: "Abgelaufen" });
   });
 
-  it("ein langer Text der Bank steht am Konto gekürzt, auch wenn die Grenze ein Zeichen aus zwei Codeeinheiten trifft", async () => {
+  it("ein langer Fehlertext steht am Konto gekürzt, auch wenn die Grenze ein Zeichen aus zwei Codeeinheiten trifft", async () => {
     const id = await verbinden();
-    meldung = `${"x".repeat(288)}\u{1F527}${"x".repeat(200)}`;
-    stoerung.set("a", 503);
+    // 300 Zeichen: 298 vor dem Zeichen, seine erste Hälfte und „…“
+    const davor = "x".repeat(298 - NICHT_ERREICHBAR.length);
+    stoerung.set("a", `${davor}\u{1F527}${"x".repeat(200)}`);
     await bank.syncConnection(ACTOR, id);
-    const kurz = gescheitert(503, `${"x".repeat(288)}\ufffd…`);
+    const kurz = ohneAntwort(`${davor}\ufffd…`);
     expect(await stand()).toEqual({ a: kurz, b: kurz });
   });
 

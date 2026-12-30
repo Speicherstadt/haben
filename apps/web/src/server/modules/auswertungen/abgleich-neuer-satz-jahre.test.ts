@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
 
@@ -75,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     { zeitraum: "2025-10", posten: expect.stringMatching(/\(Zahlung nach der Verrechnung\): Entgelt zu 7 %$/), journal: 0, quelle: 5_000 },
   ];
 
-  it.each([
+  nachts.each([
     {
       kontenrahmen: "SKR03",
       fall: "zwei Positionen",
@@ -108,7 +109,7 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     60_000,
   );
 
-  it.each([
+  nachts.each([
     { fall: "ohne", angaben: undefined },
     { fall: "mit", angaben: LEISTUNG },
   ])(
@@ -122,7 +123,7 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     60_000,
   );
 
-  it.each([
+  nachts.each([
     { fall: "ohne", angaben: undefined },
     { fall: "mit", angaben: LEISTUNG },
   ])(
@@ -155,55 +156,67 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     expect(await genannt(2026)).toEqual([]);
   }, 60_000);
 
-  it("Ist: Bareinnahme im neuen Jahr storniert und neu erfasst: Das alte bleibt in der EÜR und im Abgleich", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id } = await verrechnet(ZWEI_POSITIONEN, LEISTUNG);
-    const bar = (date: string) => u.bank.createCashInvoiceEntry(actor, { date, amount: 64_850, invoiceId: id }, "2026-12-25");
-    const alte = await wieFrueher(() => bar("2025-10-05"));
-    await abschliessen(2025);
-    const euer = await einnahmen(2025);
-    await u.bank.reverseCashEntry(actor, alte.id, "2026-12-25");
-    await bar("2026-12-25");
-    expect(await einnahmen(2025)).toEqual(euer);
-    expect(await genannt(2025)).toEqual(ALT);
-    expect(await hinweise(2025)).toHaveLength(1);
-    expect(await genannt(2026)).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: Bareinnahme im neuen Jahr storniert und neu erfasst: Das alte bleibt in der EÜR und im Abgleich",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id } = await verrechnet(ZWEI_POSITIONEN, LEISTUNG);
+      const bar = (date: string) => u.bank.createCashInvoiceEntry(actor, { date, amount: 64_850, invoiceId: id }, "2026-12-25");
+      const alte = await wieFrueher(() => bar("2025-10-05"));
+      await abschliessen(2025);
+      const euer = await einnahmen(2025);
+      await u.bank.reverseCashEntry(actor, alte.id, "2026-12-25");
+      await bar("2026-12-25");
+      expect(await einnahmen(2025)).toEqual(euer);
+      expect(await genannt(2025)).toEqual(ALT);
+      expect(await hinweise(2025)).toHaveLength(1);
+      expect(await genannt(2026)).toEqual([]);
+    },
+    60_000,
+  );
 
-  it("Ist: Alte Zahlungen in zwei Jahren stehen je Jahr mit ihrem eigenen Fehler; eine dritte gleicht beide aus", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id } = await verrechnet(ZWEI_POSITIONEN);
-    await wieFrueher(() => zahle(id, 40_000, "2025-10-05"));
-    await wieFrueher(() => zahle(id, 40_000, "2026-02-05"));
-    // 400,00 € von 1.297,00 €: 308,40 € zu 19 % und 30,84 € zu 7 %, gebucht 336,13 € zu 19 %
-    expect((await genannt(2025)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
-      ["2025-10", 33_613, 30_840],
-      ["2025-10", 0, 3_084],
-    ]);
-    // Zusammen 800,00 €: 616,81 € und 61,68 €
-    expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
-      ["2026-02", 33_614, 61_681 - 30_840],
-      ["2026-02", 0, 6_168 - 3_084],
-    ]);
-    await zahle(id, 49_700, "2026-03-05");
-    expect(await genannt(2025)).toHaveLength(2);
-    expect(await hinweise(2025)).toHaveLength(1);
-    expect(await genannt(2026)).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: Alte Zahlungen in zwei Jahren stehen je Jahr mit ihrem eigenen Fehler; eine dritte gleicht beide aus",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id } = await verrechnet(ZWEI_POSITIONEN);
+      await wieFrueher(() => zahle(id, 40_000, "2025-10-05"));
+      await wieFrueher(() => zahle(id, 40_000, "2026-02-05"));
+      // 400,00 € von 1.297,00 €: 308,40 € zu 19 % und 30,84 € zu 7 %, gebucht 336,13 € zu 19 %
+      expect((await genannt(2025)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+        ["2025-10", 33_613, 30_840],
+        ["2025-10", 0, 3_084],
+      ]);
+      // Zusammen 800,00 €: 616,81 € und 61,68 €
+      expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+        ["2026-02", 33_614, 61_681 - 30_840],
+        ["2026-02", 0, 6_168 - 3_084],
+      ]);
+      await zahle(id, 49_700, "2026-03-05");
+      expect(await genannt(2025)).toHaveLength(2);
+      expect(await hinweise(2025)).toHaveLength(1);
+      expect(await genannt(2026)).toEqual([]);
+    },
+    60_000,
+  );
 
-  it("Ist: Gleicht ein Umsatz mit früherem Tag aus, bleibt das Jahr der alten Zahlung genannt", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id } = await verrechnet(ZWEI_POSITIONEN);
-    await wieFrueher(() => zahle(id, 64_850, "2026-03-05"));
-    await zahle(id, 64_850, "2025-11-05");
-    expect(await kennzahlen(3)).toEqual({ kz81: 54_496, tax81: 10_354, kz86: 0, tax86: 0 });
-    expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
-      ["2026-03", 54_496, 50_000],
-      ["2026-03", 0, 5_000],
-    ]);
-    expect(await genannt(2025)).toEqual([]);
-    expect([...(await hinweise(2025)), ...(await hinweise(2026))]).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: Gleicht ein Umsatz mit früherem Tag aus, bleibt das Jahr der alten Zahlung genannt",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id } = await verrechnet(ZWEI_POSITIONEN);
+      await wieFrueher(() => zahle(id, 64_850, "2026-03-05"));
+      await zahle(id, 64_850, "2025-11-05");
+      expect(await kennzahlen(3)).toEqual({ kz81: 54_496, tax81: 10_354, kz86: 0, tax86: 0 });
+      expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+        ["2026-03", 54_496, 50_000],
+        ["2026-03", 0, 5_000],
+      ]);
+      expect(await genannt(2025)).toEqual([]);
+      expect([...(await hinweise(2025)), ...(await hinweise(2026))]).toEqual([]);
+    },
+    60_000,
+  );
 
   it("Ist: Hat ein früheres Jahr ausgeglichen, steht kein Hinweis auf ein späteres, auch nicht nach einer dort aufgehobenen Zahlung", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
@@ -218,20 +231,24 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     expect([...(await genannt(2025)), ...(await genannt(2027))]).toEqual([]);
   }, 60_000);
 
-  it("Ist: Wird die ausgleichende Bareinnahme im nächsten Jahr storniert, fehlt der neue Satz dort", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id } = await verrechnet(ZWEI_POSITIONEN);
-    await wieFrueher(() => zahle(id, 64_850, "2025-10-05"));
-    const bar = await u.bank.createCashInvoiceEntry(actor, { date: "2025-11-05", amount: 64_850, invoiceId: id }, "2026-12-31");
-    expect(await genannt(2025)).toEqual([]);
-    await u.bank.reverseCashEntry(actor, bar.id, "2026-01-05");
-    expect(await genannt(2025)).toEqual([]);
-    // Gebucht war der Rest mit dem Ausgleich: 455,04 € zu 19 % und 100,00 € zu 7 %, sein eigener Anteil sind 500,00 € und 50,00 €
-    expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
-      ["2026-01", -45_504, -50_000],
-      ["2026-01", -10_000, -5_000],
-    ]);
-  }, 60_000);
+  nachts(
+    "Ist: Wird die ausgleichende Bareinnahme im nächsten Jahr storniert, fehlt der neue Satz dort",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id } = await verrechnet(ZWEI_POSITIONEN);
+      await wieFrueher(() => zahle(id, 64_850, "2025-10-05"));
+      const bar = await u.bank.createCashInvoiceEntry(actor, { date: "2025-11-05", amount: 64_850, invoiceId: id }, "2026-12-31");
+      expect(await genannt(2025)).toEqual([]);
+      await u.bank.reverseCashEntry(actor, bar.id, "2026-01-05");
+      expect(await genannt(2025)).toEqual([]);
+      // Gebucht war der Rest mit dem Ausgleich: 455,04 € zu 19 % und 100,00 € zu 7 %, sein eigener Anteil sind 500,00 € und 50,00 €
+      expect((await genannt(2026)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+        ["2026-01", -45_504, -50_000],
+        ["2026-01", -10_000, -5_000],
+      ]);
+    },
+    60_000,
+  );
 
   const UMSTELLUNG = [
     { netto: -10_000, satz: 1900 as const },
@@ -239,7 +256,7 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
   ];
   const GROSSE_UMSTELLUNG = UMSTELLUNG.map((p) => ({ ...p, netto: p.netto * 3 }));
 
-  it.each([
+  nachts.each([
     {
       fall: "7 % erst mehr, dann per Saldo weniger",
       positionen: ZWEI_POSITIONEN,
@@ -278,25 +295,29 @@ describe.skipIf(!testDatabaseUrl)("Alte Zahlung ohne den neuen Steuersatz über 
     60_000,
   );
 
-  it("Ist: Eine Teilerstattung im selben Jahr nimmt ihren Teil des Fehlers zurück", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const { id, verrechnung } = await verrechnet(ZWEI_POSITIONEN);
-    await wieFrueher(() => zahle(id, 64_850, "2025-10-05"));
-    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2025-12-01", "Auftrag geplatzt");
-    const storno = await u.invoices.cancelInvoice(actor, id, "2025-12-01");
-    await zahle(storno.id, -32_425, "2025-12-05");
-    const haelfte = [
-      ["2025-10", 27_248, 25_000],
-      ["2025-10", 0, 2_500],
-    ];
-    expect((await genannt(2025)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual(haelfte);
-    await zahle(storno.id, -32_425, "2026-01-05");
-    expect((await genannt(2025)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual(haelfte);
-    expect(await hinweise(2025)).toHaveLength(1);
-    expect(await genannt(2026)).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: Eine Teilerstattung im selben Jahr nimmt ihren Teil des Fehlers zurück",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const { id, verrechnung } = await verrechnet(ZWEI_POSITIONEN);
+      await wieFrueher(() => zahle(id, 64_850, "2025-10-05"));
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2025-12-01", "Auftrag geplatzt");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2025-12-01");
+      await zahle(storno.id, -32_425, "2025-12-05");
+      const haelfte = [
+        ["2025-10", 27_248, 25_000],
+        ["2025-10", 0, 2_500],
+      ];
+      expect((await genannt(2025)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual(haelfte);
+      await zahle(storno.id, -32_425, "2026-01-05");
+      expect((await genannt(2025)).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual(haelfte);
+      expect(await hinweise(2025)).toHaveLength(1);
+      expect(await genannt(2026)).toEqual([]);
+    },
+    60_000,
+  );
 
-  it.each([
+  nachts.each([
     { fall: "ohne", angaben: undefined },
     { fall: "mit", angaben: LEISTUNG },
   ])(

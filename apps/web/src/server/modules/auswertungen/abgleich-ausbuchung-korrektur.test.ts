@@ -1,7 +1,7 @@
 import type { TaxShare } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
-import { paarweise } from "../../test-kombinationen.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import {
   alteAusbuchungen,
   ARTEN,
@@ -50,7 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(paarweise(ARTEN))(
+  nachts.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Fehlt nur die Zeile zum zurückgenommenen Satz, zählt, ob die Umsatzsteuer falsch steht",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -76,7 +76,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each(paarweise(ARTEN))(
+  nachts.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Eine zweite Ausbuchung von früher lässt die erste nicht verschwinden",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -133,7 +133,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     expect(await benannt()).toEqual([]);
   }, 60_000);
 
-  it.each(["soll", "ist"] as const)(
+  nachts.each(["soll", "ist"] as const)(
     "%s: Eine Korrektur, die erst nach der Ausbuchung kam, zählt für sie nicht",
     async (versteuerung) => {
       await firma(u, { kontenrahmen: "SKR04", versteuerung });
@@ -162,7 +162,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     expect([kz81, kz86]).toEqual([-4_000, 0]);
   }, 60_000);
 
-  it.each(paarweise(ARTEN))(
+  nachts.each(paarweise(ARTEN))(
     "$kontenrahmen/$versteuerung, $leistungsdatum: Richtig gebuchte Ausbuchungen nennt der Abgleich nicht",
     async ({ kontenrahmen, versteuerung, angaben }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -226,7 +226,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each([
+  nachts.each([
     { versteuerung: "soll", leistungsdatum: "ohne Leistungsdatum", angaben: undefined },
     { versteuerung: "soll", leistungsdatum: "mit Leistungsdatum", angaben: LEISTUNG },
     { versteuerung: "ist", leistungsdatum: "ohne Leistungsdatum", angaben: undefined },
@@ -304,7 +304,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each([
+  nachts.each([
     { kontenrahmen: "SKR03", versteuerung: "soll", zweite: "auf 7 %", satz: 700, brutto: 1_200, angaben: undefined },
     { kontenrahmen: "SKR04", versteuerung: "soll", zweite: "auf 7 %, mit Leistungsdatum", satz: 700, brutto: 1_200, angaben: LEISTUNG },
     { kontenrahmen: "SKR03", versteuerung: "soll", zweite: "auf 0 %", satz: 0, brutto: 1_900, angaben: undefined },
@@ -331,7 +331,7 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Ausbuchungen von früher nach einer
     60_000,
   );
 
-  it.each([
+  nachts.each([
     { kontenrahmen: "SKR03", versteuerung: "soll" },
     { kontenrahmen: "SKR04", versteuerung: "ist" },
   ] as const)(
