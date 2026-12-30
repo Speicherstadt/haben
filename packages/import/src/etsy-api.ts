@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { networkErrorText } from "@haben/core";
+import { fetchWithTimeout, isTimeout, noAnswerText, REQUEST_TIMEOUT_MS } from "./fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "./retry.ts";
 import type { EtsyLedgerEntry } from "./etsy-ledger.ts";
 
@@ -30,7 +30,7 @@ const MAX_RETRIES = 3;
 
 /** Fehler beim Zugriff auf die Etsy-API */
 export class EtsyApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly path: string;
   constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
@@ -41,24 +41,22 @@ export class EtsyApiError extends Error {
   }
 }
 
-/** Für Tests injizierbar: Netzwerk, Uhr und Warten */
+/** Für Tests injizierbar: Netzwerk, Uhr, Warten und Zeitgrenze */
 export interface EtsyRuntime {
   fetch?: typeof fetch;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
+  timeoutMs?: number;
 }
 
-interface ResolvedRuntime {
-  fetch: typeof fetch;
-  now: () => number;
-  sleep: (ms: number) => Promise<void>;
-}
+type ResolvedRuntime = Required<EtsyRuntime>;
 
 function resolveRuntime(runtime: EtsyRuntime = {}): ResolvedRuntime {
   return {
     fetch: runtime.fetch ?? globalThis.fetch.bind(globalThis),
     now: runtime.now ?? Date.now,
     sleep: runtime.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+    timeoutMs: runtime.timeoutMs ?? REQUEST_TIMEOUT_MS,
   };
 }
 
@@ -128,15 +126,8 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
   /** Erneuert das Zugangstoken, wenn es abgelaufen ist oder bald abläuft (60 Sekunden Vorlauf) */
   async function freshToken(): Promise<string> {
     if (tokens.expiresAt - 60 > runtime.now() / 1000) return tokens.accessToken;
-    const response = await runtime.fetch(tokenUrl, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "refresh_token",
-        client_id: clientIdOf(options.keystring),
-        refresh_token: tokens.refreshToken,
-      }),
-    });
+    const body = new URLSearchParams({ grant_type: "refresh_token", client_id: clientIdOf(options.keystring), refresh_token: tokens.refreshToken });
+    const response = await tokenRequest(runtime, tokenUrl, body);
     if (!response.ok) {
       const meldung =
         response.status === 400 || response.status === 401
@@ -155,15 +146,15 @@ export function createEtsyClient(options: EtsyClientOptions): EtsyClient {
     for (let versuch = 0; ; versuch++) {
       let response: Response;
       try {
-        response = await runtime.fetch(url, {
-          headers: { "x-api-key": apiKey, authorization: `Bearer ${await freshToken()}`, accept: "application/json" },
-        });
+        const headers = { "x-api-key": apiKey, authorization: `Bearer ${await freshToken()}`, accept: "application/json" };
+        // Bei einem fremden Ziel entfernt fetch nur Authorization, nicht x-api-key
+        response = await fetchWithTimeout(runtime.fetch, url, { headers, redirect: "error" }, runtime.timeoutMs);
       } catch (error) {
-        if (versuch < MAX_RETRIES) {
+        if (versuch < MAX_RETRIES && !isTimeout(error)) {
           await runtime.sleep(backoff(versuch));
           continue;
         }
-        throw new EtsyApiError(`Etsy nicht erreichbar: ${networkErrorText(error)}`, 0, path, { cause: error });
+        throw new EtsyApiError(noAnswerText("Etsy", error), 0, path, { cause: error });
       }
       if (response.ok) return (await response.json()) as T;
       if (RETRY_STATUSES.has(response.status) && versuch < MAX_RETRIES) {
@@ -274,6 +265,11 @@ async function errorText(response: Response, path: string): Promise<string> {
   return `Etsy antwortet mit ${response.status}: ${meldung || "ohne Meldung"}`;
 }
 
+function tokenRequest(runtime: ResolvedRuntime, tokenUrl: string, body: URLSearchParams): Promise<Response> {
+  const init: RequestInit = { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body, redirect: "error" };
+  return fetchWithTimeout(runtime.fetch, tokenUrl, init, runtime.timeoutMs);
+}
+
 /** Felder der Token-Antwort von Etsy */
 interface TokenResponse {
   access_token?: string;
@@ -341,16 +337,15 @@ export async function exchangeCode(options: {
   runtime?: EtsyRuntime;
 }): Promise<EtsyTokens> {
   const runtime = resolveRuntime(options.runtime);
-  const response = await runtime.fetch(options.tokenUrl ?? ETSY_TOKEN_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: clientIdOf(options.keystring),
-      redirect_uri: options.redirectUri,
-      code: options.code,
-      code_verifier: options.verifier,
-    }),
+  const body = new URLSearchParams({
+    grant_type: "authorization_code",
+    client_id: clientIdOf(options.keystring),
+    redirect_uri: options.redirectUri,
+    code: options.code,
+    code_verifier: options.verifier,
+  });
+  const response = await tokenRequest(runtime, options.tokenUrl ?? ETSY_TOKEN_URL, body).catch((cause: unknown) => {
+    throw new EtsyApiError(noAnswerText("Etsy", cause), 0, "/oauth/token", { cause });
   });
   if (!response.ok) {
     throw new EtsyApiError(`Etsy nimmt den Rücksprung-Code nicht an (${response.status}).`, response.status, "/oauth/token");

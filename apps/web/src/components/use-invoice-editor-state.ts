@@ -239,6 +239,11 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
   /** Zahlungsziel selbst eingetragen oder schon gespeichert (#2585): Dann bleibt es beim Kundenwechsel; sonst folgt es dem Kunden */
   const [zielFest, setZielFest] = useState(gespeichert);
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? "");
+  const [laufzeit, setLaufzeit] = useState({
+    recurrence: initial.recurrence ?? "P1M",
+    minTermMonths: initial.minTermMonths ?? null,
+    noticePeriod: initial.noticePeriod ?? null,
+  });
   const [format, setFormat] = useState(initial.format);
   const [intro, setIntro] = useState(initial.intro ?? "");
   const [references, setReferences] = useState(() => referenzWerte(initial));
@@ -276,6 +281,8 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
     setZielFest,
     validUntil,
     setValidUntil,
+    laufzeit,
+    setLaufzeit,
     format,
     setFormat,
     intro,

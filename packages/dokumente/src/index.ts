@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export { perLastschrift } from "./zahlungsart-lesen.ts";
 export {
   COUNTRY_CODES as LAENDERCODES,
   OBJECT_SCHEME_CODES as ABRECHNUNGSOBJEKT_SCHEMATA,
@@ -17,6 +18,7 @@ export {
   type BelegtextSprache,
 } from "./belegtexte.ts";
 export { companyFilename, invoiceFilename, namePart, type InvoiceFileFacts } from "./dateiname.ts";
+export { xmlBytes } from "./xml-bytes.ts";
 export { embedsInPdf } from "./typst-compiler.ts";
 export { isPrintable } from "./printable-text.ts";
 export { briefpapierUnterlegen, pruefeBriefpapierPdf, type BriefpapierPruefung } from "./briefpapier-pdf.ts";
@@ -50,7 +52,14 @@ export {
 } from "./layout-schema.ts";
 export { layoutAnleitung, TYPST_VERSION } from "./layout-anleitung.ts";
 export { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
-export { type GestaltungsHinweis, gestaltungsHinweise, kenntPflichtangabenFelder, type LayoutJeBeleg, ungenutzteGestaltung } from "./layout-gestaltung.ts";
+export {
+  type GestaltungsHinweis,
+  type GestaltungsHinweise,
+  gestaltungsHinweise,
+  kenntPflichtangabenFelder,
+  type LayoutJeBeleg,
+  ungenutzteGestaltung,
+} from "./layout-gestaltung.ts";
 export { eingebauteLayoutDateien, eingebautesLayoutAlsDatei, startvorlage, vorlageAlsDatei } from "./layout-startvorlage.ts";
 export { positionsbilder, renderBilder } from "./positionsbilder.ts";
 export { buildQuoteDraftPdf, buildQuotePdf, quotePdfData, type QuoteDocument, type QuoteDocumentLine } from "./quote.ts";
@@ -95,7 +104,19 @@ export { buildEInvoice } from "./xml.ts";
 export { validateForFormat } from "./validate.ts";
 export { extractFacturXXml } from "@speicherstadt/einvoice/zugferd";
 export { girocodeSvg } from "./qr.ts";
-export { extractEmbeddedXml, readEInvoice } from "@speicherstadt/einvoice/read-pdf";
+export { extractEmbeddedXml, readEInvoice, readEInvoiceXml } from "@speicherstadt/einvoice/read-pdf";
+export { readEInvoiceDocument, type EInvoiceDocument } from "@speicherstadt/einvoice/read-document";
+export {
+  eRechnungAnsicht,
+  type ERechnungAbschnitt,
+  type ERechnungAnhang,
+  type ERechnungAnsicht,
+  type ERechnungPosition,
+  type ERechnungZeile,
+} from "./e-rechnung-ansicht.ts";
+export { eRechnungAnhang, eRechnungDarstellung, type ERechnungDarstellung, type ERechnungDatei } from "./e-rechnung-darstellung.ts";
+export { verschlankt } from "./e-rechnung-kompakt.ts";
+export { codeTeile } from "./e-rechnung-marke.ts";
 export {
   EInvoiceParseError,
   parseEInvoiceXml,

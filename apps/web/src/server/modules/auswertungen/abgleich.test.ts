@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
@@ -236,32 +237,36 @@ describe.skipIf(!testDatabaseUrl)("Abgleich im Journal (Postgres)", () => {
       }, 60_000);
     }
 
-  it("Verprobung: findet eine Steuer, die nicht zur Bemessungsgrundlage passt (Ist: Zahlung, Soll: Rechnung)", async () => {
-    for (const versteuerung of ["ist", "soll"] as const) {
-      await reset(versteuerung);
-      await geschaeftsjahr();
-      const quelle =
-        versteuerung === "ist" ? sql`e.source_type = 'allocation' and e.date = '2026-02-01'` : sql`e.source_type = 'invoice' and e.date = '2026-01-15'`;
-      const [line] = await sql`select l.id from journal_lines l join journal_entries e on e.id = l.entry_id where ${quelle} and l.account = '1776' limit 1`;
-      await bypass((tx) => tx`update journal_lines set credit = credit - 100 where id = ${line!.id}`);
-      const found = await gefunden();
-      const zeitraum = versteuerung === "ist" ? "2026-02" : "2026-01";
-      expect(
-        found.filter((z) => z.bereich === "ustva"),
-        versteuerung,
-      ).toEqual([
-        expect.objectContaining({
-          zeitraum,
-          posten: expect.stringMatching(/^Umsatzsteuer 19 % zur Bemessungsgrundlage .*: Buchung „.*“ vom /),
-          gegen: "aus der Bemessungsgrundlage",
-        }),
-      ]);
-      const [z] = found.filter((x) => x.bereich === "ustva");
-      expect(z!.quelle - z!.journal).toBe(100);
-      // Auch die Vorprüfung der Voranmeldung sieht es
-      expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month: Number(zeitraum.slice(5)) })).zeilen)).toHaveLength(1);
-    }
-  }, 120_000);
+  nachts(
+    "Verprobung: findet eine Steuer, die nicht zur Bemessungsgrundlage passt (Ist: Zahlung, Soll: Rechnung)",
+    async () => {
+      for (const versteuerung of ["ist", "soll"] as const) {
+        await reset(versteuerung);
+        await geschaeftsjahr();
+        const quelle =
+          versteuerung === "ist" ? sql`e.source_type = 'allocation' and e.date = '2026-02-01'` : sql`e.source_type = 'invoice' and e.date = '2026-01-15'`;
+        const [line] = await sql`select l.id from journal_lines l join journal_entries e on e.id = l.entry_id where ${quelle} and l.account = '1776' limit 1`;
+        await bypass((tx) => tx`update journal_lines set credit = credit - 100 where id = ${line!.id}`);
+        const found = await gefunden();
+        const zeitraum = versteuerung === "ist" ? "2026-02" : "2026-01";
+        expect(
+          found.filter((z) => z.bereich === "ustva"),
+          versteuerung,
+        ).toEqual([
+          expect.objectContaining({
+            zeitraum,
+            posten: expect.stringMatching(/^Umsatzsteuer 19 % zur Bemessungsgrundlage .*: Buchung „.*“ vom /),
+            gegen: "aus der Bemessungsgrundlage",
+          }),
+        ]);
+        const [z] = found.filter((x) => x.bereich === "ustva");
+        expect(z!.quelle - z!.journal).toBe(100);
+        // Auch die Vorprüfung der Voranmeldung sieht es
+        expect(abgleich.abweichungen((await abgleich.vatAbgleich({ year: 2026, month: Number(zeitraum.slice(5)) })).zeilen)).toHaveLength(1);
+      }
+    },
+    120_000,
+  );
 
   it("Beleg gegen Buchung: findet geänderte Steuer einer Rechnung und Vorsteuer eines Belegs", async () => {
     await reset("soll");
@@ -340,28 +345,32 @@ describe.skipIf(!testDatabaseUrl)("Abgleich im Journal (Postgres)", () => {
     expect((await gefunden()).filter((z) => z.bereich === "ustva")).toEqual([]);
   }, 60_000);
 
-  it("gesendete Voranmeldung: findet eine Abweichung zur Rechnung aus dem Journal, mit Abweichung in der Integritätsprüfung", async () => {
-    await reset("soll");
-    await geschaeftsjahr();
-    const vat = await import("../umsatzsteuer/index.ts");
-    const werte = await vat.computedValues({ year: 2026, month: 1 });
-    const sent = { year: 2026, month: 1, ...werte, status: "sent", source: "berechnet", sent_at: new Date().toISOString() };
-    await sql`insert into vat_returns ${sql(sent as never)}`;
-    expect((await gefunden()).filter((z) => z.bereich === "ustva")).toEqual([]);
-    // Danach an Haben vorbei eine Buchung im gemeldeten Monat geändert: Steuerschlüssel 19 % → 7 % an der Erlöszeile
-    const [line] = await sql`select l.id from journal_lines l join journal_entries e on e.id = l.entry_id
+  nachts(
+    "gesendete Voranmeldung: findet eine Abweichung zur Rechnung aus dem Journal, mit Abweichung in der Integritätsprüfung",
+    async () => {
+      await reset("soll");
+      await geschaeftsjahr();
+      const vat = await import("../umsatzsteuer/index.ts");
+      const werte = await vat.computedValues({ year: 2026, month: 1 });
+      const sent = { year: 2026, month: 1, ...werte, status: "sent", source: "berechnet", sent_at: new Date().toISOString() };
+      await sql`insert into vat_returns ${sql(sent as never)}`;
+      expect((await gefunden()).filter((z) => z.bereich === "ustva")).toEqual([]);
+      // Danach an Haben vorbei eine Buchung im gemeldeten Monat geändert: Steuerschlüssel 19 % → 7 % an der Erlöszeile
+      const [line] = await sql`select l.id from journal_lines l join journal_entries e on e.id = l.entry_id
       where e.source_type = 'invoice' and e.date = '2026-01-15' and l.account = '8400' limit 1`;
-    await bypass((tx) => tx`update journal_lines set tax_code = 'USt7' where id = ${line!.id}`);
-    const found = (await gefunden()).filter((z) => z.posten.startsWith("Gesendete Voranmeldung"));
-    expect(found).toEqual([
-      expect.objectContaining({ zeitraum: "2026-01", posten: "Gesendete Voranmeldung, Kz 81", journal: 0, quelle: 4_000_00, gegen: "gesendet" }),
-      expect.objectContaining({ zeitraum: "2026-01", posten: "Gesendete Voranmeldung, Kz 86", journal: 5_000_00, quelle: 1_000_00, gegen: "gesendet" }),
-      // Die Zahllast folgt: 400 € weniger zu 19 %, 400 € mehr zu 7 %
-      expect.objectContaining({ zeitraum: "2026-01", posten: "Gesendete Voranmeldung, Kz 83", journal: 34_384, quelle: 82_384, gegen: "gesendet" }),
-    ]);
-    const report = await integrity.checkIntegrity("2026-03-31");
-    expect(report.abgleich.abweichungen).toEqual(expect.arrayContaining(found));
-  }, 60_000);
+      await bypass((tx) => tx`update journal_lines set tax_code = 'USt7' where id = ${line!.id}`);
+      const found = (await gefunden()).filter((z) => z.posten.startsWith("Gesendete Voranmeldung"));
+      expect(found).toEqual([
+        expect.objectContaining({ zeitraum: "2026-01", posten: "Gesendete Voranmeldung, Kz 81", journal: 0, quelle: 4_000_00, gegen: "gesendet" }),
+        expect.objectContaining({ zeitraum: "2026-01", posten: "Gesendete Voranmeldung, Kz 86", journal: 5_000_00, quelle: 1_000_00, gegen: "gesendet" }),
+        // Die Zahllast folgt: 400 € weniger zu 19 %, 400 € mehr zu 7 %
+        expect.objectContaining({ zeitraum: "2026-01", posten: "Gesendete Voranmeldung, Kz 83", journal: 34_384, quelle: 82_384, gegen: "gesendet" }),
+      ]);
+      const report = await integrity.checkIntegrity("2026-03-31");
+      expect(report.abgleich.abweichungen).toEqual(expect.arrayContaining(found));
+    },
+    60_000,
+  );
 
   it("Bank: Endsaldo des Kontoauszugs gegen gebuchte Zahlungen und offene Umsätze", async () => {
     await reset("ist");
@@ -407,13 +416,17 @@ describe.skipIf(!testDatabaseUrl)("Abgleich im Journal (Postgres)", () => {
     expect((await gefunden()).filter((z) => z.bereich === "bank")).toEqual([]);
   }, 60_000);
 
-  it("EÜR: Gewinn nach der DATEV-Formel gegen den Gewinn der Zeilen", async () => {
-    await reset("ist");
-    await geschaeftsjahr();
-    const euer = await abgleich.euerAbgleich(2026);
-    expect(euer.zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ gegen: "aus den Zeilen der EÜR" });
-    expect(abgleich.abweichungen(euer.zeilen)).toEqual([]);
-  }, 60_000);
+  nachts(
+    "EÜR: Gewinn nach der DATEV-Formel gegen den Gewinn der Zeilen",
+    async () => {
+      await reset("ist");
+      await geschaeftsjahr();
+      const euer = await abgleich.euerAbgleich(2026);
+      expect(euer.zeilen.find((z) => z.posten === "EÜR: Gewinn nach der DATEV-Formel")).toMatchObject({ gegen: "aus den Zeilen der EÜR" });
+      expect(abgleich.abweichungen(euer.zeilen)).toEqual([]);
+    },
+    60_000,
+  );
 
   // Wege zur Betriebsstätte (#895): das Aufwandskonto je Kontenrahmen (4678, 6688) füllt die EÜR
   for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
@@ -557,38 +570,46 @@ describe.skipIf(!testDatabaseUrl)("Abgleich im Journal (Postgres)", () => {
     }
   }, 60_000);
 
-  it("meldet keine Abweichung, nur weil während der Prüfung eine Rechnung festgeschrieben wird", async () => {
-    // Soll: Rechnung und Buchung entstehen in einer Transaktion. Der Abgleich darf sie nicht nur halb sehen.
-    await reset("soll");
-    const { today } = await import("../../today.ts");
-    const date = today();
-    await invoice(date, [{ net: 10_000, rate: 1900 }]);
-    // Je Runde eine Prüfung neben einigen Festschreibungen, wie wenn die wöchentliche Mail während der Arbeit läuft
-    for (let round = 0; round < 5; round++) {
-      const writes = (async () => {
-        for (let i = 0; i < 5; i++) await invoice(date, [{ net: 10_000, rate: 1900 }]);
-      })();
-      const report = await integrity.checkIntegrity(date);
-      await writes;
-      expect(report.abgleich.abweichungen).toEqual([]);
-    }
-  }, 120_000);
+  nachts(
+    "meldet keine Abweichung, nur weil während der Prüfung eine Rechnung festgeschrieben wird",
+    async () => {
+      // Soll: Rechnung und Buchung entstehen in einer Transaktion. Der Abgleich darf sie nicht nur halb sehen.
+      await reset("soll");
+      const { today } = await import("../../today.ts");
+      const date = today();
+      await invoice(date, [{ net: 10_000, rate: 1900 }]);
+      // Je Runde eine Prüfung neben einigen Festschreibungen, wie wenn die wöchentliche Mail während der Arbeit läuft
+      for (let round = 0; round < 5; round++) {
+        const writes = (async () => {
+          for (let i = 0; i < 5; i++) await invoice(date, [{ net: 10_000, rate: 1900 }]);
+        })();
+        const report = await integrity.checkIntegrity(date);
+        await writes;
+        expect(report.abgleich.abweichungen).toEqual([]);
+      }
+    },
+    120_000,
+  );
 
-  it("meldet keine Abweichung, nur weil während der Prüfung ein Beleg gebucht wird (Ist)", async () => {
-    // Ist: Vorsteuer nach Belegdatum, Beleg und Buchung entstehen in einer Transaktion
-    await reset("ist");
-    const { today } = await import("../../today.ts");
-    const date = today();
-    await bookedDocument(date, [{ taxRate: 1900, net: 10_000, tax: 1_900 }]);
-    for (let round = 0; round < 5; round++) {
-      const writes = (async () => {
-        for (let i = 0; i < 5; i++) await bookedDocument(date, [{ taxRate: 1900, net: 10_000, tax: 1_900 }]);
-      })();
-      const report = await integrity.checkIntegrity(date);
-      await writes;
-      expect(report.abgleich.abweichungen).toEqual([]);
-    }
-  }, 120_000);
+  nachts(
+    "meldet keine Abweichung, nur weil während der Prüfung ein Beleg gebucht wird (Ist)",
+    async () => {
+      // Ist: Vorsteuer nach Belegdatum, Beleg und Buchung entstehen in einer Transaktion
+      await reset("ist");
+      const { today } = await import("../../today.ts");
+      const date = today();
+      await bookedDocument(date, [{ taxRate: 1900, net: 10_000, tax: 1_900 }]);
+      for (let round = 0; round < 5; round++) {
+        const writes = (async () => {
+          for (let i = 0; i < 5; i++) await bookedDocument(date, [{ taxRate: 1900, net: 10_000, tax: 1_900 }]);
+        })();
+        const report = await integrity.checkIntegrity(date);
+        await writes;
+        expect(report.abgleich.abweichungen).toEqual([]);
+      }
+    },
+    120_000,
+  );
 
   // Lieferant rundet die Steuer je Position (30 × 0,85 € mit je 0,16 € = 4,80 € statt 4,85 €; Beispiel von
   // thomas-baumeister in #1144): Haben bucht die Vorsteuer wie auf dem Beleg, „Vorgang gegen Buchung“ prüft das. Die

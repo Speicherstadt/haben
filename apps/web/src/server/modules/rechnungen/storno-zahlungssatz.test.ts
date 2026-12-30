@@ -5,6 +5,7 @@ import { parseEInvoiceXml } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { kuerzeKorrektur } from "./test-korrektur.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
@@ -129,7 +130,7 @@ describe.skipIf(!testDatabaseUrl)("Zahlungssatz bei Storno und Korrektur (Postgr
     ),
   );
 
-  it.each(cases)("Storno und positives Korrekturstorno: $state, $language, $format", async ({ payment, refunded, language, format }) => {
+  it.each(paarweise(cases))("Storno und positives Korrekturstorno: $state, $language, $format", async ({ payment, refunded, language, format }) => {
     const invoice = await original(payment, language, format);
     const draft = await invoices.createCorrection(actor, invoice.id, "2026-11-11");
     await invoices.updateDraft(actor, draft.id, {

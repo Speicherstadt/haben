@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { EricGeprueftClient } from "../../test-eric.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -289,21 +290,25 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     expect(Object.values((await gespeichert())[0]!)).toEqual([{ [ber]: 19_000, [pv]: -9_500 }]);
   }, 60_000);
 
-  it("eine zweite Abgabe im selben Jahr (Berichtigung wegen IAB) rechnet mit den festen Anteilen und speichert dieselben", async () => {
-    await novemberGezahlt();
-    await senden(2025);
-    await beleg("2025-11-20", 50_000);
-    const { iabErfassen } = await import("../buchhaltung/iab.ts");
-    await iabErfassen(actor, { jahr: 2025, art: "neu", betrag: 150_000, kosten: 300_000, gewinn: 100_000, bestandVollstaendig: true });
-    await senden(2025, true);
-    const [erste, zweite] = await gespeichert();
-    expect(Object.values(erste!)).toEqual([{ [ber]: 19_000, [pv]: -9_500 }]);
-    expect(zweite).toEqual(erste);
-    expect(betriebe(await ergebnis(2025))).toEqual([
-      ["Beratung", 190, 0],
-      ["Photovoltaik", 0, 95],
-    ]);
-  }, 60_000);
+  nachts(
+    "eine zweite Abgabe im selben Jahr (Berichtigung wegen IAB) rechnet mit den festen Anteilen und speichert dieselben",
+    async () => {
+      await novemberGezahlt();
+      await senden(2025);
+      await beleg("2025-11-20", 50_000);
+      const { iabErfassen } = await import("../buchhaltung/iab.ts");
+      await iabErfassen(actor, { jahr: 2025, art: "neu", betrag: 150_000, kosten: 300_000, gewinn: 100_000, bestandVollstaendig: true });
+      await senden(2025, true);
+      const [erste, zweite] = await gespeichert();
+      expect(Object.values(erste!)).toEqual([{ [ber]: 19_000, [pv]: -9_500 }]);
+      expect(zweite).toEqual(erste);
+      expect(betriebe(await ergebnis(2025))).toEqual([
+        ["Beratung", 190, 0],
+        ["Photovoltaik", 0, 95],
+      ]);
+    },
+    60_000,
+  );
 
   /** Wie novemberGezahlt, aber ohne Bezug zugeordnet: Die Zahlung trifft den Posten November genau und gehört so zu seinem Zeitraum */
   async function novemberOhneBezug(abgegeben = true) {
@@ -375,14 +380,18 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     60_000,
   );
 
-  it("ohne eingeschaltete Betriebe schreibt die Abgabe den Schlüssel nicht", async () => {
-    await novemberGezahlt();
-    await sql`update company set mehrere_betriebe = false`;
-    expect(await auswertung.betriebeUstZahlungen(2025)).toBeNull();
-    await senden(2025, false, false);
-    const [zeile] = await sql<{ figures: Record<string, unknown> }[]>`select figures from annual_submissions where form = 'euer' and kind = 'send'`;
-    expect(Object.keys(zeile!.figures)).not.toContain(SCHLUESSEL);
-  }, 60_000);
+  nachts(
+    "ohne eingeschaltete Betriebe schreibt die Abgabe den Schlüssel nicht",
+    async () => {
+      await novemberGezahlt();
+      await sql`update company set mehrere_betriebe = false`;
+      expect(await auswertung.betriebeUstZahlungen(2025)).toBeNull();
+      await senden(2025, false, false);
+      const [zeile] = await sql<{ figures: Record<string, unknown> }[]>`select figures from annual_submissions where form = 'euer' and kind = 'send'`;
+      expect(Object.keys(zeile!.figures)).not.toContain(SCHLUESSEL);
+    },
+    60_000,
+  );
 
   it("SKR04, Ist: eine Rechnung nach der Abgabe ändert die Aufteilung des Jahres nicht", async () => {
     await reset("SKR04", "ist");
@@ -402,36 +411,46 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     ]);
   }, 60_000);
 
-  it("Gegenprobe: Prüflauf und Testübermittlung halten nichts fest; eine Buchung danach teilt das Jahr neu", async () => {
-    await novemberGezahlt();
-    expect((await abgabe(2025, "validate")).ok).toBe(true);
-    expect((await abgabe(2025, "test")).ok).toBe(true);
-    // Beide Läufe speichern den Schlüssel mit (prepare), gelten aber nicht als Abgabe
-    const [zaehlung] = await sql<
-      { n: number }[]
-    >`select count(*)::int as n from annual_submissions where figures ? ${SCHLUESSEL} and kind in ('validate', 'test')`;
-    expect(zaehlung?.n).toBe(2);
-    await beleg("2025-11-20", 50_000);
-    // Photovoltaik jetzt −190 € Zahllast im November: die Zahlung von 95 € gibt ihr −190 €, Beratung 285 €
-    const r = await ergebnis(2025);
-    expect(betriebe(r)).toEqual([
-      ["Beratung", 285, 0],
-      ["Photovoltaik", 0, 190],
-    ]);
-    expect(r.betriebe.flatMap((b) => b.zahlungen).some((z) => z.eingefroren)).toBe(false);
-  }, 60_000);
+  nachts(
+    "Gegenprobe: Prüflauf und Testübermittlung halten nichts fest; eine Buchung danach teilt das Jahr neu",
+    async () => {
+      await novemberGezahlt();
+      expect((await abgabe(2025, "validate")).ok).toBe(true);
+      expect((await abgabe(2025, "test")).ok).toBe(true);
+      // Beide Läufe speichern den Schlüssel mit (prepare), gelten aber nicht als Abgabe
+      const [zaehlung] = await sql<
+        { n: number }[]
+      >`select count(*)::int as n from annual_submissions where figures ? ${SCHLUESSEL} and kind in ('validate', 'test')`;
+      expect(zaehlung?.n).toBe(2);
+      await beleg("2025-11-20", 50_000);
+      // Photovoltaik jetzt −190 € Zahllast im November: die Zahlung von 95 € gibt ihr −190 €, Beratung 285 €
+      const r = await ergebnis(2025);
+      expect(betriebe(r)).toEqual([
+        ["Beratung", 285, 0],
+        ["Photovoltaik", 0, 190],
+      ]);
+      expect(r.betriebe.flatMap((b) => b.zahlungen).some((z) => z.eingefroren)).toBe(false);
+    },
+    60_000,
+  );
 
-  it("Gegenprobe: eine abgelehnte Übermittlung hält nichts fest; eine Buchung danach teilt das Jahr neu", async () => {
-    await novemberGezahlt();
-    expect((await abgabe(2025, "send", true)).ok).toBe(false);
-    const [zaehlung] = await sql<{ n: number }[]>`select count(*)::int as n from annual_submissions where figures ? ${SCHLUESSEL} and kind = 'send' and not ok`;
-    expect(zaehlung?.n).toBe(1);
-    await beleg("2025-11-20", 50_000);
-    expect(betriebe(await ergebnis(2025))).toEqual([
-      ["Beratung", 285, 0],
-      ["Photovoltaik", 0, 190],
-    ]);
-  }, 60_000);
+  nachts(
+    "Gegenprobe: eine abgelehnte Übermittlung hält nichts fest; eine Buchung danach teilt das Jahr neu",
+    async () => {
+      await novemberGezahlt();
+      expect((await abgabe(2025, "send", true)).ok).toBe(false);
+      const [zaehlung] = await sql<
+        { n: number }[]
+      >`select count(*)::int as n from annual_submissions where figures ? ${SCHLUESSEL} and kind = 'send' and not ok`;
+      expect(zaehlung?.n).toBe(1);
+      await beleg("2025-11-20", 50_000);
+      expect(betriebe(await ergebnis(2025))).toEqual([
+        ["Beratung", 285, 0],
+        ["Photovoltaik", 0, 190],
+      ]);
+    },
+    60_000,
+  );
 
   it("Aufhebung im abgegebenen Jahr, Original in einem Jahr ohne feste Aufteilung: eine spätere Buchung beim Original ändert das abgegebene Jahr nicht", async () => {
     await novemberGezahlt();
@@ -471,27 +490,31 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     expect(summe(danach)).toBe(danach.saldo);
   }, 60_000);
 
-  it("Teilzahlungen im Januar: die feste vom 5. Januar (Zehn-Tage-Regel, 2025) zählt vor der nicht festen vom 20. Januar, die eine spätere Buchung ausgleicht", async () => {
-    await reset("SKR03", "soll");
-    await rechnung("2025-12-10", 100_000, "BER");
-    await beleg("2025-12-12", 50_000);
-    const dezember = await vermerkt(2025, 12, 9_500);
-    // Die vom 20. Januar (2026, nicht fest) ist zuerst zugeordnet, die vom 5. Januar (2025) danach
-    await zahlung(dezember, "2026-01-20", -4_000);
-    await zahlung(dezember, "2026-01-05", -5_500);
-    await senden(2025);
-    expect(Object.values((await gespeichert())[0]!)).toEqual([{ [ber]: 11_000, [pv]: -5_500 }]);
-    // Photovoltaik jetzt 190 € Vorsteuer im Dezember: Die feste Zahlung bleibt (Photovoltaik −55 €), die vom 20. Januar bekommt den ganzen Rest (−135 €)
-    await beleg("2025-12-20", 50_000);
-    expect(betriebe(await ergebnis(2025))).toEqual([
-      ["Beratung", 110, 0],
-      ["Photovoltaik", 0, 55],
-    ]);
-    expect(betriebe(await ergebnis(2026))).toEqual([
-      ["Beratung", 175, 0],
-      ["Photovoltaik", 0, 135],
-    ]);
-  }, 60_000);
+  nachts(
+    "Teilzahlungen im Januar: die feste vom 5. Januar (Zehn-Tage-Regel, 2025) zählt vor der nicht festen vom 20. Januar, die eine spätere Buchung ausgleicht",
+    async () => {
+      await reset("SKR03", "soll");
+      await rechnung("2025-12-10", 100_000, "BER");
+      await beleg("2025-12-12", 50_000);
+      const dezember = await vermerkt(2025, 12, 9_500);
+      // Die vom 20. Januar (2026, nicht fest) ist zuerst zugeordnet, die vom 5. Januar (2025) danach
+      await zahlung(dezember, "2026-01-20", -4_000);
+      await zahlung(dezember, "2026-01-05", -5_500);
+      await senden(2025);
+      expect(Object.values((await gespeichert())[0]!)).toEqual([{ [ber]: 11_000, [pv]: -5_500 }]);
+      // Photovoltaik jetzt 190 € Vorsteuer im Dezember: Die feste Zahlung bleibt (Photovoltaik −55 €), die vom 20. Januar bekommt den ganzen Rest (−135 €)
+      await beleg("2025-12-20", 50_000);
+      expect(betriebe(await ergebnis(2025))).toEqual([
+        ["Beratung", 110, 0],
+        ["Photovoltaik", 0, 55],
+      ]);
+      expect(betriebe(await ergebnis(2026))).toEqual([
+        ["Beratung", 175, 0],
+        ["Photovoltaik", 0, 135],
+      ]);
+    },
+    60_000,
+  );
   /** Die Anlage EÜR `year` ohne eingeschaltete Betriebe vermerkt (ohne Schlüssel, wie jede Abgabe vor dieser Regel); danach Betriebe wieder an */
   async function ohneBetriebeVermerkt(year: number) {
     await sql`update company set mehrere_betriebe = false`;
@@ -544,21 +567,25 @@ describe.skipIf(!testDatabaseUrl)("Zahlungen ans Finanzamt einfrieren (Postgres,
     expect(betriebe(await ergebnis(2025))).toEqual(betriebe(vorher));
   }, 60_000);
 
-  it("Review R2: Original in einem Jahr ohne feste Aufteilung, Aufhebung fest; nach einer Buchung teilt Haben das Original nach dem heutigen Journal", async () => {
-    await novemberGezahlt();
-    await ohneBetriebeVermerkt(2025);
-    const [original] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
-    await bank.reverseAllocation(actor, original!.id, "2026-01-20");
-    await vermerkt2026();
-    expect(Object.values((await gespeichert()).at(-1)!)).toEqual([{ [ber]: -19_000, [pv]: 9_500 }]);
-    // Rechnung der Photovoltaik im November 2025 (95 € Umsatzsteuer): Zahllast November jetzt Beratung 190 €, Photovoltaik 0 €, Kz 83 weiter 95 €.
-    // 2025 ist nicht fest: Die Zahlung von 95 € trägt Photovoltaik 0 €, Beratung 95 €
-    await rechnung("2025-11-25", 50_000, "PV");
-    expect(betriebe(await ergebnis(2025))).toEqual([
-      ["Beratung", 95, 0],
-      ["Photovoltaik", 0, 0],
-    ]);
-  }, 60_000);
+  nachts(
+    "Review R2: Original in einem Jahr ohne feste Aufteilung, Aufhebung fest; nach einer Buchung teilt Haben das Original nach dem heutigen Journal",
+    async () => {
+      await novemberGezahlt();
+      await ohneBetriebeVermerkt(2025);
+      const [original] = await sql<{ id: string }[]>`select id from allocations where kind = 'ustVorauszahlung' and reverses_id is null`;
+      await bank.reverseAllocation(actor, original!.id, "2026-01-20");
+      await vermerkt2026();
+      expect(Object.values((await gespeichert()).at(-1)!)).toEqual([{ [ber]: -19_000, [pv]: 9_500 }]);
+      // Rechnung der Photovoltaik im November 2025 (95 € Umsatzsteuer): Zahllast November jetzt Beratung 190 €, Photovoltaik 0 €, Kz 83 weiter 95 €.
+      // 2025 ist nicht fest: Die Zahlung von 95 € trägt Photovoltaik 0 €, Beratung 95 €
+      await rechnung("2025-11-25", 50_000, "PV");
+      expect(betriebe(await ergebnis(2025))).toEqual([
+        ["Beratung", 95, 0],
+        ["Photovoltaik", 0, 0],
+      ]);
+    },
+    60_000,
+  );
   it("Review R2, Gegenprobe: Abschluss in zwei Teilen, die feste Teilzahlung zuletzt zugeordnet; die nicht feste gleicht eine Buchung danach aus", async () => {
     await reset("SKR03", "soll");
     await rechnung("2024-11-10", 100_000, "BER");

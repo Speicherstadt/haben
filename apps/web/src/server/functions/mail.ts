@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireFreshLogin } from "../frische-anmeldung.ts";
 import {
+  bounceCheckStatus,
   deleteMailSettings,
   lastMails,
   mailPreferencesSchema,
@@ -28,6 +29,8 @@ export const getMailSettings = createServerFn({ method: "GET" })
     systemRecipient: await systemRecipient(),
     presets: SMTP_PRESETS,
     last: await lastMails(),
+    /** Suche nach Zustellberichten (#4222) */
+    bounceCheck: await bounceCheckStatus(),
     /** Vorgabe für den Absendernamen, solange keiner eingetragen ist */
     companyName: (await loadCompany()).name,
   }));

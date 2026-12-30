@@ -5,9 +5,9 @@ description: >-
 # Alte Adresse: leitet weiter, damit Links von außen nicht brechen
 search:
   exclude: true
-weiterleitung: installation-anbindungen.html#kontoabruf-über-fints
+weiterleitung: installation-fints.html#kontoabruf-über-fints
 ---
 
 # Abruf über FinTS
 
-Steht unter [Anbindungen: Kontoabruf über FinTS](installation-anbindungen.md#kontoabruf-über-fints).
+Steht unter [Anbindungen: Kontoabruf über FinTS](installation-fints.md#kontoabruf-über-fints).

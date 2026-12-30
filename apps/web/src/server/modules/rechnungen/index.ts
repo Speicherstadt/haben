@@ -93,6 +93,7 @@ export {
   sendQuoteReminderMail,
 } from "./invoice-mail.ts";
 export { hatOffeneRechnungen, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
+export { dismissUndelivered, type UndeliveredMail, undeliveredMails, undeliveredMailsOf } from "./undelivered-mail.ts";
 export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtGesendet, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
 export {
   cancelScheduledMail,
@@ -115,6 +116,7 @@ export {
 export { activeInvoiceByReference, findInvoiceByReference, latestInvoiceIds } from "./external-sequence.ts";
 export { rebuildInvoiceLines, type RebuiltInvoice } from "./positionen-nachbilden.ts";
 export { createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
+export { ausgangsDateiProblem } from "./fremdrechnung-original.ts";
 export { abgrenzendesOriginal } from "./bilanz-kost1.ts";
 export { copyInvoice } from "./rechnung-kopieren.ts";
 export { satzZumErloesSchluessel } from "./kost1-gebucht.ts";
@@ -160,6 +162,7 @@ export { UmsatzgrenzeError, type UmsatzStand } from "./umsatzgrenze.ts";
 export { NullsatzError } from "./nullsatz.ts";
 export { EuSchwelleError, euSchwelleLaufendesJahr, euSchwellenStand, type EuSchwellenStandMitRechnungen } from "./eu-schwelle.ts";
 export { abschlagLinks, abzugVeraltet, anzahlungsAbzuege, deductedRefs, deductionIds, type GezeigterAbzug, openAbschlaege } from "./advance-deductions.ts";
+export { pruefeVertriebsangebot, pruefeVertriebsentwurf } from "./vertriebsentwurf.ts";
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { arbeitsanteilIssues, invoiceDraftLineSchema } from "./draft-line.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
@@ -168,7 +171,8 @@ export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";
 export { rechnungZahlungen, zahlungMelden, type Zahlungszeile } from "./webhook-zahlung.ts";
 export { buyerFrom, draftSeller, enteredLines, sellerFrom } from "./invoice-document.ts";
-export { assertCustomer, createDraft, deleteDraft, insertDraft, newDraftDefaults, updateDraft } from "./invoice-drafts.ts";
+export { assertCustomer } from "./draft-kunde.ts";
+export { createDraft, deleteDraft, insertDraft, newDraftDefaults, updateDraft } from "./invoice-drafts.ts";
 export { finalizeInvoice, finalizeIssues } from "./invoice-finalize.ts";
 export { finalizeExternalDraft, type ExternalFinalizeResult, type Versand } from "./external-finalize.ts";
 export {
@@ -229,6 +233,8 @@ export { DocumentPreviewError, documentPreview, documentPreviewSchema, type Docu
 export { DraftPdfError, invoiceDraftPdf, quoteDraftPdf, timesheetDraftPdf } from "./draft-pdf.ts";
 export { QuoteChoiceError } from "./quote-choices.ts";
 export { quoteDraftInputOf } from "./quote-draft-input.ts";
+export { calcLines, recurringCalculation } from "./quote-calculation.ts";
+export { quoteTemplate } from "./recurring-from-quote.ts";
 export { abschlagFromPlan, acceptedQuotePlans, PlanError, quotePlanOverview, type PlanDraft, type PlanRowOverview } from "./quote-plan.ts";
 export { setQuoteDecision } from "./quote-decision.ts";
 export { quoteDraftSchema } from "./quote-draft-schema.ts";
@@ -307,6 +313,7 @@ export {
 } from "./fremdrechnung.ts";
 export { UEBERNAHME_ARTEN, uebernahmeVorschau, type UebernahmeArt, type UebernahmeBuchung, type Uebernahmevorschau } from "./fremdrechnung-vorschau.ts";
 export { merkeVorschauDatei, vorschauDatei } from "./vorschau-datei.ts";
+export { rechnungERechnung, rechnungERechnungAnhang } from "./e-rechnung.ts";
 export { adoptForeignCancellationFile, foreignCancellationSchema, type ForeignCancellationInput } from "./fremdstorno.ts";
 export { adoptForeignCorrectionFile, foreignCorrectionSchema, type ForeignCorrectionInput } from "./fremdkorrektur-uebernommen.ts";
 export {

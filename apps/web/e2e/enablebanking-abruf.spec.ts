@@ -13,9 +13,9 @@ import { gehe, mitServerAufrufen } from "./warten.ts";
  * Kontoabruf über Enable Banking (#2099) in eigener, leerer Datenbank (Projekt „enablebanking-abruf“, e2e/durchlaeufe.ts):
  * Zugang speichern, bei der Bank ablehnen und freigeben, danach „Jetzt abrufen“ an der Zeile unter Verbindungen und im
  * Seitenkopf der Bankseite sowie „Alle abrufen“ an beiden Orten, ohne dass etwas doppelt ankommt (den Knopf am Status
- * „Veraltet“ prüfen die Tests nicht); ein Konto mit Umsätzen aus einer Datei, eine widerrufene Zustimmung, Trennen und eine
- * gelungene Freigabe nach abgelehnten (#3964). Die API baut enablebanking-attrappe.ts nach. Die Wahl unter mehreren Konten
- * prüft eb-kontenwahl.spec.ts.
+ * „Veraltet“ prüfen die Tests nicht); ein Konto mit Umsätzen aus einer Datei, ein Ausfall der Bank, eine widerrufene Zustimmung,
+ * Trennen und eine gelungene Freigabe nach abgelehnten (#3964). Die API baut enablebanking-attrappe.ts nach. Die Wahl unter
+ * mehreren Konten prüft eb-kontenwahl.spec.ts.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -164,7 +164,7 @@ test("Zugang: Ein fremder Schlüssel wird abgelehnt, der richtige geprüft und v
 
   await karte.getByLabel("Privater Schlüssel (.pem)").setInputFiles(api.schluesseldatei(true));
   await karte.getByRole("button", { name: "Prüfen und speichern" }).click();
-  await expect(karte.getByText("Enable Banking lehnt den Zugang ab: Zugriff abgelehnt: Invalid JWT.")).toBeVisible();
+  await expect(karte.getByText("Enable Banking lehnt den Zugang ab (HTTP 401). Passen Application ID und Schlüssel zusammen?")).toBeVisible();
   expect(await gespeichert()).toEqual([]);
 
   const datei = api.schluesseldatei();
@@ -196,6 +196,12 @@ test("Lehnt die Bank die Freigabe ab, steht der Grund an der Verbindung, und Hab
   await page.getByRole("menuitem", { name: "Trennen" }).click();
   await bestaetigen(page, "Trennen");
   await expect(zeile("Testbank")).toHaveCount(0);
+});
+
+test("Eine Meldung in der Adresse zeigt Haben nur, wenn es sie selbst geschrieben hat", async () => {
+  await page.goto(`/bank?${new URLSearchParams({ abruf: "fehler", meldung: "Fremder Text" })}`);
+  await expect(page.getByText("Die Verbindung ist fehlgeschlagen.")).toBeVisible();
+  await expect(page.getByText("Fremder Text")).toHaveCount(0);
 });
 
 test("Freigabe mit Rückleitung: legt das Konto an und holt ab dem gewählten Tag alle gebuchten Umsätze", async () => {
@@ -317,6 +323,29 @@ for (const { ort, oeffnen, knopf } of [
   });
 }
 
+test("Ausfall der Bank: „Fehlgeschlagen“ an Kachel, Hinweis und Zeile, bis „Jetzt abrufen“ am Status gelingt", async () => {
+  const konto = "Testbank Girokonto …9890";
+  const grund = "Enable Banking hat gerade eine Störung (HTTP 500). Versuche es später noch einmal.";
+  api.stoeren("Testbank", true);
+  await bankseite(konto);
+  const abrufen = () => kopf().getByRole("button", { name: "Jetzt abrufen" }).click();
+  expect(await gefragt(abrufen, `Abruf fehlgeschlagen: ${grund}`)).toEqual(["transactions giro gestört"]);
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: new RegExp(`^${konto}`) })).toContainText("Fehlgeschlagen");
+  await expect(page.locator(".konto-hinweis")).toContainText(
+    "Der letzte Abruf ist fehlgeschlagen: Enable Banking hat gerade eine Störung (HTTP 500). Haben versucht es beim nächsten planmäßigen Abruf wieder.",
+  );
+  await zuVerbindungen();
+  await expect(zeile(konto).locator(".spalte-status")).toContainText("Fehlgeschlagen");
+  await expect(zeile(konto).locator(".spalte-status")).toContainText(grund);
+
+  api.stoeren("Testbank", false);
+  const amStatus = () => zeile(konto).getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  expect(await gefragt(amStatus, "Testbank: 0 neue Umsätze.")).toEqual(abrufVon("giro", tag(-7), 2));
+  await expect(zeile(konto).locator(".spalte-status")).toHaveText("Aktiv");
+  // Der Knopf am Status ist weg, der Fokus steht auf der Meldung
+  await expect(meldung("Testbank: 0 neue Umsätze.").getByRole("listitem")).toBeFocused();
+});
+
 test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach geht der Abruf weiter, ohne etwas doppelt anzulegen", async () => {
   const bisherige = api.sitzungen().find((s) => s.bank === "Testbank")!;
   // Der letzte Abruf liegt drei Tage zurück: Von heute aus gerechnet begänne der nächste sonst am selben Tag
@@ -325,7 +354,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   );
   api.widerrufen("Testbank");
   await bankseite("Testbank Girokonto …9890");
-  const abgelehnt = "Abruf fehlgeschlagen: Zugriff abgelehnt: Session is expired. Die Zustimmung ist vermutlich abgelaufen oder widerrufen; bitte erneuern.";
+  const abgelehnt = "Abruf fehlgeschlagen: Die Zustimmung bei der Bank gilt nicht mehr (HTTP 401). Melde dich mit „Neu anmelden“ noch einmal bei der Bank an.";
   expect(await gefragt(() => kopf().getByRole("button", { name: "Jetzt abrufen" }).click(), abgelehnt)).toEqual(["transactions giro ohne gültige Sitzung"]);
   await expect(kopf().getByRole("button", { name: "Jetzt abrufen" })).toBeDisabled();
   await zuVerbindungen();
@@ -334,7 +363,7 @@ test("Widerrufene Zustimmung: „Abgelaufen“ mit „Neu anmelden“, danach ge
   // „Alle abrufen“ lässt die abgelaufene Verbindung aus; ihre Ablehnung stünde sonst neben der Meldung der Zweitbank
   await mitServerAufrufen(page, () => page.getByRole("button", { name: "Alle abrufen" }).click());
   await expect(meldung("Zweitbank: 0 neue Umsätze.")).toBeVisible();
-  await expect(meldung("Zustimmung ist vermutlich abgelaufen")).toHaveCount(0);
+  await expect(meldung("Zustimmung bei der Bank gilt nicht mehr")).toHaveCount(0);
 
   await bankseite("Testbank Girokonto …9890");
   const hinweis = page.locator(".konto-hinweis");

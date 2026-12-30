@@ -13,7 +13,7 @@ const miete = { category: "miete", ownAccountId: null, description: "Miete Dezem
 /** Position Miete mit Unterzeile nach Fläche, wie das Menü sie anlegt und die Felder sie füllen */
 function mitFlaeche(f = flaeche): PositionState[] {
   const [position] = positionenAusDetail([miete], [], false, "brutto");
-  return [position!, { ...neuerAnteil(position!.key, 99, "", 0), ...flaecheAendern(f) }];
+  return [position!, { ...neuerAnteil(position!.key, -99, "", 0), ...flaecheAendern(f) }];
 }
 
 describe("Privatanteil nach Fläche im Formular (#2721)", () => {
@@ -45,9 +45,9 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
     );
     const positionen = [
       erste!,
-      { ...neuerAnteil(erste!.key, 98, "", 1900), ...flaecheAendern(achtel) },
+      { ...neuerAnteil(erste!.key, -98, "", 1900), ...flaecheAendern(achtel) },
       zweite!,
-      { ...neuerAnteil(zweite!.key, 99, "", 1900), ...flaecheAendern(achtel) },
+      { ...neuerAnteil(zweite!.key, -99, "", 1900), ...flaecheAendern(achtel) },
     ];
     const entnahmen = positionenFuerSpeichern(positionen, "brutto").filter((p) => p.category === "privatentnahme");
     expect(entnahmen.map((p) => [p.net, p.tax])).toEqual([
@@ -58,7 +58,7 @@ describe("Privatanteil nach Fläche im Formular (#2721)", () => {
 
   it("speichert ein gewöhnliches „davon privat“ ohne Fläche", () => {
     const [position] = positionenAusDetail([miete], [], false, "brutto");
-    const zeilen = positionenFuerSpeichern([position!, neuerAnteil(position!.key, 99, "80", 0)], "brutto");
+    const zeilen = positionenFuerSpeichern([position!, neuerAnteil(position!.key, -99, "80", 0)], "brutto");
     expect(zeilen[1]).toEqual(expect.objectContaining({ allocation: null }));
   });
 

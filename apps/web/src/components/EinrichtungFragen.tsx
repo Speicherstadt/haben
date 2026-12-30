@@ -189,7 +189,7 @@ export function UnternehmenFragen({ antworten, setzen, stand, locks, steuerberat
         hinweis={
           kleinGesperrt
             ? locks.kleinunternehmer
-            : "Dann schreibst du Rechnungen ohne Umsatzsteuer und gibst keine Voranmeldung ab. Das geht, wenn dein Umsatz im Vorjahr höchstens 25.000 € war und im laufenden Jahr 100.000 € nicht übersteigt (§ 19 UStG)."
+            : "Dann schreibst du Rechnungen ohne Umsatzsteuer und gibst in der Regel keine Voranmeldung ab. Das geht, wenn dein Umsatz im Vorjahr höchstens 25.000 € war und im laufenden Jahr 100.000 € nicht übersteigt (§ 19 UStG)."
         }
         optionen={[
           { value: true, label: "Ja", disabled: kleinGesperrt },

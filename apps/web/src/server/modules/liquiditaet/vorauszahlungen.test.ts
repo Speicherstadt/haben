@@ -90,6 +90,32 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Vorauszahlungen (Postgr
     expect((await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"))).hinweise).toEqual([]);
   }, 30_000);
 
+  it("nicht mehr festgesetzt: Haben schreibt die frühere Zahlung dieser Steuer nicht fort, die übrigen schon (#4380)", async () => {
+    const arten = async () => {
+      const { posten } = await vorauszahlungen.vorauszahlungPosten(await kontext.ladeKontext("2026-11-20", "6m"));
+      return [...new Set(posten.map((p) => p.text.split(",")[0]))].sort();
+    };
+    const setze = (taxpayer: object) => sql`update company set taxpayer = ${JSON.stringify(taxpayer)}::jsonb`;
+    await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: PERSON });
+    await zahlungen([
+      ["10.09.26", 120_000, "est", 2026],
+      ["17.08.26", 50_000, "gewst", 2026],
+    ]);
+    expect(await arten()).toEqual(["Einkommensteuer", "Gewerbesteuer"]);
+    await setze({ ...PERSON, keineGewerbesteuerVorauszahlungen: true });
+    expect(await arten()).toEqual(["Einkommensteuer"]);
+
+    await firma(sql, { rechtsform: "gmbh", kontenrahmen: "SKR04", versteuerung: "soll", taxpayer: {} });
+    await zahlungen([
+      ["10.09.26", 120_000, "kst", 2026],
+      ["10.09.26", 6_600, "soli", 2026],
+      ["17.08.26", 50_000, "gewst", 2026],
+    ]);
+    expect(await arten()).toEqual(["Gewerbesteuer", "Körperschaftsteuer", "Solidaritätszuschlag"]);
+    await setze({ keineVorauszahlungen: true });
+    expect(await arten()).toEqual(["Gewerbesteuer"]);
+  }, 60_000);
+
   it("Einzelunternehmen (SKR03, Ist): eine Zahlung zum Soli genügt, der Hinweis entfällt", async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist", taxpayer: PERSON });
     await zahlungen([["10.09.26", 6_600, "soli", 2026]]);

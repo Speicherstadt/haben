@@ -6,7 +6,7 @@ import { sperrtest } from "../../testdaten/test-banksperren.ts";
 import type { EmployeeInput } from "./employees.ts";
 
 /*
- * Lohnbuchung mit Postgres (docs/lohn-plan.md, PR 4): Festschreiben bucht, Storno bucht gegen, Lohnzahlungen im
+ * Lohnbuchung mit Postgres (docs/lohn-buchung.md): Festschreiben bucht, Storno bucht gegen, Lohnzahlungen im
  * Bankabgleich, im Einzelunternehmen die Ausgaben für Personal in der EÜR. SKR03 und SKR04, Ist und Soll, GmbH und
  * Einzelunternehmen. Beträge wie in packages/core/src/lohn-buchung.test.ts.
  */
@@ -348,7 +348,7 @@ describe.skipIf(!testDatabaseUrl)("Lohnbuchung (Postgres)", () => {
     const personal = async () => (await reports.euerForYear(2026)).ausgaben.find((l) => l.key === "personal")?.amount;
     expect(await personal()).toBe(4937_60);
     const [allocation] = await sql`select id from allocations where kind = 'lohnsteuer'`;
-    await bank.reverseAllocation(actor, allocation!.id);
+    await bank.reverseAllocation(actor, allocation!.id, "2026-11-10");
     expect(await personal()).toBe(4397_77);
   });
 

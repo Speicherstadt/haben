@@ -13,21 +13,21 @@ const kleinerTarif = { ...telefon, net: 1_709, tax: 325 };
 describe("der Betrag, den ein Prozentsatz zeigt, bucht wie der Prozentsatz", () => {
   it("brutto: 30 % von 20,34 € zeigt 6,10 €; 6,10 € eingegeben bleibt 30 % und verschiebt keinen Cent", () => {
     const [position] = positionenAusDetail([kleinerTarif], [], false, "brutto");
-    const prozent = [position!, neuerAnteil(position!.key, 501, "30")];
+    const prozent = [position!, neuerAnteil(position!.key, -501, "30")];
     const b2 = entnahme(prozent[0]!, prozent[1]!, "brutto")!;
     expect(b2).toEqual({ net: 512, tax: 98 });
     // Dasselbe Brutto ins Feld der Entnahme getippt
-    const betrag = aenderePositionen(prozent, 501, { privatBetrag: "6,10" }, "brutto");
+    const betrag = aenderePositionen(prozent, -501, { privatBetrag: "6,10" }, "brutto");
     expect(entnahme(betrag[0]!, betrag[1]!, "brutto")).toEqual(b2);
     expect(prozentAnzeige(betrag[0]!, betrag[1]!, "brutto")).toEqual({ text: "30", ganz: true });
   });
 
   it("netto: 30 % von 17,09 € zeigt 5,12 €; 5,12 € eingegeben bleibt 30 %", () => {
     const [position] = positionenAusDetail([kleinerTarif], [], false, "netto");
-    const prozent = [position!, neuerAnteil(position!.key, 502, "30")];
+    const prozent = [position!, neuerAnteil(position!.key, -502, "30")];
     const b2 = entnahme(prozent[0]!, prozent[1]!, "netto")!;
     expect(b2).toEqual({ net: 512, tax: 98 });
-    const betrag = aenderePositionen(prozent, 502, { privatBetrag: "5,12" }, "netto");
+    const betrag = aenderePositionen(prozent, -502, { privatBetrag: "5,12" }, "netto");
     expect(entnahme(betrag[0]!, betrag[1]!, "netto")).toEqual(b2);
   });
 });
@@ -53,17 +53,17 @@ describe("das Prozentfeld bearbeiten verlässt den Betrag immer", () => {
   it("Vorgabe 40 %, dann 15,00 € als Betrag, dann 40 eingefügt: es gilt wieder 40 %", () => {
     const [position] = positionenAusDetail([telefon], [], false, "brutto");
     // „Privatanteil abspalten“ legt die Unterzeile mit der Vorgabe aus den Firmendaten an
-    const start = [position!, neuerAnteil(position!.key, 503, "40")];
-    const betrag = aenderePositionen(start, 503, { privatBetrag: "15,00" }, "brutto");
+    const start = [position!, neuerAnteil(position!.key, -503, "40")];
+    const betrag = aenderePositionen(start, -503, { privatBetrag: "15,00" }, "brutto");
     expect(prozentAnzeige(betrag[0]!, betrag[1]!, "brutto").text).toBe("42,87");
-    const eingefuegt = aenderePositionen(betrag, 503, { prozent: "40" }, "brutto");
+    const eingefuegt = aenderePositionen(betrag, -503, { prozent: "40" }, "brutto");
     expect(entnahme(eingefuegt[0]!, eingefuegt[1]!, "brutto")).toEqual({ net: 1_176, tax: 224 });
   });
 
   it("die nächste Position übernimmt nicht den überschriebenen Prozentsatz", () => {
     const [position] = positionenAusDetail([telefon], [], false, "brutto");
-    const start = [position!, neuerAnteil(position!.key, 504, "40")];
-    const betrag = aenderePositionen(start, 504, { privatBetrag: "15,00" }, "brutto");
+    const start = [position!, neuerAnteil(position!.key, -504, "40")];
+    const betrag = aenderePositionen(start, -504, { privatBetrag: "15,00" }, "brutto");
     // Die Zeile zeigt 15,00 € und 42,87 %; gespeichert würde 15,00 €
     expect(positionenFuerSpeichern(betrag, "brutto")[1]).toMatchObject({ net: 1_260, tax: 240 });
     const neu = neuePositionenWieVorige(betrag, 1900);
@@ -98,7 +98,7 @@ describe("Netto und Fremdwährung", () => {
 
   it("in Fremdwährung rechnet das Prozentfeld nur mit dem Netto (42,86 statt 42,87)", () => {
     const [position] = positionenAusDetail([telefon], [], false, "brutto");
-    const anteil = { ...neuerAnteil(position!.key, 505, ""), privatBetrag: "15,00", fest: { net: 1_260, tax: 240 } };
+    const anteil = { ...neuerAnteil(position!.key, -505, ""), privatBetrag: "15,00", fest: { net: 1_260, tax: 240 } };
     expect(prozentAnzeige(position!, anteil, "brutto", true)).toEqual({ text: "42,86", ganz: false });
   });
 });
@@ -106,9 +106,9 @@ describe("Netto und Fremdwährung", () => {
 describe("§ 13b nach eingegebenem Betrag", () => {
   it("0 % → Reverse Charge (wie chooseReverseCharge): die Entnahme bekommt ihre Steuer zu 19 % wie beim Prozentsatz", () => {
     const [position] = positionenAusDetail([{ ...telefon, taxRate: 0, net: 10_000, tax: 0 }], [], false, "brutto");
-    const anteil = { ...neuerAnteil(position!.key, 506, "", 0) };
-    const betrag = aenderePositionen([position!, anteil], 506, { privatBetrag: "40,00" }, "brutto");
-    const prozent = aenderePositionen([position!, anteil], 506, { prozent: "40" }, "brutto");
+    const anteil = { ...neuerAnteil(position!.key, -506, "", 0) };
+    const betrag = aenderePositionen([position!, anteil], -506, { privatBetrag: "40,00" }, "brutto");
+    const prozent = aenderePositionen([position!, anteil], -506, { prozent: "40" }, "brutto");
     // Wie chooseReverseCharge in -beleg-zustand.ts
     const umstellen = (liste: typeof betrag) => ohneNullProzent(wechsleBasis(liste, "netto"));
     const mitProzent = umstellen(prozent);
@@ -144,17 +144,17 @@ describe("Fremdwährung und Gutschrift: der eingegebene Betrag kommt beim Öffne
 
   it("an einer Gutschrift gilt ein Betrag mit Minus; ohne Minus nennt der Fehler die Gutschrift", () => {
     const [position] = positionenAusDetail([{ ...telefon, net: -2_940, tax: -559 }], [], false, "brutto");
-    const zeile = [position!, neuerAnteil(position!.key, 600, "")];
-    const minus = aenderePositionen(zeile, 600, { privatBetrag: "-15,00" }, "brutto");
+    const zeile = [position!, neuerAnteil(position!.key, -600, "")];
+    const minus = aenderePositionen(zeile, -600, { privatBetrag: "-15,00" }, "brutto");
     expect(entnahme(minus[0]!, minus[1]!, "brutto")).toEqual({ net: -1_260, tax: -240 });
-    const plus = aenderePositionen(zeile, 600, { privatBetrag: "15,00" }, "brutto");
+    const plus = aenderePositionen(zeile, -600, { privatBetrag: "15,00" }, "brutto");
     expect(privatBetragFehler(plus[0], plus[1]!, "brutto")).toMatch(/^Der Privatanteil liegt bei einer Gutschrift zwischen 0 und -34,99\s€ brutto\./);
   });
 
   it("Review #2467: Betrag unter einer 0,00-€-Position meldet den fehlenden Positionsbetrag statt einer Gutschrift", () => {
     const [position] = positionenAusDetail([{ ...telefon, net: 0, tax: 0 }], [], false, "brutto");
-    const zeile = [position!, neuerAnteil(position!.key, 601, "", 1900)];
-    const mitBetrag = aenderePositionen(zeile, 601, { privatBetrag: "15,00" }, "brutto");
+    const zeile = [position!, neuerAnteil(position!.key, -601, "", 1900)];
+    const mitBetrag = aenderePositionen(zeile, -601, { privatBetrag: "15,00" }, "brutto");
     const fehler = privatBetragFehler(mitBetrag[0], mitBetrag[1]!, "brutto");
     expect(fehler).not.toBeNull();
     expect(fehler).not.toMatch(/Gutschrift/);
@@ -163,8 +163,8 @@ describe("Fremdwährung und Gutschrift: der eingegebene Betrag kommt beim Öffne
 
   it("Review #2467: prozentAnzeige rundet exakte .xx5-Werte kaufmännisch (2,01 € von 200,00 € = 1,01 %)", () => {
     const [position] = positionenAusDetail([{ ...telefon, net: 16_807, tax: 3_193 }], [], false, "brutto");
-    const zeile = [position!, neuerAnteil(position!.key, 602, "", 1900)];
-    const mitBetrag = aenderePositionen(zeile, 602, { privatBetrag: "2,01" }, "brutto");
+    const zeile = [position!, neuerAnteil(position!.key, -602, "", 1900)];
+    const mitBetrag = aenderePositionen(zeile, -602, { privatBetrag: "2,01" }, "brutto");
     expect(prozentAnzeige(mitBetrag[0]!, mitBetrag[1]!, "brutto")).toEqual({ text: "1,01", ganz: false });
   });
 });

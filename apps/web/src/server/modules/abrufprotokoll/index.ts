@@ -21,4 +21,4 @@ export {
   MELDUNG_MAX,
 } from "./bewerten.ts";
 export { type AbrufLauf, type AbrufprotokollFilter, type AbrufprotokollSeite, anlaeufeSeit, ersterFehlversuch, listAbrufLaeufe } from "./lesen.ts";
-export { type AbrufLaufEintrag, mitAbrufprotokoll, schreibeAbrufLauf } from "./schreiben.ts";
+export { type AbrufLaufEintrag, mitAbrufprotokoll, nichtGeholteKonten, schreibeAbrufLauf } from "./schreiben.ts";

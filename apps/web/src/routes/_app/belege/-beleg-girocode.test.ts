@@ -26,7 +26,9 @@ const code = (varianten: Code["varianten"], extra: Partial<Code> = {}): Code => 
   iban: "DE02120300000000202051",
   problem: null,
   warning: null,
+  aufstellung: null,
   problemImKontakt: false,
+  problemImBankabgleich: false,
   problemAmKonto: false,
   varianten,
   bankverbindungen: [],
@@ -53,6 +55,20 @@ describe("Zum Überweisen am Beleg (#1967)", () => {
     expect(html).toMatch(/<input type="radio" name="girocode-betrag" checked=""\/>Offener Betrag/);
     expect(html).toContain(encodeURIComponent(ohne.svg));
     expect(html).not.toContain(encodeURIComponent(mit.svg));
+  });
+
+  it("mit Anzahlung stehen Gesamtbetrag, bereits Gezahltes und Restbetrag da, gewählt wird der Restbetrag", () => {
+    const html = render(code([ohne, mit], { open: 31_563, aufstellung: { gesamt: 31_563, gezahlt: 10_000, rest: 21_563 } }));
+    expect(html.replace(/<[^>]+>/g, " ")).toMatch(/Gesamtbetrag\s+315,63\s€\s+Bereits gezahlt\s+100,00\s€\s+Restbetrag\s+215,63\s€/);
+    expect(html).toContain("Restbetrag 215,63");
+    expect(html).not.toContain("Offener Betrag");
+  });
+
+  it("ist nichts mehr zu überweisen, führt der Grund zum Bankabgleich", () => {
+    const problem = "Der Restbetrag der E-Rechnung ist schon bezahlt: im Bankabgleich prüfen, ob die Anzahlung zugeordnet ist";
+    const html = render(code([], { problem, problemImBankabgleich: true }));
+    expect(html).toContain(`${problem}.`);
+    expect(html).toContain('<a href="/bank">Zum Bankabgleich</a>');
   });
 
   it("ohne Code steht der Grund, ohne Betrag in der Überschrift; der Link zum Kontakt nur, wenn der Kontakt das Problem behebt", () => {

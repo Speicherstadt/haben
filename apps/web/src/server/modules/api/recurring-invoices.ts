@@ -31,7 +31,7 @@ const recurringLines = z
 
 const recurringCreateSchema = recurringInputSchema
   // Gegliederte Nummern (#2259), Markenprofil (#245), Ansprechpartner (#3465) und Laufzeit (#4050) setzt nur die Oberfläche
-  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true, laufzeit: true })
+  .omit({ active: true, mode: true, sendByMail: true, groupedNumbering: true, letterheadProfileId: true, contactPersonId: true, laufzeit: true, quoteId: true })
   .extend({
     lines: recurringLines,
     // Bestellung und Vertrag ohne Angabe vom Kunden (#688)

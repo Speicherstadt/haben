@@ -1,5 +1,6 @@
 import { formatRateMonth, istTabellenkurs, kursdatumBeleg, kursUeberfaellig, parseExchangeRate, rateMonth, TABELLENKURS_QUELLEN } from "@haben/core";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -10,7 +11,7 @@ import { euroAmounts } from "./belegbetraege.ts";
 import { totalsOf } from "./belegbuchung.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import type { Document } from "./documents.ts";
-import { loadPositionen, schreibePositionen, sperreEigeneKonten } from "./positionen.ts";
+import { loadPositionen, schreibePositionen } from "./positionen.ts";
 import { sperreVorhandeneAnlagen } from "./vorhandene-anlagen.ts";
 
 /*

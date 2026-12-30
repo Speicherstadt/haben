@@ -34,6 +34,11 @@ describe("baueZeilenMenue", () => {
     expect(result[1]?.disabled).toBe(true);
   });
 
+  it("bietet am Handy bei einer Rechnung ohne PDF den Download der XML-Datei an (#4203)", () => {
+    const [download] = baueZeilenMenue({ xmlUrl: "/api/rechnung/1/xml", items: [], includePdf: true });
+    expect(download).toMatchObject({ label: "XML herunterladen", href: "/api/rechnung/1/xml?download" });
+  });
+
   it("gibt ohne pdfUrl auch bei includePdf nur die vorhandenen Aktionen zurück", () => {
     const items = [{ key: "open", label: "Entwurf öffnen", href: "/lieferscheine/1" }];
     expect(baueZeilenMenue({ items, includePdf: true })).toEqual(items);

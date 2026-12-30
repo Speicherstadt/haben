@@ -40,7 +40,7 @@ const TEXT = {
     status: "Hinterlegt am",
     gespeichert: (year: number) => `Bilanz ${year} als hinterlegt vermerkt.`,
     frage: (year: number) => `Vermerk zur Hinterlegung ${year} zurücknehmen?`,
-    folgen: "Der Schritt „Hinterlegen“ ist dann wieder offen, und die Seite nennt wieder die Frist. Beim Unternehmensregister ändert sich nichts.",
+    folgen: "Der Schritt „Hinterlegen“ ist dann wieder offen und die Frist auch. Beim Unternehmensregister ändert sich nichts.",
   },
 } as const;
 

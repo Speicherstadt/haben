@@ -17,13 +17,13 @@ export const ARCHIV_TOOLS: McpTool[] = [
     scope: "haben:lesen",
     input: {
       jahr: z.number().int().min(2000).max(2100),
-      suche: z.string().max(100).default(""),
+      suche: z.string().max(100).default("").describe("Teil von Nummer oder Kontakt"),
       art: z.enum(["AN", "AB", "LI"]).optional(),
       limit: limitSchema,
       offset: offsetSchema,
     },
     run: async ({ jahr, suche, art, limit, offset }) => {
-      const { eintraege, ...blatt } = seite(await listOrderDocuments({ year: jahr, search: suche, kind: art }), limit, offset);
+      const { eintraege, ...blatt } = seite(await listOrderDocuments({ year: jahr, search: suche, kind: art, ohnePdfText: true }), limit, offset);
       return { gesamt: blatt.total, ...blatt, dokumente: eintraege.map((r) => ({ ...r, link: link(`/archiv/auftrag/${r.id}`) })) };
     },
   }),

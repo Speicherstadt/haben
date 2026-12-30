@@ -1,19 +1,23 @@
 import { createSign } from "node:crypto";
 import { z } from "zod";
-import { networkErrorText } from "@haben/core";
+import { fetchWithTimeout, isTimeout, noAnswerText } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
+import { withoutNul } from "../text.ts";
 
 export const ENABLE_BANKING_DEFAULT_BASE_URL = "https://api.enablebanking.com";
 
 /** Fehler beim Zugriff auf die Enable-Banking-API */
 export class EnableBankingApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
+  /** Fehlercode aus dem Feld `error` (ErrorCode, https://enablebanking.com/docs/api/reference/); null, wenn die Antwort keinen nennt */
+  readonly code: string | null;
   readonly path: string;
-  constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
+  constructor(message: string, status: number, path: string, options: { cause?: unknown; code?: string | null } = {}) {
     super(message, options);
     this.name = "EnableBankingApiError";
     this.status = status;
+    this.code = options.code ?? null;
     this.path = path;
   }
 }
@@ -28,6 +32,8 @@ export interface EnableBankingClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 const aspspSchema = z.looseObject({
@@ -107,6 +113,11 @@ export type EbBalance = z.infer<typeof balanceSchema>;
 const MAX_PAGES = 500;
 /** Wiederholungen lesender Abrufe bei 429/502/503/504 und Netzwerkfehlern */
 const MAX_RETRIES = 3;
+/**
+ * Länger als bei anderen Anbietern: Umsätze und Salden holt Enable Banking erst während der Anfrage bei der Bank. Bleibt sie stumm,
+ * meldet es das selbst (408, ASPSP_TIMEOUT), nennt aber nicht, nach welcher Zeit (https://enablebanking.com/docs/api/reference/)
+ */
+const REQUEST_TIMEOUT_MS = 120_000;
 
 const base64url = (input: string | Buffer) => Buffer.from(input).toString("base64url");
 
@@ -121,6 +132,7 @@ export class EnableBankingClient {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
+  readonly #timeoutMs: number;
   #token: { value: string; expires: number } | null = null;
 
   constructor(options: EnableBankingClientOptions) {
@@ -132,6 +144,7 @@ export class EnableBankingClient {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.#timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /** JWT für die Authentifizierung gegenüber Enable Banking */
@@ -160,13 +173,22 @@ export class EnableBankingClient {
     state: string;
     psuType: "personal" | "business";
   }): Promise<{ url: string }> {
-    return this.#json("POST", "/auth", authSchema, {
+    const result = await this.#json("POST", "/auth", authSchema, {
       access: { valid_until: input.validUntil.toISOString() },
       aspsp: input.aspsp,
       state: input.state,
       redirect_url: input.redirectUrl,
       psu_type: input.psuType,
     });
+    if (!this.#zustimmungsadresse(result.url)) throw new EnableBankingApiError("Die Adresse zur Zustimmung ist keine https-Adresse", 200, "/auth");
+    return result;
+  }
+
+  /** Der Browser wechselt in der angemeldeten Seite dorthin: nur https ohne Zugangsdaten, im Test auch die nachgebaute API (baseUrl) */
+  #zustimmungsadresse(value: string): boolean {
+    const url = URL.parse(value);
+    if (!url || url.username || url.password) return false;
+    return url.protocol === "https:" || url.origin === new URL(this.#baseUrl).origin;
   }
 
   /** Tauscht den Code aus der Rückleitung gegen eine Sitzung mit den freigegebenen Konten. */
@@ -220,12 +242,12 @@ export class EnableBankingClient {
 
   async #json<T>(method: string, path: string, schema: z.ZodType<T>, body?: unknown): Promise<T> {
     const response = await this.#request(method, path, body);
-    let json: unknown;
-    try {
-      json = await response.json();
-    } catch (cause) {
-      throw new EnableBankingApiError("Antwort ist kein JSON", response.status, path, { cause });
-    }
+    const json: unknown = await response
+      .text()
+      .then((text) => JSON.parse(text, (_key, value: unknown) => (typeof value === "string" ? withoutNul(value) : value)))
+      .catch((cause: unknown) => {
+        throw new EnableBankingApiError("Antwort ist kein JSON", response.status, path, { cause });
+      });
     const parsed = schema.safeParse(json);
     if (!parsed.success) {
       throw new EnableBankingApiError(`Unerwartete Antwort von Enable Banking: ${parsed.error.issues[0]?.message ?? ""}`, response.status, path);
@@ -239,7 +261,7 @@ export class EnableBankingClient {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(`${this.#baseUrl}${path}`, {
+        const init: RequestInit = {
           method,
           headers: {
             authorization: `Bearer ${this.token()}`,
@@ -247,36 +269,81 @@ export class EnableBankingClient {
             ...(body === undefined ? {} : { "content-type": "application/json" }),
           },
           body: body === undefined ? undefined : JSON.stringify(body),
-        });
+          // JWT und Kontodaten gehen nur an Enable Banking selbst
+          redirect: "error",
+        };
+        response = await fetchWithTimeout(this.#fetch, `${this.#baseUrl}${path}`, init, this.#timeoutMs);
       } catch (cause) {
-        if (attempt < retries) {
+        if (attempt < retries && !isTimeout(cause)) {
           await this.#sleep(backoff(attempt));
           continue;
         }
-        throw new EnableBankingApiError(`Enable Banking nicht erreichbar: ${networkErrorText(cause)}`, 0, path, { cause });
+        throw new EnableBankingApiError(noAnswerText("Enable Banking", cause), 0, path, { cause });
       }
       if (response.ok) return response;
-      const text = await response.text().catch(() => "");
+      const code = errorCode(await response.text().catch(() => ""));
       if (RETRY_STATUSES.has(response.status) && attempt < retries) {
         await this.#sleep(parseRetryAfter(response.headers.get("retry-after"), this.#now()) ?? backoff(attempt));
         continue;
       }
-      throw new EnableBankingApiError(errorText(response.status, text), response.status, path);
+      throw new EnableBankingApiError(errorText(response.status, code), response.status, path, { code });
     }
   }
 }
 
-/** Fehlermeldung aus der Antwort: Enable Banking liefert {message, detail} oder {error, message} */
-function errorText(status: number, body: string): string {
-  let detail = body.slice(0, 300);
+/** Fehlercode einer Fehlerantwort (ErrorResponse, https://enablebanking.com/docs/api/reference/#errorresponse); null, wenn sie keinen nennt */
+function errorCode(body: string): string | null {
   try {
-    const json = JSON.parse(body) as { message?: unknown; detail?: unknown; error?: unknown };
-    const parts = [json.message, typeof json.detail === "string" ? json.detail : undefined].filter((p): p is string => typeof p === "string" && p !== "");
-    if (parts.length > 0) detail = parts.join(": ");
-    else if (typeof json.error === "string") detail = json.error;
+    const { error } = (JSON.parse(body) as { error?: unknown } | null) ?? {};
+    return typeof error === "string" ? error : null;
   } catch {
-    // kein JSON
+    return null;
   }
-  const prefix = status === 401 || status === 403 ? "Zugriff abgelehnt" : status === 429 ? "Zu viele Abrufe" : `HTTP ${status}`;
-  return detail ? `${prefix}: ${detail}` : prefix;
+}
+
+/** Was los ist und, wenn die Person etwas tun kann, der nächste Schritt; dazwischen steht der Status */
+type Satz = readonly [grund: string, schritt?: string];
+
+const SPAETER = "Versuche es später noch einmal.";
+/** Den Schritt „Neu anmelden“ nennt der Aufrufer, er kennt den Knopf und den Stand der Verbindung */
+const ZUSTIMMUNG_BEENDET: Satz = ["Die Zustimmung bei der Bank gilt nicht mehr"];
+
+/** Fehlercodes (ErrorCode, https://enablebanking.com/docs/api/reference/#errorcode), zu denen Haben mehr sagen kann als zum Status */
+const CODES = new Map<string, Satz>([
+  ["ASPSP_TIMEOUT", ["Die Bank antwortet gerade nicht", SPAETER]],
+  ["ASPSP_ERROR", ["Die Bank meldet einen Fehler, meist eine vorübergehende Störung", SPAETER]],
+  ["WRONG_TRANSACTIONS_PERIOD", ["Die Bank gibt Umsätze aus diesem Zeitraum nicht heraus", "Importiere die fehlenden Tage als Datei."]],
+  // Ohne den Nutzer oft nur vier Abrufe am Tag; Enable Banking rät, sechs Stunden zu warten (https://enablebanking.com/docs/faq/)
+  ["ASPSP_RATE_LIMIT_EXCEEDED", ["Die Bank erlaubt gerade keine weiteren Abrufe", "Versuche es in etwa sechs Stunden noch einmal."]],
+  ["EXPIRED_SESSION", ZUSTIMMUNG_BEENDET],
+  ["REVOKED_SESSION", ZUSTIMMUNG_BEENDET],
+  ["CLOSED_SESSION", ZUSTIMMUNG_BEENDET],
+  ["ASPSP_PSU_ACTION_REQUIRED", ["Die Bank verlangt erst etwas von dir", "Sieh im Online-Banking nach, was offen ist."]],
+  ["ASPSP_ACCOUNT_NOT_ACCESSIBLE", ["Dieses Konto gibt es bei der Bank nicht, oder du hast keinen Zugriff darauf"]],
+  ["REDIRECT_URI_NOT_ALLOWED", ["In der Anwendung bei Enable Banking fehlt die Redirect URL von Haben", "Trage sie dort ein."]],
+  ["NO_ACCOUNTS_ADDED", ["In der Anwendung bei Enable Banking ist noch kein Konto verknüpft", "Verknüpfe es dort im Kontrollzentrum."]],
+  ["UNAUTHORIZED_IP", ["Enable Banking lässt die IP-Adresse deines Servers nicht zu"]],
+]);
+
+/** 401 oder 403 ohne einen Code, der den Grund nennt: Ob es am Schlüssel oder an der Zustimmung liegt, kann nur der Aufrufer vermuten */
+export function enableBankingZugangAbgelehnt(error: unknown): boolean {
+  return error instanceof EnableBankingApiError && (error.status === 401 || error.status === 403) && !CODES.has(error.code ?? "");
+}
+
+function satzZumStatus(status: number): Satz {
+  if (status === 401 || status === 403) return ["Enable Banking lehnt den Zugang ab"];
+  if (status === 408) return ["Enable Banking antwortet gerade nicht", SPAETER];
+  if (status === 429) return ["Zu viele Abrufe", SPAETER];
+  return status >= 500 ? ["Enable Banking hat gerade eine Störung", SPAETER] : ["Enable Banking hat die Anfrage abgelehnt"];
+}
+
+/**
+ * Den Status braucht die Doku (docs/bank-abruf.md). Die Texte der Antwort bleiben weg: Sie sind englisch und für Entwickler gedacht,
+ * und ein Proxy antwortet mit HTML. Einen unbekannten Code nennt die Meldung, damit man danach suchen kann.
+ */
+function errorText(status: number, code: string | null): string {
+  const bekannt = CODES.get(code ?? "");
+  const [grund, schritt] = bekannt ?? satzZumStatus(status);
+  const zusatz = !bekannt && code && /^[A-Z][A-Z_]{1,59}$/.test(code) ? `, ${code}` : "";
+  return `${grund} (HTTP ${status}${zusatz}).${schritt ? ` ${schritt}` : ""}`;
 }

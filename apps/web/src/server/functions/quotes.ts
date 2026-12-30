@@ -1,3 +1,4 @@
+import { calcLines, recurringCalculation } from "../modules/rechnungen/index.ts";
 import { notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -10,6 +11,7 @@ import {
   listDeliveryNotes,
   mailsForQuote,
   scheduledMailOf,
+  undeliveredMailsOf,
   orderConfirmationsForQuote,
   quoteIdsByText,
   quotePlanOverview,
@@ -26,6 +28,7 @@ import {
   finalizeQuote,
   listQuotes,
   newQuoteDefaults,
+  pruefeVertriebsangebot,
   quoteDraftSchema,
   quoteIssues,
   quoteReminderProblemOf,
@@ -82,10 +85,12 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       version,
       quote: { ...quote, hasPdf: pdf !== null || quote.pdfSha256 !== null },
       listStatus: quoteStatus(quote, today()),
+      recurringTotals: quote.recurrence ? recurringCalculation(calcLines(result.lines), quote.priceMode).totals : null,
       issues: draft ? await quoteIssues(data) : [],
       assistant: await assistantName(quote),
       mails: draft ? [] : await mailsForQuote(data),
       scheduledMail: draft ? null : await scheduledMailOf({ kind: "angebot", id: data }),
+      undelivered: draft ? [] : await undeliveredMailsOf({ kind: "angebot", id: data }),
       canRemind: (await quoteReminderProblemOf(data, today())) === null,
       plan: draft ? null : await quotePlanOverview(data, today(), { ohneZahlungsstand: vertrieb }),
       orderConfirmations: draft || vertrieb ? [] : await orderConfirmationsForQuote(data),
@@ -102,6 +107,7 @@ export const saveQuoteDraft = createServerFn({ method: "POST" })
   // basis: nur beim Speichern direkt vor dem Festschreiben (draft-version.ts)
   .validator(z.object({ id: z.uuid().nullable(), draft: quoteDraftSchema, basis: draftVersionSchema.optional() }))
   .handler(async ({ data, context }) => {
+    if (context.user.role === "vertrieb") await pruefeVertriebsangebot(data.id, data.draft);
     const saved = data.id ? await updateQuoteDraft(context.user.id, data.id, data.draft, data.basis) : await createQuoteDraft(context.user.id, data.draft);
     return { id: saved.id, version: saved.version };
   });

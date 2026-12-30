@@ -6,7 +6,7 @@ import { actor, firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 /*
  * Soll, 1.000,00 € zu 19 % und 100,00 € zu 7 %; Korrektur der 7 % noch offen, Skonti 2025, 2025 abgeschlossen. Die Verrechnung
  * 2026 stellt die Skonti auf 19 % um (Nachbuchung an ihrem Tag). Danach wird sie aufgehoben oder in Teilen fortgesetzt.
- * docs/rechnungen-korrigieren.md: „Aufgehoben wird … mit Datum und Grund, gebucht am Tag der Aufhebung.“
+ * docs/rechnungen-verrechnen.md: „Aufgehoben wird … mit Datum und Grund, gebucht am Tag der Aufhebung.“
  */
 describe.skipIf(!testDatabaseUrl)("Altfall #3820: Nachbuchung und spätere Verrechnungen (Postgres)", () => {
   const u = umgebung();

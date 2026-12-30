@@ -102,6 +102,10 @@ export interface QuoteOption {
 export type EditorInitial = Omit<DraftInput, "lines"> & {
   lines: EditorLine[];
   validUntil?: string;
+  /** Laufende Positionen (#4218) */
+  recurrence?: string | null;
+  minTermMonths?: number | null;
+  noticePeriod?: string | null;
   paymentPlan?: PaymentPlanRow[];
   paymentPlanInConfirmation?: boolean;
   /** Kunde des gespeicherten Entwurfs mit seinen Vorgaben (#688): Archiviert fehlt er in der Auswahl */

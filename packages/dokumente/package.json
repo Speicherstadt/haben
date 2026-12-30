@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./belegtexte": "./src/belegtexte.ts",
+    "./e-rechnung-marke": "./src/e-rechnung-marke.ts",
     "./i18n": "./src/i18n.ts",
     "./qr": "./src/qr.ts",
     "./samples": "./src/samples.ts",

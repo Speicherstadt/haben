@@ -34,6 +34,14 @@
 .liq-ruecklage-ergebnis .status { flex-wrap: wrap; gap: 0 12px; }
 .form-row.liq-ruecklage-satz { grid-template-columns: minmax(0, 420px); }
 .liq-ruecklage-satz input { max-width: 240px; }
+/* Gewinnanteile aus Gesellschaften (#4219): je Zeile Bezeichnung, Betrag und Mülleimer; am Handy der Betrag darunter */
+.liq-gewinnanteile:empty { display: none; }
+.liq-gewinnanteile > fieldset { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 240px) 44px; gap: 8px; align-items: start; margin: 0; padding: 0; border: 0; min-width: 0; }
+.liq-gewinnanteile .btn-icon { margin-top: 24px; }
+@media (max-width: 640px) {
+  .liq-gewinnanteile > fieldset { grid-template-columns: minmax(0, 1fr) 44px; }
+  .liq-gewinnanteile > fieldset > legend + .field { grid-column: 1 / -1; }
+}
 
 /*
  * Verlauf am Handy: Sechs Spalten passen nicht nebeneinander. Je Zeitraum steht das Ende rechts neben ihm, darunter Eingänge,

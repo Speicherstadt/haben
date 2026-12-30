@@ -40,3 +40,13 @@ test("zwei Termine und Berichtigungen bleiben einzeln", () => {
     "Lohnsteuer-Anmeldung Februar bis April 2027 (3)",
   ]);
 });
+
+test("Vorauszahlungen werden je Steuer eine Serie, damit sie die Abgabefristen nicht verdrängen (#4380)", () => {
+  const vz = (steuer: string, ...nummern: string[]) => nummern.map((n) => frist("vorauszahlung", `${steuer}-Vorauszahlung ${n}`));
+  const gewst = vz("Gewerbesteuer", "1/2027", "2/2027", "3/2027", "4/2027");
+  const kst = vz("Körperschaftsteuer", "4/2026", "1/2027", "2/2027");
+  expect(titel([gewst[0]!, kst[0]!, ...gewst.slice(1), ...kst.slice(1)])).toEqual([
+    "Gewerbesteuer-Vorauszahlung 1 bis 4/2027 (4)",
+    "Körperschaftsteuer-Vorauszahlung 4/2026 bis 2/2027 (3)",
+  ]);
+});

@@ -77,7 +77,7 @@ export interface EuerLauf {
   /** Je Gegenrechnung die Rechnungen, mit denen sie verrechnet ist oder war */
   verrechnetMit: Map<string, string[]>;
   korrekturVon: Map<string, KorrigierteRechnung>;
-  /** Je Storno, dessen Rechnung verrechnet war oder eine Korrektur und eine Ausbuchung hatte, diese Rechnung (stornosWieGezahlt) */
+  /** Je Storno, dessen Rechnung korrigiert oder verrechnet war, diese Rechnung (stornosWieGezahlt) */
   stornierteVon: Map<string, string>;
   /** Mit Kostenstellen: Korrekturen und deren Stornos (zeilenDerKorrektur) */
   rechnungskorrekturen: Set<string>;

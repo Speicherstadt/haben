@@ -99,7 +99,7 @@ test("Fahrzeug der GmbH übernehmen: keine Staffel nach § 7 Abs. 2a EStG, linea
   await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Fahrzeug");
   await form.getByLabel("Anschaffungsdatum").fill("2025-08-01");
   await form.getByLabel("Anschaffungskosten netto (€)").fill("40.000,00");
-  // Rein steuerliche Staffel; ohne Überleitung stünde sie auch in der Handelsbilanz (§ 253 Abs. 3 HGB, docs/anlagen.md)
+  // Rein steuerliche Staffel; ohne Überleitung stünde sie auch in der Handelsbilanz (§ 253 Abs. 3 HGB, docs/anlagen-degressiv.md)
   const methode = form.getByRole("combobox", { name: "Abschreibung", exact: true });
   await methode.click();
   const methoden = await optionList(methode);
@@ -195,6 +195,8 @@ test("Anzeige nach Rechtsform: nichts, was es nur im Einzelunternehmen gibt", as
   await go("/einstellungen?bereich=persoenlich");
   await expect(page.getByRole("heading", { name: "Persönliche Angaben" })).toBeVisible();
   await expect(page.getByRole("main").getByText(/Einkommensteuer/)).toHaveCount(0);
+  for (const steuer of ["Körperschaftsteuer", "Gewerbesteuer"])
+    await expect(page.getByRole("checkbox", { name: `Keine ${steuer}-Vorauszahlungen festgesetzt` })).not.toBeChecked();
   expect(await axe(), "/einstellungen persönliche Angaben GmbH").toEqual([]);
 
   // Geld von der Gesellschafterin im Bankabgleich: zugeordnet als Gesellschafter, nicht als Privat

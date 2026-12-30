@@ -35,7 +35,7 @@ export function EindeutigeRueckfrage({
       onConfirm={onConfirm}
       onClose={onClose}
     >
-      <p>Haben schreibt fest und bucht wie mit „Übernehmen“ im Formular; Nummer und PDF bleiben die aus dem Fremdsystem.</p>
+      <p>Haben schreibt fest und bucht wie mit „Übernehmen“ im Formular; Nummer und Original bleiben die aus dem Fremdsystem.</p>
       <ul className="banner-list">
         {eindeutig.map((g) => (
           <li key={g.id}>

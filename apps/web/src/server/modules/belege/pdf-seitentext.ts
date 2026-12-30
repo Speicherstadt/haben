@@ -40,7 +40,8 @@ export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
 
 function modelPage(page: string, pageNumber: number) {
   if ((page.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < MIN_CHARS_PER_PAGE) return null;
-  return `--- Seite ${pageNumber} ---\n${page.replace(/[ \t]+$/gm, "").trim()}`;
+  // Mit (?<!…) beginnt die Suche je Lücke nur einmal, die Laufzeit wächst also nur mit der Länge der Seite
+  return `--- Seite ${pageNumber} ---\n${page.replace(/(?<![ \t])[ \t]+$/gm, "").trim()}`;
 }
 
 /**

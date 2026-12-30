@@ -13,6 +13,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DublettenHinweis, VorzeichenFeld } from "./BankCsvVorzeichen.tsx";
+import { Vorschau } from "./BankCsvZuordnung.tsx";
 import {
   hakenSetzen,
   hakenVomVorigenKonto,
@@ -984,7 +985,7 @@ describe("Hinweise unter „Vorzeichen umkehren“ (#521)", () => {
     expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);
     expect(warnung).toContain("Schon importierte Umsätze ändert Haben nicht");
     expect(warnung).toContain("stell die Einstellung wieder zurück");
-    expect(warnung).toContain('href="https://haben.app/bank-spaltenzuordnung.html#mit-falschem-vorzeichen-importiert"');
+    expect(warnung).toContain('href="https://haben.app/bank-vorzeichen.html#mit-falschem-vorzeichen-importiert"');
   });
 
   it("sagt mit Richtung, dass der Haken entfällt, und zeigt ihn nicht mehr", () => {
@@ -1005,7 +1006,7 @@ describe("Spalte „Soll/Haben-Kennzeichen“ im Dialog (#521)", () => {
     expect(warnung).toMatch(/aria-live="polite"><div class="banner">/);
     expect(warnung).toContain("wähle „Soll-/Haben-Kennzeichen“ als Richtung");
     expect(warnung).toContain("DATEV-Buchungsstapel");
-    expect(warnung).toContain('href="https://haben.app/bank-spaltenzuordnung.html#richtung-und-vorzeichen"');
+    expect(warnung).toContain('href="https://haben.app/bank-vorzeichen.html"');
     expect(html(null)).not.toContain("DATEV");
   });
 
@@ -1053,5 +1054,17 @@ describe("kontoNachladen", () => {
 
   it("wartet weiter, wenn das gewählte Konto noch nicht in der Liste ist", () => {
     expect(kontoNachladen("", "konto-1", [{ id: "konto-2" }], false)).toBe("");
+  });
+});
+
+describe("Vorschau", () => {
+  it("nennt höchstens 100 fehlerhafte Zeilen einzeln, den Rest als Anzahl", () => {
+    const html = (zahl: number) => {
+      const rows = Array.from({ length: zahl }, (_, i) => ({ line: i + 2, errors: ["Der Betrag fehlt."], transaction: null }));
+      return renderToStaticMarkup(createElement(Vorschau, { result: { problem: null, rows, statement: null }, ok: 7 }));
+    };
+    expect(html(250).match(/<li>/g)).toHaveLength(100);
+    expect(html(250)).toContain("und 150 weitere Zeilen mit Fehlern, 2 weitere Umsätze");
+    expect(html(1)).toContain("und 2 weitere Umsätze");
   });
 });

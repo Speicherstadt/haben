@@ -28,6 +28,8 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 
 /* Hinweis zum gewählten Konto unter den Kacheln, nur bei einem Status */
 .konto-hinweis { margin: 0; }
+/* Eine Fehlerseite der Bank ohne Leerzeichen schöbe den Text sonst unter den Knopf und die Seite in die Breite */
+.konto-hinweis > span { overflow-wrap: anywhere; }
 
 /* Suche, Stand und Zeitraum in einer Zeile */
 .tx-karte { padding: 0; gap: 0; }
@@ -132,6 +134,7 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 .tx-miniatur:hover { background: var(--hover); }
 .tx-miniatur:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tx-miniatur > img { position: absolute; inset: 12px; width: calc(100% - 24px); height: calc(100% - 24px); object-fit: contain; }
+.tx-miniatur-xml { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
 .tx-miniatur-leer, .tx-miniatur-leer:hover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--ground); color: var(--muted); font-size: 13px; cursor: default; }
 /* Name des Felds und Betrag in einer Zeile wie die Angaben */
 .tx-betrag { display: grid; grid-template-columns: 1fr 148px; align-items: center; font-size: 14px; }
@@ -190,6 +193,7 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
   .tx-panel > .card { min-height: 0; }
   .tx-miniatur { flex: none; height: 320px; }
   .tx-miniatur-leer { display: none; }
+  .tx-miniatur-xml { height: auto; min-height: 0; padding: 16px; }
 }
 @media (max-width: 720px) {
   .konto-aktionen { width: 100%; }
@@ -225,8 +229,8 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 .verbindungen-tabelle .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 /* Status mit 12px mehr Abstand zur Spalte davor (DESIGN.md, Status) */
 .verbindungen-tabelle .spalte-status { padding-left: 24px; }
-/* Ein Fehler steht als Auskunft unter dem Wort, in ganzer Länge */
-.verbindungen-tabelle .spalte-status .status-detail { white-space: normal; }
+/* Ein Fehler steht als Auskunft unter dem Wort, in ganzer Länge; lange Namen wie HABEN_ENCRYPTION_KEY ragten sonst unter den Knopf */
+.verbindungen-tabelle .spalte-status .status-detail { white-space: normal; overflow-wrap: anywhere; }
 .verbindung-name { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .verbindung-name > div { min-width: 0; }
 .verbindung-link { color: var(--ink); font-weight: 600; text-decoration: none; text-align: left; overflow-wrap: anywhere; }
@@ -262,8 +266,6 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
   .verbindungen-tabelle .spalte-abruf { grid-area: abruf; padding-left: 44px; }
   .verbindungen-tabelle .spalte-status { grid-area: status; padding-left: 44px; }
   .verbindungen-tabelle .spalte-status:empty { display: none; }
-  /* Lange Namen wie HABEN_ENCRYPTION_KEY schieben die Meldung sonst unter den Knopf */
-  .verbindungen-tabelle .spalte-status .status-detail { overflow-wrap: anywhere; }
   .verbindungen-tabelle .spalte-offen { display: none; }
   .verbindungen-tabelle .spalte-aktionen, .verbindung-aktionen { display: contents; }
   .verbindung-symbole { grid-area: symbole; align-self: center; justify-self: end; margin: -8px -8px -8px 0; }

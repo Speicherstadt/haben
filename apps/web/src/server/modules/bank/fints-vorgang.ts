@@ -128,7 +128,7 @@ const PRODUKT_UNBEKANNT = [9078, 9952];
 /** Text einer Ablehnung, bei bekannten Codes mit Erklärung */
 export function fintsAblehnung(antwort: { meldung: string; codes: number[] }): string {
   if (!antwort.codes.some((code) => PRODUKT_UNBEKANNT.includes(code))) return antwort.meldung;
-  return `${antwort.meldung} Die Bank kennt die Registrierungsnummer von Haben nicht oder noch nicht. Banken übernehmen eine neue Nummer erst Tage bis Wochen nach der Registrierung, jede Bank für sich. Ist FINTS_PRODUKT_ID gesetzt, gilt die Nummer von dort: prüfen, ob sie stimmt.`;
+  return `${antwort.meldung} Die Bank kennt die Registrierungsnummer von Haben nicht oder noch nicht. Eine neue Nummer braucht bei jeder Bank Tage bis Wochen. Ist FINTS_PRODUKT_ID gesetzt, gilt die Nummer von dort: prüfe, ob sie stimmt.`;
 }
 
 /** Was nach einer Antwort der Bank geschieht; ausfall bei Netz- oder Protokollfehlern in einer Fortsetzung */

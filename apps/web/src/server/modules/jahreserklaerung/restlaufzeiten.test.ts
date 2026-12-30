@@ -147,7 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Restlaufzeiten und Bilanzvermerke (Postgres)"
       ]);
       expect((await restlaufzeiten.restlaufzeitenAnsicht(2026))?.jahr.stand).toBe("geaendert");
       expect((await hinterlegung.hinterlegungStand(2026, today))?.maengel).toEqual([
-        "Die Salden zum 31.12.2026 haben sich seit der Bestätigung der Restlaufzeiten geändert; bitte neu bestätigen.",
+        "Seit der Bestätigung der Restlaufzeiten zum 31.12.2026 haben sich Salden geändert, oder ein Konto braucht jetzt eine Angabe; bitte neu bestätigen.",
       ]);
     });
 

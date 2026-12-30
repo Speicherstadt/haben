@@ -46,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfriständerung nach übermittelter EÜR/
     await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
       values (${form}, ${year}, ${kind}, ${ok}, 0, 'Testübermittlung', '{"unveraendert": true}'::jsonb, '<x/>', '<x/>', '<x/>')`;
   }
-  const save = (active: boolean, year = 2026) => dauerfrist.saveDauerfrist(actor, { year, active, sondervorauszahlung: null });
+  const save = (active: boolean, year = 2026) => dauerfrist.saveDauerfrist(actor, { year, active, sondervorauszahlung: null, fromMonth: null });
 
   for (const kontenrahmen of ["SKR03", "SKR04"] as const)
     for (const versteuerung of ["ist", "soll"] as const) {
@@ -57,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfriständerung nach übermittelter EÜR/
         const originals = await sql`select * from annual_submissions`;
         const journal = await sql`select * from journal_entries order by id`;
         expect(await save(true)).toMatchObject({ euerHinweis: expect.stringContaining("EÜR 2026") });
-        expect(await dauerfrist.dauerfristFor(2026)).toBe(true);
+        expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(true);
         expect(await sql`select * from annual_submissions`).toEqual(originals);
         expect(await sql`select * from journal_entries order by id`).toEqual(journal);
       });
@@ -68,7 +68,7 @@ describe.skipIf(!testDatabaseUrl)("Dauerfriständerung nach übermittelter EÜR/
         await filed(2027, "est");
         const originals = await sql`select * from annual_submissions`;
         expect(await save(false)).toMatchObject({ euerHinweis: expect.stringContaining("Einkommensteuererklärung 2027") });
-        expect(await dauerfrist.dauerfristFor(2026)).toBe(false);
+        expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(false);
         expect(await sql`select * from annual_submissions`).toEqual(originals);
       });
     }
@@ -138,6 +138,16 @@ describe.skipIf(!testDatabaseUrl)("Dauerfriständerung nach übermittelter EÜR/
     expect(await save(true, 2025)).toEqual({ euerHinweis: null });
   });
 
+  // Ganzes Jahr: Die Vorauszahlung für November ist am 10.01. fällig; ab Dezember schon am 10.12. (#2788)
+  it("ein späterer Beginn verschiebt die Fälligkeit für November: Hinweis, obwohl die Verlängerung bestehen bleibt", async () => {
+    await save(true);
+    await payment({ month: 11, day: "05" });
+    await filed(2026);
+    const ab = (fromMonth: number) => dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth });
+    expect(await ab(6)).toEqual({ euerHinweis: null });
+    expect(await ab(12)).toMatchObject({ euerHinweis: expect.stringContaining("EÜR 2026") });
+  });
+
   it("GmbH: Eine übermittelte E-Bilanz löst keinen EÜR-Hinweis aus", async () => {
     await sql`update company set rechtsform = 'gmbh', name = 'Test GmbH' where id = 1`;
     await payment();
@@ -164,16 +174,21 @@ describe.skipIf(!testDatabaseUrl)("Dauerfriständerung nach übermittelter EÜR/
         fetchPostfach: (...args) => fake.fetchPostfach(...args),
       };
       expect(
-        await dauerfrist.submitDauerfrist(actor, client, {
-          year: 2026,
-          kind: kind === "abgelehnt" ? "send" : kind,
-          sondervorauszahlung: 0,
-          berichtigt: false,
-          pin: "1234",
-          herstellerId: "12345",
-        }),
+        await dauerfrist.submitDauerfrist(
+          actor,
+          client,
+          {
+            year: 2026,
+            kind: kind === "abgelehnt" ? "send" : kind,
+            sondervorauszahlung: 0,
+            berichtigt: false,
+            pin: "1234",
+            herstellerId: "12345",
+          },
+          "2026-01-15",
+        ),
       ).toMatchObject({ euerHinweis: kind === "send" ? expect.stringContaining("EÜR 2026") : null });
-      expect(await dauerfrist.dauerfristFor(2026)).toBe(kind === "send");
+      expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(kind === "send");
       expect(await sql`select * from annual_submissions`).toEqual(original);
     });
 });

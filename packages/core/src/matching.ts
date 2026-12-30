@@ -68,6 +68,8 @@ export interface OpenItem {
    * Zahlung auf genau dieses Konto, zählt das für die Rechnung.
    */
   zielIban?: string;
+  /** Übernommene Rechnung ohne PDF (#4203): Statt eines Vorschaubilds gibt es nur die Darstellung aus dem XML */
+  nurXml?: boolean;
   /**
    * Nur bei Rechnungen: festgeschriebene Rechnungskorrekturen zu dieser Rechnung, die selbst noch offen sind (open mit
    * dem Vorzeichen der Erstattung). Zahlt der Kunde „Rechnung minus Korrektur“, gehört der Rest dorthin, nicht in eine Ausbuchung nach § 17 Abs. 1 UStG (#1398).

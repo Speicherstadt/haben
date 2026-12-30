@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abgabefrist, fristUeberfaellig, gewerbesteuertermine, tageBis, vorauszahlungstermine } from "./fristen.ts";
+import { abgabefrist, fristUeberfaellig, gewerbesteuertermine, tageBis, vorauszahlungNummer, vorauszahlungstermine } from "./fristen.ts";
 import { naechsterWerktag } from "./holidays.ts";
 
 describe("Fristen", () => {
@@ -30,6 +30,21 @@ describe("Fristen", () => {
     // Mariä Himmelfahrt ist nur im Saarland landesweit Feiertag
     expect(gewerbesteuertermine(2025, "SL")[2]).toBe("2025-08-18");
     expect(gewerbesteuertermine(2025, "BW")[2]).toBe("2025-08-15");
+  });
+
+  it("zählt die Vorauszahlungen im Wirtschaftsjahr, das im Jahr endet (§ 19 Abs. 1 Satz 2 GewStG, § 31 Abs. 2 KStG)", () => {
+    const nummern = (termine: string[], beginnMonat: number) =>
+      termine.map((t) => vorauszahlungNummer(t, beginnMonat)).map(({ nummer, jahr }) => `${nummer}/${jahr}`);
+    const gewst = gewerbesteuertermine(2027, "BW");
+    const kst = vorauszahlungstermine(2027, "BW");
+    expect(nummern(gewst, 1)).toEqual(["1/2027", "2/2027", "3/2027", "4/2027"]);
+    expect(nummern(kst, 1)).toEqual(["1/2027", "2/2027", "3/2027", "4/2027"]);
+    // Wirtschaftsjahr ab Juli
+    expect(nummern(gewst, 7)).toEqual(["3/2027", "4/2027", "1/2028", "2/2028"]);
+    expect(nummern(kst, 7)).toEqual(["3/2027", "4/2027", "1/2028", "2/2028"]);
+    // Ab März liegt der Februar noch im alten Wirtschaftsjahr, der März schon im neuen
+    expect(nummern(gewst, 3)).toEqual(["4/2027", "1/2028", "2/2028", "3/2028"]);
+    expect(nummern(kst, 3)).toEqual(["1/2028", "2/2028", "3/2028", "4/2028"]);
   });
 
   it("zählt Tage bis zur Frist", () => {

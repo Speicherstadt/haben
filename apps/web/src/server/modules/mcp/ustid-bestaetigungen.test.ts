@@ -136,6 +136,16 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug ustid_bestaetigungen (Postgres)"
     expect(ergebnis).not.toContain("Seine SARL");
   });
 
+  it("findet keinen Kontakt über Angaben, die das Werkzeug nicht nennt, einen archivierten aber über den Namen", async () => {
+    const [kontakt] = await sql`insert into contacts (name, email, telefon, plz, ort, iban, land, archived_at)
+      values ('Altkunde AG', 'leitung@altkunde.example', '+43 1 5550123', '8010', 'Graz', 'AT611904300234573201', 'AT', now()) returning id`;
+    await sql`insert into contact_persons (contact_id, name, email, created_by) values (${kontakt!.id}, 'Mira Beispiel', 'mira@person.example', ${actor})`;
+    for (const suche of ["leitung@", "5550123", "8010", "Graz", "3201", "Mira", "person.example"]) {
+      expect(await run({ kontakt: suche }), suche).toEqual({ anzahl: 0, kontakte: [] });
+    }
+    expect(await run({ kontakt: "Altkunde" })).toMatchObject({ anzahl: 1, kontakte: [{ name: "Altkunde AG", archiviert: true }] });
+  });
+
   it("liefert zu einer Nummer die letzte Antwort, gleich an welchem Kontakt", async () => {
     expect(await run({ ustid: "fr 12345678901" })).toMatchObject({
       ustId: "FR12345678901",

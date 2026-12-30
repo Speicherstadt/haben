@@ -469,7 +469,7 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung als offener Posten (Postgres)", 
 
   it("Dauerfristverlängerung: Posten einen Monat später fällig; Dezember mit Kz 39 als Erstattung", async () => {
     await firma("SKR04", "ist");
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 300_00 });
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 300_00, fromMonth: null });
     const okt = await vat.saveDraft(actor, oktober, { mode: "manuell", kz81: 100_000, kz86: 0, kz66: 0, reason: "Werte laut Steuerberatung" });
     await vermerk.vermerkeAbgabe(actor, okt.id, abgabe(19_000, { filedOn: "2026-12-07" }), "2026-12-07");
     expect((await zahlung.ustvaPosten()).posten[0]).toMatchObject({ faellig: "2026-12-10" });

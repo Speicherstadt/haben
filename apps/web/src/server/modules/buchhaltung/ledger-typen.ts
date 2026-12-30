@@ -16,6 +16,8 @@ export interface Posting {
   sourceId: string;
   /** Storno: die aufgehobene Buchung */
   reversesId?: string | null;
+  /** Stornorechnung oder Korrektur zu einer Buchung außerhalb der Jahre von Haben (jahrFehler): darf wie eine Gegenbuchung an deren Tag */
+  zurAltbuchung?: boolean;
   gbrPartnerNumber?: number | null;
   lines: PostingLine[];
 }

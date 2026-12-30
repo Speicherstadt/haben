@@ -235,7 +235,7 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
 
   it("der Rundungscent geht an eine Position ohne Privatanteil, die Entnahme bleibt wie netto", () => {
     const erste = netto("10,03");
-    const mitAnteil = aenderePositionen([erste, neuerAnteil(erste.key, 9001, "40", 1900), netto("10,03")], 9001, { prozent: "40" }, "netto");
+    const mitAnteil = aenderePositionen([erste, neuerAnteil(erste.key, -9001, "40", 1900), netto("10,03")], -9001, { prozent: "40" }, "netto");
     const entnahme = (basis: "netto" | "brutto", positionen: PositionState[]) => positionenFuerSpeichern(positionen, basis).find((z) => z.parentId !== null);
     const umgeschaltet = wechsleBasis(mitAnteil, "brutto");
     expect(umgeschaltet.filter((p) => p.betrag !== "").map((p) => p.betrag)).toEqual(["11,94", "11,93"]);
@@ -248,12 +248,12 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     const zweite = netto("20,02");
     const mitAnteilen = aenderePositionen(
       aenderePositionen(
-        [erste, neuerAnteil(erste.key, 9001, "50", 1900), zweite, neuerAnteil(zweite.key, 9002, "50", 1900), netto("100,00")],
-        9001,
+        [erste, neuerAnteil(erste.key, -9001, "50", 1900), zweite, neuerAnteil(zweite.key, -9002, "50", 1900), netto("100,00")],
+        -9001,
         { prozent: "50" },
         "netto",
       ),
-      9002,
+      -9002,
       { prozent: "50" },
       "netto",
     );
@@ -271,12 +271,12 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     const ganzPrivat = aenderePosition({ ...neuePosition([], 1900), category: "privatentnahme" }, { betrag: "100,00" }, "netto");
     const mitAnteilen = aenderePositionen(
       aenderePositionen(
-        [erste, neuerAnteil(erste.key, 9001, "40", 1900), zweite, neuerAnteil(zweite.key, 9002, "40", 1900), ganzPrivat],
-        9001,
+        [erste, neuerAnteil(erste.key, -9001, "40", 1900), zweite, neuerAnteil(zweite.key, -9002, "40", 1900), ganzPrivat],
+        -9001,
         { prozent: "40" },
         "netto",
       ),
-      9002,
+      -9002,
       { prozent: "40" },
       "netto",
     );
@@ -292,12 +292,12 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     const zweite = netto("10,60");
     const mitAnteilen = aenderePositionen(
       aenderePositionen(
-        [erste, neuerAnteil(erste.key, 9001, "40", 1900), zweite, neuerAnteil(zweite.key, 9002, "40", 1900), netto("100,10")],
-        9001,
+        [erste, neuerAnteil(erste.key, -9001, "40", 1900), zweite, neuerAnteil(zweite.key, -9002, "40", 1900), netto("100,10")],
+        -9001,
         { prozent: "40" },
         "netto",
       ),
-      9002,
+      -9002,
       { prozent: "40" },
       "netto",
     );
@@ -313,14 +313,19 @@ describe("Netto → brutto: Rundungsrest der Steuer je Satz (#1975)", () => {
     // 5,93 € Steuer des Satzes gegen 5,92 €; abziehbar bleibt dieselbe Vorsteuer wie netto
     const erste = netto("10,10");
     const privat = (betrag: string) => aenderePosition({ ...neuePosition([], 1900), category: "privatentnahme" }, { betrag }, "netto");
-    const mitAnteil = aenderePositionen([erste, neuerAnteil(erste.key, 9001, "40", 1900), privat("10,60"), privat("10,60")], 9001, { prozent: "40" }, "netto");
+    const mitAnteil = aenderePositionen(
+      [erste, neuerAnteil(erste.key, -9001, "40", 1900), privat("10,60"), privat("10,60")],
+      -9001,
+      { prozent: "40" },
+      "netto",
+    );
     const privat19 = (basis: "netto" | "brutto", positionen: PositionState[]) => entnahmenJeSatz(positionen, basis, () => true)?.get(1900);
     expect(privat19("brutto", wechsleBasis(mitAnteil, "brutto"))).toEqual(privat19("netto", mitAnteil));
   });
 
   it("50 % privat neben einer Gutschrift gleicher Höhe: die Entnahme behält ihre Steuer", () => {
     const kauf = netto("100,00");
-    const mitAnteil = aenderePositionen([kauf, neuerAnteil(kauf.key, 9001, "50", 1900), netto("-100,00")], 9001, { prozent: "50" }, "netto");
+    const mitAnteil = aenderePositionen([kauf, neuerAnteil(kauf.key, -9001, "50", 1900), netto("-100,00")], -9001, { prozent: "50" }, "netto");
     const nachher = positionenFuerSpeichern(wechsleBasis(mitAnteil, "brutto"), "brutto").find((z) => z.parentId !== null);
     expect(nachher).toMatchObject({ net: 5_000, tax: 950 });
   });

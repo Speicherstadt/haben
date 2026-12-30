@@ -103,6 +103,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
     von: search.von,
     bis: search.bis,
     umzug: search.bereich === "import",
+    mails: search.mails,
     // Markenprofil der Beleggestaltung (#245)
     profil: search.bereich === "gestaltung" ? search.profil : undefined,
   }),
@@ -140,7 +141,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getEricStatus(),
       getMailSettings(),
       loadGestaltung(deps.profil),
-      getInbox(),
+      getInbox({ data: { skipped: deps.mails === "uebersprungen" } }),
       getExportArea(),
       getChainHead(),
       getAppVersions(),
@@ -196,16 +197,17 @@ export const Route = createFileRoute("/_app/einstellungen")({
   // feld: In dieses Feld der Firmendaten geht der Fokus beim Laden, etwa vom Hinweis „In den Firmendaten fehlen …“
   validateSearch: (
     search: Record<string, unknown>,
-  ): { bereich?: SettingsArea; feld?: CompanyField; betrieb?: string; stichtag?: string; profil?: string } & VerbindungenSuche => ({
+  ): { bereich?: SettingsArea; mails?: "uebersprungen"; feld?: CompanyField; betrieb?: string; stichtag?: string; profil?: string } & VerbindungenSuche => ({
     ...(search.bereich === "zugaenge" || SETTINGS_AREAS.some((a) => a.id === search.bereich) ? { bereich: search.bereich as SettingsArea } : {}),
     ...(typeof search.feld === "string" && Object.hasOwn(COMPANY_FIELD_LABEL, search.feld) ? { feld: search.feld as CompanyField } : {}),
+    // Filter der abgerufenen Mails (#4424)
+    ...(search.bereich === "email" && search.mails === "uebersprungen" ? { mails: "uebersprungen" as const } : {}),
     // Betrieb, den die Betriebe-Karte zum Bearbeiten öffnet, etwa vom Hinweis zu seinem Namen auf der Jahreserklärung (#484)
     ...(typeof search.betrieb === "string" && /^[0-9a-f-]{36}$/i.test(search.betrieb) ? { betrieb: search.betrieb } : {}),
     // Stichtag der offenen Posten aus früheren Links auf den Umzug; beforeLoad leitet auf /einstellungen/umzug weiter
     ...(search.bereich === "import" && typeof search.stichtag === "string" && /^\d{4}-\d{2}-\d{2}$/.test(search.stichtag) ? { stichtag: search.stichtag } : {}),
     // Rückleitung der Bank in die Verbindungen (#2168)
     ...(search.abruf === "ok" || search.abruf === "fehler" ? { abruf: search.abruf } : {}),
-    ...(typeof search.meldung === "string" ? { meldung: search.meldung.slice(0, 500) } : {}),
     ...(typeof search.wahl === "string" && /^[0-9a-f-]{36}$/i.test(search.wahl) ? { wahl: search.wahl } : {}),
     // Filter des Abrufprotokolls (#2874) im Bereich Bank
     ...(ABRUF_ANBIETER.includes(search.anbieter as (typeof ABRUF_ANBIETER)[number]) ? { anbieter: search.anbieter as (typeof ABRUF_ANBIETER)[number] } : {}),
@@ -324,7 +326,7 @@ function SettingsPage() {
               <MarkenAbsenderCard profile={markenprofile} zugang={mail.settings} companyName={mail.companyName} />
               <MailTemplatesCard data={mail} markenprofile={markenprofile} />
               <SignaturCard settings={mail.settings} markenprofile={markenprofile} pflichtangaben={legalInfo(company) !== undefined} />
-              <InboxCard data={inbox} />
+              <InboxCard data={inbox} skipped={search.mails === "uebersprungen"} />
             </>
           )}
           {bereich === "bank" && (

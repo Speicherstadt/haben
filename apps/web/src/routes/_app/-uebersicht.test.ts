@@ -15,6 +15,7 @@ vi.mock("../../server/functions/vat.ts", () => ({}));
 vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/sepa.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -50,6 +51,7 @@ function fixture() {
     vatFruehere: [] as { year: number; month: number; faellig: string; berechnet: number; gezahlt: number }[],
     dueDate: "2026-11-10",
     exempt: false,
+    schuldetSelbst: false,
     kleinunternehmer: true,
     afaPending: [],
     appeals: [],
@@ -57,11 +59,12 @@ function fixture() {
     recent: [],
     certificate: null,
     erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
+    zahlungen: [],
     companyIssues: [],
     companyName: "Musterfirma",
     mode: "simuliert",
     ustIdUngueltig: [] as { contactId: string; kontakt: string; nummer: string; meldung: string }[],
-    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string; grund?: string }[],
     /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
     vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     /** Offene Belege für die Aufgabe „N Belege zu prüfen“ (getOverview) */
@@ -78,6 +81,7 @@ function fixture() {
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
       failedMails: [],
+      undelivered: [],
     },
     backup: { failed: [], overdue: false, state: "ok" },
     karten: KARTEN_AB_WERK,
@@ -104,6 +108,26 @@ describe("Übersicht: relevante Voranmeldungshinweise (#691)", () => {
     expect(html).not.toContain("Letzte Voranmeldungen");
     expect(html).not.toContain("ELSTER-Zertifikat");
     expect(html).toContain("Neue Rechnung");
+  });
+
+  it("Kleinunternehmer, die im Zeitraum selbst Steuer schulden, sehen Voranmeldung, Fälligkeit und ERiC-Hinweis (§ 18 Abs. 4a UStG)", () => {
+    state.data.schuldetSelbst = true;
+    state.data.computedKz83 = 19_000;
+    state.data.dueDate = "2099-01-10";
+    const html = render();
+    expect(html).toContain("Voranmeldung Oktober 2026 senden");
+    expect(html).toContain("Voranmeldung fällig 10.01.2099");
+    expect(html).not.toContain("keine reguläre Voranmeldung");
+    expect(html).toContain(hinweis);
+  });
+
+  it("Kleinunternehmer mit überfälliger Voranmeldung für einen früheren Zeitraum sehen den ERiC-Hinweis auch ohne Steuer im letzten", () => {
+    state.data.fristenUeberfaellig = [
+      { id: "ustva-2026-Q2", titel: "Umsatzsteuer-Voranmeldung 2. Quartal 2026", datum: "2026-07-10", link: "/umsatzsteuer/2026-Q2", grund: "nötig" },
+    ];
+    const html = render();
+    expect(html).toContain(hinweis);
+    expect(html).not.toContain("Voranmeldung Oktober 2026 senden");
   });
 
   it("bei Regelbesteuerung bleiben Voranmeldung, Fälligkeit, Aufgabe und ERiC-Hinweis sichtbar", () => {

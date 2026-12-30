@@ -30,79 +30,77 @@ import {
 
 gestaltungEinrichten();
 
-test("Schrift: Probe per Maus und Pfeiltasten im Blatt, Esc und Zuklappen nehmen sie zurück", async ({ browser }) => {
+test("Schrift: Probe per Maus und Pfeiltasten im Blatt, Esc und Zuklappen nehmen sie zurück; gespeichert wird die Wahl, nie die Probe", async ({ browser }) => {
   const page = await editor(browser, BREIT);
   await gestaltungOeffnen(page);
-  const chosen = await ruhigesBlatt(page);
-  const field = fontSelect(page);
-  const display = (await field.textContent())!;
-  const saveButton = panel(page).getByRole("button", { name: "Gestaltung speichern" });
+  await test.step("Probe per Maus und Pfeiltasten, Esc und Zuklappen nehmen sie zurück", async () => {
+    const chosen = await ruhigesBlatt(page);
+    const field = fontSelect(page);
+    const display = (await field.textContent())!;
+    const saveButton = panel(page).getByRole("button", { name: "Gestaltung speichern" });
 
-  await field.click();
-  const options = await optionList(field);
-  const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
-  // Jeder Eintrag steht in seiner Schrift; die Probezeile darunter gehört nicht zum Namen
-  await expect(options.getByRole("option", { name: "Lora", exact: true })).toHaveCount(1);
-  // Name und Probezeile in der eigenen Schrift, das geschlossene Feld in der Schrift der Oberfläche
-  expect(await options.locator(".letterhead-font-name", { hasText: "Lora" }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain('"Belegschrift I"');
-  expect(await field.locator(".select-value").evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain("Belegschrift");
-  // Die Teilmenge von Lora ist geladen, nicht nur genannt
-  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Belegschrift I"'))).toBe(true);
+    await field.click();
+    const options = await optionList(field);
+    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    // Jeder Eintrag steht in seiner Schrift; die Probezeile darunter gehört nicht zum Namen
+    await expect(options.getByRole("option", { name: "Lora", exact: true })).toHaveCount(1);
+    // Name und Probezeile in der eigenen Schrift, das geschlossene Feld in der Schrift der Oberfläche
+    expect(await options.locator(".letterhead-font-name", { hasText: "Lora" }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain('"Belegschrift I"');
+    expect(await field.locator(".select-value").evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain("Belegschrift");
+    // Die Teilmenge von Lora ist geladen, nicht nur genannt
+    await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Belegschrift I"'))).toBe(true);
 
-  await options.getByRole("option", { name: "Lora", exact: true }).hover();
-  await expect.poll(() => gesetzt(page)).not.toBe(chosen);
-  const loraSheet = await ruhigesBlatt(page);
-  await expect(dialog(page).locator(".sheet-preview-note")).toHaveText(/^Probe: Lora\./);
-  await expect(field).toHaveText(display);
-  await expect(saveButton).toBeDisabled();
-  await field.press("Escape");
-  await expect(field).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(() => gesetzt(page)).toBe(chosen);
-  await expect(dialog(page).locator(".sheet-preview-note")).toHaveCount(0);
+    await options.getByRole("option", { name: "Lora", exact: true }).hover();
+    await expect.poll(() => gesetzt(page)).not.toBe(chosen);
+    const loraSheet = await ruhigesBlatt(page);
+    await expect(dialog(page).locator(".sheet-preview-note")).toHaveText(/^Probe: Lora\./);
+    await expect(field).toHaveText(display);
+    await expect(saveButton).toBeDisabled();
+    await field.press("Escape");
+    await expect(field).toHaveAttribute("aria-expanded", "false");
+    await expect.poll(() => gesetzt(page)).toBe(chosen);
+    await expect(dialog(page).locator(".sheet-preview-note")).toHaveCount(0);
 
-  // Pfeiltasten: Ende springt auf Lora, Pfeil hoch auf Literata; zuklappen ohne Wahl nimmt die Probe zurück
-  await field.press("Alt+ArrowDown");
-  await field.press("End");
-  await expect.poll(() => gesetzt(page)).toBe(loraSheet);
-  await field.press("ArrowUp");
-  await expect.poll(() => gesetzt(page)).not.toBe(loraSheet);
-  await panel(page).getByRole("heading", { name: "Logo" }).click();
-  await expect(field).toHaveAttribute("aria-expanded", "false");
-  await expect.poll(() => gesetzt(page)).toBe(chosen);
-  await expect(field).toHaveText(display);
-  await expect(saveButton).toBeDisabled();
-  await page.context().close();
-});
+    // Pfeiltasten: Ende springt auf Lora, Pfeil hoch auf Literata; zuklappen ohne Wahl nimmt die Probe zurück
+    await field.press("Alt+ArrowDown");
+    await field.press("End");
+    await expect.poll(() => gesetzt(page)).toBe(loraSheet);
+    await field.press("ArrowUp");
+    await expect.poll(() => gesetzt(page)).not.toBe(loraSheet);
+    await panel(page).getByRole("heading", { name: "Logo" }).click();
+    await expect(field).toHaveAttribute("aria-expanded", "false");
+    await expect.poll(() => gesetzt(page)).toBe(chosen);
+    await expect(field).toHaveText(display);
+    await expect(saveButton).toBeDisabled();
+  });
+  await test.step("Gespeichert wird die Wahl, nie die Probe", async () => {
+    const field = fontSelect(page);
+    const display = (await field.textContent())!;
 
-test("Schrift: gespeichert wird die Wahl, nie die Probe", async ({ browser }) => {
-  const page = await editor(browser, BREIT);
-  await gestaltungOeffnen(page);
-  const field = fontSelect(page);
-  const display = (await field.textContent())!;
+    await field.click();
+    const options = await optionList(field);
+    await options.getByRole("option", { name: "Lora", exact: true }).click();
+    await expect(field).toHaveText("Lora");
+    await expect(field).toHaveAttribute("aria-expanded", "true");
+    await expect(options.getByRole("option", { name: "Lora", exact: true })).toHaveClass(/\bselected\b/);
+    const loraSheet = await ruhigesBlatt(page);
+    // Während der Probe speichern: Der Klick daneben schließt die Liste, gespeichert wird Lora
+    await options.getByRole("option", { name: "Inter", exact: true }).hover();
+    await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
+    await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
+    // Vor dem Neuladen: Das Blatt zeigt Lora, kein gemerktes Blatt von vor der Wahl
+    await expect.poll(() => gesetzt(page)).toBe(loraSheet);
 
-  await field.click();
-  const options = await optionList(field);
-  await options.getByRole("option", { name: "Lora", exact: true }).click();
-  await expect(field).toHaveText("Lora");
-  await expect(field).toHaveAttribute("aria-expanded", "true");
-  await expect(options.getByRole("option", { name: "Lora", exact: true })).toHaveClass(/\bselected\b/);
-  const loraSheet = await ruhigesBlatt(page);
-  // Während der Probe speichern: Der Klick daneben schließt die Liste, gespeichert wird Lora
-  await options.getByRole("option", { name: "Inter", exact: true }).hover();
-  await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
-  await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
-  // Vor dem Neuladen: Das Blatt zeigt Lora, kein gemerktes Blatt von vor der Wahl
-  await expect.poll(() => gesetzt(page)).toBe(loraSheet);
+    await page.reload();
+    await warteAufHydrierung(page);
+    await gestaltungOeffnen(page);
+    await expect(fontSelect(page)).toHaveText("Lora");
 
-  await page.reload();
-  await warteAufHydrierung(page);
-  await gestaltungOeffnen(page);
-  await expect(fontSelect(page)).toHaveText("Lora");
-
-  await pickFont(page, display);
-  await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
-  await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
+    await pickFont(page, display);
+    await panel(page).getByRole("button", { name: "Gestaltung speichern" }).click();
+    await expect(panel(page).getByRole("status").last()).toContainText("Gespeichert");
+  });
   await page.context().close();
 });
 

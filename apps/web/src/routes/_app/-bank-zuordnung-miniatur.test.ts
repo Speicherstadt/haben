@@ -43,6 +43,11 @@ describe("Beleg zum Umsatz im Panel", () => {
     expect(rechnung).toContain('src="/api/vorschaubild/rechnung/r?gross"');
     expect(rechnung).toContain('aria-label="Vorschau: Rechnung 1"');
     expect(bild({ ziel: { art: "beleg", id: "b", mimeType: "", filename: "" }, titel: "Beleg 1" })).toContain("/api/belegseite/b/1?breite=1000");
+    // Nur XML (#4203): kein Vorschaubild, sondern ein Knopf zur Darstellung, für zugeordnete wie vorgeschlagene Rechnungen
+    const xml = bild(linkedDocument(z({ ...posten("invoice", "x"), nurXml: true }), false));
+    expect(xml).toContain("E-Rechnung ansehen");
+    expect(xml).toContain("<button");
+    expect(xml).not.toContain("<img");
     expect(bild(null)).toContain("Kein Beleg gewählt");
     expect(bild(null)).not.toContain("<button");
   });

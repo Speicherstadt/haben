@@ -60,7 +60,12 @@ function abschnittsendenBis(von: string, bis: string): string[] {
  * Die Zählung bricht nach MAX_TEILLEISTUNGEN_13B + 1 Abschnitten ab; mehr als die Grenze heißt dann „zu viele“.
  */
 export function teilleistungsmonate(von: string, bis: string): string[] {
-  return abschnittsendenBis(von, bis).map((ende) => monatsendeVon(ende < bis ? ende : bis));
+  return teilleistungsenden(von, bis).map(monatsendeVon);
+}
+
+/** Der Tag, an dem jede Teilleistung ausgeführt ist, das letzte höchstens `bis` */
+export function teilleistungsenden(von: string, bis: string): string[] {
+  return abschnittsendenBis(von, bis).map((ende) => (ende < bis ? ende : bis));
 }
 
 /**

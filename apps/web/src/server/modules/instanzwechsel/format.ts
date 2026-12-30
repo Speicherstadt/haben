@@ -122,4 +122,10 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // hat sie nicht; ihre Kontakte bekommen keine (contactSchema in stammdaten/contact-input.ts, die Felder sind optional).
 // 65: Herkunft aus dem Umzug aus sevDesk am Textbaustein (sevdeskId, #3775). Bei älteren Dateien bleibt die Kennung leer
 // (herkunftTextbaustein in stammdaten/uebernahme.ts).
-export const SETTINGS_EXPORT_VERSION = 65;
+// 66: Kennung einer noch nicht geprüften Bankverbindung am Kontakt (ausZahlung). Bei älteren Dateien fehlt sie; eine ältere Instanz
+// verwürfe sie still und hielte die IBAN für geprüft (bankverbindungSchema in stammdaten/kontakt-bankverbindungen.ts).
+// 67: Geschätzte Gewinnanteile aus Gesellschaften für die Steuer-Rücklage (gewinnanteile, #4219). Eine ältere Datei hat keine; die
+// Firma bekommt keine (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
+// 68: Haken „Keine Gewerbesteuer-Vorauszahlungen festgesetzt“ in den persönlichen Angaben (#4380). Eine ältere Datei hat keinen; die
+// Hinweise unter Fristen erscheinen (taxpayerSchema in stammdaten/taxpayer.ts).
+export const SETTINGS_EXPORT_VERSION = 68;

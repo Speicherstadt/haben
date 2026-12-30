@@ -1,5 +1,6 @@
 import { type Cents, isValidIban } from "@haben/core";
 import { StatementParseError } from "./errors.ts";
+import { kurz } from "./hinweise.ts";
 import type { ParsedStatement, ParsedTransaction } from "./types.ts";
 import { minMaxDate, normalizeIban } from "./text.ts";
 
@@ -33,6 +34,12 @@ export function applyStatedBalance(
   statement.periodTo ??= stated.date;
 }
 
+/** Höchstens zehn Währungen, jede gekürzt: Bei CAMT steht im Attribut Ccy, was die Datei will */
+function waehrungsliste(waehrungen: string[]): string {
+  const einzeln = waehrungen.slice(0, 10).map(kurz).join(", ");
+  return waehrungen.length > 10 ? `${einzeln} und ${waehrungen.length - 10} weitere` : einzeln;
+}
+
 /** Zeitraum aus den Buchungstagen ergänzen, Währung prüfen. */
 export function finish(statement: ParsedStatement): ParsedStatement {
   const { from, to } = minMaxDate(statement.transactions.map((t) => t.bookingDate));
@@ -40,7 +47,7 @@ export function finish(statement: ParsedStatement): ParsedStatement {
   statement.periodTo ??= to;
   const foreign = new Set([statement.currency, ...statement.transactions.map((t) => t.currency)].filter((c) => c !== "EUR"));
   if (foreign.size > 0) {
-    statement.warnings.push(`Fremdwährung in der Datei: ${[...foreign].join(", ")}. Haben bucht nur in Euro.`);
+    statement.warnings.push(`Fremdwährung in der Datei: ${waehrungsliste([...foreign])}. Haben bucht nur in Euro.`);
   }
   return statement;
 }

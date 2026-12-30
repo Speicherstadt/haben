@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { actor, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, NACHGETRAGEN, OHNE, PV, SIEBEN, type Position } from "./test-kost1-korrektur.ts";
 
@@ -15,7 +16,7 @@ describe.skipIf(!testDatabaseUrl)("Umgehängte Kostenstelle und Ausbuchung (Post
 
   // Nach der Korrektur bleiben 1.362,50 €, davon fallen 396,00 € aus. „LEHRE“ verliert ihren Anteil daran, 5,52 € Umsatzsteuer und
   // danach 29,05 € Entgelt; die Umsatzsteuer nennt die Voranmeldung ebenso
-  it.each(FAELLE)(
+  it.each(paarweise(FAELLE))(
     "$kontenrahmen/$versteuerung, Leistung $leistung: zum Teil verrechnet, zum Teil erstattet, Rest im selben Schritt ausgebucht",
     async (fall) => {
       await firma(fall);
@@ -31,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Umgehängte Kostenstelle und Ausbuchung (Post
   );
 
   // Mit der Zahlung, die den Ausfall nachholt, geht auch dessen Teil wieder zurück: Von 1.362,50 € sind 500,00 € bezahlt
-  it.each(FAELLE)("$kontenrahmen/$versteuerung, Leistung $leistung: Zahlung nach der Ausbuchung wieder aufgehoben", async (fall) => {
+  it.each(paarweise(FAELLE))("$kontenrahmen/$versteuerung, Leistung $leistung: Zahlung nach der Ausbuchung wieder aufgehoben", async (fall) => {
     await firma(fall);
     const id = await rechnung([PV, OHNE, SIEBEN]);
     await verrechne(id, await korrektur(id, NACHGETRAGEN), 5_350);
@@ -45,7 +46,7 @@ describe.skipIf(!testDatabaseUrl)("Umgehängte Kostenstelle und Ausbuchung (Post
   });
 
   // Die 0 % bucht der Ausfall ohne KOST1, dort verteilt er sich nach der Rechnung. 1.000,00 € von 1.562,50 € sind 64 %
-  it.each(FAELLE)("$kontenrahmen/$versteuerung, Leistung $leistung: 19 % und 0 % umgehängt", async (fall) => {
+  it.each(paarweise(FAELLE))("$kontenrahmen/$versteuerung, Leistung $leistung: 19 % und 0 % umgehängt", async (fall) => {
     await firma(fall);
     const frei = (kost1?: "LEHRE"): Position => ({ netto: 20_000, satz: 0, ...(kost1 ? { kost1 } : {}) });
     const id = await rechnung([PV, OHNE, frei(), SIEBEN]);

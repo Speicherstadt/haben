@@ -23,11 +23,11 @@ function rechne(eingabe: SvEingabe, jahr = 2026) {
 
 describe("sozialversicherung, Jahressperre", () => {
   it("rechnet nur Jahre mit hinterlegten Werten, nie mit denen des Vorjahres", () => {
-    expect(SOZIALVERSICHERUNG_JAHRE).toEqual([2025, 2026]);
-    expect(sozialversicherung(2027, MINIJOB)).toEqual({
+    expect(SOZIALVERSICHERUNG_JAHRE).toEqual([2025, 2026, 2027]);
+    expect(sozialversicherung(2028, MINIJOB)).toEqual({
       ok: false,
       grund: "nicht-hinterlegt",
-      meldung: "Die Sozialversicherungswerte 2027 sind noch nicht hinterlegt.",
+      meldung: "Die Sozialversicherungswerte 2028 sind noch nicht hinterlegt.",
     });
     expect(sozialversicherung(2024, MINIJOB)).toMatchObject({ ok: false, grund: "nicht-hinterlegt" });
   });
@@ -35,7 +35,8 @@ describe("sozialversicherung, Jahressperre", () => {
   it("verlangt die Werte des laufenden Jahres, die des Folgejahres erst ab 1. Januar", () => {
     expect(fehlendeSozialversicherungJahre(new Date("2026-11-30T12:00:00Z"))).toEqual([]);
     expect(fehlendeSozialversicherungJahre(new Date("2026-12-31T12:00:00Z"))).toEqual([]);
-    expect(fehlendeSozialversicherungJahre(new Date("2027-01-02T12:00:00Z"))).toEqual([2027]);
+    expect(fehlendeSozialversicherungJahre(new Date("2027-01-02T12:00:00Z"))).toEqual([]);
+    expect(fehlendeSozialversicherungJahre(new Date("2028-01-02T12:00:00Z"))).toEqual([2028]);
   });
 
   // Liest das echte Datum: Ab 1. Januar schlägt er fehl, bis die Werte des Jahres hinterlegt sind (Skill jahreswerte,
@@ -89,6 +90,34 @@ describe("Minijob (gewerblich)", () => {
     });
   });
 
+  it("2027: rechnet die Abgaben an der Grenze von 633 € mit 17,5 % Krankenversicherung und 0,12 % Insolvenzgeldumlage (#2328)", () => {
+    // Von Hand aus den Sätzen in werte.ts: KV 17,5 % = 110,775 → 110,78 €; RV 18,6 % = 117,738 → 117,74 €, davon AN
+    // 3,6 % = 22,788 → 22,79 €, AG 117,74 − 22,79 = 94,95 €; Pauschsteuer 2 % = 12,66 €; U1 0,8 % = 5,064 → 5,06 €;
+    // U2 0,22 % = 1,3926 → 1,39 €; Insolvenzgeld 0,12 % = 0,7596 → 0,76 €. Arbeitgeber 225,60 €, zusammen 248,39 €
+    const r = rechne({ ...MINIJOB, entgelt: 633_00 }, 2027);
+    expect(r).toMatchObject({
+      kv: { an: 0, ag: 110_78 },
+      rv: { an: 22_79, ag: 94_95 },
+      umlagen: { u1: 5_06, u2: 1_39, insolvenzgeld: 76 },
+      pauschsteuer: 12_66,
+      arbeitnehmer: 22_79,
+      arbeitgeber: 225_60,
+    });
+    expect(r.arbeitnehmer + r.arbeitgeber).toBe(248_39);
+  });
+
+  it("603,01 € bis 633 € sind erst ab 2027 ein Minijob", () => {
+    for (const entgelt of [603_01, 633_00]) {
+      expect(sozialversicherung(2026, { ...MINIJOB, entgelt })).toMatchObject({ ok: false, grund: "ungueltig" });
+      expect(sozialversicherung(2027, { ...MINIJOB, entgelt }).ok).toBe(true);
+    }
+    expect(sozialversicherung(2027, { ...MINIJOB, entgelt: 633_01 })).toEqual({
+      ok: false,
+      grund: "ungueltig",
+      meldung: "Ein Minijob endet bei 633,00 € im Monat.",
+    });
+  });
+
   it("rundet über 175 € den vollen RV-Beitrag und den Anteil des Beschäftigten, der Arbeitgeber trägt die Differenz", () => {
     // 542,10 € (#1619), Ausdruck des Minijob-Rechners der Minijob-Zentrale: RV 18,6 % = 100,83 € (Beitragsgruppe 0100),
     // Anteil des Beschäftigten 3,6 % = 19,52 €, Arbeitgeber 100,83 € − 19,52 € = 81,31 € (nicht 15 % = 81,32 €);
@@ -101,7 +130,7 @@ describe("Minijob (gewerblich)", () => {
     expect(r.arbeitnehmer + r.arbeitgeber).toBe(188_48);
   });
 
-  it.each([2025, 2026])("%i rechnet den RV-Anteil unter 175 € aus der Mindestbemessung", (jahr) => {
+  it.each([2025, 2026, 2027])("%i rechnet den RV-Anteil unter 175 € aus der Mindestbemessung", (jahr) => {
     // Mindestbemessung nach § 163 Abs. 8 SGB VI, https://www.gesetze-im-internet.de/sgb_6/__163.html
     // Minijob-Zentrale, FAQ „Kann ich von jedem noch so kleinen Gehalt in die Rentenversicherung einzahlen?“: 150 € →
     // Mindestbeitrag 32,55 €, AG 22,50 €, AN 10,05 € (§ 2 Abs. 1 Satz 5 BVV)

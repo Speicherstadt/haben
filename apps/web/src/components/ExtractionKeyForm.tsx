@@ -5,6 +5,7 @@ import {
   EXTRACTION_PROVIDER_ORDER,
   EXTRACTION_PROVIDERS,
   extractionBaseEndpoint,
+  gleichesKiZiel,
   extractionEndpointError,
   extractionKeyError,
   extractionModelError,
@@ -46,8 +47,10 @@ export function ExtractionKeyForm({ settings }: { settings: Settings }) {
   const [removing, setRemoving] = useState(false);
   const stored = settings.source === "einstellungen";
   const current = EXTRACTION_PROVIDERS[provider];
-  // Gespeicherten Schlüssel desselben Anbieters behalten, wenn das Feld leer bleibt
-  const keepExisting = stored && settings.keySet && (settings.providerKind === provider || (provider === "anthropic" && settings.provider === "anthropic"));
+  // Gespeicherten Schlüssel desselben Anbieters und Ziels behalten, wenn das Feld leer bleibt
+  const gleicherAnbieter = settings.providerKind === provider || (provider === "anthropic" && settings.provider === "anthropic");
+  const keineEigeneAdresse = provider === "anthropic" || current.endpointFixed;
+  const keepExisting = stored && settings.keySet && gleicherAnbieter && (keineEigeneAdresse || gleichesKiZiel(settings.endpoint, endpoint.trim()));
   const { form, error, check } = useSubmitCheck({
     key: extractionKeyError(provider, key, keepExisting),
     model: extractionModelError(provider, model),

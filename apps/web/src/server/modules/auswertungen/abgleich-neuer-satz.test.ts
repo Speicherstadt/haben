@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, umsatz } from "./test-korrektur-ausbuchung.ts";
 import { BERICHTIGT, neuerSatz, NICHTS } from "./test-neuer-satz.ts";
 
@@ -69,22 +70,26 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     60_000,
   );
 
-  it("Ist: eine alte Teilzahlung wird genannt, bis die nächste Zahlung den Fehler ausgleicht; ihr Monat bleibt", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const id = await verrechnet();
-    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
-    const oktober = { kz81: 54_496, tax81: 10_354, kz86: 0, tax86: 0 };
-    expect(await kennzahlen(10)).toEqual(oktober);
-    expect((await genannt()).map((z) => [z.journal, z.quelle])).toEqual([
-      [54_496, 50_000],
-      [0, 5_000],
-    ]);
-    await zahle(id, 64_850, "2026-11-05");
-    expect(await kennzahlen(10)).toEqual(oktober);
-    expect(await kennzahlen(11)).toEqual({ kz81: 45_504, tax81: 8_646, kz86: 10_000, tax86: 700 });
-    expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 110_000, vereinnahmteUst: 19_700 });
-    expect(await genannt()).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: eine alte Teilzahlung wird genannt, bis die nächste Zahlung den Fehler ausgleicht; ihr Monat bleibt",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await verrechnet();
+      await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+      const oktober = { kz81: 54_496, tax81: 10_354, kz86: 0, tax86: 0 };
+      expect(await kennzahlen(10)).toEqual(oktober);
+      expect((await genannt()).map((z) => [z.journal, z.quelle])).toEqual([
+        [54_496, 50_000],
+        [0, 5_000],
+      ]);
+      await zahle(id, 64_850, "2026-11-05");
+      expect(await kennzahlen(10)).toEqual(oktober);
+      expect(await kennzahlen(11)).toEqual({ kz81: 45_504, tax81: 8_646, kz86: 10_000, tax86: 700 });
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 110_000, vereinnahmteUst: 19_700 });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
 
   it("Ist: ein Forderungsausfall nach einer alten Teilzahlung verdeckt deren Fehler nicht, auch nicht neu zugeordnet; alles neu gebucht stimmt", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
@@ -149,31 +154,35 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await genannt()).toEqual([]);
   }, 60_000);
 
-  it("Ist: 0 % statt 7 %: nach einer alten Teilzahlung ergeben die Zahlungen zusammen das berichtigte Entgelt", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const id = await beleg(
-      [
-        { netto: 100_000, satz: 1900 },
-        { netto: 10_000, satz: 700 },
-      ],
-      "2026-09-01",
-    );
-    const auf0 = await beleg(
-      [
-        { netto: -10_000, satz: 700 },
-        { netto: 10_000, satz: 0 },
-      ],
-      "2026-09-10",
-      id,
-    );
-    await verrechne(id, auf0, 700);
-    await wieFrueher(() => zahle(id, 64_500, "2026-10-05"));
-    expect(await voranmeldung(10)).toMatchObject({ kz81: 54_202, tax81: 10_298, kz86: 0, kz87: 0 });
-    await zahle(id, 64_500, "2026-11-05");
-    expect(await voranmeldung(11)).toMatchObject({ kz81: 45_798, tax81: 8_702, kz86: 0, kz87: 10_000 });
-    expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
-    expect(await genannt()).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: 0 % statt 7 %: nach einer alten Teilzahlung ergeben die Zahlungen zusammen das berichtigte Entgelt",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await beleg(
+        [
+          { netto: 100_000, satz: 1900 },
+          { netto: 10_000, satz: 700 },
+        ],
+        "2026-09-01",
+      );
+      const auf0 = await beleg(
+        [
+          { netto: -10_000, satz: 700 },
+          { netto: 10_000, satz: 0 },
+        ],
+        "2026-09-10",
+        id,
+      );
+      await verrechne(id, auf0, 700);
+      await wieFrueher(() => zahle(id, 64_500, "2026-10-05"));
+      expect(await voranmeldung(10)).toMatchObject({ kz81: 54_202, tax81: 10_298, kz86: 0, kz87: 0 });
+      await zahle(id, 64_500, "2026-11-05");
+      expect(await voranmeldung(11)).toMatchObject({ kz81: 45_798, tax81: 8_702, kz86: 0, kz87: 10_000 });
+      expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
 
   it("Ist: auch die alte Zahlung auf eine Teilleistung wird genannt; sie hat keinen Anzahlungsplan", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
@@ -195,18 +204,22 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await genannt()).toEqual([]);
   }, 60_000);
 
-  it("Soll: genannt wird der Forderungsausfall von früher, nicht die Zahlung (sie meldet nichts)", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
-    const bezahlt = await verrechnet();
-    await wieFrueher(() => zahle(bezahlt, 129_700, "2026-10-05"));
-    expect(await genannt()).toEqual([]);
-    const ausgefallen = await verrechnet();
-    await wieFrueher(() => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: ausgefallen, date: "2026-11-05" }));
-    expect(await genannt()).toEqual([
-      { zeitraum: "2026-11", posten: posten("Ausbuchung", 19), journal: 108_992, quelle: 100_000 },
-      { zeitraum: "2026-11", posten: posten("Ausbuchung", 7), journal: 0, quelle: 10_000 },
-    ]);
-  }, 60_000);
+  nachts(
+    "Soll: genannt wird der Forderungsausfall von früher, nicht die Zahlung (sie meldet nichts)",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+      const bezahlt = await verrechnet();
+      await wieFrueher(() => zahle(bezahlt, 129_700, "2026-10-05"));
+      expect(await genannt()).toEqual([]);
+      const ausgefallen = await verrechnet();
+      await wieFrueher(() => u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: ausgefallen, date: "2026-11-05" }));
+      expect(await genannt()).toEqual([
+        { zeitraum: "2026-11", posten: posten("Ausbuchung", 19), journal: 108_992, quelle: 100_000 },
+        { zeitraum: "2026-11", posten: posten("Ausbuchung", 7), journal: 0, quelle: 10_000 },
+      ]);
+    },
+    60_000,
+  );
 
   it("Soll: ein Forderungsausfall nach einer alten Teilzahlung mindert nur seinen Anteil, nichts wird genannt", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
@@ -229,54 +242,66 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     ]);
   }, 60_000);
 
-  it("Ist: der Monat ist der der letzten falschen Buchung, die noch gilt", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const id = await verrechnet();
-    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
-    const zweite = await wieFrueher(() => zahle(id, 64_850, "2026-11-05"));
-    expect((await genannt()).map((z) => z.zeitraum)).toEqual(["2026-11", "2026-11"]);
-    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zweite}`;
-    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-12-05");
-    expect((await genannt()).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
-      ["2026-10", 54_496, 50_000],
-      ["2026-10", 0, 5_000],
-    ]);
-  }, 60_000);
-
-  it("Ist: alte Zahlung mit Skonto in einem Schritt: Die Zahlung zählt vor dem Skonto, auf den Cent", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    // Beide haben dasselbe created_at; ohne feste Reihenfolge entschiede die zufällige ID, ob 991,70 € oder 991,69 € erwartet sind
-    for (let versuch = 0; versuch < 6; versuch++) {
-      const id = await rechnung();
-      await zahle(id, 30_000, "2026-09-05");
-      await verrechne(id, await korrektur(id));
-      const transactionId = await umsatz(u, 98_623, "2026-10-05");
-      await wieFrueher(() => u.bank.allocateWithRest(actor, { transactionId, offen: 98_623, target: { kind: "invoice", invoiceId: id }, rest: "skonto" }));
-      const [nummer] = await u.sql<{ number: string }[]>`select number from invoices where id = ${id}`;
-      expect((await genannt()).filter((z) => z.posten.includes(` ${nummer!.number} `)).map((z) => [z.journal, z.quelle])).toEqual([
-        [108_087, 99_170],
-        [0, 9_917],
+  nachts(
+    "Ist: der Monat ist der der letzten falschen Buchung, die noch gilt",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await verrechnet();
+      await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+      const zweite = await wieFrueher(() => zahle(id, 64_850, "2026-11-05"));
+      expect((await genannt()).map((z) => z.zeitraum)).toEqual(["2026-11", "2026-11"]);
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${zweite}`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-12-05");
+      expect((await genannt()).map((z) => [z.zeitraum, z.journal, z.quelle])).toEqual([
+        ["2026-10", 54_496, 50_000],
+        ["2026-10", 0, 5_000],
       ]);
-    }
-  }, 180_000);
+    },
+    60_000,
+  );
 
-  it("Ist: alte Zahlung auf eine Ersatzrechnung: Die Anzahlung auf die stornierte zählt mit", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const storniert = await rechnung();
-    await zahle(storniert, 30_000, "2026-09-05");
-    await u.invoices.cancelInvoice(actor, storniert, "2026-09-06");
-    const positionen = [
-      { netto: 100_000, satz: 1900 as const },
-      { netto: 10_000, satz: 1900 as const },
-    ];
-    const id = await beleg(positionen, "2026-09-07", undefined, { replacesInvoiceId: storniert });
-    await verrechne(id, await korrektur(id));
-    await wieFrueher(() => zahle(id, 99_700, "2026-10-05"));
-    expect(await genannt()).toEqual([
-      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
-      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
-    ]);
-  }, 60_000);
+  nachts(
+    "Ist: alte Zahlung mit Skonto in einem Schritt: Die Zahlung zählt vor dem Skonto, auf den Cent",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      // Beide haben dasselbe created_at; ohne feste Reihenfolge entschiede die zufällige ID, ob 991,70 € oder 991,69 € erwartet sind
+      for (let versuch = 0; versuch < 6; versuch++) {
+        const id = await rechnung();
+        await zahle(id, 30_000, "2026-09-05");
+        await verrechne(id, await korrektur(id));
+        const transactionId = await umsatz(u, 98_623, "2026-10-05");
+        await wieFrueher(() => u.bank.allocateWithRest(actor, { transactionId, offen: 98_623, target: { kind: "invoice", invoiceId: id }, rest: "skonto" }));
+        const [nummer] = await u.sql<{ number: string }[]>`select number from invoices where id = ${id}`;
+        expect((await genannt()).filter((z) => z.posten.includes(` ${nummer!.number} `)).map((z) => [z.journal, z.quelle])).toEqual([
+          [108_087, 99_170],
+          [0, 9_917],
+        ]);
+      }
+    },
+    180_000,
+  );
+
+  nachts(
+    "Ist: alte Zahlung auf eine Ersatzrechnung: Die Anzahlung auf die stornierte zählt mit",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const storniert = await rechnung();
+      await zahle(storniert, 30_000, "2026-09-05");
+      await u.invoices.cancelInvoice(actor, storniert, "2026-09-06");
+      const positionen = [
+        { netto: 100_000, satz: 1900 as const },
+        { netto: 10_000, satz: 1900 as const },
+      ];
+      const id = await beleg(positionen, "2026-09-07", undefined, { replacesInvoiceId: storniert });
+      await verrechne(id, await korrektur(id));
+      await wieFrueher(() => zahle(id, 99_700, "2026-10-05"));
+      expect(await genannt()).toEqual([
+        { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
+        { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
+      ]);
+    },
+    60_000,
+  );
 
   it("Soll: alter Forderungsausfall nach einer Teilzahlung von vor der Verrechnung: Erwartet ist nur sein Anteil am Rest", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
@@ -308,20 +333,24 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await genannt()).toEqual([]);
   }, 60_000);
 
-  it("Ist: Nach dem Storno wird die alte Zahlung genannt, bis sie ganz erstattet ist", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const id = await rechnung();
-    const verrechnung = await verrechne(id, await korrektur(id));
-    await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
-    await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-10", "Auftrag geplatzt");
-    const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
-    await zahle(storno.id, -30_000, "2026-10-12");
-    expect(await genannt()).toHaveLength(2);
-    await zahle(storno.id, -34_850, "2026-10-13");
-    expect(await genannt()).toEqual([]);
-    expect(await kennzahlen(10)).toEqual(NICHTS);
-    expect(await einnahmen()).toEqual({});
-  }, 60_000);
+  nachts(
+    "Ist: Nach dem Storno wird die alte Zahlung genannt, bis sie ganz erstattet ist",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const id = await rechnung();
+      const verrechnung = await verrechne(id, await korrektur(id));
+      await wieFrueher(() => zahle(id, 64_850, "2026-10-05"));
+      await u.invoices.reverseInvoiceSettlement(actor, verrechnung, "2026-10-10", "Auftrag geplatzt");
+      const storno = await u.invoices.cancelInvoice(actor, id, "2026-10-10");
+      await zahle(storno.id, -30_000, "2026-10-12");
+      expect(await genannt()).toHaveLength(2);
+      await zahle(storno.id, -34_850, "2026-10-13");
+      expect(await genannt()).toEqual([]);
+      expect(await kennzahlen(10)).toEqual(NICHTS);
+      expect(await einnahmen()).toEqual({});
+    },
+    60_000,
+  );
 
   /** Mit Leistungsdatum: Die Umsatzsteuer bucht der Anzahlungsplan aus den Anteilen der Zahlungen und Ausbuchungen */
   async function mitLeistungsdatum(): Promise<string> {
@@ -330,21 +359,25 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     return id;
   }
 
-  it("Ist: die alte Zahlung auf eine Rechnung mit Leistungsdatum wird genannt, bis sie neu zugeordnet ist", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
-    const id = await mitLeistungsdatum();
-    const transactionId = await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
-    expect(await genannt()).toEqual([
-      { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
-      { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
-    ]);
-    const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
-    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-05");
-    await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 129_700 });
-    expect(await genannt()).toEqual([]);
-    expect(await kennzahlen(10)).toEqual(BERICHTIGT);
-    expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
-  }, 60_000);
+  nachts(
+    "Ist: die alte Zahlung auf eine Rechnung mit Leistungsdatum wird genannt, bis sie neu zugeordnet ist",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
+      const id = await mitLeistungsdatum();
+      const transactionId = await wieFrueher(() => zahle(id, 129_700, "2026-10-05"));
+      expect(await genannt()).toEqual([
+        { zeitraum: "2026-10", posten: posten("Zahlung", 19), journal: 108_992, quelle: 100_000 },
+        { zeitraum: "2026-10", posten: posten("Zahlung", 7), journal: 0, quelle: 10_000 },
+      ]);
+      const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
+      await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-05");
+      await u.bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: id, amount: 129_700 });
+      expect(await genannt()).toEqual([]);
+      expect(await kennzahlen(10)).toEqual(BERICHTIGT);
+      expect(await nichtFaellig()).toEqual({ 1900: 0, 700: 0 });
+    },
+    60_000,
+  );
 
   it("Soll: mit Leistungsdatum wird der alte Forderungsausfall genannt, nicht die Zahlung davor", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
@@ -379,12 +412,16 @@ describe.skipIf(!testDatabaseUrl)("Abgleich: Zahlungen ohne den neuen Steuersatz
     expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 108_992, vereinnahmteUst: 20_708 });
   }, 60_000);
 
-  it("Ist: nicht genannt werden Zahlungen mit dem neuen Satz und Zahlungen vor der Verrechnung", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    await zahle(await verrechnet(), 129_700, "2026-10-05");
-    const vorher = await rechnung();
-    await zahle(vorher, 59_500, "2026-09-05");
-    await verrechne(vorher, await korrektur(vorher));
-    expect(await genannt()).toEqual([]);
-  }, 60_000);
+  nachts(
+    "Ist: nicht genannt werden Zahlungen mit dem neuen Satz und Zahlungen vor der Verrechnung",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      await zahle(await verrechnet(), 129_700, "2026-10-05");
+      const vorher = await rechnung();
+      await zahle(vorher, 59_500, "2026-09-05");
+      await verrechne(vorher, await korrektur(vorher));
+      expect(await genannt()).toEqual([]);
+    },
+    60_000,
+  );
 });

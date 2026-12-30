@@ -1,4 +1,4 @@
-import { and, desc, eq, notExists, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, notExists, notInArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
 import { generatedPdf } from "../../erzeugtes-pdf.ts";
@@ -110,6 +110,8 @@ function offene(quelle: TextQuelle, limit: number): Promise<OffeneDatei[]> {
           eq(rechnungen.externalSource, schema.FREMDSYSTEM),
           // Eigene Rechnungen können per API dieselbe Plattform, aber eine andere externe ID tragen.
           eq(rechnungen.externalId, rechnungen.number),
+          // Eine reine E-Rechnung hat kein PDF zum Auslesen (#4203)
+          isNull(rechnungen.xmlFileSha256),
           notExists(db.select({ id: ft.id }).from(ft).where(eq(ft.invoiceId, rechnungen.id))),
         ),
       )

@@ -2,6 +2,7 @@ import { findDuplicateCandidates } from "@haben/import";
 import { and, asc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import { MIT_DATEI } from "./laufende-referenz.ts";
 
 /** Im gehaltenen Kontolock, nachdem Import und wieder beobachtete Umsätze gespeichert wurden. */
 export async function recordDuplicateCandidates(tx: Tx, accountId: string, days: string[], newIds: ReadonlySet<string>) {
@@ -50,7 +51,8 @@ async function addHistoricBindings(tx: Tx, where: SQL | undefined, fetches: Map<
   const m = schema.importMovements;
   const b = schema.importBatches;
   const t = schema.bankTransactions;
-  const stable = sql<boolean>`not exists (
+  // Am Inhalt mit einem Dateiumsatz verbunden (`MIT_DATEI`) ist keine Referenz der Bank
+  const stable = sql<boolean>`not starts_with(${m.sourceEventId}, ${MIT_DATEI}) and not exists (
     select 1 from import_batches earlier where earlier.source_id = ${m.sourceId}
       and ${m.sourceEventId} = any(earlier.ambiguous_entry_references)
   )`;

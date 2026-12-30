@@ -96,7 +96,7 @@ export interface IgErwerbSource extends InputTaxSource {
  */
 export interface VatFigures {
   versteuerung: "ist" | "soll";
-  /** Kleinunternehmer geben keine Voranmeldung ab */
+  /** Kleinunternehmer am Ende des Zeitraums; Voranmeldung nur mit selbst geschuldeter Steuer (§ 18 Abs. 4a UStG) */
   kleinunternehmer: boolean;
   /** Bemessungsgrundlagen und Steuer, wie gebucht (noch nicht auf volle Euro abgeschnitten) */
   kz81: Cents;
@@ -218,6 +218,8 @@ export interface PreflightIssue {
   konto?: string;
   /** Nur bei `/konten`: das Sachkonto, um das es geht */
   sachkonto?: string;
+  /** Nur bei `/buchungen`: der Monat, den die Seite zeigen soll */
+  buchungsmonat?: VatPeriod;
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";
   /** Nur zur Kenntnis: Zu tun ist womöglich nichts, der Zeitraum gilt trotzdem als erledigt (Monatsansicht) */

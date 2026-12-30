@@ -163,7 +163,8 @@ function buildAssetsAndCashSections(remote: CommandPaletteResult): PaletteSectio
         meta: [DARLEHENSGEBER[l.lender], l.openingDate ? formatDate(l.openingDate) : ""].filter(Boolean).join(" · "),
         amount: formatEuro(l.balance),
         icon: "bank",
-        to: "/darlehen",
+        to: "/darlehen/$id",
+        params: { id: l.id },
       }),
     ),
   ];

@@ -30,7 +30,7 @@ import type { RevenueSource } from "./vat-figures.ts";
  * Übergang wie bei #1228: Das gilt nur für Ketten, deren Rechnung das Kennzeichen exempt_rule trägt (beim Festschreiben
  * gesetzt). Vorher festgeschriebene Ketten zählen samt Zahlungen und Anzahlungen weiter wie gebucht; so ändert sich keine
  * gesendete Voranmeldung, und kein Umsatz fehlt in allen (Entscheidung in #1771). Aus Lexoffice übernommene Rechnungen
- * tragen kein Kennzeichen: Bei Ist hatte das Quellprogramm sie noch nicht gemeldet, die Zahlung zählt (umsatzsteuer.md).
+ * tragen kein Kennzeichen: Bei Ist hatte das Quellprogramm sie noch nicht gemeldet, die Zahlung zählt (umsatzsteuer-rundung.md).
  */
 
 const steuerfrei = (t: TaxTreatment) => STEUERFREI_NACH_LEISTUNG.includes(t);
@@ -107,8 +107,8 @@ async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | T
   for (const { rechnung: r } of kandidaten) {
     const abzug = abzuege.get(r.id) ?? 0;
     if (abzug === 0 || (await taxes.companyMode(await taxes.original(r))) !== "soll" || !(await taxes.invoicePostingAllowed(r))) continue;
-    // Derselbe Tag wie die Buchung der Schlussrechnung (invoiceVatDate), beim Storno sein Datum
-    const date = r.kind === "rechnung" ? await taxes.date(r) : r.issueDate;
+    // Derselbe Tag wie die Buchung der Schlussrechnung oder ihres Stornos (invoiceVatDate)
+    const date = await taxes.date(r);
     if (date < start || date >= end) continue;
     result.push({
       ...(jeKost1 && { kost1Teile: await anzahlungenNachLeistung(q, r.id) }),

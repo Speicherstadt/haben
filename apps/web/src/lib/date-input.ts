@@ -42,16 +42,22 @@ export function formatDateInput(value: string): string {
 }
 
 /**
+ * Der Text ohne Leerzeichen am Rand und ohne einen Punkt oder ein Komma am Ende: Wer ein Datum aus einer PDF kopiert,
+ * erwischt leicht das Satzzeichen dahinter (#4458). Nur nach einer Ziffer, sonst gälte ein einzelner Punkt als leeres Feld.
+ */
+const dateText = (text: string) => text.trim().replace(/(?<=\d)[.,]$/, "");
+
+/**
  * Liest, was getippt ist: „3.11.2026“, „03.11.2026“, auch mit Komma, Schrägstrich, Strich oder Leerzeichen statt Punkt
  * (Zifferntastatur am Handy), „03112026“ ohne Trenner und ISO („2026-11-03“, wie Playwright `fill` und Einfügen aus
- * anderen Programmen). Auch ein zweistelliges Jahr gilt (`shortDateInput`), außer es kann der Anfang eines vierstelligen
- * sein. Leer gibt "", alles, was kein Kalendertag ist, null.
+ * anderen Programmen), auch mit einem Satzzeichen dahinter (`dateText`). Auch ein zweistelliges Jahr gilt
+ * (`shortDateInput`), außer es kann der Anfang eines vierstelligen sein. Leer gibt "", alles, was kein Kalendertag ist, null.
  */
 export function parseDateInput(text: string, today: string): string | null {
-  const trimmed = text.trim();
-  if (trimmed === "") return "";
-  const teile = dateShape(trimmed);
-  if (!teile) return STARTS_FULL_YEAR.test(trimmed) ? null : shortDateInput(trimmed, today);
+  const datum = dateText(text);
+  if (datum === "") return "";
+  const teile = dateShape(datum);
+  if (!teile) return STARTS_FULL_YEAR.test(datum) ? null : shortDateInput(datum, today);
   const { year, month, day } = teile;
   return isCalendarDate(year, month, day) ? isoDate(year, month, day) : null;
 }
@@ -70,7 +76,7 @@ const SHORT_YEAR_AHEAD = 20;
  * andere, auch ein vierstelliges Jahr, gibt null.
  */
 export function shortDateInput(text: string, today: string): string | null {
-  const teile = shortDateShape(text.trim(), today);
+  const teile = shortDateShape(dateText(text), today);
   return teile && isCalendarDate(teile.year, teile.month, teile.day) ? isoDate(teile.year, teile.month, teile.day) : null;
 }
 
@@ -96,7 +102,7 @@ function dateShape(text: string): { year: number; month: number; day: number } |
  * gibt; null für ein Datum, das es gibt, und für Text in anderer Form.
  */
 function nonexistentDate(text: string, today: string): string | null {
-  const teile = dateShape(text.trim()) ?? shortDateShape(text.trim(), today);
+  const teile = dateShape(dateText(text)) ?? shortDateShape(dateText(text), today);
   if (!teile) return null;
   const { year, month, day } = teile;
   if (isCalendarDate(year, month, day)) return null;
@@ -199,7 +205,7 @@ function calendarDateShape(text: string, today: string) {
  * (ein Kalender, der auf einem gesperrten Tag öffnet, böte nichts zum Wählen).
  */
 export function initialDay(value: string, today: string, min?: string, max?: string, draft?: string | null): string {
-  const parts = draft ? calendarDateShape(draft.trim(), today) : null;
+  const parts = draft ? calendarDateShape(dateText(draft), today) : null;
   const fallback = parseIso(value) ? value : today;
   const start =
     parts && isCalendarDate(parts.year, parts.month, 1)

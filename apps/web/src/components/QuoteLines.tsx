@@ -81,7 +81,15 @@ export function kindActions(editor: Editor, index: number, nummern: readonly str
   };
   const umstellen = (kind: QuoteLineKind | null) => aendern((prev) => withKinds(prev, withQuoteLineKind(kindsOf(prev), index, kind)));
   if (kinds[index] === null) {
-    return canOfferAsOptional(kinds, index) ? [{ key: "optional", label: "Als optional anbieten", onSelect: () => umstellen("optional") }] : [];
+    // Laufend (#4218): eigene Summe neben der einmaligen; eine Hauptposition mit Alternativen bleibt einmalig
+    const laufend = Boolean(editor.lines[index]!.recurring);
+    const umschalten = () => aendern((prev) => prev.map((l, i) => (i === index ? { ...l, recurring: !laufend } : l)));
+    const wechsel = { key: "laufend", label: laufend ? "Als einmalige Leistung anbieten" : "Als laufende Leistung anbieten", onSelect: umschalten };
+    if (laufend) return [wechsel];
+    return [
+      ...(canOfferAsOptional(kinds, index) ? [{ key: "optional", label: "Als optional anbieten", onSelect: () => umstellen("optional") }] : []),
+      ...(kinds[index + 1] === "alternative" ? [] : [wechsel]),
+    ];
   }
   const folgende = kinds[index] === "alternative" ? followingAlternatives(kinds, index) : [];
   if (folgende.length === 0) {
@@ -187,9 +195,9 @@ export function AddLine({ editor }: { editor: Editor }) {
  * gedämpfte Betrag und der Satz unter den Summen sagen es dort. Dort steht auch „Opt.“, „Alt.“ und „ohne Preis“, vorgelesen
  * wird das ganze Wort (#355)
  */
-export function KindTag(props: { kind: QuoteLineKind | null; mainNumber: string | null; hidePrice?: boolean; kaution?: boolean }) {
-  const { kind, mainNumber, hidePrice = false, kaution = false } = props;
-  if (kind === null && !hidePrice && !kaution) return null;
+export function KindTag(props: { kind: QuoteLineKind | null; mainNumber: string | null; hidePrice?: boolean; kaution?: boolean; recurring?: boolean }) {
+  const { kind, mainNumber, hidePrice = false, kaution = false, recurring = false } = props;
+  if (kind === null && !hidePrice && !kaution && !recurring) return null;
   const summe = <span className="line-kind-zusatz">, nicht in der Angebotssumme</span>;
   // Ohne Preis steht das in derselben Zeile wie die Art, nicht unter den Zahlen (#355)
   const preis = hidePrice && (
@@ -198,6 +206,15 @@ export function KindTag(props: { kind: QuoteLineKind | null; mainNumber: string 
       <Kurz lang="Preis ausgeblendet" kurz="ohne Preis" />
     </>
   );
+  if (kind === null && recurring)
+    return (
+      <p className="line-kind-tag">
+        Laufend
+        {summe}
+        {hidePrice && ", "}
+        {hidePrice && <Kurz lang="Preis ausgeblendet" kurz="ohne Preis" />}
+      </p>
+    );
   if (kind === null)
     return (
       <p className="line-kind-tag">

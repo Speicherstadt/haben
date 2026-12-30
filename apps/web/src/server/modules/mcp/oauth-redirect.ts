@@ -1,9 +1,14 @@
-/** Hosts, zu denen Haben einen Autorisierungscode schicken darf (https); weitere Anbieter kommen hier dazu */
-const REDIRECT_HOSTS = new Set(["claude.ai", "claude.com"]);
+/**
+ * Adressen, an die Haben einen Autorisierungscode über https schicken darf; weitere Anbieter kommen hier dazu. Claude nutzt für
+ * Web, Desktop, Mobil und Cowork genau eine (https://claude.com/docs/connectors/building/authentication, „Callback URLs“);
+ * dieselbe unter claude.com nimmt Haben seit jeher an. Den ganzen Pfad zu prüfen, hält andere Seiten dieser Hosts heraus,
+ * die einen Code weiterreichen könnten.
+ */
+const REDIRECT_URIS = new Set(["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"]);
 /** Lokale Clients (RFC 8252, 7.3) auf beliebigem Port */
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
-/** Nur https zu den Hosts von Claude oder http auf Loopback, ohne Fragment und ohne Zugangsdaten in der URL */
+/** Nur die Rückleitung von Claude über https oder http auf Loopback, ohne Fragment und ohne Zugangsdaten in der URL */
 export function allowedRedirectUri(value: string): boolean {
   let url: URL;
   try {
@@ -12,7 +17,7 @@ export function allowedRedirectUri(value: string): boolean {
     return false;
   }
   if (url.hash || url.username || url.password) return false;
-  if (url.protocol === "https:") return REDIRECT_HOSTS.has(url.hostname) && url.port === "";
+  if (url.protocol === "https:") return REDIRECT_URIS.has(url.href);
   return url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
 }
 

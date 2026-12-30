@@ -33,7 +33,7 @@ export function Lage({ vorStart, number, issueDate }: { vorStart: VorStart; numb
           <span>
             Die Datei mindert die Rechnung {vorStart.number}
             {vorStart.issueDate ? ` vom ${formatDate(vorStart.issueDate)}` : ""}. Diese Rechnung liegt vor dem Start in Haben
-            {vorStart.start ? ` (${formatDate(vorStart.start)})` : ""} und steht in den Büchern des alten Programms. Nummer und PDF bleiben, wie sie sind.
+            {vorStart.start ? ` (${formatDate(vorStart.start)})` : ""} und steht in den Büchern des alten Programms. Nummer und Original bleiben, wie sie sind.
           </span>
         </div>
       )}

@@ -195,12 +195,17 @@ export function editorPayment(
   const parsedDiscount = parseEditorDiscount(discountText, kind === "korrektur");
   const discount = parsedDiscount === "ungültig" ? null : parsedDiscount;
   // Optionale und alternative Positionen zählen nicht zur Summe, auch nicht für den Gesamtrabatt und den Zahlungsplan
-  const counted = [...parsed.filter((l) => !quote || l.kind === null), ...deductionPreview].filter((l) => l.valid);
+  const counted = [...parsed.filter((l) => !quote || (l.kind === null && !l.recurring)), ...deductionPreview].filter((l) => l.valid);
+  // Laufende Positionen (#4218) haben ihre eigene Summe, ohne Gesamtrabatt
+  const laufende = quote ? parsed.filter((l) => l.recurring && l.valid) : [];
+  const recurringTotals = laufende.length > 0 ? previewTotalsOf(laufende, grossPrices ? "brutto" : "netto", null, null) : null;
   const discountIssue =
     parsedDiscount === "ungültig" ? "Rabatt muss ein Prozentsatz bis 100 % oder ein Betrag sein" : documentDiscountProblem(counted, discount);
   const previewTotals = previewTotalsOf(counted, grossPrices ? "brutto" : "netto", discountIssue ? null : discount, correctionBasis);
   const previewGross = previewTotals.gross;
-  const kindIssue = quote ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind }))) : null;
+  const kindIssue = quote
+    ? quoteLineKindProblem(parsed.map((l, i) => ({ position: i + 1, kind: l.kind, recurring: l.recurring, discount: l.discount })))
+    : null;
   const kaution = quote ? null : kautionBefund({ lines: counted, taxTreatment, currency: foreign ? currency : "EUR", variant, skonto: skonto.stufen });
   const skontoIssue = stufenIssue ?? (kaution?.feld === "skonto" ? `${kaution.text}.` : null);
   const plan = parsePlanRows(quote ? planRows : []);
@@ -227,6 +232,7 @@ export function editorPayment(
     discount,
     discountIssue,
     previewGross,
+    recurringTotals,
     previewNet: previewTotals.net,
     previewTaxes: previewTotals.taxes,
     previewKaution: previewTotals.kaution ?? 0,

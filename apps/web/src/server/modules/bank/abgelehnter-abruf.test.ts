@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Abgelehnter Abruf in Kontoübersicht und Date
         const from = url.searchParams.get("date_from")!;
         const to = url.searchParams.get("date_to")!;
         // Wie manche Banken ohne frische Anmeldung (siehe syncConnection): höchstens 90 Tage zurück
-        if (from < tag(to, -90)) return json({ message: "Wrong transactions period requested" }, 422);
+        if (from < tag(to, -90)) return json({ error: "WRONG_TRANSACTIONS_PERIOD", message: "Wrong transactions period requested" }, 422);
         const uid = url.pathname.split("/")[2]!;
         return json({ transactions: umsaetze[uid]!.filter((t) => t.booking_date >= from && t.booking_date <= to), continuation_key: null });
       }
@@ -96,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Abgelehnter Abruf in Kontoübersicht und Date
     const nachher = (await listAccounts()).find((a) => a.iban === IBAN_A)!.lastImport;
     expect(nachher).toEqual(vorher);
   });
-  it("der abgelehnte Abruf steht im Importprotokoll (bank/importe.csv im Datenexport), wie docs/bank.md sagt", async () => {
+  it("der abgelehnte Abruf steht im Importprotokoll (bank/importe.csv im Datenexport), wie docs/bank-abruf.md sagt", async () => {
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'ist', 'SKR03') on conflict do nothing`;
     const [n] = await sql`select count(*)::int as n from bank_imports where warnings::text like '%Konflikt%'`;

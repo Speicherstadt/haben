@@ -12,8 +12,9 @@ type NavigatorWie = {
   userActivation?: { isActive: boolean };
 };
 
-/** Dateien einer festgeschriebenen Rechnung wie in der E-Mail: das PDF, bei einer XRechnung dazu das XML, denn das ist die Rechnung */
-export function rechnungsdateien({ id, format }: { id: string; format: string }): string[] {
+/** Dateien einer festgeschriebenen Rechnung wie in der E-Mail: das PDF, bei einer XRechnung dazu das XML, denn das ist die Rechnung; ohne PDF nur das XML */
+export function rechnungsdateien({ id, format, nurXml }: { id: string; format: string; nurXml?: boolean }): string[] {
+  if (nurXml) return [`/api/rechnung/${id}/xml`];
   const pdf = `/api/rechnung/${id}/pdf`;
   return format === "zugferd" ? [pdf] : [pdf, `/api/rechnung/${id}/xml`];
 }

@@ -17,6 +17,7 @@ import {
   flaecheIssues,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 
@@ -187,16 +188,6 @@ function positionenZuGross(positionen: readonly { net: number; tax: number }[]):
 
 /** Eine Position zum Speichern, mit ihrem Anteil an der Steuer des Satzes */
 export type NeuePosition = Omit<Belegposition, "position">;
-
-/**
- * Sperrt die eigenen Konten der Positionen, wie es ihr Fremdschlüssel ohnehin tut, und zwar vor dem ersten Eintrag ins
- * Audit-Log der Transaktion: Ab dem hält sie die Hash-Kette. Wer gleichzeitig ein Konto umbenennt, hält dessen Zeile und
- * wartet auf die Kette; sperrte erst danach der Fremdschlüssel, wäre das ein Deadlock (#1978).
- */
-export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccountId?: string | null }[]): Promise<void> {
-  const konten = [...new Set(positionen.flatMap((p) => (p.ownAccountId ? [p.ownAccountId] : [])))];
-  if (konten.length > 0) await tx.select({ id: schema.ownAccounts.id }).from(schema.ownAccounts).where(inArray(schema.ownAccounts.id, konten)).for("key share");
-}
 
 /** Die verwendeten Kostenstellen vor dem ersten Audit-Eintrag in derselben Reihenfolge sperren wie ihre Stammdaten. */
 export async function sperreKostenstellen(tx: Tx, positionen: readonly Pick<Belegposition, "kost1Id" | "kost2Id">[]): Promise<void> {

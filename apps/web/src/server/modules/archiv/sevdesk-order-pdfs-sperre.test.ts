@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 // TDD-Review #354: Ein Abweichen vor dem PDF-Abruf betrifft nur dieses Dokument; sevDesk wurde dabei nicht angefragt.
-// docs/sevdesk.md: „Ein neuer Abruf lädt fehlende PDFs nach, soweit die Versions- und Quellstandsprüfung das erlauben.“
+// docs/sevdesk-vorlagen.md: „Ein neuer Abruf lädt fehlende PDFs nach, soweit die Versions- und Quellstandsprüfung das erlauben.“
 describe.skipIf(!testDatabaseUrl)("TDD-Review: geänderter Quellstand sperrt nur das eigene Auftrags-PDF (Postgres)", () => {
   let sql: postgres.Sql;
   let sevdesk: typeof import("./sevdesk.ts");

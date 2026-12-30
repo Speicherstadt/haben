@@ -41,6 +41,7 @@ describe("Lohnsteuer-PAP", () => {
     expect(neu?.text).toContain(papUrl(2027));
     expect(neu?.text).toContain("Stand laut XML: 2026-11-12 10:00");
     expect(neu?.text).toContain(sha(pap(2027, "2026-11-12 10:00")));
+    expect(neu?.text).toContain("vorläufig nach dem des Vorjahres (`PAP_UEBERGANG`, dort)");
     expect(neu?.text).toContain("skills/jahreswerte/SKILL.md#lohnsteuer-pap");
   });
 

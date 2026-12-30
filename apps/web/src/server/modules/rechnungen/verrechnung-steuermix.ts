@@ -93,27 +93,25 @@ export async function mixNachVerrechnungen(totals: Map<string, InvoiceTotals>, q
 export const gegenMix = (anteile: readonly TaxShare[]): InvoiceTotals => ohneSteueranteile({ net: 0, tax: 0, gross: 0, taxes: [] }, anteile);
 
 /**
- * Stornos unter `ids`, deren Erstattung die Sätze der Zahlungen zurücknimmt, weil diese andere tragen können als die Rechnung: Sie
- * war einmal verrechnet und hatte dadurch einen anderen Mix, oder neben einer Korrektur war etwas ausgebucht (#4136). Je Storno die
- * stornierte Rechnung und deren Stände mit dem Vorzeichen des Stornos. Aufgehoben ist beides immer (assertNichtAusgebucht), die
- * Zahlungen davor tragen aber weiter die Sätze von damals.
+ * Stornos unter `ids`, deren Erstattung die Sätze der Zahlungen zurücknimmt. Nach einer Korrektur können schon vor der
+ * Verrechnung andere Sätze gelten (#3962), ebenso nach einer Verrechnung mit anderem Mix. Je Storno die stornierte Rechnung
+ * und deren Stände mit dem Vorzeichen des Stornos. Eine spätere Aufhebung lässt die Anteile der Zahlungen unverändert.
  */
 export async function stornosWieGezahlt(ids: readonly string[], q: Db | Tx): Promise<Map<string, { rechnung: string; mixe: InvoiceTotals[] }>> {
   if (ids.length === 0) return new Map();
-  const gefunden = await q.execute<{ id: string; rechnung: string; verrechnet: boolean; ausgebucht: boolean }>(sql`
+  const gefunden = await q.execute<{ id: string; rechnung: string; verrechnet: boolean; korrigiert: boolean }>(sql`
     select i.id, i.corrects_id as rechnung,
            exists (select 1 from invoice_settlements s where s.invoice_id = i.corrects_id) as verrechnet,
-           exists (select 1 from write_offs w join invoices k on k.corrects_id = w.invoice_id
-                    where w.invoice_id = i.corrects_id and w.kind <> 'kursdifferenz' and k.kind = 'korrektur' and k.status = 'final') as ausgebucht
+           exists (select 1 from invoices k where k.corrects_id = i.corrects_id and k.kind = 'korrektur' and k.status = 'final') as korrigiert
       from invoices i where i.kind = 'storno' and i.id in ${[...ids]}`);
-  const stornos = [...gefunden].filter((storno) => storno.verrechnet || storno.ausgebucht);
+  const stornos = [...gefunden].filter((storno) => storno.verrechnet || storno.korrigiert);
   if (stornos.length === 0) return new Map();
   const totals = await invoiceTotalsById([...new Set(stornos.map((storno) => storno.rechnung))], q);
   const mixe = await mixNachVerrechnungen(totals, q);
   return new Map(
-    stornos.flatMap(({ id, rechnung, ausgebucht }) => {
+    stornos.flatMap(({ id, rechnung, korrigiert }) => {
       const staende = mixe.get(rechnung) ?? [];
-      return ausgebucht || staende.some((mix) => andererMix(totals.get(rechnung)!, mix))
+      return korrigiert || staende.some((mix) => andererMix(totals.get(rechnung)!, mix))
         ? [[id, { rechnung, mixe: staende.map((mix) => gegenMix(mix.taxes)) }] as const]
         : [];
     }),

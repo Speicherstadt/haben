@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { firma, umgebung } from "./test-korrektur-ausbuchung.ts";
 import { FAELLE, umgehaengtJeBetrieb } from "./test-umgehaengt-betrieb.ts";
 
@@ -26,7 +27,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und ein
       return { id, erste, zweite };
     }
 
-    it("Zahlung vom Dezember erst nach der zweiten Korrektur zugeordnet", async () => {
+    nachts("Zahlung vom Dezember erst nach der zweiten Korrektur zugeordnet", async () => {
       const { id, zweite } = await belege();
       await zweite("2026-01-05");
       await zahle(id, 107_100, "2025-12-20");
@@ -36,7 +37,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und ein
       ]);
     });
 
-    it("Zahlung nach der zweiten Korrektur wieder aufgehoben", async () => {
+    nachts("Zahlung nach der zweiten Korrektur wieder aufgehoben", async () => {
       const { id, zweite } = await belege();
       await zahle(id, 83_300, "2025-10-05");
       await zweite("2026-01-05");
@@ -47,7 +48,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und ein
       ]);
     });
 
-    it("zweite Verrechnung mit Datum vor der schon zugeordneten Zahlung", async () => {
+    nachts("zweite Verrechnung mit Datum vor der schon zugeordneten Zahlung", async () => {
       const { id, zweite } = await belege();
       await zahle(id, 83_300, "2025-12-20");
       await zweite("2025-12-15");
@@ -57,7 +58,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und ein
       ]);
     });
 
-    it("Skonto vor der zweiten Korrektur, die den Rest erledigt", async () => {
+    nachts("Skonto vor der zweiten Korrektur, die den Rest erledigt", async () => {
       const { id, zweite } = await belege();
       await zahle(id, 83_300, "2025-10-05");
       await bucheAus(id, "skonto", 23_800, "2025-10-10");
@@ -95,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR je Betrieb nach einer Umhängung und ein
     });
 
     // Die Erstattung trägt die Hälfte der ersten Korrektur, auf die Rechnung fließt dabei nichts
-    it("erste Korrektur halb verrechnet, die andere Hälfte nach der zweiten Korrektur erstattet", async () => {
+    nachts("erste Korrektur halb verrechnet, die andere Hälfte nach der zweiten Korrektur erstattet", async () => {
       const { id, erste, zweite } = await belege(5_950);
       await zahle(id, 83_300, "2025-10-05");
       await zweite("2026-01-05");

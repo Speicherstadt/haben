@@ -25,11 +25,12 @@ export const EST_VORAUSZAHLUNG_UNBEKANNT =
 
 export async function vorauszahlungPosten(k: Kontext): Promise<{ posten: LiquiditaetsPosten[]; hinweise: string[] }> {
   const einzelunternehmen = isEinzelunternehmen(k.rechtsform);
-  // Keine Einkommensteuer-Vorauszahlungen festgesetzt (#1240): auch keine für Soli und Kirchensteuer. Die GmbH hat keine
-  // Einkommensteuer (steuerartenFor), zahlt den Soli aber auf die Körperschaftsteuer
-  const ohneEst = einzelunternehmen && k.taxpayer.keineVorauszahlungen === true;
+  // Keine Vorauszahlungen zur Einkommensteuer, bei GmbH und UG zur Körperschaftsteuer festgesetzt (#1240): auch keine für Soli und
+  // Kirchensteuer; die Gewerbesteuer hat ihren eigenen Haken (#4380)
+  const { keineVorauszahlungen = false, keineGewerbesteuerVorauszahlungen = false } = k.taxpayer;
   const arten = steuerartenFor(k.rechtsform).filter(
-    (art): art is VorauszahlungsArt => (VORAUSZAHLUNGS_ARTEN as readonly string[]).includes(art) && !(ohneEst && ["est", "soli", "kist"].includes(art)),
+    (art): art is VorauszahlungsArt =>
+      (VORAUSZAHLUNGS_ARTEN as readonly string[]).includes(art) && !(art === "gewst" ? keineGewerbesteuerVorauszahlungen : keineVorauszahlungen),
   );
   const zahlungen = (await letzteVorauszahlungen(k.heute)).filter((z) => arten.includes(z.art));
   const gemeinsam = { heute: k.heute, bis: k.bis, bundesland: k.bundesland, bankdatenAb: k.bankdatenAb };
@@ -45,5 +46,5 @@ export async function vorauszahlungPosten(k: Kontext): Promise<{ posten: Liquidi
     }),
   );
   const estGezahlt = zahlungen.some((z) => ["est", "soli", "kist"].includes(z.art));
-  return { posten, hinweise: einzelunternehmen && !ohneEst && !estGezahlt ? [EST_VORAUSZAHLUNG_UNBEKANNT] : [] };
+  return { posten, hinweise: einzelunternehmen && !keineVorauszahlungen && !estGezahlt ? [EST_VORAUSZAHLUNG_UNBEKANNT] : [] };
 }

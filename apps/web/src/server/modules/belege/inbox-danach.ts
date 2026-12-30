@@ -3,7 +3,7 @@ import { inArray } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile, sha256Of } from "../../storage.ts";
 import { errorCause } from "../mail/index.ts";
-import { type InboxConnection, isEmbedded } from "./inbox-imap.ts";
+import { type InboxConnection, isAccompanyingType, isEmbedded } from "./inbox-imap.ts";
 
 /** Der Abruf aus dem Postfach: was nach dem Ablegen mit einer Mail im Postfach geschieht, und die Hilfen dafür */
 
@@ -12,6 +12,9 @@ type InboxSettings = typeof schema.inboxSettings.$inferSelect;
 /** Signaturbilder und eingebettete Logos sind keine Belege */
 export const isBeleg = (attachment: Attachment) =>
   !isEmbedded({ type: attachment.contentType, disposition: attachment.contentDisposition, related: Boolean(attachment.related) });
+
+/** Signatur, Termin oder Visitenkarte: Lässt sich so ein Anhang nicht ablegen, fehlt nichts, und es gibt keinen Hinweis (#4424) */
+export const isAccompanying = (attachment: Attachment) => isAccompanyingType(attachment.contentType);
 
 /** Steuerzeichen aus Mail-Kopfzeilen entfernen: Postgres-Text nimmt kein NUL an, und im Beleg stört der Rest */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: Steuerzeichen sind hier gesucht

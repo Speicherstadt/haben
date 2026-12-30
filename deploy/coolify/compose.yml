@@ -17,7 +17,7 @@ x-backup: &backup
       condition: service_healthy
   environment:
     - PGPASSWORD=${SERVICE_HEX_64_POSTGRES}
-    # Standard: Volume backups auf diesem Server. Besser ein zweites System: sftp:…, s3:…, rest:… (docs/installation-backup.md)
+    # Standard: Volume backups auf diesem Server. Besser ein zweites System: sftp:…, s3:…, rest:… (docs/installation-backup-ziel.md)
     - RESTIC_REPOSITORY=${RESTIC_REPOSITORY:-/backups}
     - RESTIC_PASSWORD=${SERVICE_REALBASE64_RESTIC}
     - BACKUP_HOST=${BACKUP_HOST:-haben}
@@ -29,7 +29,7 @@ x-backup: &backup
     - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
     # Region für S3, sonst leer; für Cloudflare R2 auto
     - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-}
-    # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup.md)
+    # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup-ziel.md)
     - RCLONE_CONFIG=${RCLONE_CONFIG:-/var/lib/haben-backup/rclone.conf}
 
 services:
@@ -128,6 +128,7 @@ services:
       - HABEN_BETREIBER_DIR=${HABEN_BETREIBER_DIR:-}
       - HABEN_READONLY=${HABEN_READONLY:-false}
       - HABEN_READONLY_HINWEIS=${HABEN_READONLY_HINWEIS:-}
+      - HABEN_NUR_OEFFENTLICHE_ZIELE=${HABEN_NUR_OEFFENTLICHE_ZIELE:-false}
       - HABEN_BETREIBER_NAME=${HABEN_BETREIBER_NAME:-}
       - HABEN_BETREIBER_SUPPORT_URL=${HABEN_BETREIBER_SUPPORT_URL:-}
       - HABEN_BETREIBER_IMPRESSUM_URL=${HABEN_BETREIBER_IMPRESSUM_URL:-}

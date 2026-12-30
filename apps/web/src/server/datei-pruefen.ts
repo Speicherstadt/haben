@@ -1,3 +1,4 @@
+import { gekuerzterDateiname } from "@haben/core";
 import { lockFileUse } from "./db/file-in-use.ts";
 import type { Tx } from "./db/index.ts";
 import { MAX_DOCUMENT_SIZE } from "./grenzen.ts";
@@ -10,7 +11,7 @@ const NAMEN = { pdf: "PDF", jpeg: "JPEG", png: "PNG", webp: "WebP", heic: "HEIC"
 const UND = new Intl.ListFormat("de", { type: "conjunction" });
 
 /**
- * Hochgeladenes PDF oder Bild, am Inhalt erkannt; der Name ohne Pfad und Steuerzeichen. `art` steht in der Meldung und ist
+ * Hochgeladenes PDF oder Bild, am Inhalt erkannt; der Name ohne Pfad, Steuer- und Richtungszeichen. `art` steht in der Meldung und ist
  * der Name, wenn der Datei einer fehlt. Liegt in der Infrastruktur, weil bank und stammdaten sie brauchen.
  */
 export function pdfOderBildPruefen(
@@ -23,8 +24,8 @@ export function pdfOderBildPruefen(
   if (!typ || !typen.some((erlaubt) => erlaubt === typ.kind)) {
     throw fehler(`${file.filename}: Als ${art} sind ${UND.format(typen.map((erlaubt) => NAMEN[erlaubt]))} erlaubt.`);
   }
-  const name = (file.filename.split(/[\\/]/).pop() ?? "").replace(/\p{Cc}/gu, "").trim();
-  return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name.slice(-200) || art };
+  const name = gekuerzterDateiname(file.filename.split(/[\\/]/).pop() ?? "", 200, "ende");
+  return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name || art };
 }
 
 /**

@@ -1,6 +1,7 @@
 export {
   EnableBankingClient,
   EnableBankingApiError,
+  enableBankingZugangAbgelehnt,
   ENABLE_BANKING_DEFAULT_BASE_URL,
   type EnableBankingClientOptions,
   type Aspsp,
@@ -10,4 +11,4 @@ export {
   type EbBalance,
 } from "./client.ts";
 export { enableBankingStatement } from "./map.ts";
-export { enableBankingBatch, enableBankingDelivery, entryReferenceOf, OHNE_ENTRY_REFERENCE, type EnableBankingBatchInput } from "./batch.ts";
+export { enableBankingBatch, enableBankingDelivery, entryReferenceOf, LAUFENDE_REFERENZ, OHNE_ENTRY_REFERENCE, type EnableBankingBatchInput } from "./batch.ts";

@@ -16,7 +16,7 @@ import { type XlsxZelle, xlsxZeilen } from "./xlsx.ts";
  *
  * Kontostand: Verfügungsrahmen − Kreditrahmen ist der Stand samt Vormerkungen. Haben übernimmt die nicht, der Endsaldo
  * zum Datum „Stand“ ist deshalb der Stand ohne ihre Summe. Ob der Export alle Vormerkungen enthält, sieht man der Datei
- * nicht an: Sie nennt ihren Datumsbereich nicht (docs/bank.md). Kartennummer und Karteninhaber liest Haben nicht.
+ * nicht an: Sie nennt ihren Datumsbereich nicht (docs/bank-kreditkarte.md). Kartennummer und Karteninhaber liest Haben nicht.
  */
 
 /*

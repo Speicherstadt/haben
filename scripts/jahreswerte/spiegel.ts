@@ -1,6 +1,6 @@
 /*
  * Spiegel von gesetze-im-internet.de (#2338): Die Seite verwirft Verbindungen von GitHub-Runnern (#2329). Ein Job
- * außerhalb von GitHub (docs/entwicklung.md, „Jahreswerte“; Skript in Speicherstadt/haben-normen) ruft die Seiten der
+ * außerhalb von GitHub (docs/entwicklung-jahreswerte.md, „Jahreswerte“; Skript in Speicherstadt/haben-normen) ruft die Seiten der
  * Normen aus `normen.json` auf `main` und der Sozialversicherungsrechengrößen des laufenden und nächsten Jahres täglich
  * ab und legt sie in Speicherstadt/haben-normen ab, das der Workflow auscheckt:
  *

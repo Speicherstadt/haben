@@ -1,4 +1,5 @@
 import type { BasisPoints, Cents } from "../money.ts";
+import type { CarDrive } from "../private-use.ts";
 import type { SvBeitraege } from "../sozialversicherung/index.ts";
 import type { Bundesland } from "../steuernummer.ts";
 
@@ -36,11 +37,26 @@ export type LohnKrankenversicherung =
       arbeitgeberzuschuss: Cents;
     };
 
+/** Dienstwagen, den der Arbeitgeber auch für private Fahrten überlässt; bewertet nach der Listenpreismethode (dienstwagen.ts) */
+export interface LohnDienstwagen {
+  /** Inländischer Bruttolistenpreis bei Erstzulassung mit Sonderausstattung und Umsatzsteuer, in Cent; gerechnet wird abgerundet auf volle 100 € */
+  listenpreis: Cents;
+  /** Nur Verbrenner rechnet Haben; Elektro- und Hybridfahrzeuge mit gemindertem Listenpreis lehnt die Abrechnung ab */
+  antrieb: CarDrive;
+  /** Entfernung zwischen Wohnung und erster Tätigkeitsstätte in vollen Kilometern, abgerundet; 0 auch ohne erste Tätigkeitsstätte oder bei belegtem Nutzungsverbot */
+  entfernungKm: number;
+  /** Überlassen ab und bis, JJJJ-MM-TT; `bis` null ohne Ende. Angefangene Monate zählen voll */
+  ab: string;
+  bis: string | null;
+}
+
 /** Was die Abrechnung aus den Stammdaten eines Mitarbeiters braucht */
 export interface LohnStammdaten {
   art: Beschaeftigungsart;
-  /** Vereinbartes Monatsgehalt in Cent: das regelmäßige Entgelt der Beschäftigung */
+  /** Vereinbartes Monatsgehalt in Cent: der regelmäßige Barlohn der Beschäftigung, ohne Sachbezug */
   monatsgehalt: Cents;
+  /** Dienstwagen des Gesellschafter-Geschäftsführers (#2293); fehlt in Stammdaten aus der Zeit davor und heißt dann wie null: keiner */
+  dienstwagen?: LohnDienstwagen | null;
   /** Beginn und Ende der Beschäftigung, JJJJ-MM-TT */
   eintritt: string;
   austritt: string | null;
@@ -67,7 +83,7 @@ export interface LohnabrechnungEingabe {
   stammdaten: LohnStammdaten;
   /** Bundesland der Betriebsstätte: Kirchensteuersatz und Pflegeversicherung in Sachsen */
   bundesland: Bundesland;
-  /** Laufendes Entgelt dieses Monats in Cent; ohne Angabe das Monatsgehalt */
+  /** Laufender Barlohn dieses Monats in Cent; ohne Angabe das Monatsgehalt. Der Sachbezug Dienstwagen kommt aus den Stammdaten hinzu */
   entgelt?: Cents;
 }
 
@@ -84,6 +100,11 @@ export interface Bestandteil {
   pauschalBesteuert: boolean;
   svPflichtig: boolean;
   gesamtbrutto: boolean;
+  /**
+   * Sachbezug Dienstwagen: zählt zum Gesamtbrutto, wird aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV). Fehlt beim Barlohn
+   * und in Abrechnungen aus der Zeit vor #2293; an ihm erkennen Buchung und Lohnkonto den Sachbezug einer Abrechnung
+   */
+  sachbezug?: "kfz";
 }
 
 export interface Lohnabrechnung {
@@ -97,13 +118,15 @@ export interface Lohnabrechnung {
   svBrutto: Cents;
   /** Pauschal besteuerte Bezüge nach § 40a Abs. 2 EStG */
   pauschalBrutto: Cents;
+  /** Sachbezug Dienstwagen: im Gesamtbrutto und im steuerpflichtigen Arbeitslohn enthalten, aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EBV) */
+  sachbezugKfz: Cents;
   lohnsteuer: Cents;
   soli: Cents;
   kirchensteuer: Cents;
   sv: SvBeitraege;
   /** Gesamtbrutto abzüglich Steuern und Anteile des Beschäftigten zur Sozialversicherung (§ 1 Abs. 2 Nr. 4 EBV) */
   netto: Cents;
-  /** Netto zuzüglich Zuschuss zur privaten Kranken- und Pflegeversicherung (§ 1 Abs. 2 Nr. 5 und 7 EBV) */
+  /** Netto zuzüglich Zuschuss zur privaten Kranken- und Pflegeversicherung, abzüglich des Sachbezugs Dienstwagen (§ 1 Abs. 2 Nr. 5 bis 7 EBV) */
   auszahlung: Cents;
   /** Steuer- und Sozialversicherungstage im Abrechnungszeitraum (§ 1 Abs. 1 Nr. 6 EBV) */
   steuertage: number;

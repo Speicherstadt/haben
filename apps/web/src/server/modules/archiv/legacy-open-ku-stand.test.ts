@@ -67,13 +67,16 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     await sql`update company set kleinunternehmer = false, regelbesteuerung_ab = '2026-01-01'`;
   }
 
-  /** Regelbesteuert, am `tag` auf Kleinunternehmer umgestellt: Protokoll und Verlauf gemeinsam zurückdatieren */
-  async function kleinunternehmerAb(kontenrahmen: string, versteuerung: string, tag: string) {
+  /**
+   * Bis 31.12.2025 regelbesteuert, der Haken für 2026 erst am 10. Januar gespeichert; er gilt ab dem 1. (§ 19 Abs. 1 Satz 1
+   * UStG). Protokoll und Verlauf gemeinsam zurückdatieren
+   */
+  async function kleinunternehmerAb2026(kontenrahmen: string, versteuerung: string) {
     await firma(kontenrahmen, versteuerung, false);
     await sql`update company set kleinunternehmer = true`;
     const [wechsel] = await sql<{ id: number }[]>`select id::int from kleinunternehmer_changes where kleinunternehmer order by id desc limit 1`;
     if (!wechsel) throw new Error("Der Wechsel zum Kleinunternehmer fehlt.");
-    await wechseltageSetzen(sql, { [wechsel.id]: tag });
+    await wechseltageSetzen(sql, { [wechsel.id]: "2026-01-10" });
   }
 
   async function beleg(values: {
@@ -205,18 +208,26 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
     });
 
     it("Leistungszeitraum über den Wechsel zum Kleinunternehmer, Beleg davor: zählt das Ende, kein Abzug", async () => {
-      await kleinunternehmerAb(kontenrahmen, versteuerung, "2026-02-01");
-      const id = await beleg({ number: "Z-2", date: "2026-01-15", serviceFrom: "2026-01-01", serviceTo: "2026-02-28" });
+      await kleinunternehmerAb2026(kontenrahmen, versteuerung);
+      const id = await beleg({ number: "Z-2", date: "2025-12-15", serviceFrom: "2025-12-01", serviceTo: "2026-01-31" });
       await bezahlt(id, "20.02.26");
       expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
     });
 
     it("Wechsel zum Kleinunternehmer, Beleg aus der Regelbesteuerung davor: voller Abzug", async () => {
-      await firma(kontenrahmen, versteuerung, false);
-      await sql`update company set kleinunternehmer = true`;
-      const id = await beleg({ number: "R-1", date: "2026-09-25" });
-      await bezahlt(id, "30.09.26");
+      await kleinunternehmerAb2026(kontenrahmen, versteuerung);
+      const id = await beleg({ number: "R-1", date: "2025-12-10" });
+      await bezahlt(id, "20.01.26");
       expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
+    });
+
+    it("Wechsel zum Kleinunternehmer, Beleg zwischen dem 1. Januar und dem Tag des Speicherns: kein Abzug", async () => {
+      await kleinunternehmerAb2026(kontenrahmen, versteuerung);
+      const id = await beleg({ number: "R-2", date: "2026-01-05" });
+      await bezahlt(id, "20.01.26");
+      expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
+      const [doc] = await sql`select note from documents where id = ${id}`;
+      expect(doc!.note).toBe("Aus Lexoffice übernommen.");
     });
   });
 
@@ -232,8 +243,8 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
 
   // Umgekehrt hat das alte Programm als Regelbesteuerter die Vorsteuer angemeldet, die dem Kleinunternehmer nicht zusteht
   it("Rechnung vor dem Wechsel zum Kleinunternehmer, Leistung danach: kein Abzug, die Notiz nennt die zu berichtigende Anmeldung", async () => {
-    await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
-    const id = await beleg({ number: "K-1", date: "2026-01-15", serviceFrom: "2026-02-10" });
+    await kleinunternehmerAb2026("SKR03", "ist");
+    const id = await beleg({ number: "K-1", date: "2025-12-15", serviceFrom: "2026-01-10" });
     await bezahlt(id, "20.02.26");
     expect(await ergebnis(id)).toEqual(OHNE_ABZUG);
     const [doc] = await sql`select note from documents where id = ${id}`;
@@ -243,8 +254,8 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
   // Leistung vor dem Wechsel zum Kleinunternehmer, Rechnung danach: abziehbar (UStAE 15.1 Abs. 6 Satz 1), aber erst, wenn auch die
   // Rechnung vorliegt (15.2 Abs. 2 Satz 6), also nicht im Monat der Leistung
   it("Leistung vor dem Wechsel zum Kleinunternehmer, Rechnung danach: voller Abzug, die Notiz nennt die Zeit mit Leistung und Rechnung", async () => {
-    await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
-    const id = await beleg({ number: "N-1", date: "2026-02-05", serviceFrom: "2026-01-20" });
+    await kleinunternehmerAb2026("SKR03", "ist");
+    const id = await beleg({ number: "N-1", date: "2026-01-15", serviceFrom: "2025-12-20" });
     await bezahlt(id, "20.02.26");
     expect(await ergebnis(id)).toEqual(VOLLER_ABZUG);
     const [doc] = await sql`select note from documents where id = ${id}`;
@@ -253,12 +264,12 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
 
   // Die Minderung durch eine Gutschrift gehört in den Monat der Gutschrift (§ 17 Abs. 1 Satz 7 UStG, UStAE 19.7 Abs. 8 Satz 2)
   it("Gutschrift nach dem Wechsel zum Kleinunternehmer für eine Leistung davor: die Notiz nennt die Zeit der Gutschrift", async () => {
-    await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
+    await kleinunternehmerAb2026("SKR03", "ist");
     const id = await beleg({
       type: "purchasecreditnote",
       number: "GS-1",
-      date: "2026-02-10",
-      serviceFrom: "2026-01-20",
+      date: "2026-01-20",
+      serviceFrom: "2025-12-20",
       taxes: [{ rate: 1900, net: -5_000, tax: -950 }],
     });
     const [doc] = await sql`select note from documents where id = ${id}`;
@@ -281,8 +292,8 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
   });
 
   it("Rechnung mit 0 % vor dem Wechsel zum Kleinunternehmer, Leistung danach: die Notiz verlangt nichts", async () => {
-    await kleinunternehmerAb("SKR03", "ist", "2026-02-01");
-    const id = await beleg({ number: "K-0", date: "2026-01-15", serviceFrom: "2026-02-10", taxes: [{ rate: 0, net: 10_000, tax: 0 }] });
+    await kleinunternehmerAb2026("SKR03", "ist");
+    const id = await beleg({ number: "K-0", date: "2025-12-15", serviceFrom: "2026-01-10", taxes: [{ rate: 0, net: 10_000, tax: 0 }] });
     const [doc] = await sql`select note from documents where id = ${id}`;
     expect(doc!.note).toBe("Aus Lexoffice übernommen.");
   });

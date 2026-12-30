@@ -33,6 +33,7 @@ const STEUERBERATUNG_LIEST = [
   "belegseiten.ts:getBelegSeiten",
   "belegseiten.ts:getBelegSeitentext",
   "belegseiten.ts:sucheImBeleg",
+  "e-rechnung.ts:getBelegERechnung",
   "eigene-konten.ts:getOwnAccounts",
   "invoices.ts:getInvoiceSettlements",
   "journal.ts:getJournal",
@@ -59,7 +60,13 @@ const STEUERBERATUNG_LIEST = [
 ];
 
 /** Lesen aus dem Verkauf für Steuerberatung und „vertrieb“; nur GET, Zahlungsdaten lässt der Handler für „vertrieb“ weg */
-const VERKAUF_LESEN = ["invoices.ts:getInvoiceDetail", "invoices.ts:getInvoiceTextHits", "invoices.ts:getInvoices", "markenprofile.ts:getMarkenprofilNamen"];
+const VERKAUF_LESEN = [
+  "e-rechnung.ts:getRechnungERechnung",
+  "invoices.ts:getInvoiceDetail",
+  "invoices.ts:getInvoiceTextHits",
+  "invoices.ts:getInvoices",
+  "markenprofile.ts:getMarkenprofilNamen",
+];
 
 /** Was „vertrieb“ sonst aufrufen darf, auch schreibend. Kein Festschreiben, Stornieren oder Versenden von Rechnungen. */
 const VERTRIEB = [
@@ -67,6 +74,7 @@ const VERTRIEB = [
   "invoice-attachments.ts:removeInvoiceAttachmentFn",
   "invoice-attachments.ts:uploadInvoiceAttachments",
   "invoice-mail.ts:cancelPlannedMail",
+  "invoice-mail.ts:dismissUndeliveredMail",
   "invoice-mail.ts:getMailDraft",
   "invoice-mail.ts:getScheduleDraft",
   "invoice-mail.ts:planDocumentMail",
@@ -116,6 +124,7 @@ const STEUERBERATUNG_LAEDT = [
   "auswertungen/bwa.$format.ts",
   "auswertungen/kostenstellen.$format.ts",
   "auswertungen/kunden.$format.ts",
+  "beleganhang/$id.$nr.ts",
   "beleg/$id.ts",
   "belege-zip.ts",
   "belegseite/$id.$nr.ts",
@@ -128,6 +137,7 @@ const STEUERBERATUNG_LAEDT = [
   "mahnung/$id.ts",
   "ratenzahlung/$id.ts",
   "rechnung/$id.$datei.ts",
+  "rechnunganhang-erechnung/$id.$nr.ts",
   "rechnungen-zip.ts",
   "rechnungsanhang/$id.ts",
   "vorschaubild/$art.$id.ts",
@@ -224,6 +234,7 @@ describe("Rechte der Rollen", () => {
       "/umsatzsteuer",
       "/lohn",
       "/darlehen",
+      "/darlehen/0b8f6a52-6d3e-4d43-9a43-3b0c5d1e2f10",
       "/konten/abc",
       "/seiten/0b8f6a52-6d3e-4d43-9a43-3b0c5d1e2f10",
     ]) {

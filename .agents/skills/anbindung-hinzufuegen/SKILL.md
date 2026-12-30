@@ -5,7 +5,7 @@ description: "Eine neue Bank oder einen neuen Zahlungsdienstleister an Haben anb
 
 # Anbindung hinzufügen
 
-Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank.md` und `docs/bank-zahlungsdienstleister.md`, die Module in `docs/architektur.md`. Hier steht, welchen Weg eine neue Anbindung nimmt und was sie in jedem Fall braucht.
+Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank-verbinden.md`, `docs/bank-import.md` und `docs/bank-zahlungsdienstleister.md` samt den Seiten je Anbieter, die Module in `docs/architektur-module.md`. Hier steht, welchen Weg eine neue Anbindung nimmt und was sie in jedem Fall braucht.
 
 ## 1. Weg wählen
 
@@ -15,8 +15,8 @@ Wie Umsätze nach Haben kommen, steht für Menschen in `docs/bank.md` und `docs/
 | Export eines Zahlungsdienstleisters als Datei (Saldenverlauf, Abrechnung) | Parser in `packages/import/src/psp.ts` o. Ä. | [references/datei-format.md](references/datei-format.md) |
 | CSV oder anderes Dateiformat einer Bank | Parser in `packages/import/src/` | [references/datei-format.md](references/datei-format.md) |
 | Anbieter liefert fertige Abrechnungen statt Bewegungen (App-Stores, Amazon #1947) | eigenes Modul nach Vorbild `modules/stores/`: ein Zugang, das Konto aus dem Bericht (etwa Marktplatz), Speichern über den Parser der Datei mit `storeStatement`; kein Adapter, `psp_connections` gilt nur für Bewegungen | – |
-| Bank mit PSD2 oder FinTS | nichts Neues: Enable Banking und FinTS decken sie ab (`docs/bank.md`, „Automatischer Abruf“). Nur eine Eigenheit der Bank kommt in `packages/import/src/enablebanking/` bzw. `modules/bank/fints*.ts`. | – |
-| Dienst eines Dritten, der selbst abholt und liefert | REST-Import nach dem Importvertrag (`docs/api.md`, „Bankimporte“): keine Änderung an Haben | – |
+| Bank mit PSD2 oder FinTS | nichts Neues: Enable Banking und FinTS decken sie ab (`docs/bank-verbinden.md`). Nur eine Eigenheit der Bank kommt in `packages/import/src/enablebanking/` bzw. `modules/bank/fints*.ts`. | – |
+| Dienst eines Dritten, der selbst abholt und liefert | REST-Import nach dem Importvertrag (`docs/api-bankimporte.md`): keine Änderung an Haben | – |
 | Zahlungsdienstleister mit OAuth-Weiterleitung (wie eBay) | Adapter in `modules/zahlungsdienstleister/` mit `oauth` und `zugangErneuern`; der gemeinsame Ablauf speichert Anmeldung und erneuerte Zugänge verschlüsselt. Etsy hat weiterhin ein eigenes Modul. | [references/zahlungsdienstleister-api.md](references/zahlungsdienstleister-api.md) |
 
 Gibt es API und Datei (wie bei Stripe), sind das getrennte Pull Requests, die Datei zuerst: Der Abruf liest über ihren Parser. Passt keiner der Wege, erst ein Issue (Skill `issue-schreiben`).
@@ -45,7 +45,7 @@ Gibt es API und Datei (wie bei Stripe), sind das getrennte Pull Requests, die Da
 
 ## 5. Doku und Pull Request
 
-- Abschnitt des Anbieters in `docs/bank-zahlungsdienstleister.md` (Zugang, was kommt, wie gespeichert, Grenzen) bzw. Zeile in der Formattabelle von `docs/bank.md`.
-- Aufzählungen der Anbieter und Formate nachziehen, wo sie einzeln genannt sind: `README.md`, `docs/index.md`, bei einem Abruf `docs/einrichtung-echtbetrieb.md` (Zugangsdaten), `docs/exporte.md` (`bank/quellen.csv`) und `docs/installation-anbindungen.md` (Host, den der Server erreichen muss, wie „PayPal-Abruf“); eine neue Umgebungsvariable in `docs/installation-konfiguration.md`.
+- Seite des Anbieters wie `docs/bank-paypal.md` (Zugang, was kommt, wie gespeichert, Grenzen), dazu ihr Eintrag in `website/src/nav.ts` und die Zeile in der Tabelle von `docs/bank-zahlungsdienstleister.md`; bei einer Bankdatei die Zeile in der Formattabelle von `docs/bank-import.md`.
+- Aufzählungen der Anbieter und Formate nachziehen, wo sie einzeln genannt sind: `README.md`, `docs/index.md`, bei einem Abruf `docs/einrichtung-echtbetrieb.md` (Zugangsdaten), `docs/exporte-inhalt-buchungen.md` (`bank/quellen.csv`) und `docs/installation-bankabruf.md` (Host, den der Server erreichen muss, wie „PayPal-Abruf“); eine neue Umgebungsvariable in `docs/installation-konfiguration.md`.
 - Ändert sich die Oberfläche: Bilder vorher und nachher (Skill `pr-screenshots`), mit nachgebauter API und Testdaten.
 - Pull Request nach Skill `beitrag`; nennt die Quellen und welche Fälle an echten Daten geprüft sind und welche nur nach Doku.

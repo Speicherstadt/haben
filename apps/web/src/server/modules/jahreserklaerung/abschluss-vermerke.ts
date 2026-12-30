@@ -11,10 +11,10 @@ import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 /*
  * Vermerke zum Jahresabschluss einer GmbH oder UG (#2174): Gibt die Steuerberatung die E-Bilanz ab (§ 5b EStG) oder
  * hinterlegt sie die Bilanz beim Unternehmensregister (§ 326 Abs. 2 HGB), weiß Haben davon nichts. Der Vermerk hält den Tag
- * fest; damit ist die Frist der E-Bilanz erledigt (finanzamt/fristen.ts) und der Ablauf der Seite Jahresabschluss steht beim
- * nächsten Schritt. Anders als der Vermerk einer Jahreserklärung (vermerk.ts) trägt er kein Transferticket und lässt sich
- * zurücknehmen: Er belegt keine Abgabe gegenüber dem Finanzamt, er ersetzt nur das Häkchen im Ablauf. Keine Buchung hängt
- * daran; jede Änderung steht im Audit-Log.
+ * fest; damit ist die Frist der E-Bilanz bzw. der Hinterlegung erledigt (finanzamt/fristen.ts) und der Ablauf der Seite
+ * Jahresabschluss steht beim nächsten Schritt. Anders als der Vermerk einer Jahreserklärung (vermerk.ts) trägt er kein
+ * Transferticket und lässt sich zurücknehmen: Er belegt keine Abgabe gegenüber dem Finanzamt, er ersetzt nur das Häkchen im
+ * Ablauf. Keine Buchung hängt daran; jede Änderung steht im Audit-Log.
  */
 
 export class AbschlussVermerkError extends UserError {}
@@ -91,7 +91,7 @@ export async function vermerkeAbschluss(
   });
 }
 
-/** Nimmt den Vermerk zurück; die Frist der E-Bilanz ist danach wieder offen, der Schritt im Ablauf wieder zu tun */
+/** Nimmt den Vermerk zurück; die Frist ist danach wieder offen, der Schritt im Ablauf wieder zu tun */
 export async function nimmAbschlussVermerkZurueck(actor: string, year: number, art: AbschlussVermerkArt): Promise<void> {
   await underSendLock(SPERRE.jahreserklaerung(art, year), "send", () =>
     withActor(actor, async (tx) => {

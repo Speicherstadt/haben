@@ -44,7 +44,7 @@ Requests, Reviews, Diskussionen, Commits), im Project „Roadmap Haben“, auf d
 Verstöße bitte per E-Mail an **info@teufel-it.de** melden, nicht in einem öffentlichen Issue. Jede Meldung wird
 zeitnah und fair geprüft. Wer meldet, wird geschützt: Name und Inhalt der Meldung bleiben vertraulich.
 
-Sicherheitslücken gehören nicht hierher, sondern in eine private Meldung nach [SECURITY.md](SECURITY.md).
+Sicherheitslücken gehören nicht hierher, der Weg steht in [SECURITY.md](SECURITY.md).
 
 ## Was folgt
 

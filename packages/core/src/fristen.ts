@@ -1,8 +1,9 @@
 import { naechsterWerktag } from "./holidays.ts";
 import type { Bundesland } from "./steuernummer.ts";
+import { wirtschaftsjahrNummer } from "./wirtschaftsjahr.ts";
 
 /**
- * Steuerliche Fristen: Abgabe der Jahreserklärungen ohne Steuerberater, Einkommensteuer-Vorauszahlungen.
+ * Steuerliche Fristen: Abgabe der Jahreserklärungen ohne Steuerberater, Vorauszahlungen.
  * Fällt eine Frist auf Samstag, Sonntag oder einen Feiertag am Sitz des Finanzamts, endet sie am nächsten
  * Werktag (§ 108 Abs. 3 AO).
  */
@@ -21,7 +22,7 @@ export function abgabefrist(veranlagungsjahr: number, bundesland: Bundesland | n
   return naechsterWerktag(verlaengert[veranlagungsjahr] ?? `${veranlagungsjahr + 1}-07-31`, bundesland);
 }
 
-/** Einkommensteuer-Vorauszahlungen: 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG) */
+/** Vorauszahlungen zur Einkommen- und Körperschaftsteuer: 10. März, Juni, September und Dezember (§ 37 Abs. 1 EStG, § 31 Abs. 1 KStG) */
 export function vorauszahlungstermine(year: number, bundesland: Bundesland | null): string[] {
   return ["03", "06", "09", "12"].map((month) => naechsterWerktag(`${year}-${month}-10`, bundesland));
 }
@@ -29,6 +30,16 @@ export function vorauszahlungstermine(year: number, bundesland: Bundesland | nul
 /** Gewerbesteuer-Vorauszahlungen: 15. Februar, Mai, August und November (§ 19 Abs. 1 Satz 1 GewStG) */
 export function gewerbesteuertermine(year: number, bundesland: Bundesland | null): string[] {
   return ["02", "05", "08", "11"].map((month) => naechsterWerktag(`${year}-${month}-15`, bundesland));
+}
+
+/**
+ * Die wievielte Vorauszahlung eines Jahres ein Termin ist. Die Tage sind immer dieselben; bei abweichendem Wirtschaftsjahr zählen
+ * sie für das Jahr, in dem es endet (§ 19 Abs. 1 Satz 2 GewStG, § 31 Abs. 2 KStG). Die Ausnahme für Betriebe, die schon vor 1986
+ * so abschlossen (§ 19 Abs. 1 Satz 3 GewStG), fehlt.
+ */
+export function vorauszahlungNummer(termin: string, beginnMonat: number): { nummer: number; jahr: number } {
+  const monateSeitBeginn = (Number(termin.slice(5, 7)) - beginnMonat + 12) % 12;
+  return { nummer: Math.floor(monateSeitBeginn / 3) + 1, jahr: wirtschaftsjahrNummer(termin, beginnMonat) };
 }
 
 /**

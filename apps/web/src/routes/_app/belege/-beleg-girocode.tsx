@@ -4,6 +4,7 @@ import { useState } from "react";
 import { BankverbindungText } from "../../../components/BankverbindungFelder.tsx";
 import { BankverbindungWaehlen } from "../../../components/BankverbindungWaehlen.tsx";
 import { EinklappAbschnitt } from "../../../components/firma/EinklappAbschnitt.tsx";
+import { Zahlungsaufstellung } from "../../../components/Zahlungsaufstellung.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -52,6 +53,7 @@ export function BelegGirocode({
     >
       {variante ? (
         <div className="stack">
+          {code.aufstellung && <Zahlungsaufstellung {...code.aufstellung} />}
           {code.varianten.length > 1 && <SkontoWahl code={code} mitSkonto={mitSkonto} onChange={setMitSkonto} />}
           <div className="girocode-bild">
             <img
@@ -92,6 +94,12 @@ export function BelegGirocode({
                 </Link>
               </>
             )}
+            {code.problemImBankabgleich && (
+              <>
+                {" "}
+                <Link to="/bank">Zum Bankabgleich</Link>
+              </>
+            )}
           </p>
           {hinweis}
           {andere}
@@ -101,7 +109,7 @@ export function BelegGirocode({
   );
 }
 
-/** Offener Betrag oder abzüglich Skonto, mit der Frist */
+/** Offener Betrag (mit Anzahlung der Restbetrag) oder abzüglich Skonto, mit der Frist */
 function SkontoWahl({ code, mitSkonto, onChange }: { code: Girocode; mitSkonto: boolean; onChange: (on: boolean) => void }) {
   const [ohne, mit] = code.varianten;
   if (!ohne || !mit?.skonto) return null;
@@ -110,7 +118,7 @@ function SkontoWahl({ code, mitSkonto, onChange }: { code: Girocode; mitSkonto: 
       <legend className="small muted">Betrag</legend>
       <label className="checkbox">
         <input type="radio" name="girocode-betrag" checked={!mitSkonto} onChange={() => onChange(false)} />
-        Offener Betrag {formatEuro(ohne.amount)}
+        {code.aufstellung ? "Restbetrag" : "Offener Betrag"} {formatEuro(ohne.amount)}
       </label>
       <label className="checkbox">
         <input type="radio" name="girocode-betrag" checked={mitSkonto} onChange={() => onChange(true)} />

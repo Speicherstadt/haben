@@ -5,7 +5,7 @@ import { documentDeliveryAddress } from "./delivery-address.ts";
 import type { PreviewInput } from "./document-preview.ts";
 import { lineLayoutOf } from "./invoice-document.ts";
 import { documentReferences, referenceColumns } from "./order-references.ts";
-import { quoteCalculation } from "./quote-calculation.ts";
+import { quoteCalculation, recurringOnDocument } from "./quote-calculation.ts";
 import { withLineImages } from "./quote-images.ts";
 import { outgoingTaxColumns } from "./tax-details.ts";
 
@@ -36,10 +36,12 @@ export async function quotePreviewDocument(input: PreviewInput, seller: Seller, 
       net: calc.lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.kind ? { kind: line.kind } : {}),
+      ...(line.recurring ? { recurring: true } : {}),
       ...arbeitskostenImBeleg(line),
       ...lineLayoutOf(line),
     })),
     totals: calc.totals,
+    ...recurringOnDocument(lines, input.priceMode, input),
     ...(input.discount ? { discount: input.discount } : {}),
     ...(paymentPlan.length > 0 ? { paymentPlan } : {}),
     ...(input.intro ? { intro: input.intro } : {}),

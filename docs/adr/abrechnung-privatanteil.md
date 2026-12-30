@@ -9,7 +9,7 @@ description: >-
 # Entscheidung: Privatanteil einer Abrechnung gilt für die Differenz
 
 **Status:** umgesetzt (#3005); Fassung nach der Entscheidung des Maintainers vom 14.12.2026 (Punkt 6 in [#3005](https://github.com/Speicherstadt/haben/issues/3005)).
-**Bezug:** [Abrechnung über einen Zeitraum bucht die Differenz](abrechnung-zeitraum.md), [Rundung des Privatanteils](privatanteil-rundung.md), [Fläche an der Entnahme](positionen-allocation.md), [Belege: Abrechnung über einen Zeitraum](../belege.md#abrechnung-über-einen-zeitraum), [#3005](https://github.com/Speicherstadt/haben/issues/3005), [#2875](https://github.com/Speicherstadt/haben/issues/2875).
+**Bezug:** [Abrechnung über einen Zeitraum bucht die Differenz](abrechnung-zeitraum.md), [Rundung des Privatanteils](privatanteil-rundung.md), [Fläche an der Entnahme](positionen-allocation.md), [Belege: Abrechnung über einen Zeitraum](../belege-abrechnung.md), [#3005](https://github.com/Speicherstadt/haben/issues/3005), [#2875](https://github.com/Speicherstadt/haben/issues/2875).
 **Schließt:** den offenen Punkt „Privatanteil einer Abrechnung“ in [Abrechnung über einen Zeitraum bucht die Differenz](abrechnung-zeitraum.md).
 
 **Anlass:** Die Aufstellung einer Abrechnung über einen Zeitraum kann einen Privatanteil tragen, nach Prozent oder nach Fläche. Gebucht wird nach [Abrechnung über einen Zeitraum bucht die Differenz](abrechnung-zeitraum.md) die Differenz aus Aufwand und Zahlungen, der Betrag ist der Saldo. Blieb der Privatanteil dort stehen, zählte der private Teil der Kosten als Betriebsausgabe und zog Vorsteuer; ihn von der Differenz abzuziehen buchte einen Betrag, den der Beleg nicht ausweist und der nicht vom Konto kommt. Bis dahin hielt das Buchen mit einem Sperrgrund an.

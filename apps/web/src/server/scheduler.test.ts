@@ -16,6 +16,7 @@ const jobs = vi.hoisted(() => ({
   runDueAmazonAbruf: vi.fn(),
   runDueMomentaufnahme: vi.fn(),
   runDueScheduledMails: vi.fn(),
+  runDueBounceCheck: vi.fn(),
 }));
 
 vi.mock("./modules/auswertungen/index.ts", () => ({
@@ -52,6 +53,8 @@ vi.mock("./modules/rechnungen/index.ts", () => ({
   runDueRecurring: vi.fn(async () => ({ created: 0, finalized: 0, mailed: 0, errors: [] })),
   runDueScheduledMails: jobs.runDueScheduledMails,
 }));
+// Nur der Job ist ersetzt, er läse sonst die Einstellungen aus der Datenbank
+vi.mock(import("./modules/mail/index.ts"), async (importOriginal) => ({ ...(await importOriginal()), runDueBounceCheck: jobs.runDueBounceCheck }));
 vi.mock("./modules/stores/index.ts", () => ({ runDueStoreSyncs: vi.fn(async () => ({ synced: 0, added: 0, errors: [] })) }));
 vi.mock("./modules/ablage/index.ts", () => ({ runDueArchiveDeliveries: vi.fn(async () => null) }));
 vi.mock("./modules/etsy/index.ts", () => ({ runDueEtsySyncs: vi.fn(async () => ({ added: 0, errors: [] })) }));
@@ -186,6 +189,15 @@ describe("Scheduler", () => {
     for (const davor of [jobs.runDueBankSyncs, jobs.runDueFintsSyncs, jobs.runDueVividSyncs, automatischZuordnen, runDuePspSyncs])
       expect(davor).toHaveBeenCalledBefore(jobs.runDueMomentaufnahme);
     expect(jobs.runDueMomentaufnahme).toHaveBeenCalledOnce();
+  });
+
+  it("sucht stündlich nach Zustellberichten und nennt im Log nur ihre Zahl (#4222)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    jobs.runDueBounceCheck.mockResolvedValueOnce({ found: 2 });
+    await scheduler.runScheduledJobs();
+    expect(jobs.runDueBounceCheck).toHaveBeenCalledOnce();
+    expect(log.mock.calls).toContainEqual(["Zustellberichte: 2 Empfänger nicht erreicht"]);
+    log.mockRestore();
   });
 
   it("bestätigt die USt-IdNrn. vor der Fristen-Erinnerung und erinnert auch nach einem Fehler dabei", async () => {

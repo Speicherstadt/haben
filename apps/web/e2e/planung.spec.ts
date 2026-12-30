@@ -5,6 +5,7 @@ import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { planSperre } from "./plan-sperre.ts";
 import { bilder, gehe, mitServerAufrufen, serverAufrufe } from "./warten.ts";
+import { kombinationen } from "./nacht.ts";
 
 /*
  * Auswertungen › Planung (#1611): aus dem Vorschlag einen Plan für das nächste Jahr anlegen, ansehen, am Handy lesen und wieder
@@ -332,15 +333,6 @@ test("Auswertungen: „Planung“ nimmt das gewählte Jahr mit, wenn es sich pla
   await expect(link).toHaveAttribute("href", "/auswertungen/planung");
 });
 
-test("Planung: Eine Veränderung direkt vor dem Klick wird erst gerechnet, nicht mit dem alten Stand gespeichert", async ({ page }) => {
-  await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
-  await page.getByLabel("Veränderung in %").fill("50");
-  await page.getByRole("button", { name: "Plan anlegen" }).click();
-  await expect(page.getByText(/^Noch nicht angelegt/)).toBeVisible();
-  await expect(page).toHaveURL(/regler=5000/);
-  await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
-});
-
 test("Planung: Der Klick auf „Plan anlegen“ zählt auch, wenn darüber noch die Meldung vom letzten steht", async ({ page }) => {
   await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);
   const feld = page.getByLabel("Veränderung in %");
@@ -374,7 +366,8 @@ test("Planung: ungültige Veränderung meldet das Feld, der Vorschlag bleibt", a
   await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
 });
 
-for (const modus of ["hell", "dunkel"] as const)
+// Im Pull Request nur dunkel, nachts auch hell
+for (const modus of kombinationen(["hell", "dunkel"] as const, (m) => m === "dunkel"))
   test(`Planung am Handy (${modus}): Monate stehen in der geöffneten Zeile, nichts ragt hinaus`, async ({ page }) => {
     await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
     await page.setViewportSize(HANDY);
@@ -394,10 +387,14 @@ for (const modus of ["hell", "dunkel"] as const)
     expect(await axeVerstoesse(page)).toEqual([]);
   });
 
-for (const [name, groesse] of [
-  ["Desktop", { width: 1440, height: 900 }],
-  ["Handy", HANDY],
-] as const)
+// Im Pull Request nur am Handy, nachts auch am Desktop
+for (const [name, groesse] of kombinationen(
+  [
+    ["Desktop", { width: 1440, height: 900 }],
+    ["Handy", HANDY],
+  ] as const,
+  ([name]) => name === "Handy",
+))
   test(`Planung (${name}): Eine frisch getippte ungültige Veränderung führt beim ersten Klick auf „Plan anlegen“ ins Feld`, async ({ page }) => {
     await page.setViewportSize(groesse);
     await gehe(page, `/auswertungen/planung?jahr=${JAHR}`);

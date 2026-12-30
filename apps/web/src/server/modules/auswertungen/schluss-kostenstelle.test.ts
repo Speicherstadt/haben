@@ -1,6 +1,7 @@
 import { ACCOUNTS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { tamper } from "./test-anhaengbar.ts";
 import { kost1Korrektur, LEHRE, minus, PV, type Position } from "./test-kost1-korrektur.ts";
 import { actor, ohneAbweichung, umgebung } from "./test-korrektur-ausbuchung.ts";
@@ -59,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
     );
 
   describe.each(VARIANTEN)("$kontenrahmen, $versteuerung", (variante) => {
-    it.each([true, false])("EÜR: Die Korrektur einer Kostenstelle lässt dort nichts stehen, Anzahlung vorher bezahlt: %s", async (vorher) => {
+    nachts.each([true, false])("EÜR: Die Korrektur einer Kostenstelle lässt dort nichts stehen, Anzahlung vorher bezahlt: %s", async (vorher) => {
       await mitFirma(variante);
       const anzahlung = await abschlag("anzahlung", [ANGEZAHLT]);
       if (vorher) await zahle(anzahlung, 35_700, "2026-09-05");
@@ -77,22 +78,25 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
       await ohneAbweichung(u);
     });
 
-    it.each(["einzelunternehmen", "gmbh"] as const)("%s: Eine Teilleistung geht bei ihrer Kostenstelle ab, danach auch die Korrektur", async (rechtsform) => {
-      await mitFirma(variante, rechtsform);
-      const teil = await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }]);
-      const schluss = await schlussrechnung([teil]);
-      expect(await erloese(schluss)).toEqual({ PV: 70_000, LEHRE: 10_000 });
-      expect(await erloese()).toEqual({ PV: 100_000, LEHRE: 10_000 });
-      const k = await korrektur(schluss);
-      await verrechne(schluss, k, 11_900);
-      await zahle(teil, 35_700, "2026-10-01");
-      await zahle(schluss, 83_300, "2026-10-05");
-      expect(await erloese()).toEqual({ PV: 100_000 });
-      expect(await steuer()).toEqual({ faellig: { PV: 19_000 }, nichtFaellig: {} });
-      await ohneAbweichung(u);
-    });
+    nachts.each(["einzelunternehmen", "gmbh"] as const)(
+      "%s: Eine Teilleistung geht bei ihrer Kostenstelle ab, danach auch die Korrektur",
+      async (rechtsform) => {
+        await mitFirma(variante, rechtsform);
+        const teil = await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }]);
+        const schluss = await schlussrechnung([teil]);
+        expect(await erloese(schluss)).toEqual({ PV: 70_000, LEHRE: 10_000 });
+        expect(await erloese()).toEqual({ PV: 100_000, LEHRE: 10_000 });
+        const k = await korrektur(schluss);
+        await verrechne(schluss, k, 11_900);
+        await zahle(teil, 35_700, "2026-10-01");
+        await zahle(schluss, 83_300, "2026-10-05");
+        expect(await erloese()).toEqual({ PV: 100_000 });
+        expect(await steuer()).toEqual({ faellig: { PV: 19_000 }, nichtFaellig: {} });
+        await ohneAbweichung(u);
+      },
+    );
 
-    it("Das Storno der Schlussrechnung nimmt samt Korrektur zurück, was gebucht ist", async () => {
+    nachts("Das Storno der Schlussrechnung nimmt samt Korrektur zurück, was gebucht ist", async () => {
       await mitFirma(variante);
       const [anzahlung, teil] = [await abschlag("anzahlung", [ANGEZAHLT]), await abschlag("teilleistung", [{ ...ANGEZAHLT, kost1: "PV" }])];
       const schluss = await schlussrechnung([anzahlung, teil]);
@@ -187,7 +191,7 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
     expect(await erloese(await korrektur(schluss, [{ ...PV, netto: -20_000 }]))).toEqual({ PV: -14_545, LEHRE: -5_455 });
   });
 
-  it.each(["einzelunternehmen", "gmbh"] as const)("%s: Ein Nachlass als eigene Position in beiden Belegen steht nur einmal", async (rechtsform) => {
+  nachts.each(["einzelunternehmen", "gmbh"] as const)("%s: Ein Nachlass als eigene Position in beiden Belegen steht nur einmal", async (rechtsform) => {
     await mitFirma({ kontenrahmen: "SKR03", versteuerung: "soll" }, rechtsform);
     const nachlass: Position = { netto: -20_000, satz: 1900 };
     const teil = await abschlag("teilleistung", [{ ...PV, netto: 50_000 }, nachlass]);
@@ -282,7 +286,7 @@ describe.skipIf(!testDatabaseUrl)("Schlussrechnung je Kostenstelle (Postgres)", 
       expect(await erloese()).toEqual({ ohne: 30_000 });
     });
 
-    it("eine ungeteilte Korrektur: Die nächste und das Storno folgen der Buchung", async () => {
+    nachts("eine ungeteilte Korrektur: Die nächste und das Storno folgen der Buchung", async () => {
       await mitFirma({ kontenrahmen: "SKR04", versteuerung: "soll" });
       const schluss = await schlussrechnung([await abschlag("anzahlung", [ANGEZAHLT])]);
       await frueherGebucht(await korrektur(schluss, [{ ...LEHRE, netto: -5_000 }]), { LEHRE: -5_000 });

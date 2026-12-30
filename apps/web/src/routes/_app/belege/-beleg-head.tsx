@@ -189,7 +189,12 @@ export function belegMenuItems(
       ? [{ key: "vorlage", label: "Als Vorlage anlegen", disabled: gesperrt, onSelect: () => zurVorlage(doc.id) }]
       : []),
     // Erhaltene Gutschrift (#2584): Der Kunde hat sie ausgestellt; die Datei wird als Ausgangsrechnung übernommen
-    ...(headState.inhaber && data.gutschrift && original && !doc.abgelegtAm && !data.inVorlage && doc.mimeType === "application/pdf"
+    ...(headState.inhaber &&
+    data.gutschrift &&
+    original &&
+    !doc.abgelegtAm &&
+    !data.inVorlage &&
+    (doc.mimeType === "application/pdf" || doc.mimeType === "application/xml")
       ? [
           {
             key: "gutschrift",

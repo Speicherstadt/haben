@@ -7,6 +7,7 @@ import { sammelHinweise } from "../lib/hinweise.ts";
 import { useAction } from "../lib/use-action.ts";
 import type { RestlaufzeitBlock, RestlaufzeitenAnsicht } from "../server/modules/jahreserklaerung/index.ts";
 import { saveRestlaufzeitenFn } from "../server/functions/abschluss.ts";
+import { NewTabLink } from "./NewTabLink.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { ScrollBox } from "./ScrollTable.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
@@ -16,7 +17,7 @@ const euroInput = (cents: number) => formatEuro(cents).replace(/\s*€$/, "");
 const STAND: Record<RestlaufzeitBlock["stand"], string> = {
   keine: "Keine Forderungen oder Verbindlichkeiten.",
   fehlt: "Noch nicht bestätigt.",
-  geaendert: "Die Salden haben sich seit der Bestätigung geändert; bitte prüfen und neu bestätigen.",
+  geaendert: "Seit der Bestätigung haben sich Salden geändert, oder ein Konto braucht jetzt eine Angabe; bitte prüfen und neu bestätigen.",
   bestaetigt: "Bestätigt.",
 };
 
@@ -87,6 +88,15 @@ function Stichtag({ block, werte, setWert }: { block: RestlaufzeitBlock; werte: 
           ))}
         </ol>
       )}
+      {block.abweichungen.map((text) => (
+        <div key={text} className="banner banner-warn banner-aktion" role="note">
+          <span>{text}</span>
+          {/* In neuem Tab: Im Formular stehen womöglich ungespeicherte Eingaben */}
+          <NewTabLink href={`/darlehen?am=${block.stichtag}`} className="btn btn-sm">
+            Zu den Darlehen
+          </NewTabLink>
+        </div>
+      ))}
     </section>
   );
 }
@@ -135,8 +145,8 @@ export function Restlaufzeiten({ year, jahrName = String(year), data }: { year: 
       </h2>
       <p className="small muted" style={{ marginTop: 0, maxWidth: 760 }}>
         Unter der Bilanz stehen bei den Forderungen der Betrag mit einer Restlaufzeit von mehr als einem Jahr und bei den Verbindlichkeiten die Beträge bis zu
-        einem Jahr und darüber (§ 268 Abs. 4 und 5 HGB). Haben schlägt sie aus dem Konto und der Fälligkeit offener Rechnungen und Belege vor; Darlehen und
-        Vereinbarungen mit dem Gesellschafter kennt Haben nicht. Prüfe die Werte, am besten mit der Steuerberatung, und bestätige sie.
+        einem Jahr und darüber (§ 268 Abs. 4 und 5 HGB). Haben schlägt sie aus dem Konto und der Fälligkeit offener Rechnungen und Belege vor; den Tilgungsplan
+        eines Darlehens und Vereinbarungen mit dem Gesellschafter kennt Haben nicht. Prüfe die Werte, am besten mit der Steuerberatung, und bestätige sie.
       </p>
       <form noValidate onSubmit={nachPruefung(submit)} className="stack" style={{ gap: 20 }} aria-label={`Restlaufzeiten ${jahrName}`}>
         <Stichtag block={data.jahr} werte={jahr} setWert={(account, wert) => setJahr((w) => ({ ...w, [account]: wert }))} />

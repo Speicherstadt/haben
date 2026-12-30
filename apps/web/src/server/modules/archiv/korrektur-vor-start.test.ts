@@ -138,12 +138,10 @@ describe.skipIf(!testDatabaseUrl)("Korrektur zu einer Rechnung vor dem Start im 
       expect(vorschlag.vorStart?.problem).toMatch(/liegt schon in Haben/);
     }, 60_000);
 
-    it("eine E-Rechnung ohne PDF, und eine abgelehnte Datei bleibt nicht im Speicher", async () => {
+    it("eine XML ohne E-Rechnung, und eine abgelehnte Datei bleibt nicht im Speicher", async () => {
       await firma({ kontenrahmen: "SKR03", versteuerung: "ist" });
-      const pdf = await datei();
-      const { extractEmbeddedXml } = await import("@haben/dokumente");
-      const xml = new TextEncoder().encode((await extractEmbeddedXml(pdf.bytes))!.xml);
-      await expect(ablegen({ bytes: xml, filename: "SHOP-S-1042.xml", mimeType: "application/xml" })).rejects.toThrow(/PDF/);
+      const xml = new TextEncoder().encode("<kontoauszug/>");
+      await expect(ablegen({ bytes: xml, filename: "SHOP-S-1042.xml", mimeType: "application/xml" })).rejects.toThrow(/E-Rechnung/);
       const nachStart = await datei({ corrects: { number: "SHOP-1042", issueDate: `${year}-01-02` } });
       await expect(ablegen(nachStart)).rejects.toThrow(/übernimm zuerst die Rechnung/);
       const { loadFile, sha256Of } = await import("../../storage.ts");

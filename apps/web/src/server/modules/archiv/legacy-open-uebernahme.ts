@@ -207,7 +207,7 @@ async function takeOverInvoice(
         priceMode,
         totals,
         lines,
-        pdf,
+        original: pdf,
         xml,
         origin: { lexofficeVoucherId: voucher.id },
         ...(gutschrift ? { korrektur: { correctsId: bezug?.invoiceId ?? null } } : {}),

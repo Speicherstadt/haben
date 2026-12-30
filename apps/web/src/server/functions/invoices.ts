@@ -12,6 +12,8 @@ import {
   leistungsmonatHinweisFuer,
   listDeliveryNotes,
   failedScheduledMails,
+  undeliveredMails,
+  undeliveredMailsOf,
   mailsForInvoice,
   ratenHindernis,
   ratenzahlungenZu,
@@ -51,6 +53,7 @@ import {
   abschlagLinks,
   abzugVeraltet,
   openAbschlaege,
+  pruefeVertriebsentwurf,
   rechnungsliste,
   invoiceSettlementReversalSchema,
   invoiceSettlementSchema,
@@ -95,17 +98,19 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = today();
-    const [accounts, open, summary, failedMails, revenuePreviousMonth] = await Promise.all([
+    const [accounts, open, summary, failedMails, undelivered, revenuePreviousMonth] = await Promise.all([
       listAccounts(),
       openPositions(now),
       invoiceSummary(now),
       failedScheduledMails(),
+      undeliveredMails(),
       // Umsatzerlöse des Vormonats aus dem Journal, auch aus Buchungen ohne Rechnung in Haben, etwa aus dem Datenimport
       umsatzImMonat(previousMonthKey(now)),
     ]);
     return {
       ...summary,
       failedMails,
+      undelivered,
       revenuePreviousMonth,
       // Offene Verbindlichkeiten wie in den Auswertungen: gebuchte, über die Bank zu zahlende Belege
       payables: {
@@ -214,6 +219,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
           : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
       scheduledMail: result.invoice.status === "final" ? await scheduledMailOf({ kind: "rechnung", id: data }) : null,
+      undelivered: result.invoice.status === "final" ? await undeliveredMailsOf({ kind: "rechnung", id: data }) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */
       ablage: result.invoice.status === "final" ? await deliveryForInvoice(result.invoice) : null,
       overdue: listed?.listStatus === "ueberfaellig",
@@ -285,8 +291,10 @@ export const saveInvoiceDraft = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.uuid().nullable(), draft: draftSchema, basis: draftVersionSchema.optional(), gezeigt: gezeigterAbzugSchema.optional() }))
   .handler(async ({ data, context }) => {
     const { basis, gezeigt, id } = data;
+    const vertrieb = context.user.role === "vertrieb";
+    if (vertrieb) await pruefeVertriebsentwurf(id, data.draft);
     // Wohin der Kunde zahlt, legt allein der Inhaber fest (#607): ohne die Angabe bleibt, was am Entwurf steht
-    const draft = context.user.role === "vertrieb" ? { ...data.draft, factoring: undefined } : data.draft;
+    const draft = vertrieb ? { ...data.draft, factoring: undefined } : data.draft;
     const saved = id ? await updateDraft(context.user.id, id, draft, basis, undefined, gezeigt) : await createDraft(context.user.id, draft, {}, { gezeigt });
     return { id: saved.id, version: saved.version };
   });

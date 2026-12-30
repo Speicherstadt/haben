@@ -1,0 +1,2 @@
+ALTER TABLE "vat_extensions" ADD COLUMN "from_month" smallint;--> statement-breakpoint
+ALTER TABLE "vat_extensions" ADD CONSTRAINT "vat_extensions_from_month" CHECK ("vat_extensions"."from_month" between 1 and 12);

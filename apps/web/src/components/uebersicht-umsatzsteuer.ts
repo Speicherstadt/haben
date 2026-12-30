@@ -1,11 +1,20 @@
 import { type Cents, formatEuro, germanDay, offeneZahllast, periodLabel, periodRange, periodsLabel, vatPostenFaelligkeit, type VatPeriod } from "@haben/core";
 import { daysUntil, formatLongDate, relativeDays } from "../lib/format.ts";
-import type { Todo } from "./UebersichtAufgaben.tsx";
+import { type Todo, WEGEN_EIGENER_STEUER } from "./UebersichtAufgaben.tsx";
 import type { UebersichtDaten } from "./UebersichtKennzahlen.tsx";
+
+/**
+ * Hat der Betrieb eine Voranmeldung zu senden? Kleinunternehmer nur, wenn sie im Zeitraum selbst Steuer schulden
+ * (§ 18 Abs. 4a UStG) oder eine frühere überfällig ist, auch eine aus der Zeit der Regelbesteuerung
+ */
+export function sendetVoranmeldung(data: UebersichtDaten): boolean {
+  return !data.kleinunternehmer || data.schuldetSelbst || data.fristenUeberfaellig.some((f) => f.id.startsWith("ustva-"));
+}
 
 /** Stand der Voranmeldung des Zeitraums und des Steuerkontos für die Übersicht */
 export function voranmeldungStand(data: UebersichtDaten) {
-  const vatRequired = !data.kleinunternehmer && !data.exempt;
+  // Kleinunternehmer melden nur, wenn sie im Zeitraum selbst Steuer schulden (§ 18 Abs. 4a UStG)
+  const vatRequired = !data.exempt && (!data.kleinunternehmer || data.schuldetSelbst);
   // Abgegebene Voranmeldungen: was je Posten noch offen ist; Zeiträume ohne Abgabe nach den Buchungen, abzüglich
   // schon eingezogener Lastschriften ohne Bezug (dann ist der Kontostand bereits um sie gesunken). Vor der ersten
   // Voranmeldung aus Haben ist nichts fällig (wie bei den Fristen); ein gespeicherter Entwurf zeigt, dass es dennoch bearbeitet wird
@@ -80,7 +89,7 @@ export function umsatzsteuerAufgaben(
   if (!sent && vatRequired && !vorStart) {
     todos.push({
       title: `Voranmeldung ${periodLabel(data.period)} senden`,
-      detail: ueberfaellig ? `Überfällig ${relativeDays(daysUntil(data.dueDate))} (${formatLongDate(data.dueDate)})` : `Fällig ${formatLongDate(data.dueDate)}`,
+      detail: `${ueberfaellig ? `Überfällig ${relativeDays(daysUntil(data.dueDate))} (${formatLongDate(data.dueDate)})` : `Fällig ${formatLongDate(data.dueDate)}`}${data.kleinunternehmer ? WEGEN_EIGENER_STEUER : ""}`,
       frist: data.dueDate,
       action: "Öffnen",
       tone: daysUntil(data.dueDate) <= 3 ? "warn" : "info",

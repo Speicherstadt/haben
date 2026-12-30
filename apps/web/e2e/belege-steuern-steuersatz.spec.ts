@@ -7,6 +7,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, belegLoeschen, bestaetigen, durchlaufSeite, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { kombinationen } from "./nacht.ts";
 import { abgearbeitet, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 import { bezahlungWaehlen, blattFertig, nettoEintragen, positionHinzufuegen, positionKnopf, positionOeffnen, positionsKarte } from "./beleg-positionen.ts";
 
@@ -253,51 +254,55 @@ test("Steuersatz: höchstens ein eigener Satz je Beleg, ein zweiter springt zur�
   await page.waitForURL(/\/belege(\?.*)?$/);
 });
 
-for (const mode of ["hell", "dunkel"] as const) {
-  for (const [device, viewport] of [
-    ["Desktop", { width: 1280, height: 900 }],
-    ["Handy", HANDY],
-  ] as const) {
-    test(`Steuersatz mit offener Liste ohne axe-Verstöße, ${mode}, ${device}`, async ({ browser }) => {
-      await page.setViewportSize(viewport);
-      await page.evaluate((m) => localStorage.setItem("haben-modus", m), mode);
-      await newDocument(browser, `hofladen-${mode}-${device}.jpg`);
-      const field = rateField();
-      if (device === "Handy") {
-        // Am Handy ein Blatt von unten mit dem Suchfeld oben, über dem Blatt der Position; es bringt die Zifferntastatur des
-        // Felds mit
-        await positionOeffnen(page);
-        await field.click();
-        const sheet = page.getByRole("dialog", { name: "Satz Position 1 wählen" });
-        const search = sheet.getByRole("combobox", { name: "Satz Position 1 suchen" });
-        await expect(search).toHaveAttribute("inputmode", "decimal");
-        // Drei Sätze: Das Blatt ist so hoch wie sein Inhalt, darüber bleibt die Seite zu sehen
-        const opened = (await sheet.boundingBox())!;
-        expect(opened.y).toBeGreaterThan(viewport.height / 3);
-        await search.fill("7,8");
-        expect(await optionTexts(search)).toEqual(["7,8 % als eigenen Satz verwenden"]);
-        // Weniger Treffer beim Tippen: Das Blatt schrumpft nicht, Oberkante und Suchfeld bleiben stehen
-        const box = (await sheet.boundingBox())!;
-        expect(Math.round(box.y)).toBe(Math.round(opened.y));
-        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-        expect.soft(await axeVerstoesse(page)).toEqual([]);
-        await search.press("Escape");
-        await expect(sheet).toBeHidden();
-        await blattFertig(page);
-      } else {
-        await field.fill("7,8");
-        expect(await optionTexts(field)).toEqual(["7,8 % als eigenen Satz verwenden"]);
-        // Die Liste bleibt im Bild: rechts nicht über den Rand, sonst rechtsbündig am Feld
-        const list = page.locator(`[id="${await field.getAttribute("aria-controls")}"]`).locator("xpath=..");
-        const box = (await list.boundingBox())!;
-        expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
-        expect.soft(await axeVerstoesse(page)).toEqual([]);
-        await field.press("Escape");
-      }
-      await belegLoeschen(page);
-      await page.waitForURL(/\/belege(\?.*)?$/);
-    });
-  }
+// Im Pull Request Desktop hell und Handy dunkel, nachts alle vier (nacht.ts)
+const darstellungen = (["hell", "dunkel"] as const).flatMap((mode) =>
+  (
+    [
+      ["Desktop", { width: 1280, height: 900 }],
+      ["Handy", HANDY],
+    ] as const
+  ).map(([device, viewport]) => ({ mode, device, viewport })),
+);
+for (const { mode, device, viewport } of kombinationen(darstellungen, (d) => (d.mode === "hell") === (d.device === "Desktop"))) {
+  test(`Steuersatz mit offener Liste ohne axe-Verstöße, ${mode}, ${device}`, async ({ browser }) => {
+    await page.setViewportSize(viewport);
+    await page.evaluate((m) => localStorage.setItem("haben-modus", m), mode);
+    await newDocument(browser, `hofladen-${mode}-${device}.jpg`);
+    const field = rateField();
+    if (device === "Handy") {
+      // Am Handy ein Blatt von unten mit dem Suchfeld oben, über dem Blatt der Position; es bringt die Zifferntastatur des
+      // Felds mit
+      await positionOeffnen(page);
+      await field.click();
+      const sheet = page.getByRole("dialog", { name: "Satz Position 1 wählen" });
+      const search = sheet.getByRole("combobox", { name: "Satz Position 1 suchen" });
+      await expect(search).toHaveAttribute("inputmode", "decimal");
+      // Drei Sätze: Das Blatt ist so hoch wie sein Inhalt, darüber bleibt die Seite zu sehen
+      const opened = (await sheet.boundingBox())!;
+      expect(opened.y).toBeGreaterThan(viewport.height / 3);
+      await search.fill("7,8");
+      expect(await optionTexts(search)).toEqual(["7,8 % als eigenen Satz verwenden"]);
+      // Weniger Treffer beim Tippen: Das Blatt schrumpft nicht, Oberkante und Suchfeld bleiben stehen
+      const box = (await sheet.boundingBox())!;
+      expect(Math.round(box.y)).toBe(Math.round(opened.y));
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect.soft(await axeVerstoesse(page)).toEqual([]);
+      await search.press("Escape");
+      await expect(sheet).toBeHidden();
+      await blattFertig(page);
+    } else {
+      await field.fill("7,8");
+      expect(await optionTexts(field)).toEqual(["7,8 % als eigenen Satz verwenden"]);
+      // Die Liste bleibt im Bild: rechts nicht über den Rand, sonst rechtsbündig am Feld
+      const list = page.locator(`[id="${await field.getAttribute("aria-controls")}"]`).locator("xpath=..");
+      const box = (await list.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect.soft(await axeVerstoesse(page)).toEqual([]);
+      await field.press("Escape");
+    }
+    await belegLoeschen(page);
+    await page.waitForURL(/\/belege(\?.*)?$/);
+  });
 }
 
 // Seitenkopf und Herkunft der Belegdaten (#1975), Tests aus dem Review von Speicherstadt/haben#2354

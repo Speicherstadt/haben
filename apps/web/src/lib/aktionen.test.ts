@@ -26,7 +26,7 @@ describe("Aktionen der Schnellsuche (#1052)", () => {
     expect(ohne(["/anlagen"])).not.toContain("Anlage übernehmen");
     // Ohne eigenen Menüpunkt: Die Seite Rechnungen bleibt, nur das Schreiben fällt weg
     expect(ohne(["rechnungserstellung"])).not.toContain("Neue Rechnung");
-    // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung.md)
+    // Wiederkehrende Rechnungen bleiben ohne „Rechnungen schreiben“ (docs/einrichtung-fragen.md)
     expect(ohne(["rechnungserstellung"])).toContain("Neue wiederkehrende Rechnung");
     expect(ohne(["rechnungserstellung"])).toContain("Beleg hochladen");
     // Mahnwesen hat keine Aktion; nichts sonst fällt weg

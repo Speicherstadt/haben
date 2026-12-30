@@ -17,6 +17,7 @@ vi.mock("../../server/functions/vat.ts", () => ({}));
 vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/sepa.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
@@ -84,6 +85,8 @@ function fixture() {
     /** Erster Buchungsmonat (JJJJ-MM); ohne Buchung der heutige Monat */
     voranmeldungenAb: "2026-01",
     exempt: false,
+    /** Kleinunternehmer mit selbst geschuldeter Steuer im Zeitraum (§ 18 Abs. 4a UStG) */
+    schuldetSelbst: false,
     kleinunternehmer: false,
     afaPending: [] as unknown[],
     appeals: [] as unknown[],
@@ -95,9 +98,10 @@ function fixture() {
     mode: "echt",
     ustIdUngueltig: [] as unknown[],
     /** Überfällige Fristen aus listFristen ohne die Voranmeldung des Zeitraums, das Zertifikat und Einsprüche (getOverview) */
-    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string; grund?: string }[],
     /** Vorbereitete Zahlungserinnerungen, die auf die Freigabe warten (#4064) */
     erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
+    zahlungen: [],
     /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
     vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     mindestbestand: null as { datum: string; stand: number; mindestbestand: number; fehlt: number } | null,
@@ -117,6 +121,14 @@ function fixture() {
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
       failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
+      undelivered: [] as {
+        kind: "rechnung" | "angebot";
+        id: string;
+        number: string;
+        mail: "rechnung" | "mahnung" | "ratenzahlung" | "angebot";
+        recipients: string[];
+        reportedAt: Date;
+      }[],
     },
     backup: { failed: [] as unknown[], overdue: false, state: "ok", lastBackup: null as { at: string } | null },
     karten: KARTEN_AB_WERK,
@@ -351,6 +363,37 @@ describe("Übersicht: geplanter Versand (#4062)", () => {
       { ...mail, unresolved: true, kind: "angebot", id: "a1", number: "AN-2026-002" },
     ];
     expect(titel(render()).slice(0, 2)).toEqual(["Versand der Rechnung 2026-004 ungeklärt", "Versand des Angebots AN-2026-002 ungeklärt"]);
+  });
+});
+
+describe("Übersicht: unzustellbare Mails (#4222)", () => {
+  it("nennt Beleg, Empfänger und Tag und führt zur Karte „Per E-Mail“", () => {
+    const mail = {
+      kind: "rechnung" as const,
+      id: "r1",
+      number: "2026-004",
+      mail: "rechnung" as const,
+      recipients: ["a@kunde.example", "b@kunde.example"],
+      reportedAt: new Date("2026-12-28T09:12:03Z"),
+    };
+    data.invoices.undelivered = [
+      mail,
+      { ...mail, mail: "mahnung" },
+      { ...mail, mail: "ratenzahlung" },
+      { ...mail, mail: "angebot", kind: "angebot", id: "a1", number: "AN-2026-002" },
+    ];
+    const html = render();
+    expect(titel(html).slice(0, 4)).toEqual([
+      "Rechnung 2026-004 nicht zugestellt",
+      "Mahnung zu 2026-004 nicht zugestellt",
+      "Ratenzahlung zu 2026-004 nicht zugestellt",
+      "Angebot AN-2026-002 nicht zugestellt",
+    ]);
+    expect(aufgabe(html, "Rechnung 2026-004 nicht zugestellt")).toEqual({
+      href: "/rechnungen/r1#mail-heading",
+      detail: "Nicht erreicht: a@kunde.example, b@kunde.example, Zustellbericht vom 28.12.2026",
+    });
+    expect(aufgabe(html, "Angebot AN-2026-002 nicht zugestellt")!.href).toBe("/angebote/a1#mail-heading");
   });
 });
 
@@ -693,6 +736,12 @@ describe("Übersicht: Aufgaben zur Bank", () => {
     data.invoices.bank = [konto({ id: "s1", name: "Rücklage", purpose: "steuer", balance: 0 })];
     expect(render()).not.toContain("deckt die Zahllast nicht");
   });
+
+  it("schuldet der Kleinunternehmer die Steuer selbst, meldet das Steuerkonto, was fehlt", () => {
+    Object.assign(data, { kleinunternehmer: true, schuldetSelbst: true, computedKz83: 19_000 });
+    data.invoices.bank = [konto({ id: "s1", name: "Rücklage", purpose: "steuer", balance: 0 })];
+    expect(render()).toContain("Steuerkonto Rücklage deckt die Zahllast nicht");
+  });
 });
 
 describe("Übersicht: Aufgaben zu den Einstellungen", () => {
@@ -740,6 +789,28 @@ describe("Übersicht: Aufgaben zu den Einstellungen", () => {
     data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
     data.certificate = null;
     expect(titel(render())).toEqual([]);
+  });
+
+  it("Kleinunternehmer mit selbst geschuldeter Steuer: Firmendaten und Zertifikat fehlen zum Senden", () => {
+    Object.assign(data, { kleinunternehmer: true, schuldetSelbst: true, certificate: null });
+    data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
+    expect(titel(render())).toEqual(["Firmendaten vervollständigen", "Voranmeldung Oktober 2026 senden", "ELSTER-Zertifikat hinterlegen"]);
+  });
+
+  it("Kleinunternehmer mit selbst geschuldeter Steuer: nach dem Termin ist die Voranmeldung überfällig", () => {
+    Object.assign(data, { kleinunternehmer: true, schuldetSelbst: true, dueDate: inTagen(-3) });
+    expect(aufgabe(render(), "Voranmeldung Oktober 2026 senden")?.detail).toBe(
+      `Überfällig seit 3 Tagen (${formatLongDate(inTagen(-3))}), nötig wegen selbst geschuldeter Umsatzsteuer`,
+    );
+  });
+
+  it("Kleinunternehmer mit überfälliger Voranmeldung nur für einen früheren Zeitraum: mit Grund, Firmendaten und Zertifikat", () => {
+    const frist = { id: "ustva-2026-Q2", titel: "Umsatzsteuer-Voranmeldung 2. Quartal 2026", datum: inTagen(-90), link: "/umsatzsteuer/2026-Q2" };
+    Object.assign(data, { kleinunternehmer: true, certificate: null, fristenUeberfaellig: [{ ...frist, grund: "nötig, weil …" }] });
+    data.companyIssues = ["In den Firmendaten fehlt Steuernummer."];
+    const html = render();
+    expect(aufgabe(html, frist.titel)?.detail).toBe(`Überfällig seit 90 Tagen (${formatLongDate(inTagen(-90))}), nötig wegen selbst geschuldeter Umsatzsteuer`);
+    expect(titel(html)).toEqual(expect.arrayContaining(["Firmendaten vervollständigen", "ELSTER-Zertifikat hinterlegen"]));
   });
 
   it("Backup überfällig nennt das letzte erfolgreiche, sonst dass es keins gibt", () => {

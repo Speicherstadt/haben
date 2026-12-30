@@ -1,20 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { fehlendeLohnsteuerJahre, kirchensteuerSatzBasispunkte, LOHNSTEUER_JAHRE, type LohnsteuerEingabe, lohnkirchensteuer, lohnsteuer } from "./index.ts";
+import {
+  fehlendeLohnsteuerJahre,
+  kirchensteuerSatzBasispunkte,
+  LOHNSTEUER_JAHRE,
+  type LohnsteuerEingabe,
+  lohnkirchensteuer,
+  lohnsteuer,
+  lohnsteuerPapQuelle,
+  lohnsteuerVorlaeufig,
+  vorlaeufigHinweis,
+} from "./index.ts";
 
 const MONAT: LohnsteuerEingabe = { LZZ: 2, RE4: 5000_00, STKL: 1 };
 
 describe("lohnsteuer, Jahressperre", () => {
-  it("rechnet nur Jahre mit hinterlegtem PAP, nie mit den Werten des Vorjahres", () => {
-    expect(LOHNSTEUER_JAHRE).toEqual([2025, 2026]);
+  it("rechnet nur Jahre mit hinterlegtem PAP oder Übergangsregel des BMF, nie von selbst mit den Werten des Vorjahres", () => {
+    expect(LOHNSTEUER_JAHRE).toEqual([2025, 2026, 2027]);
     expect(lohnsteuer(2026, MONAT).ok).toBe(true);
-    expect(lohnsteuer(2027, MONAT)).toEqual({ ok: false, grund: "nicht-hinterlegt", meldung: "Lohnsteuer 2027 ist noch nicht hinterlegt." });
+    expect(lohnsteuer(2028, MONAT)).toEqual({ ok: false, grund: "nicht-hinterlegt", meldung: "Lohnsteuer 2028 ist noch nicht hinterlegt." });
     expect(lohnsteuer(2024, MONAT)).toEqual({ ok: false, grund: "nicht-hinterlegt", meldung: "Lohnsteuer 2024 ist noch nicht hinterlegt." });
   });
 
   it("verlangt den PAP des laufenden Jahres, den des Folgejahres erst ab 1. Januar", () => {
     expect(fehlendeLohnsteuerJahre(new Date("2026-01-01T12:00:00Z"))).toEqual([]);
     expect(fehlendeLohnsteuerJahre(new Date("2026-12-31T12:00:00Z"))).toEqual([]);
-    expect(fehlendeLohnsteuerJahre(new Date("2027-01-02T12:00:00Z"))).toEqual([2027]);
+    expect(fehlendeLohnsteuerJahre(new Date("2027-01-02T12:00:00Z"))).toEqual([]);
+    expect(fehlendeLohnsteuerJahre(new Date("2028-01-02T12:00:00Z"))).toEqual([2028]);
     expect(fehlendeLohnsteuerJahre(new Date("2025-12-31T12:00:00Z"))).toEqual([]);
     expect(fehlendeLohnsteuerJahre(new Date("2024-12-31T12:00:00Z"))).toEqual([2024]);
   });
@@ -23,6 +34,33 @@ describe("lohnsteuer, Jahressperre", () => {
   // (Skill jahreswerte, „Lohnsteuer: PAP“). Ab Dezember meldet der Workflow „Jahreswerte prüfen“ das fehlende Jahr als Issue.
   it("Jahreswechsel (echtes Datum): PAP des laufenden Jahres ist hinterlegt", () => {
     expect(fehlendeLohnsteuerJahre(new Date())).toEqual([]);
+  });
+});
+
+// BMF-Schreiben vom 4.12.2026, IV C 5 - S 2361/00025/017/034, Rn. 2 und 3 (#2327)
+describe("lohnsteuer 2027, Übergangsregel: vorläufig nach dem PAP 2026", () => {
+  it.each([1, 2, 3, 4, 5, 6] as const)("rechnet Steuerklasse %i wie 2026", (STKL) => {
+    const eingabe = { ...MONAT, STKL };
+    expect(lohnsteuer(2027, eingabe)).toEqual(lohnsteuer(2026, eingabe));
+    expect(lohnsteuer(2027, eingabe)).toMatchObject({ ok: true, LSTLZZ: expect.any(Number) });
+  });
+
+  it("nennt 2027 vorläufig, Jahre mit eigenem PAP und Jahre ohne Werte nicht", () => {
+    expect(lohnsteuerVorlaeufig(2027)).toBe(
+      "Lohnsteuer vorläufig: Der Programmablaufplan 2027 fehlt noch. Bis er gilt, sind Lohnsteuer, Solidaritätszuschlag und Kirchensteuer nach dem von 2026 berechnet (BMF-Schreiben vom 4. Dezember 2026). Danach sind sie in der Regel zu korrigieren (§ 41c EStG).",
+    );
+    for (const jahr of [2024, 2025, 2026, 2028]) expect(lohnsteuerVorlaeufig(jahr), String(jahr)).toBeNull();
+  });
+
+  it("hat für 2027 keine eigene Quelle: „Jahreswerte prüfen“ meldet den PAP 2027, sobald er erscheint", () => {
+    expect(lohnsteuerPapQuelle(2026)?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(lohnsteuerPapQuelle(2027)).toBeNull();
+  });
+
+  it("findet den Vermerk unter den gespeicherten Hinweisen einer Abrechnung", () => {
+    const vermerk = lohnsteuerVorlaeufig(2027)!;
+    expect(vorlaeufigHinweis(["Statusfeststellung fehlt.", vermerk])).toBe(vermerk);
+    expect(vorlaeufigHinweis(["Statusfeststellung fehlt."])).toBeNull();
   });
 });
 

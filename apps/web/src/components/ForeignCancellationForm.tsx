@@ -48,7 +48,7 @@ export function ForeignCancellationForm({
           <Icon name="info" />
           <span>
             Die Datei storniert die {wort} {cancels.number} vom {formatDate(cancels.issueDate)} über {formatEuro(cancels.gross)}
-            {cancels.contactName ? ` an ${cancels.contactName}` : ""}. Haben bucht das Storno zu seinem Datum; Nummer und PDF bleiben wie im Fremdsystem.
+            {cancels.contactName ? ` an ${cancels.contactName}` : ""}. Haben bucht das Storno zu seinem Datum; Nummer und Original bleiben wie im Fremdsystem.
           </span>
         </div>
         <FehlerBanner text={error} />

@@ -53,7 +53,7 @@ const TAXONOMIEN: [EbilanzTaxonomie, number][] = [
 describe.each(TAXONOMIEN)("E-Bilanz mit ERiC (Taxonomie %s, Wirtschaftsjahr %i)", (taxonomie, year) => {
   // Ohne ERiC oder ohne dessen Plugin für die Taxonomie (ERiC 44 kennt 6.10 nicht) übersprungen
   const fall = ericHome && hatJahresPlugin(ericHome, `Bilanz_${taxonomie}`) ? it : it.skip;
-  // Mit ERIC_WORKER_COMMAND auch unter QEMU (docs/entwicklung.md, „Tests mit echtem ERiC“)
+  // Mit ERIC_WORKER_COMMAND auch unter QEMU (docs/entwicklung-tests.md, „Tests mit echtem ERiC“)
   const client = ericHome ? new EricProcessClient({ ericHome, workerCommand: parseWorkerCommand(process.env.ERIC_WORKER_COMMAND) }) : null;
   const pruefe = async (input: Omit<EbilanzInput, "year" | "taxonomie" | "konten"> & { konten?: EbilanzInput["konten"] }, mitKontennachweis = true) => {
     const xml = buildEbilanzXml({ year, taxonomie, konten: kontenAus(input.werte as Record<string, number>), ...input });

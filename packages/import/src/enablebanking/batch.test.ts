@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateBatch } from "../importvertrag/index.ts";
 import type { EbTransaction } from "./client.ts";
-import { enableBankingBatch, entryReferenceOf } from "./batch.ts";
+import { enableBankingBatch, enableBankingDelivery, entryReferenceOf, LAUFENDE_REFERENZ } from "./batch.ts";
 import { enableBankingStatement } from "./map.ts";
 
 const tx = (over: Partial<EbTransaction> = {}): EbTransaction => ({
@@ -130,6 +130,15 @@ describe("enableBankingBatch", () => {
     const result = validateBatch(enableBankingBatch(input([tx(), tx({ transaction_amount: { currency: "EUR", amount: "5.00" } })])), binding);
     expect(result.ok).toBe(true);
     expect(result.ok && result.accepted.map((m) => m.sourceEventId)).not.toContain("ER-1");
+  });
+
+  it("verwendet eine Referenz aus Tag und laufender Nummer nicht als Identität, andere mit Datum schon", () => {
+    const refs = ["2026-10-05-0", "2026-10-05-12", "2026-10-05", "2026-10-05-0-A", "X2026-10-05-0", "2026-10-05-12345"];
+    expect(refs.filter((ref) => LAUFENDE_REFERENZ.test(ref))).toEqual(["2026-10-05-0", "2026-10-05-12"]);
+    const { batch: lieferung, fallback } = enableBankingDelivery(input(refs.map((entry_reference) => tx({ entry_reference }))));
+    expect(fallback.size).toBe(2);
+    expect(lieferung.movements.map((m) => m.references?.providerReference)).toEqual(refs);
+    expect(lieferung.movements.slice(2).map((m) => m.sourceEventId)).toEqual(refs.slice(2));
   });
 
   it("zählt einen gebuchten Umsatz nach dem Fenster bei der Eindeutigkeit der Bankreferenz mit", () => {

@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, ne, or } from "drizzle-orm";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
 import { schema, type Tx } from "../../db/index.ts";
+import { originalSha256 } from "../../db/invoice-original.ts";
 import type { ForeignArt, NachDemBuchen } from "../rechnungen/index.ts";
 import { belegeDerDateiAblegen } from "./ablegen.ts";
 import { DocumentError } from "./document-error.ts";
@@ -20,7 +21,7 @@ export function rechnungUebernommen(actor: string, { postfach, art = "rechnung" 
       await markOutgoingAdopted(actor, postfach, invoiceId, tx);
       await pruefeBelegUngebucht(tx, postfach);
     }
-    const [rechnung] = await tx.select({ sha256: schema.invoices.pdfSha256 }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
+    const [rechnung] = await tx.select({ sha256: originalSha256 }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
     if (rechnung?.sha256) await belegeDerDateiAblegen(tx, rechnung.sha256, art === "gutschrift" ? GUTSCHRIFT_GRUND : AUSGANGSRECHNUNG_GRUND);
   };
 }

@@ -189,6 +189,7 @@ export const FELDER = {
   }),
   belegLayouts: felder(schema.belegLayouts, ["id", "name", "art", "source", "schemaVersion", "packages"], {
     sha256: "Ergibt sich aus dem Quelltext",
+    selfDescription: "Ergibt sich beim Import oder mit „Pakete neu laden“ aus dem Quelltext",
     approvedSha256: "Ergibt sich beim Import aus dem Quelltext; die Pakete lädt man in der neuen Instanz auf Klick nach, wie nach einem Restore",
     createdAt: ANGELEGT,
     updatedAt: GEAENDERT,
@@ -290,6 +291,7 @@ export const FELDER = {
     id: "Vergibt die neue Instanz",
     createdBy: ANGELEGT_VON,
     updatedBy: ANGELEGT_VON,
+    auditZufall: "Vergibt die neue Instanz bei jeder Änderung neu",
   }),
   textBlocks: felder(schema.textBlocks, ["id", "name", "kind", "text", "contactId", "standardFuer", "letterheadProfileId", "sevdeskId", "archivedAt"], {
     createdAt: ANGELEGT,
@@ -330,6 +332,7 @@ export const FELDER = {
       graphMailbox: "Zugang zum Versand",
       sentFolder: "Zugang zum Versand: Ordner im Postfach dieses Zugangs",
       imapHost: "Zugang zum Versand",
+      bounceCheck: "Zugang zum Versand: Suche im Postfach dieses Zugangs",
       updatedAt: GEAENDERT,
     },
   ),

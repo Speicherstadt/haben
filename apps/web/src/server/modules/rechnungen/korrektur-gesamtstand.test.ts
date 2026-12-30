@@ -2,6 +2,7 @@ import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /**
@@ -131,23 +132,27 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
   }
 
   for (const frame of ["SKR03", "SKR04"] as const)
-    it(`${frame}, Soll: 100,00 € mit −0,50 € und −99,50 € nehmen genau 19,00 € zurück, gemeldet im Monat der Änderung`, async () => {
-      await sql`update company set kontenrahmen = ${frame}`;
-      const original = await invoice([beratung(10_000), bleibt()]);
-      const a = await correction(original.id, "2026-06-10", [beratung(-50)]);
-      expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
-      // PDF und XML zeigen die Steuer, die gebucht wird
-      expect(a.xml).toContain("<ram:CalculatedAmount>0.09</ram:CalculatedAmount>");
-      expect(a.xml).toContain("<ram:GrandTotalAmount>0.59</ram:GrandTotalAmount>");
-      const b = await correction(original.id, "2026-07-10", [beratung(-9_950)]);
-      expect(b).toMatchObject({ net: -9_950, tax: -1_891, gross: -11_841 });
-      expect(await kz(5)).toEqual({ kz81: 10_000, tax81: 1_900 });
-      expect(await kz(6)).toEqual({ kz81: -50, tax81: -9 });
-      expect(await kz(7)).toEqual({ kz81: -9_950, tax81: -1_891 });
-      expect(await balance(ACCOUNTS[frame].ust[1900])).toBe(0);
-      expect(await balance(ACCOUNTS[frame].forderungen)).toBe(1_070);
-      await integrity();
-    }, 40_000);
+    nachts(
+      `${frame}, Soll: 100,00 € mit −0,50 € und −99,50 € nehmen genau 19,00 € zurück, gemeldet im Monat der Änderung`,
+      async () => {
+        await sql`update company set kontenrahmen = ${frame}`;
+        const original = await invoice([beratung(10_000), bleibt()]);
+        const a = await correction(original.id, "2026-06-10", [beratung(-50)]);
+        expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
+        // PDF und XML zeigen die Steuer, die gebucht wird
+        expect(a.xml).toContain("<ram:CalculatedAmount>0.09</ram:CalculatedAmount>");
+        expect(a.xml).toContain("<ram:GrandTotalAmount>0.59</ram:GrandTotalAmount>");
+        const b = await correction(original.id, "2026-07-10", [beratung(-9_950)]);
+        expect(b).toMatchObject({ net: -9_950, tax: -1_891, gross: -11_841 });
+        expect(await kz(5)).toEqual({ kz81: 10_000, tax81: 1_900 });
+        expect(await kz(6)).toEqual({ kz81: -50, tax81: -9 });
+        expect(await kz(7)).toEqual({ kz81: -9_950, tax81: -1_891 });
+        expect(await balance(ACCOUNTS[frame].ust[1900])).toBe(0);
+        expect(await balance(ACCOUNTS[frame].forderungen)).toBe(1_070);
+        await integrity();
+      },
+      40_000,
+    );
 
   it("SKR03, Ist: Rechnung bezahlt, die Korrekturen mindern mit den Erstattungen genau um die Steuer der Rechnung", async () => {
     await sql`update company set versteuerung = 'ist'`;
@@ -167,40 +172,48 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
   }, 40_000);
 
   for (const frame of ["SKR03", "SKR04"] as const)
-    it(`${frame}, Soll: bezahlte Rechnung, die Korrekturen mindern mit der Rückzahlung genau um die Steuer der Rechnung`, async () => {
-      await sql`update company set kontenrahmen = ${frame}`;
-      const original = await invoice([beratung(10_000)]);
-      await pay(original.id, "2026-05-20", 11_900);
-      const a = await correction(original.id, "2026-06-10", [beratung(-50)]);
-      expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
-      await pay(a.id, "2026-07-15", -59);
-      const b = await correction(original.id, "2026-08-10", [beratung(-9_950)]);
-      await pay(b.id, "2026-09-14", -11_841);
-      expect(await kz(5)).toEqual({ kz81: 10_000, tax81: 1_900 });
-      expect(await kz(6)).toEqual({ kz81: 0, tax81: 0 });
-      expect(await kz(7)).toEqual({ kz81: -50, tax81: -9 });
-      expect(await kz(8)).toEqual({ kz81: 0, tax81: 0 });
-      expect(await kz(9)).toEqual({ kz81: -9_950, tax81: -1_891 });
-      expect(await balance(ACCOUNTS[frame].ust[1900])).toBe(0);
-      expect(await balance(ACCOUNTS[frame].forderungen)).toBe(0);
-      await integrity();
-    }, 40_000);
+    nachts(
+      `${frame}, Soll: bezahlte Rechnung, die Korrekturen mindern mit der Rückzahlung genau um die Steuer der Rechnung`,
+      async () => {
+        await sql`update company set kontenrahmen = ${frame}`;
+        const original = await invoice([beratung(10_000)]);
+        await pay(original.id, "2026-05-20", 11_900);
+        const a = await correction(original.id, "2026-06-10", [beratung(-50)]);
+        expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
+        await pay(a.id, "2026-07-15", -59);
+        const b = await correction(original.id, "2026-08-10", [beratung(-9_950)]);
+        await pay(b.id, "2026-09-14", -11_841);
+        expect(await kz(5)).toEqual({ kz81: 10_000, tax81: 1_900 });
+        expect(await kz(6)).toEqual({ kz81: 0, tax81: 0 });
+        expect(await kz(7)).toEqual({ kz81: -50, tax81: -9 });
+        expect(await kz(8)).toEqual({ kz81: 0, tax81: 0 });
+        expect(await kz(9)).toEqual({ kz81: -9_950, tax81: -1_891 });
+        expect(await balance(ACCOUNTS[frame].ust[1900])).toBe(0);
+        expect(await balance(ACCOUNTS[frame].forderungen)).toBe(0);
+        await integrity();
+      },
+      40_000,
+    );
 
-  it("1,03 € mit −0,34 €, −0,34 € und −0,35 €: brutto bleibt nichts offen", async () => {
-    const original = await invoice([beratung(103), bleibt()]);
-    expect(original).toMatchObject({ tax: 20 + 70, gross: 123 + 1_070 });
-    const parts = [];
-    for (const [net, date] of [
-      [-34, "2026-06-01"],
-      [-34, "2026-06-02"],
-      [-35, "2026-06-03"],
-    ] as const)
-      parts.push(await correction(original.id, date, [beratung(net)]));
-    expect(parts.map((p) => p.tax)).toEqual([-7, -6, -7]);
-    expect(original.gross + parts.reduce((s, p) => s + p.gross, 0)).toBe(1_070);
-    expect(await balance(ACCOUNTS.SKR03.forderungen)).toBe(1_070);
-    await integrity();
-  }, 40_000);
+  nachts(
+    "1,03 € mit −0,34 €, −0,34 € und −0,35 €: brutto bleibt nichts offen",
+    async () => {
+      const original = await invoice([beratung(103), bleibt()]);
+      expect(original).toMatchObject({ tax: 20 + 70, gross: 123 + 1_070 });
+      const parts = [];
+      for (const [net, date] of [
+        [-34, "2026-06-01"],
+        [-34, "2026-06-02"],
+        [-35, "2026-06-03"],
+      ] as const)
+        parts.push(await correction(original.id, date, [beratung(net)]));
+      expect(parts.map((p) => p.tax)).toEqual([-7, -6, -7]);
+      expect(original.gross + parts.reduce((s, p) => s + p.gross, 0)).toBe(1_070);
+      expect(await balance(ACCOUNTS.SKR03.forderungen)).toBe(1_070);
+      await integrity();
+    },
+    40_000,
+  );
 
   it("ein Entwurf, der vor einer anderen Korrektur gespeichert wurde, rechnet beim Festschreiben auf deren Stand", async () => {
     const original = await invoice([beratung(10_000), bleibt()]);
@@ -229,18 +242,22 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
     expect(k).toMatchObject({ net: -6_000, tax: -380 - 280, gross: -6_660 });
   }, 30_000);
 
-  it("Storno nach mehreren Korrekturen hebt alles auf den Cent auf, je Beleg genau negiert", async () => {
-    const original = await invoice([beratung(10_000), bleibt()]);
-    const a = await correction(original.id, "2026-06-10", [beratung(-50)]);
-    await correction(original.id, "2026-06-11", [beratung(-50)]);
-    await invoices.cancelInvoice(actor, original.id, "2026-06-20");
-    const stornoOfA = await sql`select net, tax, gross from invoices where kind = 'storno' and corrects_id = ${a.id}`;
-    expect(stornoOfA.map((r) => ({ ...r }))).toEqual([{ net: 50, tax: 9, gross: 59 }]);
-    const [sum] = await sql`select sum(net)::int as net, sum(tax)::int as tax, sum(gross)::int as gross from invoices where status = 'final'`;
-    expect({ ...sum }).toEqual({ net: 0, tax: 0, gross: 0 });
-    expect(await kz(6)).toEqual({ kz81: -10_000, tax81: -1_900 });
-    await integrity();
-  }, 40_000);
+  nachts(
+    "Storno nach mehreren Korrekturen hebt alles auf den Cent auf, je Beleg genau negiert",
+    async () => {
+      const original = await invoice([beratung(10_000), bleibt()]);
+      const a = await correction(original.id, "2026-06-10", [beratung(-50)]);
+      await correction(original.id, "2026-06-11", [beratung(-50)]);
+      await invoices.cancelInvoice(actor, original.id, "2026-06-20");
+      const stornoOfA = await sql`select net, tax, gross from invoices where kind = 'storno' and corrects_id = ${a.id}`;
+      expect(stornoOfA.map((r) => ({ ...r }))).toEqual([{ net: 50, tax: 9, gross: 59 }]);
+      const [sum] = await sql`select sum(net)::int as net, sum(tax)::int as tax, sum(gross)::int as gross from invoices where status = 'final'`;
+      expect({ ...sum }).toEqual({ net: 0, tax: 0, gross: 0 });
+      expect(await kz(6)).toEqual({ kz81: -10_000, tax81: -1_900 });
+      await integrity();
+    },
+    40_000,
+  );
 
   it("Bruttopreise: Steuer aus dem Gesamtstand brutto, Zeilennetto ergibt die Bemessungsgrundlage", async () => {
     // 1,01 € brutto: 0,85 € netto, 0,16 € Steuer
@@ -257,54 +274,66 @@ describe.skipIf(!testDatabaseUrl)("Steuer der Korrektur aus dem Gesamtstand (Pos
     await integrity();
   }, 40_000);
 
-  it("Gesamtrabatt: die Steuer folgt aus der Bemessungsgrundlage nach Rabatt", async () => {
-    // 2,02 € abzüglich 50 %: 1,01 € netto, 0,19 € Steuer
-    const original = await invoice([beratung(202), bleibt()], { discount: { kind: "prozent", value: 5000 } });
-    expect(original).toMatchObject({ net: 101 + 500, tax: 19 + 35 });
-    // −1,00 € abzüglich 50 %: −0,50 €; Stand 0,51 € → 0,10 €, also −0,09 € statt −0,10 €
-    const discount = { discount: { kind: "prozent" as const, value: 5000 } };
-    const a = await correction(original.id, "2026-06-10", [beratung(-100)], discount);
-    expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
-    const b = await correction(original.id, "2026-06-11", [beratung(-102)], discount);
-    expect(b).toMatchObject({ net: -51, tax: -10 });
-    await integrity();
-  }, 40_000);
+  nachts(
+    "Gesamtrabatt: die Steuer folgt aus der Bemessungsgrundlage nach Rabatt",
+    async () => {
+      // 2,02 € abzüglich 50 %: 1,01 € netto, 0,19 € Steuer
+      const original = await invoice([beratung(202), bleibt()], { discount: { kind: "prozent", value: 5000 } });
+      expect(original).toMatchObject({ net: 101 + 500, tax: 19 + 35 });
+      // −1,00 € abzüglich 50 %: −0,50 €; Stand 0,51 € → 0,10 €, also −0,09 € statt −0,10 €
+      const discount = { discount: { kind: "prozent" as const, value: 5000 } };
+      const a = await correction(original.id, "2026-06-10", [beratung(-100)], discount);
+      expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
+      const b = await correction(original.id, "2026-06-11", [beratung(-102)], discount);
+      expect(b).toMatchObject({ net: -51, tax: -10 });
+      await integrity();
+    },
+    40_000,
+  );
 
-  it("Schlussrechnung: nur die Kaution mindern, auch nach erneutem Speichern (#3222)", async () => {
-    const abschlag = await invoice([beratung(50_000, 700)], { variant: "abschlag" });
-    const kaution = { ...beratung(50_000, 0), description: "Kaution" };
-    const schluss = await invoice([beratung(175_000, 700), beratung(12_000), kaution], { variant: "schluss", deducts: [abschlag.id] });
-    const datum = "2026-06-10";
-    const entwurf = await invoices.createCorrection(actor, schluss.id, datum);
-    const zeilen = () => sql`select unit_price, deduction_of from invoice_lines where invoice_id = ${entwurf.id} order by position`;
-    expect.soft((await zeilen()).map((l) => l.unit_price)).toEqual([-175_000, -12_000, -50_000]);
-    const eingabe = { ...fields(datum, [{ ...kaution, unitPrice: -50_000 }]), paymentTermDays: 0 };
-    for (let i = 0; i < 2; i++) {
-      const gespeichert = await invoices.updateDraft(actor, entwurf.id, eingabe);
-      expect.soft(gespeichert).toMatchObject({ net: -50_000, tax: 0, gross: -50_000 });
-    }
-    const final = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand, { nullsatz: true });
-    expect(final).toMatchObject({ net: -50_000, tax: 0, gross: -50_000 });
-    expect(await zeilen()).toEqual([{ unit_price: -50_000, deduction_of: null }]);
-    expect(final.xml).toContain("Kaution");
-    expect(final.xml).not.toContain("Abzüglich Abschlagsrechnung");
-    expect(await invoices.openAbschlaege()).toEqual([]);
-    await integrity();
-  }, 40_000);
+  nachts(
+    "Schlussrechnung: nur die Kaution mindern, auch nach erneutem Speichern (#3222)",
+    async () => {
+      const abschlag = await invoice([beratung(50_000, 700)], { variant: "abschlag" });
+      const kaution = { ...beratung(50_000, 0), description: "Kaution" };
+      const schluss = await invoice([beratung(175_000, 700), beratung(12_000), kaution], { variant: "schluss", deducts: [abschlag.id] });
+      const datum = "2026-06-10";
+      const entwurf = await invoices.createCorrection(actor, schluss.id, datum);
+      const zeilen = () => sql`select unit_price, deduction_of from invoice_lines where invoice_id = ${entwurf.id} order by position`;
+      expect.soft((await zeilen()).map((l) => l.unit_price)).toEqual([-175_000, -12_000, -50_000]);
+      const eingabe = { ...fields(datum, [{ ...kaution, unitPrice: -50_000 }]), paymentTermDays: 0 };
+      for (let i = 0; i < 2; i++) {
+        const gespeichert = await invoices.updateDraft(actor, entwurf.id, eingabe);
+        expect.soft(gespeichert).toMatchObject({ net: -50_000, tax: 0, gross: -50_000 });
+      }
+      const final = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand, { nullsatz: true });
+      expect(final).toMatchObject({ net: -50_000, tax: 0, gross: -50_000 });
+      expect(await zeilen()).toEqual([{ unit_price: -50_000, deduction_of: null }]);
+      expect(final.xml).toContain("Kaution");
+      expect(final.xml).not.toContain("Abzüglich Abschlagsrechnung");
+      expect(await invoices.openAbschlaege()).toEqual([]);
+      await integrity();
+    },
+    40_000,
+  );
 
-  it("Schlussrechnung: nur die Minderung eingeben, die Steuer folgt aus dem Gesamtstand nach Abzug", async () => {
-    const abschlag = await invoice([beratung(5_000)], { variant: "abschlag" });
-    const schluss = await invoice([beratung(10_000)], { variant: "schluss", deducts: [abschlag.id] });
-    expect(schluss).toMatchObject({ net: 5_000, tax: 950 });
-    // 49,50 € mit 9,41 € Steuer bleiben. Die zweite Korrektur kann genau diesen Rest mindern.
-    const a = await correction(schluss.id, "2026-06-10", [beratung(-50)]);
-    expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
-    await expect(correction(schluss.id, "2026-06-11", [beratung(-4_951)])).rejects.toThrow(/unter 0/);
-    const b = await correction(schluss.id, "2026-06-11", [beratung(-4_950)]);
-    expect(b).toMatchObject({ net: -4_950, tax: -941 });
-    expect(a.tax + b.tax).toBe(-950);
-    await integrity();
-  }, 40_000);
+  nachts(
+    "Schlussrechnung: nur die Minderung eingeben, die Steuer folgt aus dem Gesamtstand nach Abzug",
+    async () => {
+      const abschlag = await invoice([beratung(5_000)], { variant: "abschlag" });
+      const schluss = await invoice([beratung(10_000)], { variant: "schluss", deducts: [abschlag.id] });
+      expect(schluss).toMatchObject({ net: 5_000, tax: 950 });
+      // 49,50 € mit 9,41 € Steuer bleiben. Die zweite Korrektur kann genau diesen Rest mindern.
+      const a = await correction(schluss.id, "2026-06-10", [beratung(-50)]);
+      expect(a).toMatchObject({ net: -50, tax: -9, gross: -59 });
+      await expect(correction(schluss.id, "2026-06-11", [beratung(-4_951)])).rejects.toThrow(/unter 0/);
+      const b = await correction(schluss.id, "2026-06-11", [beratung(-4_950)]);
+      expect(b).toMatchObject({ net: -4_950, tax: -941 });
+      expect(a.tax + b.tax).toBe(-950);
+      await integrity();
+    },
+    40_000,
+  );
 
   it("Schlussrechnung: 107 € brutto erlauben keine Minderung um 113,05 €, obwohl netto 5 € blieben", async () => {
     const abschlag = await invoice([beratung(10_000)], { variant: "abschlag" });

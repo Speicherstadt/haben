@@ -85,9 +85,6 @@
   "apps/web/src/server/modules/leistungen/service-entries.ts": {
     "d.getUTCFullYear()": 1
   },
-  "apps/web/src/server/modules/liquiditaet/umsatzsteuer.ts": {
-    "extract(year from e.date)": 1
-  },
   "apps/web/src/server/modules/rechnungen/number-counter.ts": {
     "extract(year from ${numbered.issueDate})": 2
   },

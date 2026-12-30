@@ -31,108 +31,116 @@ async function keineBefunde(page: Page): Promise<void> {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
 }
 
-test("Knopf am Feld: Gruppen mit Werten des Belegs, Einfügen an der Schreibmarke, Fokus zurück ins Feld", async ({ page }) => {
-  const feld = await fusstext(page, "Bitte  zahlen.");
-  await feld.focus();
-  await schreibmarke(feld, 6);
+test("Platzhalter am Feld: Knopf mit Gruppen und Werten, „{“ öffnet die Liste, Zeichenlimit, Hinweis auf Unbekanntes", async ({ page }) => {
+  const feld = await fusstext(page, "");
+  await test.step("Knopf am Feld: Gruppen mit Werten des Belegs, Einfügen an der Schreibmarke, Fokus zurück ins Feld", async () => {
+    await feld.fill("Bitte  zahlen.");
+    await feld.focus();
+    await schreibmarke(feld, 6);
 
-  const knopf = page.getByRole("button", { name: KNOPF });
-  await knopf.click();
-  const menue = page.getByRole("menu", { name: KNOPF });
-  await expect(menue.getByRole("menuitem")).toHaveText([/^Beleg/, /^Kunde und Firma/, /^Bankverbindung/]);
-  await expect(menue.getByRole("menuitem", { name: /^Beleg/ })).toBeFocused();
-  await keineBefunde(page);
+    const knopf = page.getByRole("button", { name: KNOPF });
+    await knopf.click();
+    const menue = page.getByRole("menu", { name: KNOPF });
+    await expect(menue.getByRole("menuitem")).toHaveText([/^Beleg/, /^Kunde und Firma/, /^Bankverbindung/]);
+    await expect(menue.getByRole("menuitem", { name: /^Beleg/ })).toBeFocused();
+    await keineBefunde(page);
 
-  // Pfeil rechts öffnet die Gruppe daneben, der Fokus steht auf ihrem ersten Platzhalter
-  await page.keyboard.press("ArrowRight");
-  const beleg = page.getByRole("menu", { name: "Beleg", exact: true });
-  await expect(beleg.getByRole("menuitem").first()).toBeFocused();
-  await expect(beleg.getByRole("menuitem", { name: /^\{art\}/ })).toContainText("Rechnung");
-  await expect(beleg.getByRole("menuitem", { name: /^\{faellig\}/ })).toContainText(/\d{2}\.\d{2}\.\d{4}/);
-  await keineBefunde(page);
-  // Pfeil links zurück zur Gruppe, Esc schließt und gibt den Fokus an den Knopf
-  await page.keyboard.press("ArrowLeft");
-  await expect(beleg).toBeHidden();
-  await expect(menue.getByRole("menuitem", { name: /^Beleg/ })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(menue).toBeHidden();
-  await expect(knopf).toBeFocused();
+    // Pfeil rechts öffnet die Gruppe daneben, der Fokus steht auf ihrem ersten Platzhalter
+    await page.keyboard.press("ArrowRight");
+    const beleg = page.getByRole("menu", { name: "Beleg", exact: true });
+    await expect(beleg.getByRole("menuitem").first()).toBeFocused();
+    await expect(beleg.getByRole("menuitem", { name: /^\{art\}/ })).toContainText("Rechnung");
+    await expect(beleg.getByRole("menuitem", { name: /^\{faellig\}/ })).toContainText(/\d{2}\.\d{2}\.\d{4}/);
+    await keineBefunde(page);
+    // Pfeil links zurück zur Gruppe, Esc schließt und gibt den Fokus an den Knopf
+    await page.keyboard.press("ArrowLeft");
+    await expect(beleg).toBeHidden();
+    await expect(menue.getByRole("menuitem", { name: /^Beleg/ })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menue).toBeHidden();
+    await expect(knopf).toBeFocused();
 
-  // Ein Platzhalter landet an der Stelle, an der die Schreibmarke stand, und sie steht dahinter
-  await knopf.click();
-  await menue.getByRole("menuitem", { name: /^Beleg/ }).click();
-  await beleg.getByRole("menuitem", { name: /^\{faellig\}/ }).click();
-  await expect(menue).toBeHidden();
-  await expect(feld).toHaveValue("Bitte {faellig} zahlen.");
-  await expect(feld).toBeFocused();
-  expect(await markeSteht(feld)).toBe("Bitte {faellig}".length);
-});
+    // Ein Platzhalter landet an der Stelle, an der die Schreibmarke stand, und sie steht dahinter
+    await knopf.click();
+    await menue.getByRole("menuitem", { name: /^Beleg/ }).click();
+    await beleg.getByRole("menuitem", { name: /^\{faellig\}/ }).click();
+    await expect(menue).toBeHidden();
+    await expect(feld).toHaveValue("Bitte {faellig} zahlen.");
+    await expect(feld).toBeFocused();
+    expect(await markeSteht(feld)).toBe("Bitte {faellig}".length);
+  });
+  await test.step("„{“ öffnet die Liste an der Schreibmarke: Tippen filtert, Pfeile wählen, Enter und Tab setzen ein, Esc lässt den Text", async () => {
+    await feld.fill("Summe");
+    await feld.press("End");
+    await feld.pressSequentially(" {be");
 
-test("„{“ öffnet die Liste an der Schreibmarke: Tippen filtert, Pfeile wählen, Enter und Tab setzen ein, Esc lässt den Text", async ({ page }) => {
-  const feld = await fusstext(page, "Summe");
-  await feld.press("End");
-  await feld.pressSequentially(" {be");
+    const liste = page.getByRole("listbox", { name: "Platzhalter" });
+    await expect(liste).toBeVisible();
+    await expect(feld).toHaveAttribute("aria-autocomplete", "list");
+    await expect(feld).toHaveAttribute("aria-controls", (await liste.getAttribute("id")) ?? "");
+    const erste = liste.getByRole("option").first();
+    await expect(erste).toContainText("{betrag}");
+    // Die Gruppe steht dabei, der aktive Treffer über aria-activedescendant, die Zahl der Treffer als Ansage
+    await expect(erste).toContainText("Beleg");
+    await expect(feld).toHaveAttribute("aria-activedescendant", (await erste.getAttribute("id")) ?? "");
+    await expect(page.locator(".placeholder-field [aria-live]").filter({ hasText: /^\d+ Platzhalter$/ })).toHaveCount(1);
+    await keineBefunde(page);
 
-  const liste = page.getByRole("listbox", { name: "Platzhalter" });
-  await expect(liste).toBeVisible();
-  await expect(feld).toHaveAttribute("aria-autocomplete", "list");
-  await expect(feld).toHaveAttribute("aria-controls", (await liste.getAttribute("id")) ?? "");
-  const erste = liste.getByRole("option").first();
-  await expect(erste).toContainText("{betrag}");
-  // Die Gruppe steht dabei, der aktive Treffer über aria-activedescendant, die Zahl der Treffer als Ansage
-  await expect(erste).toContainText("Beleg");
-  await expect(feld).toHaveAttribute("aria-activedescendant", (await erste.getAttribute("id")) ?? "");
-  await expect(page.locator(".placeholder-field [aria-live]").filter({ hasText: /^\d+ Platzhalter$/ })).toHaveCount(1);
-  await keineBefunde(page);
+    await feld.press("ArrowDown");
+    await feld.press("ArrowUp");
+    await feld.press("Enter");
+    await expect(liste).toBeHidden();
+    await expect(feld).toHaveValue("Summe {betrag}");
+    await expect(feld).not.toHaveAttribute("aria-activedescendant");
 
-  await feld.press("ArrowDown");
-  await feld.press("ArrowUp");
-  await feld.press("Enter");
-  await expect(liste).toBeHidden();
-  await expect(feld).toHaveValue("Summe {betrag}");
-  await expect(feld).not.toHaveAttribute("aria-activedescendant");
+    // Esc schließt die Liste und lässt das Getippte samt Klammer stehen; weiteres Tippen öffnet sie nicht wieder
+    await feld.pressSequentially(" {");
+    await expect(liste).toBeVisible();
+    await feld.press("Escape");
+    await expect(liste).toBeHidden();
+    await expect(feld).toHaveValue("Summe {betrag} {");
+    await feld.pressSequentially("x");
+    await expect(liste).toBeHidden();
 
-  // Esc schließt die Liste und lässt das Getippte samt Klammer stehen; weiteres Tippen öffnet sie nicht wieder
-  await feld.pressSequentially(" {");
-  await expect(liste).toBeVisible();
-  await feld.press("Escape");
-  await expect(liste).toBeHidden();
-  await expect(feld).toHaveValue("Summe {betrag} {");
-  await feld.pressSequentially("x");
-  await expect(liste).toBeHidden();
+    // Tab setzt ein und bleibt im Feld
+    await feld.press("Backspace");
+    await feld.press("Backspace");
+    await feld.pressSequentially("{num");
+    await expect(liste.getByRole("option").first()).toContainText("{nummer}");
+    await feld.press("Tab");
+    await expect(feld).toHaveValue("Summe {betrag} {nummer}");
+    await expect(feld).toBeFocused();
 
-  // Tab setzt ein und bleibt im Feld
-  await feld.press("Backspace");
-  await feld.press("Backspace");
-  await feld.pressSequentially("{num");
-  await expect(liste.getByRole("option").first()).toContainText("{nummer}");
-  await feld.press("Tab");
-  await expect(feld).toHaveValue("Summe {betrag} {nummer}");
-  await expect(feld).toBeFocused();
-
-  // Umschalt+Tab geht zurück zum Knopf, ohne etwas einzusetzen
-  await feld.pressSequentially(" {nu");
-  await expect(liste).toBeVisible();
-  await feld.press("Shift+Tab");
-  await expect(liste).toBeHidden();
-  await expect(feld).toHaveValue("Summe {betrag} {nummer} {nu");
-  await expect(page.getByRole("button", { name: KNOPF })).toBeFocused();
-});
-
-test("Am Zeichenlimit setzt der Knopf nichts halb ein, sondern sagt, dass der Platzhalter nicht mehr passt", async ({ page }) => {
-  const feld = await fusstext(page, "x".repeat(1995));
-  await feld.focus();
-  await page.getByRole("button", { name: KNOPF }).click();
-  const menue = page.getByRole("menu", { name: KNOPF });
-  await menue.getByRole("menuitem", { name: /^Beleg/ }).click();
-  await page
-    .getByRole("menu", { name: "Beleg", exact: true })
-    .getByRole("menuitem", { name: /^\{nummer\}/ })
-    .click();
-  await expect(feld).toHaveValue("x".repeat(1995));
-  await expect(page.getByText("{nummer} passt nicht mehr, das Feld hat höchstens 2000 Zeichen.")).toBeVisible();
-  await feld.press("Backspace");
-  await expect(page.getByText(/passt nicht mehr/)).toHaveCount(0);
+    // Umschalt+Tab geht zurück zum Knopf, ohne etwas einzusetzen
+    await feld.pressSequentially(" {nu");
+    await expect(liste).toBeVisible();
+    await feld.press("Shift+Tab");
+    await expect(liste).toBeHidden();
+    await expect(feld).toHaveValue("Summe {betrag} {nummer} {nu");
+    await expect(page.getByRole("button", { name: KNOPF })).toBeFocused();
+  });
+  await test.step("Am Zeichenlimit setzt der Knopf nichts halb ein, sondern sagt, dass der Platzhalter nicht mehr passt", async () => {
+    await feld.fill("x".repeat(1995));
+    await feld.focus();
+    await page.getByRole("button", { name: KNOPF }).click();
+    const menue = page.getByRole("menu", { name: KNOPF });
+    await menue.getByRole("menuitem", { name: /^Beleg/ }).click();
+    await page
+      .getByRole("menu", { name: "Beleg", exact: true })
+      .getByRole("menuitem", { name: /^\{nummer\}/ })
+      .click();
+    await expect(feld).toHaveValue("x".repeat(1995));
+    await expect(page.getByText("{nummer} passt nicht mehr, das Feld hat höchstens 2000 Zeichen.")).toBeVisible();
+    await feld.press("Backspace");
+    await expect(page.getByText(/passt nicht mehr/)).toHaveCount(0);
+  });
+  await test.step("Ein Platzhalter, den das Feld nicht kennt, steht als Hinweis unter dem Feld, ohne das Speichern zu sperren", async () => {
+    await feld.fill("Danke, {foo} und {nummer}");
+    await expect(page.getByText("{foo} kennt Haben hier nicht und lässt ihn als Text stehen.")).toBeVisible();
+    await expect(feld).not.toHaveAttribute("aria-invalid", "true");
+    await feld.fill("Danke, {nummer}");
+    await expect(page.getByText(/kennt Haben hier nicht/)).toHaveCount(0);
+  });
 });
 
 test("Knapp über der Handy-Breite bleibt jedes Menü im Fenster, notfalls mit Ebenenwechsel", async ({ page }) => {
@@ -177,14 +185,6 @@ test("Ändert sich die Fenstergröße, geht der Fokus aus der Gruppe auf ihren E
   await page.keyboard.press("Escape");
   await expect(menue).toBeHidden();
   await expect(page.getByRole("button", { name: KNOPF })).toBeFocused();
-});
-
-test("Ein Platzhalter, den das Feld nicht kennt, steht als Hinweis unter dem Feld, ohne das Speichern zu sperren", async ({ page }) => {
-  const feld = await fusstext(page, "Danke, {foo} und {nummer}");
-  await expect(page.getByText("{foo} kennt Haben hier nicht und lässt ihn als Text stehen.")).toBeVisible();
-  await expect(feld).not.toHaveAttribute("aria-invalid", "true");
-  await feld.fill("Danke, {nummer}");
-  await expect(page.getByText(/kennt Haben hier nicht/)).toHaveCount(0);
 });
 
 test("Handy: Das Menü wechselt die Ebene, mit „Zurück“ als erstem Punkt, und bleibt im Fenster", async ({ page }) => {

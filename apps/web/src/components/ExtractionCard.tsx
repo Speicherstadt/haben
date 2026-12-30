@@ -6,7 +6,7 @@ import { MAX_TEXT_CHARS } from "../lib/belegauslesung.ts";
 
 type Settings = Awaited<ReturnType<typeof getExtractionSettings>>;
 
-export const EXTRACTION_DOCS = "https://haben.app/einrichtung.html#ki-auslesung-von-belegen";
+export const EXTRACTION_DOCS = "https://haben.app/einrichtung-vorgaben.html#ki-auslesung-von-belegen";
 
 /**
  * Was bei PDFs an den eigenen Dienst geht, nach EXTRACTION_INPUT (#329, extraction-openai.ts › modelInput): Text der

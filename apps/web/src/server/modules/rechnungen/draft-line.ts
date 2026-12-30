@@ -65,6 +65,8 @@ export const invoiceDraftLineSchema = rabattiertePosition.extend({
 /** Position eines Angebots: dazu optional oder Alternative zur Hauptposition davor (null = normale Position) und das Bild des Artikels */
 export const quoteDraftLineSchema = rabattiertePosition.extend({
   kind: z.enum(QUOTE_LINE_KINDS).nullable().default(null),
+  /** Laufende Position (#4218): eigene Summe neben der einmaligen, wird zur wiederkehrenden Rechnung */
+  recurring: z.boolean().default(false),
   /** SHA-256 des Bilds, aus dem Artikel kopiert (#3342); null = keins */
   imageSha256: sha256Schema.nullable().default(null),
   /** Das Bild bleibt an der Position, steht aber nicht auf dem Blatt */

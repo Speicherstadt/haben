@@ -133,7 +133,7 @@ describe("Positionen des Belegformulars (#1975)", () => {
 
   it("speichert ohne leere Zeilen; eine Position mit „davon privat“ geht als Rest und Entnahme mit Verweis", () => {
     const [tarif] = positionenAusDetail(gespeichert.slice(0, 1), [], false, "brutto");
-    const anteil = neuerAnteil(tarif!.key, 99, "40");
+    const anteil = neuerAnteil(tarif!.key, -99, "40");
     const leer = neuePosition([tarif!], 1900);
     const liste = positionenFuerSpeichern([leer, tarif!, anteil], "brutto");
     // 34,99 € zu 40 %: 14,00 € privat (11,76 € + 2,24 €), betrieblich bleiben 17,64 € netto (#2303)

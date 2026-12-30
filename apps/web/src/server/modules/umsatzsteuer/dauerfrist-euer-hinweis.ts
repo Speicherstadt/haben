@@ -1,4 +1,11 @@
-import { dauerfristActive, ustVorauszahlungImVorjahr, type DauerfristSetting, kalenderjahrZeitraum } from "@haben/core";
+import {
+  dauerfristActive,
+  dauerfristActiveAt,
+  dauerfristFromMonth,
+  ustVorauszahlungImVorjahr,
+  type DauerfristSetting,
+  kalenderjahrZeitraum,
+} from "@haben/core";
 import { and, eq, gte, inArray, isNull, lte, notExists, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { schema, type Db, type Tx } from "../../db/index.ts";
@@ -19,7 +26,7 @@ export async function dauerfristEuerHinweis(q: Db | Tx, before: readonly Dauerfr
   const after = [...before.filter((row) => row.year !== setting.year), setting];
   // Ein Stand gilt auch für Folgejahre ohne eigenen Eintrag. Beide möglichen EÜR-Jahre einer Januarzahlung beachten.
   const years = [...new Set(filed.flatMap((row) => [row.year, row.year - 1]))].filter(
-    (year) => dauerfristActive(before, year) !== dauerfristActive(after, year),
+    (year) => dauerfristActive(before, year) !== dauerfristActive(after, year) || dauerfristFromMonth(before, year) !== dauerfristFromMonth(after, year),
   );
   if (years.length === 0) return null;
 
@@ -42,10 +49,11 @@ export async function dauerfristEuerHinweis(q: Db | Tx, before: readonly Dauerfr
     );
   const affected = new Set<number>();
   for (const payment of payments) {
-    const input = { buchungstag: payment.date, zeitraum: { year: payment.year, month: payment.month }, abfluss: payment.amount < 0 };
+    const zeitraum = { year: payment.year, month: payment.month };
+    const input = { buchungstag: payment.date, zeitraum, abfluss: payment.amount < 0 };
     if (
-      ustVorauszahlungImVorjahr({ ...input, dauerfrist: dauerfristActive(before, payment.year) }) !==
-      ustVorauszahlungImVorjahr({ ...input, dauerfrist: dauerfristActive(after, payment.year) })
+      ustVorauszahlungImVorjahr({ ...input, dauerfrist: dauerfristActiveAt(before, zeitraum) }) !==
+      ustVorauszahlungImVorjahr({ ...input, dauerfrist: dauerfristActiveAt(after, zeitraum) })
     ) {
       affected.add(payment.year);
       affected.add(payment.year + 1);

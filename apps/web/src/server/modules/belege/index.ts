@@ -34,8 +34,9 @@ export { belegliste, belegtreffer, countDocuments, listDocuments } from "./beleg
 export { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
 export { pageBookingIssues, bookingIssueList, bookingIssues, type BookingIssue } from "./buchungsreife.ts";
 export { applyPublishedRates, belegKursMonat, kursAusstehend, wartendeKurse } from "./kurs.ts";
-export { documentFileProblem, loadDocumentFile, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
+export { DATEIENDUNG, documentFileProblem, loadDocumentFile, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
 export { zeigtZahlungen } from "./zahlungen-karte.ts";
+export { belegAnhang, belegERechnung } from "./e-rechnung.ts";
 export { duplicateDocument } from "./duplizieren.ts";
 export { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 export { documentIdsByText, searchBelege, searchDocuments, type DocumentHit, type RecurringDocumentHit } from "./search.ts";
@@ -106,6 +107,7 @@ export { supplierDocuments } from "./lieferant-belege.ts";
 export { documentReferenceSchema, type DocumentReference } from "./external-reference.ts";
 export { documentNavigation, type DocumentNavigation } from "./navigation.ts";
 export { fetchInbox, runDueInboxFetch } from "./inbox.ts";
+export { dismissSkippedMails, inboxLog, type InboxLogMail, type OpenSkippedMail, openSkippedMails } from "./inbox-protokoll.ts";
 export { deleteInboxSettings, inboxSettingsSchema, inboxSummary, loadInboxSettings, saveInboxSettings } from "./inbox-einstellungen.ts";
 export {
   assertOutgoingOpen,

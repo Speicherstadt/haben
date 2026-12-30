@@ -191,7 +191,8 @@ function Hinterlegt({ year, stichtag, hinterlegt }: { year: number; stichtag: st
       </h3>
       {!hinterlegt && (
         <p className="small muted" style={{ margin: 0 }}>
-          Hast du die Bilanz hochgeladen oder hat die Steuerberatung sie hinterlegt, hältst du hier den Tag fest. Der Schritt „Hinterlegen“ ist damit erledigt.
+          Hast du die Bilanz hochgeladen oder hat die Steuerberatung sie hinterlegt, hältst du hier den Tag fest. Der Schritt „Hinterlegen“ ist damit erledigt,
+          und die Frist steht nicht mehr als offen unter Fristen.
         </p>
       )}
       <AbschlussVermerk art="hinterlegung" year={year} stichtag={stichtag} vermerk={hinterlegt} aktion={aktion} />

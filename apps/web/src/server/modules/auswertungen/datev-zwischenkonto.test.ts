@@ -28,7 +28,7 @@ describe.skipIf(!testDatabaseUrl)(
     let documents: typeof import("../belege/documents.ts");
     let sql: postgres.Sql;
     const actor = "datev-zwischenkonto";
-    const inhaber = { id: actor, role: "inhaber" as const };
+    const inhaber = { id: actor, role: "inhaber" as const, festhalten: true };
     let lauf = 0;
 
     beforeAll(async () => {

@@ -22,7 +22,7 @@ describe("BackupCard: Speicherort (#1331)", () => {
     const html = render({ ...ok, target: { repository: "/backups", local: true } });
     expect(html).toContain("Speicherort");
     expect(html).toContain('Lokal · <span class="mono">/backups</span>');
-    expect(html).toContain('href="https://haben.app/installation-backup.html#repository-auf-einem-zweiten-system"');
+    expect(html).toContain('href="https://haben.app/installation-backup-ziel.html#repository-auf-einem-zweiten-system"');
   });
 
   it("entferntes Repository ohne Hinweis", () => {
@@ -59,7 +59,7 @@ describe("BackupCard: Jahresarchive (#1093)", () => {
 describe("BackupCard: ältere Stände weichen ab (#858)", () => {
   const gescheitert = (message: string) =>
     render({ ...ok, state: "fehler", failed: [{ kind: "restore_check", run: { at, ok: false, snapshot: "4f2a9c1e", bytes: null, message } }] });
-  const anleitung = 'href="https://haben.app/installation-backup.html#wenn-der-vergleich-abweicht"';
+  const anleitung = 'href="https://haben.app/installation-wiederherstellen.html#wenn-der-vergleich-abweicht"';
 
   it("verlinkt bei einer Abweichung, was zu tun ist", () => {
     const html = gescheitert("Die laufende Hash-Kette passt nicht zu 1 von 9 älteren Ständen: 7c1f0b3e vom 20.12.2026 (Eintrag Nr. 4655 fehlt).");

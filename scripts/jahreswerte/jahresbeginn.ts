@@ -11,7 +11,7 @@ import { befund, type Ergebnis, SKILL_JAHRESWERTE, zusammen } from "./abruf.ts";
 
 export interface YearStartState {
   today: Date;
-  /** Jahre mit PAP, `LOHNSTEUER_JAHRE` (packages/core/src/lohnsteuer/index.ts) */
+  /** Jahre, für die Haben Lohnsteuer rechnet, auch vorläufig, `LOHNSTEUER_JAHRE` (packages/core/src/lohnsteuer/index.ts) */
   papYears: readonly number[];
   /** Jahre mit Sozialversicherungswerten, `SOZIALVERSICHERUNG_JAHRE` (packages/core/src/sozialversicherung/index.ts) */
   svYears: readonly number[];

@@ -8,7 +8,8 @@ import { isUniqueViolation } from "../../errors.ts";
 import { deductionIds, type DeductionOptions } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { activeInvoiceByReference } from "./external-sequence.ts";
-import { assertCustomer, insertDraft, lineInputOf } from "./invoice-drafts.ts";
+import { assertCustomer } from "./draft-kunde.ts";
+import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 
 /*
@@ -25,6 +26,9 @@ import type { Invoice, InvoiceLine } from "./invoices.ts";
  */
 export const KI_ASSISTENT_QUELLE = "_haben-ki-assistent";
 
+/** Quellen der Entwürfe aus Store-Abrechnungen (stores/drafts.ts). Haben ordnet Auszahlungen über sie zu (stores/payout.ts) */
+const STORE_QUELLEN: readonly string[] = schema.STORES;
+
 export const externalReferenceSchema = z.object({
   /** Plattform in Kleinbuchstaben, z. B. etsy, ebay, shopify */
   externalSource: z
@@ -32,7 +36,10 @@ export const externalReferenceSchema = z.object({
     .trim()
     .min(1)
     .max(40)
-    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy"),
+    .regex(/^[a-z0-9][a-z0-9._-]*$/, "Plattform in Kleinbuchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, z. B. etsy")
+    // Übernommene Fremdrechnungen: Haben erkennt sie an dieser Quelle und ihrer Nummer als ID, etwa beim Storno
+    .refine((source) => source !== schema.FREMDSYSTEM, { error: () => `„${schema.FREMDSYSTEM}“ ist reserviert für übernommene Rechnungen` })
+    .refine((source) => !STORE_QUELLEN.includes(source), { error: (issue) => `„${String(issue.input)}“ ist reserviert für die Abrechnungen der Stores` }),
   /** Bestell- oder Vorgangsnummer auf der Plattform */
   externalId: z
     .string()

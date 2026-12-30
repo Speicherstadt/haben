@@ -1,8 +1,9 @@
 import { belegartWorte, type InvoiceDocumentType } from "@haben/core";
+import { saveBlob } from "../lib/download.ts";
 import { readInboxOutgoing } from "../server/functions/inbox.ts";
 
 /** „Rechnung-DE-2026090026.pdf“ → „DE-2026090026“, „Gutschrift-GS-2026-12.pdf“ → „GS-2026-12“: die Nummer steht im Dateinamen */
-export const nummerOf = (dateiname: string) => dateiname.replace(/\.pdf$/i, "").replace(/^(rechnung|gutschrift)[-_ ]*/i, "") || dateiname;
+export const nummerOf = (dateiname: string) => dateiname.replace(/\.(pdf|xml)$/i, "").replace(/^(rechnung|gutschrift)[-_ ]*/i, "") || dateiname;
 
 /** Name der Zeile und ihrer Knöpfe: „DE-2026090026“, bei einer mitgeschickten Belegart „Gutschrift GS-2026-12“ (#3744) */
 export const nameOf = (eintrag: { filename: string; documentType: InvoiceDocumentType | null }) =>
@@ -26,16 +27,21 @@ export const eingeliefertOf = (eintrag: Quelle) => {
   return eintrag.herkunft === "beleg" ? `Aus deinem Beleg (${absenderOf(eintrag.sender)})` : `Per E-Mail von ${absenderOf(eintrag.sender)}`;
 };
 
-/** Das PDF einer wartenden Ausgangsrechnung als Datei im Browser */
+/** Das Original einer wartenden Ausgangsrechnung als Datei im Browser */
 export async function dateiOf(id: string): Promise<File> {
   const datei = await readInboxOutgoing({ data: { id } });
   const bytes = Uint8Array.from(atob(datei.base64), (c) => c.charCodeAt(0));
   return new File([bytes], datei.filename, { type: datei.mimeType });
 }
 
-/** Das PDF einer wartenden Ausgangsrechnung in einem neuen Tab, die Adresse gilt eine Minute */
-export async function pdfAnsehen(id: string): Promise<void> {
-  const url = URL.createObjectURL(await dateiOf(id));
+/**
+ * Das PDF einer wartenden Ausgangsrechnung in einem neuen Tab, die Adresse gilt eine Minute. Alles andere wird nur
+ * gespeichert: Eine `blob:`-Adresse läuft im Ursprung von Haben, ein XML mit XHTML darin führte dort Skript aus.
+ */
+export async function originalAnsehen(id: string): Promise<void> {
+  const datei = await dateiOf(id);
+  if (datei.type !== "application/pdf") return saveBlob(new Blob([datei], { type: "application/octet-stream" }), datei.name);
+  const url = URL.createObjectURL(datei);
   window.open(url, "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

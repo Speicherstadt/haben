@@ -246,6 +246,73 @@ describe("Sachentnahme auf den Automatikkonten (#590)", () => {
   }
 });
 
+describe("Sachbezug Dienstwagen auf den Automatikkonten (#3052)", () => {
+  // DATEV SKR03 8611, SKR04 4947 „Verrechnete sonstige Sachbezüge aus Fahrzeug-Gestellung 19 % USt“ sind AM-Konten; 8614
+  // bzw. 4949 „ohne Umsatzsteuer“ nicht (DATEV-Kontenrahmen SKR03 Art.-Nr. 11174 S. 27, SKR04 Art.-Nr. 11175 S. 18)
+  const entry = (aufwand: string, konto: string, ust: string | null) => ({
+    date: "2026-11-30",
+    description: "Lohn November 2026 · Erika Muster (extern abgerechnet)",
+    voucher: "",
+    locked: true,
+    lines: [
+      { account: aufwand, debit: 507_50, credit: 0 },
+      { account: konto, debit: 0, credit: ust ? 426_47 : 507_50 },
+      ...(ust ? [{ account: ust, debit: 0, credit: 81_03 }] : []),
+    ],
+  });
+  for (const [kr, aufwand, konto, ust] of [
+    ["SKR03", "4153", "8611", "1776"],
+    ["SKR04", "6073", "4947", "3806"],
+  ] as const) {
+    it(`${kr} ${konto} mit Umsatzsteuer: BU-Schlüssel 40`, () => {
+      const rows = splitEntry(entry(aufwand, konto, ust), kr);
+      expect(rows.find((r) => r.contraAccount === konto || r.account === konto)?.buKey).toBe("40");
+    });
+  }
+  for (const [kr, aufwand, konto] of [
+    ["SKR03", "4153", "8614"],
+    ["SKR04", "6073", "4949"],
+  ] as const) {
+    it(`${kr} ${konto} ohne Umsatzsteuer: kein BU-Schlüssel`, () => {
+      const rows = splitEntry(entry(aufwand, konto, null), kr);
+      expect(rows.find((r) => r.contraAccount === konto || r.account === konto)?.buKey ?? "").toBe("");
+    });
+  }
+
+  // Die ganze Buchung der eigenen Abrechnung (#2293): 5.500 € Barlohn und 500 € Sachbezug, wie in lohn-buchung.test.ts
+  for (const [kr, lohn, aufwand, verbLohn, verbSteuer, ust, erloes] of [
+    ["SKR03", "4124", "4153", "1740", "1741", "1776", "8611"],
+    ["SKR04", "6024", "6073", "3720", "3730", "3806", "4947"],
+  ] as const) {
+    it(`${kr}: die ganze Lohnbuchung, der Erlös netto mit BU-Schlüssel 40 und die Umsatzsteuer als eigener Satz`, () => {
+      const rows = splitEntry(
+        {
+          date: "2026-10-31",
+          description: "Lohn Oktober 2026 · Erika Muster",
+          voucher: "",
+          locked: true,
+          lines: [
+            { account: lohn, debit: 5500_00, credit: 0 },
+            { account: aufwand, debit: 500_00, credit: 0 },
+            { account: verbLohn, debit: 0, credit: 4094_64 },
+            { account: verbSteuer, debit: 0, credit: 1405_36 },
+            { account: ust, debit: 0, credit: 79_83 },
+            { account: erloes, debit: 0, credit: 420_17 },
+          ],
+        },
+        kr,
+      );
+      // BU-Schlüssel 40 hebt die Automatik des Erlöskontos auf: Die Steuer steht als eigener Satz, nicht doppelt
+      expect(rows.map((r) => [r.amount, r.side, r.account, r.contraAccount, r.buKey])).toEqual([
+        [4094_64, "S", lohn, verbLohn, ""],
+        [1405_36, "S", lohn, verbSteuer, ""],
+        [420_17, "S", aufwand, erloes, "40"],
+        [79_83, "S", aufwand, ust, ""],
+      ]);
+    });
+  }
+});
+
 describe("Private Kfz-Nutzung und Entnahme einer Anlage auf den Automatikkonten (#1970)", () => {
   // DATEV-Kontenrahmen 2026 (SKR03 Art.-Nr. 11174, SKR04 Art.-Nr. 11175): SKR03 8921, SKR04 4645 „Verwendung von Gegenständen
   // für Zwecke außerhalb des Unternehmens 19 % USt (Fahrzeug-Nutzung)“ sind AM-Konten, 8924 bzw. 4639 „ohne USt“ KU-Konten

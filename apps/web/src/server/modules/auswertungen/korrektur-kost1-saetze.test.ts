@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
+import * as korrekturen from "../bank/rest-nach-korrekturen.ts";
 import { FAELLE, kost1Korrektur, LEHRE, minus, OHNE, type Position, PV } from "./test-kost1-korrektur.ts";
 import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
 
@@ -7,9 +9,16 @@ import { actor, umgebung } from "./test-korrektur-ausbuchung.ts";
  * Ist alles erledigt, hat jede Kostenstelle brutto ihr Entgelt bekommen, aber nicht jeder Satz geht für sich auf (#4268). Zu viel
  * Bezahltes behält zuerst, wem es zu diesem Satz schon zugefallen war. Eine Position ohne Kostenstelle zählt dabei wie eine Kostenstelle.
  */
-describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welchen Steuersatz trägt (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welchen Steuersatz trägt (Postgres, Altfälle vor #3962)", () => {
   const u = umgebung();
   const { firma, rechnung, korrektur, verrechne, zahle, steuer } = kost1Korrektur(u);
+  // Vor #3962 trugen Zahlungen den vollen Mix, auch wenn der Kunde die Korrektur abgezogen hatte.
+  // Nur die Zahlung so erzeugen. Ihre spätere Verrechnung, Aufhebung und Erstattung laufen unverändert.
+  async function zahleWieVor3962(...args: Parameters<typeof zahle>) {
+    using alt = vi.spyOn(korrekturen, "nachOffenenKorrekturen");
+    alt.mockImplementation((mix) => mix);
+    return await zahle(...args);
+  }
   const FORMEN = FAELLE.filter((f) => f.leistung && f.versteuerung === "ist").flatMap((fall) =>
     (["einzelunternehmen", "gmbh"] as const).map((rechtsform) => ({ ...fall, rechtsform })),
   );
@@ -19,18 +28,31 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
   };
   const OHNE7: Position = { ...OHNE, satz: 700 };
 
+  nachts.each(FORMEN)(
+    "$kontenrahmen/ist, $rechtsform: Die nächste Rate gleicht die frühere Aufteilung der ersten aus",
+    async (fall) => {
+      await alsFirma(fall);
+      const id = await rechnung([PV, LEHRE, OHNE7]);
+      await korrektur(id);
+      await zahleWieVor3962(id, 70_800, "2026-09-10");
+      await zahle(id, 58_900, "2026-09-12");
+      expect((await steuer()).faellig).toEqual({ PV: 19_000, ohne: 700 });
+    },
+    60_000,
+  );
+
   /*
    * 1.000,00 € „PV“ und 100,00 € „LEHRE“ zu 19 %, 100,00 € ohne Kostenstelle zu 7 % (1.416,00 €). Von 1.297,00 € sind 1.198,99 € zu 19 %
    * (191,44 €) und 98,01 € zu 7 % (6,41 €) bezahlt. „PV“ stehen 1.190,00 € zu, ohne Kostenstelle 107,00 €: Die 8,99 € zu 19 % (1,44 €)
    * füllen die 98,01 € auf.
    */
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: „LEHRE“ zurückgenommen, ohne Kostenstelle bleibt ihr Entgelt",
     async (fall) => {
       await alsFirma(fall);
       const id = await rechnung([PV, LEHRE, OHNE7]);
       const erste = await korrektur(id);
-      await zahle(id, 129_700, "2026-09-12");
+      await zahleWieVor3962(id, 129_700, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 19_000, ohne: 785 });
       await verrechne(id, erste, 11_900);
       // 50,00 € „PV“ zurück: 9,50 €
@@ -41,14 +63,14 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
   );
 
   // Bezahlt wie oben, 708,00 € und 589,00 €. Ohne die ersten bleiben 86,94 € und 2,91 €; von den 86,94 € hat „PV“ 1.190,00 / 1.198,99
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Platzt danach die erste Zahlung, bleibt „LEHRE“ bei null",
     async (fall) => {
       await alsFirma(fall);
       const id = await rechnung([PV, LEHRE, OHNE7]);
       const geplatzt = await zahle(id, 70_800, "2026-09-10");
       const erste = await korrektur(id);
-      await zahle(id, 58_900, "2026-09-12");
+      await zahleWieVor3962(id, 58_900, "2026-09-12");
       await verrechne(id, erste, 11_900);
       const [zeile] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${geplatzt}`;
       await u.bank.reverseAllocation(actor, zeile!.id, "2026-10-20");
@@ -58,13 +80,13 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
   );
 
   // Dieselbe Rechnung, die Korrektur mindert „PV“ um 100,00 €, eine zweite um 50,00 €: „LEHRE“ behält 100,00 € × 19 %, „PV“ hat 850,00 € × 19 %
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Nur „PV“ gemindert, „LEHRE“ und ohne Kostenstelle behalten ihr Entgelt",
     async (fall) => {
       await alsFirma(fall);
       const id = await rechnung([PV, LEHRE, OHNE7]);
       await korrektur(id, [{ ...PV, netto: -10_000 }]);
-      await zahle(id, 129_700, "2026-09-12");
+      await zahleWieVor3962(id, 129_700, "2026-09-12");
       await zahle(await korrektur(id, [{ ...PV, netto: -5_000 }]), -5_950, "2026-10-03");
       expect((await steuer()).faellig).toEqual({ PV: 16_150, LEHRE: 1_900, ohne: 785 });
     },
@@ -76,7 +98,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
    * 7 % um. In den 1.665,00 € stecken 1.148,61 € zu 19 % und 516,39 € zu 7 % (33,78 €). „PV“ behält davon 1.130,00 € zu 19 % (180,42 €), der
    * anderen fehlen zu 535,00 € noch 18,61 € (2,97 €).
    */
-  it.each(FORMEN.flatMap((fall) => ([undefined, "LEHRE"] as const).map((andere) => ({ ...fall, andere }))))(
+  it.each(paarweise(FORMEN.flatMap((fall) => ([undefined, "LEHRE"] as const).map((andere) => ({ ...fall, andere })))))(
     "$kontenrahmen/ist, $rechtsform, andere Position: $andere: Stellt die Korrektur „PV“ auf 7 % um, behält „PV“ die bezahlten 19 %",
     async ({ andere, ...fall }) => {
       await alsFirma(fall);
@@ -85,7 +107,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
         { ...PV, netto: -50_000 },
         { ...PV, satz: 700, netto: 50_000 },
       ]);
-      await zahle(id, 166_500, "2026-09-12");
+      await zahleWieVor3962(id, 166_500, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 18_042, [andere ?? "ohne"]: 3_675 });
     },
     60_000,
@@ -105,7 +127,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
         { ...PV, netto: -50_000 },
         { ...PV, satz: 700, netto: 50_000 },
       ]);
-      await zahle(id, 216_500, "2026-09-12");
+      await zahleWieVor3962(id, 216_500, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 18_042, LEHRE: 3_636, ohne: 215 });
     },
     60_000,
@@ -120,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
       const id = await rechnung([PV, { ...LEHRE, satz: 700 }]);
       await zahle(id, 60_000, "2026-09-10");
       await korrektur(id, [minus(PV), { ...PV, satz: 700 }]);
-      await zahle(id, 57_700, "2026-09-12");
+      await zahleWieVor3962(id, 57_700, "2026-09-12");
       expect((await steuer()).faellig).toEqual({ PV: 17_084, LEHRE: 793 });
     },
     60_000,
@@ -131,14 +153,14 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
    * auch „LEHRE“ zurück, erstattet wird zu 19 % (85,42 €). Zusammen bleiben −26,50 € und 10,86 €, brutto null. Beides teilt sich wie die
    * Rechnung, 1.190 : 535, damit bei keiner Kostenstelle ein Entgelt stehen bleibt.
    */
-  it.each(FORMEN)(
+  nachts.each(FORMEN)(
     "$kontenrahmen/ist, $rechtsform: Ist alles zurückgenommen und erstattet, teilt sich der Rest wie die Rechnung",
     async (fall) => {
       await alsFirma(fall);
       const lehre: Position = { ...LEHRE, satz: 700, netto: 50_000 };
       const id = await rechnung([PV, lehre]);
       const erste = await korrektur(id, [minus(PV)]);
-      await zahle(id, 53_500, "2026-09-12");
+      await zahleWieVor3962(id, 53_500, "2026-09-12");
       await korrektur(id, [minus(lehre)]);
       await zahle(erste, -53_500, "2026-10-03");
       expect((await steuer()).faellig).toEqual({ PV: -1_079, LEHRE: -485 });
@@ -160,14 +182,14 @@ describe.skipIf(!testDatabaseUrl)("Welche Kostenstelle nach einer Korrektur welc
     { was: "ganz zurück, 1.000,00 € davor bezahlt", je: 100_000, zurueck: -100_000, raten: [100_000, 119_000], andere: "LEHRE", steuer: [15_319, 2_147] },
     { was: "zur Hälfte zurück", je: 50_000, zurueck: -25_000, raten: [186_250], andere: "LEHRE", steuer: [10_546, 821] },
   ] as const;
-  it.each(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf }))))(
+  nachts.each(paarweise(FORMEN.flatMap((fall) => NUR_NULL.map((ablauf) => ({ ...fall, ...ablauf })))))(
     "$kontenrahmen/ist, $rechtsform, 7 % $was: Wer nur 0 % berechnet hat, bekommt nichts von den 19 %",
     async ({ was: _, je, zurueck, raten, andere, steuer: [pv, rest], ...fall }) => {
       await alsFirma(fall);
       const id = await rechnung([satz("PV", 1900, je), satz("PV", 700, je), satz(andere, 0, 100_000)]);
       if (raten.length > 1) await zahle(id, raten[0], "2026-09-05");
       await korrektur(id, [satz("PV", 700, zurueck)]);
-      await zahle(id, raten.at(-1)!, "2026-09-20");
+      await zahleWieVor3962(id, raten.at(-1)!, "2026-09-20");
       expect((await steuer()).faellig).toEqual({ PV: pv, [andere ?? "ohne"]: rest });
     },
     60_000,

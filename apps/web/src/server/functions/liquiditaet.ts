@@ -1,6 +1,7 @@
 import { ALLE_KUNDEN, ALLE_PLANPOSTEN, HORIZONT_KEYS, inCents, MINDESTBESTAND_MAX, SZENARIO_TAGE_MAX } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { darf } from "../../lib/rollen.ts";
 import {
   deletePlanposten,
   liquiditaetsRueckblick,
@@ -11,7 +12,15 @@ import {
   savePlanposten,
   steuerRuecklageBericht,
 } from "../modules/liquiditaet/index.ts";
-import { ruecklageSatzSchema, setLiquiditaetLohn, setLiquiditaetZahlungsverhalten, setMindestbestand, setRuecklageSatz } from "../modules/stammdaten/index.ts";
+import {
+  gewinnanteileSchema,
+  ruecklageSatzSchema,
+  setGewinnanteile,
+  setLiquiditaetLohn,
+  setLiquiditaetZahlungsverhalten,
+  setMindestbestand,
+  setRuecklageSatz,
+} from "../modules/stammdaten/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 
@@ -81,13 +90,26 @@ export const deletePlanpostenFn = createServerFn({ method: "POST" })
   .validator(planpostenVersionSchema)
   .handler(({ data, context }) => deletePlanposten(context.user.id, data));
 
-/** Steuer-Rücklage (#1629); null außerhalb des Einzelunternehmens. Die Steuerberatung sieht sie lesend */
+/** Steuer-Rücklage (#1629); null außerhalb des Einzelunternehmens. Die Steuerberatung sieht sie lesend, Gewinnanteile nur als Summe */
 export const getSteuerRuecklage = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
-  .handler(() => steuerRuecklageBericht(today()));
+  .handler(async ({ context }) => {
+    const bericht = await steuerRuecklageBericht(today());
+    if (!bericht?.gewinnanteile || darf(context.user.role, "inhaber")) return bericht;
+    return { ...bericht, gewinnanteile: { ...bericht.gewinnanteile, zeilen: [] } };
+  });
 
 /** Prozentsatz vom Gewinn für die Steuer-Rücklage in Basispunkten; null = keiner */
 export const saveRuecklageSatz = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ satz: ruecklageSatzSchema.nullable() }))
   .handler(({ data, context }) => setRuecklageSatz(context.user.email, data.satz));
+
+/**
+ * Geschätzte Gewinnanteile aus Gesellschaften (#4219). Speichern bestätigt sie für das Jahr, das im Formular steht: Eine Seite,
+ * die seit Dezember offen ist, bestätigt sie nicht für das neue
+ */
+export const saveGewinnanteile = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ jahr: z.number().int().min(2000).max(2100), zeilen: gewinnanteileSchema }))
+  .handler(({ data, context }) => setGewinnanteile(context.user.id, data.jahr, data.zeilen));

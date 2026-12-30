@@ -4,11 +4,11 @@ import {
   DARLEHEN_TEIL_KEYS,
   DARLEHEN_ZWECK_KEYS,
   DARLEHENSGEBER_KEYS,
-  darlehenKonto,
   darlehenPosting,
   darlehenStichtagFehler,
   darlehenTeilFehler,
   darlehenText,
+  darlehenTiefstand,
   type Cents,
   type DarlehenTeil,
   type Kontenrahmen,
@@ -16,19 +16,18 @@ import {
   inCents,
   zinsElternDesDarlehens,
 } from "@haben/core";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadOwnAccount, ownAccountAssignmentProblem } from "../eigene-konten/index.ts";
 import { listCostCenters, loadCostCenterCodes, type CostCenterAssignment, type CostCenterCodes } from "../kostenstellen/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { darlehenBewegungen, listLoans, restschuld } from "./darlehen-bestand.ts";
 
 /*
  * Darlehen (Roadmap Platz 13): anlegen, Bestand je Darlehen und die Buchung eines Bankumsatzes als Auszahlung, Tilgung,
- * Zinsen oder Gebühren (packages/core/src/darlehen.ts). Der Bestand ist die Restschuld beim Anlegen plus Auszahlungen
- * minus Tilgungen aus dem Bankabgleich, aufgehobene Zuordnungen heben sich mit ihrer Gegenzeile auf.
+ * Zinsen oder Gebühren (packages/core/src/darlehen.ts). Den Bestand rechnet darlehen-bestand.ts.
  */
 
 export class DarlehenError extends UserError {}
@@ -93,48 +92,30 @@ export async function updateLoanDefaults(actor: string, input: z.infer<typeof lo
   });
 }
 
-/** Bestand je Darlehen: Restschuld beim Anlegen plus Auszahlungen, minus Tilgungen (Vorzeichen wie auf dem Konto) */
-export async function bestaende(ids: string[], q: Db | Tx): Promise<Map<string, Cents>> {
-  if (ids.length === 0) return new Map();
-  const rows = await q
-    .select({ loanId: schema.allocations.loanId, summe: sql<number>`coalesce(sum(${schema.allocations.amount}), 0)`.mapWith(Number) })
-    .from(schema.allocations)
-    .where(sql`${inArray(schema.allocations.loanId, ids)} and ${schema.allocations.loanPart} in ('auszahlung', 'tilgung')`)
-    .groupBy(schema.allocations.loanId);
-  return new Map(rows.map((r) => [r.loanId!, r.summe]));
-}
-
-export async function listLoans(q: Db | Tx = db) {
-  const { kontenrahmen } = await loadCompany(q);
-  const loans = await q.select().from(schema.loans).orderBy(asc(schema.loans.createdAt));
-  const bewegt = await bestaende(
-    loans.map((l) => l.id),
-    q,
-  );
-  return loans.map((l) => ({
-    ...l,
-    account: darlehenKonto({ geber: l.lender, laufzeit: l.term }, kontenrahmen),
-    balance: l.openingBalance + (bewegt.get(l.id) ?? 0),
-  }));
-}
-
 /**
- * Darlehen mit Bestand und den zugeordneten Zahlungen für die Liquiditätsvorschau (#1381): je Zahlung Buchungstag,
- * Teil und Betrag mit dem Vorzeichen des Bankumsatzes. Der Buchungstag, nicht der Wirktag einer Wiederzuordnung: Der Rhythmus
- * der Raten ist der der Abbuchungen. Aufgehobene Zuordnungen und ihre Gegenzeilen zählen nicht.
+ * Zugeordnete Zahlungen, die älteste zuerst: Umsatz, Buchungstag, Teil und Betrag mit dem Vorzeichen des Umsatzes; ohne
+ * `loanId` die aller Darlehen. Der Buchungstag, nicht der Wirktag einer Wiederzuordnung: Der Rhythmus der Raten ist der der
+ * Abbuchungen. Aufgehobene Zuordnungen und ihre Gegenzeilen zählen nicht.
  */
-export async function darlehenZahlungen(q: Db | Tx = db) {
-  const loans = await listLoans(q);
-  const rows = await q.execute<{ loan_id: string; loan_part: DarlehenTeil; amount: number; datum: string }>(sql`
-    select a.loan_id, a.loan_part, a.amount, t.booking_date::text as datum
+export async function zugeordneteZahlungen(q: Db | Tx, loanId?: string) {
+  const rows = await q.execute<{ loan_id: string; umsatz: string; loan_part: DarlehenTeil; amount: number; datum: string }>(sql`
+    select a.loan_id, t.id as umsatz, a.loan_part, a.amount, t.booking_date::text as datum
     from allocations a join bank_transactions t on t.id = a.transaction_id
     where a.kind = 'darlehen' and a.reverses_id is null and not exists (select 1 from allocations r where r.reverses_id = a.id)
+      ${loanId === undefined ? sql`` : sql`and a.loan_id = ${loanId}`}
     order by t.booking_date, a.created_at`);
+  return [...rows].map((r) => ({ loanId: r.loan_id, umsatz: r.umsatz, datum: r.datum, teil: r.loan_part, betrag: Number(r.amount) }));
+}
+
+/** Darlehen mit Bestand und den zugeordneten Zahlungen für die Liquiditätsvorschau (#1381) */
+export async function darlehenZahlungen(q: Db | Tx = db) {
+  const loans = await listLoans(q);
+  const zahlungen = await zugeordneteZahlungen(q);
   return loans.map((l) => ({
     id: l.id,
     name: l.name,
     bestand: l.balance,
-    zahlungen: [...rows].filter((r) => r.loan_id === l.id).map((r) => ({ datum: r.datum, teil: r.loan_part, betrag: Number(r.amount) })),
+    zahlungen: zahlungen.filter((z) => z.loanId === l.id).map(({ datum, teil, betrag }) => ({ datum, teil, betrag })),
   }));
 }
 
@@ -152,8 +133,10 @@ export async function darlehenBuchung(
   if (!loan) throw new DarlehenError("Darlehen nicht gefunden.");
   const stichtag = darlehenStichtagFehler(teil, bank.bookingDate, loan.openingDate);
   if (stichtag) throw new DarlehenError(stichtag);
-  const bestand = loan.openingBalance + ((await bestaende([loan.id], tx)).get(loan.id) ?? 0);
-  const fehler = darlehenTeilFehler(teil, amount, bestand);
+  // Eine Tilgung darf den Bestand an keinem Tag ab dem eigenen übersteigen; eine spätere Auszahlung deckt sie nicht (#325).
+  // Nach dem Tag der Zahlung: Eine heute richtig zugeordnete Auszahlung vom Januar deckt die Rate vom Februar
+  const tief = darlehenTiefstand(restschuld(loan), (await darlehenBewegungen([loan.id], tx, "zahlung")).get(loan.id)!, bank.bookingDate);
+  const fehler = darlehenTeilFehler(teil, amount, tief.bestand, tief.tag);
   if (fehler) throw new DarlehenError(fehler);
   const zinskonto = teil === "zins" ? await eigenesZinskonto(tx, loan, kontenrahmen) : null;
   const kostenstellen = await darlehenKostenstellen(tx, loan, wahl);
@@ -189,10 +172,16 @@ async function darlehenKostenstellen(tx: Tx, loan: typeof schema.loans.$inferSel
 }
 
 /**
- * Vor dem Aufheben von Zuordnungen: Ohne eine Auszahlung dürfen die Tilgungen den Bestand nicht übersteigen, sonst stünde
- * das Darlehen im Minus, obwohl beim Buchen jede Tilgung auf den Bestand begrenzt ist. Erst die Tilgungen aufheben.
+ * Vor dem Aufheben von Zuordnungen am Tag `tag`: Ohne eine Auszahlung dürfen die Tilgungen den Bestand von da an nicht
+ * übersteigen, sonst stünde das Darlehen im Minus, obwohl beim Buchen jede Tilgung auf den Bestand begrenzt ist. Erst die
+ * Tilgungen aufheben. Vor dem Tag ändert die Aufhebung nichts. Wie beim Buchen zählt jede Zahlung an ihrem Tag, auch eine
+ * später umgehängte.
  */
-export async function darlehenAufhebenPruefen(tx: Tx, parts: { loanId: string | null; loanPart: DarlehenTeil | null; amount: Cents }[]): Promise<void> {
+export async function darlehenAufhebenPruefen(
+  tx: Tx,
+  parts: { loanId: string | null; loanPart: DarlehenTeil | null; amount: Cents }[],
+  tag: string,
+): Promise<void> {
   const wirkung = new Map<string, Cents>();
   for (const p of parts) {
     if (p.loanId && (p.loanPart === "auszahlung" || p.loanPart === "tilgung")) wirkung.set(p.loanId, (wirkung.get(p.loanId) ?? 0) - p.amount);
@@ -200,9 +189,10 @@ export async function darlehenAufhebenPruefen(tx: Tx, parts: { loanId: string | 
   if (wirkung.size === 0) return;
   const ids = [...wirkung.keys()];
   const loans = await tx.select().from(schema.loans).where(inArray(schema.loans.id, ids)).for("update");
-  const bewegt = await bestaende(ids, tx);
+  const bewegt = await darlehenBewegungen(ids, tx, "zahlung");
   for (const loan of loans) {
-    if (loan.openingBalance + (bewegt.get(loan.id) ?? 0) + wirkung.get(loan.id)! < 0) {
+    const aenderung = wirkung.get(loan.id)!;
+    if (aenderung < 0 && darlehenTiefstand(restschuld(loan), bewegt.get(loan.id)!, tag).bestand + aenderung < 0) {
       throw new DarlehenError(`Ohne diese Auszahlung wären die Tilgungen von „${loan.name}“ höher als der Bestand; hebe zuerst die Tilgungen auf.`);
     }
   }

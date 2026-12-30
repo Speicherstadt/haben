@@ -7,10 +7,10 @@ export type Serie<T> = { titel: string; fristen: T[] };
 const SERIE_AB = 3;
 
 /** Arten, die je Monat oder Quartal wiederkehren; andere Titel enden auch auf ein Jahr, gehören aber nicht zusammen */
-const WIEDERKEHREND = new Set(["ustva", "lsta", "zm"]);
+const WIEDERKEHREND = new Set(["ustva", "lsta", "zm", "vorauszahlung"]);
 
-/** „Lohnsteuer-Anmeldung Januar 2027“, „Zusammenfassende Meldung 1. Quartal 2027“: Name, Monat oder Quartal, Jahr */
-const TITEL = /^(.+?) (\d\. Quartal|\p{Lu}\p{Ll}+) (\d{4})$/u;
+/** „Lohnsteuer-Anmeldung Januar 2027“, „Zusammenfassende Meldung 1. Quartal 2027“, „Gewerbesteuer-Vorauszahlung 1/2027“: Name, Zeitraum, Trenner, Jahr */
+const TITEL = /^(.+?) (\d\. Quartal|\d(?=\/)|\p{Lu}\p{Ll}+)([ /])(\d{4})$/u;
 
 /** Laufende Nummer des Jahres, Monats bzw. Quartals; sie liegen so weit auseinander, dass sie nie aufeinander folgen */
 function nummer(zeitraum: string, jahr: string): number {
@@ -26,18 +26,18 @@ function nummer(zeitraum: string, jahr: string): number {
  */
 export function fristenSerien<T extends { art: string; titel: string }>(fristen: readonly T[]): (T | Serie<T>)[] {
   const termine = fristen.map((frist) => {
-    const [, name = "", zeitraum = "", jahr = ""] = (WIEDERKEHREND.has(frist.art) && TITEL.exec(frist.titel)) || [];
-    return { frist, name, zeitraum, jahr };
+    const [, name = "", zeitraum = "", trenner = "", jahr = ""] = (WIEDERKEHREND.has(frist.art) && TITEL.exec(frist.titel)) || [];
+    return { frist, name, zeitraum, trenner, jahr };
   });
   return termine.flatMap((termin): (T | Serie<T>)[] => {
-    const { frist, name, zeitraum, jahr } = termin;
+    const { frist, name, zeitraum, trenner, jahr } = termin;
     const gleiche = name ? termine.filter((t) => t.name === name) : [];
     if (gleiche.length < SERIE_AB) return [frist];
     if (gleiche[0] !== termin) return [];
     const letzter = gleiche.at(-1)!;
     const lueckenlos = nummer(letzter.zeitraum, letzter.jahr) - nummer(zeitraum, jahr) === gleiche.length - 1;
-    const von = jahr === letzter.jahr ? zeitraum : `${zeitraum} ${jahr}`;
-    const spanne = lueckenlos ? `${von} bis ${letzter.zeitraum} ${letzter.jahr}` : `ab ${zeitraum} ${jahr}`;
+    const von = jahr === letzter.jahr ? zeitraum : `${zeitraum}${trenner}${jahr}`;
+    const spanne = lueckenlos ? `${von} bis ${letzter.zeitraum}${trenner}${letzter.jahr}` : `ab ${zeitraum}${trenner}${jahr}`;
     return [{ titel: `${name} ${spanne}`, fristen: gleiche.map((t) => t.frist) }];
   });
 }

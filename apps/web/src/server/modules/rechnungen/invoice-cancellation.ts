@@ -1,5 +1,6 @@
 import { belegartWorte, discountedSelection, discountFromColumns, KORREKTUR_MIT_KAUTION, negateDiscount } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
@@ -9,6 +10,7 @@ import { remainingLines } from "./correction-remainder.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import type { CorrectionSelection, LineInput } from "./draft-schema.ts";
 import { copyInvoiceAttachments } from "./attachments.ts";
+import { nachfolgeFormat } from "./fremdrechnung-original.ts";
 import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeDraft } from "./invoice-finalize.ts";
@@ -143,6 +145,8 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           .orderBy(asc(schema.invoiceLines.position))
       : [];
     await prepareCostCenterCodes(tx, [...lines, ...correctionLines]);
+    // Alle Konten vor dem ersten Storno: Ab dessen Audit-Eintrag sperrte das zweite Konto zu spät (#4361)
+    await sperreEigeneKonten(tx, [...lines, ...correctionLines]);
     const stornoOf = async (target: Invoice, targetLines: InvoiceLine[]) => {
       const draft = await insertDraft(
         tx,
@@ -152,7 +156,7 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           serviceFrom: target.serviceFrom,
           serviceTo: target.serviceTo,
           paymentTermDays: 0,
-          format: target.format,
+          format: await nachfolgeFormat(tx, target),
           note: "",
           propertyRetention: target.propertyRetention,
           groupedNumbering: target.groupedNumbering,
@@ -210,7 +214,7 @@ export async function createCorrection(actor: string, id: string, today: string,
         serviceFrom: invoice.serviceFrom,
         serviceTo: invoice.serviceTo,
         paymentTermDays: 0,
-        format: invoice.format,
+        format: await nachfolgeFormat(tx, invoice),
         note: "",
         propertyRetention: invoice.propertyRetention,
         groupedNumbering: invoice.groupedNumbering,

@@ -72,10 +72,14 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
   });
 
   it("speichert das Client Secret nur verschlüsselt, auch nicht im Audit-Log", async () => {
+    await mail.saveMailSettings(actor, { ...smtp, bounceCheck: true });
+    expect((await row()).bounce_check).toBe(true);
     await mail.saveMailSettings(actor, graph);
     const stored = await row();
     expect(stored.transport).toBe("graph");
     expect(stored.host).toBeNull();
+    // Microsoft 365 hat keinen IMAP-Zugang, die Suche nach Zustellberichten geht mit dem Wechsel aus (#4222)
+    expect(stored.bounce_check).toBe(false);
     expect(stored.graph_tenant_id).toBe(GUID);
     expect(Buffer.from(stored.ciphertext).toString("utf8")).not.toContain(SECRET);
     expect(crypto.decrypt(stored.ciphertext).toString("utf8")).toBe(SECRET);
@@ -97,6 +101,25 @@ describe.skipIf(!testDatabaseUrl)("Einstellungen für SMTP und Microsoft Graph (
     await mail.saveMailSettings(actor, graph);
     expect(await reason(mail.saveMailSettings(actor, { ...smtp, password: "" }))).toBe("Das Passwort fehlt.");
     expect(crypto.decrypt((await row()).ciphertext).toString("utf8")).toBe(SECRET);
+  });
+
+  it("schickt ein gespeichertes Geheimnis nie an einen anderen Server oder Tenant", async () => {
+    await mail.saveMailSettings(actor, { ...smtp, sentFolder: "Gesendet" });
+    const vorher = await row();
+    for (const ziel of [{ host: "mail.fremd.example" }, { port: 2525 }, { username: "andere@example.com" }, { imapHost: "imap.fremd.example" }]) {
+      const eingabe = { ...smtp, sentFolder: "Gesendet", ...ziel, password: "" };
+      expect(await reason(mail.saveMailSettings(actor, eingabe)), JSON.stringify(ziel)).toContain("Bitte das Passwort neu eingeben");
+    }
+    expect(await row()).toEqual(vorher);
+    await mail.saveMailSettings(actor, { ...smtp, sentFolder: "Gesendet", fromName: "Neu", password: "" });
+    await mail.saveMailSettings(actor, { ...smtp, host: "mail.neu.example", password: "neues-passwort" });
+    expect(crypto.decrypt((await row()).ciphertext).toString("utf8")).toBe("neues-passwort");
+
+    await mail.saveMailSettings(actor, graph);
+    for (const ziel of [{ graphTenantId: "fremd.onmicrosoft.com" }, { graphClientId: "22222222-2222-4222-8222-222222222222" }]) {
+      expect(await reason(mail.saveMailSettings(actor, { ...graph, ...ziel, clientSecret: "" })), JSON.stringify(ziel)).toBe("Das Client Secret fehlt.");
+    }
+    expect((await row()).graph_tenant_id).toBe(GUID);
   });
 
   it("prüft Tenant und Client", async () => {

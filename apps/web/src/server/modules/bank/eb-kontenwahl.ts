@@ -199,7 +199,12 @@ export async function kontenSpeichern(tx: Tx, z: Zustimmung, uids: string[]): Pr
     // Ein Konto, ein Abruf: Dieselben Konten fallen aus jeder anderen Zustimmung und jeder FinTS- oder Vivid-Verbindung
     ...(await kontenUebernehmen(tx, new Set(accounts.map((a) => a.bankAccountId)), z.id)),
   ];
-  await tx.update(schema.bankConnections).set({ status: "aktiv", accounts, lastError: null }).where(eq(schema.bankConnections.id, z.id));
+  // Ein Konto ohne Abruf macht den nächsten planmäßigen gleich fällig, falls der erste scheitert (syncConnection)
+  const neuerAbruf = accounts.every((a) => a.syncedTo) ? {} : { lastSyncAt: null };
+  await tx
+    .update(schema.bankConnections)
+    .set({ status: "aktiv", accounts, lastError: null, ...neuerAbruf })
+    .where(eq(schema.bankConnections.id, z.id));
   // Schon hier, nicht erst mit dem Abruf danach: Der kann ausbleiben
   await verwaisteVormerkungenLoeschen(tx);
   await uebernommeneVormerkungenLoeschen(tx, accounts, vorher);

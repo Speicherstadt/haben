@@ -37,7 +37,9 @@ describe.skipIf(!testDatabaseUrl)("Nachträgliche Anschaffungskosten: Randfälle
   });
 
   async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", { kleinunternehmer = false, art = "ist", rechtsform = "einzelunternehmen" } = {}) {
-    await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
       cash_entries, iab_zuordnungen, iab_abzuege, asset_additions, asset_depreciations, assets, journal_lines, journal_entries, document_splits,
       document_amounts, documents, cost_centers, betriebe, year_closings, company cascade`;
     await sql`insert into company(id,name,strasse,plz,ort,email,steuernummer,bundesland,versteuerung,kontenrahmen,kleinunternehmer,rechtsform)

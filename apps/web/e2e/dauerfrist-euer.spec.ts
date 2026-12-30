@@ -4,6 +4,7 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten, fristenOeffnen, kontrasteInThemes, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { pickOption } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
 
 /** #652: Hinweis nach dem Speichern; echte Bankzuordnung und übermittelte Jahreserklärung in eigener Datenbank. */
@@ -67,7 +68,7 @@ test("nach Eintragen die betroffene übermittelte EÜR nennen, ohne Speichern zu
       )
     : [{ theme: "light", device: "desktop", viewport: { width: 1440, height: 900 } }];
   for (const { theme, device, viewport } of durchlaeufe) {
-    await dauerfrist.saveDauerfrist("e2e-dauerfrist", { year: 2026, active: false, sondervorauszahlung: null });
+    await dauerfrist.saveDauerfrist("e2e-dauerfrist", { year: 2026, active: false, sondervorauszahlung: null, fromMonth: null });
     await page.setViewportSize(viewport);
     await page.goto("/umsatzsteuer/2026-12");
     await fristenOeffnen(page);
@@ -76,6 +77,8 @@ test("nach Eintragen die betroffene übermittelte EÜR nennen, ohne Speichern zu
     }, theme);
     const card = page.getByRole("region", { name: "Dauerfristverlängerung 2026", exact: true });
     await card.getByLabel("Dauerfristverlängerung besteht für 2026").check();
+    // Ab dem 12.01.2027 ist es für einen Antrag zu spät, dann ist der Betrag nicht mehr vorbelegt
+    await card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" }).fill("0");
     await card.getByRole("button", { name: "Stand speichern", exact: true }).click();
     const status = card.getByRole("status");
     await expect(status).toContainText("für 2026 eingetragen");
@@ -89,7 +92,7 @@ test("nach Eintragen die betroffene übermittelte EÜR nennen, ohne Speichern zu
       });
     }
     expect(await sql`select * from annual_submissions`).toEqual(originalFiling);
-    expect(await dauerfrist.dauerfristFor(2026)).toBe(true);
+    expect(await dauerfrist.dauerfristFor({ year: 2026, month: 12 })).toBe(true);
   }
 });
 
@@ -184,23 +187,121 @@ test("vierteljährlich, ab April monatlich: Sondervorauszahlung eintragen, Kz 39
     await fristenOeffnen(page);
     const card = page.getByRole("region", { name: "Dauerfristverlängerung 2025", exact: true });
     // Termin der Voranmeldung für April ohne die Verlängerung: der 10.05.2025 ist ein Samstag (§ 48 Abs. 1 Satz 1 UStDV)
-    await expect(card).toContainText("bis zum 12.05.2025, dem Termin der Voranmeldung für April 2025 ohne die Verlängerung");
+    await expect(card).toContainText("Die Verlängerung gilt dann für alle Voranmeldungen 2025. Termin der Sondervorauszahlung: 12.05.2025.");
     await card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" }).fill("1.100");
     await card.getByRole("checkbox", { name: "Dauerfristverlängerung besteht für 2025" }).check();
     await card.getByRole("button", { name: "Stand speichern", exact: true }).click();
     await expect(card.getByRole("status")).toContainText("Dauerfristverlängerung für 2025 eingetragen.");
-    expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2025)).toEqual({ year: 2025, active: true, sondervorauszahlung: 110_000 });
+    expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2025)).toEqual({
+      year: 2025,
+      active: true,
+      sondervorauszahlung: 110_000,
+      fromMonth: null,
+    });
     await page.reload();
     await expect(page.locator("#kz-39")).toHaveText(/1\.100,00/);
 
     await page.goto("/umsatzsteuer/2024-Q4");
     await fristenOeffnen(page);
     const quartale = page.getByRole("region", { name: "Dauerfristverlängerung 2024", exact: true });
-    await expect(quartale).toContainText("Bei vierteljährlicher Abgabe beantragst du die Verlängerung einmal, ohne Sondervorauszahlung");
+    await expect(quartale).toContainText("Für 2024 kannst du die Verlängerung nicht mehr beantragen");
+    await expect(quartale).toContainText("Die Verlängerung gilt dann für alle Voranmeldungen 2024. Ohne Sondervorauszahlung.");
     await expect(quartale.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" })).toHaveCount(0);
   } finally {
     await sql`delete from vat_extensions where year in (2024, 2025)`;
     await sql`delete from vat_frequencies where year in (2024, 2025)`;
+  }
+});
+
+test("Dauerfristverlängerung ab Juni eintragen: Mai ohne, Juni mit Verlängerung, die Auswahl behält den Beginn (#2788)", async () => {
+  // Erfundenes Jahr vor 2026, ohne Einstellung monatlich; für einen Antrag ist es zu spät, der Betrag steht beim Eintrag von Hand
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/umsatzsteuer/2025-05");
+    await fristenOeffnen(page);
+    const card = page.getByRole("region", { name: "Dauerfristverlängerung 2025", exact: true });
+    const beginn = card.getByRole("combobox", { name: "Gilt ab der Voranmeldung für" });
+    const betrag = card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" });
+    const speichern = card.getByRole("button", { name: "Stand speichern", exact: true });
+    await expect(beginn).toHaveText("Januar 2025");
+    await pickOption(beginn, "Juni 2025");
+    await expect(card).toContainText("Die Voranmeldungen davor bleiben am 10. nach Ablauf des Zeitraums fällig. Termin der Sondervorauszahlung: 10.07.2025.");
+    // Ohne Betrag fehlte der Abzug in der letzten Voranmeldung (Kz 39)
+    await speichern.click();
+    await expect(betrag).toBeFocused();
+    await expect(betrag).toHaveAttribute("aria-invalid", "true");
+    await betrag.fill("2.400");
+
+    // Der neue Stand kommt verzögert: So lange ist das Formular gesperrt und zeigt weiter Juni, nicht wieder Januar
+    await page.route("**/_serverFn/**", async (route) => {
+      if (route.request().method() === "GET") await new Promise((weiter) => setTimeout(weiter, 1_000));
+      await route.continue();
+    });
+    await speichern.click();
+    await expect(beginn).toBeDisabled();
+    await expect(card.getByRole("status")).toContainText("Dauerfristverlängerung ab der Voranmeldung für Juni 2025 eingetragen.");
+    expect(await beginn.textContent()).toBe("Juni 2025");
+    await expect(speichern).toBeFocused();
+    await page.unroute("**/_serverFn/**");
+    expect((await dauerfrist.loadDauerfrist()).find((s) => s.year === 2025)).toEqual({
+      year: 2025,
+      active: true,
+      sondervorauszahlung: 240_000,
+      fromMonth: 6,
+    });
+    await expect(card).toContainText("Besteht ab der Voranmeldung für Juni 2025, Sondervorauszahlung 2.400,00");
+    await expect(page.getByText("Fällig am Dienstag, 10. Juni 2025.")).toBeVisible();
+
+    // Der 10.08.2025 ist ein Sonntag
+    await page.goto("/umsatzsteuer/2025-06");
+    await expect(page.getByText("Fällig am Montag, 11. August 2025.")).toBeVisible();
+    await fristenOeffnen(page);
+    await expect(beginn).toHaveText("Juni 2025");
+  } finally {
+    await page.unroute("**/_serverFn/**");
+    await sql`delete from vat_extensions where year = 2025`;
+  }
+});
+
+test("Dauerfristverlängerung mit Enter im Betragsfeld gespeichert: Das Feld wechselt über den Antrag, der Fokus geht auf die Meldung (#2788)", async () => {
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/umsatzsteuer/2025-05");
+    await fristenOeffnen(page);
+    const card = page.getByRole("region", { name: "Dauerfristverlängerung 2025", exact: true });
+    const betrag = card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" });
+    await betrag.fill("2.400");
+    await betrag.press("Enter");
+    const meldung = card.getByRole("status");
+    await expect(meldung).toHaveText("Dauerfristverlängerung für 2025 eingetragen.");
+    await expect(meldung).toBeFocused();
+    await expect(betrag).toHaveValue("2.400");
+  } finally {
+    await sql`delete from vat_extensions where year = 2025`;
+  }
+});
+
+test("Voranmeldungszeitraum von vierteljährlich auf monatlich gestellt: Die Karte daneben belegt die Sondervorauszahlung vor (#2788)", async () => {
+  // Nächstes Jahr: Ein Antrag ist noch möglich, und kein anderer Test stellt dort etwas ein
+  const jahr = new Date().getFullYear() + 1;
+  await sql`insert into vat_frequencies (year, from_month, frequency) values (${jahr}, 1, 'vierteljaehrlich')`;
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/umsatzsteuer/${jahr}-Q1`);
+    await fristenOeffnen(page);
+    const card = page.getByRole("region", { name: `Dauerfristverlängerung ${jahr}`, exact: true });
+    const betrag = card.getByRole("textbox", { name: "Sondervorauszahlung (Kz 38, volle Euro)" });
+    await expect(card).toContainText("ohne Sondervorauszahlung");
+    await expect(betrag).toHaveCount(0);
+    const zeitraum = page.getByRole("form", { name: `Voranmeldungszeitraum ${jahr}` });
+    await zeitraum.getByLabel("Zeitraum", { exact: true }).selectOption("monatlich");
+    await zeitraum.getByRole("button", { name: "Zeitraum speichern" }).click();
+    await expect(zeitraum.getByRole("status")).toContainText(`Voranmeldungszeitraum ${jahr} gespeichert.`);
+    await expect(betrag).toHaveValue(/^[\d.]+,00$/);
+    await expect(betrag).not.toHaveAttribute("aria-invalid", "true");
+    await expect(card.getByRole("button", { name: "Stand speichern", exact: true })).toBeEnabled();
+  } finally {
+    await sql`delete from vat_frequencies where year = ${jahr}`;
   }
 });
 

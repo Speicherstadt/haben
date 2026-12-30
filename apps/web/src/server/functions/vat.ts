@@ -32,6 +32,7 @@ import {
   frequencyOverview,
   kleinunternehmerAmMonatsende,
   kz39For,
+  ladeSelbstGeschuldet,
   loadFrequencies,
   meinElsterUstvaWerte,
   periodProblem,
@@ -99,12 +100,13 @@ export const getVatPeriod = createServerFn({ method: "GET" })
     const dauerfrist = await dauerfristOverview(period.year, settings, company);
     // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
     const kleinunternehmer = await kleinunternehmerForMonth(last.year, last.month);
+    const schuldetSelbst = (await ladeSelbstGeschuldet()).imZeitraum(period);
     return {
       period,
       /** Meldezeitraum der Zusammenfassenden Meldung dazu: Quartal oder Kalenderjahr */
       zmZeitraum: zmZeitraumDesMonats(settings, last),
       // Mit Dauerfristverlängerung einen Monat später (§ 46 UStDV)
-      dueDate: dueDate(period, company.bundesland, dauerfrist.active),
+      dueDate: dueDate(period, company.bundesland, await dauerfristFor(period)),
       /** Dauerfristverlängerung und Sondervorauszahlung des Jahres */
       dauerfrist: { ...dauerfrist, unklar: await unklareUebermittlung(SPERRE.dauerfrist(period.year)) },
       /** Übermittlung des Entwurfs, deren Ausgang der Nutzer klären muss (#2941) */
@@ -123,7 +125,9 @@ export const getVatPeriod = createServerFn({ method: "GET" })
       /** Mehrere Betriebe eingeschaltet: Die Seite verweist auf die Umsatzsteuer je Betrieb (#484) */
       betriebe: betriebeAktiv(company),
       /** Zählt der Zeitraum wie bei den Fristen (`voranmeldungenAb`, #2103)? Nur dann wird er ohne Anmeldung überfällig */
-      pflichtig: zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(today()), period, kleinunternehmer),
+      pflichtig: zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(today()), period, kleinunternehmer, schuldetSelbst),
+      /** Kleinunternehmer mit selbst geschuldeter Steuer im Zeitraum (§ 18 Abs. 4a UStG), auch wenn er nicht zur Einstellung passt */
+      schuldetSelbst,
       current,
       returns,
       submissions,
@@ -166,7 +170,7 @@ export const getOverview = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
     const now = new Date();
-    const { period, current, computedKz83, angemeldet, posten, vatPaid, fruehere, voranmeldungenAb, exempt } = await ladeZahllast(today(now), {
+    const { period, current, computedKz83, angemeldet, posten, vatPaid, fruehere, voranmeldungenAb, exempt, schuldetSelbst } = await ladeZahllast(today(now), {
       // Nur die Deckung des Steuerkontos braucht sie
       mitFrueheren: await hatSteuerkonto(),
     });
@@ -185,9 +189,10 @@ export const getOverview = createServerFn({ method: "GET" })
       vatAngemeldet: angemeldet,
       vatFruehere: fruehere,
       vatOpen: posten.map((p) => ({ vatReturnId: p.vatReturnId, year: p.year, month: p.month, offen: p.offen, faellig: p.faellig, berichtigt: p.berichtigt })),
-      dueDate: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
+      dueDate: dueDate(period, company.bundesland, await dauerfristFor(period)),
       voranmeldungenAb,
       exempt,
+      schuldetSelbst,
       /** Vormonat, für den Umsatz in der Übersicht */
       previousMonth: currentFilingPeriod(now),
       // Stand am Ende des Zeitraums: nach der Umstellung zum Jahreswechsel ist der Dezember noch fällig
@@ -208,7 +213,13 @@ export const getOverview = createServerFn({ method: "GET" })
       companyName: company.name,
       mode: elsterMode(),
       /** Überfällige Fristen ohne die, für die die Übersicht eine eigene Aufgabe hat (#2103), dazu bald ablaufende Freigaben zum Kontoabruf */
-      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, link: f.link })),
+      fristenUeberfaellig: (await ueberfaelligeFristen(today(now), period)).map((f) => ({
+        id: f.id,
+        titel: f.titel,
+        datum: f.datum,
+        link: f.link,
+        grund: f.grund,
+      })),
       /** Letzte Kündigungstage der nächsten 30 Tage (#4050) */
       vertragsfristen: (await naheVertragsfristen(today(now))).map((f) => ({ id: f.id, titel: f.titel, datum: f.datum, detail: f.detail, link: f.link })),
       /** USt-IdNrn. von EU-Kunden, die das BZSt nicht gültig nennt (#1489) */
@@ -325,6 +336,8 @@ export const submitVatDauerfrist = createServerFn({ method: "POST" })
       pin: z.string().max(64).optional(),
       sondervorauszahlung: svzSchema,
       berichtigt: z.boolean(),
+      // Monat oder Quartal (41 bis 44) wie in VatPeriod
+      gezeigterBeginn: z.number().int().min(1).max(44).optional(),
     }),
   )
   .handler(({ data, context }) =>
@@ -342,7 +355,7 @@ export const submitVatDauerfrist = createServerFn({ method: "POST" })
 /** Stand der Dauerfristverlängerung von Hand: außerhalb von Haben beantragt oder beendet */
 export const saveVatDauerfrist = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ year: yearSchema, active: z.boolean(), sondervorauszahlung: svzSchema }))
+  .validator(z.object({ year: yearSchema, active: z.boolean(), sondervorauszahlung: svzSchema, fromMonth: z.number().int().min(1).max(12).nullable() }))
   .handler(async ({ data, context }) => saveDauerfrist(context.user.id, data));
 
 /**

@@ -16,6 +16,7 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
+import { abgrenzungAmAlttag, steuerAmAlttag } from "./altbuchung-plan.ts";
 import { grenztErloeseAb } from "./bilanz-kost1.ts";
 import { kettenErloese, schlussAbschlagKostenstellen } from "./rechnungs-kostenstellen.ts";
 import { kette, type Kette, type NeuerBeleg } from "./advance-vat-kette.ts";
@@ -138,6 +139,8 @@ export interface ManagedAdvancePlan {
   abgegrenzt?: boolean;
   /** Die Leistung zählt, auch vordatiert; ein Storno vor der Leistung hebt das auf (planPerformance) */
   mitLeistung?: boolean;
+  /** Tage der festgeschriebenen Leistungen, auch der innergemeinschaftlichen Lieferungen und stornierter Schlussrechnungen */
+  leistungstage?: string[];
   /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
   transitionYear?: number;
   /** Erster Tag des Wirtschaftsjahres `transitionYear` */
@@ -292,11 +295,12 @@ export async function loadAdvanceVatPlan(
     events.push({ ...event, erloesPositionen: erloese?.get(invoiceId) });
   }
   const special = sonderumsatzNachLeistung(original);
-  const changes = advanceUsesPayments(original.taxTreatment)
+  const geplant = advanceUsesPayments(original.taxTreatment)
     ? advanceVatSchedule(total, [...events, ...performance.vat])
     : special
       ? sonderumsatzAenderungen(total, events, performance)
       : [];
+  const changes = await steuerAmAlttag(q, original, geplant);
   const normalWriteOffs = events.flatMap((event) =>
     event.writtenOff?.length ? [{ date: event.date, shares: event.writtenOff.map((share) => ({ ...share, base: -share.base, tax: -share.tax })) }] : [],
   );
@@ -315,6 +319,7 @@ export async function loadAdvanceVatPlan(
     kind: "advance",
     abgegrenzt,
     mitLeistung: performance.balance.length > 0,
+    leistungstage: [...performance.vat, ...performance.balance, ...performance.lieferungen.flatMap((l) => l.leistungen)].map(({ date }) => date),
     invoiceIds: new Set(invoices.map((i) => i.id)),
     kette: {
       ...belege,
@@ -329,7 +334,7 @@ export async function loadAdvanceVatPlan(
           (change) => previewYear !== undefined || change.date >= transitionStart,
         )
       : bilanz
-        ? abgrenzung(erloese?.get(original.id))
+        ? await abgrenzungAmAlttag(q, original, company!.kontenrahmen, korrekturen, abgrenzung(erloese?.get(original.id)))
         : [],
   };
 }

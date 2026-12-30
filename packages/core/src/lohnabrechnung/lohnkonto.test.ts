@@ -20,6 +20,7 @@ const zeile = (monat: number, mehr: Partial<LohnkontoZeile> = {}): LohnkontoZeil
   storno: false,
   merkmale: "StKl I, Kfb 0, ev",
   brutto: 6000_00,
+  sachbezug: 0,
   steuerBrutto: 6000_00,
   steuerfrei: 0,
   pauschalBrutto: 0,
@@ -67,9 +68,29 @@ describe("Lohnkonto (§ 41 EStG, § 4 LStDV)", () => {
     expect(zeilen).toContain("Geburtsdatum;12.04.1980");
     expect(zeilen).toContain("Anschrift;Lindenweg 1, 28195 Bremen");
     expect(zeilen).toContain(
-      "Tag der Zahlung;Zeitraum;Art;Merkmale;Bruttoarbeitslohn;Steuerpflichtig;Steuerfrei;Pauschal besteuert;Lohnsteuer;Solidaritätszuschlag;Kirchensteuer;Pauschsteuer;SV Arbeitnehmer;SV Arbeitgeber;Netto",
+      "Tag der Zahlung;Zeitraum;Art;Merkmale;Bruttoarbeitslohn;davon Sachbezug Dienstwagen;Steuerpflichtig;Steuerfrei;Pauschal besteuert;Lohnsteuer;Solidaritätszuschlag;Kirchensteuer;Pauschsteuer;SV Arbeitnehmer;SV Arbeitgeber;Netto",
     );
-    expect(zeilen).toContain("28.10.2026;10/2026;Abrechnung;StKl I, Kfb 0, ev;6000,00;6000,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
-    expect(zeilen).toContain("Summe;;;;6000,00;6000,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
+    expect(zeilen).toContain("28.10.2026;10/2026;Abrechnung;StKl I, Kfb 0, ev;6000,00;0,00;6000,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
+    expect(zeilen).toContain("Summe;;;;6000,00;0,00;6000,00;0,00;0,00;1289,33;0,00;116,03;0,00;0,00;0,00;4594,64");
+  });
+
+  // § 4 Abs. 2 Nr. 3 LStDV: Arbeitslohn getrennt nach Barlohn und Sachbezügen; der Barlohn ist das Brutto ohne die Spalte „davon“
+  it("führt den Sachbezug Dienstwagen als „davon“ neben dem Bruttoarbeitslohn und rechnet ein Storno heraus (#2293)", () => {
+    const mit = zeile(10, { brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 });
+    const storno = zeile(10, { zahltag: "2026-11-03", storno: true, brutto: -6609_00, sachbezug: -609_00, steuerBrutto: -6609_00 });
+    const k = lohnkonto(2026, ERIKA, [mit, storno, zeile(11, { zahltag: "2026-11-27", brutto: 6609_00, sachbezug: 609_00, steuerBrutto: 6609_00 })]);
+    expect(k.summe.sachbezug).toBe(609_00);
+    expect(k.summe.brutto).toBe(6609_00);
+    const csv = lohnkontoCsv(k)
+      .replace(/^\uFEFF/, "")
+      .split("\r\n");
+    expect(csv.find((z) => z.startsWith("28.10.2026;"))).toContain(";6609,00;609,00;6609,00;");
+    expect(csv.find((z) => z.startsWith("03.11.2026;"))).toContain(";-6609,00;-609,00;-6609,00;");
+    expect(csv.find((z) => z.startsWith("Summe;"))).toContain(";6609,00;609,00;6609,00;");
+    // Satz 2: Abgabezeitraum, Wert und Entgelt stehen als Angabe im Kopf, ohne Sachbezug fehlt die Zeile
+    expect(csv).toContain(
+      "Sachbezug Dienstwagen;laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers",
+    );
+    expect(lohnkontoCsv(lohnkonto(2026, ERIKA, [zeile(10)]))).not.toContain("\r\nSachbezug Dienstwagen;");
   });
 });

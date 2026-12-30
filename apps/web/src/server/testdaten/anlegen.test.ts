@@ -15,7 +15,7 @@ vi.mock("../modules/belege/extraction.ts", async (importOriginal) => ({
   }),
 }));
 
-// `bun run dev:daten` (docs/entwicklung.md, Testdaten): jede Editorseite hat danach etwas zu zeigen
+// `bun run dev:daten` (docs/entwicklung-umgebung.md, Testdaten): jede Editorseite hat danach etwas zu zeigen
 describe.skipIf(!testDatabaseUrl)("Testdaten für den Dev-Server (Postgres)", () => {
   let sql: postgres.Sql;
   let anlegen: typeof import("./anlegen.ts");

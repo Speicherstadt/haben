@@ -6,6 +6,7 @@ import {
   istBankSachkonto,
   EXPENSE_CATEGORIES,
   LOHN_KONTO_NAMEN,
+  LOHN_SACHBEZUG_KONTO_NAMEN,
   mitGeldkontoName,
   pauschaleKontoNamen,
   PRIVATE_USE_ACCOUNT_NAMES,
@@ -49,6 +50,7 @@ const EXTRA_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     ...SACHENTNAHME_KONTO_NAMEN.SKR03,
     ...pauschaleKontoNamen("SKR03"),
     ...LOHN_KONTO_NAMEN.SKR03,
+    ...LOHN_SACHBEZUG_KONTO_NAMEN.SKR03,
     ...STEUER_KONTO_NAMEN.SKR03,
     ...DARLEHEN_KONTO_NAMEN.SKR03,
   },
@@ -71,6 +73,7 @@ const EXTRA_NAMES: Record<Kontenrahmen, Record<string, string>> = {
     ...SACHENTNAHME_KONTO_NAMEN.SKR04,
     ...pauschaleKontoNamen("SKR04"),
     ...LOHN_KONTO_NAMEN.SKR04,
+    ...LOHN_SACHBEZUG_KONTO_NAMEN.SKR04,
     ...STEUER_KONTO_NAMEN.SKR04,
     ...DARLEHEN_KONTO_NAMEN.SKR04,
   },
@@ -228,10 +231,12 @@ export async function loadJournal(year: number, month: number) {
   await refreshOwnAccountNames();
   // Ein Monat im Kalender, wie ihn die Seite Buchungen wählt; unabhängig vom Wirtschaftsjahr
   const { start, end } = periodRange({ year, month });
+  // Ein vertipptes Jahr vor 1000 braucht vier Stellen, sonst liest Postgres „26-11-01“ als 2026
+  const [ab, vor] = [start.padStart(10, "0"), end.padStart(10, "0")];
   const entries = await db
     .select()
     .from(schema.journalEntries)
-    .where(and(gte(schema.journalEntries.date, start), lt(schema.journalEntries.date, end)))
+    .where(and(gte(schema.journalEntries.date, ab), lt(schema.journalEntries.date, vor)))
     .orderBy(desc(schema.journalEntries.date), desc(schema.journalEntries.createdAt));
   const lines = entries.length
     ? await db

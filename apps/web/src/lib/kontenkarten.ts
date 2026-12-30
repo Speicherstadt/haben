@@ -12,7 +12,7 @@ export const VERALTET_TAGE = 7;
 const DRINGEND_TAGE = 7;
 
 /**
- * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Stripe, PayPal, App Store, Google Play, Etsy Payments, Amazon. Heute aus den Tabellen je Weg zusammengestellt;
+ * Ein Zugang, der ein Konto abruft: FinTS, Enable Banking, Vivid, Stripe, PayPal, App Store, Google Play, Etsy Payments, Amazon. Heute aus den Tabellen je Weg zusammengestellt;
  * eine gemeinsame Tabelle der Verbindungen (#1729) liefert später dieselben Felder.
  */
 export type KontoZugang = {
@@ -20,7 +20,7 @@ export type KontoZugang = {
   /** Art und ID der Verbindung, damit Karte und Seite Verbindungen sie abrufen oder bearbeiten können */
   art: ZugangArt;
   verbindungId: string;
-  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Stripe“, „PayPal“, „App Store“ */
+  /** Wie der Weg auf der Karte heißt: „FinTS“, „Abruf“, „Vivid“, „Stripe“, „PayPal“, „App Store“ */
   weg: string;
   /** Letzter erfolgreicher Abruf */
   lastSyncAt: string | Date | null;
@@ -28,6 +28,8 @@ export type KontoZugang = {
   fehler: string | null;
   /** Die Bank wartet auf eine Freigabe, etwa eine TAN (FinTS) */
   freigabe?: boolean;
+  /** Nach einem Fehlschlag ruft Haben beim nächsten planmäßigen Abruf von selbst wieder ab; sonst braucht es erst einen neuen Zugang */
+  versuchtWieder?: boolean;
   /** Zustimmung abgelaufen (Enable Banking) */
   abgelaufen?: boolean;
   /** Ende der Zustimmung, nur wenn es bald kommt (Enable Banking) */
@@ -41,7 +43,7 @@ export type KontoZugang = {
  * und Google Play (#2900), Etsy Payments und Amazon (#3138). `verbindungId` ist der Store bzw. `etsy` oder `amazon`; einen Abruf am
  * Konto gibt es nicht, nur die Verbindung.
  */
-export type ZugangArt = "enablebanking" | "fints" | "psp" | "store";
+export type ZugangArt = "enablebanking" | "fints" | "vivid" | "psp" | "store";
 
 export type KontoEingabe = {
   id: string;
@@ -80,7 +82,7 @@ export type Kontokarte = {
   vorbehalt: string | null;
   status: KartenStatus | null;
   /** Verbindung, die das Konto abruft; null bei einem Konto, das nur Dateien bekommt */
-  zugang: { art: ZugangArt; verbindungId: string } | null;
+  zugang: Pick<KontoZugang, "art" | "verbindungId" | "versuchtWieder"> | null;
   /** Fehler des letzten Abrufs im Wortlaut, für den Hinweis zum gewählten Konto */
   fehler: string | null;
   /** Haben nimmt für das Konto keine Datei an, mit und ohne Zugang (#3940) */
@@ -228,7 +230,7 @@ export function kontenkarten(input: {
       vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
       // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
       status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt),
-      zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId } : null,
+      zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId, versuchtWieder: zugang.versuchtWieder } : null,
       fehler: zugang?.fehler ?? null,
       // In ein Konto mit Testdaten kommt keine Datei: Echte Umsätze ließen sich dort nicht mehr trennen (#4175)
       ohneDatei: testdaten || (anbieter !== null && ohneDateiImport(anbieter)),

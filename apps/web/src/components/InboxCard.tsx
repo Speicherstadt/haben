@@ -2,15 +2,15 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent, type ComponentProps } from "react";
 import { formatDateTime } from "../lib/format.ts";
-import { abrufText } from "../lib/postfach-abruf.ts";
+import { abrufText, ungelesenText } from "../lib/postfach-abruf.ts";
 import { useAction, type Notice } from "../lib/use-action.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { ErrorBanner } from "./ErrorBanner.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 import { fetchInboxNow, removeInbox, saveInbox, type getInbox } from "../server/functions/inbox.ts";
 import { Field } from "./Field.tsx";
+import { InboxLog } from "./InboxLog.tsx";
 import { type InboxTransport, InboxZugang } from "./InboxZugang.tsx";
-import { Status, type StatusTone } from "./Status.tsx";
 import { nachPruefung } from "../lib/felder-pruefen.ts";
 
 type Data = Awaited<ReturnType<typeof getInbox>>;
@@ -20,8 +20,8 @@ type AfterFetch = "seen" | "move" | "delete" | "keep";
 /** Absenderfreigabe aus dem Textfeld: Einträge durch Komma, Semikolon oder Leerraum getrennt */
 const absender = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
 
-/** Postfach, aus dem Haben Belege abholt (IMAP oder Microsoft 365), mit dem Protokoll der letzten Abrufe */
-export function InboxCard({ data }: { data: Data }) {
+/** Postfach, aus dem Haben Belege abholt (IMAP oder Microsoft 365), mit dem Protokoll der abgerufenen Mails; `skipped`: nur übersprungene */
+export function InboxCard({ data, skipped }: { data: Data; skipped: boolean }) {
   const router = useRouter();
   const save = useServerFn(saveInbox);
   const fetchNow = useServerFn(fetchInboxNow);
@@ -147,7 +147,7 @@ export function InboxCard({ data }: { data: Data }) {
           </button>
         </div>
       </form>
-      <AbgerufeneMails mails={data.last} />
+      <InboxLog log={data.log} skipped={skipped} />
     </>
   );
 }
@@ -197,8 +197,7 @@ function InboxSections({ data, transport, setTransport, server, afterFetch, setA
         </label>
         {s?.lastRunAt && (
           <p className="small muted">
-            Zuletzt abgerufen {formatDateTime(s.lastRunAt)}
-            {s.lastRejected > 0 && `, ${s.lastRejected} ${s.lastRejected === 1 ? "Mail" : "Mails"} nicht freigegebener Absender ungelesen gelassen`}
+            Zuletzt abgerufen {formatDateTime(s.lastRunAt)}.{ungelesenText({ rejected: s.lastRejected, withoutReceipt: s.lastWithoutReceipt })}
           </p>
         )}
         <NoticeBanner notice={notice} />
@@ -317,39 +316,5 @@ function AbsenderFeld({ settings }: { settings: Settings }) {
         </p>
       </details>
     </>
-  );
-}
-
-/** Wie ein protokollierter Abruf in der Liste heißt: Belege, übersprungen oder fehlgeschlagen */
-function mailStatus(m: Data["last"][number]): { tone: StatusTone; text: string; detail?: string } {
-  if (m.documentIds.length > 0) return { tone: "ok", text: `${m.documentIds.length} ${m.documentIds.length === 1 ? "Beleg" : "Belege"}` };
-  // Aus dem Ausgangsordner entsteht kein Beleg: ohne Dublette und ohne Grund wartet jede Datei auf „Übernehmen“
-  if (m.direction === "ausgang" && m.skipped.length === 0 && m.duplicates === 0) return { tone: "ok", text: "Zum Übernehmen" };
-  const grund = m.skipped.join("; ");
-  if (grund.startsWith("Verarbeitung fehlgeschlagen"))
-    return { tone: "danger", text: "Fehlgeschlagen", detail: grund.replace(/^Verarbeitung fehlgeschlagen: /, "") };
-  return { tone: "neutral", text: m.duplicates > 0 ? "Schon vorhanden" : "Übersprungen", detail: grund || undefined };
-}
-
-/** Die zuletzt abgerufenen Mails mit dem, was daraus wurde */
-function AbgerufeneMails({ mails }: { mails: Data["last"] }) {
-  if (mails.length === 0) return null;
-  return (
-    <section className="card" aria-labelledby="inbox-mails">
-      <h2 id="inbox-mails">Abgerufene Mails</h2>
-      <ul className="stack small" style={{ margin: 0, padding: 0, listStyle: "none" }}>
-        {mails.map((m) => {
-          const status = mailStatus(m);
-          return (
-            <li key={m.id} style={{ overflowWrap: "anywhere" }}>
-              <span className="muted">{formatDateTime(m.createdAt)}</span> · {m.subject || "(ohne Betreff)"} <span className="muted">von {m.sender}</span>{" "}
-              <Status tone={status.tone} inline detail={status.detail}>
-                {status.text}
-              </Status>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }

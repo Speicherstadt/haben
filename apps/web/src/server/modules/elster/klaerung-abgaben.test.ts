@@ -121,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Unklare Übermittlung klären: Abgaben (Postg
     await sql`insert into annual_submissions (form, year, kind, ok, code, message, figures, request_xml, response_xml, server_response_xml)
       values ('euer', 2026, 'send', true, 0, 'ok', '{}'::jsonb, '', '', '')`;
     const { id } = await beimSendenBeendet(sql, (c) =>
-      dauerfrist.submitDauerfrist(actor, c, { ...optionen, year: 2026, sondervorauszahlung: 400_000, berichtigt: false }),
+      dauerfrist.submitDauerfrist(actor, c, { ...optionen, year: 2026, sondervorauszahlung: 400_000, berichtigt: false }, "2026-01-15"),
     );
     await elster.auftragStand(id);
     expect(await klaeren(id, "angekommen")).toContain("EÜR 2026");
