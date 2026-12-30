@@ -54,5 +54,5 @@ Bei Ist-Betrag 0 und einem Plan ungleich 0 steht bei der Abweichung kein Prozent
 Ein Klick auf eine Zeile zeigt, woher ihr Planbetrag kommt, etwa „Dauerbelege“, „Bisherige Buchungen 2025, +5,0 %“ oder „Von Hand“.
 
 - „–“ steht in Zeilen, die niemand plant, etwa Umsatzsteuer und Vorsteuer. In EÜR-Jahren vergleichst du deshalb das **Ergebnis ohne Umsatzsteuer**, das nur hier steht.
-- In Bilanzjahren enthalten Summen und Ergebnisse auch Bestandsveränderungen und Beträge unter „Kontenklasse unbesetzt“, der Plan nicht. Gibt es sie, weist die BWA darauf hin.
+- In Bilanzjahren enthalten Summen und Ergebnisse auch Bestandsveränderungen, „Besondere Kosten“ und Beträge unter „Kontenklasse unbesetzt“, der Plan nicht. Gibt es sie, weist die BWA darauf hin.
 - Der Vergleich gilt für ganze Monate eines einzigen Wirtschaftsjahres. Zeiträume über mehrere Wirtschaftsjahre, angebrochene Monate und fehlende Pläne entfallen mit Begründung. Im Rumpfjahr zählt der Monat der Gründung ab ihrem Tag ganz: Bei Gründung am 15. Oktober sind Zeiträume ab 1. oder 15. Oktober zulässig, ab 20. Oktober dagegen nicht.
