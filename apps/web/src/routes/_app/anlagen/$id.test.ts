@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({ data: {} as Record<string, unknown>, beginn: 1
 vi.mock("../../../server/functions/assets.ts", () => ({ updateAssetFn: null, deleteAssetFn: null, completeAssetFn: null, getAssetDetail: null }));
 vi.mock("../../../server/functions/kostenstellen.ts", () => ({ getCostCenters: null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+// Der Tab-Titel liest den Produktnamen aus dem Betreiberverzeichnis (createIsomorphicFn); hier zählt nur der Kopf der Seite
+vi.mock("../../../lib/tab-titel.ts", () => ({ tabTitel: (titel: string) => titel }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (options: unknown) => ({
     options,
@@ -160,5 +162,14 @@ describe("Nachträgliche Anschaffungskosten einer gekauften Anlage (#3938, #3466
     const tabelle = html.slice(html.indexOf('aria-label="Nachträgliche Anschaffungskosten"'));
     expect(tabelle).toContain('<td>15.06.2026</td><td><a>Beleg</a></td><td class="num">500,00\u00a0€</td>');
     expect(tabelle.slice(0, tabelle.indexOf("</table>"))).not.toContain("<tfoot>");
+  });
+});
+
+describe("Tabelle der Kosten auf der Seite einer Anlage (#3466)", () => {
+  it("lädt die Regeln von .report-table (auswertungen.css) wie die Liste der Anlagen, sonst steht die Tabelle ohne Abstände und Linien da", async () => {
+    type Kopf = { links?: { rel: string; href: string }[] };
+    const head = (Route as unknown as { options: { head: (a: { loaderData: undefined }) => Kopf } }).options.head({ loaderData: undefined });
+    const { default: reportStyles } = await import("../../../styles/auswertungen.css?url");
+    expect(head.links ?? []).toContainEqual({ rel: "stylesheet", href: reportStyles });
   });
 });
