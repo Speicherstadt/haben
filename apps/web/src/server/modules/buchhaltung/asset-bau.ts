@@ -2,6 +2,7 @@ import {
   ASSET_KIND_KEYS,
   ASSET_METHOD_KEYS,
   AssetError,
+  asCompleted,
   assetAccount,
   assetIssues,
   completionIssues,
@@ -87,12 +88,10 @@ export async function completeAsset(actor: string, id: string, input: AssetCompl
       ...methodValues(data.method, { acquisitionDate: data.date, usefulLifeMonths: data.usefulLifeMonths, degressiveRate: data.degressiveRate ?? null }),
       account: assetAccount(data.kind, data.method, company.kontenrahmen),
       acquisitionDate: data.date,
-      // Nur für die Prüfungen; den Verweis setzt die Umbuchung unten
-      completionEntryId: asset.id,
     };
     const issues = [
       ...completionIssues({ datum: data.date, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
-      ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(scheduleInput(next, { beginnMonat }))),
+      ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(asCompleted(scheduleInput(next, { beginnMonat })))),
       ...elektroIssues(next, company.rechtsform),
       ...constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen),
       ...(await iabProblems(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten)),
