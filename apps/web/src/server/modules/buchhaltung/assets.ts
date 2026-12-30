@@ -167,6 +167,8 @@ export async function listAssets(year: number, q: Db | Tx = db, ansatz: "standar
     const construction = underConstructionIn(asset, year, beginnMonat) ? constructionRow(asset, year, beginnMonat) : null;
     return {
       ...asset,
+      // Tag der Fertigstellung einer Anlage aus dem Bau; die Zeile eines Jahres davor nennt als acquisitionDate den Tag der ersten Kosten
+      completionDate: asset.completionEntryId ? asset.acquisitionDate : null,
       // Im Bau: Konto im Bau und Tag der ersten Kosten, auch nachdem die Fertigstellung beide an der Anlage ersetzt hat. Nutzungsdauer
       // und Satz gibt es erst mit der Fertigstellung; Art und Abschreibung zeigen Verzeichnis und Export dann nicht
       ...(construction

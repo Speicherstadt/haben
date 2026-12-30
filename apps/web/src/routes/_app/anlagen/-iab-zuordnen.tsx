@@ -19,9 +19,11 @@ export type Zuordnung = { assetId: string; zuordnung: { iabId: string; hinzurech
  * im Einzelunternehmen noch ohne gebuchte AfA
  */
 export function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {
-  const anschaffung = wirtschaftsjahrNummer(anlage.acquisitionDate, beginnMonat);
-  // Im Bau steht das Jahr erst mit der Fertigstellung fest; Frist und Grenze prüft dann completeAsset (#3466)
-  const imJahr = anlage.construction !== null || (anschaffung > jahr && anschaffung <= jahr + 3);
+  // Im Bau steht das Jahr erst mit der Fertigstellung fest; Frist und Grenze prüft dann completeAsset (#3466). Ist die Anlage schon
+  // fertig, zählt das Jahr der Fertigstellung, auch in der Zeile eines Jahres, in dem sie noch im Bau war
+  const imBau = anlage.construction !== null && anlage.completionDate === null;
+  const anschaffung = wirtschaftsjahrNummer(anlage.completionDate ?? anlage.acquisitionDate, beginnMonat);
+  const imJahr = imBau || (anschaffung > jahr && anschaffung <= jahr + 3);
   return imJahr && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
 }
 
