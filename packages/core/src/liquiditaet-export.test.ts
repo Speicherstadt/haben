@@ -59,7 +59,11 @@ const vorschau = (eingang = "2026-12-01"): Vorschau =>
     posten: [posten({ datum: eingang }), posten({ datum: "2026-12-10", richtung: "aus", betrag: 1500_00, text: "Miete" })],
   });
 
-const csvZeilen = (csv: string) => csv.replace(/^\ufeff/, "").trimEnd().split("\r\n");
+const csvZeilen = (csv: string) =>
+  csv
+    .replace(/^\ufeff/, "")
+    .trimEnd()
+    .split("\r\n");
 
 describe("liquiditaetZeitraumText (von der Seite in den Kern gezogen)", () => {
   it("Woche kurz, ganzer Monat mit Namen, angeschnittener Monat mit beiden Tagen", () => {
@@ -71,7 +75,13 @@ describe("liquiditaetZeitraumText (von der Seite in den Kern gezogen)", () => {
 
 describe("Kennzahlen der Vorschau", () => {
   it("zählt die Konten mit bekanntem Stand ohne Rücklage und sagt das Zahlwort", () => {
-    expect(anzahlBekannterKonten([{ zweck: "giro", stand: 100 }, { zweck: "ruecklage", stand: 50 }, { zweck: "giro", stand: null }])).toBe(1);
+    expect(
+      anzahlBekannterKonten([
+        { zweck: "giro", stand: 100 },
+        { zweck: "ruecklage", stand: 50 },
+        { zweck: "giro", stand: null },
+      ]),
+    ).toBe(1);
     expect(kontenAnzahlText(1)).toBe("1 Konto");
     expect(kontenAnzahlText(3)).toBe("3 Konten");
   });
@@ -101,9 +111,7 @@ describe("Mindestbestand-Hinweis als Text", () => {
   });
   it("nennt Tag, Stand und Fehlbetrag, im Szenario mit Vorsatz", () => {
     const texte = mindestbestandHinweisTexte(basis, vorschau("2027-01-04"), 2000_00);
-    expect(texte[0]).toBe(
-      "Kontostand unterschreitet Mindestbestand am 20.11.2026. Erwartet 1.000,00 €, 1.000,00 € unter dem Mindestbestand von 2.000,00 €.",
-    );
+    expect(texte[0]).toBe("Kontostand unterschreitet Mindestbestand am 20.11.2026. Erwartet 1.000,00 €, 1.000,00 € unter dem Mindestbestand von 2.000,00 €.");
     expect(texte[1]).toMatch(/^Im Szenario: Kontostand unterschreitet Mindestbestand am /);
     expect(mindestbestandHinweisTexte(basis, null, 2000_00)).toHaveLength(1);
   });
@@ -183,7 +191,15 @@ describe("Kopf und CSV der Vorschau", () => {
         tiefpunktDatum: "2026-11-23",
       },
     ],
-    gesamt: { anfang: 1000_00, eingaenge: 3000_00, ausgaenge: -1500_00, ende: 2500_00, endeOhneSzenario: 2500_00, tiefpunkt: 1000_00, tiefpunktDatum: "2026-11-20" },
+    gesamt: {
+      anfang: 1000_00,
+      eingaenge: 3000_00,
+      ausgaenge: -1500_00,
+      ende: 2500_00,
+      endeOhneSzenario: 2500_00,
+      tiefpunkt: 1000_00,
+      tiefpunktDatum: "2026-11-20",
+    },
     posten: [
       { datum: "2026-12-01", text: "RE-2026-0012 · Muster GmbH", quelle: LIQUIDITAET_QUELLEN.rechnung, sicherheit: "erwartet", betrag: 3000_00 },
       { datum: "2026-12-10", text: "Miete", quelle: LIQUIDITAET_QUELLEN.beleg, sicherheit: "fest, privat", betrag: -1500_00 },
@@ -278,7 +294,13 @@ describe("Rückblick: Kennzahlen, Gründe, leerer Zustand", () => {
       "Gezählt sind nur ganze Wochen. Zu ihrer Gruppe zählt eine Zahlung, sobald sie im Bankabgleich zugeordnet ist.",
     );
     const zeilen = rueckblickGruendeZeilen(g, r.start);
-    expect(zeilen[0]).toEqual({ label: "Startstand", erwartet: 10000_00, tatsaechlich: 9000_00, abweichung: -1000_00, hint: "Stand vor der Aufnahme nachträglich geändert" });
+    expect(zeilen[0]).toEqual({
+      label: "Startstand",
+      erwartet: 10000_00,
+      tatsaechlich: 9000_00,
+      abweichung: -1000_00,
+      hint: "Stand vor der Aufnahme nachträglich geändert",
+    });
     expect(zeilen.map((z) => z.label)).toEqual(["Startstand", "Noch nicht zugeordnet", "Rechnungen"]);
     // Ohne Abweichung des Startstands fehlt die Zeile
     expect(rueckblickGruendeZeilen({ ...g, start: 0 }, { erwartet: 10000_00, tatsaechlich: 10000_00 })[0]?.label).not.toBe("Startstand");

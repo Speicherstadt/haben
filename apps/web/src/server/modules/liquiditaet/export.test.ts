@@ -3,9 +3,10 @@ import { companyFilename } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LeseAnfrage } from "../../lese-route.ts";
+import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today } from "../../today.ts";
-import { firma } from "./test-liquiditaet.ts";
+import { ACTOR, firma, kunde } from "./test-liquiditaet.ts";
 
 /*
  * Export der Liquiditätsvorschau und des Rückblicks (#2539) gegen Postgres: CSV und PDF aus denselben Daten wie die Seite,
@@ -19,11 +20,15 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
   let sql: postgres.Sql;
   let liquiditaet: typeof import("./index.ts");
   let exportModul: typeof import("./export.ts");
+  let invoices: typeof import("../rechnungen/index.ts");
+  let contacts: typeof import("../stammdaten/contacts.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
     liquiditaet = await import("./index.ts");
     exportModul = await import("./export.ts");
+    invoices = await import("../rechnungen/index.ts");
+    contacts = await import("../stammdaten/contacts.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -33,6 +38,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
   beforeEach(async () => {
     await firma(sql, { kontenrahmen: "SKR03", versteuerung: "ist" });
     await leeren(sql)`truncate liquidity_snapshots`;
+    await leeren(sql)`truncate liquidity_plan_items`;
   });
 
   let nr = 0;
@@ -46,7 +52,9 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
   }
 
   async function konto(name: string, saldo: number) {
-    const [row] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, iban) values (${name}, 'geschaeft', 'DE02100100100006820101') returning id`;
+    const [row] = await sql<
+      { id: string }[]
+    >`insert into bank_accounts (name, purpose, iban) values (${name}, 'geschaeft', 'DE02100100100006820101') returning id`;
     return { id: row!.id, importId: await auszug(row!.id, "2026-11-01", "2026-11-15", null, saldo) };
   }
 
@@ -60,6 +68,21 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
       recurrence, anchor_day, start_date, next_date, due_days, sha256, filename, mime_type, size)
     values ('Miete', 'aktiv', 'Vermieter Muster', 'bank', ${JSON.stringify([{ taxRate: 0, net: 500_000, tax: 0, category: "miete" }])}::jsonb,
             false, false, 'P1M', 1, '2026-01-01', '2026-12-01', 0, ${"b".repeat(64)}, 'vertrag.pdf', 'application/pdf', 1)`;
+
+  /** 1.190 € brutto, Leistung und Rechnung am 16.11., fällig am 30.11.2026 */
+  async function rechnung(contactId: string) {
+    const draft = await invoices.createDraft(ACTOR, {
+      contactId,
+      issueDate: "2026-11-16",
+      serviceFrom: null,
+      serviceTo: null,
+      paymentTermDays: 14,
+      format: "zugferd",
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Std." as const, unitPrice: 100_000, taxRate: 1900 as const }],
+    });
+    return invoices.finalizeInvoice(ACTOR, draft.id, kleinunternehmerStand);
+  }
 
   /** Breite der ersten Seite in Punkt, aus der MediaBox im PDF */
   async function seitenbreite(antwort: Response) {
@@ -80,9 +103,22 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     expect(text).toContain("Szenario;keins");
     // Die Summen stimmen mit der Seite überein: dieselbe Vorschau, die der Loader der Seite rechnet
     const { vorschau } = await liquiditaet.liquiditaetsvorschau(heute, "4w", {});
-    expect(text).toContain(`Gesamt;${csvDecimal(vorschau.start)};${csvDecimal(vorschau.eingaenge)};${csvDecimal(-vorschau.ausgaenge)};${csvDecimal(vorschau.ende)}`);
+    expect(text).toContain(
+      `Gesamt;${csvDecimal(vorschau.start)};${csvDecimal(vorschau.eingaenge)};${csvDecimal(-vorschau.ausgaenge)};${csvDecimal(vorschau.ende)}`,
+    );
     expect(text).toContain("Datum;Posten;Quelle;Sicherheit;Betrag (EUR)");
-    expect(text).toContain("Miete");
+    // Die Posten-Zeile der Miete: ihre Quelle als Text der Seite, der Betrag als Ausgang negativ
+    const zeilen = text.split("\r\n");
+    const mietZeile = zeilen.slice(zeilen.findIndex((z) => z.startsWith("Datum;Posten"))).find((z) => z.includes("Miete"));
+    expect(mietZeile).toContain(";Dauerbeleg;");
+    expect(mietZeile).toContain("erwartet, überfällig (fällig 01.12.2026)");
+    expect(mietZeile?.endsWith(`;${csvDecimal(-500_000)}`)).toBe(true);
+    // Die Woche mit der Miete weist ihre Ausgänge negativ aus, wie die Seite
+    const wochen = zeilen.slice(
+      zeilen.findIndex((z) => z.startsWith("Woche;")) + 1,
+      zeilen.findIndex((z) => z.startsWith("Gesamt;")),
+    );
+    expect(wochen[0]!.split(";")[3]).toBe(csvDecimal(-500_000));
     expect(text).toContain("Hinweise");
   });
 
@@ -98,6 +134,50 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     expect(datei.csv).toContain("Szenario;Alle Kunden, Zahlung 30 Tage später.");
     expect(datei.csv).toContain("Im Szenario (Euro)");
     expect(datei.csv).toContain("Ende ohne Szenario (EUR)");
+  });
+
+  it("Vorschau mit Szenario: neben dem gezeigten Ende steht das ohne Szenario", async () => {
+    await konto("Giro", 1_000_000);
+    await sql`insert into vat_frequencies (year, from_month, frequency) values (2026, 1, 'monatlich'), (2027, 1, 'monatlich') on conflict do nothing`;
+    const contactId = await kunde(contacts);
+    await rechnung(contactId);
+    const heute = "2026-12-10";
+    // 45 Tage schieben den Eingang über das Ende der 4 Wochen hinaus, sonst wäre die Spalte leer
+    const basis = (await liquiditaet.liquiditaetsvorschau(heute, "4w", {})).vorschau;
+    const mit = (await liquiditaet.liquiditaetsvorschau(heute, "4w", { szenario: { kunde: contactId, tage: 45 } })).szenario!.vorschau;
+    expect(mit.ende).not.toBe(basis.ende);
+    const datei = await exportModul.liquiditaetExportDatei({ horizont: "4w", szenario: { kunde: contactId, tage: 45 } }, "csv", heute);
+    if (datei.format !== "csv") throw new Error("CSV erwartet");
+    const zeilen = datei.csv.split("\r\n");
+    // Die Gesamt-Zeile: das Ende der gezeigten Ansicht (mit Szenario), in der letzten Spalte das ohne
+    const gesamt = zeilen.find((z) => z.startsWith("Gesamt;"))!.split(";");
+    expect(gesamt[4]).toBe(csvDecimal(mit.ende));
+    expect(gesamt.at(-1)).toBe(csvDecimal(basis.ende));
+    // Je Woche dasselbe: Ende der Woche im Szenario, dahinter das ohne, soweit es abweicht
+    const wochen = zeilen.slice(
+      zeilen.findIndex((z) => z.startsWith("Woche;")) + 1,
+      zeilen.findIndex((z) => z.startsWith("Gesamt;")),
+    );
+    const ersteWoche = wochen[0]!.split(";");
+    expect(ersteWoche[4]).toBe(csvDecimal(mit.zeitraeume[0]!.ende));
+    expect(ersteWoche.at(-1)).toBe(csvDecimal(basis.zeitraeume[0]!.ende));
+  });
+
+  it("Vorschau ohne Planposten: der Satz steht im Kopf", async () => {
+    await konto("Giro", 1_000_000);
+    const laptop = await liquiditaet.savePlanposten(ACTOR, {
+      bestehend: null,
+      text: "Laptop",
+      richtung: "aus",
+      betrag: 250_000,
+      ersterTermin: "2026-12-15",
+      rhythmus: null,
+      ende: null,
+      sicherheit: "fest",
+    });
+    const datei = await exportModul.liquiditaetExportDatei({ horizont: "4w", ohnePlanposten: laptop }, "csv", "2026-12-10");
+    if (datei.format !== "csv") throw new Error("CSV erwartet");
+    expect(datei.csv).toContain("Szenario;ohne Planposten „Laptop“");
   });
 
   it("Vorschau als PDF: quer auf A4", async () => {
@@ -166,7 +246,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
       await konto("Giro", 1_000_000);
       const antwort = await abrufen("liquiditaet", "pdf", "horizont=13w");
       expect(antwort.status).toBe(200);
-      expect(antwort.headers.get("Content-Disposition")).toContain("Liquiditätsvorschau-");
+      expect(decodeURIComponent(antwort.headers.get("Content-Disposition")!)).toContain("Liquiditätsvorschau-");
       expect(await seitenbreite(antwort)).toBe(842);
     }, 60_000);
 
