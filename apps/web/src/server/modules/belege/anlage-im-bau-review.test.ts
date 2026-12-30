@@ -1,0 +1,113 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import type { DocumentInput } from "./beleg-schema.ts";
+
+/*
+ * Review zu #3466 (Anlage im Bau): Randfälle neben anlage-im-bau.test.ts. Rechnungen kommen in der Praxis nicht immer in der
+ * Reihenfolge ihres Datums an; die erste gebuchte Rechnung ist dann nicht die mit den ersten Kosten.
+ */
+
+type Angaben = NonNullable<DocumentInput["asset"]>;
+type Position = NonNullable<DocumentInput["positions"]>[number];
+
+const ANHAENGER: Angaben = { name: "Spezialanhänger", kind: "transport", method: "linear", usefulLifeMonths: 72, underConstruction: true };
+const IM_BAU = "bs.ass.fixAss.tan.inConstrAdvPaym.equipmUnderConstr";
+
+describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () => {
+  let sql: postgres.Sql;
+  let documents: typeof import("./documents.ts");
+  let buchhaltung: typeof import("../buchhaltung/index.ts");
+  let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
+  let stammdaten: typeof import("../stammdaten/index.ts");
+  const actor = "anlage-im-bau-review";
+  let seq = 0;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    documents = await import("./documents.ts");
+    buchhaltung = await import("../buchhaltung/index.ts");
+    ebilanz = await import("../jahreserklaerung/ebilanz.ts");
+    stammdaten = await import("../stammdaten/index.ts");
+  }, 30_000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function reset(kontenrahmen: "SKR03" | "SKR04" = "SKR03", { art = "ist", rechtsform = "einzelunternehmen" } = {}) {
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
+      cash_entries, iab_zuordnungen, iab_abzuege, asset_additions, asset_depreciations, assets, journal_lines, journal_entries, document_splits,
+      document_amounts, documents, cost_centers, betriebe, year_closings, company cascade`;
+    await sql`insert into company(id,name,strasse,plz,ort,email,steuernummer,bundesland,versteuerung,kontenrahmen,kleinunternehmer,rechtsform)
+      values(1,'Testfirma','Testweg 1','93047','Regensburg','test@example.com','198/113/10010','BY',${art},${kontenrahmen},false,${rechtsform})`;
+  }
+
+  const position = (net: number): Position => ({
+    category: "anlage",
+    taxRate: 1900 as Position["taxRate"],
+    net: net as Position["net"],
+    description: "",
+    assetNumber: null,
+  });
+
+  async function gebucht(datum: string, net: number, asset: Angaben) {
+    const { id } = await documents.uploadDocument(actor, {
+      bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ++seq % 256, seq >> 8, 67]),
+      filename: `bau-review-${seq}.jpg`,
+    });
+    await documents.updateDocument(actor, id, {
+      ...{ supplierName: "Fahrzeugbau GmbH", supplierUstId: "", invoiceNumber: `R-${seq}`, documentDate: datum, dueDate: null, payment: "bank", note: "" },
+      ...{ asset, amounts: [], positions: [position(net)] },
+    });
+    await documents.bookDocument(actor, id);
+    return id;
+  }
+
+  const zu = (assetId: string): Angaben => ({ name: "egal", kind: "edv", method: "digital", usefulLifeMonths: null, assetId });
+
+  const saldo = async (konto: string, bis: string) =>
+    (
+      await sql<{ s: number }[]>`select coalesce(sum(l.debit - l.credit), 0)::int as s from journal_lines l join journal_entries e on e.id = l.entry_id
+        where l.account = ${konto} and e.date <= ${bis}`
+    )[0]!.s;
+
+  /** Bucht zuerst die Januar-Rechnung mit dem Häkchen, dann die ältere vom Dezember des Vorjahres; null, wenn Haben die ältere ablehnt */
+  async function aeltereRechnungDanach(): Promise<string | null> {
+    const erste = await gebucht("2026-01-15", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    const angenommen = await gebucht("2025-12-10", 500_000, zu(row!.id)).then(
+      () => true,
+      () => false,
+    );
+    return angenommen ? row!.id : null;
+  }
+
+  it("Verzeichnis: Kosten auf dem Konto im Bau aus einem Jahr vor der ersten gebuchten Rechnung stehen im Verzeichnis dieses Jahres", async () => {
+    await reset();
+    const id = await aeltereRechnungDanach();
+    // Lehnt Haben die ältere Rechnung ab, gibt es nichts abzugleichen
+    if (id === null) return;
+    // Das Konto im Bau trägt 2025 die Dezember-Rechnung
+    expect(await saldo("0498", "2025-12-31")).toBe(500_000);
+    // Das Anlagenverzeichnis 2025 muss die Anlage im Bau mit diesen Kosten zeigen, sonst passen Verzeichnis und Konto nicht zusammen
+    const zeile2025 = (await buchhaltung.listAssets(2025)).find((a) => a.id === id)!;
+    expect(zeile2025.construction).toEqual({ opening: 0, addition: 500_000, closing: 500_000 });
+    // Und 2026 beginnt mit diesem Bestand
+    const zeile2026 = (await buchhaltung.listAssets(2026)).find((a) => a.id === id)!;
+    expect(zeile2026.construction).toEqual({ opening: 500_000, addition: 1_000_000, closing: 1_500_000 });
+  });
+
+  it("GmbH: Der Anlagenspiegel der E-Bilanz zeigt Kosten im Bau aus einem Jahr vor der ersten gebuchten Rechnung", async () => {
+    await reset("SKR04", { art: "soll", rechtsform: "gmbh" });
+    const id = await aeltereRechnungDanach();
+    if (id === null) return;
+    expect(await saldo("0785", "2025-12-31")).toBe(500_000);
+    const spiegel = async (jahr: number) => (await ebilanz.ebilanzDaten(jahr, await stammdaten.loadCompany())).daten.anlagen;
+    const leer = { abgaenge: 0, afaAnfang: 0, afaJahr: 0, afaAbgaenge: 0 };
+    // Bilanz 2025: 0785 steht mit 5.000 € unter „Anlagen im Bau“; der Anlagenspiegel muss dazu passen
+    expect(await spiegel(2025)).toEqual([{ position: IM_BAU, akAnfang: 0, zugaenge: 500_000, ...leer }]);
+    expect(await spiegel(2026)).toEqual([{ position: IM_BAU, akAnfang: 500_000, zugaenge: 1_000_000, ...leer }]);
+  });
+});
