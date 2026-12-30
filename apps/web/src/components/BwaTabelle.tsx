@@ -147,7 +147,7 @@ function BwaZeile({ zeile: z, spalten, offen, aufklappbar }: { zeile: BwaZeileWe
           <td className="num">{bwaAbweichungText(z.abweichung?.prozent ?? null)}</td>
         </>
       )}
-      {spalten.richtung && <td>{z.plan?.richtung ? <Richtung richtung={z.plan.richtung} /> : "–"}</td>}
+      {spalten.richtung && <td className="bwa-plan-richtung">{z.plan?.richtung ? <Richtung richtung={z.plan.richtung} /> : "–"}</td>}
       <td className="num">{formatEuro(z.kumuliert)}</td>
       {spalten.vergleichKumuliert && <td className="num">{betragText(z.vergleichKumuliert)}</td>}
       {spalten.offen && <td className="num">{betragText(z.plan?.offen)}</td>}
