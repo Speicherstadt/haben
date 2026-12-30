@@ -2,6 +2,7 @@ import type { IncomingInvoice } from "@haben/dokumente";
 import { describe, expect, it } from "vitest";
 import { fieldsFromEInvoice } from "./e-rechnung-felder.ts";
 import { extractionSchema, toFields, type Extraction } from "./extraction-schema.ts";
+import { hinweiseAmBeleg } from "./steuersatz-lesen.ts";
 
 /*
  * Ausländische Steuer zu 19 % oder 7 % (#4480), etwa aus Zypern: Der Satz allein sieht aus wie deutsche Umsatzsteuer, erst das
@@ -96,6 +97,13 @@ describe("Ausländische Steuer zu einem deutschen Satz (#4480)", () => {
         expect(gelesen).toMatchObject({ reverseCharge, warnings: [] });
       }
     }
+  });
+
+  it("bei § 13b entfällt nur der Hinweis von Haben, nicht was die KI selbst zum Beleg anmerkt", () => {
+    const hinweis = "Rechnungssteller im Ausland, Leistungszeitraum nicht angegeben";
+    const gelesen = felder({ lieferantUstId: "IE1234567T", reverseCharge: "eu", betraege: [zeile("0", "1000.00", "0.00")], brutto: "1000.00", hinweis });
+    expect(gelesen.reverseCharge).toBe("eu");
+    expect(hinweiseAmBeleg(gelesen, false, true, Boolean(gelesen.reverseCharge))).toEqual([hinweis]);
   });
 
   it("19 % neben 0,00 € Steuer ohne Vorschlag zu § 13b: kein Hinweis, es ist keine Steuer ausgewiesen", () => {
