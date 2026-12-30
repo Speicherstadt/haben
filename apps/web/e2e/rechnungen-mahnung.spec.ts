@@ -315,7 +315,8 @@ test("Wiederkehrende Rechnung: Anhänge für jede und für die nächste Rechnung
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Name der Vorlage", { exact: true }).fill("Wartung mit Anhängen");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
-  await page.getByLabel("Nächste Rechnung am").fill(day(0));
+  // Von heute aus: Haben holt versäumte Termine nach, ab day(0) wären es im Februar zwei
+  await page.getByLabel("Nächste Rechnung am").fill(currentDay());
   await bezeichnungFeld(page, 1).fill("Wartung {monat}");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("80,00");
   // Erst an der gespeicherten Vorlage, wie am Entwurf
