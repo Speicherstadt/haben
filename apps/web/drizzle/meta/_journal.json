@@ -4915,6 +4915,13 @@
       "when": 1798583623077,
       "tag": "0701_belege_mail_abhaken_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 702,
+      "version": "7",
+      "when": 1798618458428,
+      "tag": "0702_lohn_dienstwagen",
+      "breakpoints": true
     }
   ]
 }
