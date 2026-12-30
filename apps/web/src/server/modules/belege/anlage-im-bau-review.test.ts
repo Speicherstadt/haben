@@ -157,6 +157,16 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     expect(passtZurZuordnung(zeile2026 as never, 2020, false, 1)).toBe(false);
   });
 
+  it("Eine zweite Rechnung vom Tag der ersten Kosten nimmt die Anlage im Bau an, eine vom Vortag nicht", async () => {
+    await reset();
+    const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    await expect(gebucht("2026-03-04", 200_000, zu(row!.id))).rejects.toThrow(/vor den ersten Kosten/);
+    // docs/anlagen-beleg.md: abgelehnt, wenn „der Buchungstag vor ihren ersten Kosten liegt“
+    await gebucht("2026-03-05", 300_000, zu(row!.id));
+    expect((await buchhaltung.listAssets(2026)).find((a) => a.id === row!.id)!.construction).toEqual({ opening: 0, addition: 1_300_000, closing: 1_300_000 });
+  });
+
   it("IAB nach der Fertigstellung: Die Kosten aller Rechnungen bis zur Fertigstellung sind Herstellungskosten, keine nachträglichen", async () => {
     await reset();
     const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
