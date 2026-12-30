@@ -91,9 +91,11 @@ function AssetPage() {
                 ? "Art, Abschreibung und Nutzungsdauer legt die Fertigstellung fest; bis dahin lassen sich Bezeichnung, Notiz und Kostenstellen ändern."
                 : booked
                   ? "Es ist schon gebucht; änderbar sind Bezeichnung und Notiz sowie für ungebuchte Jahre Abgang samt Entnahme, Sonder-AfA und der Wechsel von degressiver zu linearer AfA."
-                  : !fromDocument
-                    ? "Mit nachträglichen Anschaffungskosten aus einem gebuchten Beleg stehen Art, Datum und Kosten fest; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
-                    : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
+                  : asset.constructionAccount !== null
+                    ? "Art und Tag kommen aus der Fertigstellung, die Herstellungskosten aus den gebuchten Belegen; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
+                    : !fromDocument
+                      ? "Mit nachträglichen Anschaffungskosten aus einem gebuchten Beleg stehen Art, Datum und Kosten fest; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
+                      : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
             </p>
           )}
           {!underConstruction && (asset.method === "linear" || asset.method === "degressiv") && (
