@@ -47,3 +47,14 @@ export async function wechseltageSetzen(sql: postgres.Sql, tage: Record<number, 
     }
   });
 }
+
+/**
+ * Den Haken „Kleinunternehmer“ setzen, als wäre das an `tag` geschehen; er gilt ab dem 1. Januar des Jahres (§ 19 Abs. 1
+ * Satz 1 UStG). Ohne Tag gälte der Wechsel ab dem Jahr, in dem der Test läuft.
+ */
+export async function kleinunternehmerGespeichertAm(sql: postgres.Sql, tag: string): Promise<void> {
+  await sql`update company set kleinunternehmer = true`;
+  const [wechsel] = await sql<{ id: number }[]>`select id::int from kleinunternehmer_changes where kleinunternehmer order by id desc limit 1`;
+  if (!wechsel) throw new Error("Der Wechsel zum Kleinunternehmer fehlt.");
+  await wechseltageSetzen(sql, { [wechsel.id]: tag });
+}

@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { kleinunternehmerGespeichertAm } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 /*
@@ -20,8 +21,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR: übernommener offener Posten, Leistung 
   let reports: typeof import("./reports.ts");
   let annual: typeof import("../jahreserklaerung/annual.ts");
   let vorWechsel: typeof import("./regel-vor-wechsel.ts");
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
-  const year = Number(today.slice(0, 4));
+  const year = 2026;
+  const STICHTAG = "2026-01-31";
+  const BEZAHLT = "2026-02-10";
   const actor = "test:euer-uebernahme-vor-wechsel";
   const PDF = new TextEncoder().encode("%PDF-1.4\n% RE-UE-1 aus dem Altprogramm\n%%EOF\n");
 
@@ -50,7 +52,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR: übernommener offener Posten, Leistung 
     await sql`insert into lexoffice_imports (status, progress) values ('fertig', ${JSON.stringify({ phase: "fertig" })}::jsonb)`;
   });
 
-  /** Regelbesteuert gespeichert, dann heute zum Kleinunternehmer gewechselt: Er gilt ab dem 1. Januar dieses Jahres */
+  /** Regelbesteuert gespeichert, dann im Januar 2026 zum Kleinunternehmer gewechselt: Er gilt ab dem 1. Januar */
   async function kleinunternehmerAbJanuar(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll", land: "DE" | "US") {
     const input = company.companySchema.parse({
       ...(await company.loadCompany()),
@@ -67,8 +69,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR: übernommener offener Posten, Leistung 
       kontenrahmen,
       versteuerung,
     });
-    await guard.saveCompany(actor, input, today);
-    await guard.saveCompany(actor, { ...input, kleinunternehmer: true }, today);
+    await guard.saveCompany(actor, input, STICHTAG);
+    await guard.saveCompany(actor, { ...input, kleinunternehmer: true }, STICHTAG);
+    await kleinunternehmerGespeichertAm(sql, STICHTAG);
     const { id } = await contacts.createContact(actor, {
       kundennummer: "",
       name: land === "DE" ? "Musterkunde GmbH" : "Example Inc.",
@@ -107,20 +110,20 @@ describe.skipIf(!testDatabaseUrl)("EÜR: übernommener offener Posten, Leistung 
     const sha = await storage.storeFile(PDF);
     await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
       values (${row!.id}, 'pdf', 'RE-UE-1.pdf', 'application/pdf', ${sha}, ${PDF.byteLength})`;
-    const { id } = await legacy.takeOverLegacyItem(actor, row!.id);
+    const { id } = await legacy.takeOverLegacyItem(actor, row!.id, STICHTAG);
     const [invoice] = await sql`select status, tax_treatment, issue_date::text, service_from::text, service_to::text, service_date::text
       from invoices where id = ${id}`;
     return { id, invoice };
   }
 
-  /** Eingang über die Bank heute, der Rechnung zugeordnet */
+  /** Eingang über die Bank nach der Übernahme, der Rechnung zugeordnet */
   async function bezahlt(invoiceId: string) {
-    const datum = `${today.slice(8)}.${today.slice(5, 7)}.${today.slice(2, 4)}`;
+    const datum = `${BEZAHLT.slice(8)}.${BEZAHLT.slice(5, 7)}.${BEZAHLT.slice(2, 4)}`;
     const csv =
       `"Girokonto";"DE89370400440532013000"\n\n` +
       `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n` +
       `"${datum}";"${datum}";"Gebucht";"Kunde";"Musterbetrieb Test";"RE-UE-1";"Eingang";"DE02120300000000202051";"1000,00";"";"";""\n`;
-    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `${today}.csv` }, null);
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: `${BEZAHLT}.csv` }, null);
     const [transaction] = await sql`select id from bank_transactions where purpose = 'RE-UE-1'`;
     await bank.allocate(actor, { kind: "invoice", transactionId: transaction!.id, invoiceId, amount: 1_000_00 });
   }
@@ -132,7 +135,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR: übernommener offener Posten, Leistung 
     return { zeile12: zeile("einnahmenKleinunternehmer"), zeile13, zeile16: zeile("einnahmenSteuerfrei") };
   };
 
-  // Rechnung am 1. Januar des Jahres als Kleinunternehmer (nie nach heute) über eine Leistung im Dezember davor (regelbesteuert), am Stichtag der
+  // Rechnung am 1. Januar 2026 als Kleinunternehmer über eine Leistung im Dezember davor (regelbesteuert), am Stichtag der
   // Übernahme offen, in Haben bezahlt. Der Leistungszeitraum steht an der übernommenen Rechnung, einen eingefrorenen Tag hat sie nicht.
   it.each([
     ["SKR03", "ist", { source: "lexoffice" }, "DE", "regulaer"],

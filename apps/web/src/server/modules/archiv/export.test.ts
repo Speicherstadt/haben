@@ -195,6 +195,12 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
       values ('0.8.2', '18.6', '2026-01-01T00:00:00Z')
     `;
 
+    // Das Archiv nimmt vom Protokoll nur das Jahr 2026; die Datenbank datiert jeden Eintrag auf den Tag des Testlaufs
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update audit_log set at = '2026-10-02T09:00:00Z'`;
+    });
+
     const chunks: Uint8Array[] = [];
     for await (const chunk of exporter.exportYear(2026, new Date("2026-10-02T10:00:00Z"))) chunks.push(chunk);
     files = unzipSync(Buffer.concat(chunks));

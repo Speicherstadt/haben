@@ -251,11 +251,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
 
   it("Akzeptanz: zwei Entwürfe über 5 und 15 von 20, nach dem Festschreiben 20 geliefert und 0 offen", async () => {
     const ab = await bestaetigung();
-    const erster = await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, lines: [{ position: 1, quantity: 5_000 }] });
+    const erster = await call("POST", "/lieferscheine", {
+      orderConfirmationId: ab.id,
+      lines: [{ position: 1, quantity: 5_000 }],
+      issueDate: "2026-10-05",
+    });
     expect(erster.status).toBe(201);
     const zweiter = await call("POST", "/lieferscheine", {
       orderConfirmationId: ab.id,
       lines: [{ position: 1, quantity: 15_000, detail: "S/N 100-114" }],
+      issueDate: "2026-10-05",
       deliveryDate: "2026-10-09",
     });
     expect(zweiter.status).toBe(201);

@@ -79,8 +79,10 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
 
     expect(await verlauf.kleinunternehmerForMonth(year - 1, 12)).toBe(true);
     expect(await verlauf.kleinunternehmerForMonth(year, 1)).toBe(false);
-    expect(await zeitraum.aeltesterOffenerZeitraum(today)).toMatchObject({ year, month: 1 });
-    expect((await fristen.listFristen(today)).map((f) => f.id)).toContain(`ustva-${year}-01`);
+    // Abgefragt am 1. März: Im Januar ist der erste Zeitraum noch nicht zu Ende
+    const maerz = `${year}-03-01`;
+    expect(await zeitraum.aeltesterOffenerZeitraum(maerz)).toMatchObject({ year, month: 1 });
+    expect((await fristen.listFristen(maerz)).map((f) => f.id)).toContain(`ustva-${year}-01`);
     const euer = await reports.euerForYear(year);
     expect(zeile(euer, "einnahmenSteuerfrei")).toBe(10_000);
     expect(zeile(euer, "einnahmenKleinunternehmer")).toBe(0);
@@ -126,7 +128,8 @@ describe.skipIf(!testDatabaseUrl)("Regelbesteuerung ab einem angegebenen Tag (Po
     const input = await alsKleinunternehmer();
     await buchen(januar, "SKR03");
     const naechster = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(Date.UTC(year, 0, 2)));
-    await expect(guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: januar }, today)).rejects.toThrow(
+    // Gespeichert am 1. März: Am 1. Januar läge der nächste mögliche Tag noch in der Zukunft
+    await expect(guard.saveCompany(actor, { ...input, kleinunternehmer: false, regelbesteuerungAb: januar }, `${year}-03-01`)).rejects.toThrow(
       `Frühestens möglich ist der ${naechster}`,
     );
     expect((await company.loadCompany()).kleinunternehmer).toBe(true);

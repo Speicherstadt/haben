@@ -1,6 +1,7 @@
 import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { kleinunternehmerGespeichertAm } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 const APRIL = { year: 2026, month: 4 };
@@ -185,10 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Vorprüfung je Monat (Postgres, #4061)", () =
   });
 
   it("Kleinunternehmer: ohne Voranmeldung und ohne Sätze zur Umsatzsteuer", async () => {
-    const { wechseltageSetzen } = await import("../../db/test-protokoll.ts");
-    await sql`update company set kleinunternehmer = true`;
-    const [wechsel] = await sql<{ id: string }[]>`select id from kleinunternehmer_changes order by id desc limit 1`;
-    await wechseltageSetzen(sql, { [wechsel!.id]: "2026-01-01" });
+    await kleinunternehmerGespeichertAm(sql, "2026-01-01");
     await umsatz("2026-04-30", 5_000);
     await umsatz("2026-04-30", -2_000);
     const { hinweise, voranmeldung } = await vorpruefung.monatsVorpruefung(APRIL, HEUTE);

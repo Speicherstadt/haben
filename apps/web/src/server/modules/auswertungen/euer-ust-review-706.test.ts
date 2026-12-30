@@ -10,6 +10,8 @@ describe.skipIf(!testDatabaseUrl)("Review #706: USt-Teile und Rechtsformen (Post
   let bank: typeof import("../bank/index.ts");
   let reports: typeof import("./reports.ts");
   let journal: typeof import("./euer-journal.ts");
+  /** Tag der Rücknahme im Jahr der Zahlung; ohne Angabe gälte heute, und nach dem Jahreswechsel träfe sie das Folgejahr */
+  const AUFGEHOBEN = "2026-06-05";
 
   beforeAll(async () => {
     sql = await setupTestDb();
@@ -95,7 +97,7 @@ describe.skipIf(!testDatabaseUrl)("Review #706: USt-Teile und Rechtsformen (Post
       };
       await check(expected);
       const [part] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${id} limit 1`;
-      await bank.reverseAllocation("test-user", part!.id);
+      await bank.reverseAllocation("test-user", part!.id, AUFGEHOBEN);
       await check({ paid: 0, refunded: 0 });
       // Neu zugeordnet in umgekehrter Reihenfolge: dieselben EÜR-Zeilen.
       await bank.allocateSplit("test-user", {
@@ -133,12 +135,12 @@ describe.skipIf(!testDatabaseUrl)("Review #706: USt-Teile und Rechtsformen (Post
       const part = await allocate(first, sign * 10001);
       await allocate(first, sign * 9000);
       await check(19001);
-      await bank.reverseAllocation("test-user", part);
+      await bank.reverseAllocation("test-user", part, AUFGEHOBEN);
       await check(9000);
       const second = await allocate(first, sign * 7777);
       await allocate(first, sign * 2224);
       await check(19001);
-      await bank.reverseAllocation("test-user", second);
+      await bank.reverseAllocation("test-user", second, AUFGEHOBEN);
       await check(11224);
       await allocate(first, sign * 7777);
       await check(19001);

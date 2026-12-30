@@ -199,7 +199,8 @@ describe.skipIf(!testDatabaseUrl)("Übernommene Kundengutschrift: Storno und Ver
       const transactionId = await pay("RE-9", "476,00");
       await bank.allocate(actor, { kind: "invoice", transactionId, invoiceId: re, amount: 47_600 });
       const { settleInvoices } = await import("../rechnungen/index.ts");
-      await settleInvoices(actor, { invoiceId: re, counterInvoiceId: gs, amount: 11_900, date: `${year}-01-12`, note: "GS-9" });
+      // Verrechnet wird nie in der Zukunft; der 1. Januar ist an jedem Tag des Jahres vorbei
+      await settleInvoices(actor, { invoiceId: re, counterInvoiceId: gs, amount: 11_900, date: `${year}-01-01`, note: "GS-9" });
       expect(await bank.openItems()).toEqual([]);
       expect(await saldo(k.forderung)).toBe(0);
       expect(await saldo(k.nichtFaellig)).toBe(0);

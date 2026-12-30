@@ -60,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Arbeitszimmer-Aufstellung: Nachlass eines Dri
     await firma(u);
     const transactionId = await zahleMitRest(await beleg(), "2026-01-06", 294_00);
     const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
-    await u.bank.reverseAllocation(actor, zuordnung!.id);
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-01-07");
     const { summe, nachlass } = await blatt(2026);
     expect([summe, nachlass.reduce((s, z) => s + Number(z[4]), 0)]).toEqual([0, 0]);
   });

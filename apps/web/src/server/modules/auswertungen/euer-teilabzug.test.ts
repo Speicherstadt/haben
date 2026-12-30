@@ -144,7 +144,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR-Teilabzug: Journal und Nebenbücher (Pos
     await compare(2027, 8, 1);
     const [erste] = await sql<{ id: string }[]>`select a.id from allocations a join bank_transactions b on b.id=a.transaction_id
       where a.document_id=${id} and a.reverses_id is null order by b.booking_date, a.created_at limit 1`;
-    await bank.reverseAllocation(actor, erste!.id);
+    await bank.reverseAllocation(actor, erste!.id, "2026-09-21");
     await compare(2026, 0, 0);
     await compare(2027, 8, 1);
   });

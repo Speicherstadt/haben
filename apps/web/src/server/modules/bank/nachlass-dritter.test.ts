@@ -249,7 +249,7 @@ describe.skipIf(!testDatabaseUrl)("Rest als Nachlass eines Dritten (Postgres)", 
     const id = await beleg(tag);
     const transactionId = await zahle(id, zahltag, 294_00);
     const [zuordnung] = await u.sql<{ id: string }[]>`select id from allocations where transaction_id = ${transactionId}`;
-    await u.bank.reverseAllocation(actor, zuordnung!.id);
+    await u.bank.reverseAllocation(actor, zuordnung!.id, "2026-10-07");
     expect(await offen(id)).toBe(319_00);
     expect(await u.bank.listWriteOffs({ documentId: id })).toMatchObject([{ kind: "nachlassDritter", reversed: true }]);
     expect((await euer(2025)).summe + (await euer(2026)).summe).toBe(0);
