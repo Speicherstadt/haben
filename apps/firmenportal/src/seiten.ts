@@ -91,12 +91,15 @@ function kachel(firma: FirmaKachel): string {
 }
 
 /** Eine Firma als ganze Zeile; `ziel` ist der Einstieg in die Instanz */
-function firmaZeile(firma: FirmaKachel, ziel: string, nummer: number): string {
-  const link = `<a class="firma" href="${html(ziel)}"`;
-  if (!firma.anstehend?.length) return `<li>${link}>${kachel(firma)}<span class="firma-name">${html(firma.name)}</span>${PFEIL}</a></li>`;
-  // Der Link heißt weiter nur wie die Firma; was ansteht, liest ein Screenreader als Beschreibung dazu
-  const zeilen = firma.anstehend.map(({ text, warnung }) => `<span class="${warnung ? "firma-warnung" : "firma-angabe"}">${html(text)}</span>`);
-  return `<li>${link} aria-labelledby="firma-${nummer}" aria-describedby="angaben-${nummer}">${kachel(firma)}<span class="firma-text"><span class="firma-name" id="firma-${nummer}">${html(firma.name)}</span><span class="firma-angaben" id="angaben-${nummer}">${zeilen.join(" ")}</span></span>${PFEIL}</a></li>`;
+function firmaZeile(firma: FirmaKachel, ziel: string): string {
+  const name = `<span class="firma-name">${html(firma.name)}</span>`;
+  return `<li><a class="firma" href="${html(ziel)}">${kachel(firma)}${firma.anstehend?.length ? mitAnstehendem(name, firma.anstehend) : name}${PFEIL}</a></li>`;
+}
+
+/** Was in der Firma ansteht (#4220), unter ihrem Namen und mit im Namen des Links, weil es darin zu sehen ist (WCAG 2.5.3) */
+function mitAnstehendem(name: string, anstehend: readonly AnstehendZeile[]): string {
+  const zeilen = anstehend.map(({ text, warnung }) => `<span class="${warnung ? "firma-warnung" : "firma-angabe"}">${html(text)}</span>`);
+  return `<span class="firma-text">${name} <span class="firma-angaben">${zeilen.join(" ")}</span></span>`;
 }
 
 /**
@@ -114,7 +117,7 @@ export function firmenSeite(firmen: readonly FirmaKachel[], suche: string, angem
       ? `<p>Du bist in keiner Firma als Inhaber eingetragen. Die Zuordnung kommt aus den Gruppen beim Anmeldedienst. Wende dich an die Person, die Haben für dich betreibt.</p>`
       : treffer.length === 0
         ? `<p role="status">Keine Firma gefunden.</p>`
-        : `${anzahl}<ul class="firmen">${treffer.map((f, i) => firmaZeile(f, einstieg(f.url), i + 1)).join("")}</ul>`;
+        : `${anzahl}<ul class="firmen">${treffer.map((f) => firmaZeile(f, einstieg(f.url))).join("")}</ul>`;
   const wer = angemeldet ? `<p class="muted klein">Angemeldet als ${html(angemeldet)}</p>` : "<span></span>";
   return rahmen(
     "Firma wählen",

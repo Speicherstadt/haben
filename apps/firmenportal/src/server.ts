@@ -27,8 +27,8 @@ import {
 
 /*
  * Das Firmenportal (#504, Stufe 2): Anmeldung per SSO, danach die Firmen, in deren Inhaber-Gruppe die Person ist, als Links
- * auf ihre Instanzen. Keine Datenbank, keine Beträge, Namen oder Rechnungsnummern, nur auf Wunsch die Anzahl überfälliger
- * Rechnungen und die nächste Frist (#4220), kein Proxy: Die Instanz meldet beim selben Anmeldedienst selbst an.
+ * auf ihre Instanzen. Keine Datenbank, keine Beträge, Kundennamen oder Rechnungsnummern, nur auf Wunsch die Anzahl
+ * überfälliger Rechnungen und die nächste Frist (#4220), kein Proxy: Die Instanz meldet beim selben Anmeldedienst selbst an.
  */
 
 /**

@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Anstehendes einer Instanz (Postgres)", () => 
   let kleinunternehmerStand: typeof import("../auswertungen/test-umsatz-stand.ts").kleinunternehmerStand;
   const actor = "test-user";
   /** Nichts davon darf in der Ausgabe stehen */
-  const GEHEIM = /Rheinpixel|Hafenstraße|2026-\d{4}|1190|119,00|10000|Bescheid_Erika/;
+  const GEHEIM = /Rheinpixel|Hafenstraße|20\d\d-\d{3}|1190|119,00|10000|Bescheid_Erika/;
 
   beforeAll(async () => {
     sql = await setupTestDb();

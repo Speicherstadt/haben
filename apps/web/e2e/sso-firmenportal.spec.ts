@@ -213,9 +213,9 @@ test("Firmenportal: überfällige Rechnungen und nächste Frist, nur bei den eig
       await expect(page.getByText("3 Rechnungen überfällig")).toBeVisible({ timeout: 500 });
     }).toPass({ timeout: 20_000 });
     await expect(page.getByText("Nächste Frist am 11.01.2999: Umsatzsteuer-Voranmeldung Dezember 2026")).toBeVisible();
-    await expect(firmen(page).nth(0)).toHaveAccessibleName("Atelier West");
-    await expect(firmen(page).nth(0)).toHaveAccessibleDescription(/^3 Rechnungen überfällig Nächste Frist am 11\.01\.2999: .* Stand /);
-    await expect(firmen(page).nth(1)).toHaveAccessibleDescription("");
+    // Was im Link zu sehen ist, steht auch in seinem Namen (WCAG 2.5.3), der Name der Firma zuerst
+    await expect(firmen(page).nth(0)).toHaveAccessibleName(/^Atelier West 3 Rechnungen überfällig Nächste Frist am 11\.01\.2999: .* Stand /);
+    await expect(firmen(page).nth(1)).toHaveAccessibleName("Bäckerei Ost");
     const html = await page.content();
     for (const fremd of ["Kanzlei Klein", "klein.example.de", "41 Rechnungen", "Gewerbesteuer"]) expect(html).not.toContain(fremd);
     for (const width of [1280, 375]) {

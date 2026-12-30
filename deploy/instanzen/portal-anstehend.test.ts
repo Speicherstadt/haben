@@ -53,7 +53,8 @@ describe("portal: überfällige Rechnungen und nächste Frist", () => {
     expect(existsSync(`${datei()}.portal-neu`)).toBe(false);
     expect(t.docker.aufrufe.filter((a) => / compose (up|restart)\b/.test(a))).toEqual([]);
     expect(r.stdout).toContain("Rechnungen und Fristen geschrieben: nord sued");
-    expect(anstehendPruefen({ text: readFileSync(datei(), "utf8") })).toHaveProperty("angaben");
+    const portal = anstehendPruefen({ text: readFileSync(datei(), "utf8") });
+    expect([[...portal.angaben.keys()], portal.fehler]).toEqual([[NORD, SUED], undefined]);
   });
 
   it("übernimmt nur die bekannten Felder: Beträge und Namen kommen weder in die Datei noch in die Ausgabe", async () => {
@@ -162,7 +163,9 @@ describe("Regeln wie im Firmenportal", () => {
   ])("%s", (_fall, angabe, gueltig) => {
     const werkzeug = anstehendAus(JSON.stringify({ anstehend: angabe }));
     expect(werkzeug !== null).toBe(gueltig);
-    expect("angaben" in anstehendPruefen({ text: JSON.stringify({ [NORD]: angabe }) })).toBe(gueltig);
+    const portal = anstehendPruefen({ text: JSON.stringify({ [NORD]: angabe }) });
+    expect(portal.angaben.has(NORD)).toBe(gueltig);
+    expect(portal.fehler === undefined).toBe(gueltig);
   });
 
   it.each(["", "{", "null", "[]", "{}", '{"anstehend":null}'])("gibt %j keine Angaben", (stdout) => {

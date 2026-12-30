@@ -11,7 +11,7 @@ Mit [SSO](installation-sso.md) braucht der Wechsel zwischen den Firmen keine [Li
 
 In Haben steht dann in der Navigation die Zeile **Zum Firmenportal**. Nennt `HABEN_FIRMEN` andere Firmen, die die Person sehen darf, ist sie stattdessen der letzte Eintrag im [Dropdown](installation-instanzen-von-hand.md#firma-wechseln). Ob jemand eine Firma sieht, entscheiden die Gruppen beim Anmeldedienst, ohne Neustart der Instanzen.
 
-Das Firmenportal hat keine Datenbank und fragt keine Instanz ab. Es kennt Namen, Adressen, Gruppen, Farbe und Logo der Firmen, aber keine Beträge, Namen oder Rechnungsnummern aus der Buchhaltung, nur auf Wunsch die [Anzahl überfälliger Rechnungen und die nächste Frist](#überfällige-rechnungen-und-nächste-frist). Die Sitzung der angemeldeten Person gilt 15 Minuten; danach fragt es den Anmeldedienst erneut.
+Das Firmenportal hat keine Datenbank und fragt keine Instanz ab. Es kennt Namen, Adressen, Gruppen, Farbe und Logo der Firmen, aber keine Beträge, Kundennamen oder Rechnungsnummern, nur auf Wunsch die [Anzahl überfälliger Rechnungen und die nächste Frist](#überfällige-rechnungen-und-nächste-frist). Die Sitzung der angemeldeten Person gilt 15 Minuten; danach fragt es den Anmeldedienst erneut.
 
 **Abmelden** meldet auch beim Anmeldedienst ab, wenn er das anbietet (Keycloak ja, Authelia nicht). Die Grenze für Anmeldeversuche zählt wie in Haben je Client-Adresse aus `X-Forwarded-For` ([Eigener Reverse Proxy](installation-reverse-proxy.md#eigener-reverse-proxy)).
 
@@ -74,8 +74,8 @@ Die Angaben liest das Firmenportal aus einer Datei neben `compose.yml`:
 Danach lässt du `portal` oder dein Skript [etwa stündlich laufen](installation-instanzen-uebergabe.md#firmenportal-regelmäßig-abgleichen). Neue Angaben gelten nach wenigen Sekunden, ohne Neustart.
 
 - **Alte Angaben:** Sind sie älter als 24 Stunden, blendet das Firmenportal sie aus. Antwortet eine Instanz nicht, behält `portal` ihren letzten Stand.
-- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Kündigungstage von Verträgen fehlen, weil deren Name frei eingegeben ist und den Vertragspartner nennen kann.
-- **Datei fehlt oder ist fehlerhaft:** Die Firmen stehen ohne Angaben da, der Grund im Log (`docker compose logs firmenportal`).
+- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Es fehlen Vorauszahlungen, weil Haben nicht weiß, ob sie festgesetzt oder schon bezahlt sind, und Kündigungstage von Verträgen, weil deren Name den Vertragspartner nennen kann.
+- **Datei fehlt oder ist fehlerhaft:** Die Firmen stehen ohne Angaben da, bei einem einzelnen fehlerhaften Eintrag nur diese eine. Der Grund steht im Log (`docker compose logs firmenportal`).
 - **Abschalten:** Lösche `PORTAL_ANSTEHEND_FILE` aus der `.env`, starte mit `docker compose up -d` und lösche das Verzeichnis `anstehend/`.
 
 ### Datei ohne Werkzeug schreiben

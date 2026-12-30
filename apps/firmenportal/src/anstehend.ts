@@ -6,7 +6,7 @@ import { dateiNeuLesen, type Gelesen } from "./firmenliste.ts";
  * Überfällige Rechnungen und nächste Frist je Firma (#4220) aus PORTAL_ANSTEHEND_FILE. Die Datei schreibt das
  * Instanzen-Werkzeug (deploy/instanzen, `portal`) oder ein eigenes Skript aus `haben status --json`; das Firmenportal fragt
  * keine Instanz, deshalb hält eine nicht erreichbare die Seite nicht auf. Dieselben Regeln prüft das Werkzeug vor dem
- * Schreiben (portal-anstehend.ts), portal-app.test.ts hält beide zusammen.
+ * Schreiben; deploy/instanzen/portal-anstehend.test.ts hält beide zusammen.
  */
 
 /** Ältere Angaben zeigt die Seite nicht: Eine Frist kann erledigt, eine Rechnung bezahlt sein */
@@ -42,29 +42,38 @@ function ausJson(text: string): unknown {
   }
 }
 
-/** Ein Fehler nennt Adresse und Feld, nie einen Wert: In der Datei könnte etwas stehen, das nicht ins Log gehört */
-export function anstehendPruefen({ text, fehler }: Gelesen): { angaben: AnstehendStand } | { fehler: string } {
-  if (fehler) return { fehler };
+interface Geprueft {
+  angaben: AnstehendStand;
+  fehler?: string;
+}
+const ohneAngaben = (fehler: string): Geprueft => ({ angaben: new Map(), fehler });
+
+/**
+ * Ein fehlerhafter Eintrag kostet nur seine Firma die Angaben, eine fehlerhafte Datei alle. `fehler` nennt Adresse und Feld, nie
+ * einen Wert: In der Datei könnte etwas stehen, das nicht ins Log gehört.
+ */
+export function anstehendPruefen({ text, fehler }: Gelesen): Geprueft {
+  if (fehler) return ohneAngaben(fehler);
   const inhalt = ausJson(text);
-  if (inhalt === undefined) return { fehler: "kein gültiges JSON" };
-  if (typeof inhalt !== "object" || inhalt === null || Array.isArray(inhalt)) return { fehler: "kein Objekt mit einer Angabe je Adresse" };
+  if (inhalt === undefined) return ohneAngaben("kein gültiges JSON");
+  if (typeof inhalt !== "object" || inhalt === null || Array.isArray(inhalt)) return ohneAngaben("kein Objekt mit einer Angabe je Adresse");
   const angaben = new Map<string, Anstehend>();
+  const fehlerhaft = new Set<string>();
   for (const [schluessel, wert] of Object.entries(inhalt)) {
     const adresse = parseOrigin(schluessel);
-    if (!adresse) return { fehler: "ein Eintrag nennt keine gültige Adresse" };
-    // So gibt `haben status --json` es aus, solange keine Firma eingerichtet ist
-    if (wert === null) continue;
-    const ergebnis = angabe.safeParse(wert);
-    if (!ergebnis.success) return { fehler: `${adresse}: ${ergebnis.error.issues[0]?.path.join(".") || "Angabe"} fehlt oder ist ungültig` };
-    angaben.set(adresse, ergebnis.data);
+    // null gibt `haben status --json` aus, solange keine Firma eingerichtet ist
+    const ergebnis = wert === null ? null : angabe.safeParse(wert);
+    if (!adresse) fehlerhaft.add("ein Eintrag nennt keine gültige Adresse");
+    else if (ergebnis?.success) angaben.set(adresse, ergebnis.data);
+    else if (ergebnis) fehlerhaft.add(`${adresse}: ${ergebnis.error.issues[0]?.path.join(".") || "Angabe"} fehlt oder ist ungültig`);
   }
-  return { angaben };
+  return { angaben, ...(fehlerhaft.size > 0 ? { fehler: [...fehlerhaft].join("; ") } : {}) };
 }
 
 /**
- * Die Angaben, die gerade gelten, und `pruefen`, das die Datei neu liest. Fehlt sie oder ist sie fehlerhaft, gelten keine:
- * Anders als bei der Firmenliste kommt niemand deshalb nicht an seine Firma. Der Fehler steht einmal im Log, nicht bei jedem
- * Lesen.
+ * Die Angaben, die gerade gelten, und `pruefen`, das die Datei neu liest. Anders als bei der Firmenliste gilt nach einem Fehler
+ * nicht der alte Stand weiter: Ohne die Angaben kommt trotzdem jeder an seine Firma. Der Fehler steht einmal im Log, nicht bei
+ * jedem Lesen.
  */
 export function anstehendes(pfad: string | undefined, melden: (text: string) => void) {
   // let: wechselt mit jedem Lesen
@@ -73,16 +82,11 @@ export function anstehendes(pfad: string | undefined, melden: (text: string) => 
   let gemeldet: string | undefined;
   const pruefen = async () => {
     if (!pfad) return;
-    const ergebnis = anstehendPruefen(await dateiNeuLesen(pfad));
-    if ("fehler" in ergebnis) {
-      stand = new Map();
-      if (ergebnis.fehler !== gemeldet) melden(`Firmenportal: ${pfad}: ${ergebnis.fehler}. Rechnungen und Fristen stehen bei keiner Firma.`);
-      gemeldet = ergebnis.fehler;
-      return;
-    }
-    stand = ergebnis.angaben;
-    if (gemeldet) melden(`Firmenportal: ${pfad} wieder gelesen`);
-    gemeldet = undefined;
+    const { angaben, fehler } = anstehendPruefen(await dateiNeuLesen(pfad));
+    stand = angaben;
+    if (fehler && fehler !== gemeldet) melden(`Firmenportal: ${pfad}: ${fehler}. Betroffene Firmen stehen ohne Rechnungen und Fristen da.`);
+    if (!fehler && gemeldet) melden(`Firmenportal: ${pfad} wieder gelesen`);
+    gemeldet = fehler;
   };
   return { stand: () => stand, pruefen };
 }

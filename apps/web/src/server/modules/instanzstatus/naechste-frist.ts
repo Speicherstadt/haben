@@ -22,7 +22,8 @@ const NAME: Record<Frist["art"], ((frist: Frist) => string) | null> = {
   lstb: titel,
   erklaerung: titel,
   hinterlegung: titel,
-  vorauszahlung: titel,
+  // Steht unter Fristen nur als Hinweis: Haben weiß nicht, ob sie festgesetzt oder schon bezahlt ist
+  vorauszahlung: null,
   zertifikat: titel,
   einspruch: () => "Einspruch gegen einen Bescheid",
   sv: () => "Meldung zur Sozialversicherung",

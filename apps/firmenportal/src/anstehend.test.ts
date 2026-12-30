@@ -114,12 +114,12 @@ describe("Angaben auf der Kachel", () => {
     expect(zeilenVon(html, "Atelier West")).toEqual([]);
   });
 
-  it("der Link heißt weiter wie die Firma, die Angaben sind seine Beschreibung", async () => {
-    schreibe({ [NORD]: angabe() });
+  it("der Link liest erst den Namen der Firma, dann durch Leerzeichen getrennt die Angaben", async () => {
+    schreibe({ [NORD]: angabe({ naechsteFrist: null }) });
     const { html } = await seiteMit([NORD, SUED]);
-    expect(html).toContain('<a class="firma" href="https://nord.example.de/login?anmelden=sso" aria-labelledby="firma-1" aria-describedby="angaben-1">');
-    expect(html).toContain('<span class="firma-name" id="firma-1">Studio Nord</span>');
-    expect(html).toContain('id="angaben-1"');
+    const link = /<a class="firma" href="https:\/\/nord\.example\.de\/login\?anmelden=sso">(.*?)<\/a>/.exec(html)?.[1] ?? "";
+    const text = link.replace(/<span class="firma-zeichen[^>]*>.*?<\/span>/, "").replace(/<[^>]+>/g, "");
+    expect(text).toBe("Studio Nord 3 Rechnungen überfällig Stand 14:00");
   });
 
   it("escapt den Namen der Frist", async () => {
@@ -201,6 +201,21 @@ describe("Ab Werk aus und bei Fehlern wie bisher", () => {
     expect(zeilenVon(html, "Studio Nord")).toEqual([]);
     expect(zeilenVon(html, "Werkstatt Süd")).toHaveLength(3);
     expect(log).toEqual([]);
+  });
+
+  it("lässt nur den fehlerhaften Eintrag weg, die übrigen Firmen behalten ihre Angaben", async () => {
+    schreibe({
+      [NORD]: angabe({ ueberfaelligeRechnungen: "Rheinpixel GmbH" }),
+      [SUED]: angabe(),
+      "Rheinpixel GmbH": angabe(),
+      [WEST]: angabe({ stand: "gestern" }),
+    });
+    const { html, log } = await seiteMit([NORD, SUED, WEST]);
+    expect(zeilenVon(html, "Studio Nord")).toEqual([]);
+    expect(zeilenVon(html, "Werkstatt Süd")).toHaveLength(3);
+    expect(log).toEqual([
+      `Firmenportal: ${datei()}: ${NORD}: ueberfaelligeRechnungen fehlt oder ist ungültig; ein Eintrag nennt keine gültige Adresse; ${WEST}: stand fehlt oder ist ungültig. Betroffene Firmen stehen ohne Rechnungen und Fristen da.`,
+    ]);
   });
 
   it("behält nur die bekannten Felder: Was sonst in der Datei steht, erreicht die Seite nicht", async () => {

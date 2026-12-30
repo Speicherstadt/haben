@@ -20,7 +20,7 @@ export interface Anstehend {
 
 /** Ausgabe von `haben status --json` */
 export interface InstanzStatus extends BetriebsStatus {
-  /** null, solange keine Firma eingerichtet ist oder die Angaben sich nicht lesen ließen */
+  /** null, solange die Firmendaten noch nie angelegt wurden oder die Angaben sich nicht lesen ließen */
   anstehend: Anstehend | null;
 }
 
