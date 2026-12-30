@@ -547,8 +547,9 @@ test("Anhänge am Angebot: PDF im Entwurf hochladen, festschreiben, beim Versand
 test("Als versendet markieren: ohne E-Mail beim Kunden, Zeichen in der Liste, Markierung aufheben (#4488)", async () => {
   await rechnungFestschreiben(page, { customer: "Rheinpixel GmbH · Köln", date: day(-1), lines: [["Beratung vor Ort", "1", "100,00"]], gross: "119,00" });
   const rechnung = new URL(page.url()).pathname;
-  const hauptaktionen = page.locator("main .btn-primary").filter({ visible: true });
-  await expect(hauptaktionen.first()).toHaveText("Rechnung senden");
+  // Der Pfeil neben „Rechnung senden“ gehört zur selben Hauptaktion (DESIGN.md, Knöpfe)
+  const hauptaktionen = page.locator("main .btn-primary:not([aria-haspopup])").filter({ visible: true });
+  await expect(hauptaktionen).toHaveText("Rechnung senden");
   const bereich = page.getByRole("region", { name: "Versand" });
   await bereich.getByRole("button", { name: "Anders versendet" }).click();
   await page.getByRole("menuitem", { name: "Als versendet markieren …" }).click();

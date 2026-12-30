@@ -14,6 +14,7 @@ import { finalizeIssues } from "./invoice-finalize.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import { lastFinalizedByCircle } from "./number-counter.ts";
+import { manualDispatchesFor } from "./manual-dispatch.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 
@@ -35,6 +36,7 @@ const NICHT_IM_LAUF = "Gehört nicht mehr zu diesem Lauf.";
 const GEAENDERT = "Der Entwurf wurde seit der Prüfung geändert. Prüfe den Lauf noch einmal.";
 
 const SCHON_FEST = "Ist inzwischen schon festgeschrieben. Eine fehlende E-Mail sendest du unten nach.";
+const MARKIERT = "Ist inzwischen als versendet markiert. Keine Mail gesendet.";
 const MIT_ANHAENGEN = "Hat zusätzliche Anhänge. Sie gehen nur mit, wenn du die Rechnung einzeln sendest.";
 
 const { invoices, contacts, mailLog, manualDispatches } = schema;
@@ -222,7 +224,8 @@ export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: 
 async function sendeNach(actor: string, id: string, lauf: Lauf): Promise<Freigabe> {
   const invoice = (await getInvoice(id))?.invoice;
   if (!invoice || invoice.status === "draft" || !gehoertDazu(invoice, lauf)) return abgelehnt(id, NICHT_IM_LAUF);
-  const problem = await versandProblem(invoice);
+  // Ohne eigenen Grund zählte die Seite sie als per E-Mail gesendet
+  const problem = (await manualDispatchesFor([id])).has(id) ? MARKIERT : await versandProblem(invoice);
   return { id, nummer: invoice.number, fehler: null, versand: problem ? { status: "fehlgeschlagen", fehler: problem } : await sendOnce(actor, id) };
 }
 

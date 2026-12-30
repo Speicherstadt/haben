@@ -255,7 +255,8 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   const zahlungen = page.getByRole("region", { name: "Zahlungen" });
   await expect(zahlungen).toContainText("Noch keine Zahlung");
   // Offen und nicht versendet: genau eine Hauptaktion, der Versand (#2113)
-  const hauptaktionen = page.locator("main .btn-primary").filter({ visible: true });
+  // Der Pfeil neben „Rechnung senden“ gehört zur selben Hauptaktion (DESIGN.md, Knöpfe)
+  const hauptaktionen = page.locator("main .btn-primary:not([aria-haspopup])").filter({ visible: true });
   await expect(hauptaktionen).toHaveCount(1);
   await expect(hauptaktionen).toHaveText("Rechnung senden");
 
