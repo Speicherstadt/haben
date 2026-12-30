@@ -12,7 +12,18 @@ const OSS_BZST = "https://www.bzst.de/DE/Unternehmen/Umsatzsteuer/One-Stop-Shop_
  * Übersicht: Umsätze an Privatkunden im EU-Ausland ab vier Fünfteln der Schwelle, beim Überschreiten mit dem nächsten Schritt
  * und Leistungen ohne Schwelle (#3656). Ungeklärte Rechnungen allein lösen nichts aus, sie stehen auf der Seite Umsatzsteuer.
  */
-export function EuSchwelleHinweise({ stand, zeitraum, heute }: { stand: EuSchwellenStand; zeitraum: VatPeriod; heute: string }) {
+export function EuSchwelleHinweise({
+  stand,
+  zeitraum,
+  heute,
+  ossSeit,
+}: {
+  stand: EuSchwellenStand;
+  zeitraum: VatPeriod;
+  heute: string;
+  /** Teilnahme am One-Stop-Shop laut Einstellungen; dann entfällt die Aufforderung zur Anmeldung (#3657) */
+  ossSeit: string | null;
+}) {
   if (!euHinweisNoetig(stand)) return null;
   const { jahr, laufend, stufe } = stand;
   const ohneSchwelle = laenderOhneSchwelle(stand);
@@ -21,8 +32,8 @@ export function EuSchwelleHinweise({ stand, zeitraum, heute }: { stand: EuSchwel
       <div>
         <strong>Privatkunden in anderen EU-Ländern</strong>
         <ul className="banner-list">
-          {stufe === "ueberschritten" && <Ueberschritten stand={stand} heute={heute} />}
-          {stufe === "vorjahr" && <Vorjahr stand={stand} heute={heute} />}
+          {stufe === "ueberschritten" && <Ueberschritten stand={stand} heute={heute} ossSeit={ossSeit} />}
+          {stufe === "vorjahr" && <Vorjahr stand={stand} heute={heute} ossSeit={ossSeit} />}
           {stufe === "darunter" && stand.nahe && (
             <li>
               {jahr} zählen {formatEuro(laufend.schwelle)} zur Schwelle von {formatEuro(EU_SCHWELLE)}. Ab der Rechnung, die darüber führt, gilt die Umsatzsteuer
@@ -33,7 +44,7 @@ export function EuSchwelleHinweise({ stand, zeitraum, heute }: { stand: EuSchwel
             <li>
               Live online in {laenderListe(ohneSchwelle)}: {formatEuro(laufend.ohne_schwelle)} im Jahr {jahr}. Hier gilt ohne Schwelle die Umsatzsteuer im Land
               des Kunden.
-              {(stufe === "darunter" || stufe === "keine") && (
+              {!ossSeit && (stufe === "darunter" || stufe === "keine") && (
                 <>
                   {" "}
                   Melden kannst du sie über den <OssLink />. Er gilt ab der ersten Leistung, wenn du dich bis zum 10. des Folgemonats anmeldest, sonst ab dem
@@ -44,7 +55,8 @@ export function EuSchwelleHinweise({ stand, zeitraum, heute }: { stand: EuSchwel
           )}
           {(stufe === "ueberschritten" || stufe === "vorjahr" || ohneSchwelle.length > 0) && (
             <li>
-              Digitales und Ware rechnet Haben mit der Steuer des Kundenlands ab, wenn unter Einstellungen › Firma die Teilnahme am One-Stop-Shop steht.
+              {!ossSeit &&
+                "Digitales und Ware rechnet Haben mit der Steuer des Kundenlands ab, wenn unter Einstellungen › Firma die Teilnahme am One-Stop-Shop steht. "}
               Live-Angebote klärst du mit deiner Steuerberatung.
             </li>
           )}
@@ -67,7 +79,12 @@ const OssLink = () => <NewTabLink href={OSS_BZST}>One-Stop-Shop beim BZSt</NewTa
 /** Danach wirkt eine Anmeldung erst ab dem nächsten Kalendervierteljahr (§ 18j Abs. 1 Satz 3, § 16 Abs. 1d UStG) */
 const AB_NAECHSTEM_QUARTAL = "Eine neue Anmeldung gilt ab dem nächsten Quartal; bis dahin meldest du die Steuer im Land des Kunden.";
 
-function Ueberschritten({ stand, heute }: { stand: EuSchwellenStand; heute: string }) {
+/** Wer schon teilnimmt, braucht keine Anmeldung mehr, nur den Weg zur Behandlung */
+const Teilnahme = ({ ossSeit }: { ossSeit: string }) => (
+  <>Du nimmst seit {formatDate(ossSeit)} am One-Stop-Shop teil: Wähle für Leistungen ab diesem Tag unter „Umsatzsteuer“ die Steuer des Kundenlands (OSS).</>
+);
+
+function Ueberschritten({ stand, heute, ossSeit }: { stand: EuSchwellenStand; heute: string; ossSeit: string | null }) {
   const rechnung = stand.ueberschreitend;
   if (!rechnung) return null;
   const frist = ossFrist(rechnung.leistungstag);
@@ -78,7 +95,9 @@ function Ueberschritten({ stand, heute }: { stand: EuSchwellenStand; heute: stri
         Rechnung gilt die Umsatzsteuer im Land des Kunden.
       </li>
       <li>
-        {heute <= frist ? (
+        {ossSeit ? (
+          <Teilnahme ossSeit={ossSeit} />
+        ) : heute <= frist ? (
           <>
             Nächster Schritt: Melde dich bis zum {formatLongDate(frist)} zum <OssLink /> an. Dann gilt er schon ab dieser Rechnung.
           </>
@@ -92,7 +111,7 @@ function Ueberschritten({ stand, heute }: { stand: EuSchwellenStand; heute: stri
   );
 }
 
-function Vorjahr({ stand: { jahr, vorjahr }, heute }: { stand: EuSchwellenStand; heute: string }) {
+function Vorjahr({ stand: { jahr, vorjahr }, heute, ossSeit }: { stand: EuSchwellenStand; heute: string; ossSeit: string | null }) {
   // Eine Überschreitung im Dezember lässt sich noch im Januar anmelden
   const fristDezember = ossFrist(`${jahr - 1}-12-01`);
   return (
@@ -102,10 +121,16 @@ function Vorjahr({ stand: { jahr, vorjahr }, heute }: { stand: EuSchwellenStand;
         im Land des Kunden.
       </li>
       <li>
-        Bist du noch nicht angemeldet, melde dich zum <OssLink /> an.{" "}
-        {heute <= fristDezember &&
-          `Hast du die Schwelle erst im Dezember überschritten, wirkt die Anmeldung bis zum ${formatLongDate(fristDezember)} noch zurück. `}
-        {AB_NAECHSTEM_QUARTAL}
+        {ossSeit ? (
+          <Teilnahme ossSeit={ossSeit} />
+        ) : (
+          <>
+            Bist du noch nicht angemeldet, melde dich zum <OssLink /> an.{" "}
+            {heute <= fristDezember &&
+              `Hast du die Schwelle erst im Dezember überschritten, wirkt die Anmeldung bis zum ${formatLongDate(fristDezember)} noch zurück. `}
+            {AB_NAECHSTEM_QUARTAL}
+          </>
+        )}
       </li>
     </>
   );

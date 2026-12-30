@@ -15,6 +15,7 @@ import {
   kleinunternehmerRegelnGelten,
   leistungsdatum,
   type OssFirma,
+  ossBelegProbleme,
   ossTeilnahmeProblem,
   schwelleVerzichtet,
 } from "@haben/core";
@@ -107,9 +108,9 @@ export async function euSchwellenStand(jahr: number, q: Db | Tx = db): Promise<E
 }
 
 /** Stand des laufenden Jahres für die Übersicht, ohne die einzelnen Rechnungen */
-export async function euSchwelleLaufendesJahr(heute: string): Promise<{ stand: EuSchwellenStand; heute: string }> {
-  const { rechnungen: _rechnungen, ...stand } = await euSchwellenStand(kalenderjahr(heute));
-  return { stand, heute };
+export async function euSchwelleLaufendesJahr(heute: string): Promise<{ stand: EuSchwellenStand; heute: string; ossSeit: string | null }> {
+  const [{ rechnungen: _rechnungen, ...stand }, { ossSeit }] = await Promise.all([euSchwellenStand(kalenderjahr(heute)), loadCompany()]);
+  return { stand, heute, ossSeit };
 }
 
 export class EuSchwelleError extends InvoiceError {
@@ -119,6 +120,8 @@ export class EuSchwelleError extends InvoiceError {
     readonly laufend: Cents,
     readonly rechnung: Cents,
     readonly verzicht: boolean,
+    /** Nimmt die Firma am Tag der Leistung am One-Stop-Shop teil? */
+    readonly teilnahme: boolean,
   ) {
     super(
       verzicht
@@ -162,7 +165,7 @@ export async function pruefeEuSchwelle(
   const schonDarueber = verzicht || euSchwelleUeberschritten({ vorjahr, laufend }, 0);
   if (schonDarueber && invoice.taxTreatment === "eu_sonstige") return;
   if (bestaetigt?.vorjahr === vorjahr && bestaetigt.laufend === laufend && bestaetigt.rechnung === rechnung) return;
-  throw new EuSchwelleError(jahr, vorjahr, laufend, rechnung, verzicht);
+  throw new EuSchwelleError(jahr, vorjahr, laufend, rechnung, verzicht, firma.ossSeit !== null && tag >= firma.ossSeit);
 }
 
 /** Für den Editor (OssKontext in lib/oss.ts); null ohne Teilnahme */
@@ -178,9 +181,8 @@ export async function ossKontext(firma: OssFirma, heute: string): Promise<OssKon
 }
 
 /**
- * Was eine Rechnung im One-Stop-Shop (#3657) sperrt: Teilnahme und Schwelle am Leistungstag und was Haben dort nicht abbildet.
- * Die Erklärung rechnet Fremdwährung mit dem Kurs der EZB am letzten Tag des Quartals um (§ 16 Abs. 6 Satz 4 UStG), die Steuer
- * auf Anzahlungen entsteht mit der Zahlung. `ohneStand`: für Rollen, die keine Umsätze sehen (#607). Ob die Schwelle
+ * Was eine Rechnung im One-Stop-Shop (#3657) sperrt: Teilnahme und Schwelle am Leistungstag und was Haben dort nicht abbildet
+ * (ossBelegProbleme). `ohneStand`: für Rollen, die keine Umsätze sehen (#607). Ob die Schwelle
  * überschritten ist, bleibt dann offen, sonst ließe sich die Summe mit wechselnden Beträgen eingrenzen.
  */
 export async function ossProbleme(
@@ -199,9 +201,6 @@ export async function ossProbleme(
     ...(ohneStand && !teilnahme && !firma.ossOhneSchwelle
       ? ["Ob die Umsätze über der Schwelle von 10.000 € liegen und der One-Stop-Shop gilt, prüft Haben beim Festschreiben"]
       : []),
-    ...(invoice.variant === null
-      ? []
-      : ["Abschlags- und Schlussrechnungen im One-Stop-Shop unterstützt Haben noch nicht; stell eine Rechnung über die ganze Leistung"]),
-    ...(invoice.currency === "EUR" ? [] : ["Rechnungen im One-Stop-Shop gibt es in Haben nur in Euro"]),
+    ...ossBelegProbleme(invoice),
   ];
 }

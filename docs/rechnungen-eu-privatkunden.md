@@ -83,7 +83,7 @@ Nimmst du am One-Stop-Shop teil, schreibt Haben die Rechnung mit dem Steuersatz 
 
 Haben setzt den Normalsatz des Landes; ermäßigte Sätze wählst du je Position. Welcher gilt, entscheidest du. Die Sätze stammen aus der [Taxes in Europe Database](https://ec.europa.eu/taxation_customs/tedb/) der EU-Kommission und richten sich nach dem Leistungstag; Haben kennt sie für Leistungen ab dem 1. Januar 2026. Einzelne Regionen mit eigenen Sätzen, etwa Madeira oder Korsika, kennt Haben nicht.
 
-Die Auswahl erscheint nur, wenn die Leistung in die Zeit deiner Teilnahme fällt und du über der Schwelle liegst oder auf sie verzichtet hast. Es gibt sie nicht für Angebote, wiederkehrende Rechnungen, Abschlags- und Schlussrechnungen, Fremdwährung, übernommene Rechnungen und Kleinunternehmer. Zugänge mit der Rolle „Angebote und Rechnungen“ sehen die Auswahl nur nach einem Verzicht.
+Wählen lässt sie sich, wenn die Leistung in die Zeit deiner Teilnahme fällt und du über der Schwelle liegst oder auf sie verzichtet hast. Sonst steht sie bei Kunden in anderen EU-Ländern ohne USt-IdNr. gesperrt in der Liste, mit dem Grund. Es gibt sie nicht für Angebote, wiederkehrende Rechnungen, Abschlags- und Schlussrechnungen, Fremdwährung, übernommene Rechnungen und Kleinunternehmer. Zugänge mit der Rolle „Angebote und Rechnungen“ können sie nur nach einem Verzicht wählen.
 
 Live-Angebote deckt Haben damit nicht ab; kläre diese Rechnungen mit deiner Steuerberatung.
 

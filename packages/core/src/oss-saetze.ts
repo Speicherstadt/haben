@@ -79,12 +79,26 @@ export function ossIssues(place: OutgoingTaxDetails["foreignPlace"] | undefined,
   const land = place.country.trim().toUpperCase();
   const gebiet = vatTerritory(land, place.postalCode, place.vatTerritory);
   if (gebiet) return [`${gebiet} gehört nicht zum Mehrwertsteuergebiet der EU; der One-Stop-Shop gilt dort nicht`];
-  if (!OSS_SAETZE[land]) return [`${land}: Der One-Stop-Shop gilt nur für Privatkunden in einem anderen EU-Mitgliedstaat`];
+  if (!OSS_SAETZE[land])
+    return [`${land}: Der One-Stop-Shop gilt nur für Privatkunden in einem anderen EU-Mitgliedstaat; sonst unter „Umsatzsteuer“ eine andere Behandlung wählen`];
   const saetze = ossSaetze(land, leistungstag);
   if (saetze.length === 0) return [`Für Leistungen am ${leistungstag.split("-").reverse().join(".")} kennt Haben keine Steuersätze für ${land}`];
   return [...new Set(rates.filter((rate) => !saetze.includes(rate)))].map(
     (rate) => `${formatTaxRate(rate)} ist am Tag der Leistung kein Umsatzsteuersatz in ${land}; möglich: ${saetze.map(formatTaxRate).join(", ")}`,
   );
+}
+
+/**
+ * Belege, die Haben im One-Stop-Shop nicht abbildet: Die Erklärung rechnet Fremdwährung mit dem Kurs der EZB am letzten Tag des
+ * Quartals um (§ 16 Abs. 6 Satz 4 UStG), die Steuer auf Anzahlungen entsteht mit der Zahlung.
+ */
+export function ossBelegProbleme({ variant, currency }: { variant: string | null; currency: string }): string[] {
+  return [
+    ...(variant === null
+      ? []
+      : ["Abschlags- und Schlussrechnungen im One-Stop-Shop unterstützt Haben noch nicht; stell eine Rechnung über die ganze Leistung"]),
+    ...(currency === "EUR" ? [] : ["Rechnungen im One-Stop-Shop gibt es in Haben nur in Euro"]),
+  ];
 }
 
 /** Einstellungen der Firma zum One-Stop-Shop */

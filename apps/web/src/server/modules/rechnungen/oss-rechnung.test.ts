@@ -142,7 +142,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung im One-Stop-Shop (Postgres, #3657)",
       return (await invoices.createDraft(actor, { ...angaben, taxDetails: { ...angaben.taxDetails, foreignPlace: null, euConsumer } })).id;
     };
     const id = await deutsch({});
-    await expect(festschreiben(id)).rejects.toMatchObject({ name: "EuSchwelleError", verzicht: true, laufend: 0, rechnung: 10_000 });
+    await expect(festschreiben(id)).rejects.toMatchObject({ name: "EuSchwelleError", verzicht: true, teilnahme: true, laufend: 0, rechnung: 10_000 });
     expect((await schwelle.euSchwellenStand(2026)).stufe).toBe("verzicht");
     const bestaetigt = { euSchwelle: { vorjahr: 0, laufend: 0, rechnung: 10_000 } };
     expect((await invoices.finalizeInvoice(actor, id, kleinunternehmerStand, bestaetigt)).status).toBe("final");

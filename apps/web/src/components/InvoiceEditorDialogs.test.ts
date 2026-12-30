@@ -15,7 +15,16 @@ const kinder = (e: El) => [e.props.children].flat() as unknown[];
 
 function bestaetige(fragen: Partial<InvoiceEditorModel>) {
   const finalizeSaved = vi.fn();
-  const editor = { quote: false, previewGross: 0, currencyCode: "EUR", units: [], finalizeSaved, run: (work: () => unknown) => work(), ...fragen };
+  const editor = {
+    quote: false,
+    previewGross: 0,
+    previewTaxes: [],
+    currencyCode: "EUR",
+    units: [],
+    finalizeSaved,
+    run: (work: () => unknown) => work(),
+    ...fragen,
+  };
   const dialoge = InvoiceEditorDialogs({ editor: editor as unknown as InvoiceEditorModel }) as El;
   const rueckfragen = kinder(dialoge).find((k): k is El => isValidElement(k) && Object.keys((k as El).props).join() === "editor")!;
   const offen = kinder((rueckfragen.type as (p: object) => El)(rueckfragen.props)).filter((k): k is El => isValidElement(k));

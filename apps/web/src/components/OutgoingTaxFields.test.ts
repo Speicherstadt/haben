@@ -69,14 +69,14 @@ describe("Gemeinsame Steuerfelder der Ausgangsbelege", () => {
   });
 
   it("zeigt jede Behandlung genau einmal, gruppiert nach Inland, EU und außerhalb der EU; den One-Stop-Shop nur, wenn er zur Wahl steht", () => {
-    const groups = treatmentGroups(false, undefined, true);
-    const werte = (oss: boolean) =>
+    const groups = treatmentGroups(false, undefined, null);
+    const werte = (oss?: null) =>
       treatmentGroups(false, undefined, oss)
         .flatMap((group) => group.options.map((option) => option.value))
         .sort();
     expect(groups.map((group) => group.title)).toEqual(["Inland", "EU", "Außerhalb der EU"]);
-    expect(werte(true)).toEqual(Object.keys(TAX_TREATMENTS).sort());
-    expect(werte(false)).toEqual(TREATMENT_KEYS_OHNE_OSS.toSorted());
+    expect(werte(null)).toEqual(Object.keys(TAX_TREATMENTS).sort());
+    expect(werte()).toEqual(TREATMENT_KEYS_OHNE_OSS.toSorted());
     expect(groups[2]!.options.map((option) => option.value)).toEqual(["drittland", "ausfuhr"]);
   });
 

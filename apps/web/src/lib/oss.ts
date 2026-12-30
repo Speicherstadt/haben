@@ -5,10 +5,12 @@ import {
   formatTaxRate,
   istOss,
   kalenderjahr,
+  ossBelegProbleme,
   type OssFirma,
   ossSaetze,
   ossTeilnahmeProblem,
   type OutgoingTaxDetails,
+  schwelleVerzichtet,
   TAX_RATES,
   type TaxTreatment,
 } from "@haben/core";
@@ -20,11 +22,31 @@ export interface OssKontext extends OssFirma {
   stand: { jahr: number; vorjahr: Cents; laufend: Cents }[];
 }
 
-/** Bietet der Editor den One-Stop-Shop für diese Rechnung an? Dieselbe Regel wie beim Festschreiben (ossProbleme) */
-export function ossWaehlbar(oss: OssKontext | null | undefined, leistungstag: string, netto: Cents): boolean {
-  if (!oss) return false;
-  const stand = oss.stand.find((s) => s.jahr === kalenderjahr(leistungstag));
-  return ossTeilnahmeProblem(oss, leistungstag, stand !== undefined && euSchwelleUeberschritten(stand, netto)) === null;
+/** Der One-Stop-Shop an einer Rechnung, wie ihn die Steuerfelder zeigen */
+export interface OssWahl {
+  /** Warum die Behandlungen nicht zur Wahl stehen; null = wählbar */
+  gesperrt: string | null;
+  /** Derselbe Satz als Fehler, wenn eine schon gewählt ist; null, wenn erst das Festschreiben die Schwelle prüfen kann */
+  fehler: string | null;
+  /** Auf die Schwelle verzichtet (schwelleVerzichtet) */
+  verzicht: boolean;
+  leistungstag: string;
+}
+
+/** Ohne den Stand zur Schwelle, etwa für „vertrieb“ (#607): sperren, aber nichts über die Umsätze behaupten */
+const SCHWELLE_UNBEKANNT = "Ob die Umsätze über der Schwelle von 10.000 € liegen, ist hier nicht bekannt; die Behandlung wählt, wer die Buchhaltung sieht";
+
+/** Steht der One-Stop-Shop für diese Rechnung zur Wahl? Dieselben Regeln und Sätze wie beim Festschreiben (ossProbleme) */
+export function ossWahl(
+  oss: OssKontext | null | undefined,
+  { leistungstag, netto, variant, currency }: { leistungstag: string; netto: Cents; variant: string | null; currency: string },
+): OssWahl {
+  const firma = oss ?? { ossSeit: null, ossOhneSchwelle: false };
+  const stand = oss?.stand.find((s) => s.jahr === kalenderjahr(leistungstag));
+  const [beleg] = ossBelegProbleme({ variant, currency });
+  const fehler = ossTeilnahmeProblem(firma, leistungstag, stand === undefined || euSchwelleUeberschritten(stand, netto)) ?? beleg ?? null;
+  const verzicht = schwelleVerzichtet(firma, leistungstag);
+  return { gesperrt: fehler ?? (stand || verzicht ? null : SCHWELLE_UNBEKANNT), fehler, verzicht, leistungstag };
 }
 
 type MitSatz = { taxRate: number };

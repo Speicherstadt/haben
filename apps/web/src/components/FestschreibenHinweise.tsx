@@ -41,8 +41,8 @@ export function FestschreibenHinweise({
       )}
       {euKunde?.ohneSchwelle && (
         <div className="banner banner-warn" role="status">
-          Live-Angebot an einen Privatkunden in {landName(euKunde.land)}: Hier gilt ohne Schwelle die Umsatzsteuer im Land des Kunden. Haben rechnet
-          ausländische Steuersätze noch nicht aus. Kläre die Rechnung mit deiner Steuerberatung.
+          Live-Angebot an einen Privatkunden in {landName(euKunde.land)}: Hier gilt ohne Schwelle die Umsatzsteuer im Land des Kunden. Live-Angebote rechnet
+          Haben damit noch nicht ab. Kläre die Rechnung mit deiner Steuerberatung.
         </div>
       )}
       {ustId && <UstIdVorFestschreiben open={open} contactId={ustId.contactId} behandlung={ustId.behandlung} onSperre={onSperre} />}

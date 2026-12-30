@@ -35,7 +35,11 @@ const LEISTUNG: SelectOption[] = [
 type Abschluss = "Festschreiben" | "Übernehmen";
 
 /** Was die Antwort bewirkt; die Fundstellen stehen in packages/core/src/eu-schwelle.ts */
-export function euKundeHinweis(antwort: EuConsumerDetails | undefined, abschluss: Abschluss = "Festschreiben"): { kunde: string; leistung: string } {
+export function euKundeHinweis(
+  antwort: EuConsumerDetails | undefined,
+  abschluss: Abschluss = "Festschreiben",
+  verzicht = false,
+): { kunde: string; leistung: string } {
   const offen = `Nach dem ${abschluss} lässt sich die Antwort nicht mehr ändern; ohne Antwort zählt die Rechnung als ungeklärt.`;
   const kunde = !antwort
     ? offen
@@ -46,13 +50,15 @@ export function euKundeHinweis(antwort: EuConsumerDetails | undefined, abschluss
     case "electronic_or_distance":
       return {
         kunde,
-        leistung: `Zählt zur Schwelle von ${formatEuro(EU_SCHWELLE)} im Jahr für alle EU-Länder zusammen. Bis dahin gilt deutsche Umsatzsteuer, darüber die im Land des Kunden.`,
+        leistung: verzicht
+          ? "Du hast auf die Schwelle verzichtet: Es gilt die Umsatzsteuer im Land des Kunden. Wähle oben unter „Umsatzsteuer“ die Steuer des Kundenlands (OSS)."
+          : `Zählt zur Schwelle von ${formatEuro(EU_SCHWELLE)} im Jahr für alle EU-Länder zusammen. Bis dahin gilt ohne Verzicht auf die Schwelle deutsche Umsatzsteuer, darüber die im Land des Kunden.`,
       };
     case "virtual_event":
       return {
         kunde,
         leistung:
-          "Hier gilt ohne Schwelle die Umsatzsteuer im Land des Kunden. Haben rechnet ausländische Steuersätze noch nicht aus: Kläre die Rechnung mit deiner Steuerberatung.",
+          "Hier gilt ohne Schwelle die Umsatzsteuer im Land des Kunden. Live-Angebote rechnet Haben damit noch nicht ab: Kläre die Rechnung mit deiner Steuerberatung.",
       };
     case "other_supply":
       return { kunde, leistung: "Zählt nicht zur Schwelle für Privatkunden in der EU." };
@@ -70,12 +76,13 @@ export function EuKundeFields({
   land,
   treatment,
   abschluss,
+  verzicht,
   values,
   disabled,
   update,
-}: DetailsProps & { land: string; treatment: TaxTreatment; abschluss?: Abschluss }) {
+}: DetailsProps & { land: string; treatment: TaxTreatment; abschluss?: Abschluss; verzicht?: boolean | undefined }) {
   const antwort = values.euConsumer;
-  const hinweis = euKundeHinweis(antwort, abschluss);
+  const hinweis = euKundeHinweis(antwort, abschluss, verzicht);
   const amLeistungsort = treatment === "eu_sonstige" && values.foreignPlace?.country;
   const waehleKunde = (wahl: string) => update({ euConsumer: wahl === "" ? undefined : { isPrivateCustomer: wahl === "privat", supplyKind: null } });
   return (

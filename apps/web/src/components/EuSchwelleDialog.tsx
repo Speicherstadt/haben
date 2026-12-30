@@ -7,6 +7,8 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 export function EuSchwelleDialog({
   jahr,
   verzicht,
+  teilnahme,
+  steuer,
   stand: { vorjahr, laufend, rechnung },
   fokusDanach,
   onClose,
@@ -16,6 +18,10 @@ export function EuSchwelleDialog({
   jahr: number;
   /** Auf die Schwelle verzichtet (schwelleVerzichtet) */
   verzicht: boolean;
+  /** Am Tag der Leistung im One-Stop-Shop */
+  teilnahme: boolean;
+  /** Deutsche Umsatzsteuer der Rechnung mit Währung */
+  steuer: string;
   stand: EuSchwelleBestaetigung;
   /** Der Knopf „Festschreiben“, siehe ConfirmDialog */
   fokusDanach: RefObject<HTMLElement | null>;
@@ -30,7 +36,7 @@ export function EuSchwelleDialog({
       confirmLabel="Trotzdem festschreiben"
       facts={
         verzicht
-          ? []
+          ? [{ label: "Deutsche Umsatzsteuer", value: steuer, strong: true }]
           : imVorjahr
             ? [{ label: `Vorjahr ${jahr - 1}`, value: formatEuro(vorjahr), strong: true }]
             : [
@@ -43,10 +49,12 @@ export function EuSchwelleDialog({
       onConfirm={onConfirm}
     >
       <p>
-        {warum({ verzicht, imVorjahr, jahr })} Nimmst du am One-Stop-Shop teil, wähle unter „Umsatzsteuer“ die Steuer des Kundenlands (OSS). Sonst kläre die
-        Rechnung mit deiner Steuerberatung.
+        {warum({ verzicht, imVorjahr, jahr })}{" "}
+        {teilnahme
+          ? "Brich ab und wähle unter „Umsatzsteuer“ die Steuer des Kundenlands (OSS)."
+          : "Nimmst du schon am One-Stop-Shop teil, trag das zuerst unter Einstellungen › Firma ein; dann steht unter „Umsatzsteuer“ die Steuer des Kundenlands (OSS) zur Wahl. Sonst kläre die Rechnung mit deiner Steuerberatung."}
       </p>
-      {!verzicht && <p>{anmeldung({ imVorjahr, jahr, laufend })}</p>}
+      {!teilnahme && <p>{anmeldung({ imVorjahr, jahr, laufend })}</p>}
       <p>Bei Abbruch bleibt die Rechnung als Entwurf gespeichert.</p>
     </ConfirmDialog>
   );

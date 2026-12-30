@@ -1,5 +1,6 @@
+import { ossBelegProbleme } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { mitErlaubtemSatz, type OssKontext, ossWaehlbar, satzAuswahl } from "./oss.ts";
+import { mitErlaubtemSatz, type OssKontext, ossWahl, satzAuswahl } from "./oss.ts";
 
 // #3657: One-Stop-Shop im Rechnungseditor
 
@@ -11,15 +12,38 @@ const oss = (change: Partial<OssKontext> = {}): OssKontext => ({
   ...change,
 });
 
-describe("ossWaehlbar", () => {
-  it("erst mit Teilnahme und über der Schwelle, die Rechnung selbst zählt mit", () => {
-    expect(ossWaehlbar(oss(), TAG, 100_000)).toBe(false);
-    expect(ossWaehlbar(oss(), TAG, 100_001)).toBe(true);
-    expect(ossWaehlbar(oss({ stand: [{ jahr: 2026, vorjahr: 1_000_001, laufend: 0 }] }), TAG, 1)).toBe(true);
-    expect(ossWaehlbar(oss({ ossOhneSchwelle: true }), TAG, 1)).toBe(true);
-    expect(ossWaehlbar(oss({ ossOhneSchwelle: true }), "2026-06-30", 1)).toBe(false);
-    expect(ossWaehlbar(oss({ ossSeit: null, ossOhneSchwelle: true }), TAG, 100_001)).toBe(false);
-    expect(ossWaehlbar(null, TAG, 100_001)).toBe(false);
+const RECHNUNG = { leistungstag: TAG, netto: 100_001, variant: null, currency: "EUR" };
+const wahl = (firma: OssKontext | null, rechnung: Partial<typeof RECHNUNG> | { variant: string } = {}) => ossWahl(firma, { ...RECHNUNG, ...rechnung });
+
+describe("ossWahl", () => {
+  it("erst mit Teilnahme und über der Schwelle, die Rechnung selbst zählt mit; sonst mit dem Grund", () => {
+    expect(wahl(oss()).gesperrt).toBeNull();
+    expect(wahl(oss({ stand: [{ jahr: 2026, vorjahr: 1_000_001, laufend: 0 }] }), { netto: 1 }).gesperrt).toBeNull();
+    expect(wahl(oss({ ossOhneSchwelle: true }), { netto: 1 })).toMatchObject({ gesperrt: null, verzicht: true });
+    expect(wahl(oss(), { netto: 100_000 }).gesperrt).toMatch(/^Unter der Schwelle von 10\.000 €/);
+    expect(wahl(oss({ ossOhneSchwelle: true }), { leistungstag: "2026-06-30" })).toMatchObject({
+      gesperrt: "Am One-Stop-Shop nimmst du erst seit 01.07.2026 teil; die Leistung liegt davor",
+      verzicht: false,
+    });
+    for (const firma of [null, oss({ ossSeit: null, ossOhneSchwelle: true })])
+      expect(wahl(firma).gesperrt).toMatch(/^Trag zuerst unter Einstellungen › Firma ein/);
+  });
+
+  it("sperrt Teilrechnungen und Fremdwährung wie das Festschreiben und nennt denselben Satz als Fehler", () => {
+    for (const rechnung of [{ variant: "abschlag" }, { currency: "USD" }]) {
+      const { gesperrt, fehler } = wahl(oss(), rechnung);
+      expect(gesperrt).toBe(ossBelegProbleme({ ...RECHNUNG, ...rechnung })[0]);
+      expect(fehler).toBe(gesperrt);
+    }
+  });
+
+  // „vertrieb“ bekommt keinen Stand (#607): Der Satz darf nichts über die Umsätze sagen, auch nicht indirekt über den Betrag
+  it("behauptet ohne Stand nichts über die Schwelle und hält eine gewählte Behandlung nicht für falsch", () => {
+    const klein = wahl(oss({ stand: [] }), { netto: 1 });
+    expect(klein.gesperrt).toMatch(/ist hier nicht bekannt/);
+    expect(klein.fehler).toBeNull();
+    expect(wahl(oss({ stand: [] }), { netto: 9_000_000 })).toEqual(klein);
+    expect(wahl(oss({ stand: [], ossOhneSchwelle: true })).gesperrt).toBeNull();
   });
 });
 

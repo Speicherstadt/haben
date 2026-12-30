@@ -663,7 +663,7 @@ test("Leistungen: Eine alte Meldung des Formulars bleibt nicht neben der Meldung
   await expect(neu.getByRole("alert")).toHaveCount(0);
 });
 
-test("One-Stop-Shop: erst mit eingetragener Teilnahme wählbar, Satz des Kundenlands bis zum Festschreiben (#3657)", async () => {
+test("One-Stop-Shop: ohne eingetragene Teilnahme gesperrt mit Grund, Satz des Kundenlands bis zum Festschreiben (#3657)", async () => {
   await go("/kontakte/neu");
   await page.getByLabel("Name oder Firma").fill("Anna Beispiel");
   await page.getByLabel("Straße und Hausnummer").fill("Beispielweg 7");
@@ -680,10 +680,22 @@ test("One-Stop-Shop: erst mit eingetragener Teilnahme wählbar, Satz des Kundenl
   await umsatzsteuer.click();
   await expect(page.getByRole("option", { name: TAX_TREATMENTS.ig_lieferung.label, exact: true })).toBeVisible();
   await expect(oss).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await kundeWaehlen(page, "Anna Beispiel · Wien");
+  await umsatzsteuer.click();
+  await expect(oss).toHaveAttribute("aria-disabled", "true");
+  await expect(oss).toHaveAccessibleDescription(/Trag zuerst unter Einstellungen › Firma ein/);
+  await page.keyboard.press("Escape");
 
   await go("/einstellungen?bereich=firma");
   await page.getByLabel("Teilnahme am One-Stop-Shop seit").fill("2021-07-01");
-  await page.getByLabel("Steuer des Kundenlands auch unter 10.000 €").check();
+  const verzicht = page.getByLabel("Steuer des Kundenlands auch unter 10.000 €");
+  await verzicht.check();
+  // Ohne Datum verschwindet der Haken; mit dem Datum kommt er zurück, wie er war
+  await page.getByLabel("Teilnahme am One-Stop-Shop seit").fill("");
+  await expect(verzicht).toHaveCount(0);
+  await page.getByLabel("Teilnahme am One-Stop-Shop seit").fill("2021-07-01");
+  await expect(verzicht).toBeChecked();
   await page.getByRole("form", { name: "Firmendaten" }).getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Firmendaten gespeichert.")).toBeVisible();
 
@@ -693,7 +705,12 @@ test("One-Stop-Shop: erst mit eingetragener Teilnahme wählbar, Satz des Kundenl
   await preis(page, "1").fill("100,00");
   await editorAbschnittOeffnen(page, "Steuer und Währung");
   await pickOption(umsatzsteuer, TAX_TREATMENTS.oss_lieferung.label);
-  await expect(page.getByLabel("Land des Verbrauchs")).toHaveValue("AT");
+  const verbrauch = page.getByRole("combobox", { name: "Land des Verbrauchs", exact: true });
+  await expect(verbrauch).toHaveText("Österreich");
+  await pickOption(verbrauch, "Slowakei");
+  await expect(positionen(page).locator(".summen-gesamt")).toContainText(/123,00\s*€/);
+  await expect(verbrauch).toHaveAccessibleDescription(/Normalsatz 23\s%/);
+  await pickOption(verbrauch, "Österreich");
   await expect(positionen(page).locator(".summen-gesamt")).toContainText(/120,00\s*€/);
 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
@@ -703,6 +720,7 @@ test("One-Stop-Shop: erst mit eingetragener Teilnahme wählbar, Satz des Kundenl
   await bestaetigen(page, "Festschreiben");
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/120,00\s*€/).first()).toBeVisible();
+  await expect(page.getByText(/Österreich, 20\s%/)).toBeVisible();
 });
 
 test("Keine Fehler im Browser", async () => {

@@ -34,8 +34,8 @@ export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
     } catch (error) {
       if (error instanceof NullsatzError) return { status: "nullsatz" as const, id: data.id, netto: error.netto };
       if (error instanceof EuSchwelleError) {
-        const { jahr, vorjahr, laufend, rechnung, verzicht } = error;
-        return { status: "euSchwelle" as const, id: data.id, jahr, vorjahr, laufend, rechnung, verzicht };
+        const { jahr, vorjahr, laufend, rechnung, verzicht, teilnahme } = error;
+        return { status: "euSchwelle" as const, id: data.id, jahr, vorjahr, laufend, rechnung, verzicht, teilnahme };
       }
       if (!(error instanceof UmsatzgrenzeError)) throw error;
       return {

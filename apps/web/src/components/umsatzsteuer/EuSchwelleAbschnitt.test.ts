@@ -28,8 +28,8 @@ const rechnung = (
   ohneErsatz,
 });
 
-function abschnitt(rechnungen: EuRechnung[] | null) {
-  const stand = rechnungen && { ...euSchwelle(rechnungen, 2026), rechnungen };
+function abschnitt(rechnungen: EuRechnung[] | null, verzicht: string | null = null) {
+  const stand = rechnungen && { ...euSchwelle(rechnungen, 2026, verzicht), rechnungen };
   const html = renderToStaticMarkup(createElement(EuSchwelleAbschnitt, { stand }));
   const zeilen = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(([, zeile]) =>
     [...zeile!.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/g)].map(([, zelle]) => zelle!.replace(/<[^>]+>/g, "").replace(/\s/g, " ")),
@@ -38,6 +38,13 @@ function abschnitt(rechnungen: EuRechnung[] | null) {
 }
 
 describe("Privatkunden in anderen EU-Ländern auf der Seite Umsatzsteuer (#3656)", () => {
+  it("widerspricht nach einem Verzicht nicht der Überschrift (#3657)", () => {
+    const { text } = abschnitt([rechnung("1", "AT", "2026-08-01", 5_000)], "2026-07-01");
+    expect(text).toContain("gilt ab 01.07.2026 schon ab der ersten Rechnung die Umsatzsteuer im Land des Kunden");
+    expect(text).not.toContain("deutsche Umsatzsteuer");
+    expect(abschnitt([rechnung("1", "AT", "2026-08-01", 5_000)]).text).toContain("netto im Jahr deutsche Umsatzsteuer");
+  });
+
   it("zeigt je Land Vorjahr und laufendes Jahr, nach Einordnung getrennt", () => {
     const { zeilen } = abschnitt([
       rechnung("1", "AT", "2026-03-01", 342_000),

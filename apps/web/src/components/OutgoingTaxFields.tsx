@@ -1,6 +1,8 @@
 import {
   istOss,
   behandlungPasstZurFirma,
+  type EuKunde,
+  euKundenland,
   kleinunternehmerRegelnGelten,
   outgoingTaxIssues,
   section4Note,
@@ -10,6 +12,7 @@ import {
   type TaxTreatment,
 } from "@haben/core";
 import { land } from "../lib/land.ts";
+import type { OssWahl } from "../lib/oss.ts";
 import { useId } from "react";
 import { Select, type SelectGroup } from "./Select.tsx";
 import { Field } from "./Field.tsx";
@@ -84,13 +87,13 @@ export function exclusionReason(value: TaxTreatment, kleinunternehmer: boolean, 
 /**
  * Die Auswahl „Umsatzsteuer“ in ihren Gruppen. Was die Kleinunternehmerregelung der Firma ausschließt, steht gesperrt
  * mit Grund am Ende seiner Gruppe, damit man es findet und weiß, warum (DESIGN.md, Auswahllisten). Bei Kleinunternehmern
- * steht § 19 als Normalfall vorn. Den One-Stop-Shop nennt sie nur mit `oss` (ossWaehlbar, #3657).
+ * steht § 19 als Normalfall vorn. Den One-Stop-Shop (#3657) nennt sie nur mit `oss`: null = wählbar, sonst der Grund, der ihn sperrt.
  */
-export function treatmentGroups(kleinunternehmer: boolean, amLeistungstag?: boolean, oss = false): SelectGroup[] {
+export function treatmentGroups(kleinunternehmer: boolean, amLeistungstag?: boolean, oss?: string | null): SelectGroup[] {
   return TREATMENT_GROUPS.map(({ title, treatments }) => {
-    const angeboten = treatments.filter(([value]) => oss || !istOss(value));
+    const angeboten = treatments.filter(([value]) => oss !== undefined || !istOss(value));
     const options = angeboten.map(([value, description]) => {
-      const reason = exclusionReason(value, kleinunternehmer, amLeistungstag);
+      const reason = exclusionReason(value, kleinunternehmer, amLeistungstag) ?? (istOss(value) ? oss : null);
       return { value, label: TAX_TREATMENTS[value].label, closedLabel: TAX_TREATMENTS[value].kurz, description, ...(reason ? { disabledReason: reason } : {}) };
     });
     const rank = (value: string) => (kleinunternehmerRegelnGelten(kleinunternehmer, amLeistungstag) && value === "kleinunternehmer" ? 0 : 1);
@@ -111,13 +114,22 @@ export interface TaxFieldsProps {
   describedBy?: string | undefined;
   /** Land eines Kunden im EU-Ausland, für das eine Rechnung oder Serie nach Privatkunde und Leistung fragt (euFrage, #3656) */
   euLand?: string | undefined;
-  /** Steht der One-Stop-Shop zur Wahl (ossWaehlbar)? Nur auf der Rechnung (#3657) */
-  oss?: boolean;
-  /** Land des Kunden, Vorschlag für das Verbrauchsland im One-Stop-Shop */
-  kundenland?: string | undefined;
+  /** Der One-Stop-Shop an dieser Rechnung (ossWahl, #3657); andere Belege kennen ihn nicht */
+  oss?: OssWahl | null;
+  /** Kunde der Rechnung; sein Land ist der Vorschlag für das Verbrauchsland im One-Stop-Shop */
+  kunde?: (EuKunde & { ustId?: string | null }) | null;
   onTreatmentChange: (value: TaxTreatment) => void;
   onDetailsChange: (value: OutgoingTaxDetails) => void;
   onReasonChange: (value: string) => void;
+}
+
+/**
+ * Gesperrt steht der One-Stop-Shop nur bei einem Kunden im EU-Ausland ohne USt-IdNr. in der Liste: Für alle anderen kommt er
+ * nicht in Frage und machte sie nur länger (DESIGN.md, Auswahllisten)
+ */
+function ossInDerListe({ oss, kunde, treatment }: TaxFieldsProps): string | null | undefined {
+  if (oss && (oss.gesperrt === null || istOss(treatment) || (!kunde?.ustId && euKundenland("regulaer", null, kunde, land.inland)))) return oss.gesperrt;
+  return istOss(treatment) ? null : undefined;
 }
 
 export interface DetailsProps {
@@ -138,8 +150,8 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     error,
     describedBy,
     euLand,
-    oss = false,
-    kundenland,
+    oss,
+    kunde,
     onTreatmentChange,
     onDetailsChange,
     onReasonChange,
@@ -149,7 +161,11 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
   // Pflichtangaben wie beim Kleinunternehmer nur, wenn seine Regeln für die Leistung gelten (#2938), wie in outgoingTaxIssues
   const kuRegelnGelten = kleinunternehmerRegelnGelten(kleinunternehmer, kleinunternehmerAmLeistungstag);
   // Passt die Behandlung nicht zur Firma (alter Entwurf), zeigt das schon das geschlossene Feld: als Fehler direkt darunter
-  const fieldError = error ?? (disabled ? undefined : exclusionReason(treatment, kleinunternehmer, kleinunternehmerAmLeistungstag));
+  const fieldError =
+    error ??
+    (disabled
+      ? undefined
+      : (exclusionReason(treatment, kleinunternehmer, kleinunternehmerAmLeistungstag) ?? (istOss(treatment) ? oss?.fehler : null) ?? undefined));
   const problemsId = useId();
   const problems = disabled
     ? []
@@ -164,7 +180,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     update({
       exemption: null,
       ancillary: null,
-      foreignPlace: istOss(value) && kundenland ? { country: kundenland, noForeignVat: false } : null,
+      foreignPlace: istOss(value) && kunde?.land ? { country: kunde.land, noForeignVat: false } : null,
       ...(value === "nicht_steuerbar" ? { assetDisposal: false } : {}),
     });
   }
@@ -184,7 +200,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
             {...control}
             name="taxTreatment"
             value={treatment}
-            groups={treatmentGroups(kleinunternehmer, kleinunternehmerAmLeistungstag, oss || istOss(treatment))}
+            groups={treatmentGroups(kleinunternehmer, kleinunternehmerAmLeistungstag, ossInDerListe(props))}
             disabled={disabled}
             onChange={(value) => chooseTreatment(value as TaxTreatment)}
           />
@@ -192,8 +208,8 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
       </Field>
       {treatment === "steuerfrei" && <ExemptionFields {...detailsProps} kleinunternehmer={kuRegelnGelten} onReasonChange={onReasonChange} />}
       {treatment === "steuerfrei_vorsteuer" && <VorsteuerBefreiungField {...detailsProps} exemptionReason={exemptionReason} onReasonChange={onReasonChange} />}
-      {foreign && <ForeignTaxFields {...detailsProps} treatment={treatment} kleinunternehmer={kuRegelnGelten} />}
-      {euLand && <EuKundeFields {...detailsProps} land={euLand} treatment={treatment} />}
+      {foreign && <ForeignTaxFields {...detailsProps} treatment={treatment} kleinunternehmer={kuRegelnGelten} leistungstag={oss?.leistungstag} />}
+      {euLand && <EuKundeFields {...detailsProps} land={euLand} treatment={treatment} verzicht={oss?.verzicht} />}
       <TaxNoteField {...props} />
       <AssetDisposalField {...detailsProps} />
       {treatment === "steuerfrei" && <TurnoverFields {...detailsProps} />}

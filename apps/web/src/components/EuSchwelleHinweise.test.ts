@@ -23,14 +23,30 @@ const rechnung = (netto: number, einordnung: EuRechnung["einordnung"] = "schwell
   ...mehr,
 });
 
-function hinweise(rechnungen: EuRechnung[], heute = "2026-11-25") {
+function hinweise(rechnungen: EuRechnung[], heute = "2026-11-25", ossSeit: string | null = null) {
   const html = renderToStaticMarkup(
-    createElement(EuSchwelleHinweise, { stand: euSchwelle(rechnungen, Number(heute.slice(0, 4))), zeitraum: { year: 2026, month: 11 }, heute }),
+    createElement(EuSchwelleHinweise, { stand: euSchwelle(rechnungen, Number(heute.slice(0, 4))), zeitraum: { year: 2026, month: 11 }, heute, ossSeit }),
   );
   return { html, text: html.replace(/<[^>]+>/g, "").replace(/\s/g, " ") };
 }
 
 describe("Hinweise in der Übersicht zu Privatkunden im EU-Ausland (#3656)", () => {
+  it("fordert mit eingetragener Teilnahme nicht mehr zur Anmeldung auf (#3657)", () => {
+    const faelle: [EuRechnung[], string][] = [
+      [[rechnung(1_000_001)], "2026-11-25"],
+      [[rechnung(1_000_001, "schwelle", { leistungstag: "2025-11-20" })], "2026-01-05"],
+    ];
+    for (const [rechnungen, heute] of faelle) {
+      expect(hinweise(rechnungen, heute).text).toMatch(/[Mm]elde dich/);
+      const { text } = hinweise(rechnungen, heute, "2026-01-01");
+      expect(text).toContain(
+        "Du nimmst seit 01.01.2026 am One-Stop-Shop teil: Wähle für Leistungen ab diesem Tag unter „Umsatzsteuer“ die Steuer des Kundenlands",
+      );
+      expect(text).not.toMatch(/[Mm]elde dich|Anmeldung|wenn unter Einstellungen/);
+    }
+    expect(hinweise([rechnung(5_000, "ohne_schwelle")], undefined, "2026-01-01").text).not.toMatch(/anmeldest|Anmeldung/);
+  });
+
   it("steht ab 8.000 € und verlinkt die Summen auf der Seite Umsatzsteuer", () => {
     expect(hinweise([rechnung(799_999)]).html).toBe("");
     const { html, text } = hinweise([rechnung(800_000)]);
