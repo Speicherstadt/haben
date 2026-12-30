@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { parseContentDispositionFilename } from "../dateiname.ts";
+import { narrowByCreation, SearchWindowError, VOUCHERLIST_LIMIT } from "./belegliste.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
 import {
@@ -137,7 +138,8 @@ export class LexofficeClient {
    * Alle Einträge der Belegliste für die angegebenen Typen, in jedem Status,
    * archiviert und nicht archiviert. Ob ein Weglassen von `archived` beides
    * liefert, ist nicht sicher dokumentiert – daher zwei Durchläufe
-   * (archived=false, dann archived=true) und Deduplizierung nach id.
+   * (archived=false, dann archived=true) und Deduplizierung nach id. Über der Grenze
+   * von 10.000 Einträgen je Durchlauf nach Anlagedatum eingegrenzt (belegliste.ts).
    */
   async *voucherList(types: LexVoucherListType[]): AsyncGenerator<LexVoucherListItem> {
     if (types.length === 0) return;
@@ -151,7 +153,9 @@ export class LexofficeClient {
         // am Ende statt alle Seiten zu verschieben.
         sort: "createdDate,ASC",
       };
-      for await (const item of this.#pages("/voucherlist", query, lexVoucherListItemSchema, VOUCHERLIST_PAGE_SIZE)) {
+      const pages = (range: Record<string, string>) =>
+        this.#pages("/voucherlist", { ...query, ...range }, lexVoucherListItemSchema, VOUCHERLIST_PAGE_SIZE, VOUCHERLIST_LIMIT);
+      for await (const item of narrowByCreation(pages, this.#now())) {
         if (seen.has(item.id)) continue;
         seen.add(item.id);
         yield item;
@@ -240,7 +244,14 @@ export class LexofficeClient {
 
   // ------------------------------------------------------------ Interna
 
-  async *#pages<S extends z.ZodType>(path: string, query: Record<string, string>, item: S, size: number): AsyncGenerator<z.infer<S>> {
+  /** Alle Seiten; mit `limit` ein SearchWindowError, sobald die Abfrage so viele Einträge trifft */
+  async *#pages<S extends z.ZodType>(
+    path: string,
+    query: Record<string, string>,
+    item: S,
+    size: number,
+    limit = Number.POSITIVE_INFINITY,
+  ): AsyncGenerator<z.infer<S>> {
     const schema = pageSchema(item);
     for (let page = 0; page < MAX_PAGES; page++) {
       const params = new URLSearchParams({ ...query, page: String(page), size: String(size) });
@@ -248,7 +259,9 @@ export class LexofficeClient {
         content: z.infer<S>[];
         last?: boolean | null;
         totalPages?: number | null;
+        totalElements?: number | null;
       };
+      if ((data.totalElements ?? 0) >= limit) throw new SearchWindowError(`Zu viele Einträge bei ${path}`);
       yield* data.content;
       if (data.content.length === 0) return;
       if (data.last === true) return;
