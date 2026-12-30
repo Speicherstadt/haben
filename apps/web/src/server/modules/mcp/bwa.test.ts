@@ -276,6 +276,18 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       expect(a.planHerkunft).toEqual([{ herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300 }]);
     });
 
+    it("mit ausdrücklich geplanter 0: die manuelle Herkunft bleibt in planHerkunft sichtbar", async () => {
+      const [p] = await sql`select id from business_plans where fiscal_year = 2026`;
+      await sql`insert into business_plan_values (plan_id, cost_type, source, label, amounts)
+        values (${p!.id}, 'raum', 'hand', 'Nullplan', to_jsonb(array_fill(0::bigint, array[12])))`;
+      try {
+        const a = await bwa({ zeitraum: "2026-10", vergleich: "plan", zeile: "raum" });
+        expect(a.planHerkunft).toEqual([{ herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: 0 }]);
+      } finally {
+        await sql`delete from business_plan_values where plan_id = ${p!.id} and cost_type = 'raum'`;
+      }
+    });
+
     it("mit dem Plan und einer Zeile der Form 01: eindeutiger Form-43-Hinweis statt Planherkunft und Zeilink", async () => {
       const a = await bwa({ zeitraum: "2026-10", vergleich: "plan", zeile: "umsatzerloese" });
       expect(a).toMatchObject({ warum: null, warumHinweis: expect.stringMatching(/^Die Zeile „umsatzerloese“ gibt es in Form 43 nicht/) });

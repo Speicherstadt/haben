@@ -148,6 +148,23 @@ describe.skipIf(!testDatabaseUrl)("BWA im Vergleich mit dem Plan (Postgres, #161
     expect(wert(vorjahr, "raum")).not.toHaveProperty("plan");
   }, 60_000);
 
+  it("ausdrückliche manuelle 0 bleibt im Bericht sowie in CSV und PDF-Daten sichtbar", async () => {
+    await firma("einzelunternehmen", "SKR04");
+    await planen(2026, [zeile("raum", jeMonat(0), { herkunft: "hand", bezeichnung: "Nullplan" })]);
+    const b = await bericht(MAERZ);
+    expect(b.plan?.herkunft).toEqual({ raum: [{ herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: 0 }] });
+
+    const auswahl = { zeitraum: MAERZ, vergleich: "plan" as const, leer: true };
+    const exportBericht = await auswertungen.bwaExport(auswahl, "2026-04-03");
+    expect(exportBericht.planHerkunft).toEqual(b.plan!.herkunft);
+    const csvDatei = await auswertungen.bwaDatei(auswahl, "csv", "2026-04-03");
+    expect(csvDatei.format === "csv" && csvDatei.csv).toContain("Raumkosten;Von Hand;Nullplan;0,00");
+    const { bwaPdfData } = await import("@haben/dokumente");
+    expect(bwaPdfData(exportBericht).planHerkunft).toEqual([
+      { zeile: "Raumkosten", herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: "0,00" },
+    ]);
+  }, 60_000);
+
   it("Ist-Betrag 0: ohne Prozent nur im Plan, Vorjahr und Vorperiode bleiben bei −100 %", async () => {
     await firma("einzelunternehmen", "SKR04");
     await beleg("2025-02-05", 50_000);

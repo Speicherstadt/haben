@@ -220,6 +220,17 @@ describe("Herkunft der Planzahl", () => {
     ]);
   });
 
+  it("manuelle 0 und eine auf 0 ausgeglichene Planzeile bleiben als Herkunft sichtbar", () => {
+    const p = plan([
+      zeile("raum", "hand", jeMonat(0), { bezeichnung: "Nullplan" }),
+      zeile("instandhaltung", "vorjahr", [100, -100, 0, ...Array<number>(9).fill(0)]),
+    ]);
+    expect(planHerkunft("form43", p, { von: "2026-01-01", bis: "2026-03-31" })).toEqual({
+      raum: [{ herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: 0 }],
+      instandhaltung: [{ herkunft: "Bisherige Buchungen 2025", bezeichnung: "", betrag: 0 }],
+    });
+  });
+
   it("verrechnete kalkulatorische Kosten mindern in Form 43 ihre Zeile", () => {
     const p = plan([zeile("kalkulatorisch", "hand", jeMonat(100))]);
     expect(planHerkunft("form43", p, MAERZ).verschiedeneKosten![0]!.betrag).toBe(-100);

@@ -11,6 +11,9 @@ import {
   type BwaExportZeile,
   zeitraumImDateinamen,
 } from "./bwa-export.ts";
+import { planMonate } from "./bwa-plan.ts";
+import { planHerkunft as herkunftAusPlan, type PlanVergleichsbasis } from "./bwa-plan-vergleich.ts";
+import { planWerte, type PlanZeile } from "./bwa-plan-zeilen.ts";
 import { bwaKumuliertText, bwaZeitraumText } from "./bwa-zeitraum.ts";
 
 /* Export der BWA (#1635): Zeitraum im Dateinamen, Kopf, CSV. Alle Daten sind erfunden. */
@@ -303,6 +306,33 @@ describe("BWA als CSV", () => {
       ["Raumkosten", "Raum null", "–", 0],
       ["Raumkosten", "Raum positiv", "Miete", 20],
     ]);
+  });
+
+  it("eine echte manuelle Nullherkunft erreicht den gemeinsamen CSV-/PDF-Export", () => {
+    const jahr = { von: "2026-01-01", bis: "2026-12-31" };
+    const monate = planMonate(jahr);
+    const planZeilen: PlanZeile[] = [
+      { kostenart: "raum", herkunft: "hand", herkunftId: null, bezeichnung: "Nullplan", basis: null, betraege: Array<number>(12).fill(0), ausgenommen: null },
+    ];
+    const plan: PlanVergleichsbasis = {
+      zeitraum: jahr,
+      monate,
+      zeilen: planZeilen,
+      werte: planWerte(planZeilen, monate),
+      basis: { von: "2025-01-01", bis: "2025-12-31" },
+      regler: 0,
+      reglerJeKostenart: {},
+      zeitraumGeaendert: false,
+    };
+    const e: BwaExport = {
+      ...beispiel,
+      vergleichArt: "plan",
+      vergleich: beispiel.zeitraum,
+      vergleichKumuliert: beispiel.kumuliert,
+      planHerkunft: herkunftAusPlan("form43", plan, beispiel.zeitraum),
+    };
+    expect(bwaPlanHerkunft(e)).toEqual([{ zeile: "Raumkosten", herkunft: "Von Hand", bezeichnung: "Nullplan", betrag: 0 }]);
+    expect(zeilen(bwaToCsv(e))).toContain("Raumkosten;Von Hand;Nullplan;0,00");
   });
 
   it("entfällt der gewählte Vergleich, steht im Kopf, welcher, und in den Hinweisen, warum", () => {
