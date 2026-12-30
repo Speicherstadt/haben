@@ -43,7 +43,6 @@ const ARTICLES_PAGE_SIZE = 100;
 const RECURRING_PAGE_SIZE = 250;
 /** Schutz gegen eine Endlosschleife, falls die API nie `last: true` meldet. */
 const MAX_PAGES = 10_000;
-const FILE_ACCEPT = "application/pdf, image/*, application/xml, */*";
 
 export interface LexofficeClientOptions {
   apiKey: string;
@@ -224,7 +223,7 @@ export class LexofficeClient {
       if (isStatus(e, 404, 406)) return null;
       throw e;
     }
-    return this.file(documentFileId);
+    return this.#binary(`/files/${enc(documentFileId)}`, "application/pdf");
   }
 
   /** E-Rechnungs-XML (XRechnung/ZUGFeRD), falls vorhanden; sonst null. */
@@ -243,15 +242,17 @@ export class LexofficeClient {
     return this.#json(`/vouchers/${enc(id)}`, lexVoucherSchema);
   }
 
-  /** Datei herunterladen (Beleg-Anhänge, Rechnungs-PDFs). */
+  /**
+   * Original eines Beleg-Anhangs. Ohne Vorgabe im Accept kommt bei einer XRechnung das XML, mit application/pdf nur ihre
+   * PDF-Ansicht (developers.lexware.io, Files Endpoint, Download a file, Tabelle „bookkeeping vouchers“).
+   */
   async file(id: string): Promise<LexFile> {
-    const path = `/files/${enc(id)}`;
-    try {
-      return await this.#binary(path, FILE_ACCEPT);
-    } catch (e) {
-      if (!isStatus(e, 406)) throw e;
-      return this.#binary(path, "*/*");
-    }
+    return this.#binary(`/files/${enc(id)}`, "*/*");
+  }
+
+  /** PDF-Ansicht zu einem Anhang, dessen Original ein XML ist */
+  async filePreview(id: string): Promise<LexFile | null> {
+    return this.#binary(`/files/${enc(id)}`, "application/pdf");
   }
 
   /** Zahlungsinformationen zu einem Beleg; null, wenn die API dafür keine liefert (404). */

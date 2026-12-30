@@ -24,9 +24,27 @@ export function isSalesType(type: string): type is SalesType {
   return (SALES_TYPES as readonly string[]).includes(type);
 }
 
+/**
+ * Rechnung mit dem Profil „XRechnung“. Das Feld ist für die Public API dokumentiert (Invoices properties: NONE, EN16931,
+ * XRechnung); die Web-Oberfläche nennt es am Dokument, ihre Werte außer „NONE“ sind an keinem echten Konto geprüft.
+ */
+export const IST_XRECHNUNG = sql<boolean>`coalesce(${schema.lexofficeVouchers.raw}->>'electronicDocumentProfile',
+  ${schema.lexofficeVouchers.raw}#>>'{web,document,voucher,electronicDocumentProfile}', '') ilike '%xrechnung%'`;
+
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
-/** `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf */
-export type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null; vermerkt: boolean };
+/**
+ * `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf. `xrechnung` steht nur
+ * an einer vermerkten Datei.
+ */
+export type OffeneDatei = {
+  voucherId: string;
+  number: string;
+  type: string;
+  role: "pdf" | "xml" | "anhang";
+  fileId: string | null;
+  vermerkt: boolean;
+  xrechnung?: boolean;
+};
 /** Eintrag der Belegliste, soweit der Lauf ihn braucht */
 export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
 export const listedVoucher = (item: LexVoucherListItem & { voucherType: string }): ListedVoucher => ({
@@ -36,6 +54,21 @@ export const listedVoucher = (item: LexVoucherListItem & { voucherType: string }
   contactName: item.contactName ?? "",
 });
 
+/** Eine Datei und wie sie zu laden ist; `vorschau` lädt die PDF-Ansicht, wenn das Original ein XML ist (#4515) */
+type Anfrage = {
+  role: "pdf" | "xml" | "anhang";
+  fileId: string | null;
+  laden: () => Promise<LexFile | null>;
+  vorschau?: () => Promise<LexFile | null>;
+};
+
+const anhang = (client: LexofficeSource, fileId: string): Anfrage => ({
+  role: "anhang",
+  fileId,
+  laden: () => client.file(fileId),
+  vorschau: () => client.filePreview(fileId),
+});
+
 /**
  * Belege mit einer offenen Datei, je Datei der jüngste Stand. Der Stand nennt Rolle und Kennung in der Quelle; offen ist
  * eine Datei, solange kein späterer Stand genau diese Rolle und Kennung ablöst. Offen sind beide Stände: ein
@@ -43,8 +76,8 @@ export const listedVoucher = (item: LexVoucherListItem & { voucherType: string }
  * E-Rechnung). Ein späterer Lauf holt deshalb jede offene Datei nach und nicht nur eine je Beleg (#1504, #1624). PDF und
  * XML der Rechnung tragen keine Kennung; sie kommen nur mit dem Beleg selbst und stehen deshalb mit leerer Kennung da.
  */
-export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
-  const rows = await db
+export async function offeneDateien(tx: Tx | typeof db = db): Promise<Map<string, OffeneDatei[]>> {
+  const rows = await tx
     .selectDistinctOn([schema.legacyFileStates.voucherId, schema.legacyFileStates.role, schema.legacyFileStates.sourceFileId], {
       lexofficeId: schema.lexofficeVouchers.lexofficeId,
       number: schema.lexofficeVouchers.number,
@@ -53,6 +86,7 @@ export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
       role: schema.legacyFileStates.role,
       fileId: schema.legacyFileStates.sourceFileId,
       state: schema.legacyFileStates.state,
+      xrechnung: IST_XRECHNUNG,
     })
     .from(schema.legacyFileStates)
     .innerJoin(schema.lexofficeVouchers, eq(schema.lexofficeVouchers.id, schema.legacyFileStates.voucherId))
@@ -69,7 +103,7 @@ export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
     // Vorlagen- und DATEV-Dateien kommen aus sevDesk, nicht aus diesem API-Abruf.
     if ((row.state !== "abruf_fehlgeschlagen" && row.state !== "anhang_fehlt") || !row.role || row.role === "vorlage" || row.role === "datev-export") continue;
     const liste = out.get(row.lexofficeId) ?? [];
-    liste.push({ voucherId: row.voucherId, number: row.number, type: row.type, role: row.role, fileId: row.fileId, vermerkt: true });
+    liste.push({ voucherId: row.voucherId, number: row.number, type: row.type, role: row.role, fileId: row.fileId, xrechnung: row.xrechnung, vermerkt: true });
     out.set(row.lexofficeId, liste);
   }
   return out;
@@ -110,22 +144,27 @@ export async function nachladenDateien(
 ): Promise<boolean> {
   // Das PDF und ein XML der Rechnung hängen nicht an einer Kennung; sie kommen über den Beleg selbst
   const salesType = isSalesType(item.type) ? item.type : null;
-  const anfragen: (readonly ["pdf" | "xml" | "anhang", string | null, () => Promise<LexFile | null>])[] = [];
+  const anfragen: Anfrage[] = [];
   for (const eintrag of offen) {
     if (eintrag.role === "anhang") {
-      const fileId = eintrag.fileId;
-      if (fileId !== null) anfragen.push(["anhang", fileId, () => client.file(fileId)]);
+      if (eintrag.fileId !== null) anfragen.push(anhang(client, eintrag.fileId));
       continue;
     }
     if (salesType === null) continue;
     const role = eintrag.role;
-    anfragen.push([role, null, () => (role === "pdf" ? client.salesDocumentPdf(salesType, item.id) : client.salesDocumentXml(salesType, item.id))]);
+    anfragen.push({
+      role,
+      fileId: null,
+      laden: () => (role === "pdf" ? client.salesDocumentPdf(salesType, item.id) : client.salesDocumentXml(salesType, item.id)),
+    });
   }
   if (anfragen.length === 0) return false;
   const files: DateiEintrag[] = [];
   const weiterhin: FehlendeDatei[] = [];
   const ohneAnhang: ("pdf" | "xml" | "anhang")[] = [];
   await ladeDateien(files, weiterhin, anfragen, ohneAnhang);
+  // Eine XRechnung hat ein XML; nennt die Quelle keins, fehlt es weiter (#4515)
+  if (offen.some((eintrag) => eintrag.xrechnung)) ohneAnhang.length = 0;
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
   const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
@@ -185,15 +224,17 @@ type FehlendeDatei = { role: "pdf" | "xml" | "anhang"; fileId: string | null; me
 async function ladeDateien(
   files: DateiEintrag[],
   missing: FehlendeDatei[],
-  anfragen: readonly (readonly ["pdf" | "xml" | "anhang", string | null, () => Promise<LexFile | null>])[],
+  anfragen: readonly Anfrage[],
   ohneAnhang: ("pdf" | "xml" | "anhang")[] = [],
 ): Promise<void> {
-  for (const [role, fileId, laden] of anfragen) {
+  for (const { role, fileId, laden, vorschau } of anfragen) {
     try {
       const file = await laden();
       if (file) files.push({ role, lexofficeFileId: fileId, file });
+      const ansicht = file?.mimeType.includes("xml") ? await vorschau?.() : null;
+      if (ansicht) files.push({ role, lexofficeFileId: fileId, file: ansicht });
       // Eine Rechnung ohne E-Rechnung (406): nichts, was ein weiterer Abruf je nachholen könnte
-      else if (role === "xml") ohneAnhang.push(role);
+      if (!file && role === "xml") ohneAnhang.push(role);
     } catch (error) {
       // Ungültiger Schlüssel und Abbruch gelten für den ganzen Lauf; den Abbruch meldet der Client mit Status 0
       if (error instanceof LexofficeApiError && [0, 401, 403].includes(error.status)) throw error;
@@ -256,14 +297,14 @@ export async function importVoucher(
     // Als eigene Konstante, sonst verliert TypeScript die Verengung in den Pfeilfunktionen der Helfer
     const type = item.type;
     await ladeDateien(files, missing, [
-      ["pdf", null, () => client.salesDocumentPdf(type, item.id)],
-      ["xml", null, () => client.salesDocumentXml(type, item.id)],
+      { role: "pdf", fileId: null, laden: () => client.salesDocumentPdf(type, item.id) },
+      { role: "xml", fileId: null, laden: () => client.salesDocumentXml(type, item.id) },
     ]);
   } else {
     await ladeDateien(
       files,
       missing,
-      voucher.fileIds.map((fileId) => ["anhang", fileId, () => client.file(fileId)] as const),
+      voucher.fileIds.map((fileId) => anhang(client, fileId)),
     );
   }
   const payments = storableText(await client.payments(item.id));

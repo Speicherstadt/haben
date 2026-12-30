@@ -23,6 +23,7 @@ import { importLexofficeContacts } from "./lexoffice-kontakte.ts";
 import { type BekannterBeleg, bekannteBelege, zieheNach } from "./lexoffice-nachziehen.ts";
 import { abzufragendeDateien, belegeOhneDatei } from "./lexoffice-spaetere-dateien.ts";
 import { importLexofficeRecurring } from "./lexoffice-vorlagen.ts";
+import { vermerkeFehlendeXrechnungen } from "./lexoffice-xrechnung.ts";
 import { LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 
@@ -216,6 +217,7 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
     }
     await save();
   }
+  await vermerkeFehlendeXrechnungen(actor, importId);
   await save(true);
 
   // 4. Angebote, Auftragsbestätigungen und Lieferscheine ins Archiv; sie buchen nichts

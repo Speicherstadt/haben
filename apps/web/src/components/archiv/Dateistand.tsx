@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { formatDateTime } from "../../lib/format.ts";
 import { useAction } from "../../lib/use-action.ts";
 import type { getLegacyVoucher } from "../../server/functions/archiv-beleg.ts";
-import { confirmLegacyWithoutFile, revokeLegacyConfirmation } from "../../server/functions/dateistand.ts";
+import { confirmLegacyWithoutFile, revokeLegacyConfirmation, uploadLexofficeXml } from "../../server/functions/dateistand.ts";
 import { uploadPapierkramOriginal } from "../../server/functions/papierkram.ts";
 import { ConfirmDialog, type ConfirmFact } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
@@ -103,6 +103,7 @@ export function FileStateCard({ voucherId, fileState, product, facts }: { vouche
       )}
       {fileState.status === "ohne_datei_bestaetigt" && <RevokeConfirmation voucherId={voucherId} facts={facts} ohneBeleg={fileState.ohneBeleg} />}
       {fileState.canAttachOriginal && <PapierkramOriginalForm voucherId={voucherId} />}
+      {fileState.canAttachXml && <LexofficeXmlForm voucherId={voucherId} />}
     </section>
   );
 }
@@ -139,6 +140,37 @@ function PapierkramOriginalForm({ voucherId }: { voucherId: string }) {
       <div className="actions">
         <button type="submit" className="btn" disabled={action.busy}>
           Dateistand speichern
+        </button>
+      </div>
+      <NoticeBanner notice={action.notice} />
+    </form>
+  );
+}
+
+/** Fehlendes XML einer Rechnung aus Lexware Office (#4515); mit dem XML ist der Dateistand vollständig und das Formular weg */
+function LexofficeXmlForm({ voucherId }: { voucherId: string }) {
+  const router = useRouter();
+  const upload = useServerFn(uploadLexofficeXml);
+  const action = useAction();
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    data.set("id", voucherId);
+    void action.run(async () => {
+      await upload({ data });
+      await router.invalidate();
+    });
+  }
+
+  return (
+    <form className="stack" onSubmit={nachPruefung(onSubmit)} noValidate>
+      <Field label="XML der E-Rechnung" hint="Das XML dieser Rechnung aus Lexware Office, bis 20 MB.">
+        {(control) => <FilePicker {...control} name="file" accept=".xml" required disabled={action.busy} />}
+      </Field>
+      <div className="actions">
+        <button type="submit" className="btn" disabled={action.busy}>
+          XML nachreichen
         </button>
       </div>
       <NoticeBanner notice={action.notice} />

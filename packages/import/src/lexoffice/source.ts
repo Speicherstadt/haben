@@ -17,6 +17,7 @@ export type LexofficeSource = Pick<
   | "orderDocumentPdf"
   | "voucher"
   | "file"
+  | "filePreview"
   | "payments"
 > &
   /** Fehlen bei der Sicherung aus der Web-Oberfläche: Ob und wie sie dort zu lesen sind, ist nicht belegt */

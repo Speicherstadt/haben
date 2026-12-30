@@ -126,8 +126,10 @@ export function takeoverFileIssue(state: LegacyFileState | null, source: LegacyS
     return "Papierkram führt Originalanhänge. Prüfe sie anhand der Quelle und ergänze fehlende Dateien in der Belegansicht.";
   if (source === "papierkram" && state === "abruf_fehlgeschlagen")
     return "Die Originaldatei aus Papierkram fehlt. Rufe sie erneut ab oder reiche sie in der Belegansicht nach.";
+  const backup = source === "lexoffice" && rawQuelle === "lexware-web";
+  // Nur Rechnungen haben diesen Stand, und zu ihnen lädt das Skript kein XML (#4515)
+  if (state === "anhang_fehlt" && backup) return "Das XML der E-Rechnung fehlt. Lade es in Lexware Office herunter und reiche es in der Belegansicht nach.";
   if (state === "abruf_fehlgeschlagen" || state === "anhang_fehlt") {
-    const backup = source === "lexoffice" && rawQuelle === "lexware-web";
     const next = backup ? "Eine neue Sicherung mit der fehlenden Datei importieren." : "Im Umzug „Erneut abrufen“ wählen.";
     if (state === "anhang_fehlt") return `Das XML der E-Rechnung fehlt. ${next}`;
     const issue = backup ? "Datei fehlt in der Sicherung." : `Datei erwartet, Abruf aus ${LEGACY_SOURCE[source].product} fehlgeschlagen.`;
@@ -323,6 +325,8 @@ export async function legacyVoucherFileState(
     history,
     canConfirmWithoutFile,
     canAttachOriginal,
+    /** Das XML einer Rechnung aus Lexware Office lässt sich von Hand nachreichen (#4515) */
+    canAttachXml: voucher.source === "lexoffice" && status === "anhang_fehlt",
     // Die Rückfrage beim Zurücknehmen unterscheidet am gespeicherten Merkmal die Buchung ohne Beleg von sevDesk (#1317).
     ohneBeleg: voucher.ohneBeleg,
     ohneBelegGrund: ohneBelegGrund(origin),
