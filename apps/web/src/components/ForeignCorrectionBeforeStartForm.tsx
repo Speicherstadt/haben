@@ -12,9 +12,13 @@ import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormF
 import { NewContactDialog } from "./NewContactDialog.tsx";
 
 type Read = Awaited<ReturnType<typeof readForeignInvoice>>;
+type Kontakt = { id: string; name: string; isSammelkontakt?: boolean | undefined };
+
 /** Wie die Buchung: auf einem Sammelkontakt mit dem Käufer der E-Rechnung in Klammern (#4484) */
-const rueckfrageKunde = (kontakt: { name: string; isSammelkontakt?: boolean | undefined } | undefined, kaeufer: string | null) =>
-  kontaktMitEmpfaenger(kontakt?.name ?? "", kontakt?.isSammelkontakt ? kaeufer : null);
+function rueckfrageKunde(kontakte: readonly Kontakt[], id: string, kaeufer: string | null) {
+  const kontakt = kontakte.find((c) => c.id === id);
+  return kontaktMitEmpfaenger(kontakt?.name ?? "", kontakt?.isSammelkontakt ? kaeufer : null);
+}
 
 type VorStart = NonNullable<Read["proposal"]["vorStart"]>;
 
@@ -136,10 +140,7 @@ export function ForeignCorrectionBeforeStartForm({
         number={p.number}
         rechnung={vorStart.number}
         issueDate={p.issueDate}
-        kunde={rueckfrageKunde(
-          customers.find((c) => c.id === contactId),
-          p.buyerName,
-        )}
+        kunde={rueckfrageKunde(customers, contactId, p.buyerName)}
         gross={vorStart.gross}
         onConfirm={absenden}
         onClose={() => setFrage(false)}
