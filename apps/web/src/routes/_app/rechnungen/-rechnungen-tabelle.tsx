@@ -9,6 +9,7 @@ import { rechnungBild } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { VARIANT_TITLE } from "../../../lib/invoice.ts";
 import { rechnungsdateien } from "../../../lib/teilen.ts";
+import { versandwegText } from "../../../lib/versandweg.ts";
 import { RechnungFenster } from "./-rechnung-fenster.tsx";
 import type { Rechnungszeile } from "./-rechnungsliste-daten.ts";
 
@@ -32,6 +33,18 @@ function rechnungMenue(invoice: Rechnungszeile, duplizieren: Zeilenaktionen["onK
       : []),
     ...(loeschen && !invoice.number ? [entwurfLoeschenPunkt(() => loeschen(invoice))] : []),
   ];
+}
+
+/** Per E-Mail aus Haben versendet oder von Hand als versendet markiert (#4488) */
+function Versandzeichen({ invoice: { mailed, manualDispatch } }: { invoice: Rechnungszeile }) {
+  const text = mailed ? "per E-Mail versendet" : manualDispatch && versandwegText(manualDispatch);
+  if (!text) return null;
+  return (
+    <span className="small muted mail-mark" title={text}>
+      <Icon name={mailed ? "mail" : "transfer"} size={14} />
+      <span className="visually-hidden"> {text}</span>
+    </span>
+  );
 }
 
 /** Eine Rechnung der Liste: Vorschaubild, Angaben als Link zur Rechnung, Schnellaktionen */
@@ -63,12 +76,7 @@ function Zeile({
         <div className="num">{formatEuro(invoice.gross)}</div>
         <div>
           <InvoiceStatus invoice={invoice} />
-          {invoice.mailed && (
-            <span className="small muted mail-mark" title="per E-Mail versendet">
-              <Icon name="mail" size={14} />
-              <span className="visually-hidden"> per E-Mail versendet</span>
-            </span>
-          )}
+          <Versandzeichen invoice={invoice} />
         </div>
       </Link>
       <ZeilenAktionen

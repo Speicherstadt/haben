@@ -336,7 +336,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await expect(page.getByText("Bezahlt").first()).toBeVisible();
   await expect(zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" })).toBeHidden();
   // Bezahlt: kein nächster Schritt, also keine Hauptaktion; der Versand bleibt als normaler Knopf
-  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Versand" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
   await expect(hauptaktionen).toHaveCount(0);
 
   // Storno der Restzahlung als Gegenzeile: Die Rechnung ist wieder teilweise offen

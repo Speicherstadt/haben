@@ -33,7 +33,7 @@ export const versandSchema = z
       .describe(
         "gesendet: jetzt per E-Mail; schon_gesendet: schon erfolgreich gegangen, keine zweite Mail; fehlgeschlagen: festgeschrieben, Mail nicht gesendet",
       ),
-    fehler: z.string().optional().describe("Bei fehlgeschlagen: warum; in Haben auf der Rechnung unter „Per E-Mail“ nachholbar"),
+    fehler: z.string().optional().describe("Bei fehlgeschlagen: warum; in Haben auf der Rechnung unter „Versand“ nachholbar"),
   })
   .register(responseSchemas, { id: "InvoiceDispatch" });
 
