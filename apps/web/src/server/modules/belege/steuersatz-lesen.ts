@@ -1,5 +1,4 @@
 import {
-  EU_COUNTRIES,
   formatDecimal,
   formatEuro,
   formatTaxRate,
@@ -9,6 +8,8 @@ import {
   normalizeUstId,
   parsePercent,
   parseTaxRate,
+  ustIdAufbauProblem,
+  ustIdProblem,
   type BasisPoints,
   type Cents,
 } from "@haben/core";
@@ -115,21 +116,25 @@ export interface Rechnungssteller {
 const LAND_ZUM_KENNZEICHEN: Readonly<Record<string, string>> = { EL: "GR", XI: "GB" };
 
 /**
- * Sitz als Ländercode: laut USt-IdNr., sonst laut Anschrift; null, wenn beide kein Land nennen. Kennzeichen vergeben nur die
- * Mitgliedstaaten; „EU…“ aus dem One-Stop-Shop oder eine Steuernummer aus einem Drittland sagt nichts über den Sitz.
+ * Sitz als Ländercode: laut USt-IdNr., sonst laut Anschrift; null, wenn beide kein Land nennen. Eine ausländische USt-IdNr.
+ * zählt nur mit dem Aufbau ihres Mitgliedstaats (wie in igErwerbIssues), sonst käme „HRB 12345“ aus Kroatien.
  */
 function sitzland({ ustId, land }: Rechnungssteller): string | null {
-  const kennzeichen = /^([A-Z]{2}).*\d/.exec(normalizeUstId(ustId))?.[1] ?? "";
-  const ausUstId = LAND_ZUM_KENNZEICHEN[kennzeichen] ?? (EU_COUNTRIES.has(kennzeichen) ? kennzeichen : null);
-  if (ausUstId) return ausUstId;
+  const nummer = normalizeUstId(ustId);
+  if (/^DE\d/.test(nummer)) return "DE";
+  if ((ustIdProblem(nummer, "L") ?? ustIdAufbauProblem(nummer)) === null) {
+    const kennzeichen = nummer.slice(0, 2);
+    return LAND_ZUM_KENNZEICHEN[kennzeichen] ?? kennzeichen;
+  }
   const code = land?.trim().toUpperCase() ?? "";
   return (LAENDER as readonly string[]).includes(code) ? code : null;
 }
 
 /**
  * Hinweis zu ausgewiesener Steuer mit einem deutschen Satz von einem Rechnungssteller im Ausland (#4480): 19 % gelten auch in
- * Zypern, 7 % sind auf den Kanaren IGIC. Nur eine Frage, denn auch ausländische Unternehmer weisen zu Recht deutsche
- * Umsatzsteuer aus; mit deutscher USt-IdNr. entfällt er. Die übrigen Sätze nennt `eigenerSatzHinweis`.
+ * Zypern, 7 % sind auf den Kanaren IGIC, und Vorsteuer ist nur nach dem deutschen UStG geschuldete Steuer (UStAE 15.2 Abs. 1
+ * Satz 3). Nur eine Frage, denn auch ausländische Unternehmer weisen zu Recht deutsche Umsatzsteuer aus; mit deutscher
+ * USt-IdNr. entfällt er. Die übrigen Sätze nennt `eigenerSatzHinweis`.
  */
 function auslandssteuerHinweis(amounts: readonly SatzBetrag[], date: string, rechnungssteller: Rechnungssteller): string | null {
   const land = sitzland(rechnungssteller);
