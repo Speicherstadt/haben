@@ -112,7 +112,7 @@ function zuordnungMitHinweis(
     const steuer = importSteuer(kr, konto, kleinunternehmer);
     if (steuer) return steuer;
   }
-  return { zuordnung: kontoZuordnung(kr, konto, herkunft, kleinunternehmer, taxCode) };
+  return { zuordnung: kontoZuordnung(kr, konto, herkunft, kleinunternehmer, taxCode), euUst: istOssSteuer(kr, konto, taxCode) };
 }
 
 /** Für Teilzahlungen auch ausländische Umsatzsteuer getrennt vom Nettoerlös runden. */
@@ -275,7 +275,7 @@ export interface EuerAusJournal {
   importOhneGegenprobe?: Cents;
   /** Erlöse aus dem Import vom Tag des Saldenvortrags, die eine vorgetragene Rechnung doppelt zählen können */
   importVomVortragstag?: Cents;
-  /** Gesondert gebuchte EU-Umsatzsteuer in den Einnahmen, die in den monatlichen Nettowerten entfällt. */
+  /** Gesondert gebuchte EU-Umsatzsteuer in den Einnahmen, aus Importen und eigenen Rechnungen im One-Stop-Shop, die in den monatlichen Nettowerten entfällt. */
   importEuUst?: Cents;
   /** Im Inland nicht steuerbarer Anteil aus Importen, in Zeile 12 enthalten und in Zeile 13 nachrichtlich. */
   importKuAbzuege?: Cents;

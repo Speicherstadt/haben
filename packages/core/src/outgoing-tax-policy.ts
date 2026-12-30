@@ -69,7 +69,7 @@ export function outgoingTaxIssues(
       );
     } else if (istOss(treatment)) {
       // Umsätze nach § 19 Abs. 1 UStG sind steuerfrei; im anderen Mitgliedstaat gälte das eigene Verfahren nach § 19a UStG
-      issues.push("Als Kleinunternehmer gibt es keinen One-Stop-Shop mit ausgewiesener Steuer; das Verfahren nach § 19a UStG kennt Haben nicht");
+      issues.push("Den One-Stop-Shop unterstützt Haben für Kleinunternehmer noch nicht, auch nicht das Verfahren nach § 19a UStG");
     } else if (treatment === "bauleistung_13b") {
       // § 13b erfasst nur steuerpflichtige Umsätze; die eines Kleinunternehmers sind steuerfrei (§ 19 Abs. 1 UStG, #1934)
       issues.push("Als Kleinunternehmer gibt es keine Bauleistung nach § 13b: deine Umsätze sind steuerfrei (§ 19 Abs. 1 UStG); bitte § 19 wählen");

@@ -195,7 +195,10 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const { found: result, attachments, version } = await invoiceWithVersion(data);
     if (!result || !siehtRechnung(context.user.role, result.invoice.status)) throw notFound();
-    const issues = result.invoice.status === "draft" && siehtPruefhinweise(context.user.role, result.invoice) ? await finalizeIssues(data) : [];
+    const issues =
+      result.invoice.status === "draft" && siehtPruefhinweise(context.user.role, result.invoice)
+        ? await finalizeIssues(data, db, context.user.role === "vertrieb")
+        : [];
     // Hinweis statt Sperre (#694): Der Leistungsmonat kann in einer schon übermittelten Voranmeldung liegen.
     const leistungsmonat = await leistungsmonatHinweisFuer(result.invoice);
     // Mahnungen und ob die Rechnung gerade überfällig ist (offen und Fälligkeit vorbei)

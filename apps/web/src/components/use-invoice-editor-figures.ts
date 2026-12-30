@@ -182,8 +182,8 @@ function steuerWahl(state: InvoiceEditorState, leistungstag: string) {
     // Ein fester Satz der Behandlung (ohne Steuerausweis 0 %) gilt für alle Positionen
     const rate = fixedRate(value);
     if (rate !== null) setLines((prev) => prev.map((line) => ({ ...line, taxRate: rate })));
-    // In den One-Stop-Shop oder heraus (#3657): Sätze, die es dort nicht gibt, werden zum Normalsatz
-    else if (istOss(value) || istOss(taxTreatment)) {
+    // In den One-Stop-Shop oder heraus (#3657); zwischen seinen beiden Behandlungen bleiben die Sätze
+    else if (istOss(value) !== istOss(taxTreatment)) {
       const land = contacts.find((c) => c.id === contactId)?.land;
       setLines((prev) => mitErlaubtemSatz(prev, value, land, leistungstag));
     }
@@ -214,7 +214,7 @@ function steuerWahl(state: InvoiceEditorState, leistungstag: string) {
     if (kind === "rechnung" && euFrage({ treatment: steuer.taxTreatment, details: steuer.taxDetails, kunde, kleinunternehmer })) aufklappen(["steuer"]);
     if (!neu && istOss(taxTreatment) && kunde?.land) {
       // Das Verbrauchsland und seine Sätze gehören zum bisherigen Kunden (#3657)
-      setLines((prev) => mitErlaubtemSatz(prev, taxTreatment, kunde.land, leistungstag));
+      if (kunde.land !== taxDetails?.foreignPlace?.country) setLines((prev) => mitErlaubtemSatz(prev, taxTreatment, kunde.land, leistungstag));
       return setTaxDetails({ ...EMPTY_DETAILS, ...steuer.taxDetails, foreignPlace: { country: kunde.land, noForeignVat: false } });
     }
     if (!neu) return setTaxDetails(steuer.taxDetails);

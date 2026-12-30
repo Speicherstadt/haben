@@ -81,9 +81,11 @@ Nimmst du am One-Stop-Shop teil, schreibt Haben die Rechnung mit dem Steuersatz 
 2. Hast du dich unter der Schwelle angemeldet, setze dort den Haken **Steuer des Kundenlands auch unter 10.000 €**. Das BZSt wertet die [Anmeldung](https://www.bzst.de/DE/Unternehmen/Umsatzsteuer/One-Stop-Shop_EU/one_stop_shop_eu_node.html) als Verzicht auf die Schwelle.
 3. Wähle in der Rechnung unter **Umsatzsteuer** „Ware, Steuer des Kundenlands (OSS)“ oder „Digitale Leistung, Steuer des Kundenlands (OSS)“ und prüfe das **Land des Verbrauchs**.
 
-Haben setzt den Normalsatz des Landes; ermäßigte Sätze wählst du je Position. Welcher gilt, entscheidest du. Die Sätze stammen aus der [Taxes in Europe Database](https://ec.europa.eu/taxation_customs/tedb/) der EU-Kommission und richten sich nach dem Leistungstag. Einzelne Regionen mit eigenen Sätzen, etwa Madeira oder Korsika, kennt Haben nicht.
+Haben setzt den Normalsatz des Landes; ermäßigte Sätze wählst du je Position. Welcher gilt, entscheidest du. Die Sätze stammen aus der [Taxes in Europe Database](https://ec.europa.eu/taxation_customs/tedb/) der EU-Kommission und richten sich nach dem Leistungstag; Haben kennt sie für Leistungen ab dem 1. Januar 2026. Einzelne Regionen mit eigenen Sätzen, etwa Madeira oder Korsika, kennt Haben nicht.
 
-Die Auswahl erscheint nur, wenn die Leistung in die Zeit deiner Teilnahme fällt und du über der Schwelle liegst oder auf sie verzichtet hast. Es gibt sie nicht für Angebote, wiederkehrende Rechnungen, Abschlags- und Schlussrechnungen, Fremdwährung, übernommene Rechnungen und Kleinunternehmer.
+Die Auswahl erscheint nur, wenn die Leistung in die Zeit deiner Teilnahme fällt und du über der Schwelle liegst oder auf sie verzichtet hast. Es gibt sie nicht für Angebote, wiederkehrende Rechnungen, Abschlags- und Schlussrechnungen, Fremdwährung, übernommene Rechnungen und Kleinunternehmer. Zugänge mit der Rolle „Angebote und Rechnungen“ sehen die Auswahl nur nach einem Verzicht.
+
+Live-Angebote deckt Haben damit nicht ab; kläre diese Rechnungen mit deiner Steuerberatung.
 
 Wie Haben bucht, steht unter [Buchungen](rechnungen-buchungen.md#steuer-des-verbrauchslands-one-stop-shop). Die Erklärung beim BZSt gibst du selbst ab.
 
@@ -98,7 +100,7 @@ Wie Haben bucht, steht unter [Buchungen](rechnungen-buchungen.md#steuer-des-verb
 - Live online bis Ende 2025: Das Finanzamt beanstandet nicht, wenn du dich noch auf das BMF-Schreiben vom 29.04.2024 berufst ([BMF-Schreiben vom 08.08.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-08-08-online-veranstaltungsdienstleistungen.html), Rn. 18).
 - **Verzicht auf die Schwelle** ([§ 3a Abs. 5 Satz 4 und 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)): Dann gilt für mindestens zwei Jahre von Anfang an die Umsatzsteuer im Land des Kunden.
 
-    Den Verzicht trägst du bei der [Teilnahme am One-Stop-Shop](#rechnung-mit-der-steuer-des-kundenlands) ein.
+    Den Verzicht trägst du bei der [Teilnahme am One-Stop-Shop](#rechnung-mit-der-steuer-des-kundenlands) ein. Haben wendet ihn ab dem eingetragenen Tag an. Ob er bei einer Anmeldung mitten im Jahr schon ab Januar gilt, ist zu klären: Ein erklärter Verzicht gilt vom Beginn des Kalenderjahres an (Abschn. 3a.9a Abs. 1 Satz 1 Nr. 1 Satz 4 UStAE).
 - Sitz oder Betriebsstätte in mehr als einem EU-Land: Dann gibt es keine Schwelle.
 - Anzahlung, Storno, Korrektur, Skonto und Forderungsausfall: In welchem Jahr sie zählen und ob sie den gezählten Umsatz mindern, ist eine Annahme; uns ist keine Aussage der Verwaltung dazu bekannt.
 - Nordirland: Nach Kunden dort fragt Haben nicht und zählt sie nicht mit. Bei Lieferungen gehört Nordirland zum Gemeinschaftsgebiet ([§ 30 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__30.html)); für Ware dorthin könnte die Schwelle deshalb gelten.

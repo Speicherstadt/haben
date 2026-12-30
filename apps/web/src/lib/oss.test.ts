@@ -26,9 +26,12 @@ describe("ossWaehlbar", () => {
 describe("Sätze der Positionen", () => {
   const saetze = (lines: { taxRate: number }[]) => lines.map((l) => l.taxRate);
 
-  it("setzt beim Wechsel den Normalsatz, wo es den Satz nicht gibt", () => {
+  it("setzt beim Wechsel den Normalsatz des Landes, auch wo der bisherige Satz ein ermäßigter ist", () => {
     const lines = [{ taxRate: 1900 }, { taxRate: 1000 }];
-    expect(saetze(mitErlaubtemSatz(lines, "oss_lieferung", "AT", TAG))).toEqual([2000, 1000]);
+    expect(saetze(mitErlaubtemSatz(lines, "oss_lieferung", "AT", TAG))).toEqual([2000, 2000]);
+    // 19 % sind in der Slowakei, 7 % auf Malta ermäßigte Sätze
+    expect(saetze(mitErlaubtemSatz(lines, "oss_lieferung", "SK", TAG))).toEqual([2300, 2300]);
+    expect(saetze(mitErlaubtemSatz([{ taxRate: 700 }], "oss_leistung", "MT", TAG))).toEqual([1800]);
     expect(saetze(mitErlaubtemSatz(lines, "oss_leistung", undefined, TAG))).toEqual([1900, 1000]);
     expect(saetze(mitErlaubtemSatz([{ taxRate: 2000 }, { taxRate: 700 }], "regulaer", undefined, TAG))).toEqual([1900, 700]);
   });

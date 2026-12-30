@@ -19,7 +19,7 @@ Positionen erfasst du im [Rechnungseditor](rechnungen.md#so-gehst-du-vor). **Pos
 | Einheit | `Std.`, `Tag`, `Monat`, `Stk.`, `Psch.`, `km` und die [eigenen Einheiten](rechnungen-artikel.md#eigene-einheiten) |
 | Einzelpreis | z. B. `95,00`. Für einen Nachlass nimm den [Rabatt](rechnungen-gliederung.md#rabatte). [Preis 0,00](#preis-000). |
 | Rabatt | Optional, als Prozent (`5 %`) oder Betrag (`30`). |
-| Steuersatz | 19 %, 7 % oder 0 % |
+| Steuersatz | 19 %, 7 % oder 0 %; im [One-Stop-Shop](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands) die Sätze des Verbrauchslands |
 | Kosten für § 35a EStG | Nur mit Haken, siehe [Kosten für § 35a](#kosten-für--35a-estg). |
 
 ### Artikelnummer im PDF

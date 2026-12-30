@@ -98,7 +98,7 @@ Kurzform: **EU: Ware, steuerfrei (innergemeinschaftliche Lieferung)**
 
 Kurzform: **EU: Ware, Steuer des Kundenlands (OSS)** oder **EU: Digitale Leistung, Steuer des Kundenlands (OSS)**
 
-- **Wann:** Ware oder digitale Leistung an einen [Privatkunden im EU-Ausland](rechnungen-eu-privatkunden.md), wenn du am One-Stop-Shop teilnimmst ([§ 3c Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__3c.html), [§ 3a Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)); erst wählbar, wenn die [Teilnahme eingetragen](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands) ist
+- **Wann:** Ware oder digitale Leistung an einen [Privatkunden im EU-Ausland](rechnungen-eu-privatkunden.md), wenn du am One-Stop-Shop teilnimmst ([§ 3c Abs. 1](https://www.gesetze-im-internet.de/ustg_1980/__3c.html), [§ 3a Abs. 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)); wann sie wählbar ist, steht unter [Rechnung mit der Steuer des Kundenlands](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands)
 - **Hinweis auf der Rechnung (Standard):** –
 - **Prüfen und aufbewahren:** Land des Verbrauchs und den Steuersatz dieses Landes
 - **Meldung:** Entgelt in Kz 45, die Steuer nicht in der Voranmeldung, sondern in der Erklärung beim BZSt

@@ -160,7 +160,7 @@ export function computeEuer(
           // Steuer des Verbrauchslands im One-Stop-Shop: Teil der im Inland nicht steuerbaren Einnahme (Zeile 16, #3657)
           if (istOss(p.treatment)) {
             s.add(steuerfrei, base + tax);
-            s.monthlyIn[month]! += base + tax;
+            s.monthlyIn[month]! += base;
             continue;
           }
           // Anleitung EÜR 2025, Zeile 12: vollständige KU-Einnahmen, auch bei eigener Befreiung oder ausländischem Leistungsort.

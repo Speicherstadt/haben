@@ -10,6 +10,7 @@ import {
   type OutgoingTaxDetails,
   type TaxTreatment,
 } from "@haben/core";
+import { formatDate } from "./format.ts";
 import { land } from "./land.ts";
 
 /*
@@ -86,7 +87,7 @@ function schwellenSatz(stand: EuSchwellenStand): string | null {
     case "keine":
       return null;
     case "verzicht":
-      return "Umsatzsteuer im Land des Kunden gilt: auf die Schwelle verzichtet";
+      return `Umsatzsteuer im Land des Kunden gilt ab ${formatDate(stand.verzichtAb ?? "")}: auf die Schwelle verzichtet`;
     case "darunter":
       return `Deutsche Umsatzsteuer gilt: ${formatEuro(stand.laufend.schwelle)} von ${formatEuro(EU_SCHWELLE)} netto`;
     case "ueberschritten":

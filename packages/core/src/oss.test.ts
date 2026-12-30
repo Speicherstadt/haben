@@ -69,7 +69,7 @@ describe("Steuersätze der Mitgliedstaaten", () => {
 
 it("gibt es nicht für Kleinunternehmer und zählt als Umsatz mit Leistungsort im Ausland", () => {
   const details: OutgoingTaxDetails = { exemption: null, ancillary: null, foreignPlace: at("AT"), assetDisposal: false };
-  expect(outgoingTaxIssues("oss_lieferung", details, true, "DE")).toEqual([expect.stringContaining("Als Kleinunternehmer")]);
+  expect(outgoingTaxIssues("oss_lieferung", details, true, "DE")).toEqual([expect.stringContaining("unterstützt Haben für Kleinunternehmer noch nicht")]);
   expect(outgoingTaxIssues("oss_lieferung", details, false, "DE")).toEqual([]);
   expect(outgoingTaxClassification("oss_leistung", details)).toEqual({ kind: "foreign", confirmed: true });
 });

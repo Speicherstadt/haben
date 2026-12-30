@@ -96,8 +96,8 @@ describe("Ergebnis in einem Satz (#3656)", () => {
   });
 
   it("nennt nach einem Verzicht nicht mehr die deutsche Steuer und meldet keine nahe Schwelle (#3657)", () => {
-    const stand = euSchwelle([rechnung(900_000, "schwelle")], 2026, true);
-    expect(euErgebnis(stand, 0)).toBe("Umsatzsteuer im Land des Kunden gilt: auf die Schwelle verzichtet");
+    const stand = euSchwelle([rechnung(900_000, "schwelle")], 2026, "2026-01-01");
+    expect(euErgebnis(stand, 0)).toBe("Umsatzsteuer im Land des Kunden gilt ab 01.01.2026: auf die Schwelle verzichtet");
     expect(euHinweisNoetig(stand)).toBe(false);
   });
 

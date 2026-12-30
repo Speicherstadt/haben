@@ -1,5 +1,6 @@
 import {
   type Cents,
+  deutscherSatz,
   euSchwelleUeberschritten,
   formatTaxRate,
   istOss,
@@ -27,14 +28,15 @@ export function ossWaehlbar(oss: OssKontext | null | undefined, leistungstag: st
 }
 
 type MitSatz = { taxRate: number };
-const satzGesetzt = <P extends MitSatz>(lines: readonly P[], erlaubt: readonly number[], satz: number): P[] =>
-  lines.map((line) => (erlaubt.includes(line.taxRate) ? line : { ...line, taxRate: satz }));
 
-/** Positionen nach einem Wechsel von Behandlung oder Verbrauchsland: Was es dort nicht gibt, bekommt den Normalsatz */
+/**
+ * Positionen nach einem Wechsel in den One-Stop-Shop, heraus oder in ein anderes Verbrauchsland. Dort bekommt jede den Normalsatz,
+ * auch wenn es ihren bisherigen Satz gibt: 19 % sind in der Slowakei ein ermäßigter Satz. Zurück bleiben nur die deutschen Sätze.
+ */
 export function mitErlaubtemSatz<P extends MitSatz>(lines: readonly P[], treatment: TaxTreatment, land: string | undefined, leistungstag: string): P[] {
-  if (!istOss(treatment)) return satzGesetzt(lines, TAX_RATES, TAX_RATES[0]);
-  const saetze = ossSaetze(land, leistungstag);
-  return saetze.length === 0 ? [...lines] : satzGesetzt(lines, saetze, saetze[0]!);
+  if (!istOss(treatment)) return lines.map((line) => ({ ...line, taxRate: deutscherSatz(line.taxRate) }));
+  const [normalsatz] = ossSaetze(land, leistungstag);
+  return lines.map((line) => ({ ...line, taxRate: normalsatz ?? line.taxRate }));
 }
 
 /** Sätze zur Auswahl an einer Position; ein gespeicherter, der am Leistungstag nicht mehr gilt, bleibt sichtbar */

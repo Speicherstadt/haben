@@ -1,6 +1,6 @@
 ---
 name: "jahreswerte"
-description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, Auslandspauschalen der Verpflegung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Finanzamtsliste, Steuersätze nach § 12/§ 28 UStG). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
+description: "Amtliche Jahreswerte in Haben nachziehen (Lohnsteuer-PAP, Sozialversicherung, Auslandspauschalen der Verpflegung, E-Bilanz-Taxonomie, ERiC, Normen, SKR03/SKR04, Finanzamtsliste, Steuersätze nach § 12/§ 28 UStG, Steuersätze der EU-Länder). Wenn ein Issue mit dem Label jahreswerte offen ist oder ein Jahreswechsel-Test fehlschlägt."
 ---
 
 # Jahreswerte nachziehen

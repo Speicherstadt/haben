@@ -151,5 +151,6 @@ describe.skipIf(!testDatabaseUrl)("Rechnung im One-Stop-Shop (Postgres, #3657)",
     expect((await festschreiben(await deutsch({ ohneSchwelle: false }))).status).toBe("final");
     expect((await festschreiben(await deutsch({ ossSeit: "2026-10-01" }))).status).toBe("final");
     expect((await schwelle.euSchwellenStand(2025)).stufe).toBe("keine");
+    expect((await schwelle.euSchwellenStand(2027)).stufe).toBe("verzicht");
   });
 });

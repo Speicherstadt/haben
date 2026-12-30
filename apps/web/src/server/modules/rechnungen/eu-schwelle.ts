@@ -102,7 +102,8 @@ export async function euSchwellenStand(jahr: number, q: Db | Tx = db): Promise<E
     })
     .filter((r) => r.einordnung !== "zaehlt_nicht")
     .toSorted((a, b) => b.leistungstag.localeCompare(a.leistungstag) || b.nummer.localeCompare(a.nummer, "de", { numeric: true }));
-  return { ...euSchwelle(rechnungen, jahr, schwelleVerzichtet(await loadCompany(q), kalenderjahrZeitraum(jahr).bis)), rechnungen };
+  const { ossSeit, ossOhneSchwelle } = await loadCompany(q);
+  return { ...euSchwelle(rechnungen, jahr, ossOhneSchwelle ? ossSeit : null), rechnungen };
 }
 
 /** Stand des laufenden Jahres für die Übersicht, ohne die einzelnen Rechnungen */
@@ -179,19 +180,25 @@ export async function ossKontext(firma: OssFirma, heute: string): Promise<OssKon
 /**
  * Was eine Rechnung im One-Stop-Shop (#3657) sperrt: Teilnahme und Schwelle am Leistungstag und was Haben dort nicht abbildet.
  * Die Erklärung rechnet Fremdwährung mit dem Kurs der EZB am letzten Tag des Quartals um (§ 16 Abs. 6 Satz 4 UStG), die Steuer
- * auf Anzahlungen entsteht mit der Zahlung.
+ * auf Anzahlungen entsteht mit der Zahlung. `ohneStand`: für Rollen, die keine Umsätze sehen (#607). Ob die Schwelle
+ * überschritten ist, bleibt dann offen, sonst ließe sich die Summe mit wechselnden Beträgen eingrenzen.
  */
 export async function ossProbleme(
   q: Db | Tx,
   firma: OssFirma,
   invoice: Pick<Invoice, "taxTreatment" | "variant" | "currency" | "net">,
   leistungstag: string,
+  ohneStand = false,
 ): Promise<string[]> {
   if (!istOss(invoice.taxTreatment)) return [];
   const { vorjahr, laufend } = await euSchwellenStand(kalenderjahr(leistungstag), q);
-  const teilnahme = ossTeilnahmeProblem(firma, leistungstag, euSchwelleUeberschritten({ vorjahr: vorjahr.schwelle, laufend: laufend.schwelle }, invoice.net));
+  const ueber = ohneStand || euSchwelleUeberschritten({ vorjahr: vorjahr.schwelle, laufend: laufend.schwelle }, invoice.net);
+  const teilnahme = ossTeilnahmeProblem(firma, leistungstag, ueber);
   return [
     ...(teilnahme ? [teilnahme] : []),
+    ...(ohneStand && !teilnahme && !firma.ossOhneSchwelle
+      ? ["Ob die Umsätze über der Schwelle von 10.000 € liegen und der One-Stop-Shop gilt, prüft Haben beim Festschreiben"]
+      : []),
     ...(invoice.variant === null
       ? []
       : ["Abschlags- und Schlussrechnungen im One-Stop-Shop unterstützt Haben noch nicht; stell eine Rechnung über die ganze Leistung"]),
