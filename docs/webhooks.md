@@ -23,6 +23,9 @@ In den Einstellungen legst du einen Webhook nur in den ersten fünf Minuten nach
 | `rechnung.zahlung` | eine Zahlung ist der Rechnung zugeordnet oder aufgehoben: Bank, Kasse, Verrechnung, Ausbuchung oder Rücklastschrift (auch [automatisch zugeordnet](bank-lastschriften.md#rücklastschrift-automatisch-zuordnen)); mehrere in etwa 15 Sekunden ergeben ein Ereignis. Gemeldet wird jede Rechnung, die die Zahlung unter [`payments`](api-abschlaege.md#zahlungen-einer-rechnung) nennt, bei einer Verrechnung also auch die Korrektur | `rechnungen:lesen` |
 | `rechnung.storniert` | eine Rechnung ist storniert; `id` ist die stornierte Rechnung | `rechnungen:lesen` |
 | `angebot.festgeschrieben`, `angebot.angenommen`, `angebot.abgelehnt` | ein Angebot ist festgeschrieben oder hat eine neue Antwort des Kunden; eine Rechnung oder wiederkehrende Rechnung aus dem Angebot zählt als angenommen | `angebote:lesen` |
+| `auftragsbestaetigung.festgeschrieben` | eine [Auftragsbestätigung](auftragsbestaetigungen.md) ist festgeschrieben, in Haben oder über die API | `auftragsbestaetigungen:lesen` |
+| `lieferschein.festgeschrieben` | ein [Lieferschein](lieferscheine.md) ist festgeschrieben, auch eine Korrektur; `id` ist dann der neue, für den ersetzten kommt kein eigenes Ereignis | `lieferscheine:lesen` |
+| `lieferschein.storniert` | ein Lieferschein ist storniert | `lieferscheine:lesen` |
 | `beleg.hochgeladen` | ein Beleg ist hochgeladen, per E-Mail-Postfach oder über die API angekommen oder dupliziert; eine doppelte Datei und ein Beleg aus einem Dauerbeleg nicht | `belege:lesen` |
 | `beleg.gebucht` | ein Beleg ist gebucht, auch ein Beleg aus einem Dauerbeleg | `belege:lesen` |
 | `beleg.bezahlt` | ein gebuchter Beleg ist ganz bezahlt: über das Geschäftskonto, sobald nichts mehr offen ist, bar oder privat mit dem Buchen; einmal je Beleg, bis zu etwa 15 Sekunden später; es geht an die Webhooks, die dann aktiv sind | `belege:lesen` |
