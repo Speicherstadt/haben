@@ -6,12 +6,14 @@ import { RemoveButton } from "../../../components/LineHeader.tsx";
 import { Nutzungsdauer } from "../../../components/Nutzungsdauer.tsx";
 import { Select } from "../../../components/Select.tsx";
 import {
+  abschreibungAb,
   type AnlageAngabe,
   anlageAendern,
   anlageDerPosition,
   anlageEntfernen,
   type AnlagenStand,
   anlagenName,
+  imBauMoeglich,
   jePositionEineAnlage,
   neueAnlageFuer,
   positionenDerAnlage,
@@ -49,8 +51,6 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
   const aufteilbar = !f.readOnly && !mehrere && positionenDerAnlage(anlagen[0]!, anlagen, positionen).length > 1;
   const nurEine = nurEinAnlagegut(f);
   const neue = anlagen.some((a) => !a.assetId);
-  // Im Bau beginnt die AfA erst mit der Fertigstellung (#3466); der Satz zum Belegdatum gilt dann nicht
-  const alleImBau = anlagen.filter((a) => !a.assetId).every((a) => a.underConstruction);
   const aufteilen = () => {
     uebernehmen(f, jePositionEineAnlage(anlagen, positionen));
     // Der Knopf verschwindet; weiter geht es beim ersten Anlagegut
@@ -87,9 +87,8 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
                 ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
                 : "Beim Buchen entsteht die Anlage im "}
           <Link to="/anlagen">Anlagenverzeichnis</Link>
-          {alleImBau
-            ? "."
-            : ", abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst du bis zur ersten AfA an der Anlage."}
+          {/* Im Bau beginnt die AfA erst mit der Fertigstellung (#3466) */}
+          {abschreibungAb(anlagen.filter((a) => !a.assetId))}
           {!mehrere && !aufteilbar && !f.readOnly && !nurEine && " Stehen mehrere Anlagegüter auf der Rechnung, erfasse je Gerät eine Position."}
         </p>
       )}
@@ -202,14 +201,15 @@ function NeueAnlage({
         )}
       </Field>
       {usesUsefulLife(anlage.method) && <Nutzungsdauer kind={anlage.kind} years={anlage.years} onYears={(years) => aendern({ years })} disabled={f.readOnly} />}
-      <AnlageImBau anlage={anlage} disabled={f.readOnly} aendern={aendern} />
+      {imBauMoeglich(anlage.method) && <AnlageImBau anlage={anlage} disabled={f.readOnly} aendern={aendern} />}
     </>
   );
 }
 
 /**
  * Anlage im Bau (#3466): Entsteht die Anlage aus mehreren Rechnungen, sammeln sich die Kosten ohne AfA auf dem Konto im Bau;
- * die weiteren Belege wählen sie als vorhandene Anlage, und an der Anlage stellt man sie fertig.
+ * die weiteren Belege wählen sie unter „Kosten gehören zu“ (-beleg-anlage-vorhanden.tsx), und an der Anlage stellt man sie fertig.
+ * GWG und Sammelposten setzt die Belegbuchung je Beleg fest, dort fehlt das Häkchen (imBauMoeglich).
  */
 function AnlageImBau({ anlage, disabled, aendern }: { anlage: AnlageAngabe; disabled: boolean; aendern: (patch: Partial<Omit<AnlageAngabe, "key">>) => void }) {
   const hinweis = useId();
@@ -226,8 +226,7 @@ function AnlageImBau({ anlage, disabled, aendern }: { anlage: AnlageAngabe; disa
         Anlage im Bau
       </label>
       <p id={hinweis} className="field-hint">
-        Für eine Anlage, die aus mehreren Rechnungen entsteht: Abgeschrieben wird erst ab der Fertigstellung, die du an der Anlage einträgst. Weitere Rechnungen
-        ordnest du ihr als vorhandene Anlage zu.
+        Entsteht aus mehreren Rechnungen, ohne AfA bis zur Fertigstellung. Weitere Rechnungen wählst du unter „Kosten gehören zu“.
       </p>
     </div>
   );

@@ -1,4 +1,4 @@
-import { ASSET_KINDS, type AssetKind, type AssetMethod, usesUsefulLife } from "@haben/core";
+import { ASSET_KINDS, type AssetKind, type AssetMethod, constructionMethodIssues, usesUsefulLife } from "@haben/core";
 import { parseUsefulLifeMonths } from "../../../lib/format.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { gefuellt, type PositionState } from "./-beleg-positionen.ts";
@@ -102,6 +102,16 @@ export function anlageEntfernen(anlagen: readonly AnlageAngabe[], positionen: re
   return { anlagen: uebrig, positionen: positionen.map((p) => (p.anlage === key ? { ...p, anlage: uebrig[0]!.key } : p)) };
 }
 
+/** Anlage im Bau (#3466) gibt es nicht als GWG oder Sammelposten: Das Häkchen fehlt dann und geht nicht mit */
+export const imBauMoeglich = (method: AssetMethod): boolean => constructionMethodIssues(method).length === 0;
+
+/** Ab wann die neuen Anlagen des Belegs abgeschrieben werden, als Ende des Satzes „Beim Buchen entsteht … im Anlagenverzeichnis“ */
+export function abschreibungAb(neue: readonly AnlageAngabe[]): string {
+  const imBau = neue.filter((a) => a.underConstruction && imBauMoeglich(a.method)).length;
+  if (imBau === neue.length) return ". Abgeschrieben wird erst ab der Fertigstellung, die du an der Anlage einträgst.";
+  return `, abgeschrieben wird ab dem Belegdatum${imBau ? ", eine Anlage im Bau erst ab ihrer Fertigstellung" : ""}. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst du bis zur ersten AfA an der Anlage.`;
+}
+
 /** Name eines Anlageguts, wo keiner eingetragen ist: die Beschreibung seiner ersten Position */
 export const anlagenName = (anlage: AnlageAngabe, eigene: readonly PositionState[]): string => anlage.name.trim() || (eigene[0]?.description.trim() ?? "");
 
@@ -113,7 +123,7 @@ export function anlagenFuerSpeichern(anlagen: readonly AnlageAngabe[], positione
     kind: a.kind,
     method: a.method,
     usefulLifeMonths: usesUsefulLife(a.method) ? parseUsefulLifeMonths(a.years) : null,
-    ...(a.assetId ? { assetId: a.assetId } : a.underConstruction ? { underConstruction: true } : {}),
+    ...(a.assetId ? { assetId: a.assetId } : a.underConstruction && imBauMoeglich(a.method) ? { underConstruction: true } : {}),
   }));
   const nummern = new Map(
     mehrere ? positionen.filter((p) => p.category === "anlage").map((p) => [p.key, anlagen.indexOf(anlageDerPosition(p, anlagen)!) + 1] as const) : [],
