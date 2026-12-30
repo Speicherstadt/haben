@@ -127,7 +127,7 @@ export function takeoverFileIssue(state: LegacyFileState | null, source: LegacyS
   if (source === "papierkram" && state === "abruf_fehlgeschlagen")
     return "Die Originaldatei aus Papierkram fehlt. Rufe sie erneut ab oder reiche sie in der Belegansicht nach.";
   const backup = source === "lexoffice" && rawQuelle === "lexware-web";
-  // Nur Rechnungen haben diesen Stand, und zu ihnen lädt das Skript kein XML (#4515)
+  // Eine neue Sicherung bringt es nicht: Zu eigenen Rechnungen lädt das Skript kein XML, zu empfangenen kam keins (#4515)
   if (state === "anhang_fehlt" && backup)
     return "Das XML der E-Rechnung fehlt. Lade es in Lexware Office herunter und reiche es am Beleg unter „Dateistand“ nach.";
   if (state === "abruf_fehlgeschlagen" || state === "anhang_fehlt") {

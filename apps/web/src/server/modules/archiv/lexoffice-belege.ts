@@ -172,6 +172,8 @@ export async function nachladenDateien(
   const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
   if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);
   if (files.length === 0 && !keinXml && neu.length === 0) return false;
+  // Ein XML und seine PDF-Ansicht teilen sich die Kennung: Fehlt eine davon weiter, ist die Datei nicht erledigt (#4515)
+  const erledigt = files.filter((entry) => !weiterhin.some((datei) => datei.role === entry.role && datei.fileId === entry.lexofficeFileId));
   const voucherId = offen[0]!.voucherId;
   const number = offen[0]!.number || item.id;
   if (files.length > 0) await pruefeUnveraendert(client, item, voucherId);
@@ -188,7 +190,7 @@ export async function nachladenDateien(
       })),
     );
     // Ein Stand je Datei mit Rolle und Kennung: er löst genau diese Datei und trägt den Zeitpunkt für „(nachgeladen)“ (#1624)
-    for (const entry of files)
+    for (const entry of erledigt)
       await recordFileState(
         tx,
         voucherId,
@@ -210,7 +212,7 @@ export async function nachladenDateien(
   // Was weiterhin fehlt, wird danach in einem eigenen Schritt vermerkt: mit dem jüngeren Zeitstempel bleibt der Beleg
   // offen, auch wenn eine der Dateien ankam (#1624)
   if (weiterhin.length > 0) await withActor(actor, (tx) => vermerkeFehlendeDateien(tx, voucherId, weiterhin, { actor, importId }));
-  return files.length > 0;
+  return erledigt.length > 0 || angehaengt > 0;
 }
 /** Eine Datei, die der Beleg führt und die nicht kommt; sie wird am Beleg vermerkt, nicht als Grund, ihn wegzulassen (#1504) */
 type FehlendeDatei = { role: "pdf" | "xml" | "anhang"; fileId: string | null; message: string };

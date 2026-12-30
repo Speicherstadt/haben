@@ -192,8 +192,11 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Sicherung: XML verschickter X
     const [row] = await sql`select id from lexoffice_vouchers where number = 'RE0042'`;
     expect((await archive.legacyVoucherDetail(row!.id))!.fileState).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
     await lex.startWebImport(actor, backup, { wait: true });
-    const [last] = await sql`select count(*)::int as n from legacy_file_states where voucher_id = ${row!.id} and state = 'anhang_fehlt'`;
-    expect(last!.n).toBe(2);
+    expect(await sql`select state, role from legacy_file_states where voucher_id = ${row!.id} order by created_at, id`).toEqual([
+      { state: "abruf_fehlgeschlagen", role: "pdf" },
+      { state: "nachgeladen", role: "pdf" },
+      { state: "anhang_fehlt", role: "xml" },
+    ]);
   });
 
   it("vermerkt das fehlende XML auch bei einem Beleg, den eine frühere Version ohne Vermerk übernommen hat", async () => {
