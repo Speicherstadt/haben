@@ -60,7 +60,7 @@ export function privateUseShown({ kind, available, locked, used }: { kind: Asset
  */
 export function AssetForm({
   initial,
-  sperren: { locked, lifeEditable, switchEditable, privateUseLocked, disposalLocked = false, costCenterLocked = false },
+  sperren: { locked, lifeEditable, switchEditable, privateUseLocked, disposalLocked = false, costCenterLocked = false, construction = null },
   privateUseAvailable,
   elektroOffered,
   kleinunternehmer = false,
@@ -81,6 +81,11 @@ export function AssetForm({
     privateUseLocked: boolean;
     disposalLocked?: boolean;
     costCenterLocked?: boolean;
+    /**
+     * Anlage im Bau (#3466): „im Bau“ zeigt nur Bezeichnung, Kostenstellen und Notiz; Art, Abschreibung, Tag, Kosten und Abgang
+     * widersprächen der Karte „Im Bau“. „fertig“ lässt Art, Tag und Kosten weg, die der Abschreibungsplan als Herstellungskosten nennt
+     */
+    construction?: "im Bau" | "fertig" | null;
   };
   /** Kleinunternehmer im letzten Monat mit Privatnutzung (laufender Monat oder Abgangsmonat): Die gebuchte Privatnutzung hat dann keine Umsatzsteuer */
   kleinunternehmer?: boolean;
@@ -132,22 +137,28 @@ export function AssetForm({
           costCenters={costCenters}
           costCenterLocked={costCenterLocked}
           hadKost2={initial.kost2Id !== null}
+          // Tag und Kosten einer Anlage aus dem Bau nennen die Karten „Im Bau“ und „Abschreibungsplan“
+          construction={construction}
         />
-        <AssetDepreciation
-          v={v}
-          set={set}
-          error={error}
-          locked={locked}
-          lifeEditable={lifeEditable}
-          switchEditable={switchEditable}
-          elektroOffered={elektroOffered}
-          showOpening={showOpening}
-          lifeMonths={lifeMonths}
-        />
-        {/* Entnahme wie Privatnutzung nur im Einzelunternehmen; in GmbH und UG wäre sie eine verdeckte Gewinnausschüttung */}
-        <AssetDisposal v={v} set={set} error={error} locked={disposalLocked} withdrawalAvailable={privateUseAvailable} />
+        {construction !== "im Bau" && (
+          <>
+            <AssetDepreciation
+              v={v}
+              set={set}
+              error={error}
+              locked={locked}
+              lifeEditable={lifeEditable}
+              switchEditable={switchEditable}
+              elektroOffered={elektroOffered}
+              showOpening={showOpening}
+              lifeMonths={lifeMonths}
+            />
+            {/* Entnahme wie Privatnutzung nur im Einzelunternehmen; in GmbH und UG wäre sie eine verdeckte Gewinnausschüttung */}
+            <AssetDisposal v={v} set={set} error={error} locked={disposalLocked} withdrawalAvailable={privateUseAvailable} />
+          </>
+        )}
 
-        {privateUseShown({ kind: v.kind, available: privateUseAvailable, locked: privateUseLocked, used: v.privateUsed }) && (
+        {construction !== "im Bau" && privateUseShown({ kind: v.kind, available: privateUseAvailable, locked: privateUseLocked, used: v.privateUsed }) && (
           <section className="form-section" aria-labelledby="asset-private-use">
             <h3 id="asset-private-use">Privatnutzung</h3>
             {privateUseLocked && initial.privateUse ? (

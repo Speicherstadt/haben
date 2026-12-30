@@ -27,7 +27,7 @@ import { getCostCenters } from "../../../server/functions/kostenstellen.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { Status } from "../../../components/Status.tsx";
-import { CompleteAsset, ConstructionCosts } from "./-fertigstellen.tsx";
+import { CompletedCosts, CompleteAsset, ConstructionCosts } from "./-fertigstellen.tsx";
 
 export const Route = createFileRoute("/_app/anlagen/$id")({
   loader: async ({ params }) => {
@@ -123,6 +123,7 @@ function AssetPage() {
               lifeEditable: !booked && !underConstruction,
               switchEditable,
               costCenterLocked: booked,
+              construction: underConstruction ? "im Bau" : asset.constructionAccount !== null ? "fertig" : null,
             }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
             elektroOffered={elektroAvailable(rechtsform)}
@@ -185,26 +186,30 @@ function DepreciationPlan() {
         {asset.memoValue ? ", Erinnerungswert 1 €" : ""} · Konto {asset.account} ·{" "}
         {asset.documentId ? (
           <Link to="/belege/$id" params={{ id: asset.documentId }}>
-            Anschaffungsbeleg
+            {asset.constructionAccount !== null ? "erster Beleg" : "Anschaffungsbeleg"}
           </Link>
         ) : (
           `in Haben seit dem ${formatDate(asset.openingDate!)}`
         )}
       </p>
-      {asset.additions.length > 0 && (
-        <div className="small">
-          Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
-            {asset.additions.map((a) => (
-              <li key={`${a.documentId}-${a.documentAssetNumber}`}>
-                {formatEuro(a.amount)},{" "}
-                <Link to="/belege/$id" params={{ id: a.documentId }}>
-                  Beleg vom {formatDate(a.date)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {asset.constructionAccount !== null ? (
+        <CompletedCosts asset={asset} />
+      ) : (
+        asset.additions.length > 0 && (
+          <div className="small">
+            Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:
+            <ul style={{ margin: 0, paddingLeft: 20 }}>
+              {asset.additions.map((a) => (
+                <li key={`${a.documentId}-${a.documentAssetNumber}`}>
+                  {formatEuro(a.amount)},{" "}
+                  <Link to="/belege/$id" params={{ id: a.documentId }}>
+                    Beleg vom {formatDate(a.date)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
       )}
       <ScrollBox label="Jahresbeträge der Anlage">
         <div className="table">

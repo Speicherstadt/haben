@@ -67,8 +67,21 @@ export function AssetBasics({
   costCenters,
   costCenterLocked,
   hadKost2,
-}: TeilProps & { chooseKind: (kind: AssetKind) => void; locked: boolean; costCenters: KostenstellenWahlwert[]; costCenterLocked: boolean; hadKost2: boolean }) {
+  construction = null,
+}: TeilProps & {
+  chooseKind: (kind: AssetKind) => void;
+  locked: boolean;
+  costCenters: KostenstellenWahlwert[];
+  costCenterLocked: boolean;
+  hadKost2: boolean;
+  construction?: "im Bau" | "fertig" | null;
+}) {
   const kost2 = kostenstellenEintraege(costCenters, v.kost2Id ?? "", "kost2");
+  const art = (
+    <Field label="Art" className="asset-wahl">
+      {(control) => <Select {...control} value={v.kind} options={KIND_OPTIONS} onChange={(kind) => chooseKind(kind as AssetKind)} disabled={locked} />}
+    </Field>
+  );
   return (
     <section className="form-section" aria-labelledby="asset-basics">
       <h3 id="asset-basics">Anlage</h3>
@@ -84,19 +97,23 @@ export function AssetBasics({
           />
         )}
       </Field>
-      <div className="form-row cols-2">
-        <Field label="Art" className="asset-wahl">
-          {(control) => <Select {...control} value={v.kind} options={KIND_OPTIONS} onChange={(kind) => chooseKind(kind as AssetKind)} disabled={locked} />}
-        </Field>
-        <Field label="Anschaffungsdatum" error={error("acquisitionDate")}>
-          {(control) => (
-            <AnlageDatumFeld {...control} value={v.acquisitionDate} onChange={(wert) => set({ acquisitionDate: wert })} disabled={locked} required />
-          )}
-        </Field>
-      </div>
-      <Field label="Anschaffungskosten netto (€)" error={error("cost")}>
-        {(control) => <input {...control} inputMode="decimal" value={v.cost} onChange={(e) => set({ cost: e.target.value })} disabled={locked} />}
-      </Field>
+      {construction === null ? (
+        <>
+          <div className="form-row cols-2">
+            {art}
+            <Field label="Anschaffungsdatum" error={error("acquisitionDate")}>
+              {(control) => (
+                <AnlageDatumFeld {...control} value={v.acquisitionDate} onChange={(wert) => set({ acquisitionDate: wert })} disabled={locked} required />
+              )}
+            </Field>
+          </div>
+          <Field label="Anschaffungskosten netto (€)" error={error("cost")}>
+            {(control) => <input {...control} inputMode="decimal" value={v.cost} onChange={(e) => set({ cost: e.target.value })} disabled={locked} />}
+          </Field>
+        </>
+      ) : (
+        construction === "fertig" && art
+      )}
       <KostenstelleWahl kostenstellen={costCenters} value={v.kost1Id ?? ""} disabled={costCenterLocked} onChange={(id) => set({ kost1Id: id || null })} />
       {/* Auch nach dem Abwählen einer archivierten Zuordnung bleibt der Fokus bis zum Speichern am Feld. */}
       {(hadKost2 || kost2.length > 1) && (

@@ -35,32 +35,59 @@ import { completeAssetFn, type getAssetDetail } from "../../../server/functions/
 type Asset = Awaited<ReturnType<typeof getAssetDetail>>["asset"];
 
 /** Die Kosten der Anlage im Bau mit ihren Belegen */
+type Kosten = { date: string; amount: number; documentId: string | null; documentAssetNumber?: number };
+
+/** Kosten der Anlage im Bau: erster Beleg und weitere */
+const alleKosten = (asset: Asset): Kosten[] => [{ date: asset.constructionStart!, amount: asset.cost, documentId: asset.documentId }, ...asset.additions];
+
+function KostenListe({ titel, kosten }: { titel: string; kosten: Kosten[] }) {
+  return (
+    <div className="small">
+      {titel}:
+      <ul style={{ margin: 0, paddingLeft: 20 }}>
+        {kosten.map((k) => (
+          <li key={`${k.documentId}-${k.documentAssetNumber ?? 0}-${k.date}`}>
+            {formatEuro(k.amount)},{" "}
+            {k.documentId ? (
+              <Link to="/belege/$id" params={{ id: k.documentId }}>
+                Beleg vom {formatDate(k.date)}
+              </Link>
+            ) : (
+              formatDate(k.date)
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ConstructionCosts({ asset }: { asset: Asset }) {
-  const kosten = [{ date: asset.constructionStart!, amount: asset.cost, documentId: asset.documentId }, ...asset.additions];
   return (
     <section className="card stack" aria-labelledby="bau-heading">
       <h2 id="bau-heading">Im Bau</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Die Kosten stehen bis zur Fertigstellung auf Konto {asset.constructionAccount} und werden noch nicht abgeschrieben.
       </p>
-      <div className="small">
-        Herstellungskosten bisher {formatEuro(constructionCost(asset.cost, asset.additions))}:
-        <ul style={{ margin: 0, paddingLeft: 20 }}>
-          {kosten.map((k) => (
-            <li key={`${k.documentId}-${k.date}-${k.amount}`}>
-              {formatEuro(k.amount)},{" "}
-              {k.documentId ? (
-                <Link to="/belege/$id" params={{ id: k.documentId }}>
-                  Beleg vom {formatDate(k.date)}
-                </Link>
-              ) : (
-                formatDate(k.date)
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <KostenListe titel={`Herstellungskosten bisher ${formatEuro(constructionCost(asset.cost, asset.additions))}`} kosten={alleKosten(asset)} />
     </section>
+  );
+}
+
+/**
+ * Kosten einer fertiggestellten Anlage im Bau im Abschreibungsplan: Herstellungskosten bis zur Fertigstellung (acquisitionDate)
+ * und ihr Tag getrennt, nachträglich sind nur Kosten danach (asCompleted in @haben/core)
+ */
+export function CompletedCosts({ asset }: { asset: Asset }) {
+  const kosten = alleKosten(asset);
+  const bis = kosten.filter((k) => k.date <= asset.acquisitionDate);
+  const danach = kosten.filter((k) => k.date > asset.acquisitionDate);
+  const summe = (liste: Kosten[]) => formatEuro(liste.reduce((s, k) => s + k.amount, 0));
+  return (
+    <>
+      <KostenListe titel={`Herstellungskosten ${summe(bis)}, fertiggestellt am ${formatDate(asset.acquisitionDate)}`} kosten={bis} />
+      {danach.length > 0 && <KostenListe titel={`Nachträgliche Herstellungskosten ${summe(danach)}`} kosten={danach} />}
+    </>
   );
 }
 

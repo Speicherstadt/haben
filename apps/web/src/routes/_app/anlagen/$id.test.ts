@@ -111,8 +111,8 @@ describe("Seite einer Anlage im Bau (#3466)", () => {
       additions: [...bau.additions, { documentId: "00000000-0000-4000-8000-0000000000b4", documentAssetNumber: 1, date: "2027-05-04", amount: 60_000 }],
     };
     const html = seite(fertig, false);
-    expect(html).toContain("Herstellungskosten 18.000,00 €, fertiggestellt am 01.02.2027");
-    expect(html).toContain("Nachträgliche Herstellungskosten 600,00 €");
+    expect(html).toContain("Herstellungskosten 18.000,00\u00a0€, fertiggestellt am 01.02.2027");
+    expect(html).toContain("Nachträgliche Herstellungskosten 600,00\u00a0€");
     expect(html).not.toContain("davon nachträglich");
     const angaben = html.slice(html.indexOf('id="edit-heading"'));
     expect(angaben).not.toContain("Anschaffungsdatum");
