@@ -95,7 +95,8 @@ Erstatten lässt sie sich höchstens im Vergütungsverfahren ([§ 18 Abs. 9 UStG
 Manche ausländische Steuer hat denselben Satz wie die deutsche, etwa 19 % in Zypern oder 7 % IGIC auf den Kanaren. Sitzt der Rechnungssteller im Ausland, fragt Haben deshalb am ausgelesenen Beleg (KI oder E-Rechnung): „Ist das deutsche Umsatzsteuer?“
 
 - **Sitz:** Es zählt die USt-IdNr., ohne sie die Anschrift. Mit deutscher USt-IdNr. fragt Haben nicht.
-- **Keine Sperre:** Auch ausländische Unternehmen weisen zu Recht deutsche Umsatzsteuer aus. Dafür spricht eine deutsche Steuernummer oder USt-IdNr. auf der Rechnung ([§ 14 Abs. 4 Satz 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); dann buchst du sie wie gelesen.
+- **Keine Sperre:** Auch ausländische Unternehmen weisen zu Recht deutsche Umsatzsteuer aus, vor allem bei Waren, etwa aus einem deutschen Lager. Dafür spricht eine deutsche Steuernummer oder USt-IdNr. auf der Rechnung ([§ 14 Abs. 4 Satz 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); dann buchst du sie wie gelesen.
+- **Dienstleistung mit deutscher Umsatzsteuer:** Die Steuer schuldest meist du nach [§ 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b), auch wenn der Rechnungssteller eine deutsche USt-IdNr. hat (UStAE 13b.11 Abs. 2 Satz 6). Trotzdem ausgewiesene ist keine Vorsteuer (UStAE 15.2 Abs. 1 Satz 2): Verlange eine berichtigte Rechnung.
 
 ## Grenzen
 
