@@ -28,7 +28,7 @@ Kapitel der Doku und in den [Releases](https://github.com/Speicherstadt/haben/re
 
 ## Offen beim Lohn
 
-Beim [Dienstwagen](lohn-dienstwagen.md) als Sachbezug für den Gesellschafter-Geschäftsführer ([#2293](https://github.com/Speicherstadt/haben/issues/2293)) fehlen Elektro- und Hybridfahrzeuge, Nutzungsentgelt, die Pauschalierung der Fahrten und das Fahrtenbuch. Offen ist außerdem der Programmablaufplan 2027 für die Lohnsteuer ([#2327](https://github.com/Speicherstadt/haben/issues/2327)); bis er erscheint, rechnet Haben [vorläufig nach dem von 2026](lohn.md#was-haben-abrechnet).
+Beim [Dienstwagen](lohn-dienstwagen.md) als Sachbezug für den Gesellschafter-Geschäftsführer ([#2293](https://github.com/Speicherstadt/haben/issues/2293)) fehlen Elektro- und Hybridfahrzeuge, Nutzungsentgelt, die Pauschalierung der Fahrten und das Fahrtenbuch. Offen ist außerdem der Programmablaufplan 2027 für die Lohnsteuer ([#2327](https://github.com/Speicherstadt/haben/issues/2327)); bis er gilt, rechnet Haben [vorläufig nach dem von 2026](lohn.md#was-haben-abrechnet).
 
 ## Bewusst nicht
 
