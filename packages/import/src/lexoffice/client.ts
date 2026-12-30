@@ -66,6 +66,7 @@ const ORDER_PATHS: Record<LexOrderDocumentType, string> = {
 };
 
 interface RawResponse {
+  ok: boolean;
   status: number;
   headers: Headers;
   bytes: Uint8Array;
@@ -283,19 +284,30 @@ export class LexofficeClient {
     return { bytes: res.bytes, mimeType, filename: disposition ? parseContentDispositionFilename(disposition) : null };
   }
 
+  /** Ein Versuch samt Inhalt: Auch mitten in der Antwort kann die Verbindung abbrechen (#4520) */
+  async #fetchAll(path: string, accept: string): Promise<RawResponse> {
+    const res = await this.#fetch(this.#baseUrl + path, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${this.#apiKey}`, Accept: accept },
+      signal: this.#signal,
+    });
+    const body = await res.arrayBuffer().catch((cause: unknown) => {
+      if (this.#signal?.aborted || isAbortError(cause)) throw cause;
+      if (!res.ok) return new ArrayBuffer(0);
+      // Mit dem Status der Antwort: 0 hieße für den Aufrufer, dass die Verbindung fehlt oder der Lauf abgebrochen ist
+      throw new LexofficeApiError(`Verbindung bei GET ${path} mitten in der Antwort abgebrochen: ${errorText(cause)}`, res.status, path, { cause });
+    });
+    return { ok: res.ok, status: res.status, headers: res.headers, bytes: new Uint8Array(body) };
+  }
+
   async #request(path: string, accept: string): Promise<RawResponse> {
-    const url = this.#baseUrl + path;
     for (let attempt = 0; ; attempt++) {
       this.#checkAborted(path);
       await this.#throttle();
       this.#checkAborted(path);
-      let res: Response;
+      let res: RawResponse;
       try {
-        res = await this.#fetch(url, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${this.#apiKey}`, Accept: accept },
-          signal: this.#signal,
-        });
+        res = await this.#fetchAll(path, accept);
       } catch (cause) {
         if (this.#signal?.aborted || isAbortError(cause)) {
           throw new LexofficeApiError("Import abgebrochen", 0, path, { cause });
@@ -304,15 +316,13 @@ export class LexofficeClient {
           await this.#sleep(backoff(attempt));
           continue;
         }
-        const msg = cause instanceof Error ? cause.message : String(cause);
-        throw new LexofficeApiError(`Netzwerkfehler bei GET ${path}: ${msg}`, 0, path, { cause });
+        if (cause instanceof LexofficeApiError) throw cause;
+        throw new LexofficeApiError(`Netzwerkfehler bei GET ${path}: ${errorText(cause)}`, 0, path, { cause });
       }
 
-      if (res.ok) {
-        return { status: res.status, headers: res.headers, bytes: new Uint8Array(await res.arrayBuffer()) };
-      }
+      if (res.ok) return res;
 
-      const body = await res.text().catch(() => "");
+      const body = new TextDecoder().decode(res.bytes);
       if (RETRY_STATUSES.has(res.status) && attempt < this.#maxRetries) {
         const retryAfter = parseRetryAfter(res.headers.get("retry-after"), this.#now());
         await this.#sleep(retryAfter ?? backoff(attempt));
@@ -346,6 +356,8 @@ export class LexofficeClient {
 function enc(id: string): string {
   return encodeURIComponent(id);
 }
+
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 function isAbortError(e: unknown): boolean {
   return e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");

@@ -190,6 +190,19 @@ describe("Fehlerbehandlung", () => {
     await expect(client.profile()).resolves.toMatchObject({ companyName: "Testfirma Teufel" });
   });
 
+  it("wiederholt, wenn die Verbindung mitten in der Antwort abbricht (#4520)", async () => {
+    let n = 0;
+    const cut = () => new Response(new ReadableStream({ pull: (c) => c.error(new TypeError("terminated")) }), { status: 200 });
+    const { client, sleeps } = setup(() => (n++ === 0 ? cut() : json(fixture("profile.json"))));
+    await expect(client.profile()).resolves.toBeDefined();
+    expect(sleeps).toEqual([1000]);
+    await expect(setup(cut, { maxRetries: 0 }).client.profile()).rejects.toMatchObject({
+      message: "Verbindung bei GET /profile mitten in der Antwort abgebrochen: terminated",
+      // Nicht 0: Beim Umzug gälte das als Abbruch des Laufs, und der Beleg käme wegen einer Datei nicht ins Archiv
+      status: 200,
+    });
+  });
+
   it("401 → deutsche Meldung zum API-Schlüssel", async () => {
     const { client, calls } = setup(() => json({ message: "Unauthorized" }, 401));
     await expect(client.profile()).rejects.toThrow("API-Schlüssel ungültig oder abgelaufen");
