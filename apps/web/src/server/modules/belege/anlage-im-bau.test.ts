@@ -363,6 +363,21 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await iab.iabEuerWerte(2026)).figures).toMatchObject({ iabHinzurechnungVorDreiJahren: 900_000 });
   });
 
+  it("Fertigstellen und IAB-Zuordnung derselben Anlage gleichzeitig: keine Verklemmung der Sperren", async () => {
+    await reset();
+    const { id } = await imBau();
+    const erfassen = (jahr: number) => iab.iabErfassen(actor, { jahr, betrag: 100_000, art: "altbestand" } as never);
+    const [a, b] = [await erfassen(2024), await erfassen(2025)];
+    const ganz = (iabId: string) => ({ iabId, hinzurechnung: 100_000, herabsetzung: 0, nutzungBestaetigt: true }) as const;
+    await iab.iabZuordnen(actor, id, ganz(a.id));
+    const ergebnisse = await Promise.allSettled([
+      buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-11-01" }, "2026-12-15"),
+      iab.iabZuordnen(actor, id, ganz(b.id)),
+    ]);
+    const fehler = ergebnisse.flatMap((e) => (e.status === "rejected" ? [String(e.reason?.cause?.message ?? e.reason?.message)] : []));
+    expect(fehler).not.toContain("deadlock detected");
+  });
+
   it("Rest zurücknehmen nach der Frist hebt die Zuordnung zu einer Anlage auf, die noch im Bau ist", async () => {
     await reset();
     const { id } = await imBau();
