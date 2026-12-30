@@ -97,6 +97,9 @@ export interface AdditionInput {
  */
 function constructionProblems(company: Company, asset: Asset, input: AdditionInput): string[] {
   const problems = constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen);
+  // Wie additionIssues vor der Anschaffung: Verzeichnis und Anlagenspiegel beginnen mit dem Tag der ersten Kosten
+  if (input.date < asset.constructionStart!)
+    problems.push(`Die Rechnung liegt vor den ersten Kosten der Anlage vom ${datumDeutsch(asset.constructionStart!)}; die Anlage im Bau nimmt nur spätere an`);
   if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");
   return problems;
 }

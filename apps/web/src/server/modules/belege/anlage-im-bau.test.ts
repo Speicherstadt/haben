@@ -177,6 +177,8 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await reset();
     await expect(gebucht("2026-02-01", 50_000, { ...ANHAENGER, method: "gwg", usefulLifeMonths: null })).rejects.toThrow(/nicht als GWG/);
     const { id } = await imBau();
+    // Verzeichnis und Anlagenspiegel beginnen mit den ersten Kosten; eine ältere Rechnung kommt nicht mehr dazu
+    await expect(gebucht("2026-03-04", 50_000, zu(id))).rejects.toThrow(/vor den ersten Kosten der Anlage vom 05\.03\.2026/);
     // Bis zur Fertigstellung weder Sonder-AfA noch Abgang noch Privatnutzung (updateAsset)
     const imBauNicht = /keine Sonder-AfA, keinen Abgang und keine Privatnutzung/;
     await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", specialDepreciation: [{ year: 2026, amount: 10_000 }] })).rejects.toThrow(
