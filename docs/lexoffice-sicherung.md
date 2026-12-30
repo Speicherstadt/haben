@@ -7,7 +7,7 @@ description: >-
 
 # Umzug ohne Public API (Tarife S, M und L)
 
-Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel, Rechnungen, Gutschriften und Belege mit Zahlungen, Original-PDF und E-Rechnungs-XML, die [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) sowie die [Buchungen ohne Beleg](#buchungen-ohne-beleg) und lädt sie als ZIP-Dateien herunter.
+Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel, Rechnungen, Gutschriften und Belege mit Zahlungen und Original-PDF, bei empfangenen XRechnungen das [XML](lexoffice.md#xml-von-xrechnungen), die [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) sowie die [Buchungen ohne Beleg](#buchungen-ohne-beleg) und lädt sie als ZIP-Dateien herunter.
 
 Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 laufen danach unverändert. Was für Skripte im Browser gilt und warum wir sie für zulässig halten, steht unter [Skripte im Browser](umzug-skripte.md#skripte-im-browser).
 
