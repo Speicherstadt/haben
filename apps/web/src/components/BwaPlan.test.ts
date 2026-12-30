@@ -34,7 +34,7 @@ const tabelle = (zeilen: ReturnType<typeof zeile>[]) => {
 };
 
 describe("BwaTabelle mit Plan", () => {
-  it("Spalten, Richtung mit Wort und Ton, „–“ für nicht Geplantes", () => {
+  it("Spalten, Richtung mit Wort und Ton ohne Bewertungstext, „–“ für nicht Geplantes", () => {
     const html = tabelle([
       zeile("raum", 10_000, { richtung: { text: "Über Plan", bewertung: "schlechter" }, offen: 70_000 }),
       zeile("erloese", 10_000, { richtung: { text: "Über Plan", bewertung: "besser" }, offen: 70_000 }),
@@ -47,9 +47,11 @@ describe("BwaTabelle mit Plan", () => {
     ]);
     const [raum, erloese, vorsteuer] = html.split("<tbody>")[1]!.split("</tr>");
     expect(raum).toMatch(/status-warn.*Über Plan/);
-    expect(raum).toContain('class="status-detail">Ergebnis schlechter</span>');
+    expect(raum).not.toContain("status-detail");
+    expect(raum).not.toContain("Ergebnis schlechter");
     expect(erloese).toMatch(/status-ok.*Über Plan/);
-    expect(erloese).toContain('class="status-detail">Ergebnis besser</span>');
+    expect(erloese).not.toContain("status-detail");
+    expect(erloese).not.toContain("Ergebnis besser");
     // Anteil, Plan, Abweichung, %, Richtung, Plan kumuliert und noch offen
     expect(vorsteuer!.match(/>–</g)).toHaveLength(7);
   });
