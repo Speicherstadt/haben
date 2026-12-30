@@ -163,6 +163,23 @@ describe("Nachträgliche Anschaffungskosten einer gekauften Anlage (#3938, #3466
     expect(tabelle).toContain('<td>15.06.2026</td><td><a>Beleg</a></td><td class="num">500,00\u00a0€</td>');
     expect(tabelle.slice(0, tabelle.indexOf("</table>"))).not.toContain("<tfoot>");
   });
+
+  it("nennt im Satz die Summe der nachträglichen Kosten wie auf main (davon nachträglich: …), bei mehreren Rechnungen zusammen", () => {
+    const gekauft = {
+      ...bau,
+      name: "Werkbank",
+      account: "0490",
+      method: "linear",
+      usefulLifeMonths: 72,
+      constructionAccount: null,
+      constructionStart: null,
+      additions: [
+        { documentId: "00000000-0000-4000-8000-0000000000b2", documentAssetNumber: 1, date: "2026-06-15", amount: 50_000 },
+        { documentId: "00000000-0000-4000-8000-0000000000b3", documentAssetNumber: 1, date: "2026-08-03", amount: 10_000 },
+      ],
+    };
+    expect(seite(gekauft, false)).toContain("Anschaffungskosten zusammen 10.600,00\u00a0€, davon nachträglich: 600,00\u00a0€");
+  });
 });
 
 describe("Tabelle der Kosten auf der Seite einer Anlage (#3466)", () => {
