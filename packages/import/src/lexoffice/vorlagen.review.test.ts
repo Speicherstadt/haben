@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { parseTextFormatting } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import { lexRecurringTemplateSchema } from "./types.ts";
 import { mapLexRecurring } from "./vorlagen.ts";
@@ -82,5 +83,44 @@ describe("mapLexRecurring: Rundung, Texte und Grenzfälle (#4518)", () => {
     const hints = ok({ taxConditions: { taxType: "vatfree", taxTypeNote: "Steuerfrei nach § 4 Nr. 21 UStG" }, lineItems: [line] }).hints.join(" ");
     expect(hints).toContain("§ 4 Nr. 21 UStG");
     expect(hints).not.toContain("ohne Grund in den Daten");
+  });
+});
+
+const italic = (intro: string) =>
+  parseTextFormatting(ok({ introduction: intro }).template.intro)
+    .filter((r) => r.italic)
+    .map((r) => r.text)
+    .join("|");
+const qty = (quantity: number) => ok({ lineItems: [{ ...RAW.lineItems[0], quantity }] });
+
+describe("mapLexRecurring: Kursiv, Mengen und Kürzen (#4518)", () => {
+  it("kursiv über einen Zeilenumbruch bleibt kursiv", () => expect(italic("__Zeile eins\nZeile zwei__ Ende")).toBe("Zeile eins\nZeile zwei"));
+  it("Haben: _…_ über einen Zeilenumbruch ist kursiv", () => expect(parseTextFormatting("_a\nb_")[0]).toMatchObject({ italic: true }));
+  it("kursiv in fett, fett in kursiv, zwei in einer Zeile, ein Zeichen", () => {
+    expect(italic("**__a__** und __**b**__, __c__ (__d e__).")).toBe("a|b|c|d e");
+  });
+  it("Mengen", () => {
+    for (const [q, m] of [
+      [1.0005, 1001],
+      [2.0005, 2001],
+      [8.0005, 8001],
+      [1.0004, 1000],
+      [0.0005, 1],
+      [1234567.8915, 1234567892],
+      [0.333, 333],
+      [100000.1235, 100000124],
+    ] as const)
+      expect([q, qty(q).template.lines[0]!.quantity]).toEqual([q, m]);
+    expect(qty(0.333).hints.join()).not.toContain("gerundet");
+    expect(qty(4.0005).hints.join()).toContain("4,0005 ist auf drei");
+  });
+  it("Kürzen: genau an der Grenze bleibt das Emoji ganz, sonst fehlt es ganz", () => {
+    expect(ok({ remark: `${"x".repeat(1998)}😀` }).template.note).toHaveLength(2000);
+    expect(ok({ remark: `${"x".repeat(1998)}😀 mehr` }).template.note.endsWith("😀")).toBe(true);
+    expect(ok({ remark: `${"x".repeat(1999)}😀` }).template.note).toBe("x".repeat(1999));
+  });
+  it("neuer Start zwischen letzter Ausführung und dem Termin danach gilt", () => {
+    const s = { startDate: "2030-03-20", nextExecutionDate: null, lastExecutionDate: "2030-03-15", executionStatus: "PAUSED", executionInterval: "MONTHLY" };
+    expect(ok({}, s, "2030-03-16").template.nextDate).toBe("2030-03-20");
   });
 });

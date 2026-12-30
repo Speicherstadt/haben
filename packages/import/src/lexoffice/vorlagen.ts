@@ -93,7 +93,7 @@ const text = (value: string | null | undefined) => value?.trim() ?? "";
 /** Für Hinweise: 2031-12-31 → 31.12.2031 */
 const germanDate = (date: string) => date.split("-").reverse().join(".");
 /** Lexware Office schreibt kursiv als __Text__ (FAQ „Text Formatting“), Haben als _Text_; __Text__ ist dort unterstrichen */
-const richText = (value: string | null | undefined) => text(value).replace(/(?<![\p{L}\p{N}_])__(?=[^\s_])(.+?)(?<=[^\s_])__(?![\p{L}\p{N}_])/gu, "_$1_");
+const richText = (value: string | null | undefined) => text(value).replace(/(?<![\p{L}\p{N}_])__(?=[^\s_])(.+?)(?<=[^\s_])__(?![\p{L}\p{N}_])/gsu, "_$1_");
 const decimal = (value: number) => String(value).replace(".", ",");
 
 const clip = (value: string, max: number, hints: string[], what: string) => {
@@ -187,7 +187,7 @@ function baseDate(settings: Settings, recurrence: Recurrence, today: string): st
   // Der Tag der letzten Ausführung ist schon abgerechnet
   const afterLast = last && nextRecurrenceDate(last, recurrence, anchorOf(last, start));
   // Neu gesetzter Start nach der letzten Ausführung: Vorher ist nichts fällig
-  const paused = afterLast && start && start > afterLast ? start : afterLast;
+  const paused = last && start && start > last ? start : afterLast;
   return lexDate(settings.nextExecutionDate) ?? paused ?? start ?? today;
 }
 
