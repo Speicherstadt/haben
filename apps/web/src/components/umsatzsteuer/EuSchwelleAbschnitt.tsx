@@ -57,8 +57,7 @@ function Stand({ stand, ungeklaert }: { stand: EuSchwellenStandMitRechnungen; un
       {stand.laender.length > 0 && <Laender stand={stand} />}
       {ungeklaert.length > 0 && <Vorlaeufig stand={stand} ungeklaert={ungeklaert} />}
       <p className="small muted" style={{ margin: 0 }}>
-        Verkäufe ohne Rechnung in Haben fehlen hier, etwa aus Kasse, Marktplatz oder der Zeit vor dem Umzug. Ausländische Steuersätze rechnet Haben noch nicht
-        aus.
+        Verkäufe ohne Rechnung in Haben fehlen hier, etwa aus Kasse, Marktplatz oder der Zeit vor dem Umzug.
       </p>
       {stand.rechnungen.length > 0 && <EuSchwelleRechnungen stand={stand} />}
     </div>

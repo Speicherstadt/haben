@@ -20,7 +20,7 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { loadBankverbindung, markenprofilFuerBeleg, type Company, type Contact, type ProfilFuerBeleg } from "../stammdaten/index.ts";
-import type { invoiceDraftLineSchema } from "./draft-line.ts";
+import type { invoiceDraftLineMitOss } from "./draft-line.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import { paidPaymentOf } from "./lastschrift.ts";
 import { documentReferences } from "./order-references.ts";
@@ -284,7 +284,7 @@ export function lineLayoutOf(line: { heading?: string; textAfter?: string | null
  * leere Angaben fehlen im Beleg, Überschrift, Zwischensumme und ausgeblendeter Preis über lineLayoutOf (#2084)
  */
 export function enteredLines(
-  lines: readonly Omit<z.output<typeof invoiceDraftLineSchema>, "kost1Id" | "kost2Id">[],
+  lines: readonly Omit<z.output<typeof invoiceDraftLineMitOss>, "kost1Id" | "kost2Id">[],
   nets: readonly Cents[],
 ): InvoiceDocumentLine[] {
   return lines.map((line, index) => ({

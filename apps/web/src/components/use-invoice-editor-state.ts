@@ -214,7 +214,7 @@ function useFestschreibRueckfragen() {
   const festschreibenRef = useRef<HTMLButtonElement>(null);
   const [umsatzwarnung, setUmsatzwarnung] = useState<Rueckfrage<UmsatzgrenzeBestaetigung> | null>(null);
   const [nullsatzfrage, setNullsatzfrage] = useState<Rueckfrage<{ netto: Cents }> | null>(null);
-  const [euSchwellenfrage, setEuSchwellenfrage] = useState<Rueckfrage<{ jahr: number; stand: EuSchwelleBestaetigung }> | null>(null);
+  const [euSchwellenfrage, setEuSchwellenfrage] = useState<Rueckfrage<{ jahr: number; verzicht: boolean; stand: EuSchwelleBestaetigung }> | null>(null);
   return { festschreibenRef, umsatzwarnung, setUmsatzwarnung, nullsatzfrage, setNullsatzfrage, euSchwellenfrage, setEuSchwellenfrage };
 }
 

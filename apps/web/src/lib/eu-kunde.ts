@@ -85,6 +85,8 @@ function schwellenSatz(stand: EuSchwellenStand): string | null {
   switch (stand.stufe) {
     case "keine":
       return null;
+    case "verzicht":
+      return "Umsatzsteuer im Land des Kunden gilt: auf die Schwelle verzichtet";
     case "darunter":
       return `Deutsche Umsatzsteuer gilt: ${formatEuro(stand.laufend.schwelle)} von ${formatEuro(EU_SCHWELLE)} netto`;
     case "ueberschritten":

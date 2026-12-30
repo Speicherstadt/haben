@@ -3,6 +3,7 @@ import {
   heutigesKonto,
   istForderungskonto,
   istImportGeldkonto,
+  istSteuerkonto,
   settlementTaxShares,
   type InvoiceTotals,
   type Kontenrahmen,
@@ -74,14 +75,12 @@ const receivable = (entry: Journal) =>
 
 /** Nur Beträge aus dem ausdrücklich verknüpften Ausgangsposten; keine EÜR-Zeile oder Gewinnsumme. */
 function originalTotals(entry: Journal): InvoiceTotals | null {
-  const accounts = ACCOUNTS[entry.kontenrahmen];
   const taxes = new Map<number, { rate: number; base: number; tax: number }>();
   for (const line of entry.lines) {
     if (!line.taxCode || !outgoingCodes.has(line.taxCode) || istForderungskonto(entry.kontenrahmen, line.account)) continue;
     const rate = line.taxCode === "USt19" ? 1900 : line.taxCode === "USt7" ? 700 : 0;
     const row = taxes.get(rate) ?? { rate, base: 0, tax: 0 };
-    const taxAccounts = [...Object.values(accounts.ust), ...Object.values(accounts.ustNichtFaellig)];
-    if (taxAccounts.some((account) => account === line.account)) row.tax += line.credit - line.debit;
+    if (istSteuerkonto(entry.kontenrahmen, line.account)) row.tax += line.credit - line.debit;
     else row.base += line.credit - line.debit;
     taxes.set(rate, row);
   }

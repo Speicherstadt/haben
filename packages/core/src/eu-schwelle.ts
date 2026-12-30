@@ -114,9 +114,10 @@ export interface EuSchwellenStand {
   laender: { einordnung: Gezeigt; land: string; vorjahr: Cents; laufend: Cents }[];
   /**
    * `vorjahr`: schon im Vorjahr über der Schwelle, also das ganze Jahr im Land des Kunden. `ueberschritten`: im laufenden
-   * Jahr, ab `ueberschreitend`. `keine`: nichts, was zur Schwelle zählt
+   * Jahr, ab `ueberschreitend`. `verzicht`: Die Schwelle gilt für die Firma nicht (schwelleVerzichtet). `keine`: nichts, was
+   * zur Schwelle zählt
    */
-  stufe: "keine" | "darunter" | "ueberschritten" | "vorjahr";
+  stufe: "verzicht" | "keine" | "darunter" | "ueberschritten" | "vorjahr";
   /** Ab vier Fünfteln der Schwelle, 8.000 € */
   nahe: boolean;
   ueberschreitend: EuRechnung | null;
@@ -127,8 +128,8 @@ const summe = (rechnungen: readonly EuRechnung[]): Cents => rechnungen.reduce((s
 const nachLeistungstag = (a: EuRechnung, b: EuRechnung) =>
   a.leistungstag.localeCompare(b.leistungstag) || a.nummer.localeCompare(b.nummer, "de", { numeric: true });
 
-/** Stand zur Schwelle im Kalenderjahr `jahr`, aus den Rechnungen dieses und des vorangegangenen Jahres */
-export function euSchwelle(rechnungen: readonly EuRechnung[], jahr: number): EuSchwellenStand {
+/** Stand zur Schwelle im Kalenderjahr `jahr`, aus den Rechnungen dieses und des vorangegangenen Jahres; `verzicht`, wenn die Firma darin auf sie verzichtet hat */
+export function euSchwelle(rechnungen: readonly EuRechnung[], jahr: number, verzicht = false): EuSchwellenStand {
   const im = (einordnung: Gezeigt, imJahr: number) =>
     rechnungen.filter((r) => r.netto !== 0 && r.einordnung === einordnung && kalenderjahr(r.leistungstag) === imJahr);
   const summen = (imJahr: number): EuSummen => ({
@@ -149,23 +150,25 @@ export function euSchwelle(rechnungen: readonly EuRechnung[], jahr: number): EuS
   });
   const vorjahr = summen(jahr - 1);
   const laufend = summen(jahr);
-  const stufe = stufeVon(
-    vorjahr.schwelle,
-    laufend.schwelle,
-    laender.some((l) => l.einordnung === "schwelle"),
-  );
+  const stufe = verzicht
+    ? "verzicht"
+    : stufeVon(
+        vorjahr.schwelle,
+        laufend.schwelle,
+        laender.some((l) => l.einordnung === "schwelle"),
+      );
   return {
     jahr,
     vorjahr,
     laufend,
     laender,
     stufe,
-    nahe: umsatzgrenzeNahe(laufend.schwelle, EU_SCHWELLE),
+    nahe: !verzicht && umsatzgrenzeNahe(laufend.schwelle, EU_SCHWELLE),
     ueberschreitend: stufe === "ueberschritten" ? ersteUeberDerSchwelle(im("schwelle", jahr).toSorted(nachLeistungstag)) : null,
   };
 }
 
-function stufeVon(vorjahr: Cents, laufend: Cents, zaehltEtwas: boolean): EuSchwellenStand["stufe"] {
+function stufeVon(vorjahr: Cents, laufend: Cents, zaehltEtwas: boolean): Exclude<EuSchwellenStand["stufe"], "verzicht"> {
   if (vorjahr > EU_SCHWELLE) return "vorjahr";
   if (laufend > EU_SCHWELLE) return "ueberschritten";
   return zaehltEtwas ? "darunter" : "keine";

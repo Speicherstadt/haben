@@ -95,6 +95,12 @@ describe("Ergebnis in einem Satz (#3656)", () => {
     expect(ergebnis(rechnungen)).toBe(erwartet);
   });
 
+  it("nennt nach einem Verzicht nicht mehr die deutsche Steuer und meldet keine nahe Schwelle (#3657)", () => {
+    const stand = euSchwelle([rechnung(900_000, "schwelle")], 2026, true);
+    expect(euErgebnis(stand, 0)).toBe("Umsatzsteuer im Land des Kunden gilt: auf die Schwelle verzichtet");
+    expect(euHinweisNoetig(stand)).toBe(false);
+  });
+
   it("meldet ab 8.000 €, beim Überschreiten und ohne Schwelle, nicht für ungeklärte Rechnungen allein", () => {
     const noetig = (...rechnungen: EuRechnung[]) => euHinweisNoetig(euSchwelle(rechnungen, 2026));
     expect(noetig(rechnung(799_999, "schwelle"))).toBe(false);

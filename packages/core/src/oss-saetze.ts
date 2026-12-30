@@ -95,6 +95,10 @@ export interface OssFirma {
   ossOhneSchwelle: boolean;
 }
 
+/** Hat die Firma für Leistungen an diesem Tag auf die Schwelle verzichtet? Dann liegt ihr Ort ab dem ersten Umsatz beim Privatkunden */
+export const schwelleVerzichtet = (firma: OssFirma, leistungstag: string): boolean =>
+  firma.ossSeit !== null && firma.ossOhneSchwelle && leistungstag >= firma.ossSeit;
+
 /**
  * Warum die Firma eine Leistung an diesem Tag nicht über den One-Stop-Shop abrechnet; null = sie kann. `ueberSchwelle`: Liegen
  * die Umsätze mit dieser Rechnung über 10.000 € oder lagen sie es im Vorjahr (euSchwelleUeberschritten)? Darunter bleibt der

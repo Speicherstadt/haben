@@ -165,8 +165,8 @@ function useInvoiceEditorFinalize(
       return;
     }
     if (result.status === "euSchwelle") {
-      const { jahr, vorjahr, laufend, rechnung } = result;
-      setEuSchwellenfrage({ id: result.id, jahr, stand: { vorjahr, laufend, rechnung }, version, bestaetigt: bestaetigt ?? {} });
+      const { jahr, vorjahr, laufend, rechnung, verzicht } = result;
+      setEuSchwellenfrage({ id: result.id, jahr, verzicht, stand: { vorjahr, laufend, rechnung }, version, bestaetigt: bestaetigt ?? {} });
       return;
     }
     if (initialId === null) await openSaved(result.id);

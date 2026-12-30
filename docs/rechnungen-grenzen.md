@@ -10,7 +10,7 @@ Vor dem Start gut zu wissen: Das geht bei [Rechnungen](rechnungen.md) nicht oder
 
 ## Steuer und Ausland
 
-- **Steuersätze:** Nur 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](rechnungen-ausland.md#rechnungen-in-fremdwährung).
+- **Steuersätze:** Außerhalb des One-Stop-Shops nur 19 %, 7 % und 0 %. Fremdwährung mit den Einschränkungen unter [Rechnungen in Fremdwährung](rechnungen-ausland.md#rechnungen-in-fremdwährung).
 - **Innergemeinschaftliche Lieferungen** nur an Kunden mit USt-IdNr. Nicht unterstützt: Lieferungen an Abnehmer ohne USt-IdNr. und neue Fahrzeuge (Kz 44, 49), Dreiecksgeschäfte (§ 25b UStG), Lieferungen in ein Konsignationslager (§ 6b UStG) und das innergemeinschaftliche Verbringen eigener Ware.
 - **Privatkunden in anderen EU-Ländern:** Haben zählt die [Schwelle von 10.000 €](rechnungen-eu-privatkunden.md), und weist die [Steuer des Kundenlands](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands) aus, erstellt aber keine Erklärung für den One-Stop-Shop.
 - **Getrennte Rechnungen:** Digitales oder Ware, Live-Angebote und andere Dienstleistungen gehen auf getrennte Rechnungen. Ware nach Nordirland zählt nicht mit.

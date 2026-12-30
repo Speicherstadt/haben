@@ -56,7 +56,7 @@ Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf und
 
 Führt die Rechnung deine Umsätze an [Privatkunden in anderen EU-Ländern](rechnungen-eu-privatkunden.md) über 10.000 € im Jahr, fragt Haben nach, denn dann gilt die Umsatzsteuer im Land des Kunden.
 
-Danach fragt es bei jeder weiteren, außer bei „EU: Dienstleistung ohne Reverse Charge“. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf auf deine Bestätigung.
+Danach fragt es bei jeder weiteren mit deutscher Umsatzsteuer, nach einem [Verzicht auf die Schwelle](rechnungen-steuerbehandlungen.md#one-stop-shop) ab der ersten, außer bei „EU: Dienstleistung ohne Reverse Charge“. Eine wiederkehrende Rechnung mit **Sofort festschreiben** wartet als Entwurf auf deine Bestätigung.
 
 ## Pflichtangaben je Format
 

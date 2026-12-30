@@ -65,7 +65,7 @@ Rechne Digitales und Ware an Privatkunden aus diesen Rechnungen selbst dazu.
 
 ## Über der Schwelle
 
-Über der Schwelle fragt Haben [vor dem Festschreiben nach](rechnungen-festschreiben.md#privatkunden-in-der-eu).
+Über der Schwelle und nach einem Verzicht auf sie fragt Haben [vor dem Festschreiben nach](rechnungen-festschreiben.md#privatkunden-in-der-eu).
 
 Die Steuer meldest du in jedem Land einzeln oder gesammelt über den One-Stop-Shop ([§ 18j UStG](https://www.gesetze-im-internet.de/ustg_1980/__18j.html)).
 
@@ -87,6 +87,9 @@ Die Auswahl erscheint nur, wenn die Leistung in die Zeit deiner Teilnahme fällt
 
 Wie Haben bucht, steht unter [Buchungen](rechnungen-buchungen.md#steuer-des-verbrauchslands-one-stop-shop). Die Erklärung beim BZSt gibst du selbst ab.
 
+> [!WARNING]
+> Die Zahlung an das BZSt lässt sich in Haben noch nicht gegen die gebuchte Steuer buchen. Bis dahin zählt die Steuer in der EÜR als Einnahme, ohne die Ausgabe dagegen: Der Gewinn ist um diesen Betrag zu hoch.
+
 ## Mit der Steuerberatung abstimmen
 
 - Angebote aus Live-Teilnahme und Aufzeichnung: Ob eine oder zwei Leistungen vorliegen, entscheidet über den Ort.
@@ -95,7 +98,7 @@ Wie Haben bucht, steht unter [Buchungen](rechnungen-buchungen.md#steuer-des-verb
 - Live online bis Ende 2025: Das Finanzamt beanstandet nicht, wenn du dich noch auf das BMF-Schreiben vom 29.04.2024 berufst ([BMF-Schreiben vom 08.08.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-08-08-online-veranstaltungsdienstleistungen.html), Rn. 18).
 - **Verzicht auf die Schwelle** ([§ 3a Abs. 5 Satz 4 und 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)): Dann gilt für mindestens zwei Jahre von Anfang an die Umsatzsteuer im Land des Kunden.
 
-    Den Verzicht trägst du bei der [Teilnahme am One-Stop-Shop](#rechnung-mit-der-steuer-des-kundenlands) ein. Die Seite Umsatzsteuer zeigt trotzdem weiter „Deutsche Umsatzsteuer gilt“.
+    Den Verzicht trägst du bei der [Teilnahme am One-Stop-Shop](#rechnung-mit-der-steuer-des-kundenlands) ein.
 - Sitz oder Betriebsstätte in mehr als einem EU-Land: Dann gibt es keine Schwelle.
 - Anzahlung, Storno, Korrektur, Skonto und Forderungsausfall: In welchem Jahr sie zählen und ob sie den gezählten Umsatz mindern, ist eine Annahme; uns ist keine Aussage der Verwaltung dazu bekannt.
 - Nordirland: Nach Kunden dort fragt Haben nicht und zählt sie nicht mit. Bei Lieferungen gehört Nordirland zum Gemeinschaftsgebiet ([§ 30 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__30.html)); für Ware dorthin könnte die Schwelle deshalb gelten.

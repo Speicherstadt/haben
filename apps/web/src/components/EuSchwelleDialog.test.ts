@@ -11,8 +11,8 @@ vi.mock("./ConfirmDialog.tsx", () => ({
 
 import { EuSchwelleDialog } from "./EuSchwelleDialog.tsx";
 
-const dialog = (stand: { vorjahr: number; laufend: number; rechnung: number }) =>
-  renderToStaticMarkup(createElement(EuSchwelleDialog, { jahr: 2026, stand, fokusDanach: { current: null }, onClose: () => {}, onConfirm: () => {} }))
+const dialog = (stand: { vorjahr: number; laufend: number; rechnung: number }, verzicht = false) =>
+  renderToStaticMarkup(createElement(EuSchwelleDialog, { jahr: 2026, verzicht, stand, fokusDanach: { current: null }, onClose: () => {}, onConfirm: () => {} }))
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 
@@ -40,5 +40,12 @@ describe("Rückfrage über der Schwelle für Privatkunden im EU-Ausland (#3656)"
     expect(text).not.toContain("Dann gilt er schon für diese Rechnung");
     expect(text).toContain("gilt eine neue Anmeldung ab dem nächsten Quartal");
     expect(text).toContain("Nur wenn du die Schwelle erst im Dezember 2025 überschritten hast, wirkt sie bis zum 10. Januar 2026 noch zurück.");
+  });
+
+  it("nennt nach einem Verzicht weder Beträge noch die Anmeldung (#3657)", () => {
+    const text = dialog({ vorjahr: 0, laufend: 0, rechnung: 5_000 }, true);
+    expect(text).toContain("Du hast auf die Schwelle von 10.000,00 € verzichtet.");
+    expect(text).toContain("wähle unter „Umsatzsteuer“ die Steuer des Kundenlands (OSS)");
+    expect(text).not.toMatch(/Bisher|10\. des Monats/);
   });
 });

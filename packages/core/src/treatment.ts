@@ -96,8 +96,8 @@ export const TAX_TREATMENTS = {
     note: "Im Inland nicht steuerbare sonstige Leistung (Leistungsort im EU-Ausland).",
     ...WITHOUT_VAT,
   },
-  // Fernverkauf an Privatkunden (§ 3c Abs. 1 UStG) und Leistungen am Ort des Privatkunden: elektronische (§ 3a Abs. 5) und
-  // die virtuelle Teilnahme an Veranstaltungen (§ 3a Abs. 3 Nr. 3 Satz 2). Zwei Behandlungen, weil DATEV je Art eigene Konten
+  // Fernverkauf (§ 3c Abs. 1 UStG) und elektronische Leistungen (§ 3a Abs. 5 UStG) an Privatkunden. Nicht die virtuelle Teilnahme
+  // an Veranstaltungen (§ 3a Abs. 3 Nr. 3 Satz 2 UStG): Für sie gilt keine Schwelle. Zwei Behandlungen, weil DATEV je Art eigene Konten
   // führt und die Steuererklärung Waren und Leistungen trennt (#3658).
   oss_lieferung: {
     label: "Ware, Steuer des Kundenlands (OSS)",

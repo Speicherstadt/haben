@@ -125,7 +125,8 @@ function revenueAccount(kontenrahmen: Kontenrahmen, treatment: TaxTreatment, rat
 
 /**
  * Umsatzsteuerkonto einer Ausgangsrechnung. Im One-Stop-Shop das Konto der Art, bei Ist und Soll gleich: In der deutschen
- * Voranmeldung wird diese Steuer nie fällig. Wann sie zu erklären ist, regelt § 13 Abs. 1 Nr. 1 Buchst. g UStG (#3658).
+ * Voranmeldung wird diese Steuer nie fällig. Wann sie bei Ist zu erklären ist, mit der Leistung oder der
+ * Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. g und b UStG), klärt #3658.
  */
 function umsatzsteuerKonto(kontenrahmen: Kontenrahmen, versteuerung: Versteuerung, treatment: TaxTreatment, rate: BasisPoints): string {
   const accounts = ACCOUNTS[kontenrahmen];

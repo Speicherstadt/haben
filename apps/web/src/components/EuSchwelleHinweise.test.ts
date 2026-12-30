@@ -63,7 +63,7 @@ describe("Hinweise in der Übersicht zu Privatkunden im EU-Ausland (#3656)", () 
   it("steht bei Leistungen ohne Schwelle ab dem ersten Euro", () => {
     const { text } = hinweise([rechnung(100, "ohne_schwelle")]);
     expect(text).toContain("Live online in Österreich: 1,00 € im Jahr 2026. Hier gilt ohne Schwelle die Umsatzsteuer im Land des Kunden.");
-    expect(text).toContain("Haben rechnet ausländische Steuersätze noch nicht aus.");
+    expect(text).toContain("Live-Angebote klärst du mit deiner Steuerberatung.");
   });
 
   it("nennt bei Leistungen ohne Schwelle die Frist und den Verzicht auf die Schwelle, wenn sie noch gilt", () => {

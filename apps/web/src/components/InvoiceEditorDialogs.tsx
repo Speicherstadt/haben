@@ -136,6 +136,7 @@ function Rueckfragen({ editor }: { editor: InvoiceEditorModel }) {
       {euSchwellenfrage && (
         <EuSchwelleDialog
           jahr={euSchwellenfrage.jahr}
+          verzicht={euSchwellenfrage.verzicht}
           stand={euSchwellenfrage.stand}
           fokusDanach={festschreibenRef}
           onClose={() => setEuSchwellenfrage(null)}

@@ -58,12 +58,16 @@ export const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
 const rabattiertePosition = draftLineSchema.extend({ discount: z.nullable(discountSchema).default(null) });
 
 export const invoiceDraftLineSchema = rabattiertePosition.extend({
-  /** Auch Sätze anderer EU-Länder für den One-Stop-Shop (#3657); ob der Satz zur Behandlung passt, prüft lineRateProblem am Entwurf */
-  taxRate: inBasisPoints(z.int().refine(istPositionssatz, "Steuersatz 19, 7 oder 0 %, im One-Stop-Shop ein Satz des Verbrauchslands")),
   kost1Id: z.uuid().nullable().optional(),
   kost2Id: z.uuid().nullable().optional(),
   /** Eigenes Erlöskonto (#1281); ohne Angabe bucht die Position auf das Standardkonto */
   ownAccountId: z.uuid().nullable().optional(),
+});
+
+/** Position des Rechnungsentwurfs; nur er kennt Land und Behandlung des One-Stop-Shops */
+export const invoiceDraftLineMitOss = invoiceDraftLineSchema.extend({
+  /** Auch Sätze anderer EU-Länder für den One-Stop-Shop (#3657); ob der Satz zur Behandlung passt, prüft lineRateProblem am Entwurf */
+  taxRate: inBasisPoints(z.int().refine(istPositionssatz, "Steuersatz 19, 7 oder 0 %, im One-Stop-Shop ein Satz des Verbrauchslands")),
 });
 
 /** Position eines Angebots: dazu optional oder Alternative zur Hauptposition davor (null = normale Position) und das Bild des Artikels */
