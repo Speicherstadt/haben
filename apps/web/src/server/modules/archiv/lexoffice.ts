@@ -230,7 +230,9 @@ async function aktualisiere(
   ohneDateiId: string | undefined,
 ) {
   const { actor, importId, client, progress } = lauf;
-  const nachgezogen = await zieheNach(lauf, item, bekannt);
+  // Lässt sich der Stand nicht nachziehen, kommen fehlende Dateien trotzdem; gemeldet wird der Fehler danach
+  const ergebnis = await zieheNach(lauf, item, bekannt).catch((fehler: unknown) => ({ fehler }));
+  const nachgezogen = ergebnis === true;
   if (nachgezogen) progress.nachgezogen = (progress.nachgezogen ?? 0) + 1;
   const beleg = listedVoucher(item);
   // Eine neue Fassung bringt ihre Dateien selbst mit
@@ -238,5 +240,6 @@ async function aktualisiere(
   const offen = neueFassung ? [] : await abzufragendeDateien(client, beleg, vermerkt, ohneDateiId);
   const nachgeladen = offen.length > 0 && (await nachladenDateien(actor, importId, client, beleg, offen, progress));
   if (nachgeladen) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
-  else progress.skipped += 1;
+  if (typeof ergebnis === "object") throw ergebnis.fehler;
+  if (!nachgeladen) progress.skipped += 1;
 }

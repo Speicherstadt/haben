@@ -263,6 +263,21 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     expect(await posten("B5")).toEqual([{ open: 11_900, takenOver: false }]);
   });
 
+  it("API: lädt eine fehlende Datei auch dann nach, wenn der Betrag nicht mehr passt", async () => {
+    state.list = [listItem(60, "purchaseinvoice", "open", { openAmount: 119 })];
+    state.docs.set(id(60), purchase(60, { files: ["datei-60"] }));
+    state.payments.set(id(60), open(119, "openExpense"));
+    state.files.set("datei-60", () => json({}, 500));
+    await run();
+    const dateien = () => sql`select f.role from lexoffice_voucher_files f join lexoffice_vouchers v on v.id = f.voucher_id where v.number = 'B60'`;
+    expect(await dateien()).toHaveLength(0);
+    state.files.set("datei-60", () => new Response(PDF, { headers: { "content-type": "application/pdf" } }));
+    state.list = [listItem(60, "purchaseinvoice", "open", { openAmount: 80 })];
+    state.payments.set(id(60), open(80, "openExpense"));
+    expect((await run()).progress).toMatchObject({ nachgeladen: 1, failed: [{ number: "B60" }] });
+    expect(await dateien()).toHaveLength(1);
+  });
+
   it("API: ein inzwischen gebuchter Beleg bekommt Beträge und Steuer und zählt nur einmal", async () => {
     const vorher = await jahr();
     state.list = [listItem(6, "purchaseinvoice", "unchecked", { voucherNumber: "" })];
@@ -306,11 +321,11 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     state.list = [listItem(7, "purchaseinvoice", "open", { openAmount: 238 })];
     state.docs.set(id(7), purchase(7, { totalGrossAmount: 238, totalTaxAmount: 38 }));
     const { progress } = await run();
-    expect(progress.failed).toMatchObject([{ number: "B7", message: expect.stringContaining("schon in Haben übernommen") }]);
+    expect(progress).toMatchObject({ failed: [], nurGenannt: [{ number: "B7", message: expect.stringContaining("geprüft und gebucht") }] });
     expect(await sql`select count(*)::int as n from lexoffice_vouchers where lexoffice_id = ${id(7)}`).toEqual([{ n: 1 }]);
   });
 
-  it("API: ein übernommener Posten, den Lexware vor dem Stichtag als bezahlt führt, steht im Abgleich", async () => {
+  it("API: ein übernommener Posten bekommt keinen Zahlungsstand, sondern wird genannt", async () => {
     state.list = [listItem(8, "purchaseinvoice", "open", { openAmount: 119 })];
     state.docs.set(id(8), purchase(8));
     state.payments.set(id(8), open(119, "openExpense"));
@@ -321,11 +336,22 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf zieht nach (#45
     });
     state.list = [listItem(8, "purchaseinvoice", "paid", PAID)];
     state.payments.set(id(8), paid(119, "2025-04-01"));
+    const vorher = await beleg("B8");
+    for (const lauf of ["zweiter", "dritter"])
+      expect((await run()).progress, lauf).toMatchObject({ failed: [], nurGenannt: [{ number: "B8", message: expect.stringMatching(/0,00.€ offen/) }] });
+    expect(await beleg("B8")).toEqual(vorher);
+    expect(await sql`select 1 from legacy_payment_states s join lexoffice_vouchers v on v.id = s.voucher_id where v.number = 'B8'`).toHaveLength(0);
+  });
+
+  it("API: nennt einen geänderten Betrag auch, wenn der Beleg inzwischen bezahlt ist", async () => {
+    state.list = [listItem(9, "purchaseinvoice", "open", { openAmount: 119, totalAmount: 119 })];
+    state.docs.set(id(9), purchase(9));
+    state.payments.set(id(9), open(119, "openExpense"));
     await run();
-    expect((await jahr()).checks.find((c) => c.label.startsWith("Kein übernommener Posten"))).toMatchObject({
-      ok: false,
-      detail: expect.stringMatching(/laut Lexoffice .*B8/),
-    });
+    state.list = [listItem(9, "purchaseinvoice", "paid", { ...PAID, totalAmount: 238 })];
+    state.payments.set(id(9), paid(238, "2025-04-01"));
+    expect((await run()).progress.failed).toMatchObject([{ number: "B9", message: expect.stringMatching(/238,00.€ statt 119,00.€/) }]);
+    expect(await posten("B9")).toEqual([{ open: 11_900, takenOver: false }]);
   });
 
   it.each([

@@ -1,6 +1,5 @@
 import { datumDeutsch, kalenderjahr, legacyOpenAt, type LegacyOpenAt } from "@haben/core";
 import { inArray, sql } from "drizzle-orm";
-import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { schema } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import type { LegacyPayment, LegacySource } from "../../db/schema.ts";
@@ -49,7 +48,7 @@ export function openStateAt(v: OpenVoucher, cutoff: string): LegacyOpenAt {
  * Belegs mit ihren Nummern. Übernehmen lässt sich nur ein voll offener Posten; die Buchung in Haben bleibt trotzdem, wie sie ist.
  * Eine in Haben stornierte Rechnung ist erledigt.
  */
-export async function takenOverPaidByYear(): Promise<{ cutoff: string; byYear: Map<number, { source: LegacySource; number: string }[]> }> {
+export async function takenOverPaidByYear(): Promise<{ cutoff: string; byYear: Map<number, string[]> }> {
   const v = schema.lexofficeVouchers;
   const { date: cutoff } = await legacyTakeoverCutoff();
   // Ausdrücke über Archivbelege: mit JIT dauerte schon das Kompilieren Sekunden (ohne-jit.ts)
@@ -78,27 +77,25 @@ export async function takenOverPaidByYear(): Promise<{ cutoff: string; byYear: M
       )
       .orderBy(v.date, v.number),
   );
-  const byYear = new Map<number, { source: LegacySource; number: string }[]>();
+  const byYear = new Map<number, string[]>();
   for (const r of rows) {
     const state = openStateAt(r, cutoff);
     if (state.issue || state.open >= Math.abs(r.gross)) continue;
     // Kalenderjahr: Jahre im fremden System
     const year = kalenderjahr(r.date);
-    byYear.set(year, [...(byYear.get(year) ?? []), { source: r.source, number: r.number || r.lexofficeId }]);
+    byYear.set(year, [...(byYear.get(year) ?? []), r.number || r.lexofficeId]);
   }
   return { cutoff, byYear };
 }
 
 export function takenOverPaidChecks(year: number, { cutoff, byYear }: Awaited<ReturnType<typeof takenOverPaidByYear>>): ReconciliationCheck[] {
-  const items = byYear.get(year) ?? [];
-  const numbersOf = (source: LegacySource) =>
-    items
-      .filter((item) => item.source === source)
-      .map((item) => item.number)
-      .join(", ");
-  return [...new Set(items.map((item) => item.source))].map((source) => ({
-    ok: false,
-    label: "Kein übernommener Posten schon vor dem Stichtag bezahlt",
-    detail: `laut ${LEGACY_SOURCE[source].name} bis ${datumDeutsch(cutoff)} ganz oder teilweise ausgeglichen: ${numbersOf(source)}. Der Posten in Haben bleibt unverändert, bitte prüfen`,
-  }));
+  const numbers = byYear.get(year);
+  if (!numbers) return [];
+  return [
+    {
+      ok: false,
+      label: "Kein übernommener Posten schon vor dem Stichtag bezahlt",
+      detail: `laut sevDesk bis ${datumDeutsch(cutoff)} ganz oder teilweise ausgeglichen: ${numbers.join(", ")}. Der Posten in Haben bleibt unverändert, bitte prüfen`,
+    },
+  ];
 }

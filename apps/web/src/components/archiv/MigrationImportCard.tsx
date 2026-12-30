@@ -335,6 +335,13 @@ function ImportProgress({
       )}
       <OmittedVouchers progress={progress} />
       <PunkteListe titel={`${progress.failed.length} offene Punkte beim Abruf`} noun="Punkte" punkte={fehlerPunkte(progress.failed)} />
+      {progress.nurGenannt && (
+        <PunkteListe
+          titel={`${progress.nurGenannt.length} übernommene Belege in Lexware Office geändert`}
+          noun="Belege"
+          punkte={fehlerPunkte(progress.nurGenannt)}
+        />
+      )}
     </div>
   );
 }

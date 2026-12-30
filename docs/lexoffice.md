@@ -78,9 +78,10 @@ Ein neuer Abruf oder eine neuere Sicherung ergänzt neue Belege und zieht bei de
 
 - **Zahlungen:** Status, offener Betrag und Zahlungen kommen auf den neuen Stand. Bei Ist-Versteuerung ändert das die Umsatzsteuer je Monat im Abgleich.
 - **Ungeprüfte Belege:** Sobald du sie in Lexware Office gebucht hast, kommen Beträge, Steuer und Kategorie. Die ungeprüfte Fassung bleibt im Archiv und zählt nicht mehr.
-- **Schon übernommene [offene Posten](umzug-offene-posten.md)** bleiben unverändert. Hat Lexware Office einen davon bis zum Stichtag als bezahlt, nennt ihn der Abgleich.
 
-Andere Änderungen an schon gebuchten Belegen, etwa am Betrag, übernimmt Haben nicht. Passt der offene Betrag nicht mehr zum übernommenen, steht der Beleg bei den fehlgeschlagenen. Eine Sicherung, die älter ist als der Stand in Haben, trägt nichts nach.
+Das gilt, solange du den Beleg noch nicht als [offenen Posten](umzug-offene-posten.md) übernommen hast. Danach bleibt er unverändert, und der Lauf nennt ihn unter „übernommene Belege in Lexware Office geändert“.
+
+Hat sich der Betrag eines gebuchten Belegs geändert, übernimmt Haben das nicht und nennt ihn bei den offenen Punkten. Eine Sicherung, die älter ist als der Stand in Haben, trägt nichts nach.
 
 ## Voraussetzungen
 

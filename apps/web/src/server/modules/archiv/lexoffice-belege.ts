@@ -221,13 +221,13 @@ async function vermerkeFehlendeDateien(tx: Tx, voucherId: string, missing: Fehle
   }
 }
 
-/** Sperrt eine Fassung gegen eine gleichzeitige Übernahme; schon als Rechnung oder Beleg übernommen löst sie nichts mehr ab */
-async function sperreUngebuchte(tx: Tx, voucherId: string): Promise<void> {
+/** Sperrt einen Beleg gegen eine gleichzeitige Übernahme; ist er schon als Rechnung oder Beleg übernommen, ändert sich nichts mehr */
+export async function sperreUngebuchte(tx: Tx, voucherId: string): Promise<void> {
   await tx.select({ id: schema.lexofficeVouchers.id }).from(schema.lexofficeVouchers).where(eq(schema.lexofficeVouchers.id, voucherId)).for("update");
   const [taken] = await tx.execute(sql`select 1 from invoices where lexoffice_voucher_id = ${voucherId}
     union all select 1 from documents where lexoffice_voucher_id = ${voucherId} limit 1`);
   if (taken)
-    throw new LexofficeError("In Lexware Office inzwischen geprüft und gebucht, aber schon in Haben übernommen. In Haben bleibt er unverändert, bitte prüfen.");
+    throw new LexofficeError("In Lexware Office geändert, aber gerade in Haben übernommen. In Haben bleibt er unverändert, bitte prüfen.");
 }
 
 export async function importVoucher(

@@ -6,14 +6,14 @@ import { schema } from "../../db/index.ts";
 import { ohneJit } from "../../db/ohne-jit.ts";
 import type { LegacyPayment, LexofficeImportProgress } from "../../db/schema.ts";
 import { effectivePayment, effectiveStatus, gueltigeFassung, paymentStateAt } from "../auswertungen/index.ts";
-import { importVoucher, listedVoucher } from "./lexoffice-belege.ts";
+import { importVoucher, listedVoucher, sperreUngebuchte } from "./lexoffice-belege.ts";
 import { LexofficeError } from "./umzug-gemeinsam.ts";
 
 /*
  * Ein weiterer Lauf zieht nach, was sich in Lexware Office seit der Übernahme geändert hat (#4516), über die Public API und die
  * Sicherung gleich. Die Archivkopie bleibt unverändert: Der Zahlungsstand kommt wie bei sevDesk als Nachtrag in
  * legacy_payment_states (#2645). Ein ungeprüfter Beleg hat noch keine Beträge; sobald er gebucht ist, löst eine neue Fassung ihn
- * ab (replaces_id). An Rechnungen und Belegen in Haben ändert beides nichts.
+ * ab (replaces_id). Beides nur, solange aus dem Beleg in Haben noch nichts gebucht ist; sonst nennt der Lauf den Unterschied nur.
  */
 
 export interface BekannterBeleg {
@@ -23,6 +23,8 @@ export interface BekannterBeleg {
   payment: LegacyPayment | null;
   /** Von wann der Stand in Haben ist */
   standVom: Date;
+  /** Als Rechnung oder Beleg in Haben übernommen */
+  uebernommen: boolean;
 }
 
 /** Die Belege aus Lexware Office mit dem Stand, mit dem Haben gerade rechnet */
@@ -39,6 +41,8 @@ export async function bekannteBelege(): Promise<Map<string, BekannterBeleg>> {
         payment: effectivePayment("lexoffice_vouchers"),
         stateAt: paymentStateAt("lexoffice_vouchers"),
         createdAt: v.createdAt,
+        uebernommen: sql<boolean>`(exists (select 1 from invoices i where i.lexoffice_voucher_id = lexoffice_vouchers.id)
+          or exists (select 1 from documents d where d.lexoffice_voucher_id = lexoffice_vouchers.id))`,
         backupAt: sql<string | null>`${v.raw}->>'standVom'`,
       })
       .from(v)
@@ -81,12 +85,35 @@ function pruefeBetrag(gross: number, payment: LegacyPayment): void {
   );
 }
 
-/** Zieht einen schon übernommenen Beleg nach; true, wenn sich etwas geändert hat */
-export async function zieheNach(
-  lauf: { actor: string; importId: string; client: LexofficeSource; categories: Map<string, string>; progress: LexofficeImportProgress; listeVom: Date },
-  item: LexVoucherListItem & { voucherType: string },
-  bekannt: BekannterBeleg,
-): Promise<boolean> {
+/** Hat sich seit dem Stand in Haben der Betrag geändert? Die Belegliste beider Wege nennt ihn; ein stornierter Beleg zählt nicht. */
+function pruefeGesamtbetrag(item: LexVoucherListItem, bekannt: BekannterBeleg, ausSicherung: boolean): void {
+  if (item.totalAmount == null || item.voucherStatus === "voided") return;
+  const jetzt = Math.abs(lexToCents(item.totalAmount));
+  if (jetzt === Math.abs(bekannt.gross) || !(ausSicherung || Date.parse(item.updatedDate ?? "") > bekannt.standVom.getTime())) return;
+  throw new LexofficeError(
+    `Betrag in Lexware Office jetzt ${formatEuro(jetzt)} statt ${formatEuro(Math.abs(bekannt.gross))}. In Haben bleibt der Beleg unverändert, bitte prüfen.`,
+  );
+}
+
+type Lauf = {
+  actor: string;
+  importId: string;
+  client: LexofficeSource;
+  categories: Map<string, string>;
+  progress: LexofficeImportProgress;
+  listeVom: Date;
+};
+type Eintrag = LexVoucherListItem & { voucherType: string };
+
+/** Aus dem Beleg ist in Haben schon gebucht: Er bleibt, wie er ist, und der Lauf nennt nur, was in Lexware Office anders ist */
+function nenne(lauf: Lauf, item: Eintrag, was: string): false {
+  const message = `${was} In Haben ist er schon übernommen und bleibt unverändert, bitte prüfen.`;
+  (lauf.progress.nurGenannt ??= []).push({ lexofficeId: item.id, number: item.voucherNumber ?? "", message });
+  return false;
+}
+
+/** Zieht einen schon archivierten Beleg nach; true, wenn sich etwas geändert hat */
+export async function zieheNach(lauf: Lauf, item: Eintrag, bekannt: BekannterBeleg): Promise<boolean> {
   const { actor, importId, client } = lauf;
   const sicherungVom = client.standVom?.(item.id);
   const asOf = sicherungVom ? new Date(Math.min(Date.parse(sicherungVom), lauf.listeVom.getTime())) : lauf.listeVom;
@@ -94,9 +121,11 @@ export async function zieheNach(
   if (!item.voucherStatus || asOf <= bekannt.standVom) return false;
   if (bekannt.status === "unchecked") {
     if (item.voucherStatus === "unchecked") return false;
+    if (bekannt.uebernommen) return nenne(lauf, item, "In Lexware Office ist der Beleg inzwischen geprüft und gebucht.");
     return importVoucher(actor, importId, client, listedVoucher(item), lauf.categories, lauf.progress, bekannt.id);
   }
   if (!sicherungVom && !vielleichtGeaendert(item, bekannt)) return false;
+  pruefeGesamtbetrag(item, bekannt, sicherungVom !== undefined);
 
   const antwort = await client.payments(item.id);
   const status = ohneFaelligkeit(antwort?.voucherStatus ?? item.voucherStatus);
@@ -105,12 +134,14 @@ export async function zieheNach(
   const payment: LegacyPayment = antwort ? mapPayments(antwort) : { status: "", openAmount: offen, paidDate: null, items: [] };
   const gleich = antwort ? gleicherStand(payment, bekannt.payment) : true;
   if (gleich && status === ohneFaelligkeit(bekannt.status)) return false;
+  if (bekannt.uebernommen) return nenne(lauf, item, `In Lexware Office sind vom Beleg jetzt ${formatEuro(Math.abs(payment.openAmount))} offen.`);
   pruefeBetrag(bekannt.gross, payment);
-  await withActor(actor, (tx) =>
-    tx
+  await withActor(actor, async (tx) => {
+    await sperreUngebuchte(tx, bekannt.id);
+    await tx
       .insert(schema.legacyPaymentStates)
       .values({ voucherId: bekannt.id, importId, asOf, status, payment, paymentIds: [], raw: { liste: item, zahlungen: antwort } })
-      .onConflictDoNothing(),
-  );
+      .onConflictDoNothing();
+  });
   return true;
 }
