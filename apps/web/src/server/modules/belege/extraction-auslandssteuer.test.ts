@@ -57,7 +57,9 @@ describe("Ausländische Steuer zu einem deutschen Satz (#4480)", () => {
 
   it.each([
     ["deutsche USt-IdNr. bei ausländischer Anschrift", { lieferantUstId: "DE123456789", lieferantLand: "CY" }],
+    ["deutsche USt-IdNr., der eine Ziffer fehlt", { lieferantUstId: "DE12345678", lieferantLand: "CY" }],
     ["deutsche Anschrift ohne USt-IdNr.", { lieferantLand: "DE" }],
+    ["deutsche Anschrift und statt der USt-IdNr. die Registernummer", { lieferantUstId: "HRB 12345", lieferantLand: "DE" }],
     ["weder USt-IdNr. noch Land", {}],
     ["ein Land, das keines ist", { lieferantLand: "XX" }],
     ["Text statt einer USt-IdNr.", { lieferantUstId: "BELEG OHNE", lieferantLand: null }],
@@ -74,11 +76,14 @@ describe("Ausländische Steuer zu einem deutschen Satz (#4480)", () => {
     expect(warnungen({ ...zu19, lieferantUstId: "XI123456789" })).toEqual([hinweis("Vereinigtes Königreich")]);
   });
 
-  // „EU“ steht vor Nummern aus dem One-Stop-Shop, eine Steuernummer aus einem Drittland hat kein Kennzeichen eines Mitgliedstaats
-  it.each(["EU372012345", "12-3456789", "NICHT ANGEGEBEN 1"])("„%s“ nennt kein Land: Es zählt die Anschrift", (lieferantUstId) => {
-    expect(warnungen({ ...zu19, lieferantUstId })).toEqual([]);
-    expect(warnungen({ ...zu19, lieferantUstId, lieferantLand: "CY" })).toEqual([hinweis("Zypern")]);
-  });
+  // „EU“ steht vor Nummern aus dem One-Stop-Shop; „HR“ und „FI“ sind Kennzeichen, hier aber der Anfang einer anderen Nummer
+  it.each(["EU372012345", "12-3456789", "NICHT ANGEGEBEN 1", "HRB 12345", "Finanzamt 12/345/678"])(
+    "„%s“ nennt kein Land: Es zählt die Anschrift",
+    (lieferantUstId) => {
+      expect(warnungen({ ...zu19, lieferantUstId })).toEqual([]);
+      expect(warnungen({ ...zu19, lieferantUstId, lieferantLand: "CY" })).toEqual([hinweis("Zypern")]);
+    },
+  );
 
   it("ohne ausgewiesene Steuer kein Hinweis, § 13b und Erwerb bleiben vorgeschlagen", () => {
     const ohneSteuer = { lieferantUstId: "CY12345678X", brutto: "1000.00" };
