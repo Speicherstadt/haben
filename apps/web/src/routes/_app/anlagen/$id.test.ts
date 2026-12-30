@@ -120,3 +120,20 @@ describe("Seite einer Anlage im Bau (#3466)", () => {
     expect(angaben).not.toContain("Anschaffungskosten netto");
   });
 });
+
+describe("Seite einer fertiggestellten Anlage im Bau, Review (#3466)", () => {
+  it("zählt eine Rechnung vom Tag der Fertigstellung zu den Herstellungskosten, wie asCompleted in @haben/core", () => {
+    // Das Formular „Fertigstellen“ erlaubt als frühesten Tag den der letzten Kosten (min am Feld)
+    const fertig = {
+      ...bau,
+      account: "0380",
+      acquisitionDate: "2026-09-20",
+      method: "linear",
+      usefulLifeMonths: 72,
+      completionEntryId: "00000000-0000-4000-8000-0000000000c1",
+    };
+    const html = seite(fertig, false);
+    expect(html).toContain("Herstellungskosten 18.000,00\u00a0€, fertiggestellt am 20.09.2026");
+    expect(html).not.toContain("Nachträgliche Herstellungskosten");
+  });
+});
