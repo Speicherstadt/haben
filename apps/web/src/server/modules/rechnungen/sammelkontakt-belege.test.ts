@@ -42,20 +42,21 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
   const zeile = async (id: string) => (await sql`select buyer, xml, kind from invoices where id = ${id}`)[0]!;
   const buchungstexte = async () => (await sql`select description from journal_entries`).map((r) => r.description);
 
-  async function ersatz(contactId: string, originalId: string) {
+  async function ersatz(contactId: string, originalId: string, extra: { contactPersonId?: string; lines?: (typeof leistung)[] } = {}) {
     const [original] = await sql`select service_from, service_to from invoices where id = ${originalId}`;
     const entwurf = await invoices.createDraft(
       actor,
       invoices.draftSchema.parse({
         contactId,
         issueDate: today,
-        ...(original!.service_from ? { serviceFrom: original!.service_from } : {}),
-        ...(original!.service_to ? { serviceTo: original!.service_to } : {}),
+        serviceFrom: original!.service_from ?? today,
+        serviceTo: original!.service_to ?? today,
         paymentTermDays: 14,
         format: "zugferd",
         note: "",
         lines: [leistung],
         replacesInvoiceId: originalId,
+        ...extra,
       }),
     );
     return entwurf.id;
@@ -162,5 +163,98 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     // Eine Rechnung aus Haben an den Sammelkontakt meint ihn selbst
     const eigene = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
     expect(await invoices.empfaengerFehlt(eigene)).toBe(false);
+  }, 60_000);
+
+  /** Die Positionen zu den Beträgen von `ausPdf` */
+  const wiePdf = { lines: [{ ...leistung, unitPrice: 100_000 }] };
+
+  /** Eine PDF-Übernahme an Erika Muster, von der nur `empfaenger` bekannt ist */
+  async function ausPdf(contactId: string, empfaenger?: Record<string, string>) {
+    const angaben = {
+      number: "WS-2001",
+      issueDate: "2026-10-02",
+      dueDate: "2026-10-16",
+      serviceFrom: "2026-10-02",
+      serviceTo: "2026-10-02",
+      contactId,
+      ...(empfaenger ? { empfaenger: empfaenger as { name: string } } : {}),
+    };
+    const pdf = new TextEncoder().encode("%PDF-1.7\n% Original aus dem Webshop\n");
+    return (await foreign.adoptForeignInvoice(actor, { ...angaben, taxes: [{ rate: 1900, net: 100_000, tax: 19_000 }] }, pdf, kleinunternehmerStand)).id;
+  }
+
+  const sammelkontakt = () => sammelkontaktStand(sql, actor, { kontenrahmen: "SKR03", versteuerung: "ist", email: "shop@example.com" });
+  const fehlt = async (id: string) => invoices.empfaengerFehlt((await invoices.getInvoice(id))!.invoice);
+
+  it("weist auch beim Storno einer Ersatzrechnung ohne Empfänger hin", async () => {
+    const contactId = await sammelkontakt();
+    const id = await ausPdf(contactId);
+    await invoices.cancelInvoice(actor, id, today);
+    const entwurf = await ersatz(contactId, id, wiePdf);
+    expect(await fehlt(entwurf)).toBe(true);
+    expect(await fehlt((await festschreiben(entwurf)).id)).toBe(true);
+  }, 60_000);
+
+  it("prüft vor dem Festschreiben die Adresse, an die die Mail geht", async () => {
+    const external = await import("./external-finalize.ts");
+    const mailModul = await import("../mail/index.ts");
+    await mailModul.saveMailSettings(actor, {
+      host: "smtp.example.com",
+      port: 465,
+      secure: true,
+      username: "max",
+      password: "geheim",
+      fromAddress: "rechnung@testfirma.example",
+      reminderTo: "max@testfirma.example",
+      remindersEnabled: false,
+      reminderDays: [],
+    });
+    const contactId = await sammelkontakt();
+    const id = await ausPdf(contactId, erika);
+    await sql`update contacts set email = '' where id = ${contactId}`;
+    await invoices.cancelInvoice(actor, id, today);
+    const entwurf = (await invoices.getInvoice(await ersatz(contactId, id, wiePdf)))!.invoice;
+    expect(await external.mailProblem(entwurf)).toBeNull();
+    await sql`update contacts set email = 'shop@example.com' where id = ${contactId}`;
+    const ohne = await ausPdfOhneAdresse(contactId);
+    expect(await external.mailProblem(ohne)).toBe("Der Kunde hat keine E-Mail-Adresse.");
+  }, 60_000);
+
+  async function ausPdfOhneAdresse(contactId: string) {
+    const { email: _email, ...ohneEmail } = erika;
+    const pdf = new TextEncoder().encode("%PDF-1.7\n% Zweites Original\n");
+    const angaben = {
+      number: "WS-2002",
+      issueDate: "2026-10-02",
+      dueDate: "2026-10-16",
+      serviceFrom: "2026-10-02",
+      serviceTo: "2026-10-02",
+      contactId,
+      empfaenger: ohneEmail,
+    };
+    const { id } = await foreign.adoptForeignInvoice(actor, { ...angaben, taxes: [{ rate: 1900, net: 100_000, tax: 19_000 }] }, pdf, kleinunternehmerStand);
+    await invoices.cancelInvoice(actor, id, today);
+    return (await invoices.getInvoice(await ersatz(contactId, id, wiePdf)))!.invoice;
+  }
+
+  it("bietet beim Beleg an den Empfänger keine Kopie an den Ansprechpartner des Sammelkontakts an", async () => {
+    const contactId = await sammelkontakt();
+    const personen = await import("../stammdaten/index.ts");
+    const person = personen.contactPersonInputSchema.parse({ name: "Shop Team", email: "team@example.com" });
+    const contactPersonId = await personen.createContactPerson(actor, contactId, person);
+    const id = await ausPdf(contactId, erika);
+    await invoices.cancelInvoice(actor, id, today);
+    const neu = await festschreiben(await ersatz(contactId, id, { ...wiePdf, contactPersonId }));
+    expect((await mail.invoiceMailDraft(neu.id)).ansprechpartnerEmail).toBe("");
+  }, 60_000);
+
+  it("nimmt einen Beleg ohne Empfänger aus der Sammelfreigabe", async () => {
+    const contactId = await sammelkontakt();
+    const id = await ausPdf(contactId);
+    await invoices.cancelInvoice(actor, id, today);
+    const entwurf = await ersatz(contactId, id, wiePdf);
+    await sql`update invoices set external_source = 'shop', external_id = '4486' where id = ${entwurf}`;
+    const [ergebnis] = await invoices.pruefeFreigabe([entwurf], { quelle: "shop", datum: today }, kleinunternehmerStand);
+    expect(ergebnis!.grund).toMatch(/Sammelkontakt statt des Empfängers/);
   }, 60_000);
 });
