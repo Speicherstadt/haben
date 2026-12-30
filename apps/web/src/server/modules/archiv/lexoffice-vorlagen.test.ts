@@ -81,8 +81,12 @@ describe.skipIf(!testDatabaseUrl)("Serienvorlagen aus Lexware Office (Postgres)"
     const { progress } = await run();
     expect(progress.lexofficeRecurring).toEqual({ imported: 1, known: 0, ended: 1 });
     expect(progress.failed).toEqual([
-      { lexofficeId: "lexoffice/serienvorlage/ohne-kunde", number: "Hosting", message: expect.stringContaining("Kunde der Vorlage ist nicht übernommen") },
-      { lexofficeId: "lexoffice/serienvorlage/rabatt", number: "Rabattabo", message: expect.stringContaining("Rabatt") },
+      {
+        lexofficeId: "lexoffice/serienvorlage/ohne-kunde",
+        number: "Hosting, Neu AG",
+        message: expect.stringContaining("Kunde der Vorlage ist nicht übernommen"),
+      },
+      { lexofficeId: "lexoffice/serienvorlage/rabatt", number: "Rabattabo, Musterbau GmbH", message: expect.stringContaining("Rabatt") },
     ]);
     const rows =
       await sql`select r.name, r.active, r.mode, r.send_by_mail, r.recurrence, r.next_date::text as next_date, r.payment_term_days, r.lines, c.name as kunde

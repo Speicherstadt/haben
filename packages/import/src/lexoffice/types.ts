@@ -290,6 +290,8 @@ const recurringSettingsSchema = z.looseObject({
   /** true: Lexware Office schreibt die Rechnung fest und verschickt sie per E-Mail */
   finalize: bool,
   shippingType: str,
+  /** Leistungszeitraum vor statt ab dem Rechnungsdatum */
+  retroactiveInvoice: bool,
   /** WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, BIANNUALLY, ANNUALLY */
   executionInterval: str,
   nextExecutionDate: str,
@@ -303,6 +305,7 @@ const recurringSettingsSchema = z.looseObject({
 export const lexRecurringListItemSchema = z.looseObject({
   id: z.string(),
   title: str,
+  address: z.looseObject({ name: str }).nullish(),
   recurringTemplateSettings: recurringSettingsSchema.nullish(),
 });
 export type LexRecurringListItem = z.infer<typeof lexRecurringListItemSchema>;

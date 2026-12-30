@@ -60,7 +60,8 @@ export async function importLexofficeRecurring(
         progress.failed.push(
           storableText({
             lexofficeId: `lexoffice/serienvorlage/${listed.id}`,
-            number: listed.title?.trim() || "Serienvorlage",
+            // Der Titel ist die Überschrift der Rechnung und oft bei allen gleich
+            number: [listed.title?.trim() || "Serienvorlage", listed.address?.name?.trim()].filter(Boolean).join(", "),
             message: `Serienvorlage nicht übernommen: ${progressMessage(error)}`,
           }),
         );
