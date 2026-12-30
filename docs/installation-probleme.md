@@ -75,7 +75,7 @@ Siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 Zurück geht es mit den beiden Kopien, `systemctl --user daemon-reload`, `systemctl --user stop haben-caddy.socket haben-caddy` und `systemctl --user start haben-caddy`.
 
-**`ECONNREFUSED` bei einer Domain auf demselben Server (Quadlets).** Mit `haben-caddy.socket` erreicht Haben andere Domains hinter demselben Caddy nicht über die öffentliche Adresse des Servers, etwa eine eigene Anmeldung mit Authelia. Trag die Domain in `haben-app.container` ein, `AddHost=auth.example.de:host-gateway`, dann `systemctl --user daemon-reload` und `systemctl --user restart haben-app` (geprüft mit Podman 5.4).
+**`ECONNREFUSED` bei einer Domain auf demselben Server (Quadlets).** Mit `haben-caddy.socket` erreicht Haben andere Domains hinter demselben Caddy nicht über die öffentliche Adresse des Servers, etwa eine eigene Anmeldung mit Authelia. Trag die Domain in `haben-app.container` ein, `AddHost=auth.example.de:host-gateway`, dann `systemctl --user daemon-reload` und `systemctl --user restart haben-app`. Das braucht Podman 5.3 oder neuer, mit einem älteren startet `haben-app` danach nicht. Die Domain zeigt dann auf eine interne Adresse: Mit `HABEN_NUR_OEFFENTLICHE_ZIELE=true` und für eine KI-Adresse aus den Einstellungen sperrt Haben sie.
 
 **„download.elster.de nicht erreichbar: …“, obwohl der Server ins Internet kommt.** In Klammern steht der Grund; dieselben Gründe nennt Haben auch für Enable Banking. `ECONNREFUSED` oder `ETIMEDOUT` deuten auf eine Firewall oder einen Proxy, ein Zertifikatsfehler auf einen TLS-Proxy mit eigener CA.
 
