@@ -1,7 +1,7 @@
 import { type EbTransaction, enableBankingStatement, entryReferenceOf, withDedupHashes } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { testfirma } from "../auswertungen/test-automatik.ts";
 import type { BankError } from "./bank-error.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
@@ -44,6 +44,7 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    await testfirma(sql, "SKR03", "soll");
     importBatch = await import("./import-batch.ts");
     konflikt = await import("./import-konflikt.ts");
     ({ db } = await import("../../db/index.ts"));
@@ -85,10 +86,10 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
     (await sql<{ amount: number }[]>`select amount from bank_transactions where bank_account_id = ${konto.id} order by amount`).map((u) => u.amount);
 
   /** Stand mit offenem Konflikt, wie ihn die frühere Fassung hinterließ */
-  async function mitKonflikt(erste = lastschrift) {
+  async function mitKonflikt() {
     const konto = await neuesKonto();
-    await speichere(konto, abrufFrueher(konto, [erste(0)]));
-    const zweiter = abrufFrueher(konto, [eingang(0), erste(1)]);
+    await speichere(konto, abrufFrueher(konto, [lastschrift(0)]));
+    const zweiter = abrufFrueher(konto, [eingang(0), lastschrift(1)]);
     const fehler = await speichere(konto, zweiter).then(
       () => null,
       (e: BankError) => e,
@@ -423,16 +424,15 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
   });
 
   it("lässt die automatische Umbuchung zu, wenn nur ein Konflikt aus einer laufenden Nummer offen ist", async () => {
-    await testfirma(sql, "SKR03", "soll");
+    // Die Automatik sucht auf allen Konten nach Gegenbuchungen, auch auf denen der Massentests.
+    await leeren(sql)`truncate bank_accounts cascade`;
     const { automatischZuordnen } = await import("./auto-zuordnung.ts");
-    // Eigener Betrag: Umsätze der anderen Tests kämen sonst auch als Gegenseite in Frage, und mehrdeutige Paare bucht Haben nicht
-    const { konto } = await mitKonflikt((nummer) => zahlung(nummer, "123.00", "Eigen"));
+    const { konto } = await mitKonflikt();
     const [eigen] = await sql<{ iban: string }[]>`update bank_accounts set auto_transfer_enabled = true, purpose = 'geschaeft'
       where id = ${konto.id} returning iban`;
-    // Gegenseite von `zahlung`
     const [ziel] = await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose, auto_transfer_enabled)
       values ('Steuerkonto', 'DE89370400440532013000', 'steuer', true) returning id`;
-    await ausDatei({ id: ziel!.id, hash: "" }, 12300, { name: "Eigen", purpose: "Umbuchung", iban: eigen!.iban });
+    await ausDatei({ id: ziel!.id, hash: "" }, 8900, { purpose: "Umbuchung", iban: eigen!.iban });
     expect(await automatischZuordnen()).toEqual({ gebucht: 2, fehler: [] });
   });
 
