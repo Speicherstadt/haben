@@ -1,5 +1,4 @@
 import { HORIZONTE, SICHERHEITEN, type Horizont, type LiquiditaetsPosten, type Raster, type VorschauKennzahl } from "./liquiditaet.ts";
-import { RUECKBLICK_LEER } from "./liquiditaet-rueckblick.ts";
 import { toCsv, type Cents } from "./money.ts";
 import { datumDeutsch } from "./period.ts";
 
@@ -132,7 +131,7 @@ export interface RueckblickExport {
   /** Letzter Tag der Aufnahme; null ohne */
   bis: string | null;
   /** Leerer Zustand der Seite; null, wenn es eine Aufnahme gibt */
-  leer: typeof RUECKBLICK_LEER | null;
+  leer: { titel: string; absaetze: readonly string[] } | null;
   kennzahlen: { label: string; wert: Cents; detail: string }[] | null;
   gruende: {
     bis: string;

@@ -122,7 +122,7 @@ describe("Liquiditätsvorschau als PDF", () => {
     expect(verlauf?.tabelle?.zeilen[0]?.zellen[0]).toBe("20.11.–22.11.");
     expect(postenAbschnitt?.titel).toBe("Posten");
     expect(postenAbschnitt?.tabelle?.spalten).toEqual(["Datum", "Posten", "Quelle", "Sicherheit", "Betrag"]);
-    expect(postenAbschnitt?.tabelle?.zeilen[0]?.zellen).toEqual(["01.12.2026", "RE-2026-0012 · Muster GmbH", "Rechnung", "erwartet", "3.000,00"]);
+    expect(postenAbschnitt?.tabelle?.zeilen[0]?.zellen).toEqual(["01.12.2026", "RE-2026-0012 · Muster GmbH", "Rechnung", "erwartet", "3.000,00 €"]);
     expect(data.hinweise).toEqual(["2 Umsätze sind noch nicht zugeordnet."]);
   });
 

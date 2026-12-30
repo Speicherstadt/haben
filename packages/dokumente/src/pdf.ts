@@ -268,6 +268,7 @@ type Blattvorlage =
   | "lohnkonto.typ"
   | "lohnsteuerbescheinigung.typ"
   | "bwa.typ"
+  | "liquiditaet.typ"
   | "kassenbuch.typ"
   | "fahrtenbuch.typ"
   | "kostenstellen.typ"
