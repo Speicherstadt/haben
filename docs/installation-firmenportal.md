@@ -74,7 +74,7 @@ Die Angaben liest das Firmenportal aus einer Datei neben `compose.yml`:
 Danach lässt du `portal` oder dein Skript [etwa stündlich laufen](installation-instanzen-uebergabe.md#firmenportal-regelmäßig-abgleichen). Neue Angaben gelten nach wenigen Sekunden, ohne Neustart.
 
 - **Alte Angaben:** Sind sie älter als 24 Stunden, blendet das Firmenportal sie aus. Antwortet eine Instanz nicht, behält `portal` ihren letzten Stand.
-- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Fristen aus Verträgen fehlen, weil sie den Namen des Vertragspartners nennen.
+- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Kündigungstage von Verträgen fehlen, weil deren Name frei eingegeben ist und den Vertragspartner nennen kann.
 - **Datei fehlt oder ist fehlerhaft:** Die Firmen stehen ohne Angaben da, der Grund im Log (`docker compose logs firmenportal`).
 - **Abschalten:** Lösche `PORTAL_ANSTEHEND_FILE` aus der `.env`, starte mit `docker compose up -d` und lösche das Verzeichnis `anstehend/`.
 

@@ -11,8 +11,8 @@ const titel = (frist: Frist) => frist.titel;
 
 /**
  * Wie eine Frist außerhalb der Instanz heißt (#4220). Ein fester Name, wo der Titel einen Dateinamen, eine Bank oder eine
- * Person nennen kann; null, wo sie dort nicht erscheint. Kündigungstage fehlen, weil sie neben Steuerfristen wie eine aussähen
- * (#4050), wie in den nächsten Fristen für KI-Assistenten.
+ * Person nennen kann; null, wo sie dort nicht erscheint. Kündigungstage fehlen, weil der Name des Vertrags frei eingegeben ist
+ * und sie neben Steuerfristen wie eine aussähen (#4050), wie in den nächsten Fristen für KI-Assistenten.
  */
 const NAME: Record<Frist["art"], ((frist: Frist) => string) | null> = {
   ustva: titel,
