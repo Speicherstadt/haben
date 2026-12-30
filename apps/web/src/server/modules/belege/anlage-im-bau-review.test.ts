@@ -139,4 +139,16 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
     expect((await buchhaltung.listAssets(2027)).find((a) => a.id === id)!.steuerlicheAnschaffungskosten).toBe(900_000);
   });
+
+  it("Wechsel des Kontenrahmens im Bau: weitere Kosten und Fertigstellung gehen nicht mehr auf das Konto des früheren", async () => {
+    await reset("SKR03");
+    const erste = await gebucht("2025-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    // Wechsel zum Jahreswechsel (docs/anlagen.md, Anlage im Bau: Grenzen)
+    await sql`update company set kontenrahmen = 'SKR04'`;
+    await expect(gebucht("2026-01-20", 200_000, zu(row!.id))).rejects.toThrow(/Konto 0498 eines früheren Kontenrahmens/);
+    await expect(
+      buchhaltung.completeAsset(actor, row!.id, { date: "2026-02-15", kind: "transport", method: "linear", usefulLifeMonths: 72 }, "2034-01-15"),
+    ).rejects.toThrow(/Konto 0498 eines früheren Kontenrahmens/);
+  });
 });
