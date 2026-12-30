@@ -335,10 +335,14 @@ describe("BWA als CSV", () => {
     expect(zeilen(bwaToCsv(e))).toContain("Raumkosten;Von Hand;Nullplan;0,00");
   });
 
-  it("entfällt der gewählte Vergleich, steht im Kopf, welcher, und in den Hinweisen, warum", () => {
-    const csv = zeilen(bwaToCsv({ ...beispiel, vergleichArt: "plan", vergleich: null, vergleichKumuliert: null, vergleichHinweise: ["Kein Plan"] }));
-    expect(csv).toContain("Vergleich;Plan entfällt, siehe Hinweise");
-    expect(csv).toContain("Hinweis;Kein Plan");
+  it.each([
+    ["plan", "Plan", "Kein Plan"],
+    ["vorjahr", "Vorjahreszeitraum", "Andere Gewinnermittlung"],
+    ["vorperiode", "Vorperiode", "Zu kurze Vorperiode"],
+  ] as const)("entfällt der gewählte Vergleich (%s): Kopf und Hinweis nennen Art und Grund", (art, name, grund) => {
+    const csv = zeilen(bwaToCsv({ ...beispiel, vergleichArt: art, vergleich: null, vergleichKumuliert: null, vergleichHinweise: [grund] }));
+    expect(csv).toContain(`Vergleich;${name} entfällt, siehe Hinweise`);
+    expect(csv).toContain(`Hinweis;${grund}`);
     expect(csv).toContain("Position;Mär 2026 (EUR);Anteil (%);Kumuliert Jan–Mär 2026 (EUR)");
   });
 
