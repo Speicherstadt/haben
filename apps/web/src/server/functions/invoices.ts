@@ -19,6 +19,7 @@ import {
   ratenHindernis,
   ratenzahlungenZu,
   scheduledMailOf,
+  empfaengerFehlt,
 } from "../modules/rechnungen/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { and, eq, isNull } from "drizzle-orm";
@@ -193,6 +194,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
     const { found: result, attachments, version } = await invoiceWithVersion(data);
     if (!result || !siehtRechnung(context.user.role, result.invoice.status)) throw notFound();
     const issues = result.invoice.status === "draft" && siehtPruefhinweise(context.user.role, result.invoice) ? await finalizeIssues(data) : [];
+    // Vor dem Festschreiben bzw. Stornieren: Nennt der Beleg statt des Empfängers den Sammelkontakt (#4486)?
+    const ohneEmpfaenger = context.user.role === "inhaber" && (await empfaengerFehlt(result.invoice));
     // Hinweis statt Sperre (#694): Der Leistungsmonat kann in einer schon übermittelten Voranmeldung liegen.
     const leistungsmonat = await leistungsmonatHinweisFuer(result.invoice);
     // Mahnungen und ob die Rechnung gerade überfällig ist (offen und Fälligkeit vorbei)
@@ -206,6 +209,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       ...(await replacementReferences(result)),
       assistant: await assistantName(result.invoice),
       issues,
+      empfaengerFehlt: ohneEmpfaenger,
       abzugVeraltet: await abzugVeraltet(result.invoice, result.lines),
       ...(context.user.role === "inhaber" ? await correctionDetails(result.invoice) : { correctionBasis: null, correctionRemainder: null }),
       leistungsmonat,

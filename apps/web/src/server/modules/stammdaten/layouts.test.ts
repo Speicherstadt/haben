@@ -372,8 +372,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await sql.begin(async (t) => {
       await t`select 1 from letterhead_profiles where is_default for update`;
       loeschen = layouts.deleteLayout(actor, id);
-      while ((await t`select 1 from pg_stat_activity where wait_event_type = 'Lock' and pid <> pg_backend_pid()`).length === 0)
-        await new Promise((r) => setTimeout(r, 20));
+      const wartet = () => t`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), 10_000);
       await t`update letterhead_profiles set updated_at = now() where is_default`;
     });
     await loeschen;

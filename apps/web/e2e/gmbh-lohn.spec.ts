@@ -288,10 +288,10 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(page.getByText(lohnText)).toBeVisible();
   await expect(page.getByText(/Erika Gesellschafter · Lohn\/Gehalt/)).toBeVisible();
 
-  // SEPA-Datei (#2889): nichts vorausgewählt; nach der Zahlung oben ist kein Lohn mehr offen, die Seite sagt das
+  // SEPA-Datei (#2889): nichts vorausgewählt; nach der Zahlung oben ist kein Lohn mehr offen
   await go(lohnSeite);
   const zahlungen = page.getByRole("form", { name: "Zahlungen vorbereiten" });
-  await expect(zahlungen.getByRole("note")).toContainText("nur noch 0,00 € Lohn offen");
+  await expect(zahlungen.getByRole("note")).toHaveText(`Laut Buchhaltung ist der Lohn für ${lohnMonatsname} ${lohnJahr} bereits bezahlt.`);
   await expect(zahlungen.getByRole("button", { name: "SEPA-Datei erzeugen" })).toBeDisabled();
   await zahlungen.getByRole("checkbox", { name: "Erika Gesellschafter überweisen" }).check();
   const download = page.waitForEvent("download");

@@ -41,6 +41,7 @@ Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, sc
 - Abschlags- und Schlussrechnungen,
 - Rechnungen mit Reverse Charge und innergemeinschaftliche Lieferungen (Haben fragt dabei beim Bundeszentralamt für Steuern nach der USt-IdNr.),
 - „Regulär“ zu 0 %,
+- Ersatzrechnungen zu übernommenen Rechnungen am Sammelkontakt, die [den Empfänger nicht nennen können](rechnungen-fremdsystem-kunden.md#storno-korrektur-und-ersatzrechnung-aus-haben),
 - Rechnungen, mit denen die Kleinunternehmergrenze oder die Schwelle für [Privatkunden in anderen EU-Ländern](rechnungen-eu-privatkunden.md) überschritten sein könnte.
 
 Mit Versand per E-Mail auch Kunden ohne E-Mail-Adresse und Rechnungen mit zusätzlichen Anhängen, die nicht in der E-Rechnung stecken: Der gemeinsame Versand nimmt sie nicht mit.

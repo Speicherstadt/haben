@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type postgres from "postgres";
 import { testClient } from "./test-db-client.ts";
-import { captureVorlage, parseFastLeeren, readVorlageStand, tryFastReset } from "./test-db-vorlage.ts";
+import { captureVorlage, parseFastLeeren, readVorlageStand, tryFastReset, VORLAGE_DATEI } from "./test-db-vorlage.ts";
 import { databaseName, setTestEnv, testDatabaseUrl, withDatabase, workerDocumentsPath } from "./test-umgebung.ts";
 
 export { testDatabaseUrl };
@@ -296,11 +296,17 @@ export async function setup(): Promise<() => void> {
   };
   if (!baseUrl) return teardown;
   try {
+    const vorgefertigt = process.env.HABEN_TEST_VORLAGE_JSON;
+    if (vorgefertigt && existsSync(vorgefertigt)) {
+      copyFileSync(vorgefertigt, join(root, VORLAGE_DATEI));
+      return teardown;
+    }
     const template = templateName(baseUrl);
     await recreateDatabase(baseUrl, template);
     const vorlageUrl = withDatabase(baseUrl, template);
     await migrateTestDb(vorlageUrl);
     await captureVorlage(vorlageUrl, root);
+    if (vorgefertigt) copyFileSync(join(root, VORLAGE_DATEI), vorgefertigt);
   } catch (error) {
     teardown();
     throw error;

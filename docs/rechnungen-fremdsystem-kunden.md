@@ -44,13 +44,26 @@ Weicht der Name vom Kontakt ab, steht er in Klammern dahinter, etwa „Webshop-K
 
 Die Suche findet die Rechnung auch unter diesem Namen. Im [Bankabgleich](bank-vorschlaege.md) zählt er für **Name passt**, außerdem vor einer [Zahlungserinnerung](rechnungen-mahnen.md#zahlungserinnerungen-vorbereiten-lassen) und als Gegenpartei einer Zahlung von Hand anstelle des Kontakts. REST-API, MCP und die Kundenspalten der Exporte nennen den Kontakt allein; die genannten Buchungstexte nennen den Empfänger auch im Export.
 
-Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger aus ihrer eigenen E-Rechnung, sonst den der Rechnung. Vorher übernommene Rechnungen bekommen keinen; bei ihnen steht der Käufer nur im Original.
+Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger aus ihrer eigenen E-Rechnung, sonst den der Rechnung. Vorher übernommene Rechnungen zeigen keinen; nur die [Belege aus Haben](#storno-korrektur-und-ersatzrechnung-aus-haben) lesen ihn aus ihrer E-Rechnung.
 
 ### Buchung und Mahnung
 
 Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt.
 
-Storno, Korrektur und Mahnung aus Haben sind an den Sammelkontakt gerichtet, nicht an den Käufer. Storno und Korrektur erstellst du im Shop und [übernimmst](rechnungen-fremdsystem-storno.md) sie, Mahnungen schreibst du im Shop oder von Hand.
+Mahnungen aus Haben sind an den Sammelkontakt gerichtet, nicht an den Käufer; schreibe sie im Shop oder von Hand.
+
+### Storno, Korrektur und Ersatzrechnung aus Haben
+
+Zu einer übernommenen Rechnung nennen sie in PDF und E-Rechnung Name und Anschrift des Empfängers; gebucht wird weiter auf den Sammelkontakt. Ohne E-Mail-Adresse des Empfängers steht in der E-Rechnung die des Sammelkontakts, die E-Mail zum Beleg bekommt aber nie dessen Adresse vorbelegt. Nennt der Empfänger statt einer Adresse mehrere, bleibt das Feld leer. Storno und Korrektur aus dem Shop [übernimmst](rechnungen-fremdsystem-storno.md) du.
+
+Der Beleg nennt den Sammelkontakt, wenn die Angaben zum Empfänger nicht reichen:
+
+- Name oder Anschrift fehlen (bei einer Kleinbetragsrechnung als ZUGFeRD genügt der Name),
+- der Ländercode ist unbekannt,
+- Name oder Anschrift enthalten Zeichen, die sich nicht ins PDF setzen lassen,
+- die Steuerbehandlung verlangt eine USt-IdNr. oder einen anderen Sitz.
+
+Haben weist vor dem Stornieren und Festschreiben darauf hin; in der [Sammelfreigabe](rechnungen-freigeben.md) schreibst du einen solchen Beleg einzeln fest. Nachtragen lässt sich der Empfänger nicht.
 
 ### Privatkunden in anderen EU-Ländern
 

@@ -177,6 +177,7 @@ function editorProps({ kind, initial, kontext, entwurf, rateInfo = null, attachm
     companySkonto: kind === "angebot" ? [] : companySkonto,
     tageskurs: kind !== "angebot" && !!entwurf && tageskurs,
     issues: entwurf?.issues ?? [],
+    empfaengerFehlt: entwurf?.empfaengerFehlt ?? false,
     assistant: entwurf?.assistant ?? null,
     corrects: entwurf?.corrects ?? null,
     replaces: entwurf?.replaces ?? null,

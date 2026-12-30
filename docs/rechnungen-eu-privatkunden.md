@@ -59,7 +59,7 @@ Nachholen lässt sich die Antwort nur mit einer [Ersatzrechnung](rechnungen-korr
 - Rechnungen aus deiner Zeit als Kleinunternehmer: Die Ersatzrechnung bleibt bei § 19 UStG und damit ungeklärt.
 - Rechnungen mit festgeschriebener Rechnungskorrektur: Haben lehnt die Ersatzrechnung ab.
 - Abschlags- und Schlussrechnungen: **Ersatzrechnung erstellen** gibt es dort nicht.
-- Übernommene Rechnungen an einem [Sammelkontakt](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden): Die Ersatzrechnung nennt den Sammelkontakt statt des Käufers.
+- Übernommene Rechnungen an einem [Sammelkontakt](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden), deren [Empfänger nicht reicht](rechnungen-fremdsystem-kunden.md#storno-korrektur-und-ersatzrechnung-aus-haben): Die Ersatzrechnung nennt den Sammelkontakt statt des Käufers.
 
 Rechne Digitales und Ware an Privatkunden aus diesen Rechnungen selbst dazu.
 

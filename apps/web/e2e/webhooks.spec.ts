@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { SESSION } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
-import { gehe } from "./warten.ts";
+import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
  * Webhooks in Einstellungen → KI-Assistenten und API (#3186): in der Karte anlegen, das Secret einmal sehen, ein
@@ -63,6 +63,12 @@ test("Webhook anlegen, signiert testen, pausieren und löschen", async ({ page }
   await expect(zeile.getByText(/In den Einstellungen angelegt/)).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);
 
+  // Am Handy bricht auch der längste Ereignisname um, statt die Seite zu verbreitern (#4491)
+  const groesse = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize(groesse);
+
   // Das Testereignis kommt signiert an; geprüft wie in docs/webhooks.md beschrieben
   await zeile.getByRole("button", { name: "Test senden" }).click();
   await expect(karte.getByText("Zugestellt (HTTP 200).")).toBeVisible();
@@ -74,6 +80,7 @@ test("Webhook anlegen, signiert testen, pausieren und löschen", async ({ page }
 
   // Nach dem Neuladen ist das Secret weg
   await page.reload();
+  await warteAufHydrierung(page);
   await expect(karte.getByLabel(/Secret für/)).toHaveCount(0);
 
   await zeile.getByRole("button", { name: "Pausieren" }).click();
@@ -112,11 +119,13 @@ test("Ein über die API angelegter Webhook steht mit dem Namen seines Tokens da"
   const { id } = (await angelegt.json()) as { id: string };
 
   await page.reload();
+  await warteAufHydrierung(page);
   const zeile = page.getByRole("region", { name: "Webhooks" }).locator(".history-row", { hasText: "n8n: neue Kunden" });
   await expect(zeile.getByText(/Angelegt über das API-Token „n8n-E2E“/)).toBeVisible();
 
   // Aufräumen über die API, wie es ein Trigger beim Deaktivieren tut
   expect((await page.request.delete(`/api/v1/webhooks/${id}`, { headers: auth })).status()).toBe(204);
   await page.reload();
+  await warteAufHydrierung(page);
   await expect(zeile).toHaveCount(0);
 });
