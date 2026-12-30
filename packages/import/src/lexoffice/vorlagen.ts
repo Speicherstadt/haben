@@ -93,13 +93,14 @@ const text = (value: string | null | undefined) => value?.trim() ?? "";
 /** Für Hinweise: 2031-12-31 → 31.12.2031 */
 const germanDate = (date: string) => date.split("-").reverse().join(".");
 /** Lexware Office schreibt kursiv als __Text__ (FAQ „Text Formatting“), Haben als _Text_; __Text__ ist dort unterstrichen */
-const richText = (value: string | null | undefined) => text(value).replace(/(?<!_)__(?!_)/g, "_");
+const richText = (value: string | null | undefined) => text(value).replace(/(?<![\p{L}\p{N}_])__(?=[^\s_])(.+?)(?<=[^\s_])__(?![\p{L}\p{N}_])/gu, "_$1_");
 const decimal = (value: number) => String(value).replace(".", ",");
 
 const clip = (value: string, max: number, hints: string[], what: string) => {
   if (value.length <= max) return value;
   hints.push(`${what} war länger als ${max} Zeichen und ist gekürzt.`);
-  return value.slice(0, max);
+  // Ein halbes Emoji am Ende lehnt Postgres in jsonb ab
+  return value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
 };
 
 export const isLexRecurringEnded = (settings: { executionStatus?: string | null } | null | undefined) => settings?.executionStatus === "ENDED";
@@ -112,7 +113,11 @@ function taxTreatmentOf(raw: LexRecurringTemplate, smallBusiness: boolean, hints
   const vatfree = smallBusiness ? "kleinunternehmer" : "steuerfrei";
   const treatment = type === "vatfree" ? vatfree : TAX_TYPES.get(type);
   if (!treatment) return { reason: `Steuerart „${type}“ ist nicht eindeutig zuzuordnen. Bitte von Hand anlegen.` };
-  if (treatment === "steuerfrei") hints.push("Umsatzsteuer: in Lexware Office steuerfrei, ohne Grund in den Daten. Steuerart und Befreiungsgrund prüfen.");
+  const reason = text(raw.taxConditions?.taxTypeNote);
+  if (treatment === "steuerfrei")
+    hints.push(
+      `Umsatzsteuer: in Lexware Office steuerfrei, ${reason ? `Hinweis dort: „${reason}“` : "ohne Grund in den Daten"}. Steuerart und Befreiungsgrund prüfen.`,
+    );
   else if (treatment !== "regulaer") hints.push(`Umsatzsteuer: übernommen als „${TAX_TREATMENTS[treatment].kurz}“. Prüfen.`);
   return { treatment };
 }
@@ -132,7 +137,8 @@ function lineOf(item: LineItem, n: number, gross: boolean, treatment: TaxTreatme
   if (Math.abs(price * 100 - unitPrice) > 1e-6)
     hints.push(`Position ${n}: Einzelpreis ${decimal(price)} hat Bruchteile von Cent, auf den Cent gerundet. Preis prüfen.`);
   const amount = item.quantity ?? 0;
-  const quantity = Math.round(amount * 1000);
+  // 4,0005 × 1000 ergibt als Kommazahl 4000,4999…: vor dem Runden glätten wie lexToCents
+  const quantity = Math.round(Number((amount * 1000).toFixed(6)));
   if (quantity < 1) return `Position ${n}: Menge ${decimal(amount)} ist nicht übernehmbar.`;
   if (Math.abs(amount * 1000 - quantity) > 1e-6) hints.push(`Position ${n}: Menge ${decimal(amount)} ist auf drei Nachkommastellen gerundet. Menge prüfen.`);
   const unit = parseImportUnit(text(item.unitName), units);
@@ -180,7 +186,9 @@ function baseDate(settings: Settings, recurrence: Recurrence, today: string): st
   const start = lexDate(settings.startDate);
   // Der Tag der letzten Ausführung ist schon abgerechnet
   const afterLast = last && nextRecurrenceDate(last, recurrence, anchorOf(last, start));
-  return lexDate(settings.nextExecutionDate) ?? afterLast ?? start ?? today;
+  // Neu gesetzter Start nach der letzten Ausführung: Vorher ist nichts fällig
+  const paused = afterLast && start && start > afterLast ? start : afterLast;
+  return lexDate(settings.nextExecutionDate) ?? paused ?? start ?? today;
 }
 
 /** Beginnt die Serie am 31. und fällt der Termin auf einen kürzeren Monat, bleibt der 31. der Ankertag */
@@ -255,6 +263,8 @@ export function mapLexRecurring(raw: LexRecurringTemplate, { units, smallBusines
     hints.push("Positionen zu 0 % sind in Haben Umsätze zum Nullsteuersatz. Steuerart prüfen.");
 
   const schedule = scheduleOf(settings, recurrence, today, hints);
+  // terminAbStichtag hört nach 1.200 Schritten auf
+  if (schedule.nextDate < today) return { ok: false, reason: `Der Termin ${germanDate(schedule.nextDate)} liegt zu weit zurück. Bitte von Hand anlegen.` };
   const endDate = lexDate(settings.endDate);
   hints.push(...settingHints(raw, settings, schedule.nextDate, endDate));
   const term = raw.paymentConditions?.paymentTermDuration ?? null;
