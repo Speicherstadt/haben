@@ -21,6 +21,7 @@ export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel })
     currencyCode,
     deleteNow,
     earlierThanLast,
+    empfaengerFehlt,
     euKunde,
     finalizeNow,
     newArticle,
@@ -67,6 +68,7 @@ export function InvoiceEditorDialogs({ editor }: { editor: InvoiceEditorModel })
               numberDate={numberDate}
               ustId={ustIdPruefen}
               euKunde={euKunde}
+              empfaengerFehlt={empfaengerFehlt}
               onSperre={setUstIdSperrt}
             />
             <p>{FINALIZE_DIALOG_TEXT}</p>

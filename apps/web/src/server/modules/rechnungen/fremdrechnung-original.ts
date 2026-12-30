@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { eRechnungDarstellung, readEInvoice } from "@haben/dokumente";
-import { schema, type Tx } from "../../db/index.ts";
+import { schema, type Db, type Tx } from "../../db/index.ts";
 import { sniff } from "../../storage.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { looksLikePdf } from "./fremdsystem.ts";
@@ -45,7 +45,7 @@ export async function ausgangsDateiProblem(file: { bytes: Uint8Array; filename: 
  * Format für Storno, Korrektur und Kopie. Eine übernommene reine E-Rechnung (#4203) trägt das Format des fremden
  * Programms; was Haben selbst ausstellt, folgt den Vorgaben des Kunden wie ein neuer Entwurf.
  */
-export async function nachfolgeFormat(tx: Tx, invoice: Pick<Invoice, "contactId" | "format" | "xmlFileSha256">): Promise<Invoice["format"]> {
+export async function nachfolgeFormat(tx: Db | Tx, invoice: Pick<Invoice, "contactId" | "format" | "xmlFileSha256">): Promise<Invoice["format"]> {
   if (!invoice.xmlFileSha256) return invoice.format;
   const [kunde] = await tx
     .select({ defaultFormat: schema.contacts.defaultFormat, leitwegId: schema.contacts.leitwegId })

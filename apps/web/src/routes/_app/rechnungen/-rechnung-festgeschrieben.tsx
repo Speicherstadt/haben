@@ -11,6 +11,7 @@ import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type Notice, useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
+import { EMPFAENGER_FEHLT } from "../../../lib/sammelkontakt-hinweis.ts";
 import type { CorrectionSelection } from "../../../server/modules/rechnungen/index.ts";
 import { cancelFinalInvoice, correctFinalInvoice } from "../../../server/functions/invoices.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
@@ -246,6 +247,11 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
           Es wird sofort eine Stornorechnung mit neuer Nummer erzeugt.
           {hatKorrekturen && " Jede festgeschriebene Korrektur bekommt ein eigenes Storno."}
         </p>
+        {data.empfaengerFehlt && (
+          <div className="banner banner-warn" role="status">
+            {EMPFAENGER_FEHLT}
+          </div>
+        )}
       </ConfirmDialog>
       <KorrekturAktionen
         art={invoice.documentType}

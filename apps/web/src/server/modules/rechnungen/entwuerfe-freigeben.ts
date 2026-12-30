@@ -7,6 +7,7 @@ import { listInvoiceAttachments } from "./attachments.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { withDraftVersion } from "./draft-version.ts";
 import { pruefeEuSchwelle } from "./eu-schwelle.ts";
+import { empfaengerFehlt } from "./beleg-kaeufer.ts";
 import { finalizeChecked, mailProblem, sendOnce, type Versand } from "./external-finalize.ts";
 import { KI_ASSISTENT_QUELLE } from "./external-reference.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -128,6 +129,9 @@ function nurEinzeln(invoice: Invoice): string | null {
   return null;
 }
 
+/** Den Hinweis dazu zeigt erst die Rückfrage beim einzelnen Festschreiben (#4486) */
+const OHNE_EMPFAENGER = "Der Beleg nennt den Sammelkontakt statt des Empfängers. Schreibe diese Rechnung einzeln fest.";
+
 /** Hinweise und Rückfragen des Festschreibens, ohne zu schreiben; null, wenn es ohne Rückfrage geht */
 async function hinweise(tx: Tx, invoice: Invoice, umsatzStand: UmsatzStand): Promise<string | null> {
   const issues = await finalizeIssues(invoice.id, tx);
@@ -163,7 +167,8 @@ async function pruefeEntwurf(id: string, lauf: Lauf, umsatzStand: UmsatzStand): 
       async (tx) => {
         const invoice = (await getInvoice(id, tx))?.invoice;
         if (invoice?.status !== "draft" || !gehoertDazu(invoice, lauf)) return { invoice: null, grund: NICHT_IM_LAUF };
-        return { invoice, grund: nurEinzeln(invoice) ?? (await hinweise(tx, invoice, umsatzStand)) };
+        const einzelnWegen = nurEinzeln(invoice) ?? ((await empfaengerFehlt(invoice, tx)) ? OHNE_EMPFAENGER : null);
+        return { invoice, grund: einzelnWegen ?? (await hinweise(tx, invoice, umsatzStand)) };
       },
       { accessMode: "read only" },
     ),

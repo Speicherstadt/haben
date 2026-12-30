@@ -51,6 +51,7 @@ function InvoicePage() {
             id: invoice.id,
             version: data.version,
             issues: data.issues,
+            empfaengerFehlt: data.empfaengerFehlt,
             assistant: data.assistant,
             abzugVeraltet: data.abzugVeraltet,
             corrects: data.corrects,

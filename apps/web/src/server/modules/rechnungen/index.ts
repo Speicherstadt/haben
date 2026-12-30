@@ -166,6 +166,7 @@ export { pruefeVertriebsangebot, pruefeVertriebsentwurf } from "./vertriebsentwu
 export { applyPublishedRatesToDrafts } from "./draft-rate.ts";
 export { arbeitsanteilIssues, invoiceDraftLineSchema } from "./draft-line.ts";
 export { correctionSelectionSchema, draftSchema, paidIssues, type CorrectionSelection, type DraftInput } from "./draft-schema.ts";
+export { empfaengerFehlt } from "./beleg-kaeufer.ts";
 export { correctionDetails } from "./correction-remainder.ts";
 export { cancelInvoice, createCorrection } from "./invoice-cancellation.ts";
 export { bezahltMelden } from "./webhook-bezahlt.ts";

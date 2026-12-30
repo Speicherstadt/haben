@@ -18,7 +18,7 @@ import { replacedByNumber } from "./quote-revision.ts";
 import { gemahnteFaelligkeit } from "./ratenzahlung.ts";
 import { type MailDocument, type SeenMail, sendByHand } from "./scheduled-mail.ts";
 import { quoteFilename } from "./quotes.ts";
-import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
+import { ansprechpartnerEmailOf, empfaengerMitQuelle, rechnungsEmpfaenger } from "./mail-empfaenger.ts";
 import { generatedPdf, generatedPdfAttachment, invoiceXml } from "../../erzeugtes-pdf.ts";
 import { assertNotHeld } from "./dunning-hold.ts";
 import { today as serverToday } from "../../today.ts";
@@ -125,7 +125,7 @@ export async function invoiceMailDraft(invoiceId: string, senderName = "") {
   const { settings } = versand;
   const values = invoiceValues(invoice, await documentGross(invoice), versand.company.zahlungslink);
   const templates = mailChoices(versand, invoiceTemplateKind(invoice), invoice.language, values, senderName);
-  const empfaenger = await empfaengerMitQuelle(invoice);
+  const empfaenger = await rechnungsEmpfaenger(invoice);
   return {
     to: empfaenger.to,
     empfaengerQuelle: empfaenger.quelle,
