@@ -96,6 +96,7 @@ export async function freigabeLauf(lauf: Lauf) {
         tax: invoices.tax,
         gross: invoices.gross,
         zahlungsart: invoices.paymentMethod,
+        taxTreatment: invoices.taxTreatment,
       })
       .from(invoices)
       .leftJoin(contacts, eq(contacts.id, invoices.contactId))

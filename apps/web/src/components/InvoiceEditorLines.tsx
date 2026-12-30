@@ -2,6 +2,7 @@ import { continuesQuoteBlock, discountedLineAmount, formatCurrency, formatPercen
 import { useRouteContext } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import type { LineState } from "../lib/editor-lines.ts";
+import type { PreisBasis } from "../lib/preis-worte.ts";
 import { useWidthStep } from "../lib/use-width-step.ts";
 import { CatalogCombobox } from "./ArticleCombobox.tsx";
 import { AddAlternative, appendLine, AddLine, positionNumbers } from "./QuoteLines.tsx";
@@ -116,11 +117,11 @@ export function InvoiceEditorLines({ editor }: { editor: InvoiceEditorModel }) {
 
 /** Summen des Belegs; der Gesamtrabatt steht als Zeile darin, sobald er gesetzt oder gewählt ist */
 function PositionenSummen({ editor, rabattOffen, onRabattZu }: { editor: InvoiceEditorModel; rabattOffen: boolean; onRabattZu: () => void }) {
-  const { currencyCode, discountIssue, discountText, grossPrices, lines, quote, setDiscountText, touch } = editor;
+  const { currencyCode, discountIssue, discountText, lines, preisBasis, quote, setDiscountText, touch } = editor;
   const rabatt = {
     text: discountText,
     fehler: discountIssue,
-    basis: grossPrices ? ("brutto" as const) : ("netto" as const),
+    basis: preisBasis,
     onChange: touch(setDiscountText),
     onEntfernen: () => {
       touch(setDiscountText)("");
@@ -214,7 +215,7 @@ export const PREISE: { value: PriceMode; label: string; name: string }[] = [
 interface RabattZeile {
   text: string;
   fehler: string | null;
-  basis: "netto" | "brutto";
+  basis: PreisBasis;
   onChange: (text: string) => void;
   onEntfernen: () => void;
 }
@@ -245,7 +246,7 @@ export function Summen(props: {
       ]
     : [];
   const rows = kaution
-    ? [...(steuern ? steuerzeilen : [{ label: "Summe netto", amount: geld(netto) }]), { label: "Kaution (ohne Umsatzsteuer)", amount: geld(kaution) }]
+    ? [...(steuern ? steuerzeilen : [{ label: "Summe ohne Kaution", amount: geld(netto) }]), { label: "Kaution (ohne Umsatzsteuer)", amount: geld(kaution) }]
     : steuerzeilen;
   return (
     <TotalsTable
@@ -291,7 +292,7 @@ function RabattZeilen({ rabatt }: { rabatt: RabattZeile }) {
       </tr>
       <tr>
         <td colSpan={2} id="gesamtrabatt-hinweis" className={rabatt.fehler ? "field-error" : "small muted"}>
-          {rabatt.fehler ?? `Prozent oder Betrag (${rabatt.basis}). Skonto bleibt davon getrennt.`}
+          {rabatt.fehler ?? `Prozent oder Betrag${rabatt.basis ? ` (${rabatt.basis})` : ""}. Skonto bleibt davon getrennt.`}
         </td>
       </tr>
     </>

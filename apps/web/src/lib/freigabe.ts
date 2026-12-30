@@ -1,6 +1,8 @@
+import { formatEuro } from "@haben/core";
 import { ZAHLUNGSART } from "../components/invoice-editor-abschnitte.ts";
 import type { checkFreigabe, getFreigabe, runFreigabe } from "../server/functions/entwuerfe-freigeben.ts";
 import { formatDate } from "./format.ts";
+import { summenzeilen, weistSteuerAus } from "./preis-worte.ts";
 
 /* Seite „Entwürfe freigeben“ (#2638): was wählbar ist, die Übersicht über die Auswahl und das Ergebnis in Worten */
 
@@ -48,6 +50,16 @@ export function zusammen(entwuerfe: readonly Entwurf[]) {
     return anzahl > 0 ? [`${anzahl}\u00a0×\u00a0${ZAHLUNGSART[art]}`] : [];
   });
   return { anzahl: entwuerfe.length, net: summe("net"), tax: summe("tax"), gross: summe("gross"), zahlungsarten: arten.join(", ") };
+}
+
+/**
+ * Summen der Auswahl in Worten. Ein Lauf kann Rechnungen mit und ohne Umsatzsteuer mischen: Nur der Gesamtbetrag steht erst
+ * da, wenn keine sie ausweist (#4498). Ohne Auswahl entscheiden die wählbaren, sonst spränge die Anzeige beim Abwählen.
+ */
+export function summenDerAuswahl(auswahl: readonly Entwurf[], waehlbar: readonly Entwurf[]) {
+  const { net, tax, gross } = zusammen(auswahl);
+  const steuerAusgewiesen = (auswahl.length > 0 ? auswahl : waehlbar).some((e) => weistSteuerAus(e.taxTreatment));
+  return summenzeilen({ geld: formatEuro, steuerAusgewiesen, net, steuern: [{ label: "Umsatzsteuer", tax }], gross });
 }
 
 /** Was nach dem Festschreiben dasteht: „310 Rechnungen festgeschrieben. 308 per E-Mail gesendet, 2 E-Mails gescheitert.“ */

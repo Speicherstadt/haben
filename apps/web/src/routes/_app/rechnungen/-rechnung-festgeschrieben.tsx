@@ -5,6 +5,7 @@ import { useState } from "react";
 import { RechnungVerrechnung } from "../../../components/RechnungVerrechnung.tsx";
 import { focusOpenMail } from "../../../components/ScheduledMail.tsx";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
+import { preisBasis } from "../../../lib/preis-worte.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { type Notice, useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
@@ -193,7 +194,7 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         busy={action.busy}
         positionen={data.lines.flatMap((line, i) => (line.deductionOf ? [] : [{ ...line, nummer: nummern[i]! }]))}
         waehrung={invoice.currency}
-        preise={invoice.priceMode}
+        preise={preisBasis(invoice.taxTreatment, invoice.priceMode)}
         rest={data.correctionRemainder}
         gesperrt={data.lines.some((line) => line.kaution) ? `${KORREKTUR_MIT_KAUTION}.` : null}
         onCancel={() => setConfirming(true)}

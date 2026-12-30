@@ -7,6 +7,7 @@ import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
 import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
+import { summenName, weistSteuerAus } from "../../../lib/preis-worte.ts";
 import { getInvoiceDetail } from "../../../server/functions/invoices.ts";
 import type { Rechnungszeile } from "./-rechnungsliste-daten.ts";
 
@@ -57,7 +58,7 @@ function RechnungAngaben({ invoice, rolle }: { invoice: Rechnungszeile; rolle: s
           <dd>{invoice.number ?? "–"}</dd>
           <dt>Datum</dt>
           <dd>{formatDate(invoice.issueDate)}</dd>
-          <dt>Brutto</dt>
+          <dt>{summenName(weistSteuerAus(invoice.taxTreatment))}</dt>
           <dd>{formatEuro(invoice.gross)}</dd>
           <dt>Steuersatz</dt>
           <dd>{daten ? formatSaetze(daten.lines.map((l) => l.taxRate)) : "…"}</dd>

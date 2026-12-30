@@ -1,5 +1,6 @@
-import { discountedLineAmount, discountFromColumns, formatCurrency, formatQuantityWithUnit, formatRate, type PriceMode } from "@haben/core";
+import { discountedLineAmount, discountFromColumns, formatCurrency, formatQuantityWithUnit, formatRate } from "@haben/core";
 import { useState } from "react";
+import { mitBasis, type PreisBasis } from "../lib/preis-worte.ts";
 import type { InvoiceLine } from "../server/modules/rechnungen/index.ts";
 import { FormDialog } from "./FormDialog.tsx";
 
@@ -34,7 +35,7 @@ export function KorrekturAuswahl({
 }: {
   positionen: KorrekturPosition[];
   waehrung: string;
-  preise: PriceMode;
+  preise: PreisBasis;
   schliessen: () => void;
   uebernehmen: (ids: string[]) => void;
 }) {
@@ -54,7 +55,7 @@ export function KorrekturAuswahl({
           <button type="button" className="btn btn-ghost" onClick={() => setIds(alle ? [] : positionen.map((p) => p.id))}>
             {alle ? "Auswahl aufheben" : "Alle auswählen"}
           </button>
-          <span className="small muted">Betrag {preise} vor Gesamtrabatt</span>
+          <span className="small muted">{mitBasis("Betrag", preise)} vor Gesamtrabatt</span>
         </div>
         <fieldset className="korrektur-auswahl">
           <legend className="visually-hidden">Leistungen</legend>

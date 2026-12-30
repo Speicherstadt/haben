@@ -60,7 +60,7 @@ Bei Kostenstellen oder eigenen Erlöskonten auf der Schlussrechnung oder einer f
 
 Der Entwurf übernimmt die Zuordnungen der ausgewählten Leistungen. Prüfe die Restbeträge und Zuordnungen im Entwurf.
 
-Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt.
+Unter den Summen siehst du, wie viel nach diesem Entwurf brutto bleibt, ohne Umsatzsteuer der Gesamtbetrag.
 
 Weder netto noch brutto darf der Rechnungsbetrag unter null fallen. Ist der Rest bereits null, ein Teil ausgebucht oder sind Kostenstellen oder eigene Erlöskonten zugeordnet, zeigt Haben am Pfeil, warum du den gesamten Rest nicht übernehmen kannst.
 

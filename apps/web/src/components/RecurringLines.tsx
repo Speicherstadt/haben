@@ -1,6 +1,7 @@
 import { type Arbeitsanteil, type Discount, parseEuro, parseQuantity } from "@haben/core";
 import type { ReactNode } from "react";
 import { emptyLine, type LineState, nullPosition, parseArbeitskosten, type PositionsFeld, type PositionsZuordnung, toLineState } from "../lib/editor-lines.ts";
+import type { PreisBasis } from "../lib/preis-worte.ts";
 import type { RabattHinweis } from "../lib/serien-artikel.ts";
 import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
@@ -106,10 +107,8 @@ type RowProps = {
   };
   catalog: LineCatalog;
   special: boolean;
-  /** Einzelpreise brutto (Name über dem Preis) */
-  grossPrices: boolean;
-  /** Name über dem Betrag: „Gesamt netto“ oder „Gesamt brutto“ */
-  amountLabel: string;
+  /** Wofür die Preise gelten (Namen über Preis und Betrag) */
+  preisBasis: PreisBasis;
   units: readonly string[];
   /** Auswahl „Material oder Arbeit“ zeigen (§ 35a EStG) */
   arbeitskosten: boolean;
@@ -181,9 +180,8 @@ export function RecurringLineRow(props: RowProps) {
         nummer={nummer}
         zelle={meldung}
         units={props.units}
-        amountLabel={props.amountLabel}
         currencyCode="EUR"
-        grossPrices={props.grossPrices}
+        preisBasis={props.preisBasis}
         fixedRate={props.special ? 0 : null}
         mitRabatt={catalog.mitRabatt}
         preisHinweisId={rabattHinweis ? discountHintId(line.key) : undefined}

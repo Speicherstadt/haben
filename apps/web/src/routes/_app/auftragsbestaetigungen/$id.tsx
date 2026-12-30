@@ -8,6 +8,7 @@ import { DeliveryStatus } from "../../../components/DeliveryStatus.tsx";
 import { TeilenKnopf } from "../../../components/Teilen.tsx";
 import { ARCHIVANGEBOT_REFERENZ } from "../../../lib/auftraege.ts";
 import { formatDate } from "../../../lib/format.ts";
+import { summenName, weistSteuerAus } from "../../../lib/preis-worte.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { getOrderConfirmationDetail } from "../../../server/functions/order-confirmations.ts";
 import auswertungenStyles from "../../../styles/auswertungen.css?url";
@@ -75,7 +76,7 @@ function OrderConfirmationPage() {
                 </dd>
               </>
             )}
-            <dt>Brutto</dt>
+            <dt>{summenName(weistSteuerAus(confirmation.taxTreatment))}</dt>
             <dd className="amount">{formatCurrency(confirmation.gross, confirmation.currency)}</dd>
           </dl>
         </section>

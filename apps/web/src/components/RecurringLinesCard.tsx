@@ -1,5 +1,5 @@
-import { TAX_TREATMENTS } from "@haben/core";
 import type { Dispatch, SetStateAction } from "react";
+import { preisBasis } from "../lib/preis-worte.ts";
 import type { ArticleOption } from "./ArticleCombobox.tsx";
 import { SERIE_NAMEN, SERIE_PLATZHALTER } from "./beleg-platzhalter-werte.ts";
 import { PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
@@ -31,7 +31,7 @@ export function RecurringLinesCard(props: {
       positionen={{ lines: props.lines, setLines: props.setLines, parsed: props.parsed }}
       preise={{
         special: props.special,
-        priceMode: TAX_TREATMENTS[v.taxTreatment].showsVat ? v.priceMode : null,
+        priceMode: preisBasis(v.taxTreatment, v.priceMode),
         setPriceMode: (priceMode) => set({ priceMode }),
       }}
       units={props.units}

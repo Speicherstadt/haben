@@ -15,6 +15,7 @@ import { FixedValue } from "../../../components/FixedValue.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { EINZEILIG_AB, usePositionenBreite } from "../../../components/InvoiceEditorLines.tsx";
 import { LineHeader } from "../../../components/LineHeader.tsx";
+import { weistSteuerAus } from "../../../lib/preis-worte.ts";
 import type { NewConfirmation } from "./-bestaetigung-zustand.ts";
 
 /* Positionen und Teilmengen der Auftragsbestätigung aus einem Angebot (#3182) */
@@ -88,6 +89,7 @@ export type QuoteSelection = ReturnType<typeof useQuoteSelection>;
 export function QuotePositions({ quote, selection, error }: { quote: Quote; selection: QuoteSelection; error: (key: string) => string | undefined }) {
   const frame = usePositionenBreite(EINZEILIG_AB);
   const { quantities, setQuantities } = selection;
+  const gross = selection.gross === null ? "–" : formatCurrency(selection.gross, quote.currency);
   return (
     <section className="card" aria-labelledby="auswahl">
       <h2 id="auswahl">Angenommene Positionen</h2>
@@ -139,7 +141,7 @@ export function QuotePositions({ quote, selection, error }: { quote: Quote; sele
         <OtherVariant quote={quote} selection={selection} />
       </div>
       <p className="amount">
-        <strong>{selection.gross === null ? "–" : formatCurrency(selection.gross, quote.currency)} brutto</strong>
+        <strong>{weistSteuerAus(quote.taxTreatment) ? `${gross} brutto` : `Gesamtbetrag ${gross}`}</strong>
         {quote.discount?.kind === "prozent" && ` nach ${formatRate(quote.discount.value)} Gesamtrabatt`}
       </p>
     </section>

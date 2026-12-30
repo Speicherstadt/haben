@@ -1,4 +1,3 @@
-import { formatEuro } from "@haben/core";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod/mini";
@@ -11,7 +10,7 @@ import { FINALIZE_DIALOG_TEXT } from "../../../components/InvoiceEditorHinweise.
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { useFreigabe } from "../../../components/use-freigabe.ts";
-import { type FreigabeDaten, type LaufDaten, laufName, zusammen } from "../../../lib/freigabe.ts";
+import { type FreigabeDaten, type LaufDaten, laufName, summenDerAuswahl, zusammen } from "../../../lib/freigabe.ts";
 import { isoDatum } from "../../../lib/listen-zeitraum.ts";
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { getFreigabe } from "../../../server/functions/entwuerfe-freigeben.ts";
@@ -135,6 +134,7 @@ function LaufSeite({ lauf, laeufe, mailBereit }: { lauf: LaufDaten; laeufe: Frei
 function Auswahl({ freigabe: f, lauf, mailBereit }: { freigabe: ReturnType<typeof useFreigabe>; lauf: LaufDaten; mailBereit: boolean }) {
   const [frage, setFrage] = useState(false);
   const summe = zusammen(f.auswahl);
+  const summen = summenDerAuswahl(f.auswahl, f.waehlbar);
   const aktion = f.senden ? "festschreiben und senden" : "festschreiben";
   const rechnungen = summe.anzahl === 1 ? "Eine Rechnung" : `${summe.anzahl} Rechnungen`;
   return (
@@ -155,7 +155,7 @@ function Auswahl({ freigabe: f, lauf, mailBereit }: { freigabe: ReturnType<typeo
         </p>
       ) : (
         <>
-          <FreigabeSumme summe={summe} />
+          <FreigabeSumme summe={summe} summen={summen} />
           {/* Über der Tabelle: Darunter läge er bei einem Lauf mit hunderten Zeilen weit unten */}
           <div className="actions">
             <button type="button" className="btn btn-primary" disabled={summe.anzahl === 0} onClick={() => setFrage(true)}>
@@ -169,12 +169,7 @@ function Auswahl({ freigabe: f, lauf, mailBereit }: { freigabe: ReturnType<typeo
         open={frage}
         title={`${rechnungen} ${aktion}?`}
         confirmLabel={f.senden ? "Festschreiben und senden" : "Festschreiben"}
-        facts={[
-          { label: "Netto", value: formatEuro(summe.net) },
-          { label: "Umsatzsteuer", value: formatEuro(summe.tax) },
-          { label: "Zahlungsarten", value: summe.zahlungsarten },
-          { label: "Brutto", value: formatEuro(summe.gross), strong: true },
-        ]}
+        facts={[...summen.slice(0, -1), { label: "Zahlungsarten", value: summe.zahlungsarten }, ...summen.slice(-1)]}
         onConfirm={() => void f.onFreigeben()}
         onClose={() => setFrage(false)}
       >

@@ -115,7 +115,6 @@ export function LinesCard(props: LinesCardProps) {
     preise: { priceMode, setPriceMode, special },
     texte,
   } = props;
-  const grossPrices = priceMode === "brutto";
   const rahmen = usePositionenBreite(props.arbeitskosten ? EINZEILIG_AB_MIT_ARBEITSKOSTEN : EINZEILIG_AB);
   // Seltenes steht als leiser Knopf da, bis es gebraucht wird; was einen Wert hat, bleibt stehen
   const [zeigt, setZeigt] = useState({ kopf: texte.intro.trim() !== "", fuss: texte.note.trim() !== "" });
@@ -173,8 +172,7 @@ export function LinesCard(props: LinesCardProps) {
               zeile={{ line, parsed: parsed[index]!, nummer: nummern[index]!, griff, meldung: (feld) => props.error(positionsSchluessel(line.key, feld)) }}
               catalog={catalogSelection(props, line)}
               special={special}
-              grossPrices={grossPrices}
-              amountLabel={grossPrices ? "Gesamt brutto" : "Gesamt netto"}
+              preisBasis={priceMode}
               units={props.units}
               arbeitskosten={props.arbeitskosten}
               preisHinweis={props.preisHinweis}

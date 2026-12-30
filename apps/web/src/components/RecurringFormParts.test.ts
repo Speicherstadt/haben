@@ -1,19 +1,20 @@
-import { createElement } from "react";
+import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { RecurringPreview } from "./RecurringFormParts.tsx";
 import { type LineState, newLine, parseLine } from "./RecurringLines.tsx";
 
 describe("Karte „Nächste Rechnung“ an der Vorlage", () => {
-  const karte = (line: Partial<LineState>) =>
+  const karte = (line: Partial<LineState>, beleg: Partial<ComponentProps<typeof RecurringPreview>> = {}) =>
     renderToStaticMarkup(
       createElement(RecurringPreview, {
         nextDate: "2026-12-31",
         period: null,
-        amountLabel: "Netto",
+        priceMode: "netto",
         parsed: [parseLine({ ...newLine(undefined), description: "Wartung", ...line }, false)],
         taxTreatment: "regulaer",
         taxNote: "",
+        ...beleg,
       }),
     );
 
@@ -27,6 +28,13 @@ describe("Karte „Nächste Rechnung“ an der Vorlage", () => {
   it("rechnet die Summe aus den Positionen, ohne ungültige", () => {
     expect(karte({ quantity: "2", unitPrice: "50,00" })).toContain("netto 100,00");
     expect(karte({ quantity: "2", unitPrice: "" })).toContain("netto 0,00");
+  });
+
+  it("nennt die Summe netto oder brutto, ohne Umsatzsteuer keins von beiden (#4498)", () => {
+    const zeile = { quantity: "2", unitPrice: "50,00" };
+    expect(karte(zeile, { priceMode: "brutto" })).toContain("Am 31.12.2026, brutto 100,00\u00a0€");
+    // Die Vorlage behält „brutto“, solange sie keine Umsatzsteuer ausweist
+    expect(karte(zeile, { priceMode: "brutto", taxTreatment: "reverse_charge" })).toContain("Am 31.12.2026, 100,00\u00a0€");
   });
 
   it("zeigt ohne sie nur die Position", () => {

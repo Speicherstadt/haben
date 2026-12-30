@@ -4,8 +4,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { LockedAndArchived } from "../../../components/ArchiveStatus.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
+import { SummenAngaben } from "../../../components/SummenAngaben.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { FORMAT_LABEL } from "../../../lib/invoice.ts";
+import { weistSteuerAus } from "../../../lib/preis-worte.ts";
 import { legacySource } from "../../../lib/altbestand.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import type { useAction } from "../../../lib/use-action.ts";
@@ -95,20 +97,14 @@ export function RechnungAngaben({ data, cancelled, action }: { data: Detail; can
             )}
           </>
         )}
-        <dt>Netto</dt>
-        <dd className="amount">{formatEuro(invoice.net)}</dd>
-        <dt>Umsatzsteuer</dt>
-        <dd className="amount">{formatEuro(invoice.tax)}</dd>
-        {kaution !== 0 && (
-          <>
-            <dt>Kaution (ohne Umsatzsteuer)</dt>
-            <dd className="amount">{formatEuro(kaution)}</dd>
-          </>
-        )}
-        <dt>Brutto</dt>
-        <dd className="amount" style={{ fontWeight: 600 }}>
-          {formatEuro(invoice.gross)}
-        </dd>
+        <SummenAngaben
+          geld={formatEuro}
+          steuerAusgewiesen={weistSteuerAus(invoice.taxTreatment)}
+          net={invoice.net}
+          steuern={[{ label: "Umsatzsteuer", tax: invoice.tax }]}
+          gross={invoice.gross}
+          kaution={kaution}
+        />
         {invoice.currency !== "EUR" && (
           <>
             <dt>Währung</dt>

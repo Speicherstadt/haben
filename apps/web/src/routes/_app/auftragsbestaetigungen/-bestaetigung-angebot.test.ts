@@ -27,6 +27,7 @@ const quote = (lines: Line[], patch: Record<string, unknown> = {}) =>
     id: "angebot",
     currency: "EUR",
     lines,
+    taxTreatment: "regulaer",
     priceMode: "netto",
     discount: null,
     buyerOrderReference: "",
@@ -75,6 +76,13 @@ describe("Auswahl der Auftragsbestätigung aus einem Angebot (#3182)", () => {
     expect(markup).toContain("fester Rabatt 30,00 €");
     expect(markup).toContain("5 % Rabatt");
     expect(markup).toContain("nach 10 % Gesamtrabatt");
+  });
+
+  it("nennt die Summe mit Umsatzsteuer brutto, sonst Gesamtbetrag (#4498)", () => {
+    expect(html(quote([line(1)]))).toContain("<strong>2.856,00 € brutto</strong>");
+    const ohne = html(quote([line(1, { taxRate: 0 })], { taxTreatment: "reverse_charge" }));
+    expect(ohne).toContain("<strong>Gesamtbetrag 2.400,00 €</strong>");
+    expect(ohne).not.toMatch(/netto|brutto/i);
   });
 
   it("warnt nicht vor dem eigenen Vorschlag, wenn alles schon bestätigt ist", () => {

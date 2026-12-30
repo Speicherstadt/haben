@@ -1,7 +1,7 @@
 import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import type { Entwurf, Freigabe, LaufDaten, zusammen } from "../lib/freigabe.ts";
+import type { Entwurf, Freigabe, LaufDaten, summenDerAuswahl, zusammen } from "../lib/freigabe.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { ZAHLUNGSART } from "./invoice-editor-abschnitte.ts";
 import type { Fortschritt } from "./use-arbeit.ts";
@@ -126,14 +126,8 @@ export function FreigabeTabelle({
 }
 
 /** Summen der Auswahl über der Tabelle */
-export function FreigabeSumme({ summe }: { summe: ReturnType<typeof zusammen> }) {
-  const werte = [
-    ["Rechnungen", String(summe.anzahl)],
-    ["Netto", formatEuro(summe.net)],
-    ["Umsatzsteuer", formatEuro(summe.tax)],
-    ["Brutto", formatEuro(summe.gross)],
-    ["Zahlungsarten", summe.zahlungsarten || "–"],
-  ];
+export function FreigabeSumme({ summe, summen }: { summe: ReturnType<typeof zusammen>; summen: ReturnType<typeof summenDerAuswahl> }) {
+  const werte = [["Rechnungen", String(summe.anzahl)], ...summen.map(({ label, value }) => [label, value]), ["Zahlungsarten", summe.zahlungsarten || "–"]];
   return (
     <dl className="freigabe-summe" aria-label="Auswahl">
       {werte.map(([name, wert]) => (

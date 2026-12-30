@@ -106,7 +106,7 @@ const RECHNUNGSARTEN = [
 ];
 
 export function InvoiceVariantFields({ editor }: { editor: InvoiceEditorModel }) {
-  const { advanceType, chooseAdvanceType, chooseVariant, editable, kind, taxTreatment, variant } = editor;
+  const { advanceType, chooseAdvanceType, chooseVariant, editable, kind, showsVat, taxTreatment, variant } = editor;
   return (
     <>
       {kind === "rechnung" && (
@@ -116,7 +116,7 @@ export function InvoiceVariantFields({ editor }: { editor: InvoiceEditorModel })
             variant &&
             (variant === "abschlag"
               ? "Anzahlung vor Leistung oder Rechnung über eine bereits erbrachte Teilleistung."
-              : "Über die gesamte Leistung; die gewählten Abschlagsrechnungen werden mit Netto und Umsatzsteuer abgezogen.")
+              : `Über die gesamte Leistung; die gewählten Abschlagsrechnungen werden ${showsVat ? "mit Netto und Umsatzsteuer " : ""}abgezogen.`)
           }
           style={{ gridColumn: "1 / -1" }}
         >

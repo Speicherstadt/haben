@@ -12,6 +12,7 @@ import {
   type PlanTemplate,
   type PriceMode,
 } from "@haben/core";
+import { mitBasis } from "../lib/preis-worte.ts";
 import { ComboField } from "./ComboField.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
@@ -97,6 +98,7 @@ export function PaymentPlanFields({
   currency?: string;
 }) {
   const parsed = parsePlanRows(rows);
+  const basis = taxed ? priceMode : null;
   const total = amounts?.reduce((s, a) => s + a.amount, 0) ?? null;
   const problem = !parsed.valid
     ? "Je Zeile einen Anteil angeben, z. B. 30 (Prozent) oder 2.000,00 (Betrag)."
@@ -169,7 +171,7 @@ export function PaymentPlanFields({
                           value={row.kind}
                           options={[
                             { value: "prozent", label: "%" },
-                            { value: "betrag", label: `${currency === "EUR" ? "€" : currency} ${priceMode}` },
+                            { value: "betrag", label: mitBasis(currency === "EUR" ? "€" : currency, basis) },
                           ]}
                           onChange={(kind) => update(row.key, { kind: kind as "prozent" | "betrag" })}
                         />
@@ -203,8 +205,7 @@ export function PaymentPlanFields({
             );
           })}
           <span id={`${id}-rest`} className="small muted">
-            Die letzte Zahlung ist der Rest; ihn rechnet die Schlussrechnung ab. Feste Beträge gelten {priceMode === "brutto" ? "brutto" : "netto"} wie die
-            Preise.
+            Die letzte Zahlung ist der Rest; ihn rechnet die Schlussrechnung ab.{basis && ` Feste Beträge gelten ${basis} wie die Preise.`}
           </span>
           {problem && (
             <span className="field-error" role="alert">

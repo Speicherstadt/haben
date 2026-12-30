@@ -367,3 +367,31 @@ test("Hinweis nach einer Auswahl steht in einer Live-Region, die leer und ohne A
   await hinweisErscheint(ek, () => rechtsform.selectOption("ek").then(() => undefined), /^Privatkonten bleiben auch bei Bilanzierung erhalten/, [rechtsform]);
   expect(pageErrors).toEqual([]);
 });
+
+test("Ohne Umsatzsteuer nennen die Editoren weder netto noch brutto, der Wechsel der Behandlung ändert die Namen sofort (#4498)", async () => {
+  const positionen = page.getByRole("region", { name: "Positionen", exact: true });
+  const steuer = page.getByLabel("Umsatzsteuer", { exact: true });
+  const preis = (name: string) => positionen.getByLabel(`${name} Position 1 in Euro`, { exact: true });
+  for (const [route, abschnitt] of [
+    ["/rechnungen/neu", "Steuer und Währung"],
+    ["/angebote/neu", "Steuer und Währung"],
+    ["/rechnungen/wiederkehrend/neu", "Steuer"],
+  ] as const) {
+    await test.step(route, async () => {
+      await _go(route);
+      await editorAbschnittOeffnen(page, abschnitt);
+      await preis("Einzelpreis netto").fill("100,00");
+      await expect(positionen.getByText("Gesamt netto", { exact: true })).toBeVisible();
+
+      await pickOption(steuer, TAX_TREATMENTS.reverse_charge.label);
+      await expect(preis("Einzelpreis")).toHaveValue("100,00");
+      await expect(positionen.getByText("Betrag", { exact: true })).toBeVisible();
+      await expect(positionen).not.toContainText(/netto|brutto/i);
+
+      await pickOption(steuer, TAX_TREATMENTS.regulaer.label);
+      await expect(preis("Einzelpreis netto")).toHaveValue("100,00");
+      await expect(positionen.getByText("Gesamt netto", { exact: true })).toBeVisible();
+    });
+  }
+  expect(pageErrors).toEqual([]);
+});

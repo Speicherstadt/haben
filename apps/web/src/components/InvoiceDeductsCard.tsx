@@ -4,7 +4,7 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 /** Schlussrechnung: die offenen Abschlagsrechnungen des Kunden zum Abziehen (§ 14 Abs. 5 UStG) */
 export function InvoiceDeductsCard({ editor }: { editor: InvoiceEditorModel }) {
-  const { contactId, customerAbschlaege, deducts, toggleDeduct } = editor;
+  const { contactId, customerAbschlaege, deducts, showsVat, toggleDeduct } = editor;
   return (
     <section className="card" aria-labelledby="deducts-heading">
       <h2 id="deducts-heading">Abschlagsrechnungen abziehen</h2>
@@ -27,8 +27,8 @@ export function InvoiceDeductsCard({ editor }: { editor: InvoiceEditorModel }) {
         ))
       )}
       <p className="small muted" style={{ margin: 0 }}>
-        Unter Positionen steht die gesamte Leistung. Die Abzüge erscheinen auf der Rechnung als eigene Positionen mit Netto und Umsatzsteuer der
-        Abschlagsrechnung nach ihren Korrekturen (§ 14 Abs. 5 UStG).
+        Unter Positionen steht die gesamte Leistung. Die Abzüge erscheinen auf der Rechnung als eigene Positionen mit{" "}
+        {showsVat ? "Netto und Umsatzsteuer" : "dem Betrag"} der Abschlagsrechnung nach ihren Korrekturen (§ 14 Abs. 5 UStG).
       </p>
     </section>
   );

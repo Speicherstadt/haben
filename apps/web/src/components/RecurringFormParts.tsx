@@ -18,6 +18,7 @@ import {
 } from "@haben/core";
 import { formatDate } from "../lib/format.ts";
 import type { InvoiceFormat } from "../lib/invoice.ts";
+import { preisBasis } from "../lib/preis-worte.ts";
 import type { ReferenzWerte } from "../lib/referenzen.ts";
 import type { LaufzeitState } from "../lib/vertragslaufzeit.ts";
 import { ContactCombobox, type ContactChoice } from "./ContactCombobox.tsx";
@@ -245,7 +246,7 @@ const INTERVALLE = [
 export function RecurringPreview(props: {
   nextDate: string;
   period: { from: string; to: string } | null;
-  amountLabel: string;
+  priceMode: PriceMode;
   parsed: ParsedLine[];
   taxTreatment: TaxTreatment;
   taxNote: string;
@@ -255,12 +256,14 @@ export function RecurringPreview(props: {
   const reference = period ?? { from: props.nextDate, to: props.nextDate };
   const sum = props.parsed.reduce((s, l) => s + (l.valid ? lineAmount(l.quantity, l.unitPrice) : 0), 0);
   const taxNote = treatmentNote(props.taxTreatment, props.taxNote);
+  const basis = preisBasis(props.taxTreatment, props.priceMode);
   return (
     <section className="card stack" aria-label="Nächste Rechnung">
       <h2>Nächste Rechnung</h2>
       <p className="small" style={{ margin: 0 }}>
         Am {formatDate(props.nextDate)}
-        {period ? `, Leistungszeitraum ${formatDate(period.from)} – ${formatDate(period.to)}` : ""}, {props.amountLabel.toLowerCase()} {formatEuro(sum)}
+        {period ? `, Leistungszeitraum ${formatDate(period.from)} – ${formatDate(period.to)}` : ""}, {basis && `${basis} `}
+        {formatEuro(sum)}
       </p>
       <ul className="small" style={{ margin: 0 }}>
         {props.parsed
