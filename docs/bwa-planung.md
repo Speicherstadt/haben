@@ -46,12 +46,13 @@ Unter **Nicht eingeplant** steht mit Grund, was nicht zählt:
 
 **Plan** im Feld „Vergleich“ stellt den gespeicherten Plan des Wirtschaftsjahres neben die Zahlen, in Form 43 wie in Form 01. Dazu kommen zwei Spalten:
 
-- **Zum Plan:** „Über Plan“, „Unter Plan“ oder „Im Plan“. Die Farbe sagt, ob das dem Ergebnis hilft: Mehr Erlöse sind besser, mehr Kosten schlechter.
+- **Zum Plan:** „Über Plan“, „Unter Plan“ oder „Im Plan“. Bei einer Abweichung sagt die zweite Zeile „Ergebnis besser“ oder „Ergebnis schlechter“, ob sie dem Ergebnis hilft: Mehr Erlöse sind besser, mehr Kosten schlechter. Die Farbe ist nur Zusatz.
 - **Noch offen im Jahr:** Jahresplan minus kumuliertes Ist; negativ, wenn der Jahresplan schon überschritten ist.
-- Bei Ist-Betrag 0 und einem Plan ungleich 0 steht bei der Abweichung kein Prozentwert. Im Vergleich mit dem Vorjahr und der Vorperiode bleiben es dagegen ±100 %.
+
+Bei Ist-Betrag 0 und einem Plan ungleich 0 steht bei der Abweichung kein Prozentwert. Im Vergleich mit dem Vorjahr und der Vorperiode bleiben es dagegen ±100 %; die allgemeine Prozentregel steht unter [Spalten](bwa.md#spalten).
 
 Ein Klick auf eine Zeile zeigt, woher ihr Planbetrag kommt, etwa „Dauerbelege“, „Bisherige Buchungen 2025, +5,0 %“ oder „Von Hand“.
 
 - „–“ steht in Zeilen, die niemand plant, etwa Umsatzsteuer und Vorsteuer. In EÜR-Jahren vergleichst du deshalb das **Ergebnis ohne Umsatzsteuer**, das nur hier steht.
 - In Bilanzjahren enthalten Summen und Ergebnisse auch Bestandsveränderungen und Beträge unter „Kontenklasse unbesetzt“, der Plan nicht. Gibt es sie, weist die BWA darauf hin.
-- Der Vergleich gilt für ganze Monate eines Wirtschaftsjahres. Bei einem angebrochenen Monat, über den Jahreswechsel oder ohne Plan entfällt er, und ein Hinweis sagt, warum.
+- Der Vergleich gilt für ganze Monate eines einzigen Wirtschaftsjahres. Zeiträume über mehrere Wirtschaftsjahre, angebrochene Monate und fehlende Pläne entfallen mit Begründung. Im Rumpfjahr zählt der Monat der Gründung ab ihrem Tag ganz: Bei Gründung am 15. Oktober sind Zeiträume ab 1. oder 15. Oktober zulässig, ab 20. Oktober dagegen nicht.
