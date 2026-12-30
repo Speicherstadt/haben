@@ -49,6 +49,8 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
   const aufteilbar = !f.readOnly && !mehrere && positionenDerAnlage(anlagen[0]!, anlagen, positionen).length > 1;
   const nurEine = nurEinAnlagegut(f);
   const neue = anlagen.some((a) => !a.assetId);
+  // Im Bau beginnt die AfA erst mit der Fertigstellung (#3466); der Satz zum Belegdatum gilt dann nicht
+  const alleImBau = anlagen.filter((a) => !a.assetId).every((a) => a.underConstruction);
   const aufteilen = () => {
     uebernehmen(f, jePositionEineAnlage(anlagen, positionen));
     // Der Knopf verschwindet; weiter geht es beim ersten Anlagegut
@@ -84,8 +86,10 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
               : aufteilbar && nurEine
                 ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
                 : "Beim Buchen entsteht die Anlage im "}
-          <Link to="/anlagen">Anlagenverzeichnis</Link>, abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst
-          du bis zur ersten AfA an der Anlage.
+          <Link to="/anlagen">Anlagenverzeichnis</Link>
+          {alleImBau
+            ? "."
+            : ", abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst du bis zur ersten AfA an der Anlage."}
           {!mehrere && !aufteilbar && !f.readOnly && !nurEine && " Stehen mehrere Anlagegüter auf der Rechnung, erfasse je Gerät eine Position."}
         </p>
       )}

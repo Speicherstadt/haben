@@ -66,7 +66,7 @@ function AssetPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <Link to="/anlagen">Anlagen</Link> › {ASSET_KINDS[asset.kind].label}
+            <Link to="/anlagen">Anlagen</Link> › {underConstruction ? "Anlage im Bau" : ASSET_KINDS[asset.kind].label}
           </div>
           <h1>{asset.name}</h1>
         </div>
