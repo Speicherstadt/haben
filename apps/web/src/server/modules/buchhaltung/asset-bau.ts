@@ -48,7 +48,7 @@ export type AssetCompletion = z.infer<typeof assetCompletionSchema>;
  * Was gegen die Hinzurechnung der zugeordneten IAB im Jahr der Fertigstellung spricht (§ 7g Abs. 2 EStG): Erst jetzt stehen
  * Investitionsjahr und Herstellungskosten fest, iabZuordnen prüft bei einer Anlage im Bau nur den Betrag. Je IAB dürfen alle
  * Zuordnungen zusammen nicht mehr hinzurechnen als abgezogen (#3466). Maßgeblich ist der Tag der Fertigstellung, nicht der Tag
- * der Eingabe: Liegt er in der Frist, gelingt die Hinzurechnung auch nach Fristende (§ 7g Abs. 1 Satz 1, Abs. 2 EStG). Doppelt
+ * der Eingabe: Liegt er in der Frist, gelingt die Hinzurechnung auch nach Fristende (§ 7g Abs. 3 Satz 1, Abs. 2 EStG). Doppelt
  * vergeben kann den Betrag nichts, solange die Zuordnung steht (iabFrei); „Rest zurücknehmen“ löscht sie. Die IAB-Sperre hält
  * completeAsset schon.
  */

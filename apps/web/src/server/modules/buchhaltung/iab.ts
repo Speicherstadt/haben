@@ -362,8 +362,8 @@ export async function iabRestZuruecknehmen(actor: string, iabId: string): Promis
       .update(abzug)
       .set({ korrektur: row.korrektur + row.offen })
       .where(eq(abzug.id, iabId));
-    // Die Zuordnung zu einer Anlage, die am Ende der Frist noch im Bau ist, zählt der Rest schon mit (iabBestand); sie kann nicht
-    // mehr wirken und fällt mit weg. Noch keine AfA, also keine Differenzbuchung wie in iabZuordnungZuruecknehmen (#3466)
+    // Die Zuordnung zu einer Anlage ohne eingetragene Fertigstellung zählt der Rest nach der Frist schon mit (iabBestand); ohne
+    // eingetragene Fertigstellung in der Frist wirkt sie nicht und fällt mit weg. Noch keine AfA, also keine Differenzbuchung wie in iabZuordnungZuruecknehmen (#3466)
     if (iabFristAbgelaufen(row.jahr, (await loadCompany(tx)).wirtschaftsjahrBeginn)) {
       const imBau = tx
         .select({ id: schema.assets.id })
@@ -376,8 +376,8 @@ export async function iabRestZuruecknehmen(actor: string, iabId: string): Promis
 }
 
 /**
- * Bestehende Zuordnungen für das Anlagenverzeichnis. `entfaelltMitRest`: Die Anlage ist am Ende der Frist noch im Bau, „Rest
- * zurücknehmen“ hebt die Zuordnung mit auf (iabRestZuruecknehmen, #3466); die Rückfrage nennt das.
+ * Bestehende Zuordnungen für das Anlagenverzeichnis. `entfaelltMitRest`: Für die Anlage ist nach der Frist keine Fertigstellung
+ * eingetragen, „Rest zurücknehmen“ hebt die Zuordnung mit auf (iabRestZuruecknehmen, #3466); die Rückfrage nennt das.
  */
 export async function iabZuordnungen() {
   const jahr = aktuellesJahr(await loadCompany());

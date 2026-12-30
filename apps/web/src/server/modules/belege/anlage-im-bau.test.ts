@@ -346,7 +346,7 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const { id } = await imBau();
     const abzug = await iab.iabErfassen(actor, { jahr: 2023, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
-    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG)
+    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 3 Satz 1 EStG)
     await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
     await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
     // Nach der späten Eingabe ist kein Rest mehr offen: weder in der Liste noch in der Anlage EÜR des Abzugsjahres
