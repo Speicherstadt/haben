@@ -54,7 +54,7 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-raten.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Per E-Mail**:
 
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular.
-2. Empfänger, Betreff und Text prüfen. Vorbelegt sind der Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte-felder.md#e-mail)) und Betreff und Text aus der Vorlage.
+2. Empfänger, Betreff und Text prüfen. Vorbelegt sind der Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte-felder.md#e-mail)) und Betreff und Text aus der Vorlage. Nennt die Rechnung den [Empfänger hinter einem Sammelkontakt](rechnungen-fremdsystem-kunden.md#storno-korrektur-und-ersatzrechnung-aus-haben), ist nur dessen Adresse vorbelegt.
 3. Unter **Zusätzliche Anhänge mitsenden** abhaken, was nicht mitgehen soll.
 4. Bei Bedarf **Kopie an …** und **Blindkopie an mich** wählen.
 5. **Jetzt senden** verschickt die Mail sofort, **Später senden …** [zu einem gewählten Zeitpunkt](#später-senden).
@@ -73,7 +73,7 @@ Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den ge
 
 ### Kopien
 
-- **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
+- **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Nennt die Rechnung den Empfänger hinter einem Sammelkontakt, gibt es dessen Ansprechpartner dort nicht. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
 - **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen.
 
 Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht die Blindkopie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist.
