@@ -376,4 +376,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(0);
   });
 
+  it("IAB-Formular: Die Zeile einer Anlage, die noch im Bau ist, bietet es für jedes Abzugsjahr an", async () => {
+    await reset();
+    const { passtZurZuordnung } = await import("../../../routes/_app/anlagen/-iab-zuordnen.tsx");
+    const { id } = await imBau();
+    const zeile = await zeileIm(id, 2026);
+    // Investitionsjahr ist erst das Jahr der Fertigstellung; Frist und Grenze prüft dann completeAsset
+    expect(passtZurZuordnung(zeile as never, 2022, false, 1)).toBe(true);
+    expect(passtZurZuordnung(zeile as never, 2026, false, 1)).toBe(true);
+    expect(zeile.completionDate).toBeNull();
+  });
 });
