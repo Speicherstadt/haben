@@ -67,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
 
   it("übernimmt Kontaktwege, Ansprechpartner, Leitweg-ID, Lieferantennummer und Notiz mit Steuernummer", async () => {
     expect(await run()).toEqual([
-      "10001: Rechnungen, Mahnungen und Angebote gehen an rechnung@amt.example, info@amt.example. Passt das nicht, ändere am Kontakt den Zweck der Adressen.",
+      "10001: Rechnungen und Mahnungen gehen an rechnung@amt.example, info@amt.example. Passt das nicht, ändere am Kontakt den Zweck der Adressen.",
     ]);
     expect(await ways()).toEqual(["allgemein rechnung@amt.example", "allgemein info@amt.example", "arbeit 030 1", "mobil 0170 1", "fax 030 99"]);
     expect(await contact()).toMatchObject({
@@ -111,6 +111,39 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
     const atKreis = await sql`select name from contact_persons where contact_id = ${kreis!.id as string} and is_default`;
     expect(atKreis.map((p) => p.name)).toEqual(["Eva Eigen"]);
     expect(await notes()).toHaveLength(2);
+  });
+
+  it("schreibt Telefonnummern über fünf in die Notiz", async () => {
+    const phoneNumbers = { business: ["030 1"], office: ["030 2"], mobile: ["030 3"], private: ["030 4"], fax: ["030 5"], other: ["030 6"] };
+    contacts = [{ ...AMT, phoneNumbers }];
+    expect((await run())[0]).toBe("10001: Kontakt übernommen, ohne: Telefonnummer „030 5“: höchstens 5 je Kontakt");
+    expect((await ways()).slice(2)).toEqual(["arbeit 030 1", "arbeit 030 2", "mobil 030 3", "privat 030 4", "arbeit 030 6"]);
+    expect(await notes()).toEqual(["lexoffice: Nur vormittags\nSteuernummer: 12/345/67890\nWeitere Telefonnummer: 030 5"]);
+    await run();
+    expect(await notes()).toHaveLength(1);
+  });
+
+  it("übernimmt gleichnamige Ansprechpartner einzeln, denselben Eintrag nur einmal", async () => {
+    const max = { firstName: "Max", lastName: "Muster", primary: true, emailAddress: "max@a.example" };
+    const contactPersons = [max, { ...max, primary: false, emailAddress: "max.junior@a.example" }, { ...max, primary: false }];
+    contacts = [{ ...AMT, company: { ...AMT.company, contactPersons } }];
+    const expected = [
+      ["max.junior@a.example", false],
+      ["max@a.example", true],
+    ];
+    await run();
+    expect((await persons()).map((p) => [p.email, p.is_default]).sort()).toEqual(expected);
+    await run();
+    expect(await persons()).toHaveLength(2);
+  });
+
+  it("nennt den Ansprechpartner, an den neue Angebote eines vorhandenen Kontakts jetzt gehen", async () => {
+    await sql`insert into contacts (name, lexoffice_id, email) values ('Stadt Beispiel', ${AMT.id}, 'rechnung@amt.example')`;
+    contacts = [{ ...AMT, emailAddresses: { business: ["rechnung@amt.example"] } }];
+    expect(await run()).toEqual([
+      "10001: Angebote gehen an mia@amt.example statt an rechnung@amt.example. Passt das nicht, ändere am Kontakt den Zweck der Adressen oder den Ansprechpartner.",
+    ]);
+    expect(await run()).toEqual([]);
   });
 
   it("nennt ungültige Angaben und übernimmt den Rest, auch mit Nullbyte im Text", async () => {

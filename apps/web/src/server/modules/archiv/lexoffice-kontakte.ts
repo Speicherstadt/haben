@@ -1,10 +1,10 @@
-import { telefonProblem } from "@haben/core";
+import { type KommunikationArt, telefonProblem } from "@haben/core";
 import { type ImportedContact, type LexContactDetails, type LexContactPerson, type LexofficeSource, mapContact, mapLexContactDetails } from "@haben/import";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
-import { MAX_LIEFERANSCHRIFTEN } from "../../../lib/invoice.ts";
+import { MAX_LIEFERANSCHRIFTEN, vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
 import { contactPersonInputSchema, deliveryAddressSchema, importLegacyContactNotes, insertContactPerson } from "../stammdaten/index.ts";
 import { storableText } from "./umzug-gemeinsam.ts";
 import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
@@ -15,6 +15,9 @@ import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
  * geändert, geleert oder gelöscht wurde, bringt ein weiterer Lauf nicht zurück. Was Haben nicht annimmt, nennt der Abruf in
  * der Liste der fehlgeschlagenen Belege; angelegt ist der Kontakt trotzdem.
  */
+
+/** Kontaktwege über der Höchstzahl je Art stehen in der Notiz, sonst gingen sie mit dem Konto in Lexware Office verloren */
+const OVERFLOW_LABELS: Record<KommunikationArt, string> = { email: "Weitere E-Mail-Adresse", telefon: "Weitere Telefonnummer", webseite: "Weitere Webseite" };
 
 const UNREAD = { personen: "Ansprechpartner", bankverbindung: "Bankverbindungen" } as const;
 
@@ -34,12 +37,13 @@ export async function importLexofficeContacts(
     const raw = storableText(source);
     const contact = mapContact(raw);
     const details = mapLexContactDetails(raw);
-    const { id, problems, hint, missing } = await withActor(actor, async (tx) => {
+    const { id, problems, hint, missing, overflow } = await withActor(actor, async (tx) => {
       const contactId = await findOrCreate(tx, contact, progress);
       return { id: contactId, ...(await supplement(tx, actor, contactId, details, isKnownPerson)) };
     });
     // Lexware Office nennt keine Zeit der Notiz
-    if (details.note) notes.push({ contactId: id, externalId: contact.lexofficeId, text: details.note, createdAt: new Date() });
+    const text = [details.note, ...overflow.map((way) => `${OVERFLOW_LABELS[way.art]}: ${way.wert}`)].filter(Boolean).join("\n");
+    if (text) notes.push({ contactId: id, externalId: contact.lexofficeId, text, createdAt: new Date() });
     for (const kind of raw.unreadInBackup ?? []) if (missing[kind]) unread[kind].push(contact.name);
     const failed = (suffix: string, message: string) =>
       progress.failed.push({
@@ -109,12 +113,25 @@ async function supplement(tx: Tx, actor: string, contactId: string, details: Lex
   // Gesperrt bis zum Ende der Transaktion: Eine Änderung in Haben, die gleichzeitig läuft, überschreibt der Abruf nicht
   await tx.select({ id: c.id }).from(c).where(eq(c.id, contactId)).for("update");
   const history = await contactHistory(tx, contactId);
-  const { problems, hint } = await addContactWays(tx, contactId, details.ways, history);
-  const numberProblems = await fillEmpty(tx, contactId, details, history);
+  const before = await offerPersonEmail(tx, contactId);
   const personProblems = await addPersons(tx, actor, contactId, details.persons, isKnownPerson);
+  const offerRecipient = { before, after: await offerPersonEmail(tx, contactId) };
+  const { problems, hint, overflow } = await addContactWays(tx, contactId, details.ways, history, offerRecipient);
+  const numberProblems = await fillEmpty(tx, contactId, details, history);
   const [contact] = await tx.select({ iban: c.iban }).from(c).where(eq(c.id, contactId));
   const [person] = await tx.select({ id: p.id }).from(p).where(eq(p.contactId, contactId)).limit(1);
-  return { problems: [...numberProblems, ...problems, ...personProblems], hint, missing: { personen: !person, bankverbindung: !contact!.iban } };
+  return { problems: [...numberProblems, ...problems, ...personProblems], hint, overflow, missing: { personen: !person, bankverbindung: !contact!.iban } };
+}
+
+/** An wen ein neues Angebot geht: E-Mail-Adresse des vorausgewählten Ansprechpartners (rechnungen/mail-empfaenger.ts) */
+async function offerPersonEmail(tx: Tx, contactId: string): Promise<string> {
+  const p = schema.contactPersons;
+  const persons = await tx
+    .select({ id: p.id, contactId: p.contactId, isDefault: p.isDefault, deactivated: sql<boolean>`${p.deactivatedAt} is not null`, email: p.email })
+    .from(p)
+    .where(eq(p.contactId, contactId));
+  const chosen = vorgewaehlterAnsprechpartner(persons, contactId);
+  return persons.find((person) => person.id === chosen)?.email ?? "";
 }
 
 /** Wie im Kontaktformular (contactSchema) */
@@ -153,7 +170,9 @@ async function knownPersons(): Promise<IsKnownPerson> {
  */
 async function addPersons(tx: Tx, actor: string, contactId: string, persons: readonly LexContactPerson[], isKnownPerson: IsKnownPerson): Promise<string[]> {
   const p = schema.contactPersons;
-  const fresh = [...new Map(persons.filter(({ name }) => !isKnownPerson(contactId, name)).map((person) => [person.name.toLowerCase(), person])).values()];
+  // Gleichnamige sind verschiedene Personen, wenn sich E-Mail oder Telefon unterscheiden; bei gleichen gewinnt der Hauptansprechpartner
+  const candidates = persons.filter(({ name }) => !isKnownPerson(contactId, name)).sort((a, b) => Number(a.primary) - Number(b.primary));
+  const fresh = [...new Map(candidates.map((person) => [[person.name, person.email, person.telefon].join("\n").toLowerCase(), person])).values()];
   if (fresh.length === 0) return [];
   const [existing] = await tx.select({ id: p.id }).from(p).where(eq(p.contactId, contactId)).limit(1);
   const defaultPerson = existing ? undefined : fresh.find((person) => person.primary);

@@ -48,11 +48,11 @@ Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprech
 
 | In Lexware Office | In Haben |
 | --- | --- |
-| Alle E-Mail-Adressen | [E-Mail](kontakte-felder.md#e-mail) mit Zweck Allgemein. Hat ein Kontakt danach mehrere, gehen Rechnungen, Mahnungen und Angebote an alle; der Abruf nennt ihn bei den offenen Punkten, den Zweck änderst du am Kontakt |
-| Alle Telefon-, Mobil- und Faxnummern | [Telefon](kontakte-felder.md#telefon) mit Zweck Arbeit, Mobil, Privat oder Fax |
+| Alle E-Mail-Adressen | [E-Mail](kontakte-felder.md#e-mail) mit Zweck Allgemein. Hat ein Kontakt danach mehrere, gehen Rechnungen und Mahnungen an alle, Angebote auch, wenn kein Ansprechpartner mit E-Mail vorausgewählt ist. Der Abruf nennt geänderte Empfänger bei den offenen Punkten |
+| Alle Telefon-, Mobil- und Faxnummern | [Telefon](kontakte-felder.md#telefon) mit Zweck Arbeit, Mobil, Privat oder Fax. Ein Kontakt fasst je Art höchstens fünf, was darüber liegt, steht in der Notiz |
 | Notiz und Steuernummer | [Notiz am Kontakt](kontakte-notizen.md#notizen); für die Steuernummer hat der Kontakt kein eigenes Feld |
 | Ansprechpartner mit Name, E-Mail und Telefon, nur Public API | [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), der Hauptansprechpartner als Standard, wenn der Kontakt noch keine Personen hat |
-| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form steht in der Notiz |
+| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form steht in der Notiz. Neue Rechnungen an den Kontakt schlägt Haben dann als XRechnung vor, wenn er kein eigenes Format hat |
 | Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
 
 Schon vorhandene Kontakte, auch gleichnamige, ergänzt der Abruf um diese Angaben. Was am Kontakt steht, bleibt, und was du in Haben geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach.
