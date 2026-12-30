@@ -41,7 +41,7 @@ export async function bekannteBelege(): Promise<Map<string, BekannterBeleg>> {
         gross: v.gross,
         vollerBetrag: sql<
           number | null
-        >`round(coalesce(${v.raw}#>>'{web,list,totalGrossAmount}', ${v.raw}#>>'{totalPrice,totalGrossAmount}')::numeric * 100)::int`,
+        >`round(coalesce(${v.raw}#>>'{web,list,totalGrossAmount}', ${v.raw}#>>'{totalPrice,totalGrossAmount}')::numeric * 100)::bigint`.mapWith(Number),
         payment: effectivePayment("lexoffice_vouchers"),
         stateAt: paymentStateAt("lexoffice_vouchers"),
         createdAt: v.createdAt,

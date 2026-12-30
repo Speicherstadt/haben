@@ -128,4 +128,14 @@ describe.skipIf(!testDatabaseUrl)("Archiv ohne JIT (Postgres)", () => {
     expect(heavy.length).toBeGreaterThan(0);
     expect(heavy.filter((p) => p.JIT).map((p) => p.JIT)).toEqual([]);
   }, 30_000);
+
+  it("Prüfung des Stands beim Übernehmen läuft ohne JIT", async () => {
+    const { takeOver } = await import("./legacy-open-uebernahme.ts");
+    const { legacyTakeoverCutoff } = await import("../auswertungen/index.ts");
+    const cutoff = await legacyTakeoverCutoff("2025-12-31");
+    const item = (await open.openLegacyItems("2025-12-31")).find((i) => i.direction === "ausgabe")!;
+    await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size) values (${item.id}, 'pdf', 'b.pdf', 'application/pdf', ${"a".repeat(64)}, 1)`;
+    const heavy = await heavyPlans(() => takeOver("test-user", item, cutoff));
+    expect(heavy.filter((p) => p.JIT)).toEqual([]);
+  }, 30_000);
 });

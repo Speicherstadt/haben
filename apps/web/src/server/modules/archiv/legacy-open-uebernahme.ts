@@ -54,11 +54,13 @@ export async function takeOver(actor: string, item: OpenLegacyItem, cutoff: Take
 
 /**
  * Zwischen Anzeige und Übernahme kann ein Abruf einen neuen Zahlungsstand oder eine gebuchte Fassung gebracht haben (#2645, #4516).
- * Sperrt den Beleg gegen einen laufenden Abruf und bricht ab, wenn der offene Betrag nicht mehr der angezeigte ist.
+ * Bricht ab, wenn der offene Betrag nicht mehr der angezeigte oder der Stand am Stichtag unklar ist. Erst nach der Sperre der
+ * Hash-Kette aufrufen: Sie hält jeden Abruf auf, eine Sperre auf dem Beleg davor verklemmte sich mit ihm.
  */
 async function assertStandUnveraendert(tx: Tx, item: OpenLegacyItem, cutoff: TakeoverCutoff): Promise<void> {
   const v = schema.lexofficeVouchers;
-  await tx.select({ id: v.id }).from(v).where(eq(v.id, item.id)).for("update");
+  // Die geschätzten Kosten der korrelierten Unterabfragen lösten sonst JIT aus (ohne-jit.ts)
+  await tx.execute(sql`set local jit = off`);
   const [stand] = await tx
     .select({
       source: v.source,
@@ -71,7 +73,8 @@ async function assertStandUnveraendert(tx: Tx, item: OpenLegacyItem, cutoff: Tak
     })
     .from(v)
     .where(and(eq(v.id, item.id), gueltigeFassung("lexoffice_vouchers")));
-  if (!stand || openStateAt(stand, cutoff.date).open !== item.open)
+  const heute = stand && openStateAt(stand, cutoff.date);
+  if (!heute || heute.issue || heute.open !== item.open)
     throw new TakeoverError("Der Stand dieses Postens hat sich inzwischen geändert. Bitte die Seite neu laden.");
 }
 
@@ -81,7 +84,6 @@ async function assertStandUnveraendert(tx: Tx, item: OpenLegacyItem, cutoff: Tak
  * anderen Tag zu buchen als angezeigt.
  */
 async function lockedCovering(tx: Tx, voucher: LegacyVoucher, item: OpenLegacyItem, cutoff: TakeoverCutoff) {
-  await assertStandUnveraendert(tx, item, cutoff);
   if (voucher.source === "import") {
     const [origin] = await tx
       .select({ source: schema.externalImports.source })
@@ -101,6 +103,7 @@ async function lockedCovering(tx: Tx, voucher: LegacyVoucher, item: OpenLegacyIt
   const covering = await stapelOpeningCovering(tx, voucher.date);
   const current = await legacyTakeoverCutoff(cutoff.fixed ? null : cutoff.date, tx);
   if (current.date !== cutoff.date) throw new TakeoverError("Der Stichtag hat sich inzwischen geändert. Bitte die Seite neu laden.");
+  await assertStandUnveraendert(tx, item, cutoff);
   return covering;
 }
 
