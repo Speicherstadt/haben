@@ -117,4 +117,87 @@ describe.skipIf(!testDatabaseUrl)("Umzug aus Lexware Office: kleinere Lücken (P
     const taken = await legacy.takeOverLegacyItem("test-user", item.id, "2025-12-31");
     expect(await sql`select supplier_name from documents where id = ${taken.id}`).toEqual([{ supplier_name: "Erika Musterfrau" }]);
   });
+
+  it("holt eine Datei, die in Lexware Office erst nach dem ersten Abruf dazukam", async () => {
+    account.list = [
+      listItem("OD-1", "purchaseinvoice"),
+      listItem("OD-2", "purchaseinvoice"),
+      listItem("OD-3", "purchaseinvoice"),
+      listItem("OD-4", "invoice"),
+      listItem("OD-5", "invoice"),
+    ];
+    for (const id of ["OD-1", "OD-2", "OD-3"]) account.docs[id] = purchase(id);
+    for (const id of ["OD-4", "OD-5"]) account.docs[id] = sales(id);
+    expect(await run()).toMatchObject({ imported: 5, files: 0, failed: [] });
+
+    // OD-1 bekommt eine Datei, OD-2 eine, die der Abruf nicht herausgibt, OD-4 ihr PDF, OD-3 und OD-5 bleiben ohne
+    account.docs["OD-1"] = purchase("OD-1", { files: ["datei-od-1"] });
+    account.docs["OD-2"] = purchase("OD-2", { files: ["datei-od-2"] });
+    account.files = new Set(["datei-od-1", "OD-4"]);
+    expect(await run()).toMatchObject({ imported: 0, nachgeladen: 2, files: 2, skipped: 3, failed: [] });
+    const states = async () =>
+      (
+        await sql`select v.number, (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files,
+          (select s.state from legacy_file_states s where s.voucher_id = v.id order by s.created_at desc, s.id desc limit 1) as state
+        from lexoffice_vouchers v where v.number like 'OD-%' order by v.number`
+      ).map((r) => [r.number, r.files, r.state]);
+    expect(await states()).toEqual([
+      ["OD-1", 1, "nachgeladen"],
+      ["OD-2", 0, "abruf_fehlgeschlagen"],
+      ["OD-3", 0, null],
+      ["OD-4", 1, "nachgeladen"],
+      ["OD-5", 0, null],
+    ]);
+
+    // Ein dritter Lauf holt nur noch, was fehlt
+    account.files.add("datei-od-2");
+    expect(await run()).toMatchObject({ nachgeladen: 1, files: 1, skipped: 4, failed: [] });
+    expect((await states())[1]).toEqual(["OD-2", 1, "nachgeladen"]);
+  });
+
+  it("hängt keine spätere Datei an einen Beleg, der in Lexware Office seit der Archivierung geändert ist", async () => {
+    account.list = [listItem("GE-1", "purchaseinvoice"), listItem("GE-2", "purchaseinvoice")];
+    account.docs["GE-1"] = purchase("GE-1");
+    account.docs["GE-2"] = purchase("GE-2", { files: ["datei-ge-2"] });
+    expect(await run()).toMatchObject({ imported: 2, files: 0 });
+
+    const changed = { totalGrossAmount: 1190, totalTaxAmount: 190, voucherItems: [{ amount: 1190, taxAmount: 190, taxRatePercent: 19, categoryId: "k1" }] };
+    account.docs["GE-1"] = purchase("GE-1", { ...changed, files: ["datei-ge-1"] });
+    account.docs["GE-2"] = purchase("GE-2", { ...changed, files: ["datei-ge-2"] });
+    account.files = new Set(["datei-ge-1", "datei-ge-2"]);
+    const second = await run();
+    expect(second).toMatchObject({ files: 0, failed: [{ number: "GE-1" }, { number: "GE-2" }] });
+    expect(second.failed[0]!.message).toContain("Seit der Archivierung in Lexware Office geändert");
+  });
+
+  it("läuft weiter, wenn ein Beleg ein unerwartetes Feld „ohneBeleg“ trägt", async () => {
+    account.list = [listItem("OB-1", "purchaseinvoice")];
+    account.docs["OB-1"] = purchase("OB-1", { ohneBeleg: "kaputt" });
+    await run();
+    expect(await run()).toMatchObject({ status: "fertig", skipped: 1 });
+  });
+
+  it("holt die neue Datei, wenn eine fehlgeschlagene in Lexware Office ersetzt wurde", async () => {
+    account.list = [listItem("ER-9", "purchaseinvoice")];
+    account.docs["ER-9"] = purchase("ER-9", { files: ["datei-alt"] });
+    expect(await run()).toMatchObject({ imported: 1, files: 0 });
+    account.docs["ER-9"] = purchase("ER-9", { files: ["datei-neu"] });
+    account.files = new Set(["datei-neu"]);
+    expect(await run()).toMatchObject({ nachgeladen: 1, files: 1, failed: [] });
+    await run();
+    expect(
+      await sql`select state from legacy_file_states s join lexoffice_vouchers v on v.id = s.voucher_id where v.number = 'ER-9' order by s.created_at, s.id`,
+    ).toEqual([{ state: "abruf_fehlgeschlagen" }, { state: "nachgeladen" }]);
+  });
+
+  it("vermerkt an einer Rechnung ohne Datei keinen Fehler, wenn nur der Abruf scheitert", async () => {
+    account.list = [listItem("OP-1", "invoice")];
+    account.docs["OP-1"] = sales("OP-1");
+    expect(await run()).toMatchObject({ imported: 1, files: 0 });
+    account.broken = new Set(["OP-1"]);
+    expect(await run()).toMatchObject({ skipped: 0, failed: [{ number: "OP-1" }] });
+    expect(await sql`select 1 from legacy_file_states s join lexoffice_vouchers v on v.id = s.voucher_id where v.number = 'OP-1'`).toHaveLength(0);
+    account.broken = new Set();
+    expect(await run()).toMatchObject({ skipped: 1, failed: [] });
+  });
 });
