@@ -1,4 +1,4 @@
-import { kontaktMitEmpfaenger } from "@haben/core";
+import { gekuerzterDateiname, kontaktMitEmpfaenger } from "@haben/core";
 import { readEInvoiceDocument, type Empfaenger } from "@haben/dokumente";
 import { z } from "zod";
 import type { TakenOverInvoice } from "./rechnung-uebernehmen.ts";
@@ -9,11 +9,13 @@ import type { TakenOverInvoice } from "./rechnung-uebernehmen.ts";
  * mit der Rechnung versiegelt; der Kontakt daneben bleibt der Schuldner.
  */
 
-const feld = z.string().trim().max(200).optional();
+const HOECHSTENS = 200;
+
+const feld = z.string().trim().max(HOECHSTENS).optional();
 
 /** Der Empfänger aus Formular oder REST-API, wenn die Datei keinen nennt */
 export const empfaengerSchema = z.strictObject({
-  name: z.string().trim().max(200),
+  name: z.string().trim().max(HOECHSTENS),
   strasse: feld,
   plz: feld,
   ort: feld,
@@ -32,11 +34,18 @@ function werte(element: Element, gefunden = new Map<string, Element>()): Map<str
   return gefunden;
 }
 
+/**
+ * Eine Zeile ohne Steuer- und Richtungszeichen, höchstens so lang wie aus dem Formular: Den Text der E-Rechnung bestimmt,
+ * wer bestellt hat, und festgeschrieben lässt er sich nicht mehr berichtigen
+ */
+const bereinigt = (wert = "") => gekuerzterDateiname(wert.replace(/\s+/g, " "), HOECHSTENS).trim();
+
 /** Nur die Angaben, die etwas enthalten; ohne Name gibt es keinen Empfänger */
 function ohneLeere({ name, ...rest }: Record<string, string | undefined>): Empfaenger | undefined {
-  if (!name?.trim()) return undefined;
-  const belegt = Object.entries(rest).flatMap(([schluessel, wert]) => (wert?.trim() ? [[schluessel, wert.trim()]] : []));
-  return { name: name.trim(), ...Object.fromEntries(belegt) };
+  const sauber = bereinigt(name);
+  if (!sauber) return undefined;
+  const belegt = Object.entries(rest).flatMap(([schluessel, wert]) => (bereinigt(wert) ? [[schluessel, bereinigt(wert)]] : []));
+  return { name: sauber, ...Object.fromEntries(belegt) };
 }
 
 /** Der Käufer (BG-7) der E-Rechnung; eine Datei, die sich nicht lesen lässt, nennt keinen */
