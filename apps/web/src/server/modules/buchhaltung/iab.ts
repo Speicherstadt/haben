@@ -322,7 +322,8 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db, betrieb?: stri
   };
   const offeneIabReste =
     jahr + 3 < wirtschaftsjahrZu(germanDay(), { beginnMonat: company.wirtschaftsjahrBeginn }).jahr
-      ? (await iabBestand(q)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0 && dazu(row)).length
+      ? // Stand am Ende der Frist (§ 7g Abs. 3 EStG): Eine Anlage, die dann noch im Bau ist, hat nichts hinzugerechnet (#3466)
+        (await iabBestand(q, jahr + 3)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0 && dazu(row)).length
       : 0;
   return {
     offeneIabReste,
