@@ -4,7 +4,7 @@ import { methodChoices } from "../../../components/AssetFormTeile.tsx";
 
 vi.mock("../../../server/functions/assets.ts", () => ({ completeAssetFn: null, getAssetDetail: null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-import { completionKindPatch } from "./-fertigstellen.tsx";
+import { completionDateError, completionKindPatch } from "./-fertigstellen.tsx";
 
 /*
  * Formular „Fertigstellen“ (#3466): Ein Wechsel der Art zieht Abschreibung und Nutzungsdauer nach wie im AssetForm (kindPatch),
@@ -22,5 +22,15 @@ describe("Fertigstellen: Wechsel der Art", () => {
     for (const kind of Object.keys(ASSET_KINDS) as AssetKind[]) {
       for (const elektro of [true, false]) expect(methodChoices(kind, true, elektro)).toContain(completionKindPatch(kind, elektro).method);
     }
+  });
+});
+
+describe("Fertigstellen: Tag der Fertigstellung", () => {
+  it("meldet am Feld einen Tag in der Zukunft und einen vor den letzten Kosten", () => {
+    expect(completionDateError("", "2026-09-20", "2027-02-15")).toMatch(/Trag den Tag ein/);
+    expect(completionDateError("2027-02-16", "2026-09-20", "2027-02-15")).toMatch(/in der Zukunft/);
+    expect(completionDateError("2026-09-19", "2026-09-20", "2027-02-15")).toBe("Die Fertigstellung liegt vor den letzten Kosten vom 20.09.2026.");
+    expect(completionDateError("2026-09-20", "2026-09-20", "2027-02-15")).toBeNull();
+    expect(completionDateError("2027-02-15", "2026-09-20", "2027-02-15")).toBeNull();
   });
 });

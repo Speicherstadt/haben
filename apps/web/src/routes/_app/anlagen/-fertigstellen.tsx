@@ -6,16 +6,17 @@ import {
   assetAccount,
   formatEuro,
   constructionCost,
+  germanDay,
   lastCostDate,
   usesUsefulLife,
 } from "@haben/core";
 import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
-import { AnlageDatumFeld } from "../../../components/AnlageDatumFeld.tsx";
 import { kindPatch } from "../../../components/AssetForm.tsx";
 import { methodChoices } from "../../../components/AssetFormTeile.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
 import { Nutzungsdauer } from "../../../components/Nutzungsdauer.tsx";
 import { Select } from "../../../components/Select.tsx";
@@ -70,6 +71,14 @@ export function completionKindPatch(kind: AssetKind, elektroOffered: boolean): {
   return { kind, method: method && choices.includes(method) ? method : choices[0]!, ...(years === undefined ? {} : { years }) };
 }
 
+/** Fehler am Tag der Fertigstellung, wie completionIssues auf dem Server: nicht vor den letzten Kosten, nicht nach heute */
+export function completionDateError(date: string, letzteKosten: string, heute: string): string | null {
+  if (!date) return "Trag den Tag ein, ab dem die Anlage genutzt werden kann.";
+  if (date > heute) return "Die Fertigstellung liegt in der Zukunft; trag sie ein, sobald die Anlage genutzt werden kann.";
+  if (date < letzteKosten) return `Die Fertigstellung liegt vor den letzten Kosten vom ${formatDate(letzteKosten)}.`;
+  return null;
+}
+
 /** Formular „Fertigstellen“ mit Rückfrage; die Umbuchung lässt sich nicht zurücknehmen */
 export function CompleteAsset({
   asset,
@@ -97,8 +106,10 @@ export function CompleteAsset({
   const [years, setYears] = useState(asset.usefulLifeMonths ? String(asset.usefulLifeMonths / 12) : "");
   const [fragen, setFragen] = useState(false);
   const usefulLifeMonths = usesUsefulLife(method) ? parseUsefulLifeMonths(years) : null;
+  const letzteKosten = lastCostDate(asset.constructionStart!, asset.additions);
+  const heute = germanDay();
   const { form, error, check } = useSubmitCheck({
-    date: date ? null : "Trag den Tag ein, ab dem die Anlage genutzt werden kann.",
+    date: completionDateError(date, letzteKosten, heute),
     years: usesUsefulLife(method) && !usefulLifeMonths ? "Trag die Nutzungsdauer in Jahren ein, etwa 3 oder 2,5." : null,
   });
   const kosten = constructionCost(asset.cost, asset.additions);
@@ -118,9 +129,7 @@ export function CompleteAsset({
       <form ref={form} noValidate className="stack" onSubmit={submit}>
         <fieldset className="stack fieldset-plain" disabled={busy}>
           <Field label="Fertiggestellt am" error={error("date")}>
-            {(control) => (
-              <AnlageDatumFeld {...control} value={date} onChange={setDate} min={lastCostDate(asset.constructionStart!, asset.additions)} required />
-            )}
+            {(control) => <DatumFeld {...control} value={date} onChange={setDate} min={letzteKosten} max={heute} required />}
           </Field>
           <div className="form-row cols-2">
             <Field label="Art" className="asset-wahl">
