@@ -1,7 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
+import { Accordion } from "../Accordion.tsx";
 import { formatDateTime } from "../../lib/format.ts";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { useAction } from "../../lib/use-action.ts";
 import type { getLegacyVoucher } from "../../server/functions/archiv-beleg.ts";
 import { confirmLegacyWithoutFile, revokeLegacyConfirmation, uploadLexofficeXml } from "../../server/functions/dateistand.ts";
@@ -82,7 +84,7 @@ export function MissingFileBanner({
 
 /** Karte mit Stand, Verlauf, der Bestätigung „ohne Datei“ und ihrer Rücknahme (#1317) */
 export function FileStateCard({ voucherId, fileState, product, facts }: { voucherId: string; fileState: FileState; product: string; facts: ConfirmFact[] }) {
-  // Ohne Verlauf gibt es nichts zu zeigen, außer es lässt sich etwas bestätigen (Buchung ohne Beleg aus dem Stapel)
+  // Ohne Verlauf gibt es nichts zu zeigen, außer es lässt sich etwas bestätigen (Buchung ohne Beleg aus dem Stapel) oder ein XML nachreichen
   if (fileState.history.length === 0 && !fileState.canConfirmWithoutFile && !fileState.canAttachXml) return null;
   const look = LOOK[fileState.status];
   return (
@@ -104,7 +106,7 @@ export function FileStateCard({ voucherId, fileState, product, facts }: { vouche
       )}
       {fileState.status === "ohne_datei_bestaetigt" && <RevokeConfirmation voucherId={voucherId} facts={facts} ohneBeleg={fileState.ohneBeleg} />}
       {fileState.canAttachOriginal && <PapierkramOriginalForm voucherId={voucherId} />}
-      {fileState.canAttachXml && <LexofficeXml voucherId={voucherId} fehlt={fileState.status === "anhang_fehlt"} />}
+      <LexofficeXml voucherId={voucherId} moeglich={fileState.canAttachXml} fehlt={fileState.status === "anhang_fehlt"} />
     </section>
   );
 }
@@ -148,36 +150,34 @@ function PapierkramOriginalForm({ voucherId }: { voucherId: string }) {
   );
 }
 
-/** Weiß Haben, dass das XML fehlt, steht das Formular offen da; sonst zugeklappt, denn die meisten Belege haben keines */
-function LexofficeXml({ voucherId, fehlt }: { voucherId: string; fehlt: boolean }) {
-  const [offen, setOffen] = useState(false);
-  if (fehlt) return <LexofficeXmlForm voucherId={voucherId} />;
-  return (
-    <EinklappAbschnitt id="lexoffice-xml" titel="XML einer E-Rechnung nachreichen" offen={offen} onOffen={setOffen}>
-      <LexofficeXmlForm voucherId={voucherId} />
-    </EinklappAbschnitt>
-  );
-}
-
-/** XML einer Rechnung aus Lexware Office (#4515); mit dem XML ist der Dateistand vollständig und das Formular weg */
-function LexofficeXmlForm({ voucherId }: { voucherId: string }) {
+/**
+ * XML einer XRechnung aus Lexware Office (#4515). Weiß Haben, dass es fehlt, steht das Formular offen da, sonst zugeklappt: Die
+ * meisten Belege brauchen keines. Mit dem XML verschwindet das Formular, die Meldung bleibt stehen.
+ */
+function LexofficeXml({ voucherId, moeglich, fehlt }: { voucherId: string; moeglich: boolean; fehlt: boolean }) {
   const router = useRouter();
   const upload = useServerFn(uploadLexofficeXml);
   const action = useAction();
+  const [offen, setOffen] = useState(false);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
+    const formular = event.currentTarget;
+    const data = new FormData(formular);
     data.set("id", voucherId);
     void action.run(async () => {
       await upload({ data });
-      await router.invalidate();
+      await router.invalidate({ sync: true });
+      action.setNotice(meldungMitFokus("XML nachgereicht.", formular));
     });
   }
 
-  return (
+  const formular = (
     <form className="stack" onSubmit={nachPruefung(onSubmit)} noValidate>
-      <Field label="XML der E-Rechnung" hint="Das XML dieser Rechnung aus Lexware Office, bis 20 MB.">
+      <Field
+        label="XML der E-Rechnung"
+        hint={fehlt ? "Aus Lexware Office, bis 20 MB." : "Nur bei einer XRechnung nötig; bei ZUGFeRD steckt das XML im PDF. Bis 20 MB."}
+      >
         {(control) => <FilePicker {...control} name="file" accept=".xml" required disabled={action.busy} />}
       </Field>
       <div className="actions">
@@ -185,8 +185,20 @@ function LexofficeXmlForm({ voucherId }: { voucherId: string }) {
           XML nachreichen
         </button>
       </div>
-      <NoticeBanner notice={action.notice} />
     </form>
+  );
+  return (
+    <>
+      {moeglich && fehlt && formular}
+      {moeglich && !fehlt && (
+        <Accordion inKarte>
+          <EinklappAbschnitt id="lexoffice-xml" titel="XML einer XRechnung nachreichen" offen={offen} onOffen={setOffen}>
+            {formular}
+          </EinklappAbschnitt>
+        </Accordion>
+      )}
+      <NoticeBanner notice={action.notice} />
+    </>
   );
 }
 

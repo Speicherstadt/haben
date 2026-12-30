@@ -139,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Sicherung: XML verschickter X
     expect(await fileCheck()).toMatchObject({ ok: false, detail: "1 mit fehlendem Anhang" });
     const { fileState } = (await archive.legacyVoucherDetail(id))!;
     expect(fileState).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
-    expect(fileState.reloadIssue).toBe("Das XML der E-Rechnung fehlt. Lade es in Lexware Office herunter und reiche es in der Belegansicht nach.");
+    expect(fileState.reloadIssue).toBe("Das XML der E-Rechnung fehlt. Lade es in Lexware Office herunter und reiche es am Beleg unter „Dateistand“ nach.");
   });
 
   it("nimmt beim Nachreichen nur das XML dieser Rechnung an", async () => {

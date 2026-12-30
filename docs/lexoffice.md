@@ -100,9 +100,10 @@ Eine Sicherung, die älter ist als der Stand in Haben, ändert an vorhandenen Be
 
 Bei einer XRechnung ist das XML das Original; das PDF dazu erzeugt Lexware Office nur als [Ansicht](https://developers.lexware.io/docs/#invoices-endpoint-download-an-invoice-file). Bewahre deshalb das XML auf ([§ 14b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)). Bei ZUGFeRD steckt es im PDF.
 
-- **Public API:** Das XML kommt mit, bei empfangenen Rechnungen neben der PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, ergänzt ein weiterer Abruf das XML nicht.
-- **Sicherung aus der Web-Oberfläche:** Bei empfangenen Rechnungen kommt das XML mit, bei deinen eigenen nicht. Erkennt Haben eine eigene XRechnung, steht am Beleg und im Abgleich „Anhang fehlt“, und als offener Posten lässt sie sich erst mit dem XML übernehmen. 
-Ein XML, das fehlt, lädst du in Lexware Office herunter und reichst es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Haben nimmt es an, wenn die Rechnungsnummer übereinstimmt.
+- **Public API:** Das XML kommt mit, dazu die PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, ergänzt ein weiterer Abruf das XML nicht.
+- **Sicherung aus der Web-Oberfläche:** Bei empfangenen Rechnungen kommt das XML mit, bei deinen eigenen nicht. Erkennt Haben eine eigene XRechnung, steht am Beleg „Anhang fehlt“, der Abgleich zählt sie mit, und als offener Posten lässt sie sich erst mit dem XML übernehmen.
+
+Fehlt ein XML, lade es in Lexware Office herunter und reiche es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Die Rechnungsnummer muss übereinstimmen.
 
 Woran die Web-Oberfläche eine XRechnung kennzeichnet, ist nicht dokumentiert und an keinem echten Konto geprüft. Sieh deshalb vor der Kündigung selbst nach, ob zu jeder XRechnung das XML im Archiv liegt.
 

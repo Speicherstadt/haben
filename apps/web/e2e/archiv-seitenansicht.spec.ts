@@ -205,7 +205,9 @@ test("Archiv: fehlendes XML einer XRechnung aus Lexware Office nachreichen (#451
       .setInputFiles(fileURLToPath(new URL("../../../packages/dokumente/test-fixtures/e-rechnung/abschlag-xrechnung-ubl.xml", import.meta.url)));
     await stand.getByRole("button", { name: "XML nachreichen" }).click();
     await expect(stand).toContainText("Vollständig");
+    // Knopf und Formular sind weg: Der Fokus steht auf der Meldung
     await expect(stand.getByRole("button", { name: "XML nachreichen" })).toHaveCount(0);
+    await expect(stand.getByRole("status").filter({ hasText: "XML nachgereicht." })).toBeFocused();
     await expect(page.getByRole("radio", { name: "E-Rechnung (XML)" })).toBeAttached();
   } finally {
     await altbelegEntfernen(sql, lauf, beleg);
