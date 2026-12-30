@@ -29,13 +29,15 @@ import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { Status } from "../../../components/Status.tsx";
 import { CompletedCosts, CompleteAsset, ConstructionCosts } from "./-fertigstellen.tsx";
 import { KostenTabelle } from "./-kosten-tabelle.tsx";
+// Die Kosten stehen als .report-table (KostenTabelle); deren Regeln liegen in auswertungen.css
+import reportStyles from "../../../styles/auswertungen.css?url";
 
 export const Route = createFileRoute("/_app/anlagen/$id")({
   loader: async ({ params }) => {
     const [detail, centers] = await Promise.all([getAssetDetail({ data: params.id }), getCostCenters()]);
     return { ...detail, costCenters: centers };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.asset.name ?? "Anlage") }] }),
+  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.asset.name ?? "Anlage") }], links: [{ rel: "stylesheet", href: reportStyles }] }),
   component: AssetPage,
 });
 
