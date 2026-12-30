@@ -14,6 +14,7 @@ import { finalizeIssues } from "./invoice-finalize.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import { lastFinalizedByCircle } from "./number-counter.ts";
+import { manualDispatchesFor } from "./manual-dispatch.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 
@@ -35,9 +36,10 @@ const NICHT_IM_LAUF = "Gehört nicht mehr zu diesem Lauf.";
 const GEAENDERT = "Der Entwurf wurde seit der Prüfung geändert. Prüfe den Lauf noch einmal.";
 
 const SCHON_FEST = "Ist inzwischen schon festgeschrieben. Eine fehlende E-Mail sendest du unten nach.";
+const MARKIERT = "Ist inzwischen als versendet markiert. Keine Mail gesendet.";
 const MIT_ANHAENGEN = "Hat zusätzliche Anhänge. Sie gehen nur mit, wenn du die Rechnung einzeln sendest.";
 
-const { invoices, contacts, mailLog } = schema;
+const { invoices, contacts, mailLog, manualDispatches } = schema;
 
 /**
  * Quellen ohne gemeinsame Freigabe: Mit FREMDSYSTEM stehen dort festgeschriebene und versendete Rechnungen, für die hier nichts
@@ -51,7 +53,9 @@ const imLauf = ({ quelle, datum }: Lauf) => and(ausQuelle, eq(invoices.externalS
 
 const mailVersuch = (ok: boolean) =>
   sql`exists (select 1 from ${mailLog} where ${mailLog.invoiceId} = ${invoices.id} and ${mailLog.kind} = 'rechnung' and ${mailLog.ok} = ${ok})`;
-const ohneMail = sql`${invoices.status} = 'final' and not ${mailVersuch(true)} and ${invoices.id} not in (${cancelledIds})`;
+// Von Hand als versendet markiert (#4488): schon beim Kunden, eine Mail von hier käme doppelt
+const markiert = sql`exists (select 1 from ${manualDispatches} where ${manualDispatches.invoiceId} = ${invoices.id})`;
+const ohneMail = sql`${invoices.status} = 'final' and not ${mailVersuch(true)} and not ${markiert} and ${invoices.id} not in (${cancelledIds})`;
 
 /** Läufe mit offenen Entwürfen oder gescheiterten E-Mails, der jüngste zuerst */
 export async function freigabeLaeufe(): Promise<(Lauf & { entwuerfe: number; fehlgeschlagen: number })[]> {
@@ -220,11 +224,11 @@ export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: 
 async function sendeNach(actor: string, id: string, lauf: Lauf): Promise<Freigabe> {
   const invoice = (await getInvoice(id))?.invoice;
   if (!invoice || invoice.status === "draft" || !gehoertDazu(invoice, lauf)) return abgelehnt(id, NICHT_IM_LAUF);
-  const problem = await versandProblem(invoice);
+  const problem = (await manualDispatchesFor([id])).has(id) ? MARKIERT : await versandProblem(invoice);
   return { id, nummer: invoice.number, fehler: null, versand: problem ? { status: "fehlgeschlagen", fehler: problem } : await sendOnce(actor, id) };
 }
 
-/** Holt den Versand festgeschriebener Rechnungen des Laufs nach; was schon gegangen oder storniert ist, bleibt liegen */
+/** Holt den Versand festgeschriebener Rechnungen des Laufs nach; was schon gegangen, als versendet markiert oder storniert ist, bleibt liegen */
 export async function sendeFreigegebene(actor: string, ids: readonly string[], lauf: Lauf): Promise<Freigabe[]> {
   const ergebnis: Freigabe[] = [];
   for (const id of ids) {
