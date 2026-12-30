@@ -48,7 +48,7 @@ function fakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unk
     calls.push(path);
     if (new Headers(init?.headers).get("authorization") !== "Bearer schluessel-1234567890-abcdefghij") return json({ message: "Unauthorized" }, 401);
     if (path === "/profile") return json(fixture("profile.json"));
-    if (path === "/articles") return json({ content: [], last: true });
+    if (path === "/articles" || path === "/recurring-templates") return json({ content: [], last: true });
     if (path === "/posting-categories") {
       return json([
         { id: "16d04a28-b1d0-11e6-b4e8-8f6d5b2f9e0a", name: "Bürobedarf", type: "outgo", contactRequired: false, splitAllowed: true, groupName: "Büro" },
@@ -56,7 +56,6 @@ function fakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unk
     }
     if (path === "/contacts")
       return json(page(url.searchParams.get("page") === "0" ? (options.contacts ?? [fixture("contact-company.json"), fixture("contact-person.json")]) : []));
-    if (path === "/recurring-templates") return json(page([]));
     if (path === "/voucherlist") {
       if (url.searchParams.get("archived") === "true") return json(page([]));
       return json(
