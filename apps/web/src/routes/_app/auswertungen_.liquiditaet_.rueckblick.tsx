@@ -4,6 +4,7 @@ import { z } from "zod/mini";
 import { Field } from "../../components/Field.tsx";
 import { LiquiditaetRueckblick, RueckblickLeer } from "../../components/LiquiditaetRueckblick.tsx";
 import { formatDate } from "../../lib/format.ts";
+import { rueckblickExportAdresse } from "../../lib/liquiditaet-export.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
 import { getLiquiditaetsRueckblick } from "../../server/functions/liquiditaet.ts";
 import styles from "../../styles/auswertungen.css?url";
@@ -72,6 +73,13 @@ function RueckblickPage() {
                 </select>
               )}
             </Field>
+            {/* Export (#2539): die gewählte Aufnahme und das Raster als CSV oder PDF (A4 quer), ohne Dialog */}
+            <a className="btn" href={rueckblickExportAdresse("csv", { aufnahme: rueckblick.datum, raster })} download>
+              CSV
+            </a>
+            <a className="btn" href={rueckblickExportAdresse("pdf", { aufnahme: rueckblick.datum, raster })} download>
+              PDF
+            </a>
           </div>
         )}
       </div>

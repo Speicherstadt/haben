@@ -3,7 +3,6 @@ import {
   ALLE_PLANPOSTEN,
   SZENARIO_TAGE,
   SZENARIO_TAGE_MAX,
-  ohnePlanpostenText,
   szenarioHinweisText,
   szenarioKundeName,
   type NachDemEnde,

@@ -218,7 +218,15 @@ export function rueckblickGruendeZeilen(
 ): { label: string; erwartet: Cents; tatsaechlich: Cents | null; abweichung: Cents | null; hint?: string }[] {
   return [
     ...(g.start !== 0
-      ? [{ label: "Startstand", erwartet: start.erwartet, tatsaechlich: start.tatsaechlich, abweichung: g.start, hint: "Stand vor der Aufnahme nachträglich geändert" }]
+      ? [
+          {
+            label: "Startstand",
+            erwartet: start.erwartet,
+            tatsaechlich: start.tatsaechlich,
+            abweichung: g.start,
+            hint: "Stand vor der Aufnahme nachträglich geändert",
+          },
+        ]
       : []),
     ...g.zeilen.map((z) => ({ label: RUECKBLICK_GRUPPEN[z.gruppe], erwartet: z.erwartet, tatsaechlich: z.tatsaechlich, abweichung: z.abweichung })),
   ];
