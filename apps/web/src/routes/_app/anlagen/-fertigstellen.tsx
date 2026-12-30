@@ -11,7 +11,7 @@ import {
 } from "@haben/core";
 import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { AnlageDatumFeld } from "../../../components/AnlageDatumFeld.tsx";
 import { kindPatch } from "../../../components/AssetForm.tsx";
 import { methodChoices } from "../../../components/AssetFormTeile.tsx";
@@ -20,7 +20,9 @@ import { Field } from "../../../components/Field.tsx";
 import { Nutzungsdauer } from "../../../components/Nutzungsdauer.tsx";
 import { Select } from "../../../components/Select.tsx";
 import { formatDate, parseUsefulLifeMonths } from "../../../lib/format.ts";
+import { meldungMitFokus } from "../../../lib/fokus-woanders.ts";
 import type { useAction } from "../../../lib/use-action.ts";
+import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { completeAssetFn, type getAssetDetail } from "../../../server/functions/assets.ts";
 
@@ -74,13 +76,19 @@ export function CompleteAsset({
   elektroOffered,
   busy,
   run,
+  setNotice,
 }: {
   asset: Asset;
   elektroOffered: boolean;
   busy: boolean;
   run: ReturnType<typeof useAction>["run"];
+  setNotice: ReturnType<typeof useAction>["setNotice"];
 }) {
   const router = useRouter();
+  // Mit der Fertigstellung verschwindet die Karte samt Knopf; der Fokus geht dann auf die Meldung (DESIGN.md, Gesperrte Knöpfe)
+  const karte = useRef<HTMLElement>(null);
+  // Scheitert die Fertigstellung, steht der Fokus wieder dort, wo er vor dem Sperren war
+  useFokusNachSperre(busy);
   const { kontenrahmen } = useRouteContext({ from: "/_app" });
   const completeAsset = useServerFn(completeAssetFn);
   const [date, setDate] = useState("");
@@ -101,7 +109,7 @@ export function CompleteAsset({
   }
 
   return (
-    <section className="card stack" aria-labelledby="fertig-heading">
+    <section ref={karte} className="card stack" aria-labelledby="fertig-heading">
       <h2 id="fertig-heading">Fertigstellen</h2>
       <p className="small muted" style={{ margin: 0 }}>
         Fertig ist die Anlage, sobald du sie wie vorgesehen nutzen kannst. Ab dem Monat der Fertigstellung wird sie abgeschrieben; Haben bucht die Kosten dann
@@ -164,7 +172,7 @@ export function CompleteAsset({
           run(async () => {
             await completeAsset({ data: { id: asset.id, completion: { date, kind, method, usefulLifeMonths } } });
             await router.invalidate({ sync: true });
-          }, "Fertiggestellt und umgebucht.")
+          }).then((ok) => ok && setNotice(meldungMitFokus("Fertiggestellt und umgebucht.", karte.current)))
         }
         onClose={() => setFragen(false)}
       >

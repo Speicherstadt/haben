@@ -44,7 +44,7 @@ function AssetPage() {
   const wjahr = (date: string) => wirtschaftsjahrNummer(date, wirtschaftsjahrBeginn);
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
-  const { busy, notice, run } = useAction();
+  const { busy, notice, setNotice, run } = useAction();
   const initial = assetValues(asset);
   const firstYear = wjahr(asset.acquisitionDate);
   // Neue Angaben, auch aus einem anderen Tab, stehen in initial. Nach dem eigenen Speichern
@@ -78,7 +78,7 @@ function AssetPage() {
         {underConstruction ? (
           <div className="stack">
             <ConstructionCosts asset={asset} />
-            <CompleteAsset asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} />
+            <CompleteAsset asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} setNotice={setNotice} />
           </div>
         ) : (
           <DepreciationPlan />
