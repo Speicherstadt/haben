@@ -112,7 +112,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
     expect(atKreis.map((p) => p.name)).toEqual(["Eva Eigen"]);
     const tax = "lexoffice: Nur vormittags\nSteuernummer: 12/345/67890";
     const expected = [
-      "lexoffice: Weiterer Ansprechpartner: Mia Muster, mia@amt.example, 030 5\nWeiterer Ansprechpartner: Ole Probe",
+      "lexoffice: Leitweg-ID in Lexware Office: 04011000-1234512345-35\nWeiterer Ansprechpartner: Mia Muster, mia@amt.example, 030 5\nWeiterer Ansprechpartner: Ole Probe",
       `${tax}\nWeitere E-Mail-Adresse: info@amt.example`,
       `${tax}\nWeitere Telefonnummer: 030 1\nWeitere Telefonnummer: 0170 1\nWeitere Telefonnummer: 030 99`,
     ].sort();
@@ -175,7 +175,10 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Kontaktdaten (Postgres)", () 
         "E-Mail-Adresse „keine-adresse“ von Mia Muster; Telefonnummer „keine Nummer“ von Mia Muster",
     ]);
     expect([...(await persons())]).toEqual([{ name: "Mia Muster", email: "", telefon: "", is_default: false }]);
-    expect((await notes()).sort()).toEqual(["lexoffice: Käuferreferenz: Einkauf 9", "lexoffice: Tor 2\nSteuernummer: 12/345/67890"]);
+    expect((await notes()).sort()).toEqual([
+      "lexoffice: Käuferreferenz: Einkauf 9\nWeiterer Ansprechpartner: Mia Muster, keine-adresse, keine Nummer",
+      "lexoffice: Tor 2\nSteuernummer: 12/345/67890\nWeitere E-Mail-Adresse: kaputt",
+    ]);
   });
 
   it("nennt Ansprechpartner und Bankverbindungen, die nur in der Sicherung stehen, solange sie in Haben fehlen", async () => {

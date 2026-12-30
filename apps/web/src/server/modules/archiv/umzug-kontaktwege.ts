@@ -16,7 +16,8 @@ import { kommunikationSchema } from "../stammdaten/index.ts";
 /*
  * E-Mail-Adressen, Telefonnummern und Webseiten der Kontakte aus sevDesk (#916) und Lexware Office (#4517), Zuordnung in
  * packages/import. Haben ergänzt nur: Was am Kontakt steht, bleibt mit seinem Zweck, und was dort einmal stand und in
- * Haben geändert oder entfernt wurde, kommt nicht wieder. Aus Lexware Office kommen Werte nur in ein leeres Feld (`onlyEmpty`). Das zeigen die früheren Stände in contact_versions.
+ * Haben geändert oder entfernt wurde, kommt nicht wieder. Das zeigen die früheren Stände in contact_versions. Aus Lexware Office kommen Werte
+ * nur in ein leeres Feld (`onlyEmpty`).
  */
 
 const TYPE_LABELS: Record<KommunikationArt, string> = { email: "E-Mail-Adresse", telefon: "Telefonnummer", webseite: "Webseite" };
@@ -63,8 +64,9 @@ export type OfferRecipient = { before: string; after: string };
  * Ergänzt die Kontaktwege eines Kontakts. Gibt zurück, was fehlt und warum, und `hint`, wenn Belege danach an andere
  * Adressen gehen als vorher: Eine zweite allgemeine Adresse bekommt sie mit, auch beim automatischen Versand. Was Haben nicht
  * annimmt, steht nur da, wenn dieser Lauf den Kontakt ergänzt oder dem Kontakt diese Art ganz fehlt: Sonst bliebe der Abruf für
- * immer offen, auch wenn der richtige Wert längst in Haben steht. `overflow` sind gültige Werte, die nicht an den Kontakt
- * kommen: über der Höchstzahl je Art und mit `onlyEmpty` alle einer Art, die der Kontakt schon hat. Die bleibt dann, wie sie ist.
+ * immer offen, auch wenn der richtige Wert längst in Haben steht. `overflow` sind neue Werte, die nicht an den Kontakt
+ * kommen: gültige über der Höchstzahl je Art und mit `onlyEmpty` alle ungültigen und alle einer Art, die der Kontakt schon hat.
+ * Diese Art bleibt dann, wie sie ist, und steht nicht in `problems`.
  */
 export async function addContactWays(
   tx: Tx,
@@ -79,10 +81,14 @@ export async function addContactWays(
   const reject = (way: KommunikationEintrag, reason: string) =>
     rejected.set(keyOf(way), { art: way.art, problem: `${TYPE_LABELS[way.art]} „${way.wert}“: ${reason}` });
   const incoming: KommunikationEintrag[] = [];
+  const overflow: KommunikationEintrag[] = [];
   for (const way of ways) {
     const checked = kommunikationSchema.safeParse([way]);
     if (checked.success) incoming.push(...checked.data);
-    else reject(way, checked.error.issues[0]!.message);
+    else {
+      reject(way, checked.error.issues[0]!.message);
+      if (onlyEmpty) overflow.push(way);
+    }
   }
   const before = kontaktwege(contact!);
   const current = onlyEmpty ? before : currentWays(contact!, incoming);
@@ -92,7 +98,6 @@ export async function addContactWays(
   const invalid = onlyEmpty ? [] : invalidMails(current, fresh);
   for (const way of invalid) reject(way, "ungültig, deshalb am Kontakt entfernt");
   const added = current.filter((way) => !invalid.includes(way));
-  const overflow: KommunikationEintrag[] = [];
   for (const way of fresh) {
     if (isFilled(way.art)) overflow.push(way);
     else if (added.filter((e) => e.art === way.art).length < MAX_KOMMUNIKATION_JE_ART) added.push(way);
@@ -101,10 +106,11 @@ export async function addContactWays(
       overflow.push(way);
     }
   }
-  const after = withOfferRecipient(contact!, added);
+  const after = isFilled("email") ? added : withOfferRecipient(contact!, added);
   const text = (list: KommunikationEintrag[]) => list.map((e) => `${keyOf(e)} ${e.zweck}`).join("\n");
   const changed = text(after) !== text(before);
   const problems = [...rejected.values()]
+    .filter((r) => !isFilled(r.art))
     .filter((r) => changed || contact!.kommunikation.length === 0 || !after.some((e) => e.art === r.art))
     .map((r) => r.problem);
   const hint = recipientHint(before, after, offerRecipient);
@@ -126,7 +132,9 @@ function recipientHint(before: KommunikationEintrag[], after: KommunikationEintr
     const recipients = (ways: KommunikationEintrag[], person: string) => (versand === "angebot" && person ? [person] : empfaengerFuer(ways, versand));
     const [old, now] = [recipients(before, offer.before), recipients(after, offer.after)];
     if (joinEmails(old).toLowerCase() === joinEmails(now).toLowerCase() || (old.length === 0 && now.length < 2)) continue;
-    const change = `gehen an ${joinEmails(now)}${old.length > 0 ? ` statt an ${joinEmails(old)}` : ""}.`;
+    const previous = old.length > 0 ? ` statt an ${joinEmails(old)}` : "";
+    // Fällt die einzige passende Adresse als ungültig weg, bleibt kein Empfänger
+    const change = now.length > 0 ? `gehen an ${joinEmails(now)}${previous}.` : `haben keinen Empfänger mehr, bisher ${joinEmails(old)}.`;
     changes.set(change, [...(changes.get(change) ?? []), DISPATCH_LABELS[versand]]);
   }
   if (changes.size === 0) return null;

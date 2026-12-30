@@ -10,13 +10,12 @@ import { storableText } from "./umzug-gemeinsam.ts";
 import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
 
 /*
- * Kontakte aus Lexware Office beim Abruf (lexoffice.ts): neu anlegen, über den Namen verknüpfen oder ergänzen. Kontaktwege
- * und Ansprechpartner kommen dazu, Leitweg-ID und unsere Lieferantennummer füllen nur ein leeres Feld (#4517). Was in Haben
- * geändert, geleert oder gelöscht wurde, bringt ein weiterer Lauf nicht zurück. Was Haben nicht annimmt, nennt der Abruf in
+ * Kontakte aus Lexware Office beim Abruf (lexoffice.ts): neu anlegen, über den Namen verknüpfen oder ergänzen. Bei einem
+ * vorhandenen füllt der Abruf nur leere Felder, was dort nicht hineinpasst, steht in einer Notiz (#4517). Was in Haben geändert, geleert oder gelöscht wurde, bringt ein weiterer Lauf nicht zurück. Was Haben nicht annimmt, nennt der Abruf in
  * der Liste der fehlgeschlagenen Belege; angelegt ist der Kontakt trotzdem.
  */
 
-/** Kontaktwege über der Höchstzahl je Art stehen in der Notiz, sonst gingen sie mit dem Konto in Lexware Office verloren */
+/** Kontaktwege, die nicht an den Kontakt kommen, stehen in der Notiz, sonst gingen sie mit dem Konto in Lexware Office verloren */
 const OVERFLOW_LABELS: Record<KommunikationArt, string> = { email: "Weitere E-Mail-Adresse", telefon: "Weitere Telefonnummer", webseite: "Weitere Webseite" };
 
 const UNREAD = { personen: "Ansprechpartner", bankverbindung: "Bankverbindungen" } as const;
@@ -37,29 +36,17 @@ export async function importLexofficeContacts(
     const raw = storableText(source);
     const contact = mapContact(raw);
     const details = mapLexContactDetails(raw);
-    const { id, problems, hint, missing, overflow, morePersons } = await withActor(actor, async (tx) => {
+    const { id, problems, hint, missing, overflow, otherNumbers, morePersons } = await withActor(actor, async (tx) => {
       const contactId = await findOrCreate(tx, contact, progress);
       return { id: contactId, ...(await supplement(tx, actor, contactId, details, isKnownPerson)) };
     });
     // Lexware Office nennt keine Zeit der Notiz
     const text = [details.note, ...overflow.map((way) => `${OVERFLOW_LABELS[way.art]}: ${way.wert}`)].filter(Boolean).join("\n");
     if (text) notes.push({ contactId: id, externalId: contact.lexofficeId, text, createdAt: new Date() });
-    // Eigene Notiz: Die Sicherung nennt die Käuferreferenz nicht und kürzte sonst die Notiz aus einem Abruf über die API
-    if (details.kaeuferreferenz)
-      notes.push({
-        contactId: id,
-        externalId: `${contact.lexofficeId}/kaeuferreferenz`,
-        text: `Käuferreferenz: ${details.kaeuferreferenz}`,
-        createdAt: new Date(),
-      });
-    // Ebenso die Ansprechpartner, die nicht an den Kontakt kommen: Die Sicherung liest Haben noch ohne sie
-    if (morePersons.length > 0)
-      notes.push({
-        contactId: id,
-        externalId: `${contact.lexofficeId}/ansprechpartner`,
-        text: morePersons.map((p) => `Weiterer Ansprechpartner: ${[p.name, p.email, p.telefon].filter(Boolean).join(", ")}`).join("\n"),
-        createdAt: new Date(),
-      });
+    // Eigene Notiz für das, was nur die Public API nennt: Ein späterer Lauf mit der Sicherung kürzte sie sonst
+    const apiOnly = [details.kaeuferreferenz && `Käuferreferenz: ${details.kaeuferreferenz}`, ...otherNumbers, ...morePersons.map(personLine)];
+    const apiText = apiOnly.filter(Boolean).join("\n");
+    if (apiText) notes.push({ contactId: id, externalId: `${contact.lexofficeId}/public-api`, text: apiText, createdAt: new Date() });
     for (const kind of raw.unreadInBackup ?? []) if (missing[kind]) unread[kind].push(contact.name);
     const failed = (suffix: string, message: string) =>
       progress.failed.push({
@@ -80,6 +67,8 @@ export async function importLexofficeContacts(
         message: `${UNREAD[kind]} stehen in der Sicherung, Haben liest sie dort noch nicht. Trag sie von Hand nach bei: ${unread[kind].join(", ")}`,
       });
 }
+
+const personLine = ({ name, email, telefon }: LexContactPerson) => `Weiterer Ansprechpartner: ${[name, email, telefon].filter(Boolean).join(", ")}`;
 
 type ContactNote = Parameters<typeof importLegacyContactNotes>[3][number];
 
@@ -142,7 +131,7 @@ async function findOrCreate(tx: Tx, contact: ImportedContact, progress: Lexoffic
   return created!.id;
 }
 
-type IsKnownPerson = (contactId: string, name: string) => boolean;
+type IsKnownPerson = (contactId: string, person: LexContactPerson, field: PersonField) => boolean;
 
 async function supplement(tx: Tx, actor: string, contactId: string, details: LexContactDetails, isKnownPerson: IsKnownPerson) {
   const { contacts: c, contactPersons: p } = schema;
@@ -151,13 +140,14 @@ async function supplement(tx: Tx, actor: string, contactId: string, details: Lex
   const persons = await addPersons(tx, actor, contactId, details.persons, isKnownPerson);
   const offerRecipient = { before, after: await offerPersonEmail(tx, contactId) };
   const { problems, hint, overflow } = await addContactWays(tx, contactId, details.ways, history, { offerRecipient, onlyEmpty: true });
-  const numberProblems = await fillEmpty(tx, contactId, details, history);
+  const numbers = await fillEmpty(tx, contactId, details, history);
   const [contact] = await tx.select({ iban: c.iban }).from(c).where(eq(c.id, contactId));
   const [person] = await tx.select({ id: p.id }).from(p).where(eq(p.contactId, contactId)).limit(1);
   return {
-    problems: [...numberProblems, ...problems, ...persons.problems],
+    problems: [...numbers.problems, ...problems, ...persons.problems],
     hint,
     overflow,
+    otherNumbers: numbers.other,
     morePersons: persons.more,
     missing: { personen: !person, bankverbindung: !contact!.iban },
   };
@@ -177,9 +167,13 @@ async function offerPersonEmail(tx: Tx, contactId: string): Promise<string> {
 /** Wie im Kontaktformular (contactSchema) */
 const MAX_VENDOR_NUMBER = 40;
 
-/** Leitweg-ID und unsere Lieferantennummer nur in ein Feld, das nie gefüllt war: Was jemand in Haben geleert hat, bleibt leer */
-async function fillEmpty(tx: Tx, contactId: string, details: LexContactDetails, history: readonly Record<string, unknown>[]): Promise<string[]> {
+/**
+ * Leitweg-ID und unsere Lieferantennummer nur in ein Feld, das nie gefüllt war: Was jemand in Haben geleert hat, bleibt leer.
+ * `other` nennt Werte, die am Kontakt nie standen, weil dort schon ein anderer steht.
+ */
+async function fillEmpty(tx: Tx, contactId: string, details: LexContactDetails, history: readonly Record<string, unknown>[]) {
   const neverFilled = (column: string) => history.every((version) => !version[column]);
+  const isOther = (column: string, value: string) => value !== "" && !neverFilled(column) && history.every((version) => version[column] !== value);
   const { leitwegId, unsereLieferantennummer } = details;
   const fillVendorNumber = unsereLieferantennummer !== "" && neverFilled("unsere_lieferantennummer");
   const tooLong = unsereLieferantennummer.length > MAX_VENDOR_NUMBER;
@@ -188,26 +182,38 @@ async function fillEmpty(tx: Tx, contactId: string, details: LexContactDetails, 
     ...(fillVendorNumber && !tooLong ? { unsereLieferantennummer } : {}),
   };
   if (Object.keys(values).length > 0) await tx.update(schema.contacts).set(values).where(eq(schema.contacts.id, contactId));
-  return fillVendorNumber && tooLong ? [`Unsere Lieferantennummer: höchstens ${MAX_VENDOR_NUMBER} Zeichen`] : [];
+  return {
+    problems: fillVendorNumber && tooLong ? [`Unsere Lieferantennummer: höchstens ${MAX_VENDOR_NUMBER} Zeichen`] : [],
+    other: [
+      isOther("leitweg_id", leitwegId) && `Leitweg-ID in Lexware Office: ${leitwegId}`,
+      isOther("unsere_lieferantennummer", unsereLieferantennummer) && `Unsere Lieferantennummer in Lexware Office: ${unsereLieferantennummer}`,
+    ].filter((line) => line !== false),
+  };
 }
 
-const personKey = (contactId: string, name: string) => `${contactId} ${name.toLowerCase()}`;
+type PersonField = "name" | "email" | "telefon";
+const personKey = (contactId: string, name: string, field: PersonField, value: string) => [contactId, name, field, value].join("\n").toLowerCase();
 
-/** Ob es am Kontakt je eine Person dieses Namens gab, auch eine in Haben umbenannte oder gelöschte; das weiß das Audit-Log */
+/**
+ * Ob am Kontakt je eine Person dieses Namens stand (`name`) oder an ihr je diese E-Mail oder dieses Telefon, auch an einer in
+ * Haben umbenannten oder gelöschten; das weiß das Audit-Log
+ */
 async function knownPersons(): Promise<IsKnownPerson> {
   const a = schema.auditLog;
+  const column = (name: string) => sql<string>`coalesce(${a.newValue} ->> ${name}, '')`;
   const rows = await db
-    .selectDistinct({ contactId: sql<string>`${a.newValue} ->> 'contact_id'`, name: sql<string>`${a.newValue} ->> 'name'` })
+    .select({ contactId: column("contact_id"), name: column("name"), email: column("email"), telefon: column("telefon") })
     .from(a)
     .where(and(eq(a.tableName, "contact_persons"), isNotNull(a.newValue)));
-  const known = new Set(rows.map((row) => personKey(row.contactId, row.name)));
-  return (contactId, name) => known.has(personKey(contactId, name));
+  const fields = ["name", "email", "telefon"] as const;
+  const known = new Set(rows.flatMap((row) => fields.map((field) => personKey(row.contactId, row.name, field, row[field]))));
+  return (contactId, person, field) => person[field] === "" || known.has(personKey(contactId, person.name, field, person[field]));
 }
 
 /**
  * Ansprechpartner für einen Kontakt, der in Haben noch keine Personen hat; sonst kommen sie als `more` zurück und bleiben
  * unangelegt. Der Hauptansprechpartner steht in Lexware Office auf den Belegen und wird deshalb der Standard (#3880).
- * `problems` ist, was an einer neuen Person fehlt.
+ * `problems` ist, was an einer neuen Person fehlt; die ganze Angabe steht dann auch in `more`.
  */
 async function addPersons(
   tx: Tx,
@@ -218,12 +224,17 @@ async function addPersons(
 ): Promise<{ problems: string[]; more: LexContactPerson[] }> {
   const p = schema.contactPersons;
   // Gleichnamige sind verschiedene Personen, wenn sich E-Mail oder Telefon unterscheiden; bei gleichen gewinnt der Hauptansprechpartner
-  const candidates = persons.filter(({ name }) => !isKnownPerson(contactId, name)).sort((a, b) => Number(a.primary) - Number(b.primary));
+  const existing = new Set((await tx.select({ name: p.name }).from(p).where(eq(p.contactId, contactId))).map((row) => row.name.toLowerCase()));
+  // An einer Person, die noch da ist, zählt auch eine E-Mail oder Nummer, die in Haben nie stand
+  const isNew = (person: LexContactPerson) =>
+    !isKnownPerson(contactId, person, "name") ||
+    (existing.has(person.name.toLowerCase()) && !(isKnownPerson(contactId, person, "email") && isKnownPerson(contactId, person, "telefon")));
+  const candidates = persons.filter(isNew).sort((a, b) => Number(a.primary) - Number(b.primary));
   const fresh = [...new Map(candidates.map((person) => [[person.name, person.email, person.telefon].join("\n").toLowerCase(), person])).values()];
-  const [existing] = await tx.select({ id: p.id }).from(p).where(eq(p.contactId, contactId)).limit(1);
-  if (existing) return { problems: [], more: fresh.sort((a, b) => Number(b.primary) - Number(a.primary)) };
+  if (existing.size > 0) return { problems: [], more: fresh.sort((a, b) => Number(b.primary) - Number(a.primary)) };
   const defaultPerson = fresh.find((person) => person.primary);
   const problems: string[] = [];
+  const more: LexContactPerson[] = [];
   for (const person of fresh) {
     const { name, email, telefon } = person;
     const emailOk = contactPersonInputSchema.shape.email.safeParse(email).success;
@@ -231,8 +242,10 @@ async function addPersons(
     if (!emailOk) problems.push(`E-Mail-Adresse „${email}“ von ${name}`);
     if (!telefonOk) problems.push(`Telefonnummer „${telefon}“ von ${name}`);
     const input = { name, email: emailOk ? email : "", telefon: telefonOk ? telefon : "", isDefault: person === defaultPerson };
-    if (contactPersonInputSchema.safeParse(input).success) await insertContactPerson(tx, actor, contactId, input);
+    const nameOk = contactPersonInputSchema.safeParse(input).success;
+    if (!nameOk || !emailOk || !telefonOk) more.push(person);
+    if (nameOk) await insertContactPerson(tx, actor, contactId, input);
     else problems.push(`Ansprechpartner „${name}“: Name zu lang`);
   }
-  return { problems, more: [] };
+  return { problems, more };
 }
