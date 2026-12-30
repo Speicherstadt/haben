@@ -332,7 +332,7 @@ test("Ausfall der Bank: „Fehlgeschlagen“ an Kachel, Hinweis und Zeile, bis �
   expect(await gefragt(abrufen, `Abruf fehlgeschlagen: ${grund}`)).toEqual(["transactions giro gestört"]);
   await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: new RegExp(`^${konto}`) })).toContainText("Fehlgeschlagen");
   await expect(page.locator(".konto-hinweis")).toContainText(
-    `Der letzte Abruf ist fehlgeschlagen: ${grund} Haben versucht es beim nächsten planmäßigen Abruf wieder.`,
+    "Der letzte Abruf ist fehlgeschlagen: Enable Banking hat gerade eine Störung (HTTP 500). Haben versucht es beim nächsten planmäßigen Abruf wieder.",
   );
   await zuVerbindungen();
   await expect(zeile(konto).locator(".spalte-status")).toContainText("Fehlgeschlagen");
