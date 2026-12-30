@@ -52,8 +52,8 @@ Außerdem: [Degressive AfA und Elektrofahrzeuge](anlagen-degressiv.md), [Investi
 Entsteht eine Anlage über Monate aus mehreren Rechnungen, etwa ein Spezialanhänger mit Fahrgestell, Aufbau und Ausstattung, ist sie bis zur Fertigstellung **im Bau**. Ihre Kosten sammeln sich ohne AfA auf dem Konto im Bau, SKR03 0498, SKR04 0785 („Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau“).
 
 1. **Erste Rechnung:** Buche sie als Anlagegut und setze das Häkchen **Anlage im Bau**. Art, Abschreibung und Nutzungsdauer sind bis zur Fertigstellung nur ein Vorschlag.
-2. **Weitere Rechnungen:** Wähle am Beleg die Anlage unter den vorhandenen ([Nachträgliche Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten)). Die Vorsteuer zieht jede Rechnung in ihrem eigenen Zeitraum.
-3. **Fertigstellen:** An der Anlage trägst du den Tag ein, ab dem du sie wie vorgesehen nutzen kannst, dazu Art, Abschreibung und Nutzungsdauer. Haben bucht die Herstellungskosten auf das Anlagekonto der Art um, etwa SKR03 0380 oder SKR04 0560. Das ändert den Gewinn nicht und lässt sich nicht zurücknehmen.
+2. **Weitere Rechnungen:** Wähle am Beleg die Anlage unter **Kosten gehören zu** ([Nachträgliche Anschaffungskosten](anlagen-beleg.md#nachträgliche-anschaffungskosten)). Die Vorsteuer zieht jede Rechnung in ihrem eigenen Zeitraum.
+3. **Fertigstellen:** An der Anlage trägst du den Tag ein, ab dem du sie wie vorgesehen nutzen kannst, dazu Art, Abschreibung und Nutzungsdauer. Der Tag liegt nicht vor dem Buchungstag der letzten Rechnung und nicht in der Zukunft. Haben bucht die Herstellungskosten auf das Anlagekonto der Art um, etwa SKR03 0380 oder SKR04 0560. Das ändert den Gewinn nicht und lässt sich nicht zurücknehmen.
 
 Abgeschrieben wird ab dem Monat der Fertigstellung ([§ 9a EStDV](https://www.gesetze-im-internet.de/estdv_1955/__9a.html), [§ 7 Abs. 1 Satz 4 EStG](https://www.gesetze-im-internet.de/estg/__7.html)). Bei 10.000 € im März, 5.000 € im Juni und 3.000 € im September 2026, fertig im Februar 2027, linear über 6 Jahre: 2026 keine AfA, 2027 2.750 €, 2028 bis 2032 je 3.000 €, 2033 250 €.
 
@@ -63,8 +63,9 @@ Ein [Investitionsabzugsbetrag](anlagen-iab.md) lässt sich der Anlage schon im B
 
 Nicht dabei: Anzahlungen vor der Lieferung (SKR03 0499, SKR04 0795), eigene Arbeitszeit und Gemeinkosten. Im Bau gibt es keine Sonder-AfA, keinen Abgang und keine Privatnutzung, und die Anlage wird kein GWG und kein Sammelposten. Die Fertigstellung trägst du ein, wenn sie da ist, nicht im Voraus. Nach der Fertigstellung nimmt die Anlage nur noch Kosten mit einem späteren Tag an, als nachträgliche Herstellungskosten.
 
+- **Rechnung nach der Inbetriebnahme:** Buche alle Rechnungen, die noch ausstehen, bevor du fertigstellst; nutzen kannst du die Anlage schon vorher. Ist die Fertigstellung schon eingetragen, nimmt die Anlage eine späte Rechnung für Kosten davor nur mit einem Buchungstag nach der Fertigstellung an. Sie wird dann als nachträgliche Herstellungskosten ab ihrem Jahr verteilt, nicht ab der Fertigstellung. Ob das für deinen Fall passt, klär mit der Steuerberatung.
 - **Wechsel des Kontenrahmens:** Das Konto im Bau gehört zum Kontenrahmen der ersten Rechnung. Nach einem Wechsel nimmt die Anlage keine weiteren Kosten an und lässt sich nicht fertigstellen. Wechsle den Kontenrahmen deshalb erst, wenn keine Anlage mehr im Bau ist. Ist er schon gewechselt und im neuen Jahr noch nichts gebucht, stell ihn zurück; sonst lässt sich die Anlage in Haben nicht mehr fertigstellen.
-- **Abgebrochener Bau:** Einen Abgang gibt es erst an der fertigen Anlage. Wird nichts aus ihr, stellst du sie zum Tag des Abbruchs fertig und trägst am selben Tag den [Abgang](anlagen-abgang.md) ein. Die Kosten werden dann Aufwand: die AfA des Monats und der Restbuchwert. Ob das für deinen Fall passt, klär mit der Steuerberatung.
+- **Abgebrochener Bau:** Einen Abgang gibt es erst an der fertigen Anlage. Wird nichts aus ihr, stellst du sie zum Tag des Abbruchs fertig und trägst am selben Tag den [Abgang](anlagen-abgang.md) ein. Die Kosten werden dann Aufwand: die AfA des Monats und der Restbuchwert. Ist der Anlage ein [Investitionsabzugsbetrag](anlagen-iab.md) zugeordnet, lehnt Haben den Abgang ab, bis du die Zuordnung zurückgenommen hast. Ob das für deinen Fall passt, klär mit der Steuerberatung.
 
 ## In der EÜR
 
