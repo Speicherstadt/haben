@@ -10,11 +10,17 @@ export type KostenZeile = { date: string; amount: number; documentId: string | n
  * Kosten einer Anlage als Tabelle wie die Auswertungen (`.report-table`): Datum, Beleg, Betrag rechtsbündig, auf Wunsch mit
  * Summenzeile. Drei schmale Spalten passen auch am Handy (375 px). Der Rahmen (ScrollBox) hält die Tabelle in voller Breite;
  * eine ScrollTable würde am Handy als Block nur so breit wie ihr Inhalt. Was doch zu breit ist, scrollt im Rahmen.
+ * Feste Spaltenbreiten (`.kosten-tabelle` in anlagen.css), damit zwei Tabellen untereinander bündig stehen.
  */
 export function KostenTabelle({ label, kosten, summe }: { label: string; kosten: readonly KostenZeile[]; summe?: string }) {
   return (
     <ScrollBox label={label}>
-      <table className="report-table" aria-label={label}>
+      <table className="report-table kosten-tabelle" aria-label={label}>
+        <colgroup>
+          <col className="spalte-datum" />
+          <col className="spalte-beleg" />
+          <col className="spalte-betrag" />
+        </colgroup>
         <thead>
           <tr>
             <th scope="col">Datum</th>

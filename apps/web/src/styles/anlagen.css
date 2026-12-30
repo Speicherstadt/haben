@@ -1,0 +1,7 @@
+/* Seite einer Anlage (routes/_app/anlagen/$id.tsx) */
+
+/* Kosten einer Anlage (#3466): feste Spalten, damit Herstellungskosten und nachträgliche Kosten untereinander bündig stehen;
+   in Prozent, damit die Tabelle auch am Handy (375 px) ohne Scrollen passt */
+.report-table.kosten-tabelle { table-layout: fixed; }
+.kosten-tabelle .spalte-datum, .kosten-tabelle .spalte-betrag { width: 36%; }
+.kosten-tabelle .spalte-beleg { width: 28%; }
