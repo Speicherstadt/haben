@@ -46,10 +46,10 @@ Unter **Nicht eingeplant** steht mit Grund, was nicht zählt:
 
 **Plan** im Feld „Vergleich“ stellt den gespeicherten Plan des Wirtschaftsjahres neben die Zahlen, in Form 43 wie in Form 01. Dazu kommen zwei Spalten:
 
-- **Zum Plan:** „Über Plan“, „Unter Plan“ oder „Im Plan“. Bei einer Abweichung sagt die zweite Zeile „Ergebnis besser“ oder „Ergebnis schlechter“, ob sie dem Ergebnis hilft: Mehr Erlöse sind besser, mehr Kosten schlechter. Die Farbe ist nur Zusatz.
+- **Zum Plan:** „Über Plan“, „Unter Plan“ oder „Im Plan“. Bei einer Abweichung steht die Auskunft „Ergebnis besser“ oder „Ergebnis schlechter“ darunter, ob sie dem Ergebnis hilft: Mehr Erlöse sind besser, mehr Kosten schlechter. In schmalen Spalten bricht sie auf zwei Zeilen um. Die Farbe ist nur Zusatz.
 - **Noch offen im Jahr:** Jahresplan minus kumuliertes Ist; negativ, wenn der Jahresplan schon überschritten ist.
 
-Bei Ist-Betrag 0 und einem Plan ungleich 0 steht bei der Abweichung kein Prozentwert. Im Vergleich mit dem Vorjahr und der Vorperiode bleiben es dagegen ±100 %; die allgemeine Prozentregel steht unter [Spalten](bwa.md#spalten).
+Bei Ist-Betrag 0 und einem Plan ungleich 0 steht bei der Abweichung kein Prozentwert. Sind Ist und Plan beide 0, bleibt die Richtungszelle „–“, während Plan 0 und die Herkunft sichtbar bleiben. Im Vergleich mit dem Vorjahr und der Vorperiode bleiben es dagegen ±100 %; die allgemeine Prozentregel steht unter [Spalten](bwa.md#spalten).
 
 Ein Klick auf eine Zeile zeigt, woher ihr Planbetrag kommt, etwa „Dauerbelege“, „Bisherige Buchungen 2025, +5,0 %“ oder „Von Hand“.
 
