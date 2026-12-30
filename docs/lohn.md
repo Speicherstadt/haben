@@ -81,4 +81,4 @@ Du kannst auch Monate aus **2025** nachholen und [buchen](lohn-buchung.md#buchun
 
 **2027 ist die Lohnsteuer vorläufig**, mit Soli und Kirchensteuer: Der Programmablaufplan 2027 fehlt noch, und bis er gilt, schreibt das BMF den von 2026 vor ([Schreiben vom 4. Dezember 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/Steuern/Steuerarten/Lohnsteuer/Programmablaufplan/2026-12-04-berechnung-ermittlung-LSt-ab-Januar-2027.pdf?__blob=publicationFile&v=3)). Das steht an jeder betroffenen Abrechnung und in ihrem PDF. Danach ist die Lohnsteuer dieser Monate in der Regel zu korrigieren (§ 41c EStG); wie, legt das BMF mit dem neuen Programmablaufplan fest.
 
-Minijobs mit Pauschsteuer sind davon nicht betroffen. Für sie gelten 2027 633 € im Monat, 17,5 % Pauschale zur Krankenversicherung und 0,12 % Insolvenzgeldumlage.
+Minijobs mit Pauschsteuer sind davon nicht betroffen. Für sie gelten 2027 633 € im Monat, [17,5 % Pauschale zur Krankenversicherung](https://magazin.minijob-zentrale.de/minijob-pauschalbeitrag-zur-krankenversicherung-2027/) und [0,12 % Insolvenzgeldumlage](https://www.recht.bund.de/bgbl/1/2026/411).
