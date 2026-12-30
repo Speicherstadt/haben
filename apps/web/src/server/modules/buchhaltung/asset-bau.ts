@@ -22,7 +22,7 @@ import { loadCompany } from "../stammdaten/index.ts";
 import { withAdditions } from "./asset-nachtrag.ts";
 import { elektroIssues, methodValues } from "./asset-methoden.ts";
 import { scheduleInput } from "./asset-plan.ts";
-import { iabFristAbgelaufen, iabSperre } from "./iab-pruefungen.ts";
+import { iabSperre } from "./iab-pruefungen.ts";
 import { type Asset, AssetUserError, issuesMessage } from "./assets.ts";
 import { openBooks, post } from "./ledger.ts";
 
@@ -47,9 +47,11 @@ export type AssetCompletion = z.infer<typeof assetCompletionSchema>;
 /**
  * Was gegen die Hinzurechnung der zugeordneten IAB im Jahr der Fertigstellung spricht (§ 7g Abs. 2 EStG): Erst jetzt stehen
  * Investitionsjahr und Herstellungskosten fest, iabZuordnen prüft bei einer Anlage im Bau nur den Betrag. Je IAB dürfen alle
- * Zuordnungen zusammen nicht mehr hinzurechnen als abgezogen (#3466).
+ * Zuordnungen zusammen nicht mehr hinzurechnen als abgezogen (#3466). Maßgeblich ist der Tag der Fertigstellung, nicht der Tag
+ * der Eingabe: Liegt er in der Frist, gelingt die Hinzurechnung auch nach Fristende (§ 7g Abs. 1 Satz 1, Abs. 2 EStG). Doppelt
+ * vergeben kann den Betrag nichts, solange die Zuordnung steht (iabFrei); „Rest zurücknehmen“ löscht sie.
  */
-async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number, beginnMonat: number, heute: string): Promise<string[]> {
+async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number): Promise<string[]> {
   const z = schema.iabZuordnungen;
   const a = schema.iabAbzuege;
   const zuordnungen = await tx
@@ -59,15 +61,6 @@ async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number, b
     .where(eq(z.assetId, asset.id));
   if (zuordnungen.length === 0) return [];
   await tx.execute(iabSperre);
-  // Nach der Frist hat die Zuordnung nichts mehr gebunden (iabBestand), ihr Betrag ist als offener Rest gemeldet und vielleicht
-  // schon anders vergeben; ein Fertigstellungstag in der Frist käme zu spät (§ 7g Abs. 3 EStG)
-  const abgelaufen = zuordnungen.filter((row) => iabFristAbgelaufen(row.abzugsjahr, beginnMonat, heute));
-  if (abgelaufen.length > 0) {
-    const jahre = abgelaufen.map((row) => row.abzugsjahr).join(" und ");
-    return [
-      `Die Frist des Investitionsabzugsbetrags ${jahre} ist abgelaufen, als die Anlage noch im Bau war; nimm die IAB-Zuordnung zurück, bevor du fertigstellst`,
-    ];
-  }
   const summen = await tx
     .select({ iabId: z.iabId, hinzurechnung: z.hinzurechnung, betrag: a.betrag, korrektur: a.korrektur })
     .from(z)
@@ -123,7 +116,7 @@ export async function completeAsset(actor: string, id: string, input: AssetCompl
       ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(asCompleted(scheduleInput(next, { beginnMonat })))),
       ...elektroIssues(next, company.rechtsform),
       ...constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen),
-      ...(await iabProblems(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten, beginnMonat, today)),
+      ...(await iabProblems(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten)),
     ];
     if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
     // Aktivtausch ohne Gewinnwirkung: Anlagekonto der Art an Konto im Bau, zum Tag der Fertigstellung

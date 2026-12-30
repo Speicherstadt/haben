@@ -346,11 +346,15 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     const { id } = await imBau();
     const abzug = await iab.iabErfassen(actor, { jahr: 2023, betrag: 900_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
     await iab.iabZuordnen(actor, id, { iabId: abzug.id, hinzurechnung: 900_000, herabsetzung: 900_000, nutzungBestaetigt: true });
-    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG). Nach 2026 ist die Frist abgelaufen,
-    // auch für einen Tag der Fertigstellung, der noch in ihr läge
-    await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/Frist des Investitionsabzugsbetrags 2023 ist abgelaufen/);
-    await expect(buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
-    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, "2026-12-15");
+    // Abzug 2023: Die Investition muss bis 2026 fertig sein (§ 7g Abs. 1 Satz 1, Abs. 3 EStG)
+    await expect(buchhaltung.completeAsset(actor, id, FERTIG, SPAETER)).rejects.toThrow(/IAB-Zuordnung zurück/);
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-12-01" }, SPAETER);
+    // Nach der späten Eingabe ist kein Rest mehr offen: weder in der Liste noch in der Anlage EÜR des Abzugsjahres
+    expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(0);
+    expect((await iab.iabBestand(undefined, 2026)).find((r) => r.id === abzug.id)!.offen).toBe(0);
+    expect((await iab.iabEuerWerte(2023)).offeneIabReste).toBe(0);
+    expect((await iab.iabZuordnungen()).find((z) => z.assetId === id)!.entfaelltMitRest).toBe(false);
+    expect((await iab.iabEuerWerte(2026)).figures).toMatchObject({ iabHinzurechnungVorDreiJahren: 900_000, iabHerabsetzung: 900_000 });
   });
 
   it("IAB: in der Frist fertig, erst nach dem Jahreswechsel eingetragen: Die Hinzurechnung bleibt möglich", async () => {
