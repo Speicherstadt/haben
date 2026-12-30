@@ -39,7 +39,7 @@ Beim Übernehmen auf einen Sammelkontakt speichert Haben Name, Anschrift und E-M
 
 Weicht der Name vom Kontakt ab, steht er in Klammern dahinter, etwa „Webshop-Kunden (Erika Muster)“:
 
-- in Rechnungsliste, auf der Seite der Rechnung, in Übersicht, Mahnwesen und Zahlungserinnerungen, in der Auswahl im Bankabgleich, bei der Barzahlung und in den Quellen der Umsatzsteuer;
+- in Rechnungsliste, auf der Seite der Rechnung, in Übersicht, Mahnwesen und Zahlungserinnerungen, in der Auswahl im Bankabgleich, bei der Barzahlung, in den Quellen der Umsatzsteuer und in der Liste zur [Schwelle für Privatkunden in anderen EU-Ländern](rechnungen-eu-privatkunden.md);
 - im Buchungstext der Rechnung, ihres Stornos und ihrer Korrektur sowie der Barzahlung; der DATEV-Export kürzt ihn wie jeden auf 60 Zeichen.
 
 Die Suche findet die Rechnung auch unter diesem Namen. Im [Bankabgleich](bank-vorschlaege.md) zählt er für **Name passt**, außerdem vor einer [Zahlungserinnerung](rechnungen-mahnen.md#zahlungserinnerungen-vorbereiten-lassen) und als Gegenpartei einer Zahlung von Hand anstelle des Kontakts. REST-API, MCP und die Kundenspalten der Exporte nennen den Kontakt allein; die genannten Buchungstexte nennen den Empfänger auch im Export.

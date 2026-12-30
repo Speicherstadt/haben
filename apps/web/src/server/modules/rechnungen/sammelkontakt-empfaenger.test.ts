@@ -231,6 +231,14 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
     expect((await invoices.rechnungstreffer({ suche: "Erika Muster" }, today)).map((r) => r.id)).toEqual([id]);
   }, 30_000);
 
+  it("nennt den Empfänger in der Liste zur EU-Schwelle", async () => {
+    const contactId = await setup("SKR03", "ist");
+    await sql`update contacts set land = 'AT', ort = 'Wien', plz = '1010' where id = ${contactId}`;
+    const { id } = await uebernehmen(contactId);
+    const { rechnungen } = await invoices.euSchwellenStand(2026);
+    expect(rechnungen.map((r) => [r.id, r.kunde])).toEqual([[id, "Webshop-Kunden (Erika Muster)"]]);
+  });
+
   it("ändert ohne Sammelkontakt nichts, auch mit Empfänger in der Datei", async () => {
     const contactId = await setup("SKR03", "ist", false, "Erika Muster");
     const { id } = await uebernehmen(contactId, { empfaenger: { name: "Jemand anderes" } });

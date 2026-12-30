@@ -470,6 +470,9 @@ test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archi
   await expect(page.locator("input[type=file]")).toHaveCount(0);
   await axeInAllenAnsichten(page, "vor dem Start: abgelegt");
 
+  await mitDatenbank(async (sql) => {
+    await sql`update contacts set is_sammelkontakt = true where name = ${CUSTOMERS[0]!.name}`;
+  });
   const bezahlt = await hochladen("SHOP-K2", "SHOP-ALT-2");
   await bezahlt.getByRole("radio", { name: "Ja, bezahlt" }).check();
   await kundeWaehlen(page, KUNDE);
@@ -502,7 +505,8 @@ test("Storno oder Korrektur zu einer Rechnung vor dem Start: unbezahlt ins Archi
   await expect(kundenfeld).not.toHaveAccessibleDescription(/Der Kunde fehlt\./);
   await kundeWaehlen(page, KUNDE);
   const bezahltFrage = await rueckfrage(page, "Storno oder Korrektur übernehmen");
-  for (const text of ["SHOP-K2", "SHOP-ALT-2", CUSTOMERS[0]!.name, "-29,90"]) await expect(bezahltFrage.locator("dl")).toContainText(text);
+  for (const text of ["SHOP-K2", "SHOP-ALT-2", `${CUSTOMERS[0]!.name} (${korrektur("SHOP-K2", "SHOP-ALT-2").buyer.name})`, "-29,90"])
+    await expect(bezahltFrage.locator("dl")).toContainText(text);
   await bezahltFrage.getByRole("button", { name: "Storno oder Korrektur übernehmen" }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Rechnungskorrektur\s+SHOP-K2/);
