@@ -1,7 +1,7 @@
 import { buildEInvoice } from "@haben/dokumente";
 import { sampleDocument } from "@haben/dokumente/samples";
 import type postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { empfaengerAusXml } from "./sammelkontakt-empfaenger.ts";
@@ -9,6 +9,22 @@ import { sammelkontaktStand } from "./test-sammelkontakt-stand.ts";
 
 /** Storno, Korrektur und Ersatzrechnung aus Haben am Sammelkontakt nennen den Empfänger (#4486) */
 const erika = { name: "Erika Muster", strasse: "Gartenweg 5", plz: "80331", ort: "München", land: "DE", email: "erika.muster@example.com" };
+/** Was Entwurfs-PDF und Mail an Text bekommen */
+const gesetzt = vi.hoisted(() => ({ entwurf: [] as { name: string }[], mails: [] as { cc?: string }[] }));
+vi.mock("@haben/dokumente", async (original) => {
+  const echt = await original<typeof import("@haben/dokumente")>();
+  return {
+    ...echt,
+    renderInvoiceDraftPdf: (doc: Parameters<typeof echt.renderInvoiceDraftPdf>[0]) => {
+      gesetzt.entwurf.push(doc.buyer);
+      return echt.renderInvoiceDraftPdf(doc);
+    },
+  };
+});
+vi.mock("../mail/index.ts", async (original) => ({
+  ...(await original<typeof import("../mail/index.ts")>()),
+  send: async (_actor: string, mail: { cc?: string }) => void gesetzt.mails.push(mail),
+}));
 const leistung = { description: "Poster", quantity: 1000, unit: "Stk." as const, unitPrice: 10_000, taxRate: 1900 as const };
 
 describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)", () => {
@@ -257,7 +273,8 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     const [ergebnis] = await invoices.pruefeFreigabe([entwurf], { quelle: "shop", datum: today }, kleinunternehmerStand);
     expect(ergebnis!.grund).toMatch(/Sammelkontakt statt des Empfängers/);
   }, 60_000);
-  async function zugang(templates: Record<string, { subject: string; body: string }>) {
+
+  async function zugang(templates: Record<string, { subject: string; body: string }> = {}) {
     await (await import("../mail/mail.ts")).saveMailSettings(actor, {
       host: "smtp.example.com",
       port: 465,
@@ -273,11 +290,12 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
   }
 
   /** Ersatzrechnung an Erika Muster, als Entwurf */
-  async function ersatzAnErika() {
+  async function ersatzAnErika(extra: { contactPersonId?: (contactId: string) => Promise<string> } = {}) {
     const contactId = await sammelkontakt();
     const id = await ausPdf(contactId, erika);
     await invoices.cancelInvoice(actor, id, today);
-    return { contactId, entwurf: await ersatz(contactId, id, wiePdf) };
+    const person = await extra.contactPersonId?.(contactId);
+    return { contactId, entwurf: await ersatz(contactId, id, { ...wiePdf, ...(person ? { contactPersonId: person } : {}) }) };
   }
 
   it("Ratenzahlung: die Mail nennt denselben Namen wie das Schreiben und geht an den Sammelkontakt", async () => {
@@ -289,5 +307,73 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     const vorschlag = await invoices.ratenzahlungMailDraft(plan.id);
     expect(vorschlag.to).toBe("shop@example.com");
     expect(vorschlag.subject).toBe("Raten für Webshop-Kunden");
+  }, 60_000);
+
+  it("Vorschau und Entwurfs-PDF der Ersatzrechnung nennen den Empfänger", async () => {
+    const { contactId, entwurf } = await ersatzAnErika();
+    const preview = await import("./document-preview.ts");
+    const blatt = await preview.documentPreview(
+      preview.documentPreviewSchema.parse({
+        kind: "rechnung",
+        draftId: entwurf,
+        number: "ENTWURF",
+        issueDate: today,
+        dueDate: today,
+        validUntil: null,
+        serviceFrom: null,
+        serviceTo: null,
+        paymentTermDays: 0,
+        contactId,
+        contactPersonId: null,
+        buyerOrderReference: "",
+        sellerOrderReference: "",
+        despatchAdviceReference: "",
+        lines: [{ description: "Poster", quantity: 1000, unit: "Stk.", unitPrice: 100_000, taxRate: 1900 }],
+        plan: [],
+        intro: "",
+        note: "",
+        taxTreatment: "regulaer",
+        exemptionReason: "",
+        priceMode: "netto",
+        language: "de",
+        variant: null,
+        corrects: null,
+        currency: "EUR",
+        skonto: [],
+        sepaMandateId: null,
+        design: {},
+      }),
+    );
+    expect(blatt.text.flatMap((teil) => teil.lines).join("\n")).toContain("Gartenweg 5");
+    gesetzt.entwurf.length = 0;
+    await (await import("./draft-pdf.ts")).invoiceDraftPdf(entwurf);
+    expect(gesetzt.entwurf.at(-1)?.name).toBe("Erika Muster");
+  }, 60_000);
+
+  it("schickt beim Beleg an den Empfänger auch beim Versand keine Kopie an den Ansprechpartner des Sammelkontakts", async () => {
+    const { entwurf } = await ersatzAnErika({
+      contactPersonId: async (contactId) => {
+        const stamm = await import("../stammdaten/index.ts");
+        return stamm.createContactPerson(actor, contactId, stamm.contactPersonInputSchema.parse({ name: "Shop Team", email: "team@example.com" }));
+      },
+    });
+    const neu = await festschreiben(entwurf);
+    await zugang();
+    gesetzt.mails.length = 0;
+    await mail.deliverInvoiceMail(actor, neu.id, { to: erika.email, subject: "Rechnung", body: "Anbei.", attachmentIds: [], ansprechpartnerCopy: true });
+    expect(gesetzt.mails).toHaveLength(1);
+    expect(gesetzt.mails[0]!.cc).toBeUndefined();
+  }, 60_000);
+
+  it("Mahnung zur Ersatzrechnung: die Mail nennt wie ihr PDF den Sammelkontakt", async () => {
+    const { entwurf } = await ersatzAnErika();
+    const { id } = await festschreiben(entwurf);
+    await zugang({ "mahnung-1:de": { subject: "Mahnung für {kunde}", body: "Hallo {kunde}," } });
+    const mahnung = await invoices.createDunning(
+      actor,
+      { invoiceId: id, level: 1, dueDate: "2027-12-01", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
+      "2026-11-10",
+    );
+    expect((await mail.dunningMailDraft(mahnung.id)).subject).toBe("Mahnung für Webshop-Kunden");
   }, 60_000);
 });
