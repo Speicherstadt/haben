@@ -89,6 +89,12 @@ export interface DeliveryAddress extends Address {
   name: string;
 }
 
+/** Empfänger der Rechnung hinter einem Sammelkontakt, wie E-Rechnung oder Angaben ihn nennen (#4484) */
+export interface Empfaenger extends Partial<Address> {
+  name: string;
+  email?: string;
+}
+
 export interface Buyer extends Address {
   name: string;
   /** Bestätigtes Umsatzsteuer-Sondergebiet im Käuferstand, nur für interne Steuerprüfungen. */
@@ -105,6 +111,11 @@ export interface Buyer extends Address {
   unsereLieferantennummer?: string;
   /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
   anrede?: string;
+  /**
+   * Nur im Käuferstand übernommener Rechnungen auf einem Sammelkontakt (#4484), mitversiegelt; der Kontakt daneben bleibt
+   * unverändert. Steht weder im PDF noch in der E-Rechnung
+   */
+  empfaenger?: Empfaenger;
   /** Kundenart des Kontakts beim Festschreiben (#781), nur im Käuferstand von Angeboten ab dann; steht weder im PDF noch in der E-Rechnung */
   kundenart?: Kundenart;
 }

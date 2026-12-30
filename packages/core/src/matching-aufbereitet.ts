@@ -16,7 +16,7 @@ function jeObjekt<K extends object, V extends object | string | number>(rechne: 
 }
 
 /** Wörter im Namen des Kunden oder Lieferanten */
-export const woerterDesPostens = jeObjekt((item: OpenItem) => [...words(item.partyName)]);
+export const woerterDesPostens = jeObjekt((item: OpenItem) => [...words(item.empfaenger ?? item.partyName)]);
 export const kompakterZweck = jeObjekt((tx: MatchTransaction) => compact(tx.purpose));
 export const kompakteNummer = jeObjekt((item: OpenItem) => compact(item.number));
 

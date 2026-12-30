@@ -16,6 +16,8 @@ import { loadPositionen } from "./positionen.ts";
 
 /** Eine Rechnung vom Restaurant hat ein, zwei Seiten; ein langes PDF bleibt als Datei in Haben */
 const MAX_SEITEN = 10;
+/** Ein Foto mit 64 Megapixeln (bildflaeche.ts) braucht beim Setzen gemessen bis zu 1,6 GB */
+const MAX_SPEICHER = 2 * 1024 * 1024 * 1024;
 /** Längere Seite in Pixeln: A4 mit rund 170 dpi, auch gedruckt lesbar */
 const SEITE_PIXEL = 2000;
 const BILDER: Partial<Record<string, "png" | "jpg" | "webp">> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
@@ -28,7 +30,7 @@ const HINWEISE: Partial<Record<string, string>> = {
 
 // Eigener Render-Prozess: Fotos und Seitenbilder brauchen länger als die Vorschau der Editoren und hielten sie auf. Er
 // endet kurz nach dem letzten Beleg, denn „haben export“ wartet auf ihn
-const renderer = createRenderClient({ timeoutMs: 30_000, idleMs: 5_000 });
+const renderer = createRenderClient({ timeoutMs: 30_000, idleMs: 5_000, maxMemoryBytes: MAX_SPEICHER });
 
 /** `gescheitert`: Die Rechnung hätte sich abbilden lassen sollen; HEIC und XML gehören nicht dazu */
 interface Abbildung extends Rechnungsbilder {

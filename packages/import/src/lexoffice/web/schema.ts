@@ -9,10 +9,10 @@ import { z } from "zod";
 
 export const WEB_EXPORT_FORMAT = "haben-lexware-web";
 /**
- * 2: mit Buchungen ohne Beleg (financialvoucher), 3: mit Artikeln (artikel.json). Ältere Versionen von Haben
- * ließen beides stillschweigend weg.
+ * 2: mit Buchungen ohne Beleg (financialvoucher), 3: mit Artikeln (artikel.json), 4: mit Angeboten,
+ * Auftragsbestätigungen und Lieferscheinen (#1911). Ältere Versionen von Haben ließen das stillschweigend weg.
  */
-export const WEB_EXPORT_VERSION = 3;
+export const WEB_EXPORT_VERSION = 4;
 
 const str = z.string().nullish();
 const num = z.number().nullish();
@@ -96,7 +96,7 @@ export const webListItemSchema = z.looseObject({
   entityId: z.string(),
   /** "salesvoucher" | "bookkeepingvoucher" | "financialvoucher" (Buchung ohne Beleg, vom Skript gebildet) */
   entityType: z.string(),
-  /** z. B. "Invoice", "PurchaseInvoice" */
+  /** z. B. "Invoice", "PurchaseInvoice", "Quotation" */
   entitySubType: z.string(),
   identificationNumber: str,
   /** "open" | "overdue" | "paid" | "paidoff" | "voided" | "sepa_debit" | … */

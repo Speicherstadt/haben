@@ -1,4 +1,4 @@
-import { type Bundesland, berlinDateHour, sendTimeLabel, suggestedSendTime } from "@haben/core";
+import { type Bundesland, berlinDateHour, sendTimeLabel, suggestedSendTime, kontaktMitEmpfaenger } from "@haben/core";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -198,6 +198,7 @@ export async function failedScheduledMails(now = new Date()) {
       note: mails.note,
       number: sql<string>`coalesce(${invoices.number}, ${quotes.number})`,
       customer: sql<string>`coalesce(${invoices.buyer}->>'name', ${quotes.buyer}->>'name', '')`,
+      recipientName: sql<string | null>`${invoices.buyer} -> 'empfaenger' ->> 'name'`,
     })
     .from(mails)
     .leftJoin(invoices, eq(invoices.id, mails.invoiceId))
@@ -206,9 +207,10 @@ export async function failedScheduledMails(now = new Date()) {
     .orderBy(mails.sendAt, mails.createdAt);
   const superseded = await Promise.all(rows.map(async (row) => DROPPABLE.includes(row.status) && (await dropReason(documentOf(row))) !== null));
   const open = rows.filter((_, i) => !superseded[i]);
-  return open.map(({ invoiceId, quoteId, sendAt, status, note, ...rest }) => ({
+  return open.map(({ invoiceId, quoteId, sendAt, status, note, customer, recipientName, ...rest }) => ({
     ...documentOf({ invoiceId, quoteId }),
     ...rest,
+    customer: kontaktMitEmpfaenger(customer, recipientName),
     unresolved: status === "unresolved",
     label: sendTimeLabel(sendAt, now),
     note: note ?? "",

@@ -21,7 +21,7 @@ const GGF: LohnStammdaten = {
 };
 
 function dokument(stammdaten: LohnStammdaten, mehr: Partial<LohnabrechnungDocument> = {}): LohnabrechnungDocument {
-  const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten, bundesland: "HB" });
+  const r = lohnabrechnung({ jahr: 2026, monat: 10, stammdaten, geburtsdatum: "1980-04-12", bundesland: "HB" });
   if (!r.ok) throw new Error(r.meldung);
   return {
     arbeitgeber: { name: "Nordlicht Software GmbH", strasse: "Hafenallee 3", plz: "28217", ort: "Bremen" },

@@ -13,8 +13,9 @@ import { type Cents, toCsv } from "../money.ts";
  *   (`lohnkontoSachbezug`). Einen Abgabeort nennt das Lohnkonto nicht.
  * - Abs. 2 Nr. 4: steuerfreie Bezüge; Haben rechnet keine, die Spalte bleibt 0.
  * - Abs. 2 Nr. 8: pauschal besteuerte Bezüge (§ 40a Abs. 2 EStG, Minijob) und die Pauschsteuer.
- * Freibeträge (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der Großbuchstabe U
- * (Abs. 2 Nr. 2) kommen in den Fällen, die Haben abrechnet, nicht vor.
+ * Freibeträge aus den ELStAM (Nr. 2), Freistellungsbescheinigungen (Nr. 3), Versorgungsbezüge (Nr. 4) und der
+ * Großbuchstabe U (Abs. 2 Nr. 2) kommen in den Fällen, die Haben abrechnet, nicht vor. Einen Eintrag zum
+ * Altersentlastungsbetrag (§ 24a EStG) verlangt § 4 LStDV nicht.
  * Aufbewahren bis zum Ablauf des sechsten Kalenderjahres nach der letzten eingetragenen Lohnzahlung (§ 41 Abs. 1 Satz 9 EStG).
  */
 

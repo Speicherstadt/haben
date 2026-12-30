@@ -85,7 +85,11 @@ const confirmationDetailSchema = confirmationSchema
           }),
         )
         .describe("Rechnungen zur Bestätigung und zu ihrem Angebot, auch Abschläge und Entwürfe, ohne stornierte"),
-      deliveryNotes: z.array(z.object({ id: z.uuid(), number: z.string().nullable(), status: z.enum(["draft", "final"]) })),
+      deliveryNotes: z
+        .array(z.object({ id: z.uuid(), number: z.string().nullable(), status: z.enum(["draft", "final"]) }))
+        .describe(
+          "Alle Lieferscheine zur Bestätigung, auch Entwürfe, stornierte und ersetzte; ob einer noch gilt, sagen cancelledOn und replacedById am Lieferschein",
+        ),
     }),
   })
   .register(responseSchemas, { id: "OrderConfirmationDetail" });

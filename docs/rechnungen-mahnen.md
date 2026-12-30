@@ -104,7 +104,7 @@ An der Rechnung steht sie wie jede andere, mit dem Zusatz „von Haben vorbereit
 
 Haben hält eine Erinnerung an und nennt den Grund, wenn
 
-- im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann, oder irgendeiner vom Kunden, auch über einen anderen Betrag oder erst vorgemerkt,
+- im Bankabgleich ein Eingang wartet, der zur Rechnung passen kann, oder irgendeiner vom Kunden (beim Sammelkontakt vom [Empfänger](rechnungen-fremdsystem-kunden.md#empfänger)), auch über einen anderen Betrag oder erst vorgemerkt,
 - das Konto auf der Rechnung nicht im Bankabgleich ist oder dort Umsätze fehlen:
     - Vom Rechnungsdatum bis vor höchstens drei Tagen müssen sie ohne Lücke da sein.
     - Umsätze von Hand und gefilterte Exporte zählen nicht.

@@ -64,7 +64,7 @@ export function DunningDataCard({ draft, form }: CardProps) {
     <section className="card stack dunning-card" aria-labelledby="mahndaten">
       <h2 id="mahndaten">Mahndaten</h2>
       <p className="small muted">
-        {wort} {invoice.number} an {invoice.customer} vom {formatDate(invoice.issueDate)}, {raten && `${ratenWort(raten)} `}fällig seit{" "}
+        {wort} {invoice.number} an {invoice.customerLabel} vom {formatDate(invoice.issueDate)}, {raten && `${ratenWort(raten)} `}fällig seit{" "}
         {formatDate(invoice.dueDate)}, offen {formatEuro(invoice.open)}.
         {raten && raten.at(-1)!.nr < raten.at(-1)!.von && " Spätere Raten mahnst du damit nicht."}
       </p>

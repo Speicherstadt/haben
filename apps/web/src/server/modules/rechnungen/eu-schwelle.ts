@@ -14,6 +14,7 @@ import {
   kalenderjahrZeitraum,
   kleinunternehmerRegelnGelten,
   leistungsdatum,
+  kaeuferAnzeige,
   type OssFirma,
   ossBelegProbleme,
   ossTeilnahmeProblem,
@@ -92,7 +93,7 @@ export async function euSchwellenStand(jahr: number, q: Db | Tx = db): Promise<E
         {
           id: z.id,
           nummer: z.nummer ?? "",
-          kunde: z.buyer?.name ?? "",
+          kunde: kaeuferAnzeige(z.buyer),
           land: zielland,
           leistungstag: z.leistungstag,
           netto: z.netto,

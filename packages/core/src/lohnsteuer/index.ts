@@ -4,6 +4,7 @@ import { type PapAusgabe, type PapEingabe, type PapJahr, papLaufenderArbeitslohn
 import { PAP_2025 } from "./pap-2025.ts";
 import { PAP_2026 } from "./pap-2026.ts";
 
+export { erstesJahrAltersentlastung } from "./altersentlastung.ts";
 export { kirchensteuerSatzBasispunkte, lohnkirchensteuer } from "./kirchensteuer.ts";
 export type { PapAusgabe, PapEingabe } from "./pap.ts";
 
@@ -52,8 +53,8 @@ export const lohnsteuerPapQuelle = (jahr: number): PapJahr["quelle"] | null => P
 
 /**
  * Eingaben, die Haben noch nicht rechnet. Der PAP kennt sie; sie brauchen aber weitere Angaben (voraussichtlicher
- * Jahresarbeitslohn, Versorgungsbeginn, Geburtsjahr), und Haben hat dafür noch keine Prüffälle des BMF. Ist
- * eines davon gesetzt und nicht null, gibt `lohnsteuer` „nicht unterstützt“ zurück.
+ * Jahresarbeitslohn, Versorgungsbeginn), und Haben hat dafür noch keine Prüffälle des BMF. Ist eines davon gesetzt und
+ * nicht null, gibt `lohnsteuer` „nicht unterstützt“ zurück.
  */
 export interface NichtUnterstuetzteEingabe {
   /** Sonstige Bezüge (Einmalzahlungen, Abfindungen, Vergütungen für mehrere Jahre) in Cent */
@@ -62,8 +63,6 @@ export interface NichtUnterstuetzteEingabe {
   MBV?: Cents;
   /** In RE4 enthaltene Versorgungsbezüge in Cent */
   VBEZ?: Cents;
-  /** 1, wenn der Altersentlastungsbetrag zu berücksichtigen ist (64. Lebensjahr vollendet) */
-  ALTER1?: 0 | 1;
   /** Freibetrag aus den ELStAM für den Lohnzahlungszeitraum in Cent */
   LZZFREIB?: Cents;
   /** Hinzurechnungsbetrag aus den ELStAM für den Lohnzahlungszeitraum in Cent */
@@ -76,7 +75,6 @@ const NICHT_UNTERSTUETZT: Record<keyof NichtUnterstuetzteEingabe, string> = {
   SONSTB: "sonstige Bezüge",
   MBV: "Vermögensbeteiligungen",
   VBEZ: "Versorgungsbezüge",
-  ALTER1: "Altersentlastungsbetrag",
   LZZFREIB: "Freibetrag aus den ELStAM",
   LZZHINZU: "Hinzurechnungsbetrag aus den ELStAM",
   f: "Faktorverfahren",
@@ -93,7 +91,7 @@ const ganzNichtNegativ = (n: number) => Number.isSafeInteger(n) && n >= 0;
 const imBereich = (n: number, bis: number) => ganzNichtNegativ(n) && n <= bis;
 
 /** Prüft die Eingaben auf ihren Wertebereich im PAP; gibt die erste Beanstandung zurück */
-function pruefe(e: PapEingabe): string | null {
+function pruefe(jahr: number, e: PapEingabe): string | null {
   const pruefungen: [boolean, string][] = [
     [[1, 2, 3, 4].includes(e.LZZ), "LZZ muss 1 (Jahr), 2 (Monat), 3 (Woche) oder 4 (Tag) sein"],
     [[1, 2, 3, 4, 5, 6].includes(e.STKL), "STKL muss eine Steuerklasse von 1 bis 6 sein"],
@@ -105,6 +103,9 @@ function pruefe(e: PapEingabe): string | null {
     [ganzNichtNegativ(e.KVZ), "KVZ muss ein ganzer, nicht negativer Satz in Basispunkten sein"],
     [ganzNichtNegativ(e.PKPV) && ganzNichtNegativ(e.PKPVAGZ), "PKPV und PKPVAGZ müssen ganze, nicht negative Beträge in Cent sein"],
     [ganzNichtNegativ(e.R), "R muss 0 (keine Religionsgemeinschaft) oder eine positive Zahl sein"],
+    [imBereich(e.ALTER1, 1), "ALTER1 muss 0 oder 1 sein"],
+    // Ohne AJAHR nähme der PAP die erste Zeile der Tabelle, also den höchsten Betrag
+    [e.ALTER1 === 0 || (e.AJAHR > 0 && imBereich(e.AJAHR, jahr)), "AJAHR muss mit ALTER1 = 1 ein Kalenderjahr bis zum Jahr des Lohns sein"],
   ];
   return pruefungen.find(([gilt]) => !gilt)?.[1] ?? null;
 }
@@ -114,7 +115,6 @@ function pruefeNichtUnterstuetzte(e: NichtUnterstuetzteEingabe): string | null {
   const cent = [e.SONSTB, e.MBV, e.VBEZ, e.LZZFREIB, e.LZZHINZU].every((n) => n === undefined || ganzNichtNegativ(n));
   const pruefungen: [boolean, string][] = [
     [cent, "SONSTB, MBV, VBEZ, LZZFREIB und LZZHINZU müssen ganze, nicht negative Beträge in Cent sein"],
-    [e.ALTER1 === undefined || imBereich(e.ALTER1, 1), "ALTER1 muss 0 oder 1 sein"],
     [e.f === undefined || (ganzNichtNegativ(e.f) && e.f > 0), "f muss ein positiver Faktor in Tausendsteln sein"],
   ];
   return pruefungen.find(([gilt]) => !gilt)?.[1] ?? null;
@@ -151,8 +151,10 @@ export function lohnsteuer(jahr: number, eingabe: LohnsteuerEingabe): Lohnsteuer
     PVZ: eingabe.PVZ ?? 0,
     PVA: eingabe.PVA ?? 0,
     R: eingabe.R ?? 0,
+    ALTER1: eingabe.ALTER1 ?? 0,
+    AJAHR: eingabe.AJAHR ?? 0,
   };
-  const ungueltig = pruefe(e) ?? pruefeNichtUnterstuetzte(eingabe);
+  const ungueltig = pruefe(jahr, e) ?? pruefeNichtUnterstuetzte(eingabe);
   if (ungueltig) return fehler("ungueltig", `${ungueltig}.`);
   const offen = nichtUnterstuetzt(eingabe);
   if (offen) return fehler("nicht-unterstuetzt", `Lohnsteuer mit ${offen} ist nicht unterstützt.`);

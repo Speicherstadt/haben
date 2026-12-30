@@ -1,3 +1,4 @@
+import { kaeuferAnzeige } from "@haben/core";
 import type { Cents, TaxTreatment } from "@haben/core";
 import type { RevenueSource } from "./vat-figures.ts";
 
@@ -8,7 +9,7 @@ export function ausbuchungsQuelle(
     writeOffKind: string;
     invoiceId: string;
     number: string | null;
-    buyer: { name?: string } | null;
+    buyer: { name?: string; empfaenger?: { name: string } } | null;
     treatment: TaxTreatment;
     exemptionReason: string;
   },
@@ -20,7 +21,7 @@ export function ausbuchungsQuelle(
     date: r.date,
     invoiceId: r.invoiceId,
     number: r.number ?? "",
-    customer: r.buyer?.name ?? "",
+    customer: kaeuferAnzeige(r.buyer),
     treatment: r.treatment,
     exemptionReason: r.exemptionReason,
     rate: share.rate,

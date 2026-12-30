@@ -6,6 +6,7 @@ import type { LexofficeSource } from "../source.ts";
 import type { LexFile, LexVoucherListType } from "../types.ts";
 import {
   FINANCIAL_TYPES,
+  ORDER_TYPES,
   SALES_TYPES,
   webBookkeepingVoucher,
   webContact,
@@ -207,7 +208,7 @@ export function webExportSource(data: WebExport): LexofficeSource {
         const subType = failure.type ?? "";
         const entityType = subType in SALES_TYPES ? "salesvoucher" : subType in FINANCIAL_TYPES ? "financialvoucher" : "bookkeepingvoucher";
         // Ohne erkennbare Art läuft der Beleg als Buchhaltungsbeleg; der Abruf meldet ohnehin den Fehler
-        const voucherType = webVoucherType({ entityType, entitySubType: subType }) ?? "purchaseinvoice";
+        const voucherType = ORDER_TYPES[subType] ?? webVoucherType({ entityType, entitySubType: subType }) ?? "purchaseinvoice";
         if (wanted.has(voucherType)) yield { id: failure.id, voucherType, voucherStatus: "", voucherNumber: failure.number };
       }
     },
@@ -223,6 +224,15 @@ export function webExportSource(data: WebExport): LexofficeSource {
 
     async salesDocumentXml(_type, id) {
       return firstFile(id, "xml");
+    },
+
+    async orderDocument(_type, id) {
+      const e = entry(id);
+      return { ...webSalesDocument(e), quelle: "lexware-web", web: e };
+    },
+
+    async orderDocumentPdf(_type, id) {
+      return firstFile(id, "pdf");
     },
 
     async voucher(id) {

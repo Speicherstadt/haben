@@ -1,4 +1,4 @@
-import { recordedTaxShares } from "@haben/core";
+import { recordedTaxShares, kaeuferAnzeige } from "@haben/core";
 import { and, eq, gte, lt, notInArray, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { invoiceTotalsById, mixNachVerrechnungen } from "../rechnungen/index.ts";
@@ -18,7 +18,7 @@ export function anzahlungsQuellen(advances: Awaited<ReturnType<VatFiguresContext
           date: change.date,
           invoiceId: beleg.id,
           number: beleg.number ?? "",
-          customer: beleg.buyer?.name ?? "",
+          customer: kaeuferAnzeige(beleg.buyer),
           treatment: original.taxTreatment,
           exemptionReason: original.exemptionReason,
           ...share,
@@ -158,7 +158,7 @@ export async function zahlungsQuellenBeiIst(
         date: p.date,
         invoiceId: p.invoiceId,
         number: p.number ?? "",
-        customer: p.buyer?.name ?? "",
+        customer: kaeuferAnzeige(p.buyer),
         treatment: p.treatment,
         exemptionReason: p.exemptionReason,
         rate: share.rate,

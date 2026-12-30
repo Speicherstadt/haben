@@ -43,7 +43,7 @@ Dazu kommen eigene Schriften, die jemand unter Einstellungen › Beleggestaltung
 - Im Angebot liegen auch die Bilder der Artikel daneben; an der Position steht der Dateiname in `image` (fehlt ohne). Setze sie mit fester Höchstgröße, sonst sprengt ein Hochformat das Blatt: `image(l.image, alt: l.description, width: 40mm, height: 30mm, fit: "contain")`.
 - Andere Dateien gibt es nicht, und Typst liest nichts außerhalb des Ordners der Vorlage.
 - Pakete (`#import "@preview/name:1.2.3"`) nur mit fester Version. Haben fragt beim Hochladen nach, lädt sie nach der Bestätigung einmal und setzt danach ohne Netz. Ohne Paket ist ein Layout einfacher zu prüfen; ein zur Laufzeit zusammengesetzter Paketname scheitert.
-- Ein Lauf darf höchstens 5 Sekunden dauern, sonst bricht Haben ihn ab.
+- Ein Lauf darf höchstens 5 Sekunden dauern und höchstens 1 GB Arbeitsspeicher belegen, sonst bricht Haben ihn ab.
 
 ## Pflichtangaben
 

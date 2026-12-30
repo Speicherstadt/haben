@@ -93,6 +93,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
       status: "draft",
       orderConfirmationId: null,
       orderConfirmationNumber: null,
+      cancelledOn: null,
+      replacedById: null,
+      replacesId: null,
       customer: "Lieferung Gamma",
       lines: [{ position: 1, description: "Leihgerät", unit: "Stk.", quantity: 1_000, detail: "Seriennummer 4711" }],
       warnings: [],
@@ -457,6 +460,53 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     ]);
     const kunde = await (await call("PATCH", `/lieferscheine/${draft.id}`, { deliveryAddress: null })).json();
     expect(kunde).toMatchObject({ note: "Bitte klingeln", deliveryAddress: null });
+  });
+
+  it("nennt Storno und Korrektur einzeln und in der Liste: cancelledOn, replacedById, replacesId (#4483)", async () => {
+    const ab = await bestaetigung();
+    const paket = (externalId: string) => ({
+      orderConfirmationId: ab.id,
+      lines: [{ position: 1, quantity: 5_000 }],
+      externalSource: "versand",
+      externalId,
+    });
+    const festgeschrieben = async (externalId: string) => {
+      const { id } = await (await call("POST", "/lieferscheine", paket(externalId))).json();
+      await rechnungen.finalizeDeliveryNote(actor, id);
+      return id as string;
+    };
+    const [storniert, ersetzt] = [await festgeschrieben("PAKET-1"), await festgeschrieben("PAKET-2")];
+    const felder = ({ cancelledOn, replacedById, replacesId }: Record<string, unknown>) => ({ cancelledOn, replacedById, replacesId });
+    const lesen = async (id: string) => felder(await (await call("GET", `/lieferscheine/${id}`, undefined, reader)).json());
+    const gueltig = { cancelledOn: null, replacedById: null, replacesId: null };
+    expect(await lesen(storniert)).toEqual(gueltig);
+
+    await rechnungen.cancelDeliveryNote(actor, storniert, "2026-10-10");
+    const korrektur = (await rechnungen.correctDeliveryNote(actor, ersetzt, "2026-10-11")).id;
+    // Der Korrekturentwurf nennt seinen Vorgänger, der bis zum Festschreiben gilt
+    expect(await lesen(korrektur)).toEqual({ ...gueltig, replacesId: ersetzt });
+    expect(await lesen(ersetzt)).toEqual(gueltig);
+
+    await rechnungen.finalizeDeliveryNote(actor, korrektur);
+    const { data } = await (await call("GET", `/lieferscheine?orderConfirmationId=${ab.id}`, undefined, reader)).json();
+    expect(Object.fromEntries(data.map((n: { id: string }) => [n.id, felder(n)]))).toEqual({
+      [storniert]: { ...gueltig, cancelledOn: "2026-10-10" },
+      [ersetzt]: { ...gueltig, replacedById: korrektur },
+      [korrektur]: { ...gueltig, replacesId: ersetzt },
+    });
+    expect(await lesen(ersetzt)).toEqual({ ...gueltig, replacedById: korrektur });
+
+    // Die externe Referenz bleibt am stornierten und am ersetzten; ein erneutes Anlegen liefert sie, erkennbar an den Feldern
+    const wieder = await call("POST", "/lieferscheine", paket("PAKET-1"));
+    expect(wieder.status).toBe(200);
+    expect(await wieder.json()).toMatchObject({ id: storniert, status: "final", cancelledOn: "2026-10-10" });
+    const suche = await (await call("GET", "/lieferscheine?externalSource=versand&externalId=PAKET-2", undefined, reader)).json();
+    expect(suche.data).toEqual([expect.objectContaining({ id: ersetzt, replacedById: korrektur })]);
+
+    // Auch wenn die Korrektur selbst storniert wird, bleibt der alte ersetzt
+    await rechnungen.cancelDeliveryNote(actor, korrektur, "2026-10-12");
+    expect(await lesen(korrektur)).toEqual({ cancelledOn: "2026-10-12", replacedById: null, replacesId: ersetzt });
+    expect(await lesen(ersetzt)).toEqual({ ...gueltig, replacedById: korrektur });
   });
 
   it("Liste blättert von den Entwürfen in die festgeschriebenen, ohne einen auszulassen oder doppelt zu nennen", async () => {

@@ -50,6 +50,9 @@ function body(note: Note, baseUrl: string): z.output<typeof deliveryNoteSchema> 
     orderConfirmationNumber: note.confirmation?.number ?? null,
     invoiceId: note.invoice?.id ?? null,
     invoiceNumber: note.invoice?.number ?? null,
+    cancelledOn: note.status === "final" ? note.cancelled : null,
+    replacedById: note.status === "final" ? (note.replacedBy?.id ?? null) : null,
+    replacesId: note.replaces?.id ?? null,
     customer: note.customer,
     contactId: note.contactId,
     recipient: note.recipient ? { adresszusatz: "", ...note.recipient } : null,
@@ -331,7 +334,7 @@ export const DELIVERY_NOTE_ROUTES: ApiRoute[] = [
     summary: "Lieferscheinentwurf anlegen",
     description:
       "Entwurf zu einer festgeschriebenen Auftragsbestätigung (orderConfirmationId), zu einer festgeschriebenen Rechnung (invoiceId) oder ohne beide an contactId oder recipient mit eigenen Positionen. Festgeschrieben wird in Haben, zur Rechnung auch über POST /lieferscheine/{id}/festschreiben. Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind. " +
-      "Mehr als offen ist erlaubt: Die Antwort nennt es unter warnings. Dieselbe externe Referenz liefert den vorhandenen Lieferschein, auch festgeschrieben.",
+      "Mehr als offen ist erlaubt: Die Antwort nennt es unter warnings. Dieselbe externe Referenz liefert den vorhandenen Lieferschein, auch festgeschrieben, storniert oder ersetzt.",
     requestBody: "DeliveryNoteCreate",
     responses: {
       201: { schema: "DeliveryNote", description: "Entwurf angelegt; Location zeigt auf ihn" },

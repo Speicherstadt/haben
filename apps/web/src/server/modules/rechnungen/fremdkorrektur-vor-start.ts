@@ -19,6 +19,7 @@ import { postInvoice } from "./invoice-replacement-posting.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { postForeignInvoice, createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { buchungsName } from "./sammelkontakt-empfaenger.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
@@ -160,7 +161,7 @@ export async function bereiteKorrekturVorStartVor(
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
     korrektur: { correctsId: null },
   };
-  return { beleg, description: `Korrektur ${input.number} zu Rechnung ${rechnung.number} aus dem Fremdsystem · ${contact.name}` };
+  return { beleg, description: `Korrektur ${input.number} zu Rechnung ${rechnung.number} aus dem Fremdsystem · ${buchungsName(beleg)}` };
 }
 
 /** Übernimmt die Korrektur als festgeschriebenen Beleg und bucht sie */

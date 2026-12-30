@@ -1,4 +1,4 @@
-import { lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe, lohnsteuerVorlaeufig } from "../lohnsteuer/index.ts";
+import { erstesJahrAltersentlastung, lohnkirchensteuer, lohnsteuer, type LohnsteuerEingabe, lohnsteuerVorlaeufig } from "../lohnsteuer/index.ts";
 import type { Cents } from "../money.ts";
 import { type SvEingabe, sozialversicherung } from "../sozialversicherung/index.ts";
 import { dienstwagenBestandteile, dienstwagenImMonat, dienstwagenUngueltig, sachbezugKfzAus } from "./dienstwagen.ts";
@@ -91,6 +91,7 @@ const pva = (kinderUnter25: number) => Math.min(Math.max(kinderUnter25 - 1, 0), 
 /** Eingabe des PAP für einen Monat: ohne SV-Pflicht ohne Renten- und Arbeitslosenversicherung (KRV, ALV) */
 function lohnsteuerEingabe(e: LohnabrechnungEingabe, entgelt: Cents): LohnsteuerEingabe {
   const s = e.stammdaten;
+  const AJAHR = erstesJahrAltersentlastung(e.geburtsdatum);
   const kv =
     s.kv.art === "privat"
       ? { PKV: 1 as const, PKPV: s.kv.basisbeitrag, PKPVAGZ: s.kv.arbeitgeberzuschuss }
@@ -109,6 +110,7 @@ function lohnsteuerEingabe(e: LohnabrechnungEingabe, entgelt: Cents): Lohnsteuer
     KRV: 1,
     ALV: 1,
     R: s.konfession ? 1 : 0,
+    ...(e.jahr >= AJAHR ? { ALTER1: 1, AJAHR } : {}),
     ...(s.faktor !== 1000 ? { f: s.faktor } : {}),
     ...kv,
   };

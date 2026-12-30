@@ -19,6 +19,7 @@ import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { MAX_LIEFERANSCHRIFTEN } from "../../../lib/invoice.ts";
 import { deliveryAddressSchema } from "../stammdaten/index.ts";
 import { importLexofficeArticles } from "./lexoffice-artikel.ts";
+import { importLexofficeOrders } from "./lexoffice-auftraege.ts";
 import { importVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
 import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
@@ -229,6 +230,9 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
     await save();
   }
   await save(true);
+
+  // 4. Angebote, Auftragsbestätigungen und Lieferscheine ins Archiv; sie buchen nichts
+  await importLexofficeOrders(actor, importId, client, progress, signal, save);
 }
 
 async function importContacts(actor: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal, save: () => Promise<void>) {

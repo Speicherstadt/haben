@@ -1,5 +1,5 @@
 {
-  "id": "729ccaee-c3f3-4492-a547-f4418c166d6c",
+  "id": "f77f342c-0c59-4a3c-9655-30f76067b867",
   "prevId": "8378cbcb-289e-457f-8506-32b4bcaea985",
   "version": "7",
   "dialect": "postgresql",
@@ -6675,19 +6675,6 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
-        },
-        "oss_seit": {
-          "name": "oss_seit",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "oss_ohne_schwelle": {
-          "name": "oss_ohne_schwelle",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "ohne_vorsteuerabzug": {
           "name": "ohne_vorsteuerabzug",
@@ -17727,6 +17714,21 @@
           "columns": [
             {
               "expression": "haben_unaccent(\"buyer\" ->> 'name') gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "invoices_empfaenger_name_trgm_idx": {
+          "name": "invoices_empfaenger_name_trgm_idx",
+          "columns": [
+            {
+              "expression": "haben_unaccent(\"buyer\" -> 'empfaenger' ->> 'name') gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"

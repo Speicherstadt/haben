@@ -151,7 +151,7 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
   return geprueft.map(({ rechnung: r, fakten, hindernis }) => ({
     id: r.id,
     number: r.number!,
-    customer: r.customer,
+    customer: r.customerLabel,
     dueDate: r.dueDate,
     open: r.faellig.betrag,
     empfaenger: fakten.empfaenger ?? "",

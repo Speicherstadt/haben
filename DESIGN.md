@@ -79,6 +79,7 @@ Geteilte Knöpfe und Felder runden nur ihre äußeren Ecken. Direkt am Kartenran
     - **Lieferanschrift:** „Wie Rechnungsanschrift“, „Gespeicherte Anschrift“, „Abweichende Lieferanschrift“.
     - **Lieferschein an:** „Kunde aus den Kontakten“, „Empfänger ohne Kontakt“.
     - Wohin ein Lieferschein geht: Ein Empfänger aus den Kontakten heißt „Kunde“, einer ohne Kontakt „Empfänger“. Das Feld „Empfänger“ einer Lieferanschrift meint dagegen den Namen am Lieferort. Das gilt auch in der Karte „Angaben“, in der Rückfrage beim Festschreiben und beim Storno. Eine Spalte, die beide zeigt, etwa in der Liste der Lieferscheine, heißt „Kunde“.
+    - **Sammelkontakt:** Der abweichende Empfänger einer übernommenen Rechnung steht in Klammern hinter dem Kontakt (`kontaktMitEmpfaenger`); Spalte und Zeile heißen weiter „Kunde“.
 
 ## Komponenten
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { mapOrderDocument } from "../auftrag.ts";
 import { mapContact, mapPayments, mapSalesDocument, mapVoucher } from "../map.ts";
 import { itemTax, webBookkeepingVoucher, webContact, webPayments, webSalesDocument, webStatus } from "./convert.ts";
 import { webEntrySchema, type WebEntry } from "./schema.ts";
@@ -12,6 +13,7 @@ const entry = (name: string): WebEntry => webEntrySchema.parse({ files: [], ...(
 const SALES = entry("sales-invoice.json");
 const PURCHASE = entry("purchase-gross.json");
 const CREDIT_NOTE = entry("purchase-creditnote-net.json");
+const QUOTATION = entry("quotation.json");
 const FINANCIAL = entry("financial-purchase.json");
 const FINANCIAL_PRIVATE = entry("financial-private.json");
 const CONTACTS = raw("contacts.json") as Parameters<typeof webContact>[0][];
@@ -288,6 +290,62 @@ describe("Sicherung lesen", () => {
     expect((await source.payments(FINANCIAL.list.entityId))?.paymentItems).toHaveLength(1);
   });
 
+  it("liefert Angebote, Auftragsbestätigungen und Lieferscheine nur als Auftragsdokumente, nie in der Belegliste (#1911)", async () => {
+    const quotationId = QUOTATION.list.entityId;
+    const deliveryNote = { ...QUOTATION, list: { ...QUOTATION.list, entityId: "ls-1", entitySubType: "DeliveryNote", identificationNumber: "LS0007" } };
+    const data = readWebExport([
+      {
+        name: "teil-01.zip",
+        bytes: part({
+          manifest: { version: 4, failed: [{ id: "ab-1", type: "OrderConfirmation", number: "AB0003", message: "HTTP 500 bei /papyrus-rest/…" }] },
+          entries: {
+            [SALES.list.entityId]: SALES,
+            [quotationId]: {
+              ...QUOTATION,
+              files: [{ role: "pdf", path: `dateien/${quotationId}/1-AG0001.pdf`, mimeType: "application/pdf", filename: "Angebot_AG0001.pdf" }],
+            },
+            "ls-1": deliveryNote,
+          },
+          files: { [`dateien/${quotationId}/1-AG0001.pdf`]: PDF },
+        }),
+      },
+    ]);
+    const source = webExportSource(data);
+    const list = async (types: Parameters<typeof source.voucherList>[0]) => {
+      const out = [];
+      for await (const item of source.voucherList(types)) out.push([item.voucherType, item.id, item.voucherStatus]);
+      return out;
+    };
+    expect(await list(["quotation", "orderconfirmation", "deliverynote"])).toEqual([
+      ["quotation", quotationId, "accepted"],
+      ["deliverynote", "ls-1", "accepted"],
+      ["orderconfirmation", "ab-1", ""],
+    ]);
+    expect(await list(["invoice", "creditnote", "downpaymentinvoice", "salesinvoice", "purchaseinvoice"])).toEqual([["invoice", SALES.list.entityId, "paid"]]);
+
+    const mapped = mapOrderDocument("quotation", await source.orderDocument("quotation", quotationId), quotationId);
+    expect(mapped).toMatchObject({
+      kind: "AN",
+      number: "AG0001",
+      date: "2025-09-01",
+      status: "accepted",
+      contactLexofficeId: "c0000000-0000-4000-8000-000000000001",
+      contactName: "Musterbau GmbH",
+      net: 50_000,
+      tax: 9_500,
+      gross: 59_500,
+    });
+    // Die Positionen in der Form der Public API, die Antwort der Web-Oberfläche bleibt daneben erhalten
+    expect(mapped!.raw).toMatchObject({
+      quelle: "lexware-web",
+      lineItems: [{ name: "Einrichtung", quantity: 5, unitPrice: { netAmount: 100, taxRatePercentage: 19 } }],
+      web: { list: { entitySubType: "Quotation" } },
+    });
+    expect(await source.orderDocumentPdf("quotation", quotationId)).toMatchObject({ mimeType: "application/pdf", filename: "Angebot_AG0001.pdf" });
+    expect(await source.orderDocumentPdf("deliverynote", "ls-1")).toBeNull();
+    await expect(source.orderDocument("orderconfirmation", "ab-1")).rejects.toThrow("In Lexware Office nicht geladen: HTTP 500 bei /papyrus-rest/…");
+  });
+
   it("meldet Belege, die das Skript nicht laden konnte oder deren JSON nicht passt, als fehlgeschlagen", async () => {
     const data = readWebExport([
       {
@@ -334,7 +392,7 @@ describe("Sicherung lesen", () => {
     expect(read(new TextEncoder().encode("kein zip"))).toThrow(new LexwareWebExportError("x.zip: keine gültige ZIP-Datei."));
     expect(read(zipSync({ "a.txt": encode("x") }))).toThrow(/manifest.json fehlt/);
     expect(read(part({ manifest: { format: "etwas-anderes" } }))).toThrow(/keine Sicherung aus dem Skript/);
-    expect(read(part({ manifest: { version: 4 } }))).toThrow(/Version 4; diese Version von Haben liest bis Version 3/);
+    expect(read(part({ manifest: { version: 5 } }))).toThrow(/Version 5; diese Version von Haben liest bis Version 4/);
   });
 
   /**

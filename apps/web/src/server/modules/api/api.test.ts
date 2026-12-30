@@ -1155,6 +1155,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/kontakte/nummernkreis",
         "/kontakte/{id}",
         "/kontakte/{id}/mandate",
+        "/kontoauszuege",
         "/leistungen",
         "/leistungen/{id}",
         "/lieferscheine",
@@ -1191,6 +1192,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(doc.paths["/angebote"]!.get!.security).toEqual([{ token: ["angebote:lesen"] }]);
       expect(doc.paths["/bankimporte"]!.post!.security).toEqual([{ token: ["bank:importieren"] }]);
       expect(doc.paths["/bankumsaetze"]!.get!.security).toEqual([{ token: ["bank:lesen"] }]);
+      expect(doc.paths["/kontoauszuege"]!.post!.security).toEqual([{ token: ["kontoauszuege:anlegen"] }]);
       expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
       expect(doc.paths["/rechnungen/extern"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
       expect(doc.paths["/uebersicht"]!.get!.security).toEqual([{ token: ["uebersicht:lesen"] }]);

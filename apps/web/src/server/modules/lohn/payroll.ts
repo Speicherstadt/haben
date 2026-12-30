@@ -63,7 +63,14 @@ export function berechne(
   const mitarbeiter = payslipMitarbeiter(e);
   const fehler = stammdatenFehler(mitarbeiter);
   if (fehler) return { ok: false, grund: "ungueltig", meldung: fehler, mitarbeiter };
-  const r = lohnabrechnung({ jahr: year, monat: month, stammdaten: mitarbeiter.lohn, bundesland: land, ...(entgelt ? { entgelt } : {}) });
+  const r = lohnabrechnung({
+    jahr: year,
+    monat: month,
+    stammdaten: mitarbeiter.lohn,
+    geburtsdatum: mitarbeiter.geburtsdatum,
+    bundesland: land,
+    ...(entgelt ? { entgelt } : {}),
+  });
   return r.ok ? { ...r, hinweise: [...hinweiseZuStammdaten(mitarbeiter), ...r.hinweise], mitarbeiter } : { ...r, mitarbeiter };
 }
 
@@ -182,7 +189,8 @@ function veraltet(p: Payslip, e: Employee): boolean {
 
 /**
  * Der Entwurf hat die Werte, die die Rechnung jetzt mit seinem Entgelt ergibt. Das Bundesland der Firma (Kirchensteuer,
- * Pflegeversicherung in Sachsen) steht nicht in der Abrechnung; ändert es sich nach dem Entwurf, fiele das sonst nicht auf.
+ * Pflegeversicherung in Sachsen) steht nicht in der Abrechnung; ändert es sich nach dem Entwurf oder rechnet Haben nach
+ * einem Update anders, fiele das sonst nicht auf.
  */
 function wieGerechnet(p: Payslip, r: Extract<ReturnType<typeof berechne>, { ok: true }>): boolean {
   return Object.entries(werte(r)).every(([k, v]) => isDeepStrictEqual(p[k as keyof Payslip], v));
@@ -297,7 +305,9 @@ export async function festschreiben(actor: string, input: z.input<typeof festsch
     const r = berechne(e, p.year, p.month, await bundesland(tx), p.brutto - sachbezugKfzAus(p.bestandteile));
     if (!r.ok) throw new LohnError(r.meldung);
     if (!wieGerechnet(p, r)) {
-      throw new LohnError("Mit den aktuellen Firmendaten (etwa dem Bundesland) ergibt sich ein anderes Ergebnis. Den Entwurf neu berechnen und prüfen.");
+      throw new LohnError(
+        "Haben rechnet inzwischen ein anderes Ergebnis, etwa wegen eines anderen Bundeslands oder nach einem Update. Den Entwurf neu berechnen und prüfen.",
+      );
     }
     const fehlt = fehlendeAngaben(p.mitarbeiter);
     if (fehlt.length > 0) throw new LohnError(`Für die Entgeltbescheinigung fehlt: ${fehlt.join(", ")}.`);

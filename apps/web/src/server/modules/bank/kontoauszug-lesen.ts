@@ -1,9 +1,10 @@
 import { auszugKandidatenZeitraum, type AuszugZeitraum, type Cents, imAuszugZeitraum } from "@haben/core";
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import { bankDuplicateConfirmedSql } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
+import { normalizeIban } from "./accounts.ts";
 
-/* Lesen zu den Kontoauszügen (#2546): Liste je Konto, Umsätze zur Auswahl, der Auszug eines Umsatzes und die Datei */
+/* Lesen zu den Kontoauszügen (#2546): Liste je Konto, Umsätze zur Auswahl, der Auszug eines Umsatzes, die Datei und für die REST-API das Konto zu einer IBAN und ein Auszug mit seinem Konto (#3867) */
 
 const s = schema.bankStatements;
 const v = schema.bankStatementTransactions;
@@ -78,6 +79,43 @@ export async function auszugZumUmsatz(transactionId: string) {
     .from(v)
     .innerJoin(s, eq(s.id, v.statementId))
     .where(and(eq(v.transactionId, transactionId), sql`not exists (select 1 from ${c} where ${c.statementId} = ${s.id})`));
+  return row ?? null;
+}
+
+/** Das nicht ausgeschlossene Konto zu einer IBAN (mit oder ohne Leerzeichen) oder seiner Kennung; null, wenn es keins gibt */
+export async function auszugKonto(konto: { iban: string } | { bankAccountId: string }): Promise<{ id: string } | null> {
+  const a = schema.bankAccounts;
+  const gesucht = "iban" in konto ? eq(a.iban, normalizeIban(konto.iban)) : eq(a.id, konto.bankAccountId);
+  const [row] = await db
+    .select({ id: a.id })
+    .from(a)
+    .where(and(gesucht, isNull(a.excludedAt)));
+  return row ?? null;
+}
+
+/** Ein Auszug mit Name und IBAN seines Kontos, ohne seine Umsätze; null, wenn es ihn nicht gibt */
+export async function auszugMitKonto(id: string) {
+  const a = schema.bankAccounts;
+  const [row] = await db
+    .select({
+      id: s.id,
+      bankAccountId: s.bankAccountId,
+      accountName: a.name,
+      iban: a.iban,
+      filename: s.filename,
+      mimeType: s.mimeType,
+      sha256: s.sha256,
+      periodFrom: s.periodFrom,
+      periodTo: s.periodTo,
+      number: s.number,
+      openingBalance: s.openingBalance,
+      closingBalance: s.closingBalance,
+      lockedAt: s.lockedAt,
+      createdAt: s.createdAt,
+    })
+    .from(s)
+    .innerJoin(a, eq(a.id, s.bankAccountId))
+    .where(eq(s.id, id));
   return row ?? null;
 }
 

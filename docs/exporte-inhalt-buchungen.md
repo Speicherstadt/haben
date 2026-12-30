@@ -52,6 +52,7 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexoffice umgezogen bist (siehe [
 | `lexoffice/zahlungsstand.csv` | Zahlungsstände zu sevDesk-Belegen des Jahres, die ein späterer Abruf [nachgetragen](sevdesk-zahlungen.md#zahlungen) hat: Zeitpunkt, Status, offener Betrag, Zahldatum und die Zuordnungs-IDs der Zahlungen, die dazu gehören. `belege.csv` nennt den jüngsten Stand |
 | `lexoffice/bankumsaetze.csv` | Bankumsätze aus sevDesk nach Konto und Buchungstag, auch ohne Zuordnung, mit Wertstellung, Gebühr, Status und Umbuchung; ohne die Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in Haben für dasselbe Konto abdeckt |
 | `lexoffice/datev-buchungen.csv` | Die Zeilen des DATEV-Buchungsstapels mit Datei und Zeilennummer im Original |
+| `lexoffice/auftraege/`, `lexoffice/auftraege.csv` | [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) aus Lexware Office: die PDFs und je Dokument Datum, Art, Nummer, Kontakt, Status, Beträge, Lexoffice-ID und Dateien mit SHA-256 |
 | `lexoffice/originale/<Art>/` | Die unveränderten Originalexporte des Jahres: `datev`, `idea`, `elster`, `kontoauszug`, `storebericht` (Finanzberichte von Google Play und App Store), `sonstiges` |
 
 ## Zusätzlich aus sevDesk

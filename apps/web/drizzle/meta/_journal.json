@@ -4940,8 +4940,15 @@
     {
       "idx": 705,
       "version": "7",
-      "when": 1798627982272,
-      "tag": "0705_oss_teilnahme",
+      "when": 1798630299269,
+      "tag": "0705_empfaenger_suche",
+      "breakpoints": true
+    },
+    {
+      "idx": 706,
+      "version": "7",
+      "when": 1798642823824,
+      "tag": "0706_oss_teilnahme",
       "breakpoints": true
     }
   ]

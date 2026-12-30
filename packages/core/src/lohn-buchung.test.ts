@@ -46,7 +46,7 @@ const BESTAND: LohnBuchungsAbrechnung = {
 };
 
 function abrechnung(stammdaten: LohnStammdaten): LohnBuchungsAbrechnung {
-  const r = lohnabrechnung({ jahr: 2026, monat: 10, bundesland: "HB", stammdaten });
+  const r = lohnabrechnung({ jahr: 2026, monat: 10, geburtsdatum: "1980-04-12", bundesland: "HB", stammdaten });
   if (!r.ok) throw new Error(r.meldung);
   return {
     art: stammdaten.art,
@@ -183,7 +183,7 @@ describe("Lohnbuchung mit Dienstwagen aus der eigenen Abrechnung (#2293)", () =>
   const mitSteuerschluessel = (lines: PostingLine[]) => lines.map((l) => [l.account, l.debit, l.credit, l.taxCode]);
 
   function sachbezug(kleinunternehmer = false): LohnSachbezug {
-    const r = lohnabrechnung({ jahr: 2026, monat: 10, bundesland: "HB", stammdaten: MIT_WAGEN });
+    const r = lohnabrechnung({ jahr: 2026, monat: 10, geburtsdatum: "1980-04-12", bundesland: "HB", stammdaten: MIT_WAGEN });
     if (!r.ok) throw new Error(r.meldung);
     return { sachbezugKfz: r.sachbezugKfz, fahrtkostenzuschuss: 0, kleinunternehmer };
   }

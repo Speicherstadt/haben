@@ -339,7 +339,7 @@ export async function renderPreview(
   } catch (error) {
     if (layout) throw new DocumentPreviewError(`Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}`);
     throw new DocumentPreviewError(
-      `Die Vorschau ließ sich nicht erzeugen. ${error instanceof Error && error.message.includes("Zeitlimit") ? error.message : "Das PDF ist davon nicht betroffen."}`,
+      `Die Vorschau ließ sich nicht erzeugen. ${error instanceof Error && /Zeitlimit|Speicherlimit/.test(error.message) ? error.message : "Das PDF ist davon nicht betroffen."}`,
     );
   }
 }

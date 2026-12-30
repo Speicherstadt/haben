@@ -1,4 +1,4 @@
-import { belegartWorte, formatEuro, naechsteRate, type OffeneRate, summeOffen } from "@haben/core";
+import { belegartWorte, formatEuro, naechsteRate, type OffeneRate, summeOffen, kaeuferAnzeige } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -96,7 +96,7 @@ function RatenAktionen({
   const { wort } = belegartWorte(invoice.documentType);
   const fakten = [
     { label: wort, value: invoice.number ?? "" },
-    { label: "Kunde", value: invoice.buyer?.name ?? "" },
+    { label: "Kunde", value: kaeuferAnzeige(invoice.buyer) },
   ];
 
   async function ausfuehren(aktion: typeof rest, meldung: string) {

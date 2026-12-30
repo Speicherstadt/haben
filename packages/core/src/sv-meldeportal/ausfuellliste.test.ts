@@ -57,7 +57,7 @@ const MINIJOBBER: SvPerson = {
 };
 
 function abrechnung(person: SvPerson, jahr: number, monat: number, entgelt?: number): SvAbrechnung {
-  const r = lohnabrechnung({ jahr, monat, stammdaten: person.lohn, bundesland: "BW", ...(entgelt ? { entgelt } : {}) });
+  const r = lohnabrechnung({ jahr, monat, stammdaten: person.lohn, geburtsdatum: person.geburtsdatum, bundesland: "BW", ...(entgelt ? { entgelt } : {}) });
   if (!r.ok) throw new Error(r.meldung);
   return { jahr, monat, person, svBrutto: r.svBrutto, sv: r.sv };
 }

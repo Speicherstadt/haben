@@ -1,5 +1,6 @@
 import { belegartWorte, type InvoiceDocumentType, type InvoiceTotals, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { randomUUID } from "node:crypto";
+import type { Buyer, Empfaenger } from "@haben/dokumente";
 import { eq, getTableColumns, SQL, type Table } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { lockOpenDocumentsOfFile } from "../../db/document-file-lock.ts";
@@ -21,6 +22,7 @@ import { withAdvanceVatChange } from "./advance-vat.ts";
 import { sha256 } from "./invoice-finalize.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import type { ReferenceColumns } from "./order-references.ts";
+import { empfaengerDerUebernahme } from "./sammelkontakt-empfaenger.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 import { looksLikePdf } from "./fremdsystem.ts";
@@ -46,6 +48,8 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   /** Befreiungsvorschrift und tatsächlicher Leistungsort; ohne Angabe ungeklärt */
   taxDetails?: OutgoingTaxDetails | null;
   note: string;
+  /** Empfänger aus Formular oder REST-API für einen Sammelkontakt, wenn die E-Rechnung keinen nennt (#4484) */
+  empfaenger?: Empfaenger | undefined;
   /** Das Original, PDF oder XML-Datei: wird nicht neu erzeugt */
   original: Uint8Array;
   /** Eingebettete oder mitgelieferte E-Rechnung des Originals */
@@ -109,6 +113,11 @@ function entwurfsWerte(p: TakenOverInvoice) {
   } satisfies typeof schema.invoices.$inferInsert;
 }
 
+function kaeuferStand(p: TakenOverInvoice, buyer: Buyer): Buyer {
+  const empfaenger = empfaengerDerUebernahme(p);
+  return empfaenger ? { ...buyer, empfaenger } : buyer;
+}
+
 /** Die Spalten, die das Festschreiben des Entwurfs `entwurf` setzt, samt Verfahren und Erlösen je Kostenstelle */
 async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dateiSha256: string) {
   const istPdf = looksLikePdf(p.original);
@@ -127,7 +136,7 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dat
     ...p.origin,
     contactVersion: p.contact.version,
     seller: sellerFrom(p.company),
-    buyer: original?.buyer ?? buyerFrom(p.contact),
+    buyer: kaeuferStand(p, original?.buyer ?? buyerFrom(p.contact)),
     ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
     igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: pending.kind }, original) : null,
     ...datei,

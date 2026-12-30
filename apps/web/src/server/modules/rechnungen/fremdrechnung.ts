@@ -23,6 +23,7 @@ import type { StartInHaben } from "./fremdkorrektur-vor-start.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben, type FremderKunde } from "./fremdrechnung-angaben.ts";
 import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, weitereReferenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
+import { buchungsName, empfaengerSchema } from "./sammelkontakt-empfaenger.ts";
 import { groupByRate, RATES, rebuild } from "./fremdrechnung-steuer.ts";
 import { xmlMismatch } from "./fremdrechnung-xml.ts";
 
@@ -70,6 +71,8 @@ export const foreignInvoiceSchema = z.object({
     .max(20),
   /** Bestellnummer, Auftragsnummer und Verwendungszweck für den Bankabgleich (#2554) */
   ...fremdReferenzFelder,
+  /** Empfänger hinter einem Sammelkontakt, wenn die E-Rechnung keinen nennt (#4484) */
+  empfaenger: empfaengerSchema.optional(),
   /** Kostenstellen der ganzen Rechnung, auch bei mehreren Steuersätzen (#3806) */
   kost1Id: z.uuid().nullable().default(null),
   kost2Id: z.uuid().nullable().default(null),
@@ -138,6 +141,7 @@ export async function bereiteRechnungVor(
     original,
     xml,
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
+    empfaenger: input.empfaenger,
     referenzen: {
       ...(xml ? weitereReferenzenDerDatei(parseEInvoiceXml(xml)) : {}),
       buyerOrderReference: input.buyerOrderReference,
@@ -145,7 +149,7 @@ export async function bereiteRechnungVor(
       paymentReference: input.paymentReference,
     },
   };
-  const description = `${belegartWorte(input.art).wort} ${input.number} aus dem Fremdsystem · ${contact.name}`;
+  const description = `${belegartWorte(input.art).wort} ${input.number} aus dem Fremdsystem · ${buchungsName(beleg)}`;
   return { beleg, description };
 }
 

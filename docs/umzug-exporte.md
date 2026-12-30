@@ -49,6 +49,6 @@ Unter **Belege** findest du den Altbestand je Jahr, filterbar nach Einnahmen und
 
 Unter **Originaldateien** liegen die hochgeladenen Exporte. Archivierte Belege stehen auch auf der [Kontaktseite](kontakte-rechnungen.md#rechnungen-und-belege-am-kontakt).
 
-Im [Jahresexport](exporte-jahresarchiv.md#jahresexport) steht der Altbestand jedes Jahres unter `lexoffice/`, gleich aus welchem Programm: Belege mit Dateien, `belege.csv` mit der Spalte „Quelle“, `datev-buchungen.csv` und die Originalexporte unter `originale/`. Angebote und andere Auftragsdokumente liegen unter `sevdesk/`, `fastbill/` bzw. `moco/`.
+Im [Jahresexport](exporte-jahresarchiv.md#jahresexport) steht der Altbestand jedes Jahres unter `lexoffice/`, gleich aus welchem Programm: Belege mit Dateien, `belege.csv` mit der Spalte „Quelle“, `datev-buchungen.csv` und die Originalexporte unter `originale/`. Angebote und andere Auftragsdokumente liegen unter `sevdesk/`, `fastbill/` bzw. `moco/`, die aus Lexware Office unter `lexoffice/auftraege/`, jeweils mit `auftraege.csv` daneben.
 
 Weiter mit [Schritt 5: Abgleich je Jahr](umzug-abgleich.md).
