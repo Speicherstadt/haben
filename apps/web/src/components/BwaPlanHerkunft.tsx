@@ -25,7 +25,7 @@ export function BwaPlanHerkunft({ teile, geplant }: { teile: readonly PlanHerkun
             {teile.map((teil, i) => (
               <tr key={`${teil.herkunft}-${teil.bezeichnung}-${i}`}>
                 <td>{teil.herkunft}</td>
-                <td>{teil.bezeichnung || "–"}</td>
+                <td className="bwa-plan-bezeichnung">{teil.bezeichnung || "–"}</td>
                 <td className="num">{formatEuro(teil.betrag)}</td>
               </tr>
             ))}
