@@ -239,6 +239,16 @@ export function kundenUstIdSperre(treatment: "reverse_charge" | "ig_lieferung", 
   return ustIdProblem(buyerUstId, "L") ?? (correctsInvoice ? null : ustIdAufbauProblem(buyerUstId));
 }
 
+/** Behandlungen ohne One-Stop-Shop: für Angebote, Aufträge und Serien, die Land und Leistungstag der Rechnung nicht kennen (#3657) */
+export const TREATMENT_KEYS_OHNE_OSS = TAX_TREATMENT_KEYS.filter((key) => !istOss(key)) as typeof TAX_TREATMENT_KEYS;
+
+/** Deutscher Satz einer Position für Angebot und Katalog; einer aus dem One-Stop-Shop wird zum Normalsatz */
+export const deutscherSatz = (rate: number): TaxRate => TAX_RATES.find((satz) => satz === rate) ?? TAX_RATES[0];
+
+/** Passt der Satz einer Position zur Behandlung? Andere als 19, 7 und 0 % gibt es nur im One-Stop-Shop; welche dort, prüft ossIssues */
+export const lineRateProblem = (treatment: TaxTreatment, rate: BasisPoints): string | null =>
+  istOss(treatment) || (TAX_RATES as readonly number[]).includes(rate) ? null : "Steuersatz 19, 7 oder 0 %; andere gibt es nur im One-Stop-Shop";
+
 /** Was an einer Rechnung mit dieser Behandlung fehlt oder nicht passt; leer = in Ordnung. */
 export function treatmentIssues(
   treatment: TaxTreatment,
@@ -261,7 +271,8 @@ export function treatmentIssues(
   /** Ländercode des Inlands (`land.inland`) */
   inland: string,
 ): string[] {
-  if (istOss(treatment)) return ossIssues(input.foreignPlace, input.serviceDate, input.rates);
+  // Storno und Korrektur übernehmen Land und Sätze der festgeschriebenen Rechnung
+  if (istOss(treatment)) return input.correctsInvoice ? [] : ossIssues(input.foreignPlace, input.serviceDate, input.rates);
   const issues: string[] = [];
   const sellerUstIdMissing = !input.quote && !input.sellerUstId?.trim();
   // Die Auswahl je Position (19, 7, 0 %) begrenzt schon das Schema der Position; hier nur der feste Satz der Behandlung

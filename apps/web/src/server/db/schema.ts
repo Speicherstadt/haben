@@ -240,6 +240,10 @@ export const company = pgTable(
      */
     ersteVoranmeldung: text("erste_voranmeldung"),
     ersteJahreserklaerung: smallint("erste_jahreserklaerung"),
+    /** Teilnahme am One-Stop-Shop (§ 18j UStG) seit diesem Tag (#3657); null = keine */
+    ossSeit: date("oss_seit", { mode: "string" }),
+    /** Steuer des Verbrauchslands auch unter der Schwelle von 10.000 €: Verzicht nach § 3a Abs. 5 Satz 4 und § 3c Abs. 4 Satz 2 UStG */
+    ossOhneSchwelle: boolean("oss_ohne_schwelle").notNull().default(false),
     /** Nur steuerfreie Umsätze, die den Vorsteuerabzug ausschließen (§ 15 Abs. 2 Satz 1 Nr. 1 UStG), etwa nach § 4 Nr. 14 oder 21 UStG: Vorgabe für Belege */
     ohneVorsteuerabzug: boolean("ohne_vorsteuerabzug").notNull().default(false),
     /** Für die Anlage EÜR: Einkunftsart und Art des Betriebs */

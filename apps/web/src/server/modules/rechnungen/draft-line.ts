@@ -2,7 +2,9 @@ import {
   arbeitsanteilProblem,
   arbeitsanteilSchema,
   discountSchema,
+  inBasisPoints,
   invoiceLineInputSchema,
+  istPositionssatz,
   ITEM_NUMBER_MAX,
   LINE_DESCRIPTION_MAX,
   LINE_DETAIL_MAX,
@@ -56,6 +58,8 @@ export const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
 const rabattiertePosition = draftLineSchema.extend({ discount: z.nullable(discountSchema).default(null) });
 
 export const invoiceDraftLineSchema = rabattiertePosition.extend({
+  /** Auch Sätze anderer EU-Länder für den One-Stop-Shop (#3657); ob der Satz zur Behandlung passt, prüft lineRateProblem am Entwurf */
+  taxRate: inBasisPoints(z.int().refine(istPositionssatz, "Steuersatz 19, 7 oder 0 %, im One-Stop-Shop ein Satz des Verbrauchslands")),
   kost1Id: z.uuid().nullable().optional(),
   kost2Id: z.uuid().nullable().optional(),
   /** Eigenes Erlöskonto (#1281); ohne Angabe bucht die Position auf das Standardkonto */

@@ -65,13 +65,27 @@ Rechne Digitales und Ware an Privatkunden aus diesen Rechnungen selbst dazu.
 
 ## Über der Schwelle
 
-Über der Schwelle fragt Haben [vor dem Festschreiben nach](rechnungen-festschreiben.md#privatkunden-in-der-eu). Ausländische Steuersätze rechnet Haben noch nicht aus.
+Über der Schwelle fragt Haben [vor dem Festschreiben nach](rechnungen-festschreiben.md#privatkunden-in-der-eu).
 
 Die Steuer meldest du in jedem Land einzeln oder gesammelt über den One-Stop-Shop ([§ 18j UStG](https://www.gesetze-im-internet.de/ustg_1980/__18j.html)).
 
 Damit er schon ab der ersten Rechnung über der Schwelle oder dem ersten Live-Angebot gilt, meldest du dich [beim BZSt](https://www.bzst.de/DE/Unternehmen/Umsatzsteuer/One-Stop-Shop_EU/one_stop_shop_eu_node.html) bis zum 10. des Monats nach dieser Leistung an; sonst gilt er ab dem nächsten Quartal.
 
 Summen und Rechnungen zeigt die Seite [Umsatzsteuer](umsatzsteuer.md#privatkunden-in-anderen-eu-ländern).
+
+## Rechnung mit der Steuer des Kundenlands
+
+Nimmst du am One-Stop-Shop teil, schreibt Haben die Rechnung mit dem Steuersatz des Verbrauchslands:
+
+1. Trage unter **Einstellungen › Firma** bei **Teilnahme am One-Stop-Shop seit** den Tag aus der Bestätigung des BZSt ein.
+2. Hast du dich unter der Schwelle angemeldet, setze dort den Haken **Steuer des Kundenlands auch unter 10.000 €**. Das BZSt wertet die [Anmeldung](https://www.bzst.de/DE/Unternehmen/Umsatzsteuer/One-Stop-Shop_EU/one_stop_shop_eu_node.html) als Verzicht auf die Schwelle.
+3. Wähle in der Rechnung unter **Umsatzsteuer** „Ware, Steuer des Kundenlands (OSS)“ oder „Digitale Leistung, Steuer des Kundenlands (OSS)“ und prüfe das **Land des Verbrauchs**.
+
+Haben setzt den Normalsatz des Landes; ermäßigte Sätze wählst du je Position. Welcher gilt, entscheidest du. Die Sätze stammen aus der [Taxes in Europe Database](https://ec.europa.eu/taxation_customs/tedb/) der EU-Kommission und richten sich nach dem Leistungstag. Einzelne Regionen mit eigenen Sätzen, etwa Madeira oder Korsika, kennt Haben nicht.
+
+Die Auswahl erscheint nur, wenn die Leistung in die Zeit deiner Teilnahme fällt und du über der Schwelle liegst oder auf sie verzichtet hast. Es gibt sie nicht für Angebote, wiederkehrende Rechnungen, Abschlags- und Schlussrechnungen, Fremdwährung, übernommene Rechnungen und Kleinunternehmer.
+
+Wie Haben bucht, steht unter [Buchungen](rechnungen-buchungen.md#steuer-des-verbrauchslands-one-stop-shop). Die Erklärung beim BZSt gibst du selbst ab.
 
 ## Mit der Steuerberatung abstimmen
 
@@ -81,7 +95,7 @@ Summen und Rechnungen zeigt die Seite [Umsatzsteuer](umsatzsteuer.md#privatkunde
 - Live online bis Ende 2025: Das Finanzamt beanstandet nicht, wenn du dich noch auf das BMF-Schreiben vom 29.04.2024 berufst ([BMF-Schreiben vom 08.08.2025](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2025-08-08-online-veranstaltungsdienstleistungen.html), Rn. 18).
 - **Verzicht auf die Schwelle** ([§ 3a Abs. 5 Satz 4 und 5 UStG](https://www.gesetze-im-internet.de/ustg_1980/__3a.html)): Dann gilt für mindestens zwei Jahre von Anfang an die Umsatzsteuer im Land des Kunden.
 
-    Das BZSt wertet schon die [Anmeldung zum One-Stop-Shop](https://www.bzst.de/DE/Unternehmen/Umsatzsteuer/One-Stop-Shop_EU/one_stop_shop_eu_node.html) als Verzicht. Haben kennt weder den Verzicht noch die Anmeldung und zeigt weiter „Deutsche Umsatzsteuer gilt“.
+    Den Verzicht trägst du bei der [Teilnahme am One-Stop-Shop](#rechnung-mit-der-steuer-des-kundenlands) ein. Die Seite Umsatzsteuer zeigt trotzdem weiter „Deutsche Umsatzsteuer gilt“.
 - Sitz oder Betriebsstätte in mehr als einem EU-Land: Dann gibt es keine Schwelle.
 - Anzahlung, Storno, Korrektur, Skonto und Forderungsausfall: In welchem Jahr sie zählen und ob sie den gezählten Umsatz mindern, ist eine Annahme; uns ist keine Aussage der Verwaltung dazu bekannt.
 - Nordirland: Nach Kunden dort fragt Haben nicht und zählt sie nicht mit. Bei Lieferungen gehört Nordirland zum Gemeinschaftsgebiet ([§ 30 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__30.html)); für Ware dorthin könnte die Schwelle deshalb gelten.

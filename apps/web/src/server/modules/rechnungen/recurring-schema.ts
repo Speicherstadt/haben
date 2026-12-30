@@ -1,6 +1,6 @@
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
 import { jeReferenz } from "../../../lib/referenzen.ts";
-import { INVOICE_RECURRENCE_PATTERN, isRecurringCalendarDate, PAYMENT_METHODS, PRICE_MODES, SERVICE_PERIOD_KEYS, TAX_TREATMENT_KEYS } from "@haben/core";
+import { INVOICE_RECURRENCE_PATTERN, isRecurringCalendarDate, PAYMENT_METHODS, PRICE_MODES, SERVICE_PERIOD_KEYS, TREATMENT_KEYS_OHNE_OSS } from "@haben/core";
 import { z } from "zod";
 import { vertragslaufzeitSchema } from "../../../lib/vertragslaufzeit-eingabe.ts";
 import { arbeitsanteilIssues, draftLineSchema, invoiceDraftLineSchema } from "./draft-line.ts";
@@ -31,7 +31,7 @@ export const recurringInputSchema = z.object({
   /** Positionen gegliedert nummeriert (#2259); die REST-API setzt es nicht */
   groupedNumbering: z.boolean().default(false),
   ...referenceFieldsSchema,
-  taxTreatment: z.enum(TAX_TREATMENT_KEYS),
+  taxTreatment: z.enum(TREATMENT_KEYS_OHNE_OSS),
   exemptionReason: z.string().trim().max(300),
   taxDetails: outgoingTaxDetailsSchema,
   /** Einzelpreise netto oder brutto inkl. USt */

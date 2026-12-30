@@ -1,4 +1,4 @@
-import { parseEuro } from "@haben/core";
+import { deutscherSatz, parseEuro } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
 import { insertCatalogLine, lineWithArticle } from "../lib/artikel-position.ts";
 import { emptyLine, type LineState, type ParsedLine } from "../lib/editor-lines.ts";
@@ -54,7 +54,8 @@ export function useInvoiceEditorArticles(editor: InvoiceEditorFigures) {
             ...artikelAusPosition(p, editor.articles),
             unit: p.unit,
             unitPrice: p.unitPrice,
-            taxRate: p.taxRate,
+            // Der Katalog kennt nur deutsche Sätze (#3657)
+            taxRate: deutscherSatz(p.taxRate),
             priceIncludesTax: grossPrices,
             arbeitskosten: p.arbeitskosten,
             arbeitsanteil: p.arbeitsanteil,

@@ -65,7 +65,7 @@ export const lineInputOf = (line: InvoiceLine): LineInput => ({
   quantity: line.quantity,
   unit: line.unit as UnitLabel,
   unitPrice: line.unitPrice,
-  taxRate: line.taxRate as 1900 | 700 | 0,
+  taxRate: line.taxRate,
   kost1Id: line.kost1Id,
   kost2Id: line.kost2Id,
   ownAccountId: line.ownAccountId,

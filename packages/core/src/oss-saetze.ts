@@ -59,6 +59,10 @@ export const OSS_SAETZE: Readonly<Record<string, readonly OssZeitraum[]>> = {
   SK: seitBeginn(2300, 1900, 500),
 };
 
+/** Alle Sätze, die eine Position tragen darf: die deutschen und im One-Stop-Shop die der anderen Mitgliedstaaten */
+const POSITIONSSAETZE: ReadonlySet<number> = new Set([1900, 700, 0, ...Object.values(OSS_SAETZE).flatMap((zeitraeume) => zeitraeume.flatMap((z) => z.saetze))]);
+export const istPositionssatz = (rate: number): boolean => POSITIONSSAETZE.has(rate);
+
 /** Sätze des Verbrauchslands am Tag der Leistung, der Normalsatz zuerst; leer, wo es keinen One-Stop-Shop gibt */
 export function ossSaetze(land: string | null | undefined, leistungstag: string): readonly BasisPoints[] {
   const zeitraeume = OSS_SAETZE[land?.trim().toUpperCase() ?? ""] ?? [];
@@ -81,4 +85,25 @@ export function ossIssues(place: OutgoingTaxDetails["foreignPlace"] | undefined,
   return [...new Set(rates.filter((rate) => !saetze.includes(rate)))].map(
     (rate) => `${formatTaxRate(rate)} ist am Tag der Leistung kein Umsatzsteuersatz in ${land}; möglich: ${saetze.map(formatTaxRate).join(", ")}`,
   );
+}
+
+/** Einstellungen der Firma zum One-Stop-Shop */
+export interface OssFirma {
+  /** Teilnahme seit (JJJJ-MM-TT); null = keine */
+  ossSeit: string | null;
+  /** Steuer des Verbrauchslands auch unter der Schwelle: Verzicht nach § 3a Abs. 5 Satz 4 bzw. § 3c Abs. 4 Satz 2 UStG */
+  ossOhneSchwelle: boolean;
+}
+
+/**
+ * Warum die Firma eine Leistung an diesem Tag nicht über den One-Stop-Shop abrechnet; null = sie kann. `ueberSchwelle`: Liegen
+ * die Umsätze mit dieser Rechnung über 10.000 € oder lagen sie es im Vorjahr (euSchwelleUeberschritten)? Darunter bleibt der
+ * Leistungsort in Deutschland, außer nach einem Verzicht: https://www.gesetze-im-internet.de/ustg_1980/__3a.html
+ */
+export function ossTeilnahmeProblem(firma: OssFirma, leistungstag: string, ueberSchwelle: boolean): string | null {
+  if (!firma.ossSeit) return "Trag zuerst unter Einstellungen › Firma ein, seit wann du am One-Stop-Shop teilnimmst";
+  if (leistungstag < firma.ossSeit)
+    return `Am One-Stop-Shop nimmst du erst seit ${firma.ossSeit.split("-").reverse().join(".")} teil; die Leistung liegt davor`;
+  if (ueberSchwelle || firma.ossOhneSchwelle) return null;
+  return "Unter der Schwelle von 10.000 € gilt die deutsche Umsatzsteuer; hast du auf die Schwelle verzichtet, trag das unter Einstellungen › Firma ein";
 }

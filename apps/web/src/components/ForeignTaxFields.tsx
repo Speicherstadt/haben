@@ -1,4 +1,4 @@
-import { vatTerritoriesFor, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
+import { istOss, vatTerritoriesFor, vatTerritory, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { useId } from "react";
 import { Field } from "./Field.tsx";
 import { Select } from "./Select.tsx";
@@ -20,7 +20,8 @@ export function ForeignTaxFields({
   /** Gelten für die Leistung die Regeln des Kleinunternehmers (kleinunternehmerRegelnGelten)? Dann ist der Ort Pflicht */
   kleinunternehmer: boolean;
 }) {
-  const required = kleinunternehmer || treatment === "eu_sonstige";
+  const oss = istOss(treatment);
+  const required = kleinunternehmer || treatment === "eu_sonstige" || oss;
   const hintId = useId();
   const place = values.foreignPlace;
   const country = place?.country ?? "";
@@ -31,9 +32,13 @@ export function ForeignTaxFields({
   return (
     <>
       <Field
-        label="Land des tatsächlichen Leistungsorts"
+        label={oss ? "Land des Verbrauchs" : "Land des tatsächlichen Leistungsorts"}
         describedBy={describedBy}
-        hint="Ländercode, z. B. AT oder CH. Der Leistungsort folgt der Leistung; die Kundenanschrift allein genügt nicht (§ 3a UStG)."
+        hint={
+          oss
+            ? "Ländercode, z. B. AT. Ware: wohin sie geliefert wird; digitale Leistung: wo der Kunde wohnt (§ 3c Abs. 1, § 3a Abs. 5 UStG). Danach richten sich die Steuersätze."
+            : "Ländercode, z. B. AT oder CH. Der Leistungsort folgt der Leistung; die Kundenanschrift allein genügt nicht (§ 3a UStG)."
+        }
       >
         {(control) => (
           <input
@@ -73,12 +78,14 @@ export function ForeignTaxFields({
         onChange={(value) => update({ foreignPlace: { ...place, country, vatTerritory: value ?? undefined, noForeignVat: false } })}
       />
       <VatTerritoryHint id={hintId} country={country} postalCode={place?.postalCode} confirmed={confirmed} />
-      <ForeignVatConfirmation
-        checked={place?.noForeignVat ?? false}
-        disabled={disabled}
-        required={required || Boolean(place?.vatTerritory) || (treatment === "drittland" && Boolean(territory))}
-        onChange={(noForeignVat) => update({ foreignPlace: { ...place, country, noForeignVat } })}
-      />
+      {!oss && (
+        <ForeignVatConfirmation
+          checked={place?.noForeignVat ?? false}
+          disabled={disabled}
+          required={required || Boolean(place?.vatTerritory) || (treatment === "drittland" && Boolean(territory))}
+          onChange={(noForeignVat) => update({ foreignPlace: { ...place, country, noForeignVat } })}
+        />
+      )}
       {!place && (
         <p className="field-hint" style={{ margin: 0 }}>
           Gesamtumsatz: Leistungsort ungeklärt.

@@ -3,7 +3,7 @@ import { LAND_DE } from "./laenderpaket.ts";
 import type { Cents } from "./money.ts";
 import type { OutgoingTaxDetails } from "./outgoing-tax.ts";
 import { monthIndex, monthOfDate, monthOfIndex, periodKey } from "./period.ts";
-import { inEuVatArea, type TaxTreatment } from "./treatment.ts";
+import { inEuVatArea, istOss, type TaxTreatment } from "./treatment.ts";
 import { vatTerritory, type VatTerritory } from "./vat-territories.ts";
 import { kalenderjahr } from "./wirtschaftsjahr.ts";
 
@@ -50,14 +50,14 @@ export function euKundenland(
   return mitEuFrage(treatment) ? euLand(treatment, details, kunde, inland) : null;
 }
 
-/** Land des Kunden im übrigen Gemeinschaftsgebiet, bei „EU: Sonstige“ des bestätigten Leistungsorts; sonst null */
+/** Land des Kunden im übrigen Gemeinschaftsgebiet, bei „EU: Sonstige“ und im One-Stop-Shop des bestätigten Leistungsorts; sonst null */
 export function euLand(
   treatment: TaxTreatment,
   details: OutgoingTaxDetails | null | undefined,
   kunde: EuKunde | null | undefined,
   inland: string = LAND_DE.inland,
 ): string | null {
-  const place = treatment === "eu_sonstige" ? details?.foreignPlace : null;
+  const place = treatment === "eu_sonstige" || istOss(treatment) ? details?.foreignPlace : null;
   const ort = place?.country ? { land: place.country, plz: place.postalCode, vatTerritory: place.vatTerritory } : kunde;
   const code = ort?.land.trim().toUpperCase();
   if (!ort || !code || code === inland || !inEuVatArea(code)) return null;
@@ -68,6 +68,8 @@ export type EuEinordnung = "schwelle" | "ohne_schwelle" | "zaehlt_nicht" | "unge
 
 /** Wie eine Rechnung an einen Kunden im EU-Ausland zählt; Rechnungen nach § 19 UStG haben die Frage nie gesehen */
 export function euEinordnung(treatment: TaxTreatment, details: OutgoingTaxDetails | null | undefined, leistungstag: string): EuEinordnung {
+  // Im One-Stop-Shop steht die Art der Leistung schon mit der Behandlung fest; sie zählt für die Schwelle des Folgejahres (#3657)
+  if (istOss(treatment)) return "schwelle";
   const angaben = treatment === "kleinunternehmer" ? undefined : details?.euConsumer;
   if (!angaben) return "ungeklaert";
   if (!angaben.isPrivateCustomer) return "zaehlt_nicht";

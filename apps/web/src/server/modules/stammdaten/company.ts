@@ -29,6 +29,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { joinWithAnd, COMPANY_FIELD_LABEL, type CompanyField } from "../../../lib/company-fields.ts";
+import { ossFelder } from "./oss-felder.ts";
 import { belegtexteSchema, satzSchema } from "./belegtexte.ts";
 
 /**
@@ -124,6 +125,7 @@ export const companySchema = z
       .refine((date) => date >= "0001-01-01", "Das Datum ist ungültig.")
       .nullable()
       .optional(),
+    ...ossFelder,
     foundedOn: z.iso
       .date()
       .refine((date) => date >= "0001-01-01", "Das Gründungsdatum ist ungültig.")

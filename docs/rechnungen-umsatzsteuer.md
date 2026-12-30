@@ -34,6 +34,7 @@ Was nicht zu deinem Stand als Kleinunternehmer passt (bei einer Rechnung im Jahr
 - [Dienstleistung mit Reverse Charge](rechnungen-steuerbehandlungen.md#reverse-charge)
 - [Dienstleistung ohne Reverse Charge](rechnungen-steuerbehandlungen.md#ohne-reverse-charge)
 - [Ware: innergemeinschaftliche Lieferung](rechnungen-steuerbehandlungen.md#innergemeinschaftliche-lieferung)
+- [Privatkunden: Steuer des Kundenlands (OSS)](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands)
 
 **Nicht-EU-Ausland:**
 

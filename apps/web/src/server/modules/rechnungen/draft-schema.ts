@@ -4,6 +4,7 @@ import {
   discountSchema,
   documentDiscountProblem,
   kautionProblem,
+  lineRateProblem,
   INVOICE_PAYMENT_METHODS,
   lineDiscountProblem,
   parseExchangeRate,
@@ -124,6 +125,8 @@ export const draftSchema = z
   })
   .superRefine((d, ctx) => {
     d.lines.forEach((line, i) => {
+      const satz = lineRateProblem(d.taxTreatment, line.taxRate);
+      if (satz) ctx.addIssue({ code: "custom", message: `Position ${i + 1}: ${satz}`, path: ["lines", i, "taxRate"] });
       const problem = lineDiscountProblem(line);
       if (problem) ctx.addIssue({ code: "custom", message: `Position ${i + 1}: ${problem}`, path: ["lines", i, "discount"] });
     });

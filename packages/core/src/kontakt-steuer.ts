@@ -27,8 +27,8 @@ export const KLEINUNTERNEHMER_BEHANDLUNGEN: readonly TaxTreatment[] = [
  * Was nicht als Vorgabe je Kunde taugt (#2512): Schadensersatz oder Mahnkosten ohne Leistungsaustausch betreffen einen
  * einzelnen Vorgang. Im Beleg bleibt die Behandlung wählbar; am Kontakt sperren sie Auswahl und Schema mit diesem Grund.
  */
-export const KEINE_KONTAKT_VORGABE = ["nicht_steuerbar"] as const satisfies readonly TaxTreatment[];
-export const KEINE_KONTAKT_VORGABE_GRUND = "Ein einzelner Vorgang, keine Vorgabe je Kunde; im Beleg wählbar.";
+export const KEINE_KONTAKT_VORGABE = ["nicht_steuerbar", "oss_lieferung", "oss_leistung"] as const satisfies readonly TaxTreatment[];
+export const KEINE_KONTAKT_VORGABE_GRUND = "Hängt vom einzelnen Vorgang ab, keine Vorgabe je Kunde; im Beleg wählbar.";
 
 /** Ist das eine Behandlung, die am Kontakt nicht als Vorgabe stehen darf? Nimmt auch ungeprüfte Werte, etwa aus einer Datei */
 export const keineKontaktVorgabe = (treatment: unknown): boolean => (KEINE_KONTAKT_VORGABE as readonly unknown[]).includes(treatment);

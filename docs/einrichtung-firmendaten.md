@@ -54,6 +54,7 @@ Seltenes steht eingeklappt, mit dem Gesetzten in der Überschrift. Die Felder ge
     Das Empfänger-Finanzamt der Voranmeldung leitet Haben aus der Steuernummer ab.
 - **Versteuerung:** Ist oder Soll, siehe [Versteuerung](einrichtung-versteuerung.md#versteuerung-ist-oder-soll).
 - **Kleinunternehmer nach § 19 UStG:** Haken setzen, wenn du die Kleinunternehmerregelung nutzt, siehe [Kleinunternehmer](einrichtung-kleinunternehmer.md#kleinunternehmer).
+- **Teilnahme am One-Stop-Shop seit:** Nur bei Verkäufen an Privatkunden in anderen EU-Ländern, siehe [Rechnung mit der Steuer des Kundenlands](rechnungen-eu-privatkunden.md#rechnung-mit-der-steuer-des-kundenlands).
 - **Ohne Vorsteuerabzug (steuerfreie Umsätze nach § 4 UStG):** Haken nur, wenn alle Umsätze den Vorsteuerabzug ausschließen, siehe [Steuerfreie Umsätze](einrichtung-kleinunternehmer.md#steuerfreie-umsätze-nach--4-ustg).
 - **Kontenrahmen:** SKR03 oder SKR04, siehe [Kontenrahmen](einrichtung-versteuerung.md#kontenrahmen-skr03-oder-skr04).
 - **Einkunftsart:** Im Einzelunternehmen und in der GbR: selbständige Arbeit oder Gewerbebetrieb; bei e.K. Gewerbebetrieb. Für die Anlage EÜR und die Gewerbesteuer, siehe [Jahreserklärungen](jahreserklaerung.md).

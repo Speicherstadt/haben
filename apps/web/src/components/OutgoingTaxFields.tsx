@@ -1,4 +1,5 @@
 import {
+  istOss,
   behandlungPasstZurFirma,
   kleinunternehmerRegelnGelten,
   outgoingTaxIssues,
@@ -48,6 +49,8 @@ const TREATMENT_GROUPS: { title: string; treatments: [TaxTreatment, string][] }[
         "Nur wenn kein Reverse Charge gilt: Dienstleistung oder Nutzungsrecht mit Leistungsort in einem anderen EU-Land, etwa an Privatkunden; ohne ausländische Umsatzsteuer auf der Rechnung.",
       ],
       ["ig_lieferung", "Ware an ein Unternehmen mit USt\u2011IdNr. in einem anderen EU-Land, steuerfrei mit Nachweis der Lieferung."],
+      ["oss_lieferung", "Ware an Privatkunden in einem anderen EU-Land; du meldest die Steuer über den One-Stop-Shop."],
+      ["oss_leistung", "Etwa Downloads oder Software für Privatkunden in einem anderen EU-Land; du meldest die Steuer über den One-Stop-Shop."],
     ],
   },
   {
@@ -81,11 +84,12 @@ export function exclusionReason(value: TaxTreatment, kleinunternehmer: boolean, 
 /**
  * Die Auswahl „Umsatzsteuer“ in ihren Gruppen. Was die Kleinunternehmerregelung der Firma ausschließt, steht gesperrt
  * mit Grund am Ende seiner Gruppe, damit man es findet und weiß, warum (DESIGN.md, Auswahllisten). Bei Kleinunternehmern
- * steht § 19 als Normalfall vorn.
+ * steht § 19 als Normalfall vorn. Den One-Stop-Shop nennt sie nur mit `oss` (ossWaehlbar, #3657).
  */
-export function treatmentGroups(kleinunternehmer: boolean, amLeistungstag?: boolean): SelectGroup[] {
+export function treatmentGroups(kleinunternehmer: boolean, amLeistungstag?: boolean, oss = false): SelectGroup[] {
   return TREATMENT_GROUPS.map(({ title, treatments }) => {
-    const options = treatments.map(([value, description]) => {
+    const angeboten = treatments.filter(([value]) => oss || !istOss(value));
+    const options = angeboten.map(([value, description]) => {
       const reason = exclusionReason(value, kleinunternehmer, amLeistungstag);
       return { value, label: TAX_TREATMENTS[value].label, closedLabel: TAX_TREATMENTS[value].kurz, description, ...(reason ? { disabledReason: reason } : {}) };
     });
@@ -107,6 +111,10 @@ export interface TaxFieldsProps {
   describedBy?: string | undefined;
   /** Land eines Kunden im EU-Ausland, für das eine Rechnung oder Serie nach Privatkunde und Leistung fragt (euFrage, #3656) */
   euLand?: string | undefined;
+  /** Steht der One-Stop-Shop zur Wahl (ossWaehlbar)? Nur auf der Rechnung (#3657) */
+  oss?: boolean;
+  /** Land des Kunden, Vorschlag für das Verbrauchsland im One-Stop-Shop */
+  kundenland?: string | undefined;
   onTreatmentChange: (value: TaxTreatment) => void;
   onDetailsChange: (value: OutgoingTaxDetails) => void;
   onReasonChange: (value: string) => void;
@@ -130,12 +138,14 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     error,
     describedBy,
     euLand,
+    oss = false,
+    kundenland,
     onTreatmentChange,
     onDetailsChange,
     onReasonChange,
   } = props;
   const values = details ?? EMPTY_DETAILS;
-  const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige";
+  const foreign = treatment === "reverse_charge" || treatment === "drittland" || treatment === "eu_sonstige" || istOss(treatment);
   // Pflichtangaben wie beim Kleinunternehmer nur, wenn seine Regeln für die Leistung gelten (#2938), wie in outgoingTaxIssues
   const kuRegelnGelten = kleinunternehmerRegelnGelten(kleinunternehmer, kleinunternehmerAmLeistungstag);
   // Passt die Behandlung nicht zur Firma (alter Entwurf), zeigt das schon das geschlossene Feld: als Fehler direkt darunter
@@ -151,7 +161,12 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
     onTreatmentChange(value);
     onReasonChange("");
     // Eine neue Behandlung braucht eine eigene Zuordnung und bei Auslandsleistungen eine erneute Bestätigung.
-    update({ exemption: null, ancillary: null, foreignPlace: null, ...(value === "nicht_steuerbar" ? { assetDisposal: false } : {}) });
+    update({
+      exemption: null,
+      ancillary: null,
+      foreignPlace: istOss(value) && kundenland ? { country: kundenland, noForeignVat: false } : null,
+      ...(value === "nicht_steuerbar" ? { assetDisposal: false } : {}),
+    });
   }
 
   return (
@@ -169,7 +184,7 @@ export function OutgoingTaxFields(props: TaxFieldsProps) {
             {...control}
             name="taxTreatment"
             value={treatment}
-            groups={treatmentGroups(kleinunternehmer, kleinunternehmerAmLeistungstag)}
+            groups={treatmentGroups(kleinunternehmer, kleinunternehmerAmLeistungstag, oss || istOss(treatment))}
             disabled={disabled}
             onChange={(value) => chooseTreatment(value as TaxTreatment)}
           />

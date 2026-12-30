@@ -11,6 +11,7 @@ import { Field } from "./Field.tsx";
 import { LineAmount } from "./LineCell.tsx";
 import { duplizierenAktionen, lineLayoutActions, PREIS_AUSBLENDEN_HINWEIS } from "./LineLayout.tsx";
 import { LineImage, lineImageActions } from "./LineImage.tsx";
+import { satzAuswahl } from "../lib/oss.ts";
 import { LineActions, LineHeader } from "./LineHeader.tsx";
 import { ConfirmationHint, DeliveryNoteHint, confirmationHintId, confirmationOverrun, ZeroHint, zeroHintId } from "./LineErrors.tsx";
 import { Select } from "./Select.tsx";
@@ -18,12 +19,6 @@ import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 import { useVertrieb } from "../lib/use-rolle.tsx";
 
 // Eine Position im Editor von Rechnung und Angebot: Bezeichnung mit Artikelsuche, Beschreibung, Zahlen und Knöpfe
-
-export const STEUERSAETZE = [
-  { value: "1900", label: "19 %" },
-  { value: "700", label: "7 %" },
-  { value: "0", label: "0 %" },
-];
 
 /** Spaltenkopf und Name am Handy: ob die Einzelpreise netto oder brutto gelten (#358) */
 export const einzelpreisKopf = (brutto: boolean) => `Einzelpreis ${brutto ? "brutto" : "netto"}`;
@@ -93,6 +88,7 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
         currencyCode={editor.currencyCode}
         grossPrices={editor.grossPrices}
         fixedRate={line.kaution ? 0 : editor.fixedRate}
+        steuersaetze={satzAuswahl(editor.taxTreatment, editor.taxDetails, editor.leistungstag, line.taxRate)}
         mitRabatt
         mengeHinweisId={overrun ? confirmationHintId(line.key) : undefined}
         update={(patch) => updateLine(line.key, patch)}
@@ -115,6 +111,7 @@ export function LineZahlen({
   currencyCode,
   grossPrices,
   fixedRate,
+  steuersaetze,
   mitRabatt,
   preisHinweisId,
   mengeHinweisId,
@@ -129,6 +126,8 @@ export function LineZahlen({
   currencyCode: string;
   grossPrices: boolean;
   fixedRate: LineState["taxRate"] | null;
+  /** Auswahl der Steuersätze (satzAuswahl); ohne die deutschen */
+  steuersaetze?: ReturnType<typeof satzAuswahl>;
   mitRabatt: boolean;
   /** Id eines Hinweises zum Einzelpreis unter der Position */
   preisHinweisId?: string | undefined;
@@ -182,9 +181,9 @@ export function LineZahlen({
             {...control}
             label={`Steuersatz Position ${nummer}`}
             value={String(fixedRate ?? line.taxRate)}
-            options={STEUERSAETZE}
+            options={steuersaetze ?? satzAuswahl("regulaer", null, "", line.taxRate)}
             disabled={fixedRate !== null}
-            onChange={(rate) => update({ taxRate: Number(rate) as 1900 | 700 | 0 })}
+            onChange={(rate) => update({ taxRate: Number(rate) })}
           />
         )}
       </Field>

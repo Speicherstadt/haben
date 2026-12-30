@@ -20,6 +20,7 @@ import { Field } from "../Field.tsx";
 import { GewinnermittlungWahl } from "../GewinnermittlungWahl.tsx";
 import { elsterHinweis } from "./ElsterLuecken.tsx";
 import { ErsteMeldungen } from "./ErsteMeldungen.tsx";
+import { OneStopShop } from "./OneStopShop.tsx";
 
 type Firma = Awaited<ReturnType<typeof loadCompany>>;
 type Sperren = Awaited<ReturnType<typeof getCompany>>["locks"];
@@ -350,6 +351,7 @@ function Umsatzsteuer({ company, locks, regel, error }: { company: Firma; locks:
           </Field>
         </div>
       )}
+      {!regel.kleinunternehmer && <OneStopShop ossSeit={company.ossSeit} ossOhneSchwelle={company.ossOhneSchwelle} />}
       <div className="checkbox-hinted">
         <label className="checkbox">
           <input type="checkbox" name="ohneVorsteuerabzug" defaultChecked={company.ohneVorsteuerabzug} aria-describedby="ohne-vorsteuerabzug-hint" />

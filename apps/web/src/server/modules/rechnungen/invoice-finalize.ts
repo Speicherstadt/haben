@@ -15,7 +15,7 @@ import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } 
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
-import { pruefeEuSchwelle } from "./eu-schwelle.ts";
+import { ossProbleme, pruefeEuSchwelle } from "./eu-schwelle.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
 import { belegKaeufer } from "./beleg-kaeufer.ts";
@@ -67,6 +67,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
     const leistungstag = replacementPerformanceDate(invoice, await loadReplacement(invoice, q));
     const amLeistungstag = await kleinunternehmerAmLeistungstag(company, invoice.taxTreatment, leistungstag, q);
     issues.push(...outgoingTaxIssues(invoice.taxTreatment, invoice.taxDetails, company.kleinunternehmer, land.inland, amLeistungstag));
+    issues.push(...(await ossProbleme(q, company, invoice, leistungstag)));
     issues.push(...(await pflichtfeldIssues(q, lines, invoice.groupedNumbering)));
   }
   issues.push(...kautionIssues(invoice, lines));

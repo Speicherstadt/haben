@@ -1,4 +1,4 @@
-import { countsInTotal, keepLayout, TAX_TREATMENTS } from "@haben/core";
+import { deutscherSatz, countsInTotal, keepLayout, TAX_TREATMENTS } from "@haben/core";
 import { deliveryAddressInput } from "./DeliveryAddressFields.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -266,7 +266,10 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     ...common
   } = draftInput(editor);
   const quoteLines = keepLayout(parsed, (l) => l.valid).map(
-    ({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ownAccountId: _konto, ...line }) => line,
+    ({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ownAccountId: _konto, ...line }) => ({
+      ...line,
+      taxRate: deutscherSatz(line.taxRate),
+    }),
   );
   // Aus jeder Zeile des Plans entsteht eine Abschlagsrechnung; eine Anzahlung mit deutscher Umsatzsteuer gibt es in
   // Fremdwährung nicht (#516). Ohne deutsche Steuer bleibt der Plan.

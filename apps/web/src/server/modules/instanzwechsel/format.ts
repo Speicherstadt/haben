@@ -128,4 +128,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Firma bekommt keine (taxpayerUebernahmeSchema in stammdaten/taxpayer.ts).
 // 68: Haken „Keine Gewerbesteuer-Vorauszahlungen festgesetzt“ in den persönlichen Angaben (#4380). Eine ältere Datei hat keinen; die
 // Hinweise unter Fristen erscheinen (taxpayerSchema in stammdaten/taxpayer.ts).
-export const SETTINGS_EXPORT_VERSION = 68;
+// 69: Teilnahme am One-Stop-Shop und Verzicht auf die Schwelle (ossSeit, ossOhneSchwelle, #3657). Eine ältere Datei hat beides nicht;
+// die Firma nimmt nicht teil (companySchema in stammdaten/company.ts).
+export const SETTINGS_EXPORT_VERSION = 69;

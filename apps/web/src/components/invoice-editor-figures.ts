@@ -30,6 +30,7 @@ import {
   usesCustomerNumber,
   befreiungFehlt,
 } from "@haben/core";
+import { ossWaehlbar } from "../lib/oss.ts";
 import { land } from "../lib/land.ts";
 import { deliveryErrors } from "./DeliveryAddressFields.tsx";
 import { formatDate } from "../lib/format.ts";
@@ -75,7 +76,7 @@ export function editorLines(state: InvoiceEditorState) {
         quantity: 1000,
         unit: "Psch." as UnitLabel,
         unitPrice: -(grossPrices ? r.base + r.tax : r.base),
-        taxRate: r.rate as 1900 | 700 | 0,
+        taxRate: r.rate,
         valid: true,
         deductionOf: a.id,
       })),
@@ -171,6 +172,7 @@ export function editorPayment(
     issueDate,
     kleinunternehmer,
     kleinunternehmerStand,
+    oss,
     paidOn,
     paidVia,
     paymentMethod,
@@ -221,6 +223,8 @@ export function editorPayment(
       ? kleinunternehmerNachWechsel(kleinunternehmerStand, { belegdatum, leistungVon: serviceFrom || null, leistungBis: serviceTo || null })
       : undefined;
   const leistungstag = leistungsdatum({ belegdatum, leistungVon: serviceFrom || null, leistungBis: serviceTo || null });
+  // Abschläge und Fremdwährung sperrt beim One-Stop-Shop auch das Festschreiben (ossProbleme)
+  const ossOffen = kind === "rechnung" && variant === null && !foreign && ossWaehlbar(oss, leistungstag, previewTotals.net);
   const taxIssues = editable ? outgoingTaxIssues(taxTreatment, taxDetails, kleinunternehmer, land.inland, kleinunternehmerAmLeistungstag) : [];
   return {
     lastschrift,
@@ -244,6 +248,7 @@ export function editorPayment(
     taxNote,
     kleinunternehmerAmLeistungstag,
     leistungstag,
+    ossOffen,
     taxIssues,
   };
 }

@@ -13,7 +13,7 @@ import {
   planProblem,
   quoteLineKindProblem,
   PRICE_MODES,
-  TAX_TREATMENT_KEYS,
+  TREATMENT_KEYS_OHNE_OSS,
 } from "@haben/core";
 import { z } from "zod";
 import type { schema } from "../../db/index.ts";
@@ -49,7 +49,7 @@ export const quoteDraftSchema = z
     note: z.string().max(2000),
     /** Referenzen BT-11 bis BT-19 (#389, #688), leer = keine; gehen in die Rechnung aus dem Angebot über */
     ...referenceFieldsSchema,
-    taxTreatment: z.enum(TAX_TREATMENT_KEYS).default("regulaer"),
+    taxTreatment: z.enum(TREATMENT_KEYS_OHNE_OSS).default("regulaer"),
     exemptionReason: z.string().trim().max(300).default(""),
     taxDetails: outgoingTaxDetailsSchema,
     /** Einzelpreise netto oder brutto inkl. USt; brutto nur bei regulärer Besteuerung */
