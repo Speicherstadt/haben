@@ -52,12 +52,12 @@ Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprech
 | Alle gültigen Telefon-, Mobil- und Faxnummern | [Telefon](kontakte-felder.md#telefon) mit Zweck Arbeit, Mobil, Privat oder Fax. Ein Kontakt fasst je Art höchstens fünf, was darüber liegt, steht in der Notiz |
 | Notiz und Steuernummer | [Notiz am Kontakt](kontakte-notizen.md#notizen); für die Steuernummer hat der Kontakt kein eigenes Feld |
 | Ansprechpartner mit Name, E-Mail und Telefon, nur Public API | [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), der Hauptansprechpartner als Standard, wenn der Kontakt noch keine Personen hat |
-| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form wird eine eigene Notiz. Neue Rechnungen an den Kontakt schlägt Haben dann als XRechnung vor, wenn er kein eigenes Format hat |
+| Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form wird eine eigene Notiz. Mit Leitweg-ID schlägt Haben neue Rechnungen als XRechnung vor, wenn der Kontakt kein eigenes Format hat |
 | Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
 
-Schon vorhandene Kontakte, auch gleichnamige, ergänzt der Abruf um die Angaben aus der Tabelle. Was am Kontakt steht, bleibt, nur eine ungültige E-Mail-Adresse entfällt, sobald der Kontakt eine gültige hat. Was du in Haben geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach.
+Schon vorhandene Kontakte, auch gleichnamige, ergänzt der Abruf um die Angaben aus der Tabelle. Was am Kontakt steht, bleibt, nur eine ungültige E-Mail-Adresse entfällt, sobald der Kontakt eine gültige hat. Was du daran geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück; einen ganz gelöschten Kontakt legt er neu an. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach.
 
-Angaben, die Haben nicht annimmt, etwa eine ungültige Telefonnummer, nennt der Abruf bei den offenen Punkten. Trag sie vor der Kündigung nach.
+Eine ungültige E-Mail-Adresse oder Telefonnummer nennt der erste Abruf bei den offenen Punkten; trag sie vor der Kündigung nach. Ungültige Lieferanschriften und Ansprechpartner ohne Namen entfallen ohne Hinweis.
 
 **Nicht übernommen** werden Bankverbindungen, Webseite, weitere Rechnungsadressen, die Anrede, Tags, Dateien am Kontakt und das Kennzeichen für steuerfreie Rechnungen. Aus der Sicherung der Web-Oberfläche liest Haben auch Ansprechpartner noch nicht: Bei welchen Kontakten sie oder Bankverbindungen fehlen, steht bei den offenen Punkten. Eine Leitweg-ID trägst du dort von Hand nach, Haben erkennt sie in der Sicherung nicht.
 

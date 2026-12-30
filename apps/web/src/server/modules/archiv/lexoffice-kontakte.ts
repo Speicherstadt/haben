@@ -5,7 +5,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { MAX_LIEFERANSCHRIFTEN, vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
-import { contactPersonInputSchema, deliveryAddressSchema, importLegacyContactNotes, insertContactPerson, lockContacts } from "../stammdaten/index.ts";
+import { contactPersonInputSchema, deliveryAddressSchema, importLegacyContactNotes, insertContactPerson } from "../stammdaten/index.ts";
 import { storableText } from "./umzug-gemeinsam.ts";
 import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
 
@@ -88,16 +88,21 @@ async function writeNotes(tx: Tx, actor: string, notes: readonly ContactNote[]):
   );
 }
 
-/** Kontakt aus einem früheren Lauf, sonst ein gleichnamiger ohne ID aus Lexware Office, sonst ein neuer */
+/**
+ * Kontakt aus einem früheren Lauf, sonst ein gleichnamiger ohne ID aus Lexware Office, sonst ein neuer. Ein vorhandener ist bis
+ * zum Ende der Transaktion gesperrt, damit der Abruf keine gleichzeitige Änderung überschreibt; wird er gerade gelöscht,
+ * wartet die Abfrage und findet ihn nicht mehr. `no key update` wie lockContacts.
+ */
 async function findOrCreate(tx: Tx, contact: ImportedContact, progress: LexofficeImportProgress): Promise<string> {
   const c = schema.contacts;
-  const [known] = await tx.select({ id: c.id }).from(c).where(eq(c.lexofficeId, contact.lexofficeId));
+  const [known] = await tx.select({ id: c.id }).from(c).where(eq(c.lexofficeId, contact.lexofficeId)).for("no key update");
   if (known) return known.id;
   const [sameName] = await tx
     .select({ id: c.id })
     .from(c)
     .where(and(isNull(c.lexofficeId), sql`lower(${c.name}) = lower(${contact.name})`))
-    .limit(1);
+    .limit(1)
+    .for("no key update");
   if (sameName) {
     // Rollen nur ergänzen: Lieferant in Lexoffice wird auch hier Lieferant, die Kundenrolle bleibt
     await tx
@@ -133,8 +138,6 @@ type IsKnownPerson = (contactId: string, name: string) => boolean;
 
 async function supplement(tx: Tx, actor: string, contactId: string, details: LexContactDetails, isKnownPerson: IsKnownPerson) {
   const { contacts: c, contactPersons: p } = schema;
-  // Gesperrt bis zum Ende der Transaktion: Eine Änderung in Haben, die gleichzeitig läuft, überschreibt der Abruf nicht
-  await lockContacts(tx, [contactId]);
   const history = await contactHistory(tx, contactId);
   const before = await offerPersonEmail(tx, contactId);
   const personProblems = await addPersons(tx, actor, contactId, details.persons, isKnownPerson);
