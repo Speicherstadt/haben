@@ -1,6 +1,6 @@
 import { ASSET_KINDS, type AssetKind } from "@haben/core";
 import { describe, expect, it, vi } from "vitest";
-import { methodChoices } from "../../../components/AssetFormTeile.tsx";
+import { methodChoices } from "../../../components/AssetFormAbschreibung.tsx";
 
 vi.mock("../../../server/functions/assets.ts", () => ({ completeAssetFn: null, getAssetDetail: null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));

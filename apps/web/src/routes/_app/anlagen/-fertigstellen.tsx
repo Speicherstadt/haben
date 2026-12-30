@@ -14,7 +14,7 @@ import { Link, useRouteContext, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useRef, useState } from "react";
 import { kindPatch } from "../../../components/AssetForm.tsx";
-import { methodChoices } from "../../../components/AssetFormTeile.tsx";
+import { methodChoices } from "../../../components/AssetFormAbschreibung.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
 import { Field } from "../../../components/Field.tsx";
