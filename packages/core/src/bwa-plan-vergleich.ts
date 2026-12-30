@@ -148,7 +148,6 @@ export function planHerkunft(form: BwaForm, plan: PlanVergleichsbasis, zeitraum:
   }
   const jeZeile = new Map<string, PlanHerkunftBestandteil[]>();
   for (const [planzeile, summe] of jePlanzeile) {
-    if (summe === 0) continue;
     const { zeile, betrag } = inPlanZeile(form, planzeile.kostenart, summe);
     jeZeile.set(zeile, [...(jeZeile.get(zeile) ?? []), { herkunft: herkunftText(planzeile, plan), bezeichnung: planzeile.bezeichnung, betrag }]);
   }
