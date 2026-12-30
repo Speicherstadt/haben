@@ -49,7 +49,8 @@ export type AssetCompletion = z.infer<typeof assetCompletionSchema>;
  * Investitionsjahr und Herstellungskosten fest, iabZuordnen prüft bei einer Anlage im Bau nur den Betrag. Je IAB dürfen alle
  * Zuordnungen zusammen nicht mehr hinzurechnen als abgezogen (#3466). Maßgeblich ist der Tag der Fertigstellung, nicht der Tag
  * der Eingabe: Liegt er in der Frist, gelingt die Hinzurechnung auch nach Fristende (§ 7g Abs. 1 Satz 1, Abs. 2 EStG). Doppelt
- * vergeben kann den Betrag nichts, solange die Zuordnung steht (iabFrei); „Rest zurücknehmen“ löscht sie.
+ * vergeben kann den Betrag nichts, solange die Zuordnung steht (iabFrei); „Rest zurücknehmen“ löscht sie. Die IAB-Sperre hält
+ * completeAsset schon.
  */
 async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number): Promise<string[]> {
   const z = schema.iabZuordnungen;
@@ -60,7 +61,6 @@ async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number): 
     .innerJoin(a, eq(a.id, z.iabId))
     .where(eq(z.assetId, asset.id));
   if (zuordnungen.length === 0) return [];
-  await tx.execute(iabSperre);
   const summen = await tx
     .select({ iabId: z.iabId, hinzurechnung: z.hinzurechnung, betrag: a.betrag, korrektur: a.korrektur })
     .from(z)
@@ -96,6 +96,9 @@ async function iabProblems(tx: Tx, asset: Asset, jahr: number, kosten: number): 
 export async function completeAsset(actor: string, id: string, input: AssetCompletion, today: string = germanDay()): Promise<Asset> {
   const data = assetCompletionSchema.parse(input);
   return withActor(actor, async (tx) => {
+    // Zuerst die IAB-Sperre, dann die Anlage: in derselben Reihenfolge wie iabZuordnen und „Rest zurücknehmen“, sonst
+    // verklemmen sich Fertigstellung und Zuordnung derselben Anlage (#3466)
+    await tx.execute(iabSperre);
     const [asset] = await withAdditions(tx, await tx.select().from(schema.assets).where(eq(schema.assets.id, id)).for("update"));
     if (!asset) throw new AssetUserError("Anlage nicht gefunden.");
     if (!isUnderConstruction(asset)) throw new AssetUserError("Die Anlage ist nicht im Bau.");
