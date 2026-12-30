@@ -28,8 +28,7 @@ function ersetzen(text: string, suche: RegExp, neu: string): string {
   return text.replace(suche, () => neu);
 }
 
-const mitVersion = (text: string, version: string) =>
-  ersetzen(text, /^(Image=\S+):latest$/m, `${/^(Image=\S+):latest$/m.exec(text)?.[1]}:${version}`);
+const mitVersion = (text: string, version: string) => ersetzen(text, /^(Image=\S+):latest$/m, `${/^(Image=\S+):latest$/m.exec(text)?.[1]}:${version}`);
 
 /**
  * Netze sperrt Podman nicht voneinander ab, solange isolate fehlt; bei Docker ist das die Vorgabe. Mit strict erreicht

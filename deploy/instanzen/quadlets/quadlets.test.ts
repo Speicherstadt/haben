@@ -14,6 +14,13 @@ afterEach(() => t.aufraeumen());
 const neu = (name = "firma1", ...mehr: string[]) => t.lauf("neu", name, `${name}.example.de`, "--quadlets", "--version", "9.0.0", ...mehr);
 const stelle = (anfang: string) => t.aufrufe.findIndex((a) => a.startsWith(anfang));
 
+it("lässt keine Vorlage sich selbst aktualisieren, weil vor einem Update ein Backup laufen muss", () => {
+  const quelle = join(import.meta.dirname, "../../quadlet");
+  const vorlagen = readdirSync(quelle).filter((d) => d.endsWith(".container"));
+  expect(vorlagen).toContain("haben-app.container");
+  expect(vorlagen.filter((d) => /^AutoUpdate=/m.test(readFileSync(join(quelle, d), "utf8")))).toEqual([]);
+});
+
 describe("neu --quadlets", () => {
   it("legt Units, Einstellungen und Secrets an und startet Datenbank, Rolle, App und Timer der Reihe nach", async () => {
     const r = await neu();
