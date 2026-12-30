@@ -12,22 +12,12 @@ import { useAction } from "../../../lib/use-action.ts";
 import { assignIabFn, changeIabBetriebFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
 import { BetriebWahl, betriebGeaendert } from "./-iab-betrieb.tsx";
 import { type IabErfassung, IabErfassungsformular } from "./-iab-erfassen.tsx";
-import { IabZuordnungsformular } from "./-iab-zuordnen.tsx";
+import { type Anlage, IabZuordnungsformular } from "./-iab-zuordnen.tsx";
 
 type IabDaten = Awaited<ReturnType<typeof getIabFn>>;
 export type Position = IabDaten["bestand"][number];
 export type Betriebe = IabDaten["betriebe"];
 type Zuordnung = IabDaten["zuordnungen"][number];
-/** Zeile des Verzeichnisses; `construction` ist gesetzt, solange die Anlage in diesem Jahr im Bau ist */
-export type Anlage = {
-  id: string;
-  name: string;
-  acquisitionDate: string;
-  openingDate: string | null;
-  bookedYears: number[];
-  construction: object | null;
-  completionDate: string | null;
-};
 
 const fristAbgelaufen = (row: Position, wj: WirtschaftsjahrEinstellung) => row.jahr + 3 < laufendesJahr(wj.beginnMonat);
 
