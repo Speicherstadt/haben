@@ -126,6 +126,20 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau, Review (Postgres, #3466)", () 
     expect((await iab.iabEuerWerte(2020)).offeneIabReste).toBe(1);
   });
 
+  it("IAB: Den offenen Rest einer Anlage, die am Ende der Frist noch im Bau ist, nimmt „Rest zurücknehmen“ zurück (docs/anlagen-iab.md)", async () => {
+    await reset();
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 400_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    const erste = await gebucht("2023-03-05", 1_000_000, ANHAENGER);
+    const [row] = await sql<{ id: string }[]>`select id from assets where document_id = ${erste}`;
+    await iab.iabZuordnen(actor, row!.id, { iabId: abzug.id, hinzurechnung: 400_000, herabsetzung: 400_000, nutzungBestaetigt: true });
+    // Die Anlage EÜR 2020 meldet den Rest als offen und verlangt die Korrektur im Abzugsjahr …
+    expect((await iab.iabEuerWerte(2020)).offeneIabReste).toBe(1);
+    // … die Liste der IABs zeigt ihn mit seinem Betrag, und „Rest zurücknehmen“ nimmt ihn zurück (§ 7g Abs. 3 EStG)
+    expect((await iab.iabBestand()).find((r) => r.id === abzug.id)!.offen).toBe(400_000);
+    await expect(iab.iabRestZuruecknehmen(actor, abzug.id)).resolves.toBe(400_000);
+    expect((await iab.iabEuerWerte(2020)).offeneIabReste).toBe(0);
+  });
+
   it("IAB nach der Fertigstellung: Die Kosten aller Rechnungen bis zur Fertigstellung sind Herstellungskosten, keine nachträglichen", async () => {
     await reset();
     const erste = await gebucht("2026-03-05", 1_000_000, ANHAENGER);
