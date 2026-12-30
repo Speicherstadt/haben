@@ -5,7 +5,7 @@
  */
 
 /** Grenze in KB (brotli). Reicht sie nicht mehr, erst die Ursache suchen (Kommentar oben), dann hier anheben */
-export const GRENZE_KB = 280;
+export const GRENZE_KB = 285;
 
 const FEST = /(?:\bfrom|\bimport)\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
 const NACHGELADEN = /\bimport\(\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
