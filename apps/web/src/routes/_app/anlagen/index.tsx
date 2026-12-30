@@ -145,8 +145,8 @@ function AssetsPage() {
                 <div className="num">{formatEuro(asset.year?.closing ?? asset.closing ?? 0)}</div>
                 <div>
                   {asset.construction ? (
-                    // Läuft bis zur Fertigstellung (DESIGN.md, Status): Ton info, ohne Betonung; die Datumsspalte nennt die ersten Kosten
-                    <Status tone="info" detail={`seit ${formatDate(asset.acquisitionDate)}`}>
+                    // Läuft bis zur Fertigstellung (DESIGN.md, Status): Ton info, ohne Betonung; den Beginn nennt schon die Datumsspalte
+                    <Status tone="info" detail="ohne AfA">
                       Im Bau
                     </Status>
                   ) : asset.bookedYears.includes(year) ? (
