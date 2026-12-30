@@ -1,14 +1,4 @@
-import {
-  formatRateMonth,
-  istTabellenkurs,
-  KAUTION_IN_KORREKTUR,
-  kautionProblem,
-  outgoingTaxIssues,
-  rateMonth,
-  TAX_TREATMENTS,
-  type InvoiceTotals,
-  kaeuferAnzeige,
-} from "@haben/core";
+import { KAUTION_IN_KORREKTUR, kautionProblem, outgoingTaxIssues, type InvoiceTotals, kaeuferAnzeige } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -19,15 +9,14 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { type Company, type Contact, loadCompany, loadUnitCodes, resolveExchangeRate, sellerIssues } from "../stammdaten/index.ts";
-import { advanceCurrencyIssue } from "./advance-currency.ts";
+import { type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
 import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } from "./advance-deductions.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import { pruefeEuSchwelle } from "./eu-schwelle.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
-import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
+import { applyRateToDraft, currencyIssues } from "./draft-rate.ts";
 import { belegKaeufer } from "./beleg-kaeufer.ts";
 import { buyerIssues, documentFor, draftSeller, invoiceTitle } from "./invoice-document.ts";
 import { lineInputOf, lockDraft } from "./invoice-drafts.ts";
@@ -153,46 +142,6 @@ function kautionIssues(invoice: Invoice, lines: InvoiceLine[]): string[] {
   if (invoice.kind === "korrektur") return lines.some((line) => line.kaution) ? [KAUTION_IN_KORREKTUR] : [];
   const problem = kautionProblem({ ...invoice, lines: lines.map((line) => lineInputOf(line)) });
   return problem ? [problem] : [];
-}
-
-/** Was gegen eine Rechnung in Fremdwährung spricht */
-async function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company, vorschau: Db | Tx | null): Promise<string[]> {
-  const issues: string[] = [];
-  const advanceIssue = advanceCurrencyIssue(invoice, lines);
-  if (advanceIssue) issues.push(advanceIssue);
-  // Bei Ist-Versteuerung ist das Entgelt mit dem Kurs des Monats umzurechnen, in dem es vereinnahmt wird (Abschn. 16.4
-  // UStAE); Haben rechnet mit dem Kurs der Rechnung. Ohne deutsche Umsatzsteuer (Leistung an ein Unternehmen im Ausland,
-  // § 13b, steuerfrei) spielt das keine Rolle, mit deutscher Steuer wäre die Voranmeldung um die Kursänderung falsch.
-  // Das gilt auch als Kleinunternehmer für eine Leistung aus der Zeit davor (#2938).
-  if (
-    invoice.kind === "rechnung" &&
-    company.versteuerung === "ist" &&
-    TAX_TREATMENTS[invoice.taxTreatment].vatPayable &&
-    lines.some((line) => line.taxRate > 0)
-  ) {
-    issues.push("Rechnungen in Fremdwährung mit deutscher Umsatzsteuer gehen nur bei Soll-Versteuerung; bei Ist-Versteuerung in Euro abrechnen");
-  }
-  const month = rateMonth(serviceDate(invoice));
-  const alterMonatskurs =
-    invoice.dateOnFinalize && !invoice.replacesInvoiceId && istTabellenkurs(invoice.exchangeRateSource) && invoice.exchangeRateDate !== `${month}-01`;
-  if (!invoice.exchangeRate || alterMonatskurs) {
-    // Der Editor prüft ohne Schreibzugriff. Beim Festschreiben muss der Kurs bereits übernommen worden sein.
-    if (vorschau && invoice.dateOnFinalize && !invoice.replacesInvoiceId) {
-      const kurs = await resolveExchangeRate(
-        vorschau,
-        { currency: invoice.currency, date: serviceDate(invoice), exchangeRate: null, exchangeRateDate: null },
-        null,
-        false,
-      );
-      if (kurs.exchangeRate) return issues;
-    }
-    issues.push(
-      month >= rateMonth(today())
-        ? `Umrechnungskurs für ${formatRateMonth(month)} noch nicht veröffentlicht; trag einen Kurs von Hand ein oder warte bis nach Monatsende`
-        : `Umrechnungskurs für ${invoice.currency} ${formatRateMonth(month)} fehlt`,
-    );
-  }
-  return issues;
 }
 
 /**
