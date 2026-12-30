@@ -310,6 +310,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect(await saldo("0380", SPAETER)).toBe(0);
   });
 
+  it("abgebrochener Bau: fertigstellen und am selben Tag abgehen, die Kosten werden Aufwand", async () => {
+    await reset();
+    const { id } = await imBau();
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, date: "2026-10-15" }, SPAETER);
+    await buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", disposalDate: "2026-10-15" });
+    expect((await zeileIm(id, 2026)).year).toMatchObject({ addition: 1_800_000, depreciation: 25_000, disposal: 1_775_000, closing: 0 });
+  });
+
   it("lehnt eine Fertigstellung in der Zukunft ab", async () => {
     await reset();
     const { id } = await imBau();
