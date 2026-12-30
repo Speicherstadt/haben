@@ -1,15 +1,16 @@
 import {
+  formatEuroKurz,
   FREQUENCY_START_MONTHS,
   KLEINUNTERNEHMER_OHNE_SATZ_4,
   MONTHS,
   neugruendungMonatlich,
   neugruendungNachSteuer,
   VAT_FREQUENCIES,
+  voranmeldungsGrenzen,
   VAT_FREQUENCY_LABEL,
   type VatFrequency,
   ZM_JAHR_EU_BIS,
   ZM_JAHR_UMSATZ_BIS,
-  zmEuro,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -25,12 +26,11 @@ import { nachPruefung } from "../../lib/felder-pruefen.ts";
 type FrequencyOverviewData = Awaited<ReturnType<typeof getVatPeriod>>["frequency"];
 type StartMonth = (typeof FREQUENCY_START_MONTHS)[number];
 
-const euro = (cents: number) => `${zmEuro(cents).toLocaleString("de-DE")} €`;
 const ZM_WAHL = [
   { value: "quartal", label: "vierteljährlich" },
   { value: "jaehrlich", label: "jährlich", description: "§ 18a Abs. 9 UStG" },
 ];
-const ZM_HINWEIS = `Jährlich geht nur bis ${euro(ZM_JAHR_UMSATZ_BIS)} Umsatz und bis ${euro(ZM_JAHR_EU_BIS)} an Unternehmer im EU-Ausland, im Vorjahr und voraussichtlich in diesem Jahr. Neue Fahrzeuge darfst du nicht dorthin liefern.`;
+const ZM_HINWEIS = `Jährlich geht nur bis ${formatEuroKurz(ZM_JAHR_UMSATZ_BIS)} Umsatz und bis ${formatEuroKurz(ZM_JAHR_EU_BIS)} an Unternehmer im EU-Ausland, im Vorjahr und voraussichtlich in diesem Jahr. Neue Fahrzeuge darfst du nicht dorthin liefern.`;
 
 /**
  * Warum es keinen Vorschlag gibt und welche Steuer dann zählt (§ 18 Abs. 2 UStG). Ist die Gründung bekannt, bleibt außer dem
@@ -88,8 +88,7 @@ function Vorschlag({ overview }: { overview: FrequencyOverviewData }) {
 }
 
 /**
- * Voranmeldungszeitraum eines Jahres (§ 18 Abs. 2 UStG), wie ihn das Finanzamt festgelegt hat, mit dem Vorschlag aus der
- * Steuer des Vorjahres. Ein Wechsel im Jahr geht nur ab einem Quartal.
+ * Voranmeldungszeitraum eines Jahres (§ 18 Abs. 2 UStG) mit Vorschlag aus der Steuer des Vorjahres. Ein Wechsel im Jahr geht nur ab einem Quartal.
  */
 export function VatFrequencyCard({ frequency: overview }: { frequency: FrequencyOverviewData }) {
   const router = useRouter();
@@ -127,8 +126,8 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
       </p>
       <Vorschlag overview={overview} />
       <p className="small muted" style={{ margin: 0 }}>
-        Festgelegt wird der Zeitraum vom Finanzamt. Gesendete Voranmeldungen bleiben, wie sie sind; einen Wechsel im Jahr trägst du nur ein, wenn das Finanzamt
-        ihn festlegt.
+        Bei mehr als {formatEuroKurz(voranmeldungsGrenzen(year).monthlyAbove)} Steuer im Vorjahr gilt die monatliche Abgabe auch ohne Schreiben des Finanzamts.
+        Über eine Befreiung entscheidet das Finanzamt. Gesendete Voranmeldungen bleiben unverändert.
       </p>
       <div className="form-grid">
         <Field label="Zeitraum">

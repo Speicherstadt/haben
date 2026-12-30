@@ -1,9 +1,9 @@
-import { datumDeutsch, formatEuro, formatPercent, germanDay, tageBis } from "@haben/core";
+import { datumDeutsch, formatEuro, formatPercent, germanDay, kalenderjahr, tageBis } from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { type FaelligeZahlung, faelligeZahlungen, stockendeAbrufe, type StockenderAbruf } from "../bank/index.ts";
 import { baseUrl, berlinHour, escapeHtml, loadReminderSettings, MAIL_ACTOR, MailError, send } from "../mail/index.ts";
-import { type UngueltigeUstId, ungueltigeUstIdNrn } from "../umsatzsteuer/index.ts";
+import { monatswechselHinweis, type UngueltigeUstId, ungueltigeUstIdNrn } from "../umsatzsteuer/index.ts";
 import { type Frist, istSteuerfrist, listFristen } from "./fristen.ts";
 
 /**
@@ -41,6 +41,7 @@ const STAND: Record<StockenderAbruf["grund"], (seit: string) => string> = {
 interface Inhalt {
   /** Was heute erinnert wird */
   fristen: { frist: Frist; tage: number }[];
+  monatswechsel: Awaited<ReturnType<typeof monatswechselHinweis>>;
   /** Belege, die noch in keiner Mail standen */
   zahlungen: readonly FaelligeZahlung[];
   /** Stockende Kontoabrufe und ungültige Nummern, die noch in keiner Mail standen */
@@ -65,13 +66,14 @@ function zahlungsBetreff(zahlungen: readonly FaelligeZahlung[], today: string): 
   return erste!.skonto ? `Skonto läuft ${wann(tageBis(erste!.datum, today))} ab: ${erste!.supplierName}` : `Zu überweisen: ${erste!.supplierName}`;
 }
 
-/** Betreff: die Frist, sonst die Zahl der Fristen, ohne Fristen die Zahlungen, die Kontoabrufe, zuletzt die USt-IdNrn. */
-function betreff({ fristen, zahlungen, abrufe, ustIds }: Inhalt, today: string): string {
+/** Betreff: die Frist, sonst die Zahl der Fristen, danach Voranmeldungszeitraum, Zahlungen, Kontoabrufe und USt-IdNrn. */
+function betreff({ fristen, monatswechsel, zahlungen, abrufe, ustIds }: Inhalt, today: string): string {
   if (fristen.length === 1) return `Frist ${wann(fristen[0]!.tage)}: ${fristen[0]!.frist.titel}`;
   if (fristen.length > 1) {
     const art = fristen.every(istVertrag) ? "Vertragsfristen" : fristen.every(({ frist }) => istSteuerfrist(frist)) ? "Steuerfristen" : "Fristen";
     return `${fristen.length} ${art} stehen an`;
   }
+  if (monatswechsel) return monatswechsel.titel;
   if (zahlungen.length > 0) return zahlungsBetreff(zahlungen, today);
   if (abrufe.length > 0) return abrufe.length === 1 ? `Kontoabruf stockt: ${abrufe[0]!.bank}` : `${abrufe.length} Kontoabrufe stocken`;
   return ustIds.length === 1 ? `USt-IdNr. von ${ustIds[0]!.kontakt} laut BZSt nicht gültig` : `${ustIds.length} USt-IdNrn. laut BZSt nicht gültig`;
@@ -83,8 +85,8 @@ interface Abschnitt {
   eintraege: { text: string; detail?: string; link: string }[];
 }
 
-/** Die Abschnitte in der Reihenfolge der Mail: Fristen ohne Überschrift, Vertragsfristen (#4050), Zahlungen (#4377), Kontoabrufe (#4221), USt-IdNrn. */
-function abschnitte({ fristen, zahlungen, abrufe, ustIds }: Inhalt, today: string): Abschnitt[] {
+/** Abschnitte in der Reihenfolge der Mail, leere entfallen. */
+function abschnitte({ fristen, monatswechsel, zahlungen, abrufe, ustIds }: Inhalt, today: string): Abschnitt[] {
   const zeile = ({ frist, tage }: Inhalt["fristen"][number]) => ({
     text: `${datumDeutsch(frist.datum)} (${wann(tage)}): ${frist.titel}`,
     detail: frist.detail,
@@ -92,6 +94,7 @@ function abschnitte({ fristen, zahlungen, abrufe, ustIds }: Inhalt, today: strin
   });
   return [
     { eintraege: fristen.filter((f) => !istVertrag(f)).map(zeile) },
+    { eintraege: monatswechsel ? [{ text: monatswechsel.titel, detail: monatswechsel.detail, link: monatswechsel.link }] : [] },
     { titel: "Vertragsfristen; abhaken lassen sie sich an der Vorlage:", eintraege: fristen.filter(istVertrag).map(zeile) },
     { titel: "Zu überweisen:", eintraege: zahlungen.map((z) => ({ text: zahlungsZeile(z, today), link: `/belege/${z.documentId}` })) },
     {
@@ -179,7 +182,8 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
   if (!settings?.remindersEnabled || berlinHour(now) < 7) return null;
   const stufen = [...settings.reminderDays].sort((a, b) => b - a);
   const sent = await sentReminderKeys();
-  const [fristen, ungueltig, abrufe, faellig] = await Promise.all([
+  const wechselKey = `voranmeldungszeitraum:${kalenderjahr(today)}`;
+  const [fristen, ungueltig, abrufe, faellig, monatswechsel] = await Promise.all([
     listFristen(today),
     ungueltigeUstIdNrn(today),
     stockendeAbrufe(today, sent),
@@ -188,20 +192,27 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
       console.warn("Fristen-Erinnerung: Zahlungen nicht berechnet", error);
       return [];
     }),
+    sent.has(wechselKey)
+      ? null
+      : monatswechselHinweis(today).catch((error: unknown) => {
+          console.warn("Fristen-Erinnerung: Voranmeldungszeitraum nicht berechnet", error);
+          return null;
+        }),
   ]);
   const neu = neueFristen(fristen, stufen, sent, today);
   // Je Antwort einmal: Eine neue ungültige Antwort zur selben Nummer erinnert wieder
   const ustIds = ungueltig.filter((u) => !sent.has(`ustid:${u.bestaetigungId}`));
   const zahlungen = faellig.filter((z) => !sent.has(zahlungsSchluessel(z)));
-  if (neu.length === 0 && zahlungen.length === 0 && ustIds.length === 0 && abrufe.length === 0) return { sent: 0 };
+  if (!monatswechsel && neu.length === 0 && zahlungen.length === 0 && ustIds.length === 0 && abrufe.length === 0) return { sent: 0 };
   // Ein Fehler im Hinweis hält die Erinnerung an Fristen nicht auf
   const zusatz = await hinweis().catch((error: unknown) => {
     console.warn("Fristen-Erinnerung: Hinweis nicht berechnet", error);
     return null;
   });
-  const mail = fristenMail({ fristen: neu, zahlungen, abrufe, ustIds }, today, zusatz);
+  const mail = fristenMail({ fristen: neu, monatswechsel, zahlungen, abrufe, ustIds }, today, zusatz);
   const reminderKeys = [
     ...neu.map((n) => n.key),
+    ...(monatswechsel ? [wechselKey] : []),
     ...zahlungen.map(zahlungsSchluessel),
     ...abrufe.flatMap((a) => a.schluessel),
     ...ustIds.map((u) => `ustid:${u.bestaetigungId}`),

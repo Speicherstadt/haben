@@ -5,6 +5,7 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
+export { monatswechselHinweis } from "./monatswechsel.ts";
 export { searchUmsatzsteuer, type VatReturnHit, type ZmSubmissionHit } from "./search.ts";
 export { kennzahlenJeKost1 } from "./vat-journal.ts";
 export { ladeSelbstGeschuldet, type SelbstGeschuldet } from "./selbst-geschuldet.ts";
