@@ -107,9 +107,13 @@ export function BwaTabelle({
 /** „–“ in Zeilen, die niemand plant */
 const betragText = (betrag: Cents | null | undefined) => (betrag == null ? "–" : formatEuro(betrag));
 
-/** Über, unter oder im Plan; die Farbe sagt dazu, ob das für das Ergebnis besser oder schlechter ist */
+/** Über, unter oder im Plan; die Auskunft darunter sagt, ob das für das Ergebnis besser oder schlechter ist */
 function Richtung({ richtung: { text, bewertung } }: { richtung: PlanRichtung }) {
-  return <Status tone={bewertung === "besser" ? "ok" : bewertung === "schlechter" ? "warn" : "neutral"}>{text}</Status>;
+  return (
+    <Status tone={bewertung === "besser" ? "ok" : bewertung === "schlechter" ? "warn" : "neutral"} detail={bewertung === null ? undefined : `Ergebnis ${bewertung}`}>
+      {text}
+    </Status>
+  );
 }
 
 function BwaZeile({ zeile: z, spalten, offen, aufklappbar }: { zeile: BwaZeileWerte; spalten: BwaSpalten; offen: boolean; aufklappbar: boolean }) {
