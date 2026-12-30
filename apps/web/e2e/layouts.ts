@@ -18,7 +18,11 @@ export async function layoutFuer(p: Page, art: string) {
  * Großes „G“ am Anfang, weil Playwright bei Zeichenketten Groß-/Kleinschreibung ignoriert und sonst
  * das frühere „Geprüft und gespeichert“ aus dem Hochladen-Formular trifft (#1472).
  */
-export const gespeichert = (p: Page) => karte(p).getByRole("status").filter({ hasText: /^Gespeichert/ }).first();
+export const gespeichert = (p: Page) =>
+  karte(p)
+    .getByRole("status")
+    .filter({ hasText: /^Gespeichert/ })
+    .first();
 /** Die Kachel eines Layouts im Muster, am Namen erkannt */
 export const kachel = (p: Page, name: string) => karte(p).locator(".layout-kachel").filter({ hasText: name });
 
