@@ -5,6 +5,7 @@ import {
   type PriceMode,
   invoiceRecurrenceDueDate,
   invoiceRecurrenceSchedule,
+  recurringAnchorDay,
   isInvoiceRecurrence,
   isRecurrence,
   isRecurringCalendarDate,
@@ -65,6 +66,8 @@ export type RecurringValues = {
   lines: RecurringLine[];
   recurrence: string;
   nextDate: string;
+  /** Tag, an dem die Termine hängen: 31 bleibt 31, auch wenn der nächste Termin auf den 28.02. gekürzt ist */
+  anchorDay: number;
   endDate: string | null;
   servicePeriod: ServicePeriodMode;
   mode: "entwurf" | "festschreiben";
@@ -164,7 +167,7 @@ export function RecurringForm({
     setLines,
   });
 
-  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, articles, kleinunternehmer);
+  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, initial, lines, articles, kleinunternehmer);
   const vorgabe = kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -261,7 +264,8 @@ function NaechsterTermin({ v, termin, grossPrices, parsed, taxNote }: { v: FormS
 }
 
 /** Was sich aus den Eingaben ergibt: gelesene Positionen, Steuer, Feldfehler, die Werte zum Speichern und der nächste Termin */
-function vorlageStand(v: FormState, lines: LineState[], articles: ArticleOption[], kleinunternehmer: boolean) {
+function vorlageStand(form: FormState, initial: RecurringValues, lines: LineState[], articles: ArticleOption[], kleinunternehmer: boolean) {
+  const v = { ...form, anchorDay: recurringAnchorDay(initial, form.nextDate) };
   /** Nur 0 % je Position, ohne Auswahl */
   const zeroRateOnly = fixedRate(v.taxTreatment) === 0;
   /** Bruttopreise nur mit Steuerausweis */
@@ -354,7 +358,7 @@ function recurringErrors(v: FormState, lines: LineState[], taxIssues: string[], 
 function recurringScheduleState(v: FormState, lines: LineState[], kleinunternehmer: boolean, taxNote: string) {
   const recurrence = formRecurrence(v);
   const validDate = isRecurringCalendarDate(v.nextDate);
-  const schedule = recurrence && validDate ? invoiceRecurrenceSchedule(v.nextDate, recurrence, v.servicePeriod) : null;
+  const schedule = recurrence && validDate ? invoiceRecurrenceSchedule(v.nextDate, recurrence, v.servicePeriod, v.anchorDay) : null;
   const fehler: Record<string, string | null> = {
     ...recurringErrors(v, lines, outgoingTaxIssues(v.taxTreatment, v.taxDetails, kleinunternehmer, land.inland), taxNote),
     recurrence:

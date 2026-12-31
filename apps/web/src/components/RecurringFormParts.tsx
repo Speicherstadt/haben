@@ -55,6 +55,8 @@ export type FormState = {
   interval: IntervalChoice;
   intervalCount: string;
   nextDate: string;
+  /** Gilt für den gespeicherten Termin; für den eingegebenen siehe vorlageStand */
+  anchorDay: number;
   endDate: string;
   servicePeriod: ServicePeriodMode;
   mode: "entwurf" | "festschreiben";

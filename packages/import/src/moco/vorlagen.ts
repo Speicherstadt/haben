@@ -94,7 +94,7 @@ function servicePeriodOf(direction: string, recurrence: Recurrence, anchorDay: n
   if (direction !== "forward" && direction !== "backward") return "keiner";
   const weekly = recurrence.endsWith("W");
   if (!weekly && anchorDay !== 1) {
-    hints.push("MOCO nennt einen Leistungszeitraum, der nicht am Monatsersten beginnt; Haben rechnet in Kalendermonaten. Bitte den Leistungszeitraum setzen.");
+    hints.push("MOCO nennt einen Leistungszeitraum, der nicht am Monatsersten beginnt. Bitte den Leistungszeitraum setzen.");
     return "keiner";
   }
   hints.push(`Leistungszeitraum aus MOCO (${direction === "forward" ? "vorwärts" : "rückwärts"}) übernommen. Prüfen.`);
