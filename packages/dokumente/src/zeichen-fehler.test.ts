@@ -68,8 +68,30 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
       "das Zeichen „👨‍👩‍👧“ (U+1F468 U+200D U+1F469 U+200D U+1F467) nicht",
     );
     expect(meldung(typst("\\\\u{7}"), { text: "a\u0007b" })).toContain("das Zeichen U+0007 nicht drucken");
-    expect(meldung(typst("東京"), { text: "in 東京 heute" })).toContain("das Zeichen „東京“ (U+6771 U+4EAC) nicht drucken. Es steht in „東京“");
+    expect(meldung(typst("🇩", "🇪"), { text: "🇦🇩🇪" })).toContain("das Zeichen „🇩🇪“ (U+1F1E9 U+1F1EA) nicht drucken. Es steht in „🇩🇪“");
     expect(zeichenName("東")).toBe("„東“ (U+6771)");
+  });
+
+  it.each([
+    ["3️⃣", "U+0033 U+FE0F U+20E3"],
+    ["a⃗", "U+0061 U+20D7"],
+  ])("nennt %s ganz und an seiner Stelle, obwohl Typst zuerst das Zeichen darin nennt, das auch in der Anschrift steht", async (zeichen, codes) => {
+    const doc = sampleDocument();
+    const beleg = { ...doc, buyer: { ...doc.buyer, strasse: "Marktplatz 3" }, lines: [{ ...doc.lines[0]!, description: `${zeichen} Tage Workshop` }] };
+    await expect(buildEInvoice(beleg)).rejects.toThrow(
+      `Haben kann das Zeichen „${zeichen}“ (${codes}) nicht drucken. Es steht in „${zeichen} Tage Workshop“ (Position 1). Bitte ändere es dort.`,
+    );
+  });
+
+  it("nennt von mehreren Zeichen hintereinander nur das erste", () => {
+    expect(meldung(typst("한", "국"), { text: "한국" })).toContain("das Zeichen „한“ (U+D55C) nicht");
+    expect(meldung(typst("1", "\\u{fe0f}", "\\u{20e3}", "2", "\\u{fe0f}", "\\u{20e3}"), { text: "1️⃣2️⃣" })).toContain("das Zeichen „1️⃣“ (");
+  });
+
+  it("steht das Zeichen in der Beschriftung selbst, wiederholt sie den Text nicht als Stelle", () => {
+    const zeile = { label: "1. Anzahlung 東", amount: "100,00 €" };
+    expect(meldung(typst("東"), { rows: [zeile] })).toContain("Es steht in „1. Anzahlung 東“. Bitte");
+    expect(meldung(typst("東"), { senderLine: "Erika Mustermann · Berlin", plan: [zeile] })).toContain("„1. Anzahlung 東“ (Zahlungsplan)");
   });
 
   it("steht das Zeichen in keinem Text, etwa weil ein eigenes Layout es druckt, nennt sie die möglichen Stellen", () => {

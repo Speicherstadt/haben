@@ -8,13 +8,23 @@
 export class ZeichenFehler extends Error {}
 
 /** So meldet Typst eine fehlende Glyphe; Unsichtbares und nicht Vergebenes steht darin als \u{…} (Debug-Ausgabe von Rust) */
-const GLYPHE_FEHLT = /the text `([^`]{1,200})` could not be displayed/u;
+const GLYPHE_FEHLT = /the text `([^`]{1,200})` could not be displayed/gu;
 const RUST_ZEICHEN = /\\+u\{(10[0-9a-f]{4}|[0-9a-f]{1,5})\}/giu;
 
-/** Das erste Zeichen, für das Typst keine Glyphe fand; undefined bei jedem anderen Fehler */
+const segmenter = new Intl.Segmenter("de", { granularity: "grapheme" });
+/** Zerlegt in Zeichen, wie man sie sieht: ein Emoji aus mehreren zählt einmal */
+const sichtbare = (text: string): string[] => [...segmenter.segment(text)].map(({ segment }) => segment);
+
+/**
+ * Das erste Zeichen, für das Typst keine Glyphe fand; undefined bei jedem anderen Fehler. Typst nennt 3️⃣ in Teilen, zuerst die Ziffer,
+ * und die stünde auch in einer Hausnummer. Deshalb zählt das erste sichtbare Zeichen aus allen Teilen.
+ */
 export function fehlendesZeichen(error: unknown): string | undefined {
-  const [, text] = (error instanceof Error && GLYPHE_FEHLT.exec(error.message)) || [];
-  return text?.replace(/^\\*"|\\*"$/gu, "").replace(RUST_ZEICHEN, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16)));
+  if (!(error instanceof Error)) return undefined;
+  const teile = [...error.message.matchAll(GLYPHE_FEHLT)].map(([, text]) =>
+    text!.replace(/^\\*"|\\*"$/gu, "").replace(RUST_ZEICHEN, (_, code: string) => String.fromCodePoint(Number.parseInt(code, 16))),
+  );
+  return sichtbare(teile.join(""))[0];
 }
 
 export const codepunkte = (text: string): string[] => [...text].map((zeichen) => `U+${zeichen.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`);
@@ -31,6 +41,7 @@ const BRIEFFELDER: Record<string, string> = {
   intro: "Kopftext",
   lines: "Positionen",
   note: "Fußtext",
+  plan: "Zahlungsplan",
   closing: "Schluss",
   meta: "Angaben neben der Anschrift",
   author: "Firmenname",
@@ -50,7 +61,7 @@ interface Fundstelle {
   stelle: string | undefined;
 }
 
-/** Der erste Text mit dem Zeichen, auch in Listen und Objekten; die Stelle nennt die Position oder Beschriftung darum */
+/** Der erste Text mit dem Zeichen, auch in Listen und Objekten; die Stelle nennt die Position oder Beschriftung darum, nie den Text selbst */
 function fundstelle(wert: unknown, zeichen: string, stelle?: string): Fundstelle | undefined {
   if (typeof wert === "string") return wert.includes(zeichen) ? { text: wert, stelle } : undefined;
   if (wert === null || typeof wert !== "object") return undefined;
@@ -58,7 +69,7 @@ function fundstelle(wert: unknown, zeichen: string, stelle?: string): Fundstelle
   const beschriftung = typeof label === "string" && label ? label : stelle;
   const hier = typeof pos === "string" && pos ? `Position ${pos}` : beschriftung;
   for (const inhalt of Object.values(wert)) {
-    const fund = fundstelle(inhalt, zeichen, hier);
+    const fund = fundstelle(inhalt, zeichen, inhalt === hier ? stelle : hier);
     if (fund) return fund;
   }
   return undefined;
@@ -75,15 +86,14 @@ function inDaten(daten: unknown, zeichen: string): Fundstelle | undefined {
   return fundstelle(blatt, zeichen) ?? fundstelle(docTitle, zeichen);
 }
 
-const segmenter = new Intl.Segmenter("de", { granularity: "grapheme" });
 /** So viele Zeichen vor und nach der Stelle zeigt die Meldung */
 const UMGEBUNG = 25;
 
 /** Das ganze Zeichen, wie man es sieht (ein Emoji aus mehreren), und der Text darum in einer Zeile */
 function ausschnitt(text: string, zeichen: string): { ganz: string; auszug: string } {
-  const teile = [...segmenter.segment(text)].map(({ segment }) => segment);
+  const teile = sichtbare(text);
   const stelle = teile.findIndex((teil) => teil.includes(zeichen));
-  // Mehrere Zeichen auf einmal, die sich auf Segmente verteilen
+  // Aneinandergereihte Flaggen: Fehlt nicht die erste, liegen die Grenzen im Text anders
   if (stelle < 0) return { ganz: zeichen, auszug: zeichen };
   const [von, bis] = [Math.max(0, stelle - UMGEBUNG), stelle + UMGEBUNG + 1];
   const mitte = teile.slice(von, bis).join("").replace(/\s+/gu, " ").trim();
