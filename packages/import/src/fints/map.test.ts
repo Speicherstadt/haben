@@ -147,6 +147,29 @@ describe("fintsStatement", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it("begrenzt einen verkürzten MT940-Abruf auf die gelieferten Salden", () => {
+    const statements = new Mt940Parser(MT940).parse();
+    const result = fintsStatement({ iban: "DE02120300000000202051", statements, dateFrom: "2026-01-01", dateTo: "2026-10-31" });
+    expect(result).toMatchObject({ periodFrom: "2026-10-01", periodTo: "2026-10-20", openingBalance: 100_000, closingBalance: 105_001 });
+  });
+
+  it("zählt bei CAMT ohne Anfangssaldo ab der ersten Buchung, auch bei umgekehrter Reihenfolge und späterem Anfangssaldo", () => {
+    const eingabe = { iban: "DE02120300000000202051", dateFrom: "2026-01-01", dateTo: "2026-10-31" };
+    const letzter = {
+      ...statement([tx({ entryDate: new Date(2026, 9, 20) })], { date: new Date(2026, 9, 20), value: 1200 }),
+      format: "CAMT" as const,
+      openingBalance: { date: new Date(2026, 9, 19), value: 1100, currency: "EUR" },
+    };
+    const erster = { ...statement([tx({})]), format: "CAMT" as const, openingBalance: undefined };
+    expect(fintsStatement({ ...eingabe, statements: [letzter, erster] })).toMatchObject({ periodFrom: "2026-10-05", openingBalance: 100_000 });
+  });
+
+  it("verwendet bei einem einzelnen Kontostand ohne Buchungen nur seinen Stichtag", () => {
+    const saldo = { ...statement([], { date: new Date(2026, 9, 20), value: 1200 }), format: "CAMT" as const, openingBalance: undefined };
+    const result = fintsStatement({ iban: "DE02120300000000202051", statements: [saldo], dateFrom: "2026-01-01", dateTo: "2026-10-31" });
+    expect(result).toMatchObject({ periodFrom: "2026-10-20", periodTo: "2026-10-20", openingBalance: 120_000, closingBalance: 120_000 });
+  });
+
   it("sortiert nach Buchungstag und behält die Reihenfolge der Bank an einem Tag", () => {
     const day = (d: number) => new Date(2026, 9, d);
     const result = fintsStatement({

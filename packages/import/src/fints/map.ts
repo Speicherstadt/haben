@@ -150,6 +150,19 @@ export function fintsClosingBalance(statements: FintsAuszug[], fits: (date: stri
 }
 
 /**
+ * Zu OPBD und CLBD und den optionalen Salden in camt.052 siehe DK, Anlage 3 V26.11, Kap. 7.1.5 und 7.2.5.
+ * Die Bank kann weniger Tage liefern als angefordert. Der aus dem Endsaldo zurückgerechnete Anfangssaldo gehört
+ * vor die gelieferten Buchungen. Ohne passenden Anfangsstichtag belegt erst die erste Buchung den Beginn (#4348).
+ */
+function saldoBeginn(statements: FintsAuszug[], angefordert: string, ersteBuchungOderSaldo: string): string {
+  const anfang = statements
+    .map((s) => fintsDay(s.openingBalance?.date))
+    .filter((tag): tag is string => !!tag && tag >= angefordert && tag <= ersteBuchungOderSaldo)
+    .sort()[0];
+  return anfang ?? ersteBuchungOderSaldo;
+}
+
+/**
  * Baut aus einem FinTS-Abruf (HKKAZ mit MT940 oder HKCAZ mit CAMT.052) einen Kontoauszug wie aus einer Datei.
  * Er enthält nur gebuchte Umsätze, weil Umsätze ab Import unveränderlich sind; vorgemerkte aus CAMT stehen daneben in
  * `vorgemerkt` (camt-berichte.ts, fintsVormerkungen). Sortiert nach Buchungstag, bei gleichem Tag in der Reihenfolge der Bank: So
@@ -191,5 +204,9 @@ export function fintsStatement(input: {
     warnings: begrenzteHinweise(warnings),
   };
   applyStatedBalance(statement, balance ?? undefined);
+  if (balance && statement.closingBalance !== undefined) {
+    statement.periodFrom = saldoBeginn(input.statements, input.dateFrom, transactions[0]?.bookingDate ?? balance.date);
+    statement.periodTo = balance.date;
+  }
   return statement;
 }
