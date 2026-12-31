@@ -1,9 +1,9 @@
 import type { Rate } from "@haben/core";
-import { buildRatenzahlungPdf, ratenzahlungFilename } from "@haben/dokumente";
+import { buildRatenzahlungPdf, ratenzahlungFilename, type RatenzahlungDocument } from "@haben/dokumente";
 import { desc, eq } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
-import { loadCompany, loadLetterhead, mitBriefpapier, mitEingebautemLayout } from "../stammdaten/index.ts";
+import { loadCompany, loadLetterhead, mitBriefpapier, mitEingebautemLayout, mitErsatzversuch } from "../stammdaten/index.ts";
 import { profilDerRechnung } from "./dunning.ts";
 import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -19,7 +19,7 @@ export async function schreibenAblegen(tx: Tx, invoiceId: string, installments: 
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new InvoiceError("Rechnung nicht gefunden.");
   const letterhead = await mitEingebautemLayout("rechnung", await loadLetterhead(tx, await profilDerRechnung(invoiceId, tx)), undefined, tx);
   const { number, issueDate, variant, documentType, language } = invoice;
-  const pdf = buildRatenzahlungPdf({
+  const doc: RatenzahlungDocument = {
     ...letterhead,
     date: today,
     language,
@@ -27,7 +27,8 @@ export async function schreibenAblegen(tx: Tx, invoiceId: string, installments: 
     buyer: await withCurrentBuyer(tx, invoice.buyer, invoice.contactId),
     rechnung: { number, issueDate, variant, documentType },
     installments,
-  });
+  };
+  const pdf = await mitErsatzversuch(doc, buildRatenzahlungPdf);
   return storeGeneratedPdf(tx, await mitBriefpapier(pdf, letterhead));
 }
 

@@ -90,18 +90,25 @@ async function eigenesPdf(layout: typeof schema.belegLayouts.$inferSelect, lette
 }
 
 /**
- * Setzt einen Beleg mit dem Layout der Belegart (setze). Fehlt eine Glyphe, versucht Haben es einmal mit Ersatzzeichen: Sie
- * stehen nur für Texte, die ein Storno oder eine Korrektur vom Original hat (#4418); sonst bleibt es beim ersten Fehler.
+ * Setzt einen Beleg und versucht es einmal mit Ersatzzeichen, wenn eine Glyphe fehlt: Sie stehen nur für Texte, die niemand
+ * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente); sonst bleibt es beim ersten Fehler.
  */
-export async function withCustomLayout<T>(type: LayoutDocumentType, letterhead: Letterhead, build: (letterhead: Letterhead) => T, q: Db | Tx = db): Promise<T> {
+export async function mitErsatzversuch<Doc extends Letterhead, T>(doc: Doc, build: (doc: Doc) => T): Promise<Awaited<T>> {
   try {
-    return await setze(type, letterhead, build, q);
+    return await build(doc);
   } catch (error) {
     if (!glypheFehlt(error)) throw error;
-    return setze(type, { ...letterhead, ersatzzeichen: true }, build, q).catch(() => {
+    try {
+      return await build({ ...doc, ersatzzeichen: true });
+    } catch {
       throw error;
-    });
+    }
   }
+}
+
+/** Setzt einen Beleg mit dem Layout der Belegart (setze), wenn nötig mit Ersatzzeichen (mitErsatzversuch) */
+export async function withCustomLayout<T>(type: LayoutDocumentType, letterhead: Letterhead, build: (letterhead: Letterhead) => T, q: Db | Tx = db): Promise<T> {
+  return mitErsatzversuch(letterhead, (briefkopf) => setze(type, briefkopf, build, q));
 }
 
 /**

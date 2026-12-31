@@ -5,13 +5,16 @@ import { accountHolder, formatDate, formatIban } from "./format.ts";
 export const dunningRate = (basisPoints: number) =>
   `${new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(basisPoints / 100)} %`;
 
+/** Verwendungszweck der Überweisung, im GiroCode und auf dem Blatt */
+export const dunningReference = ({ documentType, number }: DunningDocument["invoice"]) => `${belegartWorte(documentType).wort} ${number}`;
+
 /** Nur formatieren: Forderungsstand und Kosten kommen aus der bestehenden Mahnberechnung. */
 export function dunningLayoutData({ seller, invoice, amounts, date, dueDate, payments = [] }: DunningDocument) {
   return {
     paymentDetails: {
       amount: formatEuro(amounts.total),
       dueDate: formatDate(dueDate),
-      reference: `${belegartWorte(invoice.documentType).wort} ${invoice.number}`,
+      reference: dunningReference(invoice),
       accountHolder: accountHolder(seller),
       bank: seller.bank ?? "",
       iban: seller.iban ? formatIban(seller.iban) : "",

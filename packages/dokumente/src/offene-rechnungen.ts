@@ -1,6 +1,7 @@
 import type { Cents, InvoiceDocumentType } from "@haben/core";
 import { authorData, recipientLines, senderLine } from "./anschrift.ts";
 import { companyFilename } from "./dateiname.ts";
+import { festesErsetzt } from "./ersatzzeichen.ts";
 import { accountHolder, formatIban } from "./format.ts";
 import { invoiceKindTitle, texts, type Language } from "./i18n.ts";
 import { footerData, renderBlattPdf, showsCustomerNumber, templateLabels } from "./pdf.ts";
@@ -165,7 +166,8 @@ function ueberweisung({ language, seller, rechnungen, summen }: OffeneRechnungen
 }
 
 /** Druckfertige Texte für templates/offene-rechnungen.typ */
-export function offeneRechnungenPdfData(doc: OffeneRechnungenDocument) {
+export function offeneRechnungenPdfData(uebersicht: OffeneRechnungenDocument) {
+  const doc = festesErsetzt(uebersicht, ["rechnungen"]);
   const { language, seller, buyer, rechnungen, summen } = doc;
   const l = LABELS[language];
   const t = texts(language);
