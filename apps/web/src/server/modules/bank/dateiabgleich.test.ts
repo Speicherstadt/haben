@@ -105,6 +105,17 @@ describe.skipIf(!testDatabaseUrl)("Abruf und Datei bei gleichem Tag und Betrag (
     expect(plan.insert.map((row) => row.counterpartyName)).toEqual(neue === 1 ? ["Bäcker"] : ["Bäcker", "Stromwerk"]);
   });
 
+  it.each([true, false])("bekannte laufende Zahlung hält keine freie Dateizeile für eine neue feste Zahlung zurück (%s)", async (festeZuerst) => {
+    const laufend = zahlung(`${tag}-0`, "Stromwerk Nord GmbH", "Rechnung 1", iban);
+    expect((await abruf([laufend])).added).toBe(1);
+    await datei("Stromwerk Nord GmbH", "Rechnung 2", iban);
+    const fest = zahlung("FEST", "Stromwerk Nord", "Rechnung Nr. 2", iban);
+    const umsaetze = festeZuerst ? [fest, laufend] : [laufend, fest];
+    expect((await abruf(umsaetze)).added).toBe(0);
+    expect((await abruf(umsaetze.toReversed())).added).toBe(0);
+    expect((await sql`select purpose from bank_transactions order by purpose`).map((row) => row.purpose)).toEqual(["Rechnung 1", "Rechnung 2"]);
+  });
+
   it.each([true, false])("verbindet bei gemischten Referenzen die passende Rechnung (feste zuerst: %s)", async (festeZuerst) => {
     await datei("Stromwerk", "Rechnung 2", iban);
     const fest = zahlung("ID-1", "Stromwerk", "Rechnung 1", iban);
