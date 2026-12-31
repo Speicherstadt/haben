@@ -434,7 +434,8 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
       values ('Steuerkonto', 'DE89370400440532013000', 'steuer', true) returning id`;
     await ausDatei({ id: ziel!.id, hash: "" }, 12300, { name: "Eigen", purpose: "Umbuchung", iban: eigen!.iban });
     expect(await automatischZuordnen()).toEqual({ gebucht: 2, fehler: [] });
-  });
+    // `testfirma` leert den Bestand aller Tests davor, das dauert in der CI allein mehrere Sekunden
+  }, 30_000);
 
   it("meldet für eine laufende Nummer keine mehrfach vergebene Referenz", async () => {
     expect(abruf(await neuesKonto(), [eingang(0), lastschrift(1)]).hinweise).toEqual([]);
