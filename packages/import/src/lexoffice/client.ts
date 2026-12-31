@@ -263,7 +263,9 @@ export class LexofficeClient {
   /** XML zu einem Anhang; null, wenn sein Original keins ist (404, dieselbe Tabelle), auch bei ZUGFeRD */
   async fileXml(id: string): Promise<LexFile | null> {
     try {
-      return await this.#binary(`/files/${enc(id)}`, "application/xml");
+      const f = await this.#binary(`/files/${enc(id)}`, "application/xml");
+      // Wie bei salesDocumentXml: Ignoriert die API das Accept und schickt doch ein PDF, ist es kein XML
+      return f.mimeType.includes("xml") ? f : null;
     } catch (e) {
       if (isStatus(e, 404)) return null;
       throw e;

@@ -138,6 +138,19 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML früherer Belege nachlade
     expect({ status, asked }).toEqual({ status: "abgebrochen", asked: ["a"] });
   });
 
+  it.each(["dasselbe", "ein anderes"])("hält %s PDF als Antwort auf die Frage nach dem XML nicht für das XML", async (welches) => {
+    await frueher(["a"]);
+    const { fileState } = await detail();
+    answer = (file) => pdf(welches === "dasselbe" ? file : "b");
+    const { progress } = await lauf();
+    const danach = await detail();
+    expect({ nachgeladen: progress.nachgeladen ?? 0, dateien: danach.files.map((f) => f.mimeType), verlauf: danach.fileState.history }).toEqual({
+      nachgeladen: 0,
+      dateien: ["application/pdf"],
+      verlauf: fileState.history,
+    });
+  });
+
   it("fragt nach einem Fehler erneut, danach nicht mehr", async () => {
     await frueher(["a"]);
     answer = (file, accept) => (accept === "application/xml" ? json({}, 500) : pdf(file));
