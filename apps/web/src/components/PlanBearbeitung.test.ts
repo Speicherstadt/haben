@@ -57,6 +57,8 @@ describe("Monatswerte und Regler je Kostenart (#1611, PR 6)", () => {
     expect(html).toContain("Monatswerte bearbeiten");
     expect(html).toContain("Veränderung Betriebliche Steuern in %");
     expect(html).toContain("Veränderung Versicherungen und Beiträge in %");
+    expect(html).toContain('value="5"');
+    expect(html).toContain('value="2,5"');
     expect(html).toContain('aria-label="Betriebliche Steuern Januar 2027 in €"');
     expect(html).toContain('aria-label="Versicherungen und Beiträge Februar 2027 in €"');
     expect(html).toContain('value="100,00"');
