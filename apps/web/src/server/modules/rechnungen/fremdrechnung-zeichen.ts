@@ -1,5 +1,5 @@
 import { type Belegart, belegartWorte, ohneUnsichtbares } from "@haben/core";
-import { type IncomingInvoice, readEInvoice, unprintableCharacter } from "@haben/dokumente";
+import { type IncomingInvoice, readEInvoice, RenderProcessError, unprintableCharacter } from "@haben/dokumente";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
@@ -7,6 +7,7 @@ import { LEERRAUM, ohneUnsichtbaresSql } from "../../db/unsichtbar-sql.ts";
 import { listFonts } from "../stammdaten/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
+import { InvoiceError } from "./invoice-error.ts";
 
 /*
  * Zeichen in Rechnungen aus einem Fremdsystem, die erst später stören (#4418). Unsichtbare gehören nicht zur Nummer: Mit
@@ -51,10 +52,15 @@ const HOECHSTENS = 200;
 /** Ob ein nicht druckbares Zeichen die Übernahme verhindert, statt nur als Hinweis zu erscheinen */
 export const zeichenVerhindern = async (q: Db | Tx = db): Promise<boolean> => (await listFonts(q)).length === 0;
 
+/** Endet der Render-Prozess bei der Probe, scheitert nur diese Rechnung, auch wenn mehrere auf einmal geprüft werden */
+function nichtGeprueft(error: unknown): never {
+  throw error instanceof RenderProcessError ? new InvoiceError(error.message, { cause: error }) : error;
+}
+
 /** „enthält das Zeichen …“, wenn das Beleg-PDF eines nicht setzen kann, sonst null */
 export async function zeichenProblem(wert: string): Promise<string | null> {
   const anfang = [...wert.slice(0, 2 * HOECHSTENS)].slice(0, HOECHSTENS).join("");
-  const zeichen = await unprintableCharacter(anfang);
+  const zeichen = await unprintableCharacter(anfang).catch(nichtGeprueft);
   if (zeichen === null) return null;
   const codes = codepunkte(zeichen).join(" ");
   return `enthält das Zeichen ${/^[\p{C}\p{Z}]/u.test(zeichen) ? codes : `„${zeichen}“ (${codes})`}, das Haben nicht drucken kann`;

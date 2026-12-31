@@ -19,22 +19,16 @@ export type EindeutigGeprueft =
 /** Ergebnis je Eintrag nach dem Übernehmen */
 export type EindeutigUebernommen = { id: string; nummer: string; invoiceId: string } | { id: string; nummer: string | null; grund: string };
 
-/** Die wartende Datei oder, wenn es den Eintrag nicht mehr gibt, der Grund */
-async function wartendeDatei(id: string): Promise<{ datei: Awaited<ReturnType<typeof outgoingFile>> } | { grund: string }> {
+/** Prüft die wartende Datei; gibt es den Eintrag nicht mehr oder scheitert die Prüfung, ist er mit diesem Grund nicht eindeutig */
+async function pruefen(id: string) {
   try {
-    return { datei: await outgoingFile(id) };
+    const { bytes, row } = await outgoingFile(id);
+    const file = { bytes, filename: row.filename, mimeType: row.mimeType };
+    return { file, ...(await eindeutigeFremdrechnung(file, row.angaben)) };
   } catch (error) {
-    if (error instanceof UserError) return { grund: error.message };
+    if (error instanceof UserError) return { eindeutig: false as const, nummer: null, grund: error.message };
     throw error;
   }
-}
-
-async function pruefen(id: string) {
-  const geladen = await wartendeDatei(id);
-  if ("grund" in geladen) return { eindeutig: false as const, nummer: null, grund: geladen.grund };
-  const { datei } = geladen;
-  const file = { bytes: datei.bytes, filename: datei.row.filename, mimeType: datei.row.mimeType };
-  return { file, ...(await eindeutigeFremdrechnung(file, datei.row.angaben)) };
 }
 
 /** Welche der wartenden Einträge eindeutig sind; bucht nichts */

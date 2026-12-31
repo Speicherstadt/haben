@@ -1,5 +1,5 @@
 import type { LayoutAngabe, LayoutDocumentType } from "@haben/core";
-import { glypheFehlt, kenntPflichtangabenFelder, type Letterhead, type PdfRequest } from "@haben/dokumente";
+import { glypheFehlt, kenntPflichtangabenFelder, type Letterhead, type PdfRequest, RenderProcessError } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { mitBriefpapier } from "./briefpapier.ts";
@@ -91,7 +91,8 @@ async function eigenesPdf(layout: typeof schema.belegLayouts.$inferSelect, lette
 
 /**
  * Setzt einen Beleg und versucht es einmal mit Ersatzzeichen, wenn eine Glyphe fehlt: Sie stehen nur für Texte, die niemand
- * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente); sonst bleibt es beim ersten Fehler.
+ * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente); sonst bleibt es beim ersten Fehler, außer der
+ * Render-Prozess endete.
  */
 export async function mitErsatzversuch<Doc extends Letterhead, T>(doc: Doc, build: (doc: Doc) => T): Promise<Awaited<T>> {
   try {
@@ -100,8 +101,8 @@ export async function mitErsatzversuch<Doc extends Letterhead, T>(doc: Doc, buil
     if (!glypheFehlt(error)) throw error;
     try {
       return await build({ ...doc, ersatzzeichen: true });
-    } catch {
-      throw error;
+    } catch (zweiter) {
+      throw zweiter instanceof RenderProcessError ? zweiter : error;
     }
   }
 }
