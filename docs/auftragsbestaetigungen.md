@@ -30,7 +30,7 @@ Außerdem gibt es bei einem angenommenen Angebot die **Auftragsbestätigung (PDF
 
 Sie entsteht bei jedem Abruf neu, bucht nichts und nimmt Firma und Kunde aus dem aktuellen Stand ([Pflichtangaben](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug)).
 
-Die Liste filterst du nach Text, **Zeitraum** (Belegdatum) und [Lieferstand](lieferscheine.md): **Zu liefern** zeigt alles, woran noch etwas offen ist, auch teilgelieferte.
+Die Liste filterst du nach Text, **Zeitraum** (Belegdatum) und [Lieferstand](lieferscheine.md): **Zu liefern** zeigt alles, wozu noch Lieferscheine fehlen, auch teilgelieferte und Aufträge ohne Lieferung.
 
 In der Liste haben Auftragsbestätigungen **PDF herunterladen**, **Drucken** und, wo der Browser es kann, [**Teilen**](rechnungen-liste.md#teilen).
 

@@ -391,9 +391,10 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await filter.getByRole("searchbox", { name: "Lieferscheine durchsuchen" }).fill("002");
   await expect(filter.getByRole("status")).toHaveText("1 von 3 Lieferscheinen");
   await expect(page).toHaveURL(/[?&]suche=002/);
-  // Der Stand behält die Suche; der ersetzte Lieferschein steht nur unter „Alle“
+  // Stand und Zeitraum behalten die Suche
+  await zeitraumJahr(filter);
   await filter.getByRole("link", { name: "Festgeschrieben" }).click();
-  await expect(page.getByText("Kein Lieferschein passt zu „002“ unter „Festgeschrieben“.")).toBeVisible();
+  await expect(page.getByText("Kein Lieferschein passt zu „002“ in diesem Zeitraum unter „Festgeschrieben“.")).toBeVisible();
   await filter.getByRole("link", { name: "Storniert" }).click();
   // Neu geladen bleibt die Suche aus der Adresse
   await gehe(page, new URL(page.url()).pathname + new URL(page.url()).search);

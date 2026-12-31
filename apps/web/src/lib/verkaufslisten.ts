@@ -1,7 +1,7 @@
 import type { DeliveryStatus } from "@haben/core";
 import { z } from "zod/mini";
 import type { QuoteListStatus } from "../server/modules/rechnungen/index.ts";
-import { imZeitraum, isoDatum, type ListenZeitraum, zeitraumGesetzt } from "./listen-zeitraum.ts";
+import { imZeitraum, type ListenZeitraum, zeitraumFelder, zeitraumGesetzt } from "./listen-zeitraum.ts";
 import { textInAdresse } from "./text-in-adresse.ts";
 
 /*
@@ -33,8 +33,7 @@ export const LIEFERSCHEINFILTER_NAME: Record<Lieferscheinfilter, string> = {
 /** Suche und Zeitraum in der Adresse jeder der drei Listen; `status` kommt je Liste dazu */
 export const verkaufslisteAdresse = {
   suche: z.optional(textInAdresse(z.string())),
-  von: z.optional(isoDatum),
-  bis: z.optional(isoDatum),
+  ...zeitraumFelder,
 };
 
 /** Abgelaufene Angebote bleiben offen: Der Kunde hat nicht geantwortet, nachfassen lohnt sich */

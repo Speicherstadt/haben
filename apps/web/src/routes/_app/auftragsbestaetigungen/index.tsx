@@ -66,7 +66,7 @@ function OrderConfirmationsPage() {
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis, seite: undefined }), resetScroll: false })}
           />
-          {/* Ohne Lieferscheine (Einstellungen › Bereiche) nennt auch die Liste keinen Lieferstand */}
+          {/* Sind Lieferscheine ausgeblendet (Einstellungen › Bereiche), lohnt der Filter nicht; die Liste zeigt den Stand nur noch, wo schon geliefert ist */}
           {(lieferscheine || status) && <StandChips liste="/auftragsbestaetigungen" namen={BESTAETIGUNGSFILTER_NAME} gewaehlt={status} />}
         </FilterLeiste>
       )}
