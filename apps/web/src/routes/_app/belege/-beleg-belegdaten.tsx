@@ -76,6 +76,7 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
           looksLikeReverseCharge={f.looksLikeReverseCharge}
           // Wie am Tag der Leistung; mit Vorsteuer gebucht bleibt es bei der Erklärung mit Abzug
           kleinunternehmer={firmaImFormular(data, f).kleinunternehmer && !(data.document.lockedAt && data.document.vorsteuerAbzug)}
+          ohneVorsteuerabzug={firmaImFormular(data, f).ohneVorsteuerabzug && !(data.document.lockedAt && data.document.vorsteuerAbzug)}
         />
         <Referenzen referenzen={data.referenzen} />
       </EditorHeaderGrid>
