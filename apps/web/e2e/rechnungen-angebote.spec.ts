@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
-import { day, firstLink } from "./daten.ts";
+import { currentYear, day, firstLink } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { statusBleibtSichtbar } from "./kopfzeile.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, kundeWaehlen, neuenKontaktOeffnen, ohneAxeVerstoesse } from "./einrichtung.ts";
@@ -34,6 +34,16 @@ test.afterAll(async () => {
 });
 
 const go = (path: string) => gehe(page, path);
+
+/** Das laufende Jahr im Zeitraum einer Filterleiste wählen */
+async function zeitraumJahr(leiste: Locator) {
+  await leiste.getByRole("button", { name: "Zeitraum wählen" }).click();
+  await page
+    .getByRole("dialog", { name: "Zeitraum wählen" })
+    .getByRole("button", { name: `Ganzes Jahr ${currentYear()}` })
+    .click();
+  await expect(leiste.getByRole("button", { name: `Zeitraum: ${currentYear()}` })).toBeVisible();
+}
 
 test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await go("/angebote/neu");
@@ -109,7 +119,20 @@ test("Angebot festschreiben, annehmen und abrechnen", async () => {
   await expect(angebotsfilter.getByRole("searchbox")).toHaveValue("Kein Angebot mit diesem Text");
   await ruecksetzen.click();
 
-  await expect(page.locator("a.table-row").filter({ hasText: /AN-\d{4}-001/ })).toContainText("Angenommen");
+  // Zeitraum und Stand wirken zusammen, stehen in der Adresse und überstehen Neuladen; Zurücksetzen löscht beide
+  const angenommenes = page.locator("a.table-row").filter({ hasText: /AN-\d{4}-001/ });
+  await zeitraumJahr(angebotsfilter);
+  await angebotsfilter.getByRole("link", { name: "Angenommen" }).click();
+  await expect(page).toHaveURL(new RegExp(`(?=.*von=${currentYear()}-01-01)(?=.*bis=${currentYear()}-12-31)(?=.*status=angenommen)`));
+  await gehe(page, new URL(page.url()).pathname + new URL(page.url()).search);
+  await expect(angebotsfilter.getByRole("link", { name: "Angenommen" })).toHaveAttribute("aria-current", "page");
+  await expect(angenommenes).toBeVisible();
+  await angebotsfilter.getByRole("link", { name: "Erledigt" }).click();
+  await expect(page.getByText("Kein Angebot in diesem Zeitraum unter „Erledigt“.")).toBeVisible();
+  await ruecksetzen.click();
+  await expect(page).toHaveURL(/\/angebote$/);
+
+  await expect(angenommenes).toContainText("Angenommen");
 
   // Zum angenommenen Angebot: Auftragsbestätigung als PDF; Lieferscheine entstehen an der festgeschriebenen Bestätigung (#2479)
   await page
@@ -184,6 +207,16 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
   await expect(page.getByText("Keine Auftragsbestätigung passt zu „gibt-es-nicht“.")).toBeVisible();
   await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
   await expect(page.getByRole("link", { name: /^AB-\d{4}-002(?!\d)/ })).toBeVisible();
+  // Lieferstand und Zeitraum filtert der Server: Noch ist nichts geliefert
+  await zeitraumJahr(filter);
+  await filter.getByRole("link", { name: "Zu liefern" }).click();
+  await expect(page).toHaveURL(/status=offen/);
+  await expect(filter.getByRole("status")).toHaveText("3 Auftragsbestätigungen");
+  await filter.getByRole("link", { name: "Geliefert" }).click();
+  await expect(page.getByText("Keine Auftragsbestätigung in diesem Zeitraum unter „Geliefert“.")).toBeVisible();
+  await expect(filter.getByRole("status")).toHaveText("0 von 3 Auftragsbestätigungen");
+  await page.getByRole("link", { name: "Filter zurücksetzen" }).click();
+  await expect(page).toHaveURL(/\/auftragsbestaetigungen$/);
 });
 
 test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermenge als Hinweis (#2479)", async () => {
@@ -358,6 +391,10 @@ test("Alle Lieferscheine unter Verkauf: Menüpunkt, Status, Suche in der Adresse
   await filter.getByRole("searchbox", { name: "Lieferscheine durchsuchen" }).fill("002");
   await expect(filter.getByRole("status")).toHaveText("1 von 3 Lieferscheinen");
   await expect(page).toHaveURL(/[?&]suche=002/);
+  // Der Stand behält die Suche; der ersetzte Lieferschein steht nur unter „Alle“
+  await filter.getByRole("link", { name: "Festgeschrieben" }).click();
+  await expect(page.getByText("Kein Lieferschein passt zu „002“ unter „Festgeschrieben“.")).toBeVisible();
+  await filter.getByRole("link", { name: "Storniert" }).click();
   // Neu geladen bleibt die Suche aus der Adresse
   await gehe(page, new URL(page.url()).pathname + new URL(page.url()).search);
   await expect(zeilen).toHaveText([/^LS-\d{4}-002/]);

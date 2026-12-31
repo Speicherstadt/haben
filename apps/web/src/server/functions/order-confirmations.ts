@@ -8,29 +8,28 @@ import {
   confirmationToInvoice,
   quoteBilledProblem,
   createOrderConfirmation,
-  deliveryStatusByConfirmation,
   getOrderConfirmation,
+  listConfirmationsWithDelivery,
   listDeliveryNotes,
-  listOrderConfirmations,
   orderConfirmationCount,
   orderConfirmationInputSchema,
 } from "../modules/rechnungen/index.ts";
 import { editorArticles, listContactChoices, listTextBlocks, listUnits, loadCompany, standardTexte } from "../modules/stammdaten/index.ts";
 import { today } from "../today.ts";
-import { detailId } from "./schemas.ts";
+import { BESTAETIGUNGSFILTER } from "../../lib/verkaufslisten.ts";
+import { detailId, verkaufslisteSchema } from "./schemas.ts";
 
 const PAGE_SIZE = 50;
 
 export const getOrderConfirmations = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator(z.object({ search: z.string().trim().max(100).optional(), page: z.int().min(1).max(10_000_000).optional() }))
-  .handler(async ({ data }) => {
+  .validator(verkaufslisteSchema.extend({ status: z.enum(BESTAETIGUNGSFILTER).optional() }))
+  .handler(async ({ data: { page, ...filter } }) => {
     const [list, alle] = await Promise.all([
-      listOrderConfirmations({ search: data.search, limit: PAGE_SIZE, offset: ((data.page ?? 1) - 1) * PAGE_SIZE }),
-      data.search ? orderConfirmationCount() : null,
+      listConfirmationsWithDelivery({ ...filter, limit: PAGE_SIZE, offset: ((page ?? 1) - 1) * PAGE_SIZE }),
+      orderConfirmationCount(),
     ]);
-    const states = await deliveryStatusByConfirmation(list.data.map((row) => row.id));
-    return { ...list, data: list.data.map((row) => ({ ...row, delivery: states.get(row.id)! })), alle: alle ?? list.total };
+    return { ...list, alle };
   });
 
 export const getNewOrderConfirmation = createServerFn({ method: "GET" })
