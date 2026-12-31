@@ -164,10 +164,35 @@ describe("fintsStatement", () => {
     expect(fintsStatement({ ...eingabe, statements: [letzter, erster] })).toMatchObject({ periodFrom: "2026-10-05", openingBalance: 100_000 });
   });
 
-  it("verwendet bei einem einzelnen Kontostand ohne Buchungen nur seinen Stichtag", () => {
+  it.each([
+    ["2026-09-20", "2026-10-01"],
+    ["2026-10-04", "2026-10-05"],
+  ])("nimmt den frühesten passenden Anfangsstichtag beim Abruf ab %s", (dateFrom, beginn) => {
+    const eingabe = { iban: "DE02120300000000202051", dateTo: "2026-10-31" };
+    const frueh = {
+      ...statement([], { date: new Date(2026, 9, 2), value: 1000 }),
+      openingBalance: { date: new Date(2026, 9, 1), value: 1000, currency: "EUR" },
+    };
+    const spaet = {
+      ...statement([tx({})], { date: new Date(2026, 9, 5), value: 1100 }),
+      openingBalance: { date: new Date(2026, 9, 3), value: 1000, currency: "EUR" },
+    };
+    const statements = dateFrom === "2026-09-20" ? [spaet, frueh] : [spaet];
+    expect(fintsStatement({ ...eingabe, dateFrom, statements }).periodFrom).toBe(beginn);
+  });
+
+  it("behält ohne Buchungen den angefragten Beginn und setzt das Ende auf den Saldotag", () => {
     const saldo = { ...statement([], { date: new Date(2026, 9, 20), value: 1200 }), format: "CAMT" as const, openingBalance: undefined };
     const result = fintsStatement({ iban: "DE02120300000000202051", statements: [saldo], dateFrom: "2026-01-01", dateTo: "2026-10-31" });
-    expect(result).toMatchObject({ periodFrom: "2026-10-20", periodTo: "2026-10-20", openingBalance: 120_000, closingBalance: 120_000 });
+    expect(result).toMatchObject({ periodFrom: "2026-01-01", periodTo: "2026-10-20", openingBalance: 120_000, closingBalance: 120_000 });
+  });
+
+  it("verwendet einen einzelnen Kontostand vor dem angefragten Beginn nicht als Endsaldo", () => {
+    const saldo = statement([], { date: new Date(2026, 8, 30), value: 1200 });
+    const result = fintsStatement({ iban: "DE02120300000000202051", statements: [saldo], dateFrom: "2026-10-01", dateTo: "2026-10-31" });
+    expect(result).toMatchObject({ periodFrom: "2026-10-01", periodTo: "2026-10-31" });
+    expect(result.closingBalance).toBeUndefined();
+    expect(result.warnings[0]).toContain("2026-09-30");
   });
 
   it("sortiert nach Buchungstag und behält die Reihenfolge der Bank an einem Tag", () => {

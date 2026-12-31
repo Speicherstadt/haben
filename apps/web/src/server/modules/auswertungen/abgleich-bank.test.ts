@@ -102,4 +102,31 @@ describe.skipIf(!testDatabaseUrl)("Bank gegen Kontoauszug, Randfälle (Postgres)
     await auszug(konto, "2026-01-01", "2026-01-31", 100_000, [["2026-01-15", 50_000]]);
     expect(await bankAbgleich.bankZeilen()).toEqual([]);
   }, 30_000);
+
+  it("zählt bei einem verkürzten FinTS-Abruf nur die erneut gelieferte Dublette", async () => {
+    const konto = await girokonto();
+    await auszug(
+      konto,
+      "2026-01-01",
+      "2026-01-31",
+      null,
+      [
+        ["2026-01-26", 50_000],
+        ["2026-01-30", 500],
+      ],
+      "fints",
+    );
+    // Alter Folgeabruf ab 24.01., geliefert ab 30.01. Nur die 5 € vom 30.01. sind eine Dublette.
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped)
+      values (${konto}, 'Abruf', ${crypto.randomUUID()}, 'fints', '2026-01-24', '2026-02-28', 150000, 150500, 0, 1)`;
+    expect(await bankAbgleich.bankZeilen()).toEqual([]);
+  });
+
+  it("zählt einen schon im reinen FinTS-Endsaldo enthaltenen Umsatz am Stichtag nicht doppelt", async () => {
+    const konto = await girokonto();
+    await auszug(konto, "2026-01-30", "2026-01-30", 150_000, [], "fints");
+    // Nachgereichte Datei bis einschließlich Freitag, der zugleich der Stichtag des Kontostands ist.
+    await auszug(konto, "2026-01-30", "2026-01-30", 100_000, [["2026-01-30", 50_000]], "dkb-csv");
+    expect(await bankAbgleich.bankZeilen()).toEqual([]);
+  });
 });
