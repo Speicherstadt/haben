@@ -1,4 +1,4 @@
-import { addDays, type Cents } from "@haben/core";
+import { addDays, type Cents, germanDay } from "@haben/core";
 import { sql } from "drizzle-orm";
 import { bankkontoStand } from "../../../lib/kontenkarten.ts";
 import type { LetzterBankstand } from "../../../lib/letzter-bankstand.ts";
@@ -53,12 +53,20 @@ const imBestand = (k: Pick<Kontostand, "zweck">): boolean => k.zweck !== "rueckl
 type Konto = Awaited<ReturnType<typeof listAccounts>>[number];
 
 /**
- * Stand des Kontos und der Tag des letzten Imports, zu dem er gehört; null, wo keiner bekannt ist. Rechnet Haben nach einer Lücke
- * nicht weiter, ist es der Tag, von dem der Stand der Bank ist (#4343)
+ * Tag des letzten Imports. Rechnet Haben nach einer Lücke nicht weiter, ist es der Tag, von dem der Stand der Bank ist (#4343); rechnet
+ * es weiter, höchstens der Tag des Imports, denn manche Dateien nennen einen Zeitraum, der noch läuft
  */
+function tagDesStands({ letzterBankstand, lastImport }: Konto): string | null {
+  if (letzterBankstand?.danach === "luecke") return letzterBankstand.vom;
+  const bis = lastImport?.periodTo ?? null;
+  if (!letzterBankstand || bis === null) return bis;
+  return [bis, germanDay(lastImport!.createdAt)].toSorted()[0]!;
+}
+
+/** Stand des Kontos und der Tag, zu dem er gehört; null, wo keiner bekannt ist */
 export const kontoStand = (a: Konto): { stand: Cents | null; datum: string | null } => ({
   stand: a.purpose === "zahlungsdienstleister" ? a.providerBalance : bankkontoStand(a),
-  datum: a.letzterBankstand?.danach === "luecke" ? a.letzterBankstand.vom : (a.lastImport?.periodTo ?? null),
+  datum: tagDesStands(a),
 });
 
 export async function kontostaende(heute: string): Promise<Kontostaende> {

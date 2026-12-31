@@ -98,7 +98,7 @@ describe("hinweisText", () => {
     const text = (teil: object) => hinweisText({ ...karte, ...teil, status: status("Auszug fehlt", { detail: "Stand 14.12." }) });
     const satz = "Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn";
     // Bei einem Konto mit Abruf überspringt der Import Tage, die der Abruf schon kennt
-    expect(text({})).toBe(`${satz} du ihn importierst. Überspringt Haben dabei Umsätze, wähle in der Meldung „Trotzdem übernehmen“.`);
+    expect(text({})).toBe(`${satz} du ihn importierst. Nimm nur die fehlenden Tage; überspringt Haben sie, wähle in der Meldung „Trotzdem übernehmen“.`);
     expect(text({ zugang: null })).toBe(`${satz} du ihn importierst.`);
     expect(text({ externeQuelle: true })).toBe(`${satz} die externe Quelle ihn nachliefert.`);
     expect(text({ zugang: null, ohneDatei: true })).toBe(`${satz} ein Abruf ihn nachliefert.`);

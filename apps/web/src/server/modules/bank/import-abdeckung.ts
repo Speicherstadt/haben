@@ -1,6 +1,7 @@
 import { GEFILTERTER_EXPORT } from "@haben/import";
 import { max, sql } from "drizzle-orm";
-import { db, schema } from "../../db/index.ts";
+import { QueryBuilder } from "drizzle-orm/pg-core";
+import { schema } from "../../db/index.ts";
 
 /*
  * Welche Tage ein Import wirklich enthält, als SQL über `bank_imports`: für die Frage vor einer Zahlungserinnerung, wie aktuell das
@@ -17,7 +18,7 @@ const zeitraumEnde = sql`coalesce(${schema.bankImports.periodTo}, ${letzterUmsat
  * Bis wohin eine Quelle nach ihrer Lieferung vollständig ist, je Import; mit `left join` an `bank_imports` hängen. Einmal gruppiert
  * statt je Import gesucht: Eine Quelle, die stündlich liefert, hat nach einem Jahr Tausende Importe
  */
-export const lieferungen = db
+export const lieferungen = new QueryBuilder()
   .select({ importId: schema.importBatches.bankImportId, bis: max(schema.importBatches.checkpoint).as("lieferung_bis") })
   .from(schema.importBatches)
   .groupBy(schema.importBatches.bankImportId)

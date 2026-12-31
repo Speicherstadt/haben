@@ -109,6 +109,8 @@ function konto(k: Kontostand) {
     imStartwert: k.zweck !== "ruecklage",
     stand: k.stand === null ? null : euro(k.stand),
     datum: k.datum,
+    // Die Umsätze seitdem hat Haben eingerechnet (#4343)
+    ...(k.bankstand?.danach === "eingerechnet" ? { standDerBankVom: k.bankstand.vom } : {}),
     offeneUmsaetze: k.offeneUmsaetze,
     ...(warnung ? { warnung } : {}),
   };

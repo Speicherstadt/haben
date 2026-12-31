@@ -19,6 +19,8 @@ Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Sald
 | Bankstand 14.12. + Umsätze | Haben hat die Umsätze danach eingerechnet, ohne vorgemerkte und ohne solche mit offenem [Dublettenverdacht](bank-dubletten.md). |
 | Auszug fehlt, Stand 14.12. | Danach fehlen Tage, die kein Import enthält, oder eine Datei war gefiltert. Haben rechnet nicht weiter, bis du den fehlenden Auszug importierst oder die Bank wieder einen Kontostand nennt. **Alle Konten** nennt so lange keine Summe. |
 
+Ein Umsatz vom Tag des Kontostands oder davor zählt nur mit, wenn ihn ein späterer Import derselben Art bringt. Bringt ihn ein anderer, etwa eine Datei nach dem Abruf, geht Haben davon aus, dass er im Kontostand schon steckt.
+
 Nennt eine Datei keinen Zeitraum, etwa von N26 oder C24, zählt sie ab ihrem ersten Umsatz. Lag davor ein Tag ohne Umsatz, steht dort deshalb auch **Auszug fehlt**; exportiere so weit zurück, dass der erste Umsatz spätestens am Tag nach dem letzten Kontostand liegt.
 
 ## Beim Öffnen und im Seitenkopf

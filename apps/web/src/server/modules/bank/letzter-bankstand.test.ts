@@ -118,6 +118,44 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
     expect((await stand()).stand).toBe(497_600);
   });
 
+  it("zählt einen Umsatz nicht, der unter anderem Datum schon im Endsaldo steckt, auch wenn der ältere den Dublettenvermerk trägt", async () => {
+    await mitStand();
+    // Die Bank nennt die 200,00 € vom 14.12. beim nächsten Abruf mit dem 15.12.
+    await importieren({ von: "2026-12-14", bis: "2026-12-16", umsaetze: [["2026-12-15", 20_000]] });
+    expect((await stand()).stand).toBe(520_000);
+    const [alt, neu] = await sql<{ id: string }[]>`select id from bank_transactions where amount = 20000 order by booking_date`;
+    const [verdacht] = await sql<{ id: string }[]>`insert into bank_duplicate_reviews (transaction_id, original_transaction_id)
+      values (${alt!.id}, ${neu!.id}) returning id`;
+    expect((await stand()).stand).toBe(500_000);
+    const { decideDuplicate } = await import("./duplicate-review.ts");
+    await decideDuplicate(actor, { id: verdacht!.id, decision: "duplicate", requestId: crypto.randomUUID() });
+    expect((await stand()).stand).toBe(500_000);
+  });
+
+  it("zählt einen eigenen Umsatz mit, der neben einem gleichen im Endsaldo steht", async () => {
+    await mitStand();
+    await importieren({ von: "2026-12-14", bis: "2026-12-16", umsaetze: [["2026-12-15", 20_000]] });
+    const [alt, neu] = await sql<{ id: string }[]>`select id from bank_transactions where amount = 20000 order by booking_date`;
+    const [verdacht] = await sql<{ id: string }[]>`insert into bank_duplicate_reviews (transaction_id, original_transaction_id)
+      values (${alt!.id}, ${neu!.id}) returning id`;
+    const { decideDuplicate } = await import("./duplicate-review.ts");
+    await decideDuplicate(actor, { id: verdacht!.id, decision: "distinct", requestId: crypto.randomUUID() });
+    expect((await stand()).stand).toBe(520_000);
+  });
+
+  it("nimmt den jüngsten Endsaldo nach seinem Tag, nicht nach dem Ende eines noch laufenden Zeitraums", async () => {
+    await importieren({ von: "2026-11-01", bis: "2026-11-30", ende: 400_000, umsaetze: [["2026-11-09", 100]], am: "2026-11-10T10:00:00Z" });
+    await importieren({ von: "2026-11-10", bis: "2026-11-20", ende: 500_000, umsaetze: [["2026-11-18", 100_000]], am: "2026-11-20T10:00:00Z" });
+    await importieren({ von: "2026-11-20", bis: "2026-12-01", umsaetze: [["2026-11-25", -2_500]], am: "2026-12-01T10:00:00Z" });
+    expect(await stand()).toMatchObject({ stand: 497_500, bank: { vom: "2026-11-20", danach: "eingerechnet" } });
+  });
+
+  it("nennt als Tag des Stands höchstens den Tag des Imports, auch wenn die Datei einen laufenden Zeitraum nennt", async () => {
+    await mitStand();
+    await importieren({ von: "2026-12-14", bis: "2026-12-31", umsaetze: [["2026-12-15", -2_500]], am: "2026-12-16T10:00:00Z" });
+    expect((await liquiditaet.kontostaende("2026-12-28")).konten[0]).toMatchObject({ stand: 497_500, datum: "2026-12-16" });
+  });
+
   it("nimmt einen älteren Auszug, der später dazukommt, nicht als neuen Umsatz", async () => {
     await mitStand();
     await importieren({ von: "2026-12-14", bis: "2026-12-15", umsaetze: [["2026-12-15", -2_500]] });

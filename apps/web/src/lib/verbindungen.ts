@@ -104,11 +104,16 @@ function wasTun(karte: Karte): string {
   return karte.ohneDatei ? "Trag neue Umsätze von Hand ein." : "Importiere eine neuere Datei oder verbinde das Konto.";
 }
 
-/** Wer bei „Auszug fehlt“ die fehlenden Tage bringt. Ab dem ersten Abruf überspringt der Import einer Datei deren Umsätze (docs/bank-dubletten.md) */
+/**
+ * Wer bei „Auszug fehlt“ die fehlenden Tage bringt. Bei Bankabruf und Vivid überspringt der Import einer Datei Umsätze ab dem
+ * Stichtag des Abrufs (docs/bank-dubletten.md); eine Datei, die weiter reicht als die Lücke, brächte sonst Dubletten
+ */
 function auszugErgaenzen(karte: Karte): string {
   if (karte.externeQuelle) return "die externe Quelle ihn nachliefert.";
   if (karte.ohneDatei) return "ein Abruf ihn nachliefert.";
-  return karte.zugang ? "du ihn importierst. Überspringt Haben dabei Umsätze, wähle in der Meldung „Trotzdem übernehmen“." : "du ihn importierst.";
+  return karte.zugang
+    ? "du ihn importierst. Nimm nur die fehlenden Tage; überspringt Haben sie, wähle in der Meldung „Trotzdem übernehmen“."
+    : "du ihn importierst.";
 }
 
 /** Satz im Hinweis zum gewählten Konto, ohne den Namen des Kontos davor */

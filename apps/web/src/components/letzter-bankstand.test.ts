@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { LetzterBankstand } from "../lib/letzter-bankstand.ts";
 import { LiquiditaetHinweise } from "./LiquiditaetHinweise.tsx";
 import { type UebersichtDaten, UebersichtKennzahlen } from "./UebersichtKennzahlen.tsx";
-import type { VoranmeldungStand } from "./uebersicht-umsatzsteuer.ts";
+import { umsatzsteuerAufgaben, type VoranmeldungStand } from "./uebersicht-umsatzsteuer.ts";
 
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: ReactNode }) => createElement("a", null, children) }));
 
@@ -12,6 +12,21 @@ vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: Reac
 
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replaceAll(/\|+/g, "|");
 const bankstand = (danach: LetzterBankstand["danach"]): LetzterBankstand => ({ stand: 500_000, vom: "2026-11-14", danach });
+
+describe("Aufgabe „Steuerkonto deckt die Zahllast nicht“", () => {
+  const detail = (stand: LetzterBankstand | null) => {
+    const steuer = { name: "Steuerkonto", bankstand: stand };
+    const voranmeldung = { sent: true, vorStart: true, unbezahlt: [], ohneAbgabeOffen: [], steuerkontoNoetig: true, taxAccount: steuer, taxShortfall: 150_000 };
+    return umsatzsteuerAufgaben({ monatswechsel: null } as unknown as UebersichtDaten, voranmeldung as unknown as VoranmeldungStand)[0]!.detail;
+  };
+
+  it("nennt den Stand der Bank, wenn danach ein Auszug fehlt, sonst nur den Fehlbetrag", () => {
+    const fehlt = "Es fehlen 1.500,00\u00a0€ für offene Voranmeldungen";
+    expect(detail(bankstand("luecke"))).toBe(`${fehlt}; Stand der Bank vom 14.11.2026, danach fehlt ein Auszug`);
+    expect(detail(bankstand("eingerechnet"))).toBe(fehlt);
+    expect(detail(null)).toBe(fehlt);
+  });
+});
 
 describe("Hinweis der Liquiditätsvorschau", () => {
   const hinweis = (stand: LetzterBankstand | null, datum: string, zweck = "geschaeft") => {

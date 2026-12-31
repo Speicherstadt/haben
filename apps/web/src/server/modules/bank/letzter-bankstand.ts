@@ -1,7 +1,7 @@
 import { lueckenlosBis } from "@haben/import";
 import { and, between, desc, eq, gt, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { LetzterBankstand } from "../../../lib/letzter-bankstand.ts";
-import { bankDuplicateProposalEligibleSql, echterImport } from "../../db/bank-open.ts";
+import { bankDuplicateProposalEligibleSql, echterImport, separateDuplicateFetchesSql } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { abgedecktBis, lieferungen, reichtBis, saldoBis, ungefiltert, vollstaendigBis } from "./import-abdeckung.ts";
 import { FORMAT_VON_HAND } from "./von-hand.ts";
@@ -53,6 +53,16 @@ async function hatLuecke(bankAccountId: string, bank: Endsaldo): Promise<boolean
   return danach.some((z) => z.reichtBis > lueckenlos);
 }
 
+/** Der Umsatz steht unter anderem Datum oder Text schon im Endsaldo: Nicht er trägt den Dublettenvermerk, sondern der ältere */
+const schonImEndsaldo = (bank: Endsaldo) => sql`exists (
+  select 1 from bank_duplicate_reviews dupe
+    join bank_transactions vorher on vorher.id = dupe.transaction_id
+    join bank_imports d on d.id = vorher.import_id
+    join bank_imports e on e.id = ${bank.id}
+    left join bank_duplicate_decisions x on x.id = haben_active_bank_duplicate_decision(dupe.id)
+  where dupe.original_transaction_id = ${t.id} and vorher.booking_date <= ${bank.bis} and d.created_at <= e.created_at
+    and (x.decision = 'duplicate' or (x.id is null and not dupe.manual and ${separateDuplicateFetchesSql})))`;
+
 /**
  * Umsätze, die der Endsaldo nicht enthält, ohne Dubletten und offenen Verdacht: was ein späterer Import noch zu seinem Zeitraum
  * brachte und, wenn danach nichts fehlt, alle nach seinem Tag. Ein Abruf am Vormittag kennt den Umsatz vom Nachmittag nicht. Aus
@@ -67,7 +77,14 @@ async function umsaetzeNach(bankAccountId: string, bank: Endsaldo, luecke: boole
   const [zeile] = await db
     .select({ summe: sql<string>`coalesce(sum(${t.amount}), 0)`, anzahl: sql<number>`count(*)::int` })
     .from(t)
-    .where(and(eq(t.bankAccountId, bankAccountId), luecke ? nachgekommen : or(gt(t.bookingDate, bank.bis), nachgekommen), bankDuplicateProposalEligibleSql));
+    .where(
+      and(
+        eq(t.bankAccountId, bankAccountId),
+        luecke ? nachgekommen : or(gt(t.bookingDate, bank.bis), nachgekommen),
+        bankDuplicateProposalEligibleSql,
+        sql`not ${schonImEndsaldo(bank)}`,
+      ),
+    );
   return { summe: Number(zeile?.summe ?? 0), anzahl: zeile?.anzahl ?? 0 };
 }
 

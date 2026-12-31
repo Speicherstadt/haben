@@ -402,6 +402,17 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug liquiditaet (Postgres)", () => {
     });
   });
 
+  it("nennt den Tag, von dem der Kontostand der Bank ist, wenn Haben die Umsätze danach eingerechnet hat (#4343)", async () => {
+    await bestand();
+    const [neu] = await sql<
+      { id: string; bank_account_id: string }[]
+    >`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+      select id, 'c.csv', ${"d".repeat(64)}, 'camt', '2026-11-11', '2026-11-19', 1, 0 from bank_accounts where name = 'Steuerkonto' returning id, bank_account_id`;
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      values (${neu!.bank_account_id}, ${neu!.id}, '2026-11-18', -5000, 'EUR', 'Finanzamt', '', 'steuer-1')`;
+    expect((await run()).konten.find((k) => k.name === "Steuerkonto")).toMatchObject({ stand: 1950, datum: "2026-11-19", standDerBankVom: "2026-11-10" });
+  });
+
   it("nennt den Lohn als Summe je Zahltag, ohne Namen, IBAN, Steuer-ID oder Versicherungsnummer der Beschäftigten", async () => {
     await bestand();
     const lohn = await import("../lohn/index.ts");
