@@ -74,7 +74,7 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
     case WAHL_OFFEN:
       return WAEHLEN;
     case AUSZUG_FEHLT:
-      return karte.externeQuelle ? null : DATEI;
+      return karte.externeQuelle || karte.ohneDatei ? null : DATEI;
     case "Veraltet":
       if (store) return store;
       if (zugang) return ABRUFEN;
@@ -104,6 +104,13 @@ function wasTun(karte: Karte): string {
   return karte.ohneDatei ? "Trag neue Umsätze von Hand ein." : "Importiere eine neuere Datei oder verbinde das Konto.";
 }
 
+/** Wer bei „Auszug fehlt“ die fehlenden Tage bringt. Ab dem ersten Abruf überspringt der Import einer Datei deren Umsätze (docs/bank-dubletten.md) */
+function auszugErgaenzen(karte: Karte): string {
+  if (karte.externeQuelle) return "die externe Quelle ihn nachliefert.";
+  if (karte.ohneDatei) return "ein Abruf ihn nachliefert.";
+  return karte.zugang ? "du ihn importierst. Überspringt Haben dabei Umsätze, wähle in der Meldung „Trotzdem übernehmen“." : "du ihn importierst.";
+}
+
 /** Satz im Hinweis zum gewählten Konto, ohne den Namen des Kontos davor */
 export function hinweisText(karte: Karte): string {
   const { status, zugang } = karte;
@@ -131,7 +138,7 @@ export function hinweisText(karte: Karte): string {
     case "Konflikt":
       return `Der Abruf liefert ${status.detail ?? "Umsätze"} anders als beim ersten Mal. Bis du entscheidest, übernimmt Haben davon nichts.`;
     case AUSZUG_FEHLT:
-      return `Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn ${karte.externeQuelle ? "die externe Quelle ihn nachliefert" : "du ihn importierst"}.`;
+      return `Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn ${auszugErgaenzen(karte)}`;
     case "Veraltet":
       // Das Datum endet mit einem Punkt („13.11.“), der zugleich den Satz beendet
       if (store) return `Der letzte Stand ist vom ${status.detail} Haben hat seitdem nichts${mitStore(karte, store, "von")} abgerufen. ${pruefen}`;

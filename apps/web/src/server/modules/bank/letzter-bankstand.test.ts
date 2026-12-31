@@ -19,6 +19,8 @@ type Import = {
   umsaetze?: [tag: string, betrag: number][];
   format?: string;
   warnungen?: string[];
+  /** Zeitpunkt des Imports, sonst jetzt */
+  am?: string;
 };
 
 describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgres, #4343)", () => {
@@ -42,14 +44,15 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
     await sql?.end();
   });
 
-  async function importieren({ von, bis, anfang, ende, umsaetze = [], format = "camt053", warnungen = [] }: Import): Promise<string> {
+  async function importieren({ von, bis, anfang, ende, umsaetze = [], format = "camt053", warnungen = [], am }: Import): Promise<string> {
+    const zeitpunkt = sql`coalesce(${am ?? null}::timestamptz, now())`;
     const [zeile] = await sql<{ id: string }[]>`insert into bank_imports
-        (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped, warnings)
+        (bank_account_id, filename, sha256, format, period_from, period_to, opening_balance, closing_balance, added, skipped, warnings, created_at)
       values (${konto}, 'auszug', ${crypto.randomUUID()}, ${format}, ${von}, ${bis}, ${anfang ?? null}, ${ende ?? null}, ${umsaetze.length}, 0,
-        ${JSON.stringify(warnungen)}::text::jsonb) returning id`;
+        ${JSON.stringify(warnungen)}::text::jsonb, ${zeitpunkt}) returning id`;
     for (const [tag, betrag] of umsaetze)
-      await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
-        values (${konto}, ${zeile!.id}, ${tag}, ${betrag}, 'EUR', 'Kundin A', '', ${crypto.randomUUID()})`;
+      await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash, created_at)
+        values (${konto}, ${zeile!.id}, ${tag}, ${betrag}, 'EUR', 'Kundin A', '', ${crypto.randomUUID()}, ${zeitpunkt})`;
     return zeile!.id;
   }
 
@@ -160,12 +163,82 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
     expect((await stand()).bank).toEqual({ stand: 500_000, vom: "2026-12-14", danach: "luecke" });
   });
 
-  it.each([null, "2026-12-15"])("ein vorgemerkter Umsatz über Enable Banking ist keine Lücke (vollständig bis %s)", async (checkpoint) => {
+  it.each([
+    ["enablebanking", null],
+    ["enablebanking", "2026-12-15"],
+    ["vivid", "2026-12-15"],
+  ])("ein vorgemerkter Umsatz über %s ist keine Lücke (vollständig bis %s)", async (format, checkpoint) => {
     await mitStand();
     const zeitraum = { von: "2026-12-08", bis: "2026-12-16" };
-    const abruf = await importieren({ ...zeitraum, umsaetze: [["2026-12-16", -2_500]], format: "enablebanking" });
-    await lieferung(abruf, "enablebanking", { ...zeitraum, checkpoint });
+    const abruf = await importieren({ ...zeitraum, umsaetze: [["2026-12-16", -2_500]], format });
+    await lieferung(abruf, format, { ...zeitraum, checkpoint });
     expect((await stand()).bank).toEqual({ stand: 497_500, vom: "2026-12-14", danach: "eingerechnet" });
+  });
+
+  it("eine abgelehnte Lieferung ist keine Lücke", async () => {
+    await mitStand();
+    await importieren({ von: "2026-12-14", bis: "2026-12-15", umsaetze: [["2026-12-15", -2_500]] });
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto}, 'lieferung', ${crypto.randomUUID()}, 'importvertrag-v1', 0, 0)`;
+    expect((await stand()).bank).toEqual({ stand: 497_500, vom: "2026-12-14", danach: "eingerechnet" });
+  });
+
+  it("zählt Umsätze bis zum Tag des Endsaldos aus einer Datei in anderem Format nicht noch einmal", async () => {
+    await mitStand();
+    await importieren({
+      von: "2026-12-14",
+      bis: "2026-12-16",
+      umsaetze: [
+        ["2026-12-14", 20_000],
+        ["2026-12-15", -2_500],
+      ],
+      format: "n26-csv",
+    });
+    expect((await stand()).bank).toEqual({ stand: 497_500, vom: "2026-12-14", danach: "eingerechnet" });
+  });
+
+  it("von zwei Endsalden desselben Tages gilt der spätere Abruf", async () => {
+    const tag = { von: "2026-12-07", bis: "2026-12-14", format: "fints" };
+    await importieren({ ...tag, ende: 500_000, am: "2026-12-14T05:00:00Z" });
+    await importieren({ ...tag, ende: 480_000, umsaetze: [["2026-12-14", -20_000]], am: "2026-12-14T17:00:00Z" });
+    await importieren({ von: "2026-12-08", bis: "2026-12-15", format: "fints", am: "2026-12-15T05:00:00Z" });
+    expect((await stand()).bank).toEqual({ stand: 480_000, vom: "2026-12-14", danach: "nichts" });
+  });
+
+  it("ein Zeitraum bis nach dem Tag des Imports ist keine Lücke", async () => {
+    await importieren({ von: "2026-12-01", bis: "2026-12-14", ende: 500_000, am: "2026-12-14T10:00:00Z" });
+    await importieren({ von: "2026-12-14", bis: "2026-12-31", umsaetze: [["2026-12-15", -2_500]], format: "ing-csv", am: "2026-12-16T10:00:00Z" });
+    expect((await stand()).bank).toEqual({ stand: 497_500, vom: "2026-12-14", danach: "eingerechnet" });
+  });
+
+  it("ein Endsaldo gilt höchstens bis zum Tag seines Imports, auch wenn die Datei einen längeren Zeitraum nennt", async () => {
+    await importieren({
+      von: "2026-11-01",
+      bis: "2026-11-30",
+      ende: 500_000,
+      umsaetze: [["2026-11-09", 20_000]],
+      format: "ing-csv",
+      am: "2026-11-10T10:00:00Z",
+    });
+    await importieren({ von: "2026-12-01", bis: "2026-12-05", umsaetze: [["2026-12-03", -2_500]], format: "ing-csv", am: "2026-12-05T10:00:00Z" });
+    // 11.11. bis 30.11. fehlt
+    expect((await stand()).bank).toEqual({ stand: 500_000, vom: "2026-11-10", danach: "luecke" });
+    await importieren({ von: "2026-11-11", bis: "2026-11-30", umsaetze: [["2026-11-20", -1_000]], format: "ing-csv", am: "2026-12-06T10:00:00Z" });
+    expect((await stand()).bank).toEqual({ stand: 496_500, vom: "2026-11-10", danach: "eingerechnet" });
+  });
+
+  it("zählt einen Umsatz nicht doppelt, den die Datei vom Wochenende schon mit dem nächsten Werktag bucht", async () => {
+    // Samstag, 12.12.: Der Endsaldo zum 14.12. enthält ihn
+    await importieren({ von: "2026-12-07", bis: "2026-12-14", ende: 500_000, umsaetze: [["2026-12-14", -2_500]], am: "2026-12-12T10:00:00Z" });
+    await importieren({ von: "2026-12-14", bis: "2026-12-15", am: "2026-12-15T10:00:00Z" });
+    expect((await stand()).bank).toEqual({ stand: 500_000, vom: "2026-12-14", danach: "nichts" });
+  });
+
+  it("nimmt auch nach einer Lücke mit, was zum Tag des Endsaldos noch nachkam", async () => {
+    await mitStand();
+    await importieren({ von: "2026-12-14", bis: "2026-12-15", umsaetze: [["2026-12-14", -1_000]] });
+    await importieren({ von: "2026-12-20", bis: "2026-12-22", umsaetze: [["2026-12-21", -2_500]] });
+    expect((await stand()).bank).toEqual({ stand: 499_000, vom: "2026-12-14", danach: "luecke" });
   });
 
   it("zählt einen späten Umsatz mit, wenn der Abruf weiter reicht als der Tag seines Kontostands", async () => {

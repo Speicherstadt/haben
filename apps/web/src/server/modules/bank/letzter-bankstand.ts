@@ -1,9 +1,9 @@
 import { lueckenlosBis } from "@haben/import";
-import { and, desc, eq, gt, gte, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, between, desc, eq, gt, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { LetzterBankstand } from "../../../lib/letzter-bankstand.ts";
 import { bankDuplicateProposalEligibleSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
-import { abgedecktBis, reichtBis, ungefiltert, vollstaendigBis } from "./import-abdeckung.ts";
+import { abgedecktBis, lieferungen, reichtBis, saldoBis, ungefiltert, vollstaendigBis } from "./import-abdeckung.ts";
 import { FORMAT_VON_HAND } from "./von-hand.ts";
 
 /*
@@ -17,19 +17,20 @@ const t = schema.bankTransactions;
 /** Der jüngste Import des Kontos mit Endsaldo */
 async function letzterEndsaldo(bankAccountId: string) {
   const [zeile] = await db
-    .select({ id: i.id, von: i.periodFrom, bis: i.periodTo, anfang: i.openingBalance, ende: i.closingBalance })
+    .select({ id: i.id, von: i.periodFrom, bis: saldoBis, anfang: i.openingBalance, ende: i.closingBalance })
     .from(i)
     .where(and(eq(i.bankAccountId, bankAccountId), isNotNull(i.closingBalance), isNotNull(i.periodTo)))
-    .orderBy(desc(i.periodTo), desc(i.createdAt))
+    .orderBy(desc(saldoBis), desc(i.createdAt))
     .limit(1);
-  return zeile && { ...zeile, bis: zeile.bis!, ende: zeile.ende! };
+  return zeile && { ...zeile, ende: zeile.ende! };
 }
 
 type Endsaldo = NonNullable<Awaited<ReturnType<typeof letzterEndsaldo>>>;
 
 /**
  * Bis zu welchem Tag ein Import alles Gebuchte enthält, null bei fehlenden Umsätzen. Beim Abruf über Enable Banking und Vivid bleibt
- * der `checkpoint` vor einem vorgemerkten Umsatz stehen; der gehört nicht zum Kontostand, und Gebuchtes ist bis zum Ende da.
+ * der `checkpoint` vor einem vorgemerkten Umsatz stehen; der gehört nicht zum Kontostand, und Gebuchtes ist bis zum Ende da. Er
+ * bleibt auch vor einem Umsatz in fremder Währung oder mit unbekanntem Status stehen; den nennt die Meldung am Import.
  */
 const gebuchtBis = sql<string | null>`case
   when ${i.format} in ('enablebanking', 'vivid') then ${reichtBis}
@@ -45,6 +46,7 @@ async function hatLuecke(bankAccountId: string, bank: Endsaldo): Promise<boolean
   const danach = await db
     .select({ von: i.periodFrom, bis: gebuchtBis, reichtBis, anfang: i.openingBalance, ende: i.closingBalance })
     .from(i)
+    .leftJoin(lieferungen, eq(lieferungen.importId, i.id))
     .where(and(eq(i.bankAccountId, bankAccountId), echterImport, ne(i.format, FORMAT_VON_HAND), sql`${reichtBis} > ${bank.bis}`));
   const zeitraeume = danach.flatMap(({ bis, ...z }) => (bis === null ? [] : [{ ...z, bis, vonGenannt: true }]));
   const lueckenlos = lueckenlosBis([{ ...bank, vonGenannt: true }, ...zeitraeume], bank.bis) ?? bank.bis;
@@ -52,20 +54,20 @@ async function hatLuecke(bankAccountId: string, bank: Endsaldo): Promise<boolean
 }
 
 /**
- * Umsätze, die der Endsaldo nicht enthält, ohne Dubletten und offenen Verdacht: alle nach seinem Tag und, was erst ein späterer Import
- * zu seinem Zeitraum brachte. Ein Abruf am Vormittag kennt den Umsatz vom Nachmittag nicht, und bei FinTS reicht der Zeitraum über
- * den Tag des Kontostands hinaus.
+ * Umsätze, die der Endsaldo nicht enthält, ohne Dubletten und offenen Verdacht: was ein späterer Import noch zu seinem Zeitraum
+ * brachte und, wenn danach nichts fehlt, alle nach seinem Tag. Ein Abruf am Vormittag kennt den Umsatz vom Nachmittag nicht. Aus
+ * einem anderen Format zählt bis zu diesem Tag nichts: Dort erkennt der Import einen schon bekannten Umsatz nicht sicher wieder.
  */
-async function umsaetzeNach(bankAccountId: string, bank: Endsaldo): Promise<{ summe: number; anzahl: number }> {
+async function umsaetzeNach(bankAccountId: string, bank: Endsaldo, luecke: boolean): Promise<{ summe: number; anzahl: number }> {
   const nachgekommen = and(
-    gte(t.bookingDate, bank.von ?? bank.bis),
-    ne(t.importId, bank.id),
-    sql`${t.createdAt} > (select e.created_at from bank_imports e where e.id = ${bank.id})`,
+    between(t.bookingDate, bank.von ?? bank.bis, bank.bis),
+    sql`${t.importId} in (select d.id from bank_imports d join bank_imports e on e.id = ${bank.id}
+      where d.bank_account_id = e.bank_account_id and d.format = e.format and d.created_at > e.created_at)`,
   );
   const [zeile] = await db
     .select({ summe: sql<string>`coalesce(sum(${t.amount}), 0)`, anzahl: sql<number>`count(*)::int` })
     .from(t)
-    .where(and(eq(t.bankAccountId, bankAccountId), or(gt(t.bookingDate, bank.bis), nachgekommen), bankDuplicateProposalEligibleSql));
+    .where(and(eq(t.bankAccountId, bankAccountId), luecke ? nachgekommen : or(gt(t.bookingDate, bank.bis), nachgekommen), bankDuplicateProposalEligibleSql));
   return { summe: Number(zeile?.summe ?? 0), anzahl: zeile?.anzahl ?? 0 };
 }
 
@@ -73,7 +75,7 @@ async function umsaetzeNach(bankAccountId: string, bank: Endsaldo): Promise<{ su
 export async function letzterBankstand(bankAccountId: string): Promise<LetzterBankstand | null> {
   const bank = await letzterEndsaldo(bankAccountId);
   if (!bank) return null;
-  if (await hatLuecke(bankAccountId, bank)) return { stand: bank.ende, vom: bank.bis, danach: "luecke" };
-  const { summe, anzahl } = await umsaetzeNach(bankAccountId, bank);
-  return { stand: bank.ende + summe, vom: bank.bis, danach: anzahl > 0 ? "eingerechnet" : "nichts" };
+  const luecke = await hatLuecke(bankAccountId, bank);
+  const { summe, anzahl } = await umsaetzeNach(bankAccountId, bank, luecke);
+  return { stand: bank.ende + summe, vom: bank.bis, danach: luecke ? "luecke" : anzahl > 0 ? "eingerechnet" : "nichts" };
 }

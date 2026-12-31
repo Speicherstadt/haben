@@ -15,11 +15,11 @@ type Herkunft = Pick<LetzterBankstand, "vom" | "danach">;
 /** Nach dem letzten Kontostand der Bank fehlt ein Auszug: Haben rechnet nicht weiter, bis ihn jemand importiert */
 export const AUSZUG_FEHLT = "Auszug fehlt";
 
-/** Auf der Kachel des Kontos, statt des Zeitpunkts der letzten Aktualisierung; eine Lücke nennt dort der Status */
+/** Beim Status „Auszug fehlt“ auf der Kachel des Kontos: Die Lücke nennt er schon */
 export const bankstandKurz = ({ vom, danach }: Herkunft): string =>
   danach === "eingerechnet" ? `Bankstand ${formatDayMonth(vom)} + Umsätze` : `Stand ${formatDayMonth(vom)}`;
 
-/** Unter dem Kontostand der Übersicht, wo kein Status steht */
+/** Auf der Kachel des Kontos statt des Zeitpunkts der letzten Aktualisierung und unter dem Kontostand der Übersicht */
 export const bankstandZeile = (herkunft: Herkunft): string =>
   [bankstandKurz(herkunft), herkunft.danach === "luecke" && AUSZUG_FEHLT].filter(Boolean).join(" · ");
 

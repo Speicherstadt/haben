@@ -4,7 +4,7 @@ import { and, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { bankAccountIncludedSql, bankOpenAmountSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
-import { abgedecktBis, ungefiltert, vollstaendigBis } from "./import-abdeckung.ts";
+import { abgedecktBis, lieferungen, ungefiltert, vollstaendigBis } from "./import-abdeckung.ts";
 import { openItems } from "./offene-posten.ts";
 import { nichtPrivat } from "./privat-kennzeichnung.ts";
 import { FORMAT_VON_HAND } from "./von-hand.ts";
@@ -32,6 +32,7 @@ async function umsaetzeBis(ibans: readonly string[]): Promise<(iban: string, sei
     })
     .from(a)
     .innerJoin(i, eq(i.bankAccountId, a.id))
+    .leftJoin(lieferungen, eq(lieferungen.importId, i.id))
     .where(
       and(
         inArray(a.iban, [...new Set(ibans.map(compactIban))]),

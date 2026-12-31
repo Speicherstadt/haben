@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
 import { Status, Trait } from "../../components/Status.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
+import { AUSZUG_FEHLT } from "../../lib/letzter-bankstand.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import type { KontoAbruf } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
@@ -91,8 +92,8 @@ function Kachel({
         ) : (
           <span className="ellipsis">{leise}</span>
         )}
-        {/* Der Status steht oben an der Stelle des Vorbehalts; nennt er ihn nicht selbst, steht er beim Saldo */}
-        {status && saldo !== null && vorbehalt && status.detail !== vorbehalt && <span className="konto-vorbehalt ellipsis">{vorbehalt}</span>}
+        {/* Der Status steht oben an der Stelle des Vorbehalts; der steht dann beim Saldo, außer der Status nennt ihn selbst */}
+        {status && saldo !== null && vorbehalt && status.text !== AUSZUG_FEHLT && <span className="konto-vorbehalt ellipsis">{vorbehalt}</span>}
         {offen > 0 && <span>{offen} offen</span>}
       </span>
     </Link>

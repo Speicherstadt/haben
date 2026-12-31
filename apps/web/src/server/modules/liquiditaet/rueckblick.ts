@@ -1,7 +1,7 @@
 import { addDays, type Cents, datumDeutsch, type Raster, rueckblick, type Rueckblick, type RueckblickGruppe } from "@haben/core";
 import { checkBalanceContinuity } from "@haben/import";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { echterImport } from "../../db/bank-open.ts";
+import { bankDuplicateProposalEligibleSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { abgerufeneZeitraeume, listAccounts } from "../bank/index.ts";
 import { kontoStand } from "./konten.ts";
@@ -131,20 +131,21 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
 
 /**
  * Umsätze ab dem Tag der Aufnahme je Tag und Gruppe und der Stand davor. Was am Tag der Aufnahme schon importiert war,
- * steckt in ihrem Startstand und zählt nicht noch einmal. Eine aufgehobene Zuordnung hebt ihre Gegenzeile auf.
+ * steckt in ihrem Startstand und zählt nicht noch einmal, ebenso wenig ein offener Dublettenverdacht: Ihn enthält auch der heutige
+ * Stand nicht. Eine aufgehobene Zuordnung hebt ihre Gegenzeile auf.
  * Umsätze eines seitdem privaten Kontos ordnet niemand zu.
  */
 async function umsaetzeSeit(aufnahmeId: string, konten: readonly AufnahmeKonto[]) {
   const auswahl = JSON.stringify(konten.map((k) => ({ id: k.id, bis: k.standBis, privat: k.privat })));
   const rows = await db.execute<{ datum: string; art: Zuordnungsart | "verrechnet" | "offen"; betrag: string }>(sql`
     with neu as (
-      select t.id, t.booking_date, t.amount, k.privat or haben_bank_neutralized(t.id) as verrechnet
+      select bank_transactions.id, booking_date, amount, k.privat or haben_bank_neutralized(bank_transactions.id) as verrechnet
       from liquidity_snapshots s
       cross join jsonb_to_recordset(${auswahl}::jsonb) as k(id uuid, bis date, privat boolean)
-      join bank_transactions t on t.bank_account_id = k.id
-      where s.id = ${aufnahmeId} and t.booking_date >= s.date and (k.bis is null or t.booking_date <= k.bis)
-        and not (t.booking_date = s.date and t.created_at < s.created_at)
-        and not haben_bank_duplicate(t.id)
+      join bank_transactions on bank_account_id = k.id
+      where s.id = ${aufnahmeId} and booking_date >= s.date and (k.bis is null or booking_date <= k.bis)
+        and not (booking_date = s.date and bank_transactions.created_at < s.created_at)
+        and ${bankDuplicateProposalEligibleSql}
     ), teile as (
       select neu.booking_date, a.kind::text as art, a.amount from neu join allocations a on a.transaction_id = neu.id
       union all

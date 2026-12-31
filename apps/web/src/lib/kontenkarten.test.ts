@@ -242,7 +242,7 @@ describe("kontenkarten", () => {
       saldo: 500_000,
       alle: null,
       status: { text: "Auszug fehlt", tone: "warn", emphasis: "notice", detail: "Stand 14.11." },
-      vorbehalt: "Stand 14.11.",
+      vorbehalt: "Stand 14.11. · Auszug fehlt",
       bankstand: "Stand der Bank vom 14.11.2026, danach fehlt ein Auszug",
     });
     // Ein Fehlschlag des Abrufs geht vor

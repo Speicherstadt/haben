@@ -19,7 +19,7 @@ Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Sald
 | Bankstand 14.12. + Umsätze | Haben hat die Umsätze danach eingerechnet, ohne vorgemerkte und ohne solche mit offenem [Dublettenverdacht](bank-dubletten.md). |
 | Auszug fehlt, Stand 14.12. | Danach fehlen Tage, die kein Import enthält, oder eine Datei war gefiltert. Haben rechnet nicht weiter, bis du den fehlenden Auszug importierst oder die Bank wieder einen Kontostand nennt. **Alle Konten** nennt so lange keine Summe. |
 
-Nennt eine Datei keinen Zeitraum, etwa von N26 oder C24, zählt sie ab ihrem ersten Umsatz. Lag davor ein Tag ohne Umsatz, steht dort deshalb auch **Auszug fehlt**; ein Export, der am Tag des letzten Kontostands beginnt, behebt das.
+Nennt eine Datei keinen Zeitraum, etwa von N26 oder C24, zählt sie ab ihrem ersten Umsatz. Lag davor ein Tag ohne Umsatz, steht dort deshalb auch **Auszug fehlt**; exportiere so weit zurück, dass der erste Umsatz spätestens am Tag nach dem letzten Kontostand liegt.
 
 ## Beim Öffnen und im Seitenkopf
 
@@ -41,7 +41,7 @@ Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun ka
 | Abgelaufen, Läuft ab | Die Zustimmung bei der Bank ist abgelaufen oder läuft in den nächsten 14 Tagen ab, ab 7 Tagen vorher hervorgehoben. |
 | Freigabe nötig | Die Bank wartet bei FinTS auf eine TAN oder Freigabe in der App. |
 | Konflikt | Der Abruf hat [Konflikte](bank-abruf.md#konflikt-klären), die auf deine Entscheidung warten. Bei Banken, Stripe, PayPal, eBay und Etsy geht er **Fehlgeschlagen** vor, außer FinTS oder Vivid braucht erst **Zugang ändern**. |
-| Auszug fehlt | Nach dem [letzten Kontostand der Bank](#konten-und-verbindungen) fehlen Tage. **Datei importieren** ergänzt sie. |
+| Auszug fehlt | Nach dem [letzten Kontostand der Bank](#konten-und-verbindungen) fehlen Tage. **Datei importieren** ergänzt sie; überspringt Haben dabei Umsätze, weil das Konto einen Abruf hat, hilft [Trotzdem übernehmen](bank-dubletten.md#datei-und-abruf-mischen). |
 | Veraltet | Seit mehr als sieben Tagen gab es weder einen Import noch einen erfolgreichen Abruf. |
 
 Für **Veraltet** gilt bei Stores und Marktplätzen:

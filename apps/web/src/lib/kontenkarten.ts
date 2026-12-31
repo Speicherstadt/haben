@@ -1,5 +1,5 @@
 import { daysUntil, formatDate, formatDayMonth, formatTime } from "./format.ts";
-import { AUSZUG_FEHLT, bankstandKurz, bankstandText, type LetzterBankstand } from "./letzter-bankstand.ts";
+import { AUSZUG_FEHLT, bankstandKurz, bankstandText, bankstandZeile, type LetzterBankstand } from "./letzter-bankstand.ts";
 import { istStore, ohneDateiImport } from "./psp-wege.ts";
 
 /*
@@ -136,7 +136,7 @@ export const saldoSeitText = (seit: string) => `Summe seit ${formatDayMonth(seit
 /** Was auf der Karte statt des Zeitpunkts steht; nur einer der Fälle trifft zu, stillgelegt geht vor */
 function vorbehaltText({ closedOn, letzterBankstand }: KontoEingabe, saldoSeit: string | null): string | null {
   if (closedOn) return `Stillgelegt seit ${formatDate(closedOn)}`;
-  if (letzterBankstand) return bankstandKurz(letzterBankstand);
+  if (letzterBankstand) return bankstandZeile(letzterBankstand);
   return saldoSeit && saldoSeitText(saldoSeit);
 }
 

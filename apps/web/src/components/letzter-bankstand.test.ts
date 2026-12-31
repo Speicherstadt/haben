@@ -22,13 +22,15 @@ describe("Hinweis der Liquiditätsvorschau", () => {
 
   it("nennt den Tag des Stands und bis wann Haben weitergerechnet hat, ohne den Tag doppelt zu nennen", () => {
     expect(hinweis(bankstand("nichts"), "2026-11-20")).toContain("|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026.|");
+    // `alt` ist im Test wahr: Der Satz zu einem alten Stand entfällt neben dem zum Stand der Bank
+    expect(hinweis(bankstand("nichts"), "2026-11-20")).not.toContain("ist vom 20.11.2026");
     expect(hinweis(bankstand("eingerechnet"), "2026-11-20")).toContain(
       "|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026 plus die Umsätze bis 20.11.2026.|",
     );
     expect(hinweis(bankstand("luecke"), "2026-11-14")).toContain(
-      "|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026. Danach fehlt ein Auszug: Die Umsätze danach fehlen im Startwert.|",
+      "|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026. Weil danach ein Auszug fehlt, fehlen im Startwert alle Umsätze seitdem.|",
     );
-    expect(hinweis(bankstand("luecke"), "2026-11-14", "ruecklage")).toContain("Die Umsätze danach fehlen in der Rücklage.|");
+    expect(hinweis(bankstand("luecke"), "2026-11-14", "ruecklage")).toContain("fehlen in der Rücklage alle Umsätze seitdem.|");
     expect(hinweis(null, "2026-11-20")).toContain("|Der Kontostand von Girokonto ist vom 20.11.2026.|");
   });
 });

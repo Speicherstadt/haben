@@ -71,7 +71,10 @@ describe("Kacheln der Konten", () => {
     const veraltet = { text: "Veraltet", tone: "warn", emphasis: "notice", detail: "22.12." } as const;
     expect(text(kacheln([karte({ status: veraltet, vorbehalt: "Stand 14.12." })]))).toMatch(/22\.12\.\|1\.234,56\u00a0€\|Stand 14\.12\.\|3 offen\|$/);
     const fehlt = { text: "Auszug fehlt", tone: "warn", emphasis: "notice", detail: "Stand 14.12." } as const;
-    expect(text(kacheln([karte({ status: fehlt, vorbehalt: "Stand 14.12." })])).match(/Stand 14\.12\./g)).toHaveLength(1);
+    expect(text(kacheln([karte({ status: fehlt, vorbehalt: "Stand 14.12. · Auszug fehlt" })])).match(/Stand 14\.12\./g)).toHaveLength(1);
+    // Geht ein anderer Status vor, steht der fehlende Auszug beim Saldo
+    const fehler = { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } as const;
+    expect(text(kacheln([karte({ status: fehler, vorbehalt: "Stand 14.12. · Auszug fehlt" })]))).toContain("|Stand 14.12. · Auszug fehlt|");
   });
 
   it("kennzeichnen ein Konto mit Testdaten neben dem Namen, auch mit Status (#4175)", () => {

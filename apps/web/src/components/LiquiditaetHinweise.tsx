@@ -8,7 +8,7 @@ function bankstandHinweis({ name, zweck, bankstand, datum }: Kontostand): string
   if (!bankstand) return [];
   const vom = `Der Kontostand von ${name} ist der Stand der Bank vom ${formatDate(bankstand.vom)}`;
   if (bankstand.danach === "luecke")
-    return [`${vom}. Danach fehlt ein Auszug: Die Umsätze danach fehlen ${zweck === "ruecklage" ? "in der Rücklage" : "im Startwert"}.`];
+    return [`${vom}. Weil danach ein Auszug fehlt, fehlen ${zweck === "ruecklage" ? "in der Rücklage" : "im Startwert"} alle Umsätze seitdem.`];
   return [bankstand.danach === "eingerechnet" && datum ? `${vom} plus die Umsätze bis ${formatDate(datum)}.` : `${vom}.`];
 }
 
