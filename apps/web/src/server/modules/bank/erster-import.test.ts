@@ -53,8 +53,8 @@ describe.skipIf(!testDatabaseUrl)("Erster Dateiimport eines Kontos (Postgres, #4
   });
 
   it("nennt die Tage der Umsätze, nicht den Zeitraum im Kopf der Datei", () => {
-    const umsatz = (bookingDate: string) => ({ bookingDate, amount: 100, currency: "EUR", counterpartyName: "Kundin A", purpose: "" });
-    const transactions = [umsatz("2026-10-20"), umsatz("2026-10-05")];
+    const umsatz = (index: number, bookingDate: string) => ({ index, bookingDate, amount: 100, currency: "EUR", counterpartyName: "Kundin A", purpose: "" });
+    const transactions = [umsatz(0, "2026-10-20"), umsatz(1, "2026-10-05")];
     expect(eckdaten({ format: "dkb-csv", currency: "EUR", warnings: [], transactions, periodFrom: "2026-10-01", periodTo: "2026-10-31" })).toMatchObject({
       von: "2026-10-05",
       bis: "2026-10-20",
