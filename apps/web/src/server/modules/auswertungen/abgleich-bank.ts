@@ -26,17 +26,24 @@ export interface BankZeile {
 /**
  * Ältere FinTS-Importe beginnen beim angefragten Tag, auch wenn die Bank erst später geliefert hat (#4348).
  * Im Anfangssaldo stecken die nachgeholten älteren Umsätze schon. Für die Wahl des ersten Auszugs zählt
- * deshalb der erste Umsatz dieses Imports. Nur bei übersprungenen Dubletten kommen auch frühere Umsätze
- * im Zeitraum infrage. Welche das waren, steht bei FinTS nicht einzeln im Importprotokoll.
- * Ein einzelner Kontostand ohne Umsätze belegt nur seinen Stichtag.
+ * deshalb der erste Umsatz des Imports. Von übersprungenen Dubletten ist nur die Anzahl gespeichert.
+ * Bei einem vorne verkürzten Abruf sind es die jüngsten damals schon bekannten Umsätze des Zeitraums.
+ * Ein reiner Endsaldo enthält den Stichtag bereits, als Anfangssaldo gilt er erst am Folgetag.
  */
 function abgleichBeginn() {
   const bi = schema.bankImports;
-  return sql<string>`case when ${bi.format} = 'fints' then coalesce((
-    select min(u.booking_date) from bank_transactions u
-    where u.bank_account_id = ${bi.bankAccountId} and u.booking_date between ${bi.periodFrom} and ${bi.periodTo}
-      and (u.import_id = ${bi.id} or (${bi.skipped} > 0 and u.created_at <= ${bi.createdAt}))
-  ), ${bi.periodTo}, ${bi.periodFrom}) else ${bi.periodFrom} end`;
+  const imZeitraum = sql`u.bank_account_id = ${bi.bankAccountId} and u.booking_date between ${bi.periodFrom} and ${bi.periodTo}`;
+  const neu = sql`(select min(u.booking_date) from bank_transactions u where ${imZeitraum} and u.import_id = ${bi.id})`;
+  const wiederholt = sql`(select min(d.booking_date) from (
+    select u.booking_date from bank_transactions u
+    where ${imZeitraum} and u.import_id <> ${bi.id} and u.created_at <= ${bi.createdAt}
+    order by u.booking_date desc limit ${bi.skipped}
+  ) d)`;
+  return sql<string>`case
+    when ${bi.format} <> 'fints' then ${bi.periodFrom}
+    when ${bi.added} = 0 and ${bi.skipped} = 0 then ${bi.periodTo} + 1
+    else coalesce(least(${neu}, ${wiederholt}), ${bi.periodFrom})
+  end`;
 }
 
 export async function bankZeilen(q: Db | Tx = db): Promise<BankZeile[]> {

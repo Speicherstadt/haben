@@ -154,12 +154,12 @@ export function fintsClosingBalance(statements: FintsAuszug[], fits: (date: stri
  * Die Bank kann weniger Tage liefern als angefordert. Der aus dem Endsaldo zurückgerechnete Anfangssaldo gehört
  * vor die gelieferten Buchungen. Ohne passenden Anfangsstichtag belegt erst die erste Buchung den Beginn (#4348).
  */
-function saldoBeginn(statements: FintsAuszug[], angefordert: string, ersteBuchungOderSaldo: string): string {
+function saldoBeginn(statements: FintsAuszug[], angefordert: string, ersteBuchung: string): string {
   const anfang = statements
     .map((s) => fintsDay(s.openingBalance?.date))
-    .filter((tag): tag is string => !!tag && tag >= angefordert && tag <= ersteBuchungOderSaldo)
+    .filter((tag): tag is string => !!tag && tag >= angefordert && tag <= ersteBuchung)
     .sort()[0];
-  return anfang ?? ersteBuchungOderSaldo;
+  return anfang ?? ersteBuchung;
 }
 
 /**
@@ -203,9 +203,15 @@ export function fintsStatement(input: {
     transactions,
     warnings: begrenzteHinweise(warnings),
   };
+  if (!lastBooking && balance && balance.date < input.dateFrom) {
+    statement.statedBalance = balance;
+    statement.warnings.push(`Der Kontostand vom ${balance.date} liegt vor dem Abrufzeitraum. Salden werden nicht übernommen.`);
+    return statement;
+  }
   applyStatedBalance(statement, balance ?? undefined);
   if (balance && statement.closingBalance !== undefined) {
-    statement.periodFrom = saldoBeginn(input.statements, input.dateFrom, transactions[0]?.bookingDate ?? balance.date);
+    // Ohne Buchungen braucht fintsAbgerufenAb beim Wiederanhaken den gewählten Beginn (#4211).
+    if (transactions[0]) statement.periodFrom = saldoBeginn(input.statements, input.dateFrom, transactions[0].bookingDate);
     statement.periodTo = balance.date;
   }
   return statement;
