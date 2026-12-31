@@ -21,7 +21,7 @@ const regel = ({ year, vorschlag }: Pick<Overview, "year" | "vorschlag">) =>
  * sie noch gilt (§ 48 Abs. 1 Satz 1 UStDV): Für die früheren bleibt der alte Termin.
  */
 export function dauerfristHinweisText(overview: Overview): string {
-  const { year, termin, vorschlag } = overview;
+  const { year, termin, vorschlag, beginn } = overview;
   const ab = spaetererBeginn(overview);
   const nutzen = ab
     ? `Beantragst du sie jetzt, kannst du ab der Voranmeldung für ${ab} jede einen Monat später abgeben und zahlen`
@@ -29,7 +29,9 @@ export function dauerfristHinweisText(overview: Overview): string {
   if (!termin) return `${nutzen}, ohne Sondervorauszahlung.`;
   const spaetestens = `spätestens am ${formatDate(termin.datum)}`;
   const betrag = vorschlag && vorschlag.fehlend.length === 0 ? vorschlag.betrag : null;
-  if (betrag === 0) return `${nutzen}. Eine Sondervorauszahlung fällt für ${year} nicht an. Den Antrag sendest du ${spaetestens}.`;
+  // Beginnt die Verlängerung mit einem Quartal vor der ersten monatlichen Voranmeldung, muss der Antrag schon früher da sein
+  const antrag = beginn?.month === termin.zeitraum.month ? ` Den Antrag sendest du ${spaetestens}.` : "";
+  if (betrag === 0) return `${nutzen}. Eine Sondervorauszahlung fällt für ${year} nicht an.${antrag}`;
   const hoehe = betrag === null ? `: ${regel(overview)}` : `, für ${year} sind es ${formatEuro(betrag)}`;
   return `${nutzen}. Dafür zahlst du einmal im Jahr eine Sondervorauszahlung${hoehe}. Fällig ist sie mit dem Antrag, ${spaetestens}. In der letzten Voranmeldung des Jahres wird sie abgezogen.`;
 }
