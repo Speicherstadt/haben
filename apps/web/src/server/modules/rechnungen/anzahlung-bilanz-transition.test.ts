@@ -97,7 +97,9 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines where entry_id=${entryId}`).toEqual([
         { kost1: null, kost2: null, euer_gruppierung: null },
       ]);
-      expect(await sql`select tax_details, factoring, date_on_finalize from invoices where id=${oldId}`).toEqual([{ tax_details: null, factoring: null, date_on_finalize: null }]);
+      expect(await sql`select tax_details, factoring, date_on_finalize from invoices where id=${oldId}`).toEqual([
+        { tax_details: null, factoring: null, date_on_finalize: null },
+      ]);
       expect(await sql`select advance_accounting from invoices where id=${oldId}`).toEqual([{ advance_accounting: null }]);
 
       ({ closeDatabase: closeAppDatabase } = await import("../../db/index.ts"));
