@@ -39,7 +39,7 @@ export function servicePeriodModes(recurrence: string): Record<ServicePeriodMode
   if (recurrenceParts(recurrence).weeks === null) return SERVICE_PERIOD_MODES;
   return {
     laufend: { label: "Laufender Zeitraum", description: "Ab dem Rechnungsdatum, etwa bei Vorauszahlung." },
-    ab: { label: "Ab Rechnungsdatum", description: "Wie der laufende Zeitraum, bis zum Tag vor dem nächsten Termin." },
+    ab: { label: "Ab Rechnungsdatum", description: "Bei Wochen dasselbe wie der laufende Zeitraum." },
     folgend: { label: "Folgender Zeitraum", description: "Ab dem nächsten Rechnungstermin, etwa bei Vorauszahlung mit Vorlauf." },
     vorher: { label: "Vergangener Zeitraum", description: "Die Wochen vor dem Rechnungsdatum, etwa zur Abrechnung." },
     bis: { label: "Bis zum Rechnungsdatum", description: "Die Tage bis einschließlich Rechnungsdatum." },
