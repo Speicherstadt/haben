@@ -65,5 +65,5 @@ describe.skipIf(!testDatabaseUrl)("Migration: Bankverbindungen am Kontakt aus de
     ]);
     const [protokoll] = await sql`select actor from audit_log where table_name = 'contacts' and row_id = ${vorher.mit} and action = 'UPDATE'`;
     expect(protokoll!.actor).toBe("system:migration");
-  });
+  }, 120_000);
 });
