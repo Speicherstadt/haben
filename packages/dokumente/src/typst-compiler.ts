@@ -64,16 +64,19 @@ export function characterInPdf(character: string): boolean {
 }
 
 export function compileWith(typst: NodeCompiler, template: string, data: unknown, date: string, label: string): Uint8Array {
-  const result = typst.compile({ mainFilePath: template, inputs: { data: JSON.stringify(data) } });
-  const document = result.result;
-  if (result.hasError() || !document) {
-    const error = result.takeError();
-    const diagnostics = error ? typst.fetchDiagnostics(error) : [];
-    throw new Error(`${label} konnte nicht erzeugt werden: ${JSON.stringify(diagnostics)}`);
+  try {
+    const result = typst.compile({ mainFilePath: template, inputs: { data: JSON.stringify(data) } });
+    const document = result.result;
+    if (result.hasError() || !document) {
+      const error = result.takeError();
+      const diagnostics = error ? typst.fetchDiagnostics(error) : [];
+      throw new Error(`${label} konnte nicht erzeugt werden: ${JSON.stringify(diagnostics)}`);
+    }
+    return exportPdf(typst, document, date);
+  } finally {
+    // Auch nach einem Fehler, sonst behält Typst jeden gescheiterten Versuch im Speicher
+    typst.evictCache(10);
   }
-  const pdf = exportPdf(typst, document, date);
-  typst.evictCache(10);
-  return pdf;
 }
 
 /**

@@ -62,7 +62,7 @@ Emojis oder chinesische Zeichen kann Haben nicht in ein PDF setzen. Steht ein so
 
 Ein Storno oder eine Korrektur aus dem Fremdsystem übernimmt Haben auch mit solchen Zeichen, sonst ließe sich die Rechnung nicht aufheben.
 
-Eine früher so übernommene Rechnung lässt sich in Haben stornieren: Im PDF des Stornos steht `□` für jedes Zeichen, das der Hausschrift fehlt, die E-Rechnung darin nennt den genauen Text. Bei einer Korrektur gilt das für Nummer und Kunde der Rechnung; Positionen und Bestellnummer änderst du im Entwurf.
+Eine früher so übernommene Rechnung lässt sich in Haben stornieren: Im PDF des Stornos steht `□` für jedes Zeichen, das der Schrift IBM Plex Sans fehlt, die E-Rechnung darin nennt den genauen Text. Bei einer Korrektur gilt das für Nummer und Kunde der Rechnung; Positionen und Bestellnummer änderst du im Entwurf.
 
 ## Mehrere auf einmal
 

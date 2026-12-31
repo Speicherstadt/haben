@@ -10,7 +10,7 @@ import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { originalProblem } from "./correction-checks.ts";
 import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
-import { leseFremdeERechnung, nummerGleich, sichtbareNummer } from "./fremdrechnung-zeichen.ts";
+import { type Bezug, leseFremdeERechnung, nummerGleich, sichtbareNummer } from "./fremdrechnung-zeichen.ts";
 import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { assertNichtAusgebucht } from "./invoice-cancellation.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -48,7 +48,7 @@ export type ForeignCancellationInput = z.input<typeof foreignCancellationSchema>
  * Die aus dem Fremdsystem übernommene Rechnung, auf die sich eine Gutschrift bezieht (BT-25), oder null, wenn keine oder
  * mehrere passen. Die Nummer allein genügt: Fremdsystem-Rechnungen sind je Nummer eindeutig (invoices_external_ref).
  */
-export async function cancelledForeignInvoice(preceding: IncomingInvoice["precedingInvoices"], q: Db | Tx = db): Promise<Invoice | null> {
+export async function cancelledForeignInvoice(preceding: readonly Bezug[] | undefined, q: Db | Tx = db): Promise<Invoice | null> {
   const numbers = [...new Set((preceding ?? []).map((ref) => ref.number))];
   if (numbers.length === 0) return null;
   const found = await q
@@ -62,8 +62,8 @@ export async function cancelledForeignInvoice(preceding: IncomingInvoice["preced
         eq(schema.invoices.status, "final"),
       ),
     );
-  // Vor #4418 konnten 2026-007 und dieselbe Nummer mit unsichtbarem Zeichen nebeneinander entstehen: Dann gilt die genaue
-  const genau = found.filter(({ externalId }) => numbers.includes(externalId ?? ""));
+  // Vor #4418 konnten 2026-007 und dieselbe Nummer mit unsichtbarem Zeichen nebeneinander entstehen: Dann gilt, was genau in der Datei steht
+  const genau = found.filter(({ externalId }) => preceding?.some((ref) => (ref.gelieferteNummer ?? ref.number) === externalId));
   const treffer = genau.length > 0 ? genau : found;
   return treffer.length === 1 ? treffer[0]! : null;
 }

@@ -146,15 +146,27 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
       expect(await anzahl()).toBe(1);
     });
 
-    it("liegen zwei gleich aussehende Nummern vor, gilt für Storno und Beleg die genaue", async () => {
-      const { id } = await uebernehmen();
-      const { id: andere } = await uebernehmen({ number: "2026-006" });
-      await frueherUebernommen(andere, { number: `2026-007${BREITE_NULL}`, external_id: `2026-007${BREITE_NULL}` });
-      expect(await fremdstorno.cancelledForeignInvoice([{ number: "2026-007" }])).toMatchObject({ id });
-      const { knownInvoiceNumber } = await import("../belege/own-invoice.ts");
-      // Nach einer Änderung liegt die Zeile in Postgres hinter der anderen
-      await frueherUebernommen(id, { number: "2026-007" });
-      expect(await knownInvoiceNumber("2026-007", 476_000, "EUR")).toBe("2026-007");
+    describe("liegen zwei gleich aussehende Nummern vor, gilt die genaue", () => {
+      it("für das Storno aus dem Fremdsystem: die, die in der Datei steht (BT-25)", async () => {
+        const { id: sichtbar } = await dateiUebernehmen(datei("rechnung"));
+        const { id: unsichtbar } = await dateiUebernehmen(datei("rechnung", { "2026-034": "2026-099" }));
+        await frueherUebernommen(unsichtbar, { number: `2026-034${BREITE_NULL}`, external_id: `2026-034${BREITE_NULL}` });
+        const storniert = async (nummer: string) => (await foreign.foreignInvoiceProposal(datei("storno", { "2026-034": nummer }))).cancels?.invoiceId;
+        expect(await storniert("2026-034")).toBe(sichtbar);
+        expect(await storniert(`2026-034${BREITE_NULL}`)).toBe(unsichtbar);
+        // Keine von beiden genau: Haben rät nicht
+        expect(await storniert("2026-034\u2060")).toBeUndefined();
+      });
+
+      it("für die eigene Rechnung unter den Belegen", async () => {
+        const { id } = await uebernehmen();
+        const { id: andere } = await uebernehmen({ number: "2026-006" });
+        await frueherUebernommen(andere, { number: `2026-007${BREITE_NULL}`, external_id: `2026-007${BREITE_NULL}` });
+        // Nach einer Änderung liegt die Zeile in Postgres hinter der anderen
+        await frueherUebernommen(id, { number: "2026-007" });
+        const { knownInvoiceNumber } = await import("../belege/own-invoice.ts");
+        expect(await knownInvoiceNumber("2026-007", 476_000, "EUR")).toBe("2026-007");
+      });
     });
 
     it("zählen für den eigenen Nummernkreis nicht: Die nächste eigene Rechnung bekommt eine höhere Nummer", async () => {

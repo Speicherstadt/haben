@@ -31,12 +31,15 @@ export async function nummerVergeben(q: Db | Tx, nummer: string): Promise<boolea
   return rechnung !== undefined;
 }
 
+/** Genannte Rechnung (BT-25) mit ihrer Nummer, wie man sie liest, und der genauen aus der Datei */
+export type Bezug = NonNullable<IncomingInvoice["precedingInvoices"]>[number] & { gelieferteNummer?: string };
+
 /** Die E-Rechnung einer fremden Datei, ihre Nummer und die genannten Rechnungen (BT-1, BT-25) ohne unsichtbare Zeichen; `xml` bleibt */
 export async function leseFremdeERechnung(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
   const read = await readEInvoice(file);
   if (!read) return null;
   const { number, precedingInvoices } = read.invoice;
-  const bezug = precedingInvoices?.map((ref) => ({ ...ref, number: sichtbareNummer(ref.number) }));
+  const bezug = precedingInvoices?.map((ref): Bezug => ({ ...ref, number: sichtbareNummer(ref.number), gelieferteNummer: ref.number }));
   return { ...read, gelieferteNummer: number, invoice: { ...read.invoice, number: sichtbareNummer(number), ...(bezug ? { precedingInvoices: bezug } : {}) } };
 }
 
