@@ -25,8 +25,9 @@ export interface BankZeile {
 
 /**
  * Ältere FinTS-Importe beginnen beim angefragten Tag, auch wenn die Bank erst später geliefert hat (#4348).
- * Im Anfangssaldo stecken die später nachgeholten älteren Umsätze schon. Für die Wahl des ersten Auszugs zählt deshalb der
- * erste damals bekannte Buchungstag im Zeitraum. Auch beim Abruf als Dublette übersprungene Umsätze zählen mit.
+ * Im Anfangssaldo stecken die nachgeholten älteren Umsätze schon. Für die Wahl des ersten Auszugs zählt
+ * deshalb der erste Umsatz dieses Imports. Nur bei übersprungenen Dubletten kommen auch frühere Umsätze
+ * im Zeitraum infrage. Welche das waren, steht bei FinTS nicht einzeln im Importprotokoll.
  * Ein einzelner Kontostand ohne Umsätze belegt nur seinen Stichtag.
  */
 function abgleichBeginn() {
@@ -34,7 +35,7 @@ function abgleichBeginn() {
   return sql<string>`case when ${bi.format} = 'fints' then coalesce((
     select min(u.booking_date) from bank_transactions u
     where u.bank_account_id = ${bi.bankAccountId} and u.booking_date between ${bi.periodFrom} and ${bi.periodTo}
-      and u.created_at <= ${bi.createdAt}
+      and (u.import_id = ${bi.id} or (${bi.skipped} > 0 and u.created_at <= ${bi.createdAt}))
   ), ${bi.periodTo}, ${bi.periodFrom}) else ${bi.periodFrom} end`;
 }
 

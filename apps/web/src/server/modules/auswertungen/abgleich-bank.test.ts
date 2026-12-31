@@ -57,7 +57,7 @@ describe.skipIf(!testDatabaseUrl)("Bank gegen Kontoauszug, Randfälle (Postgres)
       // Nach dem Folgeabruf liegen auch die Umsätze der CSV ohne Salden vor dem letzten Abruf.
       await auszug(konto, "2026-03-01", "2026-03-31", 162_345, [["2026-03-15", -500]], "fints");
       expect(await bankAbgleich.bankZeilen()).toEqual([]);
-      expect(await sql`select amount::int from allocations where transaction_id = ${zahlung!.id}`).toEqual([{ amount: 50_000 }]);
+      expect(await sql`select amount from allocations where transaction_id = ${zahlung!.id}`).toEqual([{ amount: 50_000 }]);
     },
     30_000,
   );
@@ -74,6 +74,14 @@ describe.skipIf(!testDatabaseUrl)("Bank gegen Kontoauszug, Randfälle (Postgres)
     await auszug(konto, "2026-01-01", "2026-02-28", 150_000, [], "fints");
     await auszug(konto, "2026-01-01", "2026-01-31", null, [["2026-01-15", 50_000]], "dkb-csv");
     await auszug(konto, "2026-03-01", "2026-03-31", 150_000, [["2026-03-15", 300]], "fints");
+    expect(await bankAbgleich.bankZeilen()).toEqual([]);
+  });
+
+  it.each([true, false])("rechnet vorab bekannte Umsätze ohne Saldo beim verkürzten Folgeabruf nicht erneut ein (mit Buchung: %s)", async (mitBuchung) => {
+    const konto = await girokonto();
+    await auszug(konto, "2026-01-01", "2026-01-31", null, [["2026-01-31", 50_000]], "fints");
+    // Der Folgeabruf überlappt den Januar, enthält aber weder die alte Buchung noch eine übersprungene Dublette.
+    await auszug(konto, "2026-01-24", "2026-02-28", 150_000, mitBuchung ? [["2026-02-10", 12_345]] : [], "fints");
     expect(await bankAbgleich.bankZeilen()).toEqual([]);
   });
 
