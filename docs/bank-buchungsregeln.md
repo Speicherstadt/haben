@@ -13,11 +13,11 @@ Das Vorbild ist ein Umsatz wie `Erstattung · FBA Inventory Reimbursement · WAR
 
 ## Anlegen und ändern
 
-Die Regeln stehen unter **Einstellungen › Buchungsregeln**. Dort legst du sie an, änderst sie, duplizierst sie, schaltest sie aus und löschst sie. Eine Kopie steht direkt unter der Regel, von der sie stammt. Die Reihenfolge in der Liste ist die Priorität: Die erste passende Regel gewinnt.
+Die Regeln stehen unter **Einstellungen › Buchungsregeln**. Dort legst du sie an, änderst sie, duplizierst sie, schaltest sie aus und löschst sie. Eine Kopie steht direkt unter der Regel, von der sie stammt. Die Reihenfolge in der Liste ist die Priorität: Die erste passende und buchbare Regel gewinnt.
 
 Eine Regel hat drei Teile:
 
-- **Bedingungen:** Gegenpartei, Betrag oder Verwendungszweck. Du kannst beliebig viele Bedingungen mischen, auch mehrere zum selben Feld.
+- **Bedingungen:** Gegenpartei, Betrag oder Verwendungszweck. Du kannst bis zu 20 Bedingungen mischen, auch mehrere zum selben Feld.
 - **Verknüpfung:** Alle Bedingungen müssen zutreffen (UND), oder eine genügt (ODER). Ab der zweiten Bedingung steht die Auswahl zwischen den Zeilen; ein Wechsel gilt für alle Bedingungen. Gemischtes UND/ODER gibt es nicht.
 - **Geltung:** Oben unter **Regel gilt für** wählst du Alle Konten oder Ausgewählte Konten. Für ausgewählte Konten fügst du mit **Konto hinzufügen** je Konto eine Auswahl hinzu. Private, ausgeschlossene und stillgelegte Konten sind nicht wählbar.
 - **Buchungsvorschlag:** Kategorie und Steuersatz, soweit die Kategorie ihn verlangt, optional ein eigenes Konto.

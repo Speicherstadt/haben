@@ -9,7 +9,7 @@ description: >-
 
 Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Umsatz, schlägt Haben anhand der Kontozwecke eine Buchung ohne Rechnung vor, unter **Direkt buchen** als **Vorschlag**, mit der Begründung hinter dem Fragezeichen. Der Umsatz steht dann in der Liste auf „Vorschlag“.
 
-Eigene [Buchungsregeln](bank-buchungsregeln.md) stehen davor: Sie gelten nach den festen Vorschlägen aus den Kontozwecken und vor dem Gelernten.
+Eigene [Buchungsregeln](bank-buchungsregeln.md) stehen davor.
 
 ## Regeln
 

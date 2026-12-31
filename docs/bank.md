@@ -43,7 +43,7 @@ Unter **Bank** holst du Kontoumsätze und ordnest jeden einer Rechnung, einem Be
 
     Wann Haben welchen Posten vorschlägt.
 
-- :material-auto-fix: **[Buchungsregeln](bank-buchungsregeln.md)**
+- :material-book-edit-outline: **[Buchungsregeln](bank-buchungsregeln.md)**
 
     Wiederkehrende Zahlungen erkennen und eine Buchung vorschlagen.
 

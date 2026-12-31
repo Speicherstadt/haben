@@ -7,6 +7,7 @@ import {
   formatDecimal,
 } from "@haben/core";
 import { Fragment } from "react";
+import { AddButton } from "./AddButton.tsx";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { Field } from "./Field.tsx";
 import { Icon } from "./Icon.tsx";
@@ -87,7 +88,7 @@ export function BedingungenFelder({
                   )}
                 </div>
               )}
-              <div className="form-row" style={{ gridTemplateColumns: "auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)", alignItems: "end" }}>
+              <div className="form-row buchungsregel-bedingung">
                 <button
                   type="button"
                   className="btn btn-icon btn-sm btn-ghost"
@@ -156,11 +157,10 @@ export function BedingungenFelder({
           );
         })}
       </div>
-      <div className="actions" style={{ marginTop: 16, marginLeft: 52 }}>
-        <button type="button" className="btn btn-dashed" disabled={busy} onClick={onHinzufuegen}>
-          <Icon name="plus" size={16} />
+      <div style={{ marginTop: 16, paddingLeft: 52 }}>
+        <AddButton onClick={onHinzufuegen} disabled={busy}>
           Bedingung hinzufügen
-        </button>
+        </AddButton>
       </div>
     </fieldset>
   );

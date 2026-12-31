@@ -1,3 +1,4 @@
+import { AddButton } from "./AddButton.tsx";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { Field } from "./Field.tsx";
 import { FieldGroup } from "./FieldGroup.tsx";
@@ -28,7 +29,7 @@ export function KontenAuswahl({
   return (
     <div className="stack" style={{ gap: 12 }}>
       {kontoIds.map((kontoId, index) => (
-        <div key={index} className="form-row" style={{ gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "end" }}>
+        <div key={index} className="form-row buchungsregel-konto">
           <button
             type="button"
             className="btn btn-icon btn-sm btn-ghost"
@@ -59,11 +60,10 @@ export function KontenAuswahl({
           Es gibt kein Konto, für das eine Buchungsregel möglich ist.
         </p>
       ) : (
-        <div className="actions" style={{ marginLeft: 52 }}>
-          <button type="button" className="btn btn-dashed" disabled={busy || !verfuegbar} onClick={onHinzufuegen}>
-            <Icon name="plus" size={16} />
+        <div style={{ paddingLeft: 52 }}>
+          <AddButton onClick={onHinzufuegen} disabled={busy || !verfuegbar}>
             Konto hinzufügen
-          </button>
+          </AddButton>
         </div>
       )}
     </div>
