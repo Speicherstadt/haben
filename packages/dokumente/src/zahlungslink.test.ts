@@ -96,8 +96,8 @@ describe("Zahlungslink auf der Rechnung (#1912)", () => {
   it.each<[string, Partial<InvoiceDocument>]>([
     ["Klassisch (rechnung.typ)", {}],
     ["Klar (layout-basis.typ)", { layout: { id: "klar", optionen: { fassung: "standard" } } }],
-  ])("ist im PDF anklickbar: %s", (_name, kopf) => {
-    expect(Buffer.from(renderInvoicePdf(rechnung(kopf))).toString("latin1")).toContain(
+  ])("ist im PDF anklickbar: %s", async (_name, kopf) => {
+    expect(Buffer.from(await renderInvoicePdf(rechnung(kopf))).toString("latin1")).toContain(
       `(https://paypal.me/musterfoto/${betrag(rechnung().totals.gross)}EUR?n=2026-034)`,
     );
   });
@@ -129,8 +129,8 @@ describe("Zahlungslink auf der Mahnung (#1912)", () => {
   it.each<[string, Partial<DunningDocument>]>([
     ["Klassisch (mahnung.typ)", {}],
     ["Klar (layout-basis.typ)", { layout: { id: "klar", optionen: { fassung: "standard" } } }],
-  ])("ist im PDF anklickbar: %s", (_name, kopf) => {
-    expect(Buffer.from(buildDunningPdf({ ...mahnung, ...kopf })).toString("latin1")).toContain("(https://paypal.me/musterfoto/205.00EUR?n=2026-034)");
+  ])("ist im PDF anklickbar: %s", async (_name, kopf) => {
+    expect(Buffer.from(await buildDunningPdf({ ...mahnung, ...kopf })).toString("latin1")).toContain("(https://paypal.me/musterfoto/205.00EUR?n=2026-034)");
   });
 
   it("hat auf der Mahnung als QR-Code dasselbe Raster wie der GiroCode", () => {

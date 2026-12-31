@@ -21,7 +21,7 @@ const quote = {
 };
 
 describe("Auftragsbestätigung und Lieferschein", () => {
-  it("Auftragsbestätigung: Bezug aufs Angebot, Auftragssumme, Dank statt Gültigkeit", () => {
+  it("Auftragsbestätigung: Bezug aufs Angebot, Auftragssumme, Dank statt Gültigkeit", async () => {
     const data = confirmationPdfData(quote, "2026-09-25");
     expect(data.title).toBe("Auftragsbestätigung");
     expect(data.meta.slice(0, 2)).toEqual([
@@ -32,7 +32,7 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(data.totals.gross.label).toBe("Auftragssumme");
     expect(data.payment).toMatch(/^Vielen Dank für Ihren Auftrag/);
     expect(confirmationPdfData({ ...quote, language: "en" }, "2026-09-25").title).toBe("Order confirmation");
-    expect(Buffer.from(buildConfirmationPdf(quote, "2026-09-25").subarray(0, 5)).toString()).toBe("%PDF-");
+    expect(Buffer.from((await buildConfirmationPdf(quote, "2026-09-25")).subarray(0, 5)).toString()).toBe("%PDF-");
   });
 
   it("Festgeschriebene Bestätigung führt eine eigene Nummer und den Angebotsbezug nur bei Übernahme", () => {
@@ -55,7 +55,7 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(numberedConfirmationPdfData(eigen).payment).toBe("Wir bestätigen den Auftrag.");
   });
 
-  it("Lieferschein: Mengen ohne Preise, Feld für die Unterschrift", () => {
+  it("Lieferschein: Mengen ohne Preise, Feld für die Unterschrift", async () => {
     const doc = {
       reference: { kind: "rechnung" as const, number: "2026-034", issueDate: "2026-10-02" },
       deliveryDate: "2026-09-30",
@@ -70,10 +70,10 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(data.lines[0]).toMatchObject({ description: "Workshop „Buchhaltung für Freiberufler“", quantity: "2 Tag", unitPrice: "", net: "" });
     expect(data.totals).toBeNull();
     expect(JSON.stringify(data)).not.toContain("€");
-    expect(Buffer.from(buildDeliveryNotePdf(doc).subarray(0, 5)).toString()).toBe("%PDF-");
+    expect(Buffer.from((await buildDeliveryNotePdf(doc)).subarray(0, 5)).toString()).toBe("%PDF-");
   });
 
-  it("Lieferschein: Text zur Position unter der Bezeichnung, wie auf Rechnung und Angebot", () => {
+  it("Lieferschein: Text zur Position unter der Bezeichnung, wie auf Rechnung und Angebot", async () => {
     const [first, ...rest] = sample.lines;
     const doc = {
       reference: { kind: "angebot" as const, number: "AN-2026-004", issueDate: "2026-09-20" },
@@ -86,10 +86,10 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     const data = deliveryNotePdfData(doc);
     expect(data.lines[0]?.detail).toBe("Agenda nach Abstimmung\nzwei Tage vor Ort");
     expect(data.lines[1]?.detail).toBeNull();
-    expect(Buffer.from(buildDeliveryNotePdf(doc).subarray(0, 5)).toString()).toBe("%PDF-");
+    expect(Buffer.from((await buildDeliveryNotePdf(doc)).subarray(0, 5)).toString()).toBe("%PDF-");
   });
   // Lieferschein als eigener Beleg zur Auftragsbestätigung (#2479): eigene Nummer in Kerndaten und Titel, Bezug auf die Bestätigung
-  it("Lieferschein mit eigener Nummer zur Auftragsbestätigung und als Entwurf", () => {
+  it("Lieferschein mit eigener Nummer zur Auftragsbestätigung und als Entwurf", async () => {
     const doc = {
       number: "LS-2026-003",
       reference: { kind: "auftragsbestaetigung" as const, number: "AB-2026-004", issueDate: "2026-09-20" },
@@ -110,13 +110,13 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(en[0]).toEqual({ label: "Delivery note number", value: "LS-2026-003" });
     expect(en).toContainEqual({ label: "Order confirmation", value: "AB-2026-004 (20 Sept 2026)" });
     const { number: _number, ...draft } = doc;
-    const entwurf = buildDeliveryNoteDraftPdf(draft);
+    const entwurf = await buildDeliveryNoteDraftPdf(draft);
     expect(entwurf.filename).toBe("Lieferschein-Entwurf-2026-10-02.pdf");
     expect(Buffer.from(entwurf.pdf.subarray(0, 5)).toString()).toBe("%PDF-");
   });
 
   // Freier Lieferschein ohne Auftragsbestätigung (#390), etwa für ein Leihgerät: ohne Bezugszeile
-  it("Lieferschein ohne vorausgehenden Beleg nennt keinen Bezug", () => {
+  it("Lieferschein ohne vorausgehenden Beleg nennt keinen Bezug", async () => {
     const doc = { number: "LS-2026-005", deliveryDate: "2026-10-05", date: "2026-10-05", seller: sample.seller, buyer: sample.buyer, lines: sample.lines };
     const data = deliveryNotePdfData(doc);
     expect(data.docTitle).toBe("Lieferschein LS-2026-005");
@@ -127,7 +127,7 @@ describe("Auftragsbestätigung und Lieferschein", () => {
       { label: "Kundennummer", value: "K-1007" },
     ]);
     const { number: _number, ...draft } = doc;
-    expect(buildDeliveryNoteDraftPdf(draft).filename).toBe("Lieferschein-Entwurf-2026-10-05.pdf");
+    expect((await buildDeliveryNoteDraftPdf(draft)).filename).toBe("Lieferschein-Entwurf-2026-10-05.pdf");
   });
 
   // Korrektur eines festgeschriebenen Lieferscheins (#2711): Sie nennt den ersetzten mit Nummer und Datum

@@ -10,7 +10,8 @@ import { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
 import { LAYOUT_PFLICHTFELDER, layoutJsonSchema } from "./layout-schema.ts";
 import { flattenSchema } from "./layout-schema-paths.ts";
 import { startvorlage, vorlageAlsDatei } from "./layout-startvorlage.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
 const templates = join(PACKAGE_DIR, "templates");

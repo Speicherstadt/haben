@@ -70,7 +70,10 @@ describe.skipIf(!testDatabaseUrl)("Unabhängige Gegenprobe zum Beschlussfix (Pos
     const alt = (await mod.beschlussStand(2025)).vorlagen[0]!;
     const original = await abschluss.jahresabschluss(2025, heute);
     if (!original.kapitalgesellschaft) throw new Error("GmbH-Testaufbau fehlt");
-    const unterschrift = { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...alt.snapshot, ort: "Unterschriebenes Testexemplar" }) };
+    const unterschrift = {
+      filename: "unterschrieben.pdf",
+      bytes: await buildGesellschafterbeschlussPdf({ ...alt.snapshot, ort: "Unterschriebenes Testexemplar" }),
+    };
     await mod.beschlussUnterschrift("test-user", { id: altId, unterschrieben: true }, unterschrift, heute);
 
     await manual.createManualEntry(
@@ -107,7 +110,7 @@ describe.skipIf(!testDatabaseUrl)("Unabhängige Gegenprobe zum Beschlussfix (Pos
       { id: neuId, unterschrieben: true },
       {
         filename: "neue-fassung.pdf",
-        bytes: buildGesellschafterbeschlussPdf({ ...neu.snapshot, ort: "Neue unterschriebene Fassung" }),
+        bytes: await buildGesellschafterbeschlussPdf({ ...neu.snapshot, ort: "Neue unterschriebene Fassung" }),
       },
       heute,
     );

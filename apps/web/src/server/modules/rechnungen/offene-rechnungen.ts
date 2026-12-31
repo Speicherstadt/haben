@@ -136,7 +136,7 @@ export async function uebersichtBlatt({ heute, contact, rechnungen, summen }: Of
     letterheadProfileId: contact.letterheadProfileId,
   });
   const doc: OffeneRechnungenDocument = { ...letterhead, date: heute, language: contact.language, seller, buyer: buyerFrom(contact), rechnungen, summen };
-  return { pdf: await mitBriefpapier(buildOffeneRechnungenPdf(doc), letterhead), filename: offeneRechnungenFilename(doc) };
+  return { pdf: await mitBriefpapier(await buildOffeneRechnungenPdf(doc), letterhead), filename: offeneRechnungenFilename(doc) };
 }
 
 /** PDF der Übersicht zum Ansehen und Herunterladen; null ohne den Kontakt */

@@ -44,6 +44,6 @@ export function hinterlegungPdfData(bilanz: HinterlegungBilanz) {
 }
 
 /** PDF/A-3b; `today` ist das Erstellungsdatum in den Metadaten */
-export function buildHinterlegungPdf(bilanz: HinterlegungBilanz, today: string): Uint8Array {
+export function buildHinterlegungPdf(bilanz: HinterlegungBilanz, today: string): Promise<Uint8Array> {
   return renderHinterlegungPdf(hinterlegungPdfData(bilanz), today);
 }

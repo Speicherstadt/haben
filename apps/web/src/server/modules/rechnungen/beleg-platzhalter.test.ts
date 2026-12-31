@@ -96,7 +96,7 @@ describe.skipIf(!testDatabaseUrl)("Platzhalter in Einleitung und Hinweis (Postgr
     const { renderInvoicePdf } = await import("@haben/dokumente");
     const { sampleDocument } = await import("../../../../../../packages/dokumente/src/samples.ts");
     const { removeBackground, saveBackground } = await import("../stammdaten/background.ts");
-    await saveBackground(actor, renderInvoicePdf({ ...sampleDocument(), intro: "BRIEFPAPIER AUS TYPST" }));
+    await saveBackground(actor, await renderInvoicePdf({ ...sampleDocument(), intro: "BRIEFPAPIER AUS TYPST" }));
     try {
       const draft = await invoices.createDraft(actor, {
         contactId,

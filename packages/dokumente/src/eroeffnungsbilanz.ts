@@ -30,6 +30,6 @@ export function eroeffnungsbilanzPdfData({ firma, stichtag, aktiva, passiva, sum
 }
 
 /** PDF/A-3b; `today` ist das Erstellungsdatum in den Metadaten */
-export function buildEroeffnungsbilanzPdf(bilanz: Eroeffnungsbilanz, today: string): Uint8Array {
+export function buildEroeffnungsbilanzPdf(bilanz: Eroeffnungsbilanz, today: string): Promise<Uint8Array> {
   return renderHinterlegungPdf(eroeffnungsbilanzPdfData(bilanz), today);
 }

@@ -322,7 +322,7 @@ describe.skipIf(!vorhanden)("Eigene Ränder je Belegart", () => {
     expect(rechtsVon(bedruckt(await setzen("beleg", data, lh)), 210 - 55 + UNSCHAERFE)).toEqual([]);
   });
 
-  it("Steuerbescheinigung", () => {
+  it("Steuerbescheinigung", async () => {
     const r = steuerbescheinigung({
       aussteller: { name: "Nordlicht Software GmbH", strasse: "Hafenallee 3", plz: "28217", ort: "Bremen", steuernummer: "60/145/12345" },
       glaeubiger: { name: "Erika Muster", strasse: "Lindenweg 1", plzOrt: "28195 Bremen", idnr: "86095742719", religionsgemeinschaft: "römisch-katholisch" },
@@ -334,22 +334,22 @@ describe.skipIf(!vorhanden)("Eigene Ränder je Belegart", () => {
     if (!r.ok) throw new Error(r.fehlend.join(" "));
     const { bescheinigung } = r;
     const blatt = (options: Partial<LetterheadOptions>) => buildSteuerbescheinigungPdf({ bescheinigung, ...briefkopf(options) });
-    const setze = (options: Partial<LetterheadOptions>) => bedruckt(blatt(options));
+    const setze = async (options: Partial<LetterheadOptions>) => bedruckt(await blatt(options));
     const angaben = steuerbescheinigungPdfData({ bescheinigung, ...briefkopf({}) }).meta.map((m) => m.label);
     for (const options of [{}, { backgroundMarginRight: 35 }, { backgroundMarginRight: 55 }, { backgroundMarginLeft: 65 }]) {
-      const texte = woerter(blatt(options));
+      const texte = woerter(await blatt(options));
       expect(fehlt(texte, angaben), JSON.stringify(options)).toEqual([]);
       expect(ueberdeckt(texte), JSON.stringify(options)).toEqual([]);
       const anschrift = texte.find((w) => w.wort === "Lindenweg" && w.oben > 45 && w.oben < 90)!;
       expect(anschrift.links, "Anschrift im Fenster").toBeCloseTo(20, 0);
     }
-    for (const rand of [35, 55]) expect(rechtsVon(setze({ backgroundMarginRight: rand }), 210 - rand + 1), `${rand} mm rechts`).toEqual([]);
+    for (const rand of [35, 55]) expect(rechtsVon(await setze({ backgroundMarginRight: rand }), 210 - rand + 1), `${rand} mm rechts`).toEqual([]);
     // Falz- und Lochmarken stehen hier immer am Blattrand
-    const ohneMarken = setze({ backgroundMarginLeft: 65 }).filter((p) => p.x > 10);
+    const ohneMarken = (await setze({ backgroundMarginLeft: 65 })).filter((p) => p.x > 10);
     expect(linksVon(ohneMarken, 65 - 1)).toEqual([]);
     // Ein Bild als Briefpapier liegt hier nicht unter dem Blatt, also gelten auch seine Ränder nicht
     const { backgroundPdf: _papier, ...kopf } = briefkopf({ backgroundMarginRight: 55 });
-    const mitBild = bedruckt(buildSteuerbescheinigungPdf({ bescheinigung, ...kopf, background: { data: BEISPIEL_PNG, format: "png" } }));
+    const mitBild = bedruckt(await buildSteuerbescheinigungPdf({ bescheinigung, ...kopf, background: { data: BEISPIEL_PNG, format: "png" } }));
     expect(rechtsVon(mitBild, 210 - 55 + 1)).not.toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { bewirtungsbetraege, bewirtungsstand, hatBewirtung } from "@haben/core";
-import { type Bewirtungsbeleg, buildBewirtungsbelegPdf, companyFilename, createRenderClient, type Rechnungsbilder } from "@haben/dokumente";
+import { type Bewirtungsbeleg, buildBewirtungsbelegPdf, companyFilename, createRenderClient, mitMeldung, type Rechnungsbilder } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
@@ -29,7 +29,7 @@ const HINWEISE: Partial<Record<string, string>> = {
 };
 
 // Eigener Render-Prozess: Fotos und Seitenbilder brauchen länger als die Vorschau der Editoren und hielten sie auf. Er
-// endet kurz nach dem letzten Beleg, denn „haben export“ wartet auf ihn
+// endet kurz nach dem letzten Beleg und gibt den Speicher frei, den Fotos brauchen
 const renderer = createRenderClient({ timeoutMs: 30_000, idleMs: 5_000, maxMemoryBytes: MAX_SPEICHER });
 
 /** `gescheitert`: Die Rechnung hätte sich abbilden lassen sollen; HEIC und XML gehören nicht dazu */
@@ -97,7 +97,8 @@ export async function hospitalityVoucherFile(documentId: string): Promise<{ pdf:
     gebucht: doc.lockedAt,
     storniert,
   };
-  const { pdf, vollstaendig } = await setzen(beleg, await ladeRechnungsbilder(doc.sha256, doc.mimeType).catch(() => GESCHEITERT));
+  const abbildung = await ladeRechnungsbilder(doc.sha256, doc.mimeType).catch(() => GESCHEITERT);
+  const { pdf, vollstaendig } = await mitMeldung("Bewirtungsbeleg", () => setzen(beleg, abbildung));
   // Nur die Kennung: Eine Meldung des Setzers könnte Teilnehmer nennen
   if (!vollstaendig) console.warn("Bewirtungsbeleg ohne Abbildung der Rechnung", { documentId });
   const stem = ["Bewirtungsbeleg", jetzt.day ?? doc.documentDate, doc.supplierName].filter(Boolean).join("-");

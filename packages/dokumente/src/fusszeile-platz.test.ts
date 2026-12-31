@@ -20,7 +20,7 @@ function pdfText(pdf: Uint8Array): string | null {
   }
 }
 
-const hasPdftotext = pdfText(renderInvoicePdf(sampleDocument())) !== null;
+const hasPdftotext = pdfText(await renderInvoicePdf(sampleDocument())) !== null;
 
 // Eine ganz normale Zeile: in vier Spalten (rund 37 mm je Spalte) bricht sie einmal um
 const zeile = "Zahlbar innerhalb von vierzehn Tagen ohne Abzug";
@@ -39,13 +39,13 @@ describe.skipIf(!hasPdftotext)("Eigene Fußzeile: was gespeichert werden darf, s
     for (const text of spalten) expect(text.length).toBeLessThanOrEqual(MAX_FOOTER_TEXT);
   });
 
-  it("zeigt sechs umbrechende Zeilen in vier Spalten vollständig", () => {
-    const text = pdfText(renderInvoicePdf(eigene()))!;
+  it("zeigt sechs umbrechende Zeilen in vier Spalten vollständig", async () => {
+    const text = pdfText(await renderInvoicePdf(eigene()))!;
     expect(["ENDEA", "ENDEB", "ENDEC"].filter((marke) => !text.includes(marke))).toEqual([]);
   });
 
-  it("verliert dabei die Pflichtangaben der GmbH nicht (§ 35a Abs. 1 GmbHG)", () => {
-    const text = pdfText(renderInvoicePdf(eigene(gmbhSeller)))!;
+  it("verliert dabei die Pflichtangaben der GmbH nicht (§ 35a Abs. 1 GmbHG)", async () => {
+    const text = pdfText(await renderInvoicePdf(eigene(gmbhSeller)))!;
     expect(text.includes("HRB 123456 B")).toBe(true);
   });
 });

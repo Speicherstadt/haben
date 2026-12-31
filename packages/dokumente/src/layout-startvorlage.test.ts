@@ -5,7 +5,8 @@ import { BEISPIEL_DATEIEN, BEISPIEL_PNG, layoutBeispiele } from "./layout-beispi
 import { ungenutzteGestaltung } from "./layout-gestaltung.ts";
 import { ungenutztePflichtfelder } from "./layout-pflicht.ts";
 import { eingebauteLayoutDateien, eingebautesLayoutAlsDatei } from "./layout-startvorlage.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 const templates = join(PACKAGE_DIR, "templates");
 

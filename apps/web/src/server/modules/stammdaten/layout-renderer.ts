@@ -1,14 +1,17 @@
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { createRenderClient, renderBilder, type Letterhead, type RenderFont, type RenderJob } from "@haben/dokumente";
+import { createRenderClient, RenderLimitError, renderBilder, type Letterhead, type RenderFont, type RenderJob } from "@haben/dokumente";
 import { env } from "../../env.ts";
 
 /*
- * Ein Render-Prozess für alles, was Typst außerhalb der App setzt: die Vorschau der Editoren und eigene Layouts. Er
- * bekommt nichts aus der Umgebung der App und kein Netz (render-client.ts in packages/dokumente).
+ * Ein Render-Prozess für die Vorschau der Editoren und eigene Layouts; die eingebauten setzt ein weiterer (satz.ts in
+ * packages/dokumente). Er bekommt nichts aus der Umgebung der App und kein Netz (render-client.ts in packages/dokumente).
  */
 
 export const layoutRenderer = createRenderClient();
+
+/** Warum die Vorschau eines eingebauten Layouts fehlt: Zeit oder Speicher reichten nicht, sonst nur, dass das PDF nicht betroffen ist */
+export const vorschauGrund = (error: unknown): string => (error instanceof RenderLimitError ? error.message : "Das PDF ist davon nicht betroffen.");
 
 /** Eigener, sonst leerer Ordner je Layout als Projektwurzel; Quelltext, Logo und Briefpapier kommen nur über den Speicher */
 export async function layoutWorkspace(id: string): Promise<string> {

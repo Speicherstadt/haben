@@ -277,13 +277,13 @@ function reportCsv({ book, entries }: LoadedReport): string {
   return `\uFEFF${lines.map((l) => l.join(";")).join("\r\n")}\r\n`;
 }
 
-function reportPdf({ book, firma, entries }: LoadedReport, today: string): Uint8Array {
+function reportPdf({ book, firma, entries }: LoadedReport, today: string): Promise<Uint8Array> {
   const { zeitraum, kontenrahmen, opening, closing } = book;
   return buildCashBookPdf({ firma, kontenrahmen, zeitraum, stand: today, opening, closing, entries });
 }
 
 /** CSV und PDF für das Jahresarchiv aus demselben Stand, auch wenn währenddessen jemand bucht */
-export async function cashBookFiles(periode: number | Zeitraum, today: string): Promise<{ csv: string; pdf: () => Uint8Array }> {
+export async function cashBookFiles(periode: number | Zeitraum, today: string): Promise<{ csv: string; pdf: () => Promise<Uint8Array> }> {
   const report = await loadReport(periode);
   return { csv: reportCsv(report), pdf: () => reportPdf(report, today) };
 }
@@ -295,5 +295,5 @@ export async function cashBookFile(zeitraum: Zeitraum, format: "csv" | "pdf", to
   const report = await loadReport(zeitraum);
   const filename = companyFilename(`Kassenbuch-${zeitraumImDateinamen(zeitraum)}`, report.firma, format);
   if (format === "csv") return { format, csv: reportCsv(report), filename };
-  return { format, pdf: reportPdf(report, today), filename };
+  return { format, pdf: await reportPdf(report, today), filename };
 }
