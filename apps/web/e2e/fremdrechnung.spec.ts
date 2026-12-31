@@ -706,6 +706,21 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   await gehe(page, kontaktPfad);
   await expect(page.getByRole("link", { name: "Rechnung schreiben" }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Offene Rechnungen senden" })).toHaveCount(0);
+  // Nach einer Umstellung bleibt auch der Link zum Versandverlauf gesperrt, solange noch Empfänger am offenen Beleg stehen.
+  await mitDatenbank(async (sql) => {
+    await sql`insert into mail_log (contact_id, kind, recipient, subject, ok)
+      select id, 'uebersicht', 'shop@example.com', 'Frühere Übersicht', true from contacts where name = 'Webshop-Kunden'`;
+  });
+  const sammelkontakt = page.getByLabel("Sammelkontakt", { exact: true });
+  await sammelkontakt.uncheck();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await page.reload();
+  await expect(sammelkontakt).not.toBeChecked();
+  await expect(page.getByRole("link", { name: /Gesendete Übersichten|Offene Rechnungen senden/ })).toHaveCount(0);
+  await sammelkontakt.check();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
   for (const pfad of [`/rechnungen/mahnwesen/${id}`, `/rechnungen/${id}/raten`]) {
     await gehe(page, pfad);
     await expect(page.getByText(/vollständige Anschrift des Empfängers/)).toBeVisible();

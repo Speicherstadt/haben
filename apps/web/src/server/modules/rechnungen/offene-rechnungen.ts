@@ -49,10 +49,12 @@ function gemeinsamOffen(zeilen: Listenzeile[]) {
 /** Ohne offene Rechnung gibt es nichts zu verschicken; Korrekturen und Erstattungen allein sind ein Guthaben des Kunden */
 const schuldetEtwas = (zeilen: readonly { kind: string; open: Cents }[]) => zeilen.some((z) => z.kind === "rechnung" && z.open > 0);
 
-/** Ob der Kunde offene Rechnungen hat, für den Knopf am Kontakt */
-export async function hatOffeneRechnungen(contactId: string, today = serverToday()): Promise<boolean> {
+/** Ohne gemeinsame Übersicht gibt es auch keinen Link zum Versandverlauf. */
+export async function uebersichtAmKontakt(contactId: string, today = serverToday()) {
   const [kontakt] = await db.select({ sammel: schema.contacts.isSammelkontakt }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
-  return !!kontakt && !kontakt.sammel && schuldetEtwas(gemeinsamOffen(await listInvoicesOfContact(today, contactId)) ?? []);
+  if (!kontakt || kontakt.sammel) return null;
+  const offen = gemeinsamOffen(await listInvoicesOfContact(today, contactId));
+  return offen && { offeneRechnungen: schuldetEtwas(offen) };
 }
 
 /** Währung, Zahlungsart, Abtretung und Datei der Rechnungen; die Liste führt sie nicht */

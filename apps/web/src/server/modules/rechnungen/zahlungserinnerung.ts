@@ -37,7 +37,7 @@ export interface Erinnerung {
   empfaenger: string;
 }
 
-/** `empfaenger` leer: Haben hat die Rechnung nie erfolgreich gesendet */
+/** Ohne früheren Versand oder ohne eigene Adresse am Sammelkontakt bleibt `empfaenger` leer. */
 type ErinnerungMitGrund = Erinnerung & { grund: string };
 /** `unterbrochen`: Ob die E-Mail hinausging, weiß Haben nicht */
 type GescheiterteErinnerung = ErinnerungMitGrund & { unterbrochen: boolean };

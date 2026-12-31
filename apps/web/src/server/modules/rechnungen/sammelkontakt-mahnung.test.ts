@@ -121,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("Schreiben zu Rechnungen am Sammelkontakt (#44
   it("mischt auch nach Umstellung des Kontakts keine offenen Posten mit versiegeltem Empfänger", async () => {
     const { contactId } = await rechnung(erika);
     await sql`update contacts set is_sammelkontakt = false where id = ${contactId}`;
-    expect(await rechnungen.hatOffeneRechnungen(contactId, heute)).toBe(false);
+    expect(await rechnungen.uebersichtAmKontakt(contactId, heute)).toBeNull();
     expect(await rechnungen.offeneRechnungen(contactId, heute)).toBeNull();
   });
 
@@ -140,7 +140,7 @@ describe.skipIf(!testDatabaseUrl)("Schreiben zu Rechnungen am Sammelkontakt (#44
 
   it("bietet für Sammelkontakte auch über direkte Aufrufe keine gemeinsame Übersicht an", async () => {
     const { contactId } = await rechnung(erika);
-    expect(await rechnungen.hatOffeneRechnungen(contactId, heute)).toBe(false);
+    expect(await rechnungen.uebersichtAmKontakt(contactId, heute)).toBeNull();
     expect(await rechnungen.offeneRechnungen(contactId, heute)).toBeNull();
     expect(await rechnungen.offeneRechnungenPdf(contactId, heute)).toBeNull();
     await expect(rechnungen.offeneRechnungenMailDraft(contactId, "", heute)).rejects.toThrow();
