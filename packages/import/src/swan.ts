@@ -72,6 +72,9 @@ export function parseSwan(rows: string[][], headerRow: number): ParsedStatement 
   const bisDatum = parseDate(meta.get("bis") ?? "");
   const alt = parseGermanAmount(meta.get("alter kontostand") ?? "");
   const neu = parseGermanAmount(meta.get("neuer kontostand") ?? "");
+  if (alt !== null && neu !== null && list.reduce((acc, t) => acc + t.amount, alt) !== neu) {
+    warnings.push("Alter und neuer Kontostand gehen nicht mit den Umsätzen auf; vermutlich fehlen Umsätze in der Datei.");
+  }
 
   return finish({
     format: "swan-csv",

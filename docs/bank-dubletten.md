@@ -56,6 +56,12 @@ Haben vergleicht den Anfangssaldo der neuen Datei mit dem Endsaldo des vorigen I
 
 Reicht der vorige Import über den Anfang der neuen Datei hinaus, kommt ein Hinweis auf die Überschneidung. Importiert wird trotzdem. Welche Formate Salden haben, steht in der [Formattabelle](bank-import.md#unterstützte-formate).
 
+### Erster Import eines Kontos
+
+Zur ersten Datei gibt es keinen Endsaldo, an dem Haben fehlende Umsätze erkennt. Nach dem Import stehen deshalb Anzahl, Zeitraum und Summe da, bei einer Datei mit Endsaldo auch der Kontostand vor dem ersten Umsatz, berechnet aus Endsaldo und Umsätzen. Vergleiche die Zahlen mit deiner Bank: Weicht der Kontostand davor ab, fehlen Umsätze in der Datei. Lade sie dann neu herunter und importiere sie noch einmal; schon vorhandene Umsätze überspringt Haben.
+
+Bankumsätze müssen vollständig sein (GoBD vom 28.11.2019, Rz. 36 und 40).
+
 ## Unveränderlichkeit
 
 Importe, Umsätze, auch [von Hand eingetragene](bank-von-hand.md) mit ihren Fundstellen, Zuordnungen und [Verrechnungen](bank-aufheben.md#gegenläufige-umsätze-verrechnen) lassen sich nur ergänzen, nicht ändern oder löschen. Ein Fehler wird nicht überschrieben, sondern mit einer Gegenzeile aufgehoben (siehe [Zuordnung aufheben](bank-aufheben.md)).

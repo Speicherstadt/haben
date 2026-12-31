@@ -1,8 +1,11 @@
+/** Womit der Text aufhört: Zeilenumbruch, offenes oder geschlossenes Anführungszeichen, sonst mitten in einem Feld */
+export type CsvEnd = "line-break" | "open-quote" | "closed-quote" | "field";
+
 /**
  * Zerlegt CSV mit Anführungszeichen (RFC 4180) in Zeilen und Felder. Leere Zeilen entfallen nicht.
  * Ein Anführungszeichen öffnet nur am Feldanfang; mitten im Feld ist es ein normales Zeichen.
  */
-export function parseCsv(text: string, delimiter: string): string[][] {
+export function splitCsv(text: string, delimiter: string): { rows: string[][]; end: CsvEnd } {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -42,12 +45,19 @@ export function parseCsv(text: string, delimiter: string): string[][] {
     fieldStart = c === delimiter || c === "\n" || c === "\r";
     i++;
   }
-  if (field !== "" || row.length > 0) {
+  if (field !== "" || row.length > 0 || quoted) {
     row.push(field);
     rows.push(row);
   }
-  return rows;
+  return { rows, end: quoted ? "open-quote" : endOf(text) };
 }
+
+function endOf(text: string): CsvEnd {
+  if (/[\r\n]$/.test(text)) return "line-break";
+  return text.endsWith('"') ? "closed-quote" : "field";
+}
+
+export const parseCsv = (text: string, delimiter: string): string[][] => splitCsv(text, delimiter).rows;
 
 export function isBlankRow(row: string[]): boolean {
   return row.every((f) => f.trim() === "");

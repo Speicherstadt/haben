@@ -1,0 +1,81 @@
+import { readFileSync } from "node:fs";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { eckdaten } from "./erster-import.ts";
+
+const IBAN = "DE89370400440532013000";
+const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../../../../../../packages/import/test-fixtures/${name}`, import.meta.url)));
+
+describe("Eckdaten der ersten Datei (#4420)", () => {
+  const auszug = { format: "n26-csv" as const, currency: "EUR", warnings: [], transactions: [] };
+
+  it("gibt es zu einem leeren Auszug nicht", () => {
+    expect(eckdaten({ ...auszug, periodFrom: "2026-10-01", periodTo: "2026-10-31", closingBalance: 100 })).toBeNull();
+  });
+});
+
+describe.skipIf(!testDatabaseUrl)("Erster Dateiimport eines Kontos (Postgres, #4420)", () => {
+  let bank: typeof import("./index.ts");
+  let sql: postgres.Sql;
+  const actor = "test-user";
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+  }, 30_000);
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate allocations, bank_transactions, bank_imports, bank_accounts cascade`;
+  });
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  const summeImKonto = async (accountId: string) => {
+    const [row] = await sql`select sum(amount)::int as summe, count(*)::int as anzahl from bank_transactions where bank_account_id = ${accountId}`;
+    return row;
+  };
+
+  it("nennt mit Endsaldo auch den berechneten Stand davor, beim zweiten Import nichts mehr (DKB)", async () => {
+    const datei = { bytes: fixture("dkb-neu.csv"), filename: "dkb.csv" };
+    const erster = await bank.importStatement(actor, datei, null);
+    const [gespeichert] = await sql`select period_from, period_to, opening_balance, closing_balance from bank_imports`;
+    expect(erster.ersterImport).toEqual({
+      ...(await summeImKonto(erster.accountId)),
+      von: gespeichert!.period_from,
+      bis: gespeichert!.period_to,
+      salden: { davor: Number(gespeichert!.opening_balance), danach: Number(gespeichert!.closing_balance) },
+    });
+    expect(erster.ersterImport!.anzahl).toBeGreaterThan(1);
+    expect((await bank.importStatement(actor, datei, erster.accountId)).ersterImport).toBeUndefined();
+  });
+
+  it("nennt ohne Endsaldo Anzahl, Zeitraum und Summe (N26)", async () => {
+    const konto = await bank.createAccount(actor, { name: "N26", iban: IBAN });
+    const erster = await bank.importStatement(actor, { bytes: fixture("n26.csv"), filename: "n26.csv" }, konto.id);
+    expect(erster.ersterImport).toMatchObject({ ...(await summeImKonto(konto.id)), salden: null });
+  });
+
+  it("übernimmt aus einer Datei, die mitten in einer Zeile endet, nichts und zählt sie nicht als ersten Import", async () => {
+    const voll = fixture("dkb-neu.csv");
+    const ende = voll.lastIndexOf(0x2c) + 1; // im letzten Betrag, hinter dem Komma
+    await expect(bank.importStatementFile(actor, { bytes: voll.slice(0, ende), filename: "abgebrochen.csv" }, null)).rejects.toThrow(
+      /^abgebrochen\.csv: Die Datei bricht in Zeile \d+ ab/,
+    );
+    expect(await sql`select 1 from bank_imports`).toHaveLength(0);
+    expect(await sql`select 1 from bank_transactions`).toHaveLength(0);
+    // Danach ist die vollständige Datei der erste Import
+    expect((await bank.importStatementFile(actor, { bytes: voll, filename: "vollstaendig.csv" }, null)).ersterImport).toBeDefined();
+  });
+
+  it("nennt die Eckdaten auch mit Spaltenzuordnung, ohne die abgebrochene Zeile mitzuzählen", async () => {
+    const konto = await bank.createAccount(actor, { name: "Girokonto", iban: IBAN });
+    const bytes = new TextEncoder().encode("TagX;TextX;BetragX\n2026-10-01;Erste Zeile;-11,90\n2026-10-02;Zweite Zeile;-15,0");
+    const mapping = { header: ["TagX", "TextX", "BetragX"], columns: { bookingDate: 0, purpose: 1, amount: 2 }, amountFormat: "de" as const };
+    const erster = await bank.importCsvZuordnung(actor, { bytes, filename: "bank.csv" }, { accountId: konto.id, headerRow: 0, mapping });
+    expect(erster.ersterImport).toEqual({ anzahl: 1, von: "2026-10-01", bis: "2026-10-01", summe: -1190, salden: null });
+    expect(erster.warnings).toEqual([expect.stringMatching(/^Zeile 3 nicht übernommen: Die Datei bricht hier ab/)]);
+  });
+});

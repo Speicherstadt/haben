@@ -4,9 +4,10 @@ import { mappingProblem } from "../csv-import/mapping.ts";
 import type { CsvRow } from "../csv-import/read.ts";
 import { begrenzteHinweise, zitat } from "../hinweise.ts";
 import { normalizeText, parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
+import { truncationReason } from "../truncation.ts";
 import type { ParsedStatement } from "../types.ts";
 import { BANK_CSV_FIELDS, type BankCsvField, type BankCsvMapping } from "./felder.ts";
-import { headerOf, sameHeader } from "./lesen.ts";
+import { type BankCsvRow, headerOf, sameHeader } from "./lesen.ts";
 import { directionOf } from "./richtung.ts";
 
 export interface MappedRow {
@@ -156,18 +157,39 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
   };
 }
 
+/** Bricht die Datei in der letzten Zeile ab, ergibt diese keinen Umsatz: Ihr Betrag kann falsch sein (#4420). */
+function withoutTruncated(rows: MappedRow[], data: BankCsvRow[], { header, columns }: BankCsvMapping): MappedRow[] {
+  const valueColumns = ["amount", "debit", "credit", "bookingDate", "valueDate"].flatMap((key) => columns[key] ?? []);
+  const reason = truncationReason(
+    data.map((r) => r.cells),
+    { width: header.length, valueColumns },
+    data.at(-1)?.end ?? "line-break",
+  );
+  if (reason === null) return rows;
+  return rows.map((row, i) =>
+    i < rows.length - 1 || !row.transaction
+      ? row
+      : { line: row.line, errors: [`Die Datei bricht hier ab (${reason}). Vermutlich wurde sie nicht vollständig heruntergeladen.`], transaction: null },
+  );
+}
+
 /**
  * Liest die Umsätze einer Bank-CSV nach einer Zuordnung von Hand (#1275). Zeilen mit Fehlern, etwa der Kontostand am
  * Ende der Datei, übernimmt Haben nicht; sie stehen in der Vorschau und als Hinweis am Import.
  */
-export function parseMappedStatement(records: CsvRow[], headerRow: number, mapping: BankCsvMapping): MappedStatement {
+export function parseMappedStatement(records: BankCsvRow[], headerRow: number, mapping: BankCsvMapping): MappedStatement {
   const header = headerOf(records[headerRow]?.cells ?? []);
   if (!sameHeader(header, mapping.header)) {
     return { problem: "Die Zuordnung gilt für eine andere Kopfzeile.", rows: [], statement: null };
   }
   const problem = bankMappingProblem(mapping);
   if (problem) return { problem, rows: [], statement: null };
-  const rows = records.slice(headerRow + 1).map((row) => readMappedRow(row, mapping));
+  const data = records.slice(headerRow + 1);
+  const rows = withoutTruncated(
+    data.map((row) => readMappedRow(row, mapping)),
+    data,
+    mapping,
+  );
   const transactions = rows.flatMap((r) => (r.transaction ? [r.transaction] : []));
   if (transactions.length === 0) return { problem: "Keine Zeile ergibt einen Umsatz. Prüfe Kopfzeile und Zuordnung.", rows, statement: null };
   const statement = finish({
