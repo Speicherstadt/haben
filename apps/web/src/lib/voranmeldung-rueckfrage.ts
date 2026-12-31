@@ -1,5 +1,5 @@
 import { periodKey } from "@haben/core";
-import { BUCHUNG_ABGEBROCHEN } from "./buchung-abgebrochen.ts";
+import { BUCHUNG_ABGEBROCHEN } from "./use-action.ts";
 import { type BetroffeneVoranmeldung, zusammenfassen } from "./voranmeldung-frage.ts";
 
 /*

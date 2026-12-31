@@ -1,7 +1,12 @@
 import { useState } from "react";
-import { BUCHUNG_ABGEBROCHEN } from "./buchung-abgebrochen.ts";
 import { errorMessage } from "./format.ts";
 import { SsoErneuerungAusnahme } from "./sso-vorab.ts";
+
+/**
+ * Geworfen, wenn die Person die Rückfrage vor dem Buchen abbricht (voranmeldung-rueckfrage.ts): Der Ablauf danach entfällt, und
+ * `run` zeigt keine Meldung. Hier, weil jede Seite useAction beim Start lädt, die Rückfrage aber nicht.
+ */
+export const BUCHUNG_ABGEBROCHEN = new Error("Abgebrochen.");
 
 export type Notice = {
   tone: "ok" | "danger" | "info";
