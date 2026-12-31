@@ -72,7 +72,7 @@ describe.skipIf(!testDatabaseUrl)("Übersprungene Anhänge aus dem Postfach (#44
         },
       ],
     });
-    // Haben prüft jedes PDF in einem eigenen Prozess, das dauert in der CI je etwa eine halbe Sekunde
+    // Der PDF-Leser startet nach jedem unlesbaren PDF neu, hier zweimal je Mail: in der CI zusammen etwa eine halbe Sekunde
   }, 30_000);
 
   it("zeigt eine Mail auch, wenn ein anderer Anhang Beleg wurde, und ohne Übersprungenes nichts", async () => {
