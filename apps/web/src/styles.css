@@ -1434,6 +1434,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 }
 .own-account-rename input { flex: 1 1 140px; min-width: 0; }
 .contact-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 200px; }
+/* Brechen Rolle, „archiviert“ und Tags um, bleibt Abstand zur Trennlinie */
+.contact-cols:not(.head) { padding-block: 8px; }
 .table-row .row-title { font-weight: 500; color: var(--accent-ink); }
 /* Rahmen von ScrollBox (components/ScrollTable.tsx); die Tabelle darin scrollt nie selbst, siehe unten bei 720 px */
 .table-scroll { overflow-x: auto; max-width: 100%; }
@@ -1552,7 +1554,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .billing-overview-cols > :nth-child(1) { grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
   .billing-overview-cols > :nth-child(2) { grid-column: 2 / -1; }
   .table-row.head.billing-overview-cols { display: none; }
-  .contact-cols { grid-template-columns: minmax(0, 1fr) auto; padding-top: 8px; padding-bottom: 8px; }
+  .contact-cols { grid-template-columns: minmax(0, 1fr) auto; }
   .contact-cols > :nth-child(2), .contact-cols > :nth-child(4) { display: none; }
   .table-row.head.contact-cols { display: none; }
   /* Anlagen: Name und Art links über zwei Zeilen, rechts die AfA und darunter nur das Statuswort (DESIGN.md › Status) */

@@ -125,8 +125,8 @@ test("Liste: Pillen in den Zeilen, Filter mit ODER in der Adresse, ohne Treffer 
   await gehe(page, "/kontakte");
   const liste = page.getByRole("region", { name: "Kontaktliste" });
   const zeile = (name: string) => liste.getByRole("link", { name: new RegExp(`^${name}`) });
-  // Die Zeile ist ein Link; sein Name nennt die Tags
-  await expect(zeile("Nordwerk GmbH")).toHaveAccessibleName(/^Nordwerk GmbH Tags: Messe 2026, Stammkunde/);
+  // Die Zeile ist ein Link; sein Name nennt die Rolle und die Tags
+  await expect(zeile("Nordwerk GmbH")).toHaveAccessibleName(/^Nordwerk GmbH Kunde Tags: Messe 2026, Stammkunde/);
   await expect(zeile("Nordwerk GmbH").locator(".pill-text")).toHaveText(["Messe 2026", "Stammkunde"]);
   await expect(zeile("Ohne Tags KG").locator(".tag-list")).toHaveCount(0);
 
