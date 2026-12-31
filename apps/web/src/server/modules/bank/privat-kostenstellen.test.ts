@@ -158,11 +158,13 @@ describe.skipIf(!testDatabaseUrl)("Privateinlage und Privatentnahme mit Kostenst
     const { createCostCenter } = await import("../kostenstellen/index.ts");
     const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "V", name: "Verein", sphaere: "vermoegensverwaltung" });
     await privat(-50_00, { kost1Id });
-    await privat(-51_00, { kost1Id });
+    const letzte = await privat(-51_00, { kost1Id });
+    const [{ bankAccountId }] = await u.sql<[{ bankAccountId: string }]>`select bank_account_id as "bankAccountId" from bank_transactions where id = ${letzte}`;
     const { learnedDirectSuggestions } = await import("./learned-suggestions.ts");
-    const neu = { id: "neu", amount: -52_00, bookingDate: "2026-10-05", counterpartyIban: null, counterpartyName: "Nordwerk Software GmbH" };
+    const neu = { id: "neu", bankAccountId, amount: -52_00, bookingDate: "2026-10-05", counterpartyIban: null, counterpartyName: "Nordwerk Software GmbH" };
     const vorschlag = (await learnedDirectSuggestions([neu])).get("neu");
     expect(vorschlag?.kind).toBe("privat");
-    expect(vorschlag).not.toHaveProperty("kost1Ids");
+    // Unter keinem Feldnamen, auch wenn Vorschläge die Kostenstellen je Bankkonto lernen (#4522)
+    expect(JSON.stringify(vorschlag)).not.toContain(kost1Id);
   });
 });
