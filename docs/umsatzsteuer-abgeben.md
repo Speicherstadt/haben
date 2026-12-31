@@ -113,7 +113,7 @@ Festgeschrieben wird die Anmeldung, nicht der Monat: Buchungen im Monat sind dan
 
 Ob eine außerhalb von Haben abgegebene Voranmeldung den Betrag schon enthielt, weiß Haben nicht. Vorsteuer zählt Haben nach dem Belegdatum. In den Zeitraum des Eingangs kommt sie nur mit [Werten von Hand](#werte-von-hand-ändern).
 
-Ohne Rückfrage buchen Kasse, übernommene Rechnungen, Storno, **Rest ausbuchen** an Rechnung oder Beleg, das Aufheben einer Zuordnung, wiederkehrende Rechnungen mit **Sofort festschreiben**, Belege, die auf den [Kurs des BMF](belege-fremdwaehrung.md#wenn-der-kurs-noch-fehlt) gewartet haben, REST-API und KI-Assistenten. Die Automatik im Bankabgleich bucht nicht in einen abgegebenen Zeitraum, sie lässt den Umsatz als Vorschlag stehen. Weichen die Kennzahlen danach von den abgegebenen ab, zeigt die Seite des Zeitraums einen Hinweis mit den neuen Werten.
+Ohne Rückfrage buchen Kasse, übernommene Rechnungen, Storno, **Rest ausbuchen** an Rechnung oder Beleg, das Aufheben einer Zuordnung, die Rückzahlung einer stornierten Rechnung ohne Umsatzsteuer, wiederkehrende Rechnungen mit **Sofort festschreiben**, Belege, die auf den [Kurs des BMF](belege-fremdwaehrung.md#wenn-der-kurs-noch-fehlt) gewartet haben, REST-API und KI-Assistenten. Die Automatik im Bankabgleich bucht nicht in einen abgegebenen Zeitraum, sie lässt den Umsatz als Vorschlag stehen. Weichen die Kennzahlen danach von den abgegebenen ab, zeigt die Seite des Zeitraums einen Hinweis mit den neuen Werten.
 
 ## Werte von Hand ändern
 

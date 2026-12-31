@@ -32,7 +32,7 @@ async function neueTage(tx: Tx): Promise<string[]> {
 
 /**
  * Neue Buchungen, deren Umsatz nicht das Journal meldet: nach dem Leistungstag oder als Kleinunternehmer (umsaetze-nach-leistung.ts).
- * Nicht dabei ist die Rückzahlung einer stornierten Rechnung ohne Umsatzsteuer: Sie mindert Kz 48, die Steuer bleibt gleich.
+ * Nicht dabei ist die Rückzahlung einer stornierten Rechnung ohne Umsatzsteuer: Sie mindert Kz 43 oder 48, die Steuer bleibt gleich.
  */
 async function neueNachLeistung(tx: Tx): Promise<NeuNachLeistung> {
   const { journalEntries: e, journalLines: l, invoices: i, writeOffs: w } = schema;
