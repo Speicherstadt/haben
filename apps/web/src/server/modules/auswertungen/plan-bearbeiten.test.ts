@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Plan bearbeiten (Postgres, PR 6)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate business_plan_values, business_plans, company cascade`;
+    await leeren(sql)`truncate business_plan_values, business_plans, journal_lines, journal_entries, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, rechtsform)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'post@example.com', '198/113/10010', 'BY', 'ist', 'SKR03', 'einzelunternehmen')`;
   });
@@ -74,8 +74,8 @@ describe.skipIf(!testDatabaseUrl)("Plan bearbeiten (Postgres, PR 6)", () => {
     const geladen = (await speicher.planLaden(2027))!;
     expect(ergebnis.version).toBe(version + 1);
     expect(geladen.reglerJeKostenart).toEqual({ raum: 1_000 });
-    expect(geladen.zeilen[0]?.betraege).toEqual(Array(12).fill(11_000));
-    expect(geladen.zeilen[1]?.betraege).toEqual(Array(12).fill(80_000));
+    expect(geladen.zeilen.find((z) => z.herkunft === "vorjahr")?.betraege).toEqual(Array(12).fill(11_000));
+    expect(geladen.zeilen.find((z) => z.herkunft === "dauerbeleg")?.betraege).toEqual(Array(12).fill(80_000));
   });
 
   it("zeigt eine Vorschau und speichert nur genau diesen Stand; Hand und Ausnahme bleiben erhalten", async () => {
