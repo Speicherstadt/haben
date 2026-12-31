@@ -29,9 +29,8 @@ describe("Text für PDF/A (#3363)", () => {
     expect(withReplacements("RE-東\u200e7\u2060\n★ a")).toBe("RE-□7\n□ a");
   });
 
-  it.skipIf(characterInPdf("東"))("ebenso ein chinesisches Zeichen und ein zusammengesetztes Emoji, wo keine Systemschrift sie setzt", () => {
+  it.skipIf(characterInPdf("東"))("ebenso ein chinesisches Zeichen, wo keine Systemschrift es setzt", () => {
     expect(unprintableCharacter("★ PO-東京")).toBe("東");
-    expect(unprintableCharacter("Crew 👩‍🚀 東")).toBe("👩‍🚀");
   });
 
   it("lässt lange Wörter umbrechen, ohne Zeichen zu verlieren", () => {

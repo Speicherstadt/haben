@@ -244,11 +244,12 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
       const { id } = await contacts.createContact(actor, kunde("שלום ★ Łódź GmbH"));
       const { id: rechnungId } = await uebernehmen({ contactId: id, buyerOrderReference: "PO-✔\u200e", number: "№ 7/☎" });
       const text = pdfText(await pdfOf(await invoices.cancelInvoice(actor, rechnungId, today)));
-      if (text !== null) for (const teil of ["★", "Łódź GmbH", "PO-✔", "№ 7/☎"]) expect(text).toContain(teil);
+      // ☎ für sich: Aus einer Systemschrift steht es auf eigener Höhe, pdftotext trennt es dann vom Rest
+      if (text !== null) for (const teil of ["★", "Łódź GmbH", "PO-✔", "№ 7/", "☎"]) expect(text).toContain(teil);
     }, 30_000);
 
-    it("nennt ein zusammengesetztes Emoji ganz und ein Steuerzeichen nur mit seinem Code", () => {
-      expect(invoices.zeichenProblem("RE-👩‍🚀")).toBe("enthält das Zeichen „👩‍🚀“ (U+1F469 U+200D U+1F680), das Haben nicht drucken kann");
+    it("nennt ein zusammengesetztes Zeichen ganz und ein Steuerzeichen nur mit seinem Code", () => {
+      expect(invoices.zeichenProblem("RE-東\u{e0100}")).toBe("enthält das Zeichen „東\u{e0100}“ (U+6771 U+E0100), das Haben nicht drucken kann");
       expect(invoices.zeichenProblem("RE\u0007")).toBe("enthält das Zeichen U+0007, das Haben nicht drucken kann");
     });
 
