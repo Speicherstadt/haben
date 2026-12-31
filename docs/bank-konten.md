@@ -7,7 +7,7 @@ description: >-
 
 # Konten und Verbindungen
 
-Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Saldo und offenen Umsätzen. **Alle Konten** nennt die Summe, wenn jedes Konto einen vollständigen Saldo hat.
+Oben stehen die laufenden Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Saldo und offenen Umsätzen. **Alle Konten** nennt die Summe, wenn jedes Konto einen vollständigen Saldo hat.
 
 **Ohne vollständigen Saldo:** Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand) zeigt auf der Kachel „Summe seit …“. Ein Bankkonto ohne Salden im Auszug hat erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo.
 
@@ -23,7 +23,7 @@ Wo Haben keine Datei annimmt, steht dort bei Google Play und App Store **Abruf e
 
 ## Probleme und Status
 
-Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun kannst. Bei Google Play, App Store, Etsy oder Amazon führt **Zur Store-Verbindung** bzw. **Zur Verbindung** direkt zu den Einstellungen. Ein [stillgelegtes Konto](bank-konto-entfernen.md#konto-stilllegen) zeigt nie einen Status, sondern „Stillgelegt seit …“.
+Bei einem Problem zeigt die Kachel den Status, und darunter steht, was du tun kannst. Bei Google Play, App Store, Etsy oder Amazon führt **Zur Store-Verbindung** bzw. **Zur Verbindung** direkt zu den Einstellungen. Die Umsätze eines [stillgelegten Kontos](bank-konto-entfernen.md#konto-stilllegen) öffnest du unter **Einstellungen › Bank › Stillgelegte Konten**.
 
 | Status | Wann |
 | --- | --- |

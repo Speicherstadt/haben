@@ -113,6 +113,8 @@ export function KontenKacheln({ data, filter }: Props) {
     if (gewaehlt) zeigeKachel(ref.current?.querySelector("[aria-current='page']"));
   }, [gewaehlt]);
   const { karten, alle } = data.karten;
+  const laufend = karten.filter((k) => !k.closedOn);
+  if (karten.length < 2 && !laufend.length) return null;
   return (
     // Per Tastatur rollt der Browser eine angeschnittene Kachel nicht von selbst herein; beim Klick bliebe sie sonst nicht unter dem Zeiger
     <nav ref={ref} className="konten-kacheln" aria-label="Konten" onFocus={(e) => e.target.matches(":focus-visible") && zeigeKachel(e.target)}>
@@ -128,7 +130,7 @@ export function KontenKacheln({ data, filter }: Props) {
           leise={anzahl(alle.konten, "Konto", "Konten")}
         />
       )}
-      {karten.map((k) => (
+      {laufend.map((k) => (
         <Kachel
           key={k.id}
           konto={k.id}
@@ -158,8 +160,12 @@ export function KontoAktionen({ karte, abruf, punkte }: { karte: Kontokarte | nu
   const weitere = erste ? punkte.slice(1) : punkte;
   const z = karte ? abrufZugang(karte.zugang) : null;
   const grund = z ? abruf.abrufbar(z).grund : erste?.key === "abrufen" ? abruf.alleGrund : null;
-  // Die Kachel nennt nur den Zeitpunkt, hier steht der Weg dazu; ohne Saldo steht beides schon in der Kachel
-  const stand = karte && (karte.saldo !== null || karte.status) ? [karte.saldoSeit && karte.vorbehalt, karte.quelle].filter(Boolean).join(" · ") : "";
+  // Stillgelegte Konten haben keine Kachel mehr. Beim Blick in ihre Umsätze nennt der Kopf auch das Konto.
+  const stand = karte?.closedOn
+    ? `${karte.name} · ${karte.quelle}`
+    : karte && (karte.saldo !== null || karte.status)
+      ? [karte.saldoSeit && karte.vorbehalt, karte.quelle].filter(Boolean).join(" · ")
+      : "";
   return (
     <div className="actions konto-aktionen">
       {(stand || grund) && (

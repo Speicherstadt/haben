@@ -559,15 +559,21 @@ test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufne
   await expect(liste).toContainText("Zweitkonto alt");
   await expect(liste).toContainText("stillgelegt seit");
 
-  // Auf der Bankseite bleibt es als Karte wählbar, ohne Status
-  await go("/bank");
-  await expect(page.getByRole("link", { name: /Zweitkonto alt/ }).first()).toContainText("Stillgelegt seit");
+  // Der Link öffnet auch die bereits zugeordneten Umsätze (#4469)
+  await liste.getByRole("link", { name: "Umsätze von Zweitkonto alt" }).click();
+  await expect(page).toHaveURL(/filter=alle/);
+  await expect(page.getByText(/Zweitkonto alt · Stillgelegt seit/)).toBeVisible();
+  const kacheln = page.getByRole("navigation", { name: "Konten" });
+  await expect(kacheln.getByRole("link", { name: /Zweitkonto alt/ })).toHaveCount(0);
+  await expect(kacheln.getByRole("link", { name: /Alle Konten/ })).toBeVisible();
 
   await go("/einstellungen?bereich=bank");
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
   await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
   await expect(konten).toHaveCount(3);
   await expect(liste).toHaveCount(0);
+  await go("/bank");
+  await expect(kacheln.getByRole("link", { name: /Zweitkonto alt/ })).toBeVisible();
   // Die Tests danach zählen die Konten: das leere Konto wieder entfernen
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;
