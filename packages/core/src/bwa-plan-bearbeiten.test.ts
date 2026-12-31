@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  planDiff,
-  planEingabeGleich,
-  planHandMonat,
-  planMitRegler,
-  planNeuVorbelegen,
-  type PlanBearbeitungsStand,
-} from "./bwa-plan-bearbeiten.ts";
+import { planDiff, planEingabeGleich, planHandMonat, planMitRegler, planNeuVorbelegen, type PlanBearbeitungsStand } from "./bwa-plan-bearbeiten.ts";
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
 
 const MONATE = ["2027-01-01", "2027-02-01", "2027-03-01"];
@@ -123,7 +116,10 @@ describe("Neu vorbelegen mit erhaltenen Entscheidungen (#1611, PR 6)", () => {
 describe("Diff und Vergleich (#1611, PR 6)", () => {
   it("unterscheidet 0 von null und nennt neue, geänderte und entfallene Zeilen sowie die Basis", () => {
     const vorher = stand([zeile({ kostenart: "raum", betraege: [0, null, 4] })]);
-    const nachher = { ...stand([zeile({ kostenart: "raum", betraege: [null, 0, 4] }), zeile({ kostenart: "kfz" })]), basis: { von: "2026-02-01", bis: "2027-01-31" } };
+    const nachher = {
+      ...stand([zeile({ kostenart: "raum", betraege: [null, 0, 4] }), zeile({ kostenart: "kfz" })]),
+      basis: { von: "2026-02-01", bis: "2027-01-31" },
+    };
     const diff = planDiff(vorher, nachher, MONATE);
     expect(diff.basisGeaendert).toBe(true);
     expect(diff.zeilen.map((z) => [z.art, z.schluessel])).toEqual([
