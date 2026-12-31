@@ -9,7 +9,7 @@ description: >-
 
 Kontakte erreichst du in der Navigation unter **Verkauf › Kontakte**.
 
-Es gibt ein gemeinsames Verzeichnis für Kunden und Lieferanten: Eine Firma, bei der du einkaufst und der du auch Rechnungen schreibst, steht nur einmal drin. **Alle**, **Kunden** und **Lieferanten** über der Liste filtern nach Rolle.
+Es gibt ein gemeinsames Verzeichnis für Kunden und Lieferanten: Eine Firma, bei der du einkaufst und der du auch Rechnungen schreibst, steht nur einmal drin. Hinter jedem Namen steht seine Rolle: „Kunde“, „Lieferant“ oder „Kunde und Lieferant“. **Alle**, **Kunden** und **Lieferanten** über der Liste filtern danach.
 
 Das Suchfeld filtert nach Name, Kunden- und Lieferantennummer, E-Mail, Telefon, PLZ und Ort. **Archivierte zeigen** blendet archivierte Kontakte ein, **Alle Tags** filtert nach [Tags](#tags).
 
