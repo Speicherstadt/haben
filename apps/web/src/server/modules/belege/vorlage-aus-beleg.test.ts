@@ -290,10 +290,11 @@ describe.skipIf(!testDatabaseUrl)("Vorlage aus einem Beleg (Postgres, #3298)", (
     expect(await vorlageAusBeleg.vorlageAusBeleg(crypto.randomUUID(), "2026-12-16")).toBeNull();
   });
 
-  it("bietet keine Vorlage an, wenn der Hinweis fehlt", async () => {
-    const b = await beleg({ extraction: { ...AUSLESUNG, abschlagszahlung: false, kuenftigeForderung: false } });
-    expect(await vorlageAusBeleg.vorlageAusBeleg(b.id, "2026-12-16")).toBeNull();
-    await expect(vorlageAusBeleg.dateiAusBeleg(b.id)).rejects.toThrow("Aus diesem Beleg lässt sich keine Vorlage anlegen.");
+  it("behandelt den Beleg ohne Hinweis als gewöhnliche Rechnung (#4479)", async () => {
+    const mitHinweis = await beleg();
+    expect((await vorlageAusBeleg.vorlageAusBeleg(mitHinweis.id, "2026-12-16"))?.art).toBe("vorlagegrundlage");
+    const ohne = await beleg({ extraction: { ...AUSLESUNG, abschlagszahlung: false, kuenftigeForderung: false } });
+    expect((await vorlageAusBeleg.vorlageAusBeleg(ohne.id, "2026-12-16"))?.art).toBe("rechnung");
   });
 
   it("bietet die Vorlage auch bei „Laut KI kein Beleg“ an (Vertrag, Mietvertrag)", async () => {

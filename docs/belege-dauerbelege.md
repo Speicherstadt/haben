@@ -26,6 +26,20 @@ Für Ausgaben, die in festen Abständen mit gleichem Betrag anfallen, etwa Büro
 
 Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank-dauerbelege.md#regelmäßige-abbuchung-dauerbeleg-vorschlagen) ohne Dauerbeleg, öffnest du dort dasselbe Formular schon ausgefüllt.
 
+### Aus einer Rechnung
+
+An einer Rechnung öffnet **⋯ › Als Dauerbeleg anlegen** das Formular mit ihren Angaben, etwa an der Jahresrechnung einer Versicherung. Es geht an offenen und gebuchten Rechnungen.
+
+- **Vorbelegt:** Lieferant, Positionen, Bezahlung und die Vertragsnummer, wenn die Rechnung genau eine nennt. Der Vertrag ist die Datei der Rechnung.
+- **Termine:** Intervall und **Erster Beleg am** folgen aus dem [Leistungszeitraum](belege-pruefen.md). Ohne Zeitraum über einen ganzen Monat, ein Quartal, ein halbes oder ein ganzes Jahr wählst du das Intervall selbst.
+- **Betrag ohne Umsatzsteuer:** Hat die Rechnung einen anderen Satz als 19, 7 oder 0 %, einen Abzug oder eine Fremdwährung, steht der Bruttobetrag in Euro da, und ein Hinweis nennt den Grund.
+- **Die Rechnung bleibt, wie sie ist:** Du buchst sie wie gewohnt.
+- **Hinweis:** Umfasst der Leistungszeitraum ein Jahr und gibt es zum Lieferanten keinen Dauerbeleg, fragt Haben über der Rechnung **Wiederkehrende Rechnung?** **Nicht mehr vorschlagen** gilt für alle Rechnungen des Lieferanten und lässt sich nicht zurücknehmen.
+
+Schickt der Lieferant zum nächsten Termin eine neue Rechnung, gibt es zwei Belege. [Lösche](belege-stornieren.md#löschen) den ungebuchten Beleg aus dem Dauerbeleg und buche die Rechnung.
+
+Der Eintrag fehlt an stornierten Rechnungen, Gutschriften, Abrechnungen über Vorauszahlungen und Rechnungen nach [§ 13b oder als innergemeinschaftlicher Erwerb](belege-ausland.md), ebenso, wenn schon ein Dauerbeleg mit derselben Datei besteht.
+
 ## Felder der Vorlage
 
 | Feld | Bedeutung |

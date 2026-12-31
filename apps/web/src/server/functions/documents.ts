@@ -16,6 +16,7 @@ import {
   cancellationIssues,
   deleteDocument,
   deleteExtractionKey,
+  dauerbelegVorschlagen,
   detailVorlage,
   documentCancellation,
   documentIdsByText,
@@ -124,6 +125,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     return {
       document,
       ...vorlage,
+      dauerbelegVorschlag: await dauerbelegVorschlagen(document),
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
       ...(await belegErkennung(data)),
       // Der Prozentsatz steht am Beleg selbst (Altbestand); die Vorschau rechnet ihn wie gebucht
