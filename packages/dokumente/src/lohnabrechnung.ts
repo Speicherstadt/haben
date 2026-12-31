@@ -214,6 +214,6 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
   };
 }
 
-export function buildLohnabrechnungPdf(d: LohnabrechnungDocument): Uint8Array {
+export function buildLohnabrechnungPdf(d: LohnabrechnungDocument): Promise<Uint8Array> {
   return renderBlattPdf("lohnabrechnung.typ", lohnabrechnungPdfData(d), d.ausgestellt, "Entgeltabrechnung", d);
 }

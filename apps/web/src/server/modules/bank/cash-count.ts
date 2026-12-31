@@ -102,11 +102,11 @@ export async function cashCountFile(id: string, today: string): Promise<{ pdf: U
   const [row] = await selectCounts(eq(c.id, id));
   if (!row) return null;
   const report = await cashCountReport([row], today);
-  return { pdf: buildCashCountPdf(report), filename: companyFilename(`Zaehlprotokoll-Kasse-${germanDay(row.countedAt)}`, report.firma, "pdf") };
+  return { pdf: await buildCashCountPdf(report), filename: companyFilename(`Zaehlprotokoll-Kasse-${germanDay(row.countedAt)}`, report.firma, "pdf") };
 }
 
 /** Alle Zählprotokolle eines Kalenderjahres in der Reihenfolge der Zählung, für das Jahresarchiv (archiv/jahr.ts); null ohne Zählung */
-export async function cashCountsPdf(year: number, today: string): Promise<(() => Uint8Array) | null> {
+export async function cashCountsPdf(year: number, today: string): Promise<(() => Promise<Uint8Array>) | null> {
   const rows = (await cashCounts(kalenderjahrZeitraum(year))).reverse();
   if (rows.length === 0) return null;
   const report = await cashCountReport(rows, today);

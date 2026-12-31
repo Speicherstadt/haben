@@ -25,10 +25,10 @@ describe("Formatierung von PDF und E-Rechnung", () => {
     expect(data.lines[0]!.detailFormatted).toEqual(parseTextFormatting(doc.lines[0]!.detail!));
   });
 
-  it.skipIf(!hasPoppler)("druckt Inhalt ohne Zeichen mit echten fetten und kursiven Schriften", () => {
+  it.skipIf(!hasPoppler)("druckt Inhalt ohne Zeichen mit echten fetten und kursiven Schriften", async () => {
     const doc = formattedDocument();
     doc.intro += "\n*_Zusammen_*";
-    const pdf = renderInvoicePdf(doc);
+    const pdf = await renderInvoicePdf(doc);
     const result = spawnSync("pdftotext", ["-raw", "-", "-"], { input: pdf, encoding: "utf8" });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Leistungsumfang");
@@ -55,10 +55,10 @@ describe("Formatierung von PDF und E-Rechnung", () => {
     }
   });
 
-  it.skipIf(!hasPoppler)("druckt Text in Backticks wörtlich, ohne die Backticks, im PDF und in der E-Rechnung (#2102)", () => {
+  it.skipIf(!hasPoppler)("druckt Text in Backticks wörtlich, ohne die Backticks, im PDF und in der E-Rechnung (#2102)", async () => {
     const doc = sampleDocument({ intro: "Feld `*nicht fett*` und `C:\\Daten\\_alt\\`", note: "Hinweis `__x__`" });
     doc.lines = doc.lines.map((line, i) => (i === 0 ? { ...line, detail: "Gerät `Typ_A*`" } : line));
-    const result = spawnSync("pdftotext", ["-raw", "-", "-"], { input: renderInvoicePdf(doc), encoding: "utf8" });
+    const result = spawnSync("pdftotext", ["-raw", "-", "-"], { input: await renderInvoicePdf(doc), encoding: "utf8" });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Feld *nicht fett* und C:\\Daten\\_alt\\");
     expect(result.stdout).toContain("Hinweis __x__");
@@ -74,11 +74,11 @@ describe("Formatierung von PDF und E-Rechnung", () => {
     expect(invoice["cac:InvoiceLine"][0]!["cac:Item"]["cbc:Description"]).toBe("Systempflege und Kontrolle");
   });
 
-  it.skipIf(!hasPoppler)("erhält verwurzelte Windows-Pfade im gedruckten Beleg", () => {
+  it.skipIf(!hasPoppler)("erhält verwurzelte Windows-Pfade im gedruckten Beleg", async () => {
     const path = "\\_archiv_\\2026";
     const doc = formattedDocument();
     doc.intro = `*${path}*`;
-    const result = spawnSync("pdftotext", ["-raw", "-", "-"], { input: renderInvoicePdf(doc), encoding: "utf8" });
+    const result = spawnSync("pdftotext", ["-raw", "-", "-"], { input: await renderInvoicePdf(doc), encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain(path);
   });

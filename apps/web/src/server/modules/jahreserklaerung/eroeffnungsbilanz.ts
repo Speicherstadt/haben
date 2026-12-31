@@ -27,6 +27,6 @@ export async function eroeffnungsbilanzPdf(today: string): Promise<{ filename: s
   if (!firma.name.trim()) throw new EroeffnungsbilanzError("Der Name der Gesellschaft fehlt in den Firmendaten.");
   return {
     filename: companyFilename(`Eroeffnungsbilanz-${gruendung.tag}`, firma.name, "pdf"),
-    pdf: buildEroeffnungsbilanzPdf(eroeffnungsbilanz(firma, gruendung), today),
+    pdf: await buildEroeffnungsbilanzPdf(eroeffnungsbilanz(firma, gruendung), today),
   };
 }

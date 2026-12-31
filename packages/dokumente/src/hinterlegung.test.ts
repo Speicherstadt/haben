@@ -31,14 +31,14 @@ describe.each(["SKR03", "SKR04"] as const)("PDF zur Hinterlegung, %s", (kr) => {
 
   it("erzeugt ein PDF mit dem Titel als Überschrift H1 und im Fenster (#2399, #2497), mit und ohne Vorjahr", async () => {
     for (const mitVorjahr of [true, false]) {
-      const pdf = buildHinterlegungPdf(bilanz(kr, mitVorjahr), "2026-11-04");
+      const pdf = await buildHinterlegungPdf(bilanz(kr, mitVorjahr), "2026-11-04");
       expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
       expect(await lesbar(pdf)).toEqual({ h1: [hinterlegungPdfData(bilanz(kr, mitVorjahr)).title], bilder: [], fenstertitel: true });
     }
     expect(hinterlegungPdfData(bilanz(kr, false)).spalten.vorjahr).toBeNull();
   });
 
-  it("Davon-Vermerke eingerückt unter ihrem Posten, mit und ohne Vorjahr", () => {
+  it("Davon-Vermerke eingerückt unter ihrem Posten, mit und ohne Vorjahr", async () => {
     const { bank, kapital } = KONTEN[kr];
     const report = abschluss(kr, [
       { account: bank, saldo: 2_500_000 },
@@ -62,7 +62,7 @@ describe.each(["SKR03", "SKR04"] as const)("PDF zur Hinterlegung, %s", (kr) => {
         vorjahr: mitVorjahr ? "5.000,00" : "",
         vermerk: true,
       });
-      const pdf = buildHinterlegungPdf(b, "2026-11-04");
+      const pdf = await buildHinterlegungPdf(b, "2026-11-04");
       expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
     }
   });

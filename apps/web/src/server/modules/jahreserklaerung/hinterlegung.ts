@@ -93,5 +93,5 @@ export async function hinterlegungBilanzFuer(year: number, angaben: Hinterlegung
 /** PDF der Bilanz zur Hinterlegung; der Dateiname nennt die Gesellschaft wie das PDF, mit dem heutigen Namen (#2535) */
 export async function hinterlegungPdf(year: number, angaben: HinterlegungEingaben, today: string): Promise<{ filename: string; pdf: Uint8Array }> {
   const bilanz = await hinterlegungBilanzFuer(year, angaben, today);
-  return { filename: companyFilename(`Bilanz-${year}-Hinterlegung`, bilanz.firma.name, "pdf"), pdf: buildHinterlegungPdf(bilanz, today) };
+  return { filename: companyFilename(`Bilanz-${year}-Hinterlegung`, bilanz.firma.name, "pdf"), pdf: await buildHinterlegungPdf(bilanz, today) };
 }

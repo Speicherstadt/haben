@@ -80,15 +80,15 @@ describe("Artikelnummer im PDF", () => {
     expect(pdfData(withItemNumber(doc, ""))).toEqual(pdfData(doc));
   });
 
-  it("setzt die Spalte im gerenderten PDF", () => {
-    const text = pdfText(renderInvoicePdf(withItemNumber(sampleDocument())));
+  it("setzt die Spalte im gerenderten PDF", async () => {
+    const text = pdfText(await renderInvoicePdf(withItemNumber(sampleDocument())));
     if (text === null) return;
     expect(text).toMatch(/Pos\.\s+Art\.-Nr\.\s+Beschreibung/);
     expect(text).toMatch(/1\s+ET-1042\s+Softwareentwicklung September/);
-    expect(pdfText(renderInvoicePdf(sampleDocument()))).not.toContain("Art.-Nr.");
+    expect(pdfText(await renderInvoicePdf(sampleDocument()))).not.toContain("Art.-Nr.");
   });
 
-  it("zeigt die Nummer im Angebot und im Lieferschein", () => {
+  it("zeigt die Nummer im Angebot und im Lieferschein", async () => {
     const lines = withItemNumber(sampleDocument()).lines;
     const quote = quotePdfData({
       number: "AN-2026-007",
@@ -113,7 +113,7 @@ describe("Artikelnummer im PDF", () => {
     expect(note.itemNumbers).toBe(true);
     expect(note.lines.map((l) => l.itemNumber)).toEqual(["ET-1042", ""]);
     // Lieferschein ohne Preise: Pos., Art.-Nr., Beschreibung, Menge
-    const text = pdfText(buildDeliveryNotePdf(deliveryNote));
+    const text = pdfText(await buildDeliveryNotePdf(deliveryNote));
     if (text !== null) expect(text).toMatch(/1\s+ET-1042\s+Softwareentwicklung September/);
   });
 });
@@ -142,8 +142,8 @@ describe("Schalter „Artikelnummer“ der Gestaltung", () => {
     expect(deliveryNotePdfData({ ...note, lines: [...note.lines] }).itemNumbers).toBe(false);
   });
 
-  it("nimmt die Spalte auch aus dem PDF", () => {
-    const text = pdfText(renderInvoicePdf({ ...doc(), options: aus }));
+  it("nimmt die Spalte auch aus dem PDF", async () => {
+    const text = pdfText(await renderInvoicePdf({ ...doc(), options: aus }));
     if (text === null) return;
     expect(text).not.toContain("ET-1042");
     expect(text).not.toContain("Art.-Nr.");

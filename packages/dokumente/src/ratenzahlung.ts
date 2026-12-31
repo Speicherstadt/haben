@@ -97,7 +97,7 @@ export function ratenzahlungPdfData(doc: RatenzahlungDocument) {
 }
 
 /** Vereinbarung als PDF/A-3b */
-export function buildRatenzahlungPdf(doc: RatenzahlungDocument): Uint8Array {
+export function buildRatenzahlungPdf(doc: RatenzahlungDocument): Promise<Uint8Array> {
   return renderBlattPdf("ratenzahlung.typ", ratenzahlungPdfData(doc), doc.date, "Vereinbarung über Ratenzahlung", doc);
 }
 

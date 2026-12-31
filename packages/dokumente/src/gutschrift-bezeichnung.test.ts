@@ -72,11 +72,11 @@ describe("Mahnung zu einer erhaltenen Gutschrift", () => {
 
   // Der Tabellenkopf steht in den Vorlagen, nicht in den Daten: das bisherige Layout und jedes eingebaute zeigen beide Fälle
   for (const layout of [undefined, ...EINGEBAUTE_LAYOUTS.map(({ id }) => ({ id }))]) {
-    it.skipIf(!hasPoppler)(`druckt den Tabellenkopf im Layout ${layout?.id ?? "Klassisch"} nach der Belegart`, () => {
-      const mit = textOf(buildDunningPdf({ ...doc("gutschrift"), layout }));
+    it.skipIf(!hasPoppler)(`druckt den Tabellenkopf im Layout ${layout?.id ?? "Klassisch"} nach der Belegart`, async () => {
+      const mit = textOf(await buildDunningPdf({ ...doc("gutschrift"), layout }));
       expect(mit).toMatch(/Gutschrift Gutschriftdatum Fällig seit Offen/i);
       expect(mit).not.toMatch(/Rechnung/);
-      expect(textOf(buildDunningPdf({ ...doc(), layout }))).toMatch(/Rechnung Rechnungsdatum Fällig seit Offen/i);
+      expect(textOf(await buildDunningPdf({ ...doc(), layout }))).toMatch(/Rechnung Rechnungsdatum Fällig seit Offen/i);
     });
   }
 });
@@ -119,8 +119,8 @@ describe("Storno und Korrektur zu einer erhaltenen Gutschrift", () => {
     expect(parseEInvoiceXml(xml).paymentTerms).toBe("Die ursprüngliche Gutschrift wird storniert.");
   });
 
-  it.skipIf(!hasPoppler)("druckt den Bezug ins PDF", () => {
-    const pdf = renderInvoicePdf({ ...sampleDocument({ kind: "storno" }), corrects: { ...corrects, documentType: "gutschrift" } });
+  it.skipIf(!hasPoppler)("druckt den Bezug ins PDF", async () => {
+    const pdf = await renderInvoicePdf({ ...sampleDocument({ kind: "storno" }), corrects: { ...corrects, documentType: "gutschrift" } });
     expect(textOf(pdf)).toContain("zur Gutschrift GS-2026-12 vom 02.09.2026");
   });
 });

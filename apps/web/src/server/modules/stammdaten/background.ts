@@ -98,7 +98,7 @@ export async function putBackground(tx: Tx, data: Uint8Array, pdf = false, profi
   }
   const format = logoFormat(data);
   if (!pdf && !format) throw new BackgroundError("Als Briefpapier gehen PNG, JPEG und PDF.");
-  if (!pdf && !embedsInPdf({ data, format: format! }))
+  if (!pdf && !(await embedsInPdf({ data, format: format! })))
     throw new BackgroundError("Das Bild lässt sich nicht in ein PDF einbetten. Die Datei ist beschädigt oder im Farbraum CMYK; bitte als RGB speichern.");
   const savedFormat: "png" | "jpg" | "pdf" = pdf ? "pdf" : format!;
   const id = await profilZumSchreiben(tx, profil);

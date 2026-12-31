@@ -20,6 +20,6 @@ export async function ustIdBestaetigungPdf(id: string, heute: string): Promise<{
   ]);
   if (!row) return null;
   const { bestaetigung, kontakt } = row;
-  const pdf = buildUstidBestaetigungPdf({ ...bestaetigung, kontakt, heute, firma: company.name });
+  const pdf = await buildUstidBestaetigungPdf({ ...bestaetigung, kontakt, heute, firma: company.name });
   return { pdf, filename: `BZSt-${bestaetigung.angefragteUstid}-${germanDay(bestaetigung.anfrageZeitpunkt)}-${bestaetigung.art}.pdf` };
 }

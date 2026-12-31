@@ -84,9 +84,9 @@ describe("Offenes Factoring", () => {
     expect(xml).toContain("<ram:AccountName>Factor &amp; Partner GmbH</ram:AccountName>");
   });
 
-  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("druckt auch einen langen Abtretungsvermerk vollständig", () => {
+  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("druckt auch einen langen Abtretungsvermerk vollständig", async () => {
     const notice = ["Abtretungsbeginn", ...Array.from({ length: 75 }, (_, n) => `Zahlungsanweisung ${n}`), "Abtretungsende"].join("\n");
-    const pdf = renderInvoicePdf({ ...invoice, factoring: { ...factoring, notice } });
+    const pdf = await renderInvoicePdf({ ...invoice, factoring: { ...factoring, notice } });
     const allText = execFileSync("pdftotext", ["-", "-"], { input: pdf, encoding: "utf8" });
     expect(allText).toContain("Abtretungsbeginn");
     expect(allText).toContain("Abtretungsende");

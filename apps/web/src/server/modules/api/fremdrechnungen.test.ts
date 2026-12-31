@@ -15,6 +15,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 const pdf = (marker: string) => new TextEncoder().encode(`%PDF-1.4\n% ${marker}\n%%EOF\n`);
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 1, 2, 3, 4]);
 
+const SYSTEMSCHRIFT_SETZT_ES = (await unprintableCharacter("東")) === null;
+
 describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)", () => {
   let api: typeof import("./index.ts");
   let mcp: typeof import("../mcp/index.ts");
@@ -322,7 +324,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect((await einliefern(t, pdf("t"), { angaben: angaben({ number: `RE\u0000-1` }) })).status).toBe(400);
   }, 30_000);
 
-  it.skipIf(unprintableCharacter("東") === null)(
+  it.skipIf(SYSTEMSCHRIFT_SETZT_ES)(
     "Zeichen, an denen später das Storno scheitert (#4418): in angaben 400 mit Feld und Zeichen, aus Datei und Kontakt als Hinweis",
     async () => {
       const t = await token(["rechnungen:extern"]);

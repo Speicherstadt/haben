@@ -43,12 +43,26 @@ export function renderWorkerEnv(cacheDir?: string): Record<string, string> {
 export const packageCacheRoot = (cacheDir: string): string =>
   process.platform === "darwin" ? join(cacheDir, "Library", "Caches", "typst", "packages") : join(cacheDir, "typst", "packages");
 
+/** Der Prozess endete, bevor er antworten konnte; eine Meldung von Typst ist es nicht */
+export class RenderProcessError extends Error {}
+
+/** Er endete, weil der Auftrag zu lange brauchte oder zu viel Speicher */
+export class RenderLimitError extends RenderProcessError {}
+
 type Result = { sheet: RenderedSheet } | { pdf: string };
 
 interface Pending {
   job: RenderJob;
   resolve: (result: Result) => void;
   reject: (error: Error) => void;
+}
+
+interface Running extends Pending {
+  id: number;
+  timer: NodeJS.Timeout;
+  memory: NodeJS.Timeout;
+  /** Der Prozess hat schon andere Aufträge gesetzt */
+  reused: boolean;
 }
 
 export interface RenderClientOptions {
@@ -98,7 +112,7 @@ export function createRenderClient({
 }: RenderClientOptions = {}): RenderClient {
   const queue: Pending[] = [];
   let child: ChildProcess | undefined;
-  let running: (Pending & { id: number; timer: NodeJS.Timeout; memory: NodeJS.Timeout }) | undefined;
+  let running: Running | undefined;
   let idleTimer: NodeJS.Timeout | undefined;
   let nextId = 1;
   /** Eigene Schriften, die der laufende Prozess schon hat; ein neuer Prozess bekommt sie wieder ganz */
@@ -109,7 +123,7 @@ export function createRenderClient({
     child = undefined;
   };
 
-  const finish = (settle: (pending: Pending) => void) => {
+  const finish = (settle: (done: Running) => void) => {
     if (!running) return;
     const done = running;
     running = undefined;
@@ -119,6 +133,9 @@ export function createRenderClient({
     next();
   };
 
+  /** Ein benutzter Prozess hält noch Speicher früherer Aufträge (Cache von Typst): Erst in einem neuen zählt nur dieser */
+  const zuVielSpeicher = (meldung: string) => finish((p) => (p.reused ? queue.unshift(p) : p.reject(new RenderLimitError(meldung))));
+
   const onMessage = (response: RenderResponse) => {
     if (response.id !== running?.id) return;
     finish((pending) => (response.ok ? pending.resolve(response) : pending.reject(new Error(response.message))));
@@ -127,14 +144,18 @@ export function createRenderClient({
   const start = (): ChildProcess => {
     const started = spawnWorker(workerPath, cacheDir);
     started.on("message", (message) => onMessage(message as RenderResponse));
-    const gone = () => {
+    const gone = (signal: NodeJS.Signals | null) => {
       if (child !== started) return;
       child = undefined;
-      finish((pending) => pending.reject(new Error("Der Render-Prozess wurde unerwartet beendet.")));
+      // Eigene Abbrüche (stop) haben den Prozess schon ausgetragen; SIGKILL kommt hier vom Kernel, wenn der Arbeitsspeicher ausgeht
+      if (signal === "SIGKILL") zuVielSpeicher("Der Render-Prozess wurde beendet, vermutlich reichte der Arbeitsspeicher nicht.");
+      else finish((pending) => pending.reject(new RenderProcessError("Der Render-Prozess wurde unerwartet beendet.")));
     };
-    started.on("exit", gone);
-    started.on("error", gone);
+    started.on("exit", (_code, signal) => gone(signal));
+    started.on("error", () => gone(null));
     sentFonts = new Set();
+    // Ein wartender Prozess hält Befehle wie „haben export“ nicht am Leben; ein laufender Auftrag tut es über sein Zeitlimit
+    started.unref();
     return started;
   };
 
@@ -153,7 +174,7 @@ export function createRenderClient({
     const id = nextId++;
     const timer = setTimeout(() => {
       stop();
-      finish((p) => p.reject(new Error(`Das Rendern hat das Zeitlimit von ${timeoutMs / 1000} Sekunden überschritten.`)));
+      finish((p) => p.reject(new RenderLimitError(`Das Rendern hat das Zeitlimit von ${timeoutMs / 1000} Sekunden überschritten.`)));
     }, timeoutMs);
     const { pid } = child;
     const memory = setInterval(() => {
@@ -161,16 +182,18 @@ export function createRenderClient({
         // Ohne Messwert bleibt das Zeitlimit
         if (running?.id !== id || typeof bytes !== "number" || bytes < maxMemoryBytes) return;
         stop();
-        // Der Prozess hält noch Speicher früherer Aufträge (Cache von Typst): Erst in einem neuen zählt nur dieser
-        if (reused) return finish((p) => queue.unshift(p));
-        finish((p) => p.reject(new Error(`Das Rendern hat das Speicherlimit von ${Math.round(maxMemoryBytes / 1024 / 1024)} MB überschritten.`)));
+        zuVielSpeicher(`Das Rendern hat das Speicherlimit von ${Math.round(maxMemoryBytes / 1024 / 1024)} MB überschritten.`);
       });
     }, MEMORY_CHECK_MS);
-    running = { ...pending, id, timer, memory };
+    running = { ...pending, id, timer, memory, reused };
     const fonts = (pending.job.fonts ?? []).map(({ sha256, base64 }) => (sentFonts.has(sha256) ? { sha256 } : { sha256, base64 }));
-    for (const { sha256 } of fonts) sentFonts.add(sha256);
     const request: RenderRequest = { ...pending.job, id, fonts };
-    child.send(request);
+    try {
+      child.send(request);
+      for (const { sha256 } of fonts) sentFonts.add(sha256);
+    } catch (error) {
+      finish((p) => p.reject(error instanceof Error ? error : new Error(String(error))));
+    }
   }
 
   const enqueue = (job: RenderJob) =>

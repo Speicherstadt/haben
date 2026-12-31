@@ -52,9 +52,9 @@ const HOECHSTENS = 200;
 export const zeichenVerhindern = async (q: Db | Tx = db): Promise<boolean> => (await listFonts(q)).length === 0;
 
 /** „enthält das Zeichen …“, wenn das Beleg-PDF eines nicht setzen kann, sonst null */
-export function zeichenProblem(wert: string): string | null {
+export async function zeichenProblem(wert: string): Promise<string | null> {
   const anfang = [...wert.slice(0, 2 * HOECHSTENS)].slice(0, HOECHSTENS).join("");
-  const zeichen = unprintableCharacter(anfang);
+  const zeichen = await unprintableCharacter(anfang);
   if (zeichen === null) return null;
   const codes = codepunkte(zeichen).join(" ");
   return `enthält das Zeichen ${/^[\p{C}\p{Z}]/u.test(zeichen) ? codes : `„${zeichen}“ (${codes})`}, das Haben nicht drucken kann`;
@@ -63,17 +63,20 @@ export function zeichenProblem(wert: string): string | null {
 type Angaben = { art: Belegart; number: string; buyerOrderReference: string; sellerOrderReference: string };
 
 /** Je Feld, das auf Storno und Korrektur stünde, das erste nicht druckbare Zeichen und wo es sich ändern lässt */
-export function nichtDruckbar({ art, number, buyerOrderReference, sellerOrderReference }: Angaben, kunde: string): string[] {
+export async function nichtDruckbar({ art, number, buyerOrderReference, sellerOrderReference }: Angaben, kunde: string): Promise<string[]> {
   const felder = [
     { name: `Die ${belegartWorte(art).nummer}`, wert: number, abhilfe: "ändere sie im Fremdsystem" },
     { name: "Die Bestellnummer", wert: buyerOrderReference, abhilfe: "ändere sie unter „Bankabgleich“" },
     { name: "Die Auftragsnummer", wert: sellerOrderReference, abhilfe: "ändere sie unter „Bankabgleich“" },
     { name: "Der Kundenname", wert: kunde, abhilfe: "ändere ihn am Kunden" },
   ];
-  return felder.flatMap(({ name, wert, abhilfe }) => {
-    const problem = zeichenProblem(wert);
-    return problem ? [`${name} ${problem} (${abhilfe})`] : [];
-  });
+  const probleme = await Promise.all(
+    felder.map(async ({ name, wert, abhilfe }) => {
+      const problem = await zeichenProblem(wert);
+      return problem ? [`${name} ${problem} (${abhilfe})`] : [];
+    }),
+  );
+  return probleme.flat();
 }
 
 async function kundenname({ contactId, buyerName }: Pick<ForeignInvoiceProposal, "contactId" | "buyerName">): Promise<string> {
@@ -89,7 +92,7 @@ async function kundenname({ contactId, buyerName }: Pick<ForeignInvoiceProposal,
 export async function zeichenHinweise(vorschlag: ForeignInvoiceProposal, gelieferteNummer: string, invoice: IncomingInvoice | null): Promise<string[]> {
   const entfernt = [...new Set(gelieferteNummer)].filter((zeichen) => ohneUnsichtbares(zeichen) === "").flatMap(codepunkte);
   const { nummer } = belegartWorte(vorschlag.art);
-  const nichtGesetzt = invoice && isCancellation(invoice) ? [] : nichtDruckbar(vorschlag, await kundenname(vorschlag));
+  const nichtGesetzt = invoice && isCancellation(invoice) ? [] : await nichtDruckbar(vorschlag, await kundenname(vorschlag));
   const ausweg = nichtGesetzt.length === 0 || (await zeichenVerhindern()) ? "" : " Enthält eine deiner eigenen Schriften das Zeichen, kann es bleiben.";
   return [
     ...(entfernt.length > 0 ? [`Aus der ${nummer} hat Haben unsichtbare Zeichen entfernt (${entfernt.join(", ")}).`] : []),
