@@ -109,7 +109,16 @@ function OpenConfirmDialog({
   }, []);
 
   return (
-    <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={bodyId} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="confirm-dialog"
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
+      // React reicht auch das Schließen einer eingebetteten Liste über ihr Portal weiter (#4416).
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <SheetGrip {...swipe} />
       <h2 id={titleId} {...swipe}>
         {title}
