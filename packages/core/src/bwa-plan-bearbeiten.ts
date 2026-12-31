@@ -98,6 +98,11 @@ export function planNeuVorbelegen(stand: PlanBearbeitungsStand, frischeZeilen: r
   return { ...stand, basis, zeilen: [...vorhanden, ...hinzu] };
 }
 
+/** Ob sich die Quellen gegenüber dem gespeicherten Stand geändert haben. Vorläufiger Rot-Stand für die Tests. */
+export function planQuellenGeaendert(_stand: PlanBearbeitungsStand, _frischeZeilen: readonly PlanZeile[], _basis: Zeitraum | null): boolean {
+  return false;
+}
+
 export interface PlanMonatDiff {
   monat: string;
   vorher: Cents | null;

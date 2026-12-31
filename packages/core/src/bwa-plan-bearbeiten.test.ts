@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { planDiff, planEingabeGleich, planHandMonat, planMitRegler, planNeuVorbelegen, type PlanBearbeitungsStand } from "./bwa-plan-bearbeiten.ts";
+import {
+  planDiff,
+  planEingabeGleich,
+  planHandMonat,
+  planMitRegler,
+  planNeuVorbelegen,
+  planQuellenGeaendert,
+  type PlanBearbeitungsStand,
+} from "./bwa-plan-bearbeiten.ts";
+import { VON_HAND_AUSGENOMMEN } from "./bwa-plan-ansicht.ts";
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
 
 const MONATE = ["2027-01-01", "2027-02-01", "2027-03-01"];
@@ -132,5 +141,39 @@ describe("Diff und Vergleich (#1611, PR 6)", () => {
     ]);
     expect(planEingabeGleich(vorher, vorher)).toBe(true);
     expect(planEingabeGleich(vorher, nachher)).toBe(false);
+  });
+});
+
+describe("Quellenvergleich für das Banner (#1611, PR 6)", () => {
+  it("ignoriert Hand-Monate, Regler-Ergebnisse, Steuersätze und bewusste Übernahmeentscheidungen", () => {
+    const alt = zeile({ kostenart: "raum", basis: [100, 200, 300], betraege: [110, 220, 330], steuersatz: 1900 });
+    const frisch = { ...alt, betraege: [500, 500, 500], steuersatz: null };
+    const hand = zeile({ kostenart: "raum", herkunft: "hand", basis: null, betraege: [0, null, null] });
+    const ausgenommen = zeile({ kostenart: "kfz", herkunftId: "alt", ausgenommen: VON_HAND_AUSGENOMMEN });
+    const frischAusgenommen = { ...ausgenommen, ausgenommen: null };
+    const uebernommen = zeile({ kostenart: "werbeReise", herkunftId: "messe", ausgenommen: null });
+    const frischUebernommen = { ...uebernommen, ausgenommen: "Neu erkannt" };
+    const gespeichert = stand([alt, hand, ausgenommen, uebernommen]);
+    expect(planQuellenGeaendert(gespeichert, [frisch, frischAusgenommen, frischUebernommen], gespeichert.basis)).toBe(false);
+  });
+
+  it("meldet neue, entfernte und inhaltlich geänderte Quellen sowie einen anderen Basiszeitraum", () => {
+    const alt = zeile({ kostenart: "raum", basis: [100, 200, 300], betraege: [110, 220, 330] });
+    const gespeichert = stand([alt]);
+    expect(planQuellenGeaendert(gespeichert, [], gespeichert.basis)).toBe(true);
+    expect(planQuellenGeaendert(stand([]), [alt], gespeichert.basis)).toBe(true);
+    expect(planQuellenGeaendert(gespeichert, [{ ...alt, basis: [100, 201, 300] }], gespeichert.basis)).toBe(true);
+    expect(planQuellenGeaendert(gespeichert, [{ ...alt, bezeichnung: "Neuer Name" }], gespeichert.basis)).toBe(true);
+    expect(planQuellenGeaendert(gespeichert, [alt], { von: "2026-02-01", bis: "2027-01-31" })).toBe(true);
+    expect(planQuellenGeaendert(gespeichert, [], null)).toBe(true);
+  });
+
+  it("unterscheidet feste Beträge und automatische Ausnahmen von manuellen Entscheidungen", () => {
+    const festAlt = zeile({ kostenart: "raum", herkunft: "dauerbeleg", herkunftId: "miete", basis: null, betraege: [100, 100, 100] });
+    const festNeu = { ...festAlt, betraege: [101, 100, 100] };
+    expect(planQuellenGeaendert(stand([festAlt]), [festNeu], stand([festAlt]).basis)).toBe(true);
+    const alt = zeile({ kostenart: "kfz", ausgenommen: null });
+    const neu = { ...alt, ausgenommen: "Jetzt einmalig" };
+    expect(planQuellenGeaendert(stand([alt]), [neu], stand([alt]).basis)).toBe(true);
   });
 });
