@@ -1,0 +1,140 @@
+import { type EbTransaction, enableBankingStatement, type ImportMovement, withDedupHashes } from "@haben/import";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { abrufNachVertrag } from "./vertrag-abruf.ts";
+
+const tag = "2026-10-05";
+const iban = "DE89370400440532013000";
+const zahlung = (ref: string, name: string, zweck: string, gegenIban?: string): EbTransaction => ({
+  entry_reference: ref,
+  transaction_amount: { currency: "EUR", amount: "10.00" },
+  credit_debit_indicator: "DBIT",
+  status: "BOOK",
+  booking_date: tag,
+  creditor: { name },
+  creditor_account: gegenIban ? { iban: gegenIban } : undefined,
+  remittance_information: [zweck],
+});
+
+describe.skipIf(!testDatabaseUrl)("Abruf und Datei bei gleichem Tag und Betrag (#4419, Postgres)", () => {
+  let sql: postgres.Sql;
+  let bank: typeof import("./index.ts");
+  let db: typeof import("../../db/index.ts").db;
+  let storeBatch: typeof import("./import-batch.ts").storeBatch;
+  let konto: string;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+    ({ db } = await import("../../db/index.ts"));
+    ({ storeBatch } = await import("./import-batch.ts"));
+  }, 60_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  function abruf(transactions: EbTransaction[]) {
+    const fenster = { dateFrom: "2026-10-01", dateTo: "2026-10-10", transactions, balances: [] };
+    const fetchId = crypto.randomUUID();
+    const { input } = abrufNachVertrag({
+      ...fenster,
+      identificationHash: "bankkonto",
+      now: new Date("2026-10-10T12:00:00Z"),
+      fetchId,
+      statement: enableBankingStatement({ account: { uid: "u" }, ...fenster }),
+      source: { filename: "Abruf", sha256: fetchId },
+    });
+    return db.transaction((tx) => storeBatch(tx, input, konto));
+  }
+
+  beforeEach(async () => {
+    await leeren(sql)`truncate bank_accounts cascade`;
+    const [row] = await sql`insert into bank_accounts (name, iban) values ('Konto', 'DE02120300000000202051') returning id`;
+    konto = row!.id;
+    await abruf([]);
+  });
+
+  function datei(name: string, purpose: string, counterpartyIban?: string) {
+    const umsatz = { counterpartyName: name, counterpartyIban, purpose, index: 0, bookingDate: tag, amount: -1000, currency: "EUR" };
+    return db.transaction((tx) =>
+      bank.storeStatement(
+        tx,
+        { format: "dkb-csv", currency: "EUR", transactions: [umsatz], warnings: [] },
+        { filename: "a.csv", sha256: "a" },
+        konto,
+        "trotzdem",
+      ),
+    );
+  }
+
+  const namen = async () => (await sql`select counterparty_name as name from bank_transactions order by name`).map((row) => row.name);
+
+  it.each([
+    ["vivid", "2026-10-01", 1],
+    ["stripe", "2026-10-06", 1],
+    ["stripe", "2026-10-01", 2],
+  ] as const)("%s vergleicht nur die vorgesehenen Tage mit Dateien (Fenster ab %s)", async (provider, von, neue) => {
+    await datei("Stromwerk Nord", "Abschlag");
+    const { planRows } = await import("./import-batch-plan.ts");
+    const zeilen = withDedupHashes(
+      ["Bäcker", "Stromwerk"].map((counterpartyName, index) => ({
+        bookingDate: tag,
+        amount: -1000,
+        currency: "EUR",
+        counterpartyName,
+        purpose: counterpartyName,
+        index,
+      })),
+    );
+    const frisch = new Map<string, ImportMovement>(
+      zeilen.map((row) => [
+        row.counterpartyName,
+        {
+          ...row,
+          sourceEventId: row.counterpartyName,
+          component: "main",
+          kind: "payment",
+          references: {},
+        },
+      ]),
+    );
+    const quelle = { provider, createdAt: new Date("2026-01-01"), cutoverDate: null };
+    const plan = await db.transaction((tx) => planRows(tx, konto, quelle, zeilen, frisch, (row) => row.counterpartyName, von));
+    expect(plan.insert.map((row) => row.counterpartyName)).toEqual(neue === 1 ? ["Bäcker"] : ["Bäcker", "Stromwerk"]);
+  });
+
+  for (const art of ["feste", "laufende"]) {
+    const ref = (nr: number) => (art === "feste" ? `ID-${nr}` : `${tag}-${nr}`);
+    it.each([false, true])(`${art} Referenz, Bäcker zuerst, Stromwerk im Abruf: %s`, async (beide) => {
+      await datei("STROMWERK NORD GMBH", "Abschlag");
+      const baecker = zahlung(ref(0), "Bäcker GmbH", "Kartenzahlung");
+      const strom = zahlung(ref(1), "Stromwerk Nord", "Strom Oktober");
+      const ergebnis = await abruf(beide ? [baecker, strom] : [baecker]);
+      expect(ergebnis.added).toBe(1);
+      expect(ergebnis.warnings).toHaveLength(beide ? 1 : 0);
+      expect(await namen()).toEqual(["Bäcker GmbH", "STROMWERK NORD GMBH"]);
+      expect((await abruf([baecker, strom])).added).toBe(0);
+      expect(await namen()).toEqual(["Bäcker GmbH", "STROMWERK NORD GMBH"]);
+    });
+
+    it(`${art} Referenz, verschiedene Namen trotz leerer IBAN und leerem Zweck`, async () => {
+      await datei("Stromwerk", "");
+      const baecker = zahlung(ref(0), "Bäcker", "");
+      expect((await abruf([baecker])).added).toBe(1);
+      expect((await abruf([baecker])).added).toBe(0);
+      expect(await namen()).toEqual(["Bäcker", "Stromwerk"]);
+    });
+
+    it(`${art} Referenz, verschiedene IBANs trotz gleichem Namen und Zweck`, async () => {
+      await datei("Stromwerk", "Abschlag", iban);
+      expect((await abruf([zahlung(ref(0), "Stromwerk", "Abschlag", "DE12500105170648489890")])).added).toBe(1);
+    });
+
+    it(`${art} Referenz ohne Angaben zur Gegenseite verbindet weiter nach Tag und Betrag`, async () => {
+      await datei("", "");
+      expect((await abruf([zahlung(ref(0), "", "Umsatz")])).added).toBe(0);
+    });
+  }
+});

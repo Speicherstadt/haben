@@ -38,7 +38,7 @@ Abruf und Datei schreiben denselben Umsatz oft verschieden, dann erkennt Haben i
 - **Datei nach einem Abruf:** Der nächste Abruf beginnt erst nach der Datei, wenn sie ohne Lücke an den Stand des letzten Abrufs anschließt oder ihn überdeckt, auch über mehrere Dateien hinweg.
 
     Beginnt sie später, holt der Abruf die Tage dazwischen, bei Bankabruf, FinTS und Vivid.
-    - **Bankabruf und Vivid:** Einen Umsatz, den die Datei am selben Tag mit demselben Betrag schon hat, legt Haben nicht noch einmal an und vermerkt das im Importprotokoll. Besteht die Kennung der Bank nur aus Tag und laufender Nummer, gilt das nicht, wenn Datei und Bank verschiedene IBANs der Gegenseite nennen: Dann legt Haben den Umsatz an. Ist es dieselbe Zahlung, markierst du ihn über **Als Dublette markieren**.
+    - **Bankabruf und Vivid:** Bei gleichem Tag und Betrag vergleicht Haben die Gegen-IBAN, den Namen und den Verwendungszweck mit der Datei. „STROMWERK NORD GMBH“ und „Stromwerk Nord“ erkennt es als dieselbe Zahlung und vermerkt das im Importprotokoll. Bei verschiedenen IBANs oder erkennbar anderen Empfängern wie Stromwerk und Bäcker bleiben beide Umsätze erhalten. Fehlen Angaben zur Gegenseite, können Tag und Betrag allein genügen. Ist ein Umsatz doch doppelt, wählst du **Als Dublette markieren**.
     - **FinTS:** Haben erkennt ihn nur als Dublette, wenn auch Gegen-IBAN und Verwendungszweck übereinstimmen; sonst markierst du ihn im offenen Umsatz über **Als Dublette markieren** ([Dubletten](#dubletten)).
 - **Stichtag:** Mit dem ersten Abruf merkt sich Haben, ab welchem Tag die Bank liefert.
 
