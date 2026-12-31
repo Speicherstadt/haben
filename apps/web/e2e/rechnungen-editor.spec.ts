@@ -66,16 +66,23 @@ test("Kleinbetragsrechnung: ohne Straße des Kunden ein Hinweis statt der Meldun
 test("Zeichen, das keine Schrift setzt: Festschreiben und PDF des Entwurfs nennen Zeichen und Position (#4573)", async () => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page);
-  // U+0378 ist nicht vergeben und fehlt deshalb auch den Schriften des Rechners
-  await bezeichnungFeld(page, 1).fill("Beratung \u0378");
+  // U+50000 ist nicht vergeben und fehlt deshalb auch den Schriften des Rechners
+  await bezeichnungFeld(page, 1).fill("Beratung \u{50000}");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   await page.getByRole("button", { name: "Festschreiben" }).click();
   await bestaetigen(page, "Festschreiben");
-  const meldung = "Haben kann das Zeichen U+0378 nicht drucken. Es steht in „Beratung \u0378“ (Position 1). Bitte ändere es dort.";
+  const meldung = "Haben kann das Zeichen U+50000 nicht drucken. Es steht in „Beratung \u{50000}“ (Position 1). Bitte ändere es dort.";
   await expect(page.getByText(meldung)).toBeVisible({ timeout: 30_000 });
+  await page.setViewportSize({ width: 320, height: 800 });
+  try {
+    await expect(page.getByText(meldung)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Seite rollt bei 320").toBe(true);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
   const entwurf = await page.request.get(page.url().replace("/rechnungen/", "/api/entwurf/rechnung/"));
   expect(entwurf.status()).toBe(409);
   expect(await entwurf.text()).toBe(meldung);

@@ -7,9 +7,9 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
 /*
  * Steht in einem Text, den man selbst ändern kann, ein Zeichen, das keine Schrift setzt, nennt Haben Zeichen und Stelle statt
- * „Interner Fehler“ (#4573). U+0378 ist nicht vergeben und fehlt deshalb auch jeder Systemschrift.
+ * „Interner Fehler“ (#4573). U+50000 ist nicht vergeben und fehlt deshalb auch jeder Systemschrift.
  */
-const ZEICHEN = "\u0378";
+const ZEICHEN = "\u{50000}";
 
 describe.skipIf(!testDatabaseUrl)("Nicht druckbares Zeichen im eigenen Text (Postgres)", () => {
   let rechnungen: typeof import("./index.ts");
@@ -65,7 +65,7 @@ describe.skipIf(!testDatabaseUrl)("Nicht druckbares Zeichen im eigenen Text (Pos
       await sql`select (select count(*)::int from invoices where number is not null) as rechnungen, (select count(*)::int from journal_entries) as buchungen,
       (select count(*)::int from invoice_number_counters where last > 0) as nummern, (select count(*)::int from dunnings) as mahnungen`
     )[0];
-  const erwartet = "Haben kann das Zeichen U+0378 nicht drucken. Es steht in";
+  const erwartet = "Haben kann das Zeichen U+50000 nicht drucken. Es steht in";
   const meldung = (vorgang: Promise<unknown>) =>
     vorgang.then(
       () => "gelungen",

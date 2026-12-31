@@ -145,9 +145,9 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await expect(anlegen({ name: "Kaputt", art: "beleg", source: `#let d = 1\n#nichtda${FELDER}` })).rejects.toThrow(/Zeile 2: unknown variable: nichtda/);
   }, 60_000);
 
-  it("nennt ein Zeichen, das keine Schrift setzt (#4573); U+0378 ist nicht vergeben", async () => {
-    await expect(anlegen({ name: "Zeichen", art: "beleg", source: `#"\\u{378}"\n${eigene("beleg")}` })).rejects.toThrow(
-      /: Haben kann das Zeichen U\+0378 nicht drucken/,
+  it("nennt ein Zeichen, das keine Schrift setzt (#4573); U+50000 ist nicht vergeben", async () => {
+    await expect(anlegen({ name: "Zeichen", art: "beleg", source: `#"\\u{50000}"\n${eigene("beleg")}` })).rejects.toThrow(
+      /: Haben kann das Zeichen U\+50000 nicht drucken/,
     );
   }, 60_000);
 

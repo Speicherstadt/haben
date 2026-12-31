@@ -67,16 +67,16 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
     expect(zeichenFehler("could not be displayed", {})).toBeUndefined();
   });
 
-  it("jedes PDF wirft sie statt der Meldung von Typst; U+0378 ist nicht vergeben und fehlt jeder Schrift", async () => {
+  it("jedes PDF wirft sie statt der Meldung von Typst; U+50000 ist nicht vergeben und fehlt jeder Schrift", async () => {
     const doc = sampleDocument();
     const [zeile] = doc.lines;
     const setzen = (over: Partial<InvoiceDocument>) => buildEInvoice({ ...doc, ...over });
-    await expect(setzen({ lines: [{ ...zeile!, description: "Beratung \u0378" }] })).rejects.toThrow(
-      new ZeichenFehler("Haben kann das Zeichen U+0378 nicht drucken. Es steht in „Beratung \u0378“ (Position 1). Bitte ändere es dort."),
+    await expect(setzen({ lines: [{ ...zeile!, description: "Beratung \u{50000}" }] })).rejects.toThrow(
+      new ZeichenFehler("Haben kann das Zeichen U+50000 nicht drucken. Es steht in „Beratung \u{50000}“ (Position 1). Bitte ändere es dort."),
     );
-    await expect(setzen({ intro: "Guten Tag \u0378" })).rejects.toThrow("„Guten Tag \u0378“ (Einleitung)");
-    await expect(setzen({ note: "Danke \u0378" })).rejects.toThrow("„Danke \u0378“ (Hinweis)");
-    await expect(setzen({ buyer: { ...doc.buyer, ort: "Bonn \u0378" } })).rejects.toThrow(/\u0378“ \(Anschrift des Empfängers\)/u);
-    await expect(setzen({ references: { project: "P \u0378" } })).rejects.toThrow("„P \u0378“ (Projekt)");
+    await expect(setzen({ intro: "Guten Tag \u{50000}" })).rejects.toThrow("„Guten Tag \u{50000}“ (Einleitung)");
+    await expect(setzen({ note: "Danke \u{50000}" })).rejects.toThrow("„Danke \u{50000}“ (Hinweis)");
+    await expect(setzen({ buyer: { ...doc.buyer, ort: "Bonn \u{50000}" } })).rejects.toThrow(/\u{50000}“ \(Anschrift des Empfängers\)/u);
+    await expect(setzen({ references: { project: "P \u{50000}" } })).rejects.toThrow("„P \u{50000}“ (Projekt)");
   });
 });
