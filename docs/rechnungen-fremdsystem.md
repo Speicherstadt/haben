@@ -54,6 +54,14 @@ Trägt die Rechnung eine Nummer in deinem [Nummernformat](einrichtung-nummern.md
 
 Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-2026/0042`). In Dateinamen von Download, E-Mail-Anhang und Jahresarchiv wird daraus `-` (`RE-2026-0042`).
 
+Nur unsichtbare Zeichen nimmt Haben heraus und weist darauf hin: `2026-007` mit einem Leerzeichen ohne Breite dahinter ist dieselbe Nummer wie `2026-007`.
+
+### Zeichen, die Haben nicht drucken kann
+
+Emojis oder chinesische Zeichen kann Haben nicht in ein PDF setzen. Steht ein solches Zeichen in Rechnungsnummer, Bestellnummer, Auftragsnummer oder Kundenname, nennt Haben beides und übernimmt die Rechnung erst, wenn du es geändert hast. Zeichen aus Akzentschriften, Kyrillisch oder Griechisch gehen.
+
+Eine früher so übernommene Rechnung lässt sich trotzdem stornieren: Im PDF des Stornos steht dafür `□`, die E-Rechnung darin nennt den genauen Text. Bei einer Korrektur gilt das für Nummer und Kunde der Rechnung, Positionen und Bestellnummer änderst du im Entwurf.
+
 ## Mehrere auf einmal
 
 Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 Dateien (PDF oder XML) oder ziehst sie auf die Dateiauswahl.
@@ -135,7 +143,7 @@ Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 | Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung musst du sie selbst erkennen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
 | Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
 | Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
-| Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen | Nummer im Fremdsystem ändern |
+| Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen oder [nicht druckbare Zeichen](#zeichen-die-haben-nicht-drucken-kann) | Nummer im Fremdsystem ändern |
 | Zahlungsziel über 365 Tage oder Datei über 20 MB | Angaben bzw. Datei anpassen |
 | Mit Sphären keine KOST1 mit Sphäre | unter **Kostenstellen** wählen, vorher bei Bedarf anlegen |
 
