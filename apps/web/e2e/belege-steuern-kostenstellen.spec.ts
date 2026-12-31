@@ -914,7 +914,7 @@ test("Buchung von Hand: KOST1 und KOST2 je Zeile wählen, im Journal sehen und a
   await expect(journal.getByRole("row").filter({ hasText: "KOST2 AUSW2" })).toContainText(`${telefon}`);
   await expect(journal.getByRole("row").filter({ hasText: /KOST[12]/ })).toHaveCount(2);
 
-  await go(`/auswertungen?kostenstellen=ja&jahr=${new Date().getFullYear()}&kost1=AUSW1`);
+  await go("/auswertungen?kostenstellen=ja&zeitraum=alle&kost1=AUSW1");
   await expect(page.getByRole("region", { name: "Buchungen" }).getByRole("row").filter({ hasText: "Auslagen auf zwei Kostenstellen" })).toContainText("40,00");
 });
 
