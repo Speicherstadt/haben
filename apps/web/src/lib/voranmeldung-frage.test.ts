@@ -11,9 +11,11 @@ describe("Rückfrage zur abgegebenen Voranmeldung (#4413)", () => {
     expect(wirkungText(am(10, 0))).toBe("Steuer unverändert");
   });
 
-  it("zu wenig gemeldet: unverzüglich berichtigen, § 153 AO", () => {
+  it("mehr Steuer: berichtigen nur, wenn es in der Voranmeldung fehlte (§ 153 AO); Haben kennt nur die eigenen Buchungen", () => {
     for (const fall of [am(10, 1_900), am(10, 0, -1_900)]) {
-      expect(folgen([fall])).toEqual([expect.stringContaining("§ 153 Abs. 1 AO")]);
+      expect(folgen([fall])).toEqual([
+        "Fehlte das in der Voranmeldung, war zu wenig Steuer gemeldet. Berichtige sie dann nach dem Buchen unverzüglich (§ 153 Abs. 1 AO).",
+      ]);
     }
   });
 
@@ -26,15 +28,15 @@ describe("Rückfrage zur abgegebenen Voranmeldung (#4413)", () => {
     expect(`${danach} ${davor}`).not.toContain("§ 153");
   });
 
-  it("zu viel gemeldet und gleiche Steuer verlangen nichts sofort", () => {
-    expect(folgen([am(10, -1_900)])).toEqual([expect.stringContaining("Jahreserklärung")]);
+  it("weniger Steuer und gleiche Steuer verlangen nichts sofort", () => {
+    expect(folgen([am(10, -1_900)])).toEqual([expect.stringMatching(/^Fehlte das in der Voranmeldung, war zu viel Steuer gemeldet.*Jahreserklärung/)]);
     expect(folgen([am(10, 0)])).toEqual([expect.stringContaining("andere Kennzahlen")]);
   });
 
   it("nennt je Folge die Zeiträume, sobald sie verschieden sind", () => {
     const texte = folgen([am(9, 1_900), am(10, 1_900), am(11, 0, 1_900)]);
     expect(texte).toHaveLength(3);
-    expect(texte[0]).toMatch(/^September und Oktober 2026: Gemeldet war zu wenig/);
+    expect(texte[0]).toMatch(/^September und Oktober 2026: Fehlte das in der Voranmeldung, war zu wenig Steuer gemeldet/);
     expect(texte[1]).toMatch(/^November 2026: Kam die Rechnung erst nach dem Zeitraum an/);
     expect(texte[2]).toMatch(/^November 2026: Lag die Rechnung schon vor/);
   });

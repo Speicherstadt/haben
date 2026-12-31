@@ -15,7 +15,7 @@ import { leistungstagDerKette, nachLeistungBisZurRueckzahlung } from "../rechnun
 import { kleinunternehmerStand, lastDayOfMonth } from "../stammdaten/index.ts";
 import { entnahmeQuellenImJahr } from "./entnahme-quellen.ts";
 import { ausbuchungenNachLeistung, gehalteneMinderungen, rechnungenNachLeistung, type Rechnung, summe, type Taxes, type Zaehlt } from "./leistung-belege.ts";
-import { steuerfreieRechnungenNachLeistung, steuerfreiNachLeistung } from "./steuerfrei-nach-leistung.ts";
+import { steuerfreieNachLeistung, steuerfreiNachLeistung } from "./steuerfrei-nach-leistung.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 import { kennzahlenAusDemJournal, steuerJeKost1ImJahr } from "./vat-journal.ts";
 
@@ -98,11 +98,22 @@ async function kleinunternehmerUmsaetze(period: VatPeriod, revenue: readonly Rev
   ];
 }
 
-/** Was die Rechnungen `ids` nach dem Leistungstag zu Kz 43 und 48 des Zeitraums beitragen, neben dem Journal (voranmeldung-frage.ts) */
-export async function nachLeistungstag(period: VatPeriod, ids: ReadonlySet<string>, q: Db | Tx): Promise<Cents> {
-  if (ids.size === 0) return 0;
-  const quellen = [...(await steuerfreieRechnungenNachLeistung(period, q)), ...(await kleinunternehmerUmsaetze(period, [], q))];
-  return summe(quellen.filter((r) => ids.has(r.invoiceId)));
+/** Neue Buchungen, die Kz 43 und 48 neben dem Journal ändern: Rechnungen, Rechnungen mit neuer Ausbuchung, Direktbuchungen als Kleinunternehmer */
+export interface NeuNachLeistung {
+  rechnungen: ReadonlySet<string>;
+  ausgebucht: ReadonlySet<string>;
+  /** Als Kleinunternehmer direkt gebucht, mit dem Tag der Zahlung */
+  direkt: readonly { tag: string; betrag: Cents }[];
+}
+
+/** Was `neu` nach dem Leistungstag zu Kz 43 und 48 des Zeitraums beiträgt, neben dem Journal (voranmeldung-frage.ts) */
+export async function nachLeistungstag(period: VatPeriod, { rechnungen, ausgebucht, direkt }: NeuNachLeistung, q: Db | Tx): Promise<Cents> {
+  const { start, end } = periodRange(period);
+  const einnahmen = start < STEUERFREI_AB ? [] : direkt.filter(({ tag }) => tag >= start && tag < end);
+  const quellen =
+    rechnungen.size + ausgebucht.size === 0 ? [] : [...(await steuerfreieNachLeistung(period, q)), ...(await kleinunternehmerUmsaetze(period, [], q))];
+  const neu = quellen.filter((r) => (r.type === "ausbuchung" ? ausgebucht : rechnungen).has(r.invoiceId));
+  return summe(neu) + einnahmen.reduce((s, { betrag }) => s + betrag, 0);
 }
 
 /** Entnahmen in Kz 81: Die Kennzahl gehört zur Behandlung „regulaer“ (Zuordnung je Behandlung wie in der Voranmeldung, #2557) */

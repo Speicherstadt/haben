@@ -13,12 +13,21 @@ type Rueckfrage = { status: "voranmeldung"; betroffen: BetroffeneVoranmeldung[] 
 
 export type VoranmeldungStand =
   | { art: "ruhig" }
-  | { art: "frage"; betroffen: readonly BetroffeneVoranmeldung[]; aktion: Buchungsart; ausloeser: Element | null; antwort: (ja: boolean) => void }
+  | {
+      art: "frage";
+      /** Jede Rückfrage ist ein neuer Dialog, auch wenn sie direkt auf eine andere folgt */
+      id: string;
+      betroffen: readonly BetroffeneVoranmeldung[];
+      aktion: Buchungsart;
+      ausloeser: Element | null;
+      antwort: (ja: boolean) => void;
+    }
   | { art: "gebucht"; zeitraeume: readonly VatPeriod[]; aktion: Buchungsart };
 
 const RUHIG: VoranmeldungStand = { art: "ruhig" };
 const listeners = new Set<() => void>();
-const jetzt: { stand: VoranmeldungStand } = { stand: RUHIG };
+/** `letzte` ist die zuletzt gestellte Rückfrage: Die nächste wartet auf ihre Antwort, sonst verdrängte sie den offenen Dialog */
+const jetzt: { stand: VoranmeldungStand; letzte: Promise<unknown> } = { stand: RUHIG, letzte: Promise.resolve() };
 
 function setStand(next: VoranmeldungStand) {
   jetzt.stand = next;
@@ -44,14 +53,21 @@ export async function frageVoranmeldung(
   ausloeser: Element | null = null,
 ): Promise<string[] | null> {
   const zusammen = zusammenfassen(betroffen);
-  const ja = await new Promise<boolean>((antwort) => setStand({ art: "frage", betroffen: zusammen, aktion, ausloeser, antwort }));
-  setStand(RUHIG);
-  return ja ? zusammen.map(periodKey) : null;
+  const antwort = jetzt.letzte.then(async () => {
+    const ja = await new Promise<boolean>((antworte) =>
+      setStand({ art: "frage", id: crypto.randomUUID(), betroffen: zusammen, aktion, ausloeser, antwort: antworte }),
+    );
+    setStand(RUHIG);
+    return ja;
+  });
+  jetzt.letzte = antwort;
+  return (await antwort) ? zusammen.map(periodKey) : null;
 }
 
-/** Nach dem Buchen: welche Voranmeldungen sich geändert haben, mit dem Weg dorthin */
-export const meldeGebucht = (betroffen: readonly BetroffeneVoranmeldung[], aktion: Buchungsart) =>
-  setStand({ art: "gebucht", zeitraeume: zusammenfassen(betroffen), aktion });
+/** Nach dem Buchen: welche Voranmeldungen sich geändert haben, mit dem Weg dorthin. Eine offene Rückfrage geht vor */
+export function meldeGebucht(betroffen: readonly BetroffeneVoranmeldung[], aktion: Buchungsart) {
+  if (jetzt.stand.art !== "frage") setStand({ art: "gebucht", zeitraeume: zusammenfassen(betroffen), aktion });
+}
 
 const istRueckfrage = (ergebnis: unknown): ergebnis is Rueckfrage =>
   typeof ergebnis === "object" && ergebnis !== null && "status" in ergebnis && ergebnis.status === "voranmeldung";

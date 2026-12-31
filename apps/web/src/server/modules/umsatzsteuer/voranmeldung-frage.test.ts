@@ -231,6 +231,40 @@ describe.skipIf(!testDatabaseUrl)("Rückfrage vor einer Buchung in eine abgegebe
     await ohneFrage(festschreiben(danach));
   });
 
+  it("Kleinunternehmer: Eine direkt gebuchte Einnahme ändert Kz 48 und fragt", async () => {
+    await firma("SKR03", "ist", true);
+    await gesendet(OKTOBER);
+    const direkt = { ...erloes(await umsatz("14.10.26")), kategorie: { kategorie: "erloese" as const, steuersatz: 0 as const } };
+    expect(await rueckfrage(() => bank.allocate(actor, direkt))).toEqual([{ ...OKTOBER, umsatzsteuer: 0, vorsteuer: 0 }]);
+    expect((await vat.computeVatFigures(OKTOBER)).kz48).toBe(11_900);
+  });
+
+  it.each([
+    ["SKR03", "ist", false],
+    ["SKR04", "soll", false],
+    ["SKR04", "ist", true],
+  ] as const)(
+    "%s, %s, Kleinunternehmer %s: Skonto auf eine steuerfreie Rechnung mindert Kz 48 und fragt, die Zahlung allein nicht",
+    async (rahmen, art, ku) => {
+      await firma(rahmen, art, ku);
+      const steuerfrei = {
+        issueDate: "2026-09-30",
+        serviceFrom: "2026-09-01",
+        ...(ku ? { taxTreatment: "kleinunternehmer" } : { taxTreatment: "steuerfrei", exemptionReason: "Steuerfrei nach § 4 Nr. 14 UStG" }),
+        lines: [{ description: "Leistung", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 0 }],
+      };
+      const [ganz, mitSkonto] = [await rechnung(steuerfrei), await rechnung(steuerfrei)];
+      for (const id of [ganz, mitSkonto]) await festschreiben(id)();
+      await gesendet(OKTOBER);
+      const voll = { kind: "invoice" as const, transactionId: await umsatz("13.10.26", "100,00"), invoiceId: ganz, amount: 10_000 };
+      await ohneFrage(() => bank.allocate(actor, voll));
+      const transactionId = await umsatz("14.10.26", "98,00");
+      const mitRest = () => bank.allocateWithRest(actor, { transactionId, target: { kind: "invoice", invoiceId: mitSkonto }, rest: "skonto" });
+      expect(await rueckfrage(mitRest)).toEqual([{ ...OKTOBER, umsatzsteuer: 0, vorsteuer: 0 }]);
+      expect((await vat.computeVatFigures(OKTOBER)).kz48).toBe(-200);
+    },
+  );
+
   it("mehrere Buchungen auf einmal: eine Rückfrage mit allen Zeiträumen, bestätigt gilt nur, was dasteht", async () => {
     await firma("SKR03", "soll");
     const zahlungen: Zahlung[] = [

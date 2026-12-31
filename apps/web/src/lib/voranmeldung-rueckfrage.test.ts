@@ -47,6 +47,22 @@ describe("Ablauf der Rückfrage zur abgegebenen Voranmeldung (#4413)", () => {
     expect(voranmeldungStand()).toEqual({ art: "ruhig" });
   });
 
+  it("stellt zwei Rückfragen nacheinander: Die Antwort auf die erste und ihre Meldung verdrängen die zweite nicht", async () => {
+    const bucht = (betroffen: typeof OKTOBER) => vi.fn().mockResolvedValueOnce(frage(betroffen)).mockResolvedValueOnce({ ok: true });
+    const erste = mitVoranmeldungFrage<object, { ok: boolean }>(bucht(OKTOBER))({ data: {} });
+    await vi.waitFor(() => expect(voranmeldungStand()).toMatchObject({ art: "frage", betroffen: [OKTOBER] }));
+    const zweite = mitVoranmeldungFrage<object, { ok: boolean }>(bucht(NOVEMBER))({ data: {} });
+    await new Promise((fertig) => setTimeout(fertig, 0));
+    const beantwortet = await antworte(true);
+    expect(beantwortet).toMatchObject({ betroffen: [OKTOBER] });
+    expect(await erste).toEqual({ ok: true });
+    await vi.waitFor(() => expect(voranmeldungStand()).toMatchObject({ art: "frage", betroffen: [NOVEMBER] }));
+    // Ein neuer Dialog: Das „Ja“ der ersten Frage gilt nicht für die zweite
+    expect((await antworte(true)).id).not.toBe(beantwortet.id);
+    expect(await zweite).toEqual({ ok: true });
+    expect(voranmeldungStand()).toMatchObject({ art: "gebucht", zeitraeume: [NOVEMBER] });
+  });
+
   it("meldet nichts, solange das Ergebnis eine andere Rückfrage ist", async () => {
     const aufruf = vi.fn().mockResolvedValueOnce(frage(OKTOBER)).mockResolvedValueOnce({ status: "umsatzgrenze" });
     const ergebnis = mitVoranmeldungFrage<object, { status: string }>(aufruf, "festschreiben", ({ status }) => status === "final")({ data: {} });

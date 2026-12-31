@@ -30,7 +30,8 @@ export function wirkungText({ umsatzsteuer, vorsteuer }: BetroffeneVoranmeldung)
 }
 
 /**
- * Was zu tun ist, nach der Wirkung auf die Zahllast:
+ * Was zu tun ist, nach der Wirkung auf die Zahllast. Bedingt, weil Haben nur die eigenen Buchungen kennt: Eine außerhalb
+ * abgegebene Voranmeldung kann den Betrag schon enthalten.
  * - zu wenig gemeldet (Umsatz fehlte oder Vorsteuer war zu hoch): unverzüglich berichtigen, § 153 Abs. 1 Satz 1 Nr. 1 AO
  * - mehr Vorsteuer: Der Abzug setzt den Besitz der Rechnung voraus (§ 15 Abs. 1 Satz 1 Nr. 1 UStG, UStAE 15.2 Abs. 2 Satz 6). Kam
  *   sie erst nach dem Zeitraum, war die Anmeldung richtig; sonst war zu viel gemeldet, ohne Pflicht nach § 153 AO
@@ -40,7 +41,7 @@ export function wirkungText({ umsatzsteuer, vorsteuer }: BetroffeneVoranmeldung)
 const FOLGEN: readonly { trifftZu: (b: BetroffeneVoranmeldung) => boolean; texte: readonly string[] }[] = [
   {
     trifftZu: ({ umsatzsteuer, vorsteuer }) => umsatzsteuer > 0 || vorsteuer < 0,
-    texte: ["Gemeldet war zu wenig Steuer. Berichtige die Voranmeldung nach dem Buchen unverzüglich (§ 153 Abs. 1 AO)."],
+    texte: ["Fehlte das in der Voranmeldung, war zu wenig Steuer gemeldet. Berichtige sie dann nach dem Buchen unverzüglich (§ 153 Abs. 1 AO)."],
   },
   {
     trifftZu: ({ vorsteuer }) => vorsteuer > 0,
@@ -52,7 +53,7 @@ const FOLGEN: readonly { trifftZu: (b: BetroffeneVoranmeldung) => boolean; texte
   },
   {
     trifftZu: ({ umsatzsteuer }) => umsatzsteuer < 0,
-    texte: ["Gemeldet war zu viel Steuer. Du kannst die Voranmeldung berichtigen oder das in der Jahreserklärung ausgleichen."],
+    texte: ["Fehlte das in der Voranmeldung, war zu viel Steuer gemeldet. Du kannst sie berichtigen oder das in der Jahreserklärung ausgleichen."],
   },
   {
     trifftZu: ({ umsatzsteuer, vorsteuer }) => umsatzsteuer === 0 && vorsteuer === 0,

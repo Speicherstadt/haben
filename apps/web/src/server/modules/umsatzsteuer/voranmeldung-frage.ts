@@ -5,7 +5,7 @@ import { mitPruefungVorAbschluss } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { VoranmeldungFrage } from "../buchhaltung/index.ts";
 import { invoiceTaxReader } from "../rechnungen/index.ts";
-import { nachLeistungstag } from "./umsaetze-nach-leistung.ts";
+import { nachLeistungstag, type NeuNachLeistung } from "./umsaetze-nach-leistung.ts";
 import { kennzahlenAusDemJournal } from "./vat-journal.ts";
 
 /*
@@ -30,15 +30,28 @@ async function neueTage(tx: Tx): Promise<string[]> {
   return rows.map((r) => r.tag);
 }
 
-/** Neue Rechnungen, deren Umsatz nicht das Journal meldet, sondern der Leistungstag (umsaetze-nach-leistung.ts) */
-async function neueNachLeistung(tx: Tx): Promise<Set<string>> {
-  const { journalEntries: e, invoices: i } = schema;
-  const rows = await tx
+/** Neue Buchungen, deren Umsatz nicht das Journal meldet: nach dem Leistungstag oder als Kleinunternehmer (umsaetze-nach-leistung.ts) */
+async function neueNachLeistung(tx: Tx): Promise<NeuNachLeistung> {
+  const { journalEntries: e, journalLines: l, invoices: i, writeOffs: w } = schema;
+  const nachLeistung = and(NEU, inArray(i.taxTreatment, [...STEUERFREI_NACH_LEISTUNG, "kleinunternehmer"]));
+  const rechnungen = await tx
     .selectDistinct({ id: i.id })
     .from(e)
     .innerJoin(i, and(eq(e.sourceType, "invoice"), eq(i.id, e.sourceId)))
-    .where(and(NEU, inArray(i.taxTreatment, [...STEUERFREI_NACH_LEISTUNG, "kleinunternehmer"])));
-  return new Set(rows.map((r) => r.id));
+    .where(nachLeistung);
+  const ausgebucht = await tx
+    .selectDistinct({ id: i.id })
+    .from(e)
+    .innerJoin(w, and(eq(e.sourceType, "ausbuchung"), eq(w.id, e.sourceId)))
+    .innerJoin(i, eq(i.id, w.invoiceId))
+    .where(nachLeistung);
+  // Der Steuerschlüssel „KU“ führt in keine Kennzahl; an einer Zahlung steht er nur bei einer Einnahme ohne Rechnung
+  const direkt = await tx
+    .select({ tag: e.date, betrag: sql<number>`${l.credit} - ${l.debit}`.mapWith(Number) })
+    .from(l)
+    .innerJoin(e, eq(e.id, l.entryId))
+    .where(and(NEU, eq(e.sourceType, "allocation"), eq(l.taxCode, "KU")));
+  return { rechnungen: new Set(rechnungen.map((r) => r.id)), ausgebucht: new Set(ausgebucht.map((r) => r.id)), direkt };
 }
 
 /** Kz 50 wiederholt nur, was Kz 81, 86 und 87 schon mindern; „steuerfrei“ steht in keiner Kennzahl */

@@ -15,7 +15,7 @@ import { ConfirmDialog } from "./ConfirmDialog.tsx";
 /** Rückfrage vor einer Buchung in eine abgegebene Voranmeldung und die Meldung danach (#4413), einmal im Layout für alle Seiten */
 export function VoranmeldungFrage() {
   const stand = useSyncExternalStore(subscribeVoranmeldung, voranmeldungStand, voranmeldungStandServer);
-  if (stand.art === "frage") return <Frage {...stand} />;
+  if (stand.art === "frage") return <Frage key={stand.id} {...stand} />;
   if (stand.art === "gebucht") return <Gebucht {...stand} />;
   return null;
 }
@@ -61,14 +61,19 @@ function ZeitraumLinks({ zeitraeume }: { zeitraeume: readonly VatPeriod[] }) {
 
 function Gebucht({ zeitraeume, aktion }: Extract<VoranmeldungStand, { art: "gebucht" }>) {
   const ref = useRevealWhen<HTMLDivElement>(zeitraeume);
+  // Mit dem Hinweis verschwindet der Knopf; der Fokus geht zum Inhalt statt an den Anfang der Seite
+  const schliessen = () => {
+    schliesseVoranmeldungHinweis();
+    document.getElementById("inhalt")?.focus({ preventScroll: true });
+  };
   return (
     <div ref={ref} className="banner banner-info banner-aktion" role="status">
-      <p>
-        {aktion === "buchen" ? "Gebucht" : "Festgeschrieben"}. Damit weicht Haben von{" "}
-        {zeitraeume.length === 1 ? "der abgegebenen Voranmeldung" : "den abgegebenen Voranmeldungen"} <ZeitraumLinks zeitraeume={zeitraeume} /> ab. Brauchst du
+      <span>
+        {aktion === "buchen" ? "Gebucht" : "Festgeschrieben"}. Das ändert die Kennzahlen{" "}
+        {zeitraeume.length === 1 ? "der abgegebenen Voranmeldung" : "der abgegebenen Voranmeldungen"} <ZeitraumLinks zeitraeume={zeitraeume} />. Brauchst du
         eine berichtigte Anmeldung, legst du sie auf der Seite des Zeitraums an.
-      </p>
-      <button type="button" className="btn btn-sm" onClick={schliesseVoranmeldungHinweis}>
+      </span>
+      <button type="button" className="btn btn-sm" onClick={schliessen}>
         Hinweis schließen
       </button>
     </div>

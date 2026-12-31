@@ -66,8 +66,11 @@ const beiIstZaehlt: Zaehlt = async (r, taxes) => {
   return anfang !== null && (await taxes.companyMode(anfang)) === "ist" && (await taxes.invoicePostingAllowed(r));
 };
 
-/** Rechnungen, Stornos und Korrekturen im Zeitraum ihrer Leistung, wenn ihre Kette in einem Jahr nach Ist beginnt */
-export const steuerfreieRechnungenNachLeistung = (period: VatPeriod, q: Db | Tx) => rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q);
+/** Rechnungen, Stornos und Korrekturen im Zeitraum ihrer Leistung und Ausbuchungen, wenn ihre Kette in einem Jahr nach Ist beginnt */
+export const steuerfreieNachLeistung = async (period: VatPeriod, q: Db | Tx): Promise<RevenueSource[]> => [
+  ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+  ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+];
 
 /**
  * Gehaltene Minderungen: bei Ist alle. Bei Soll die Voranmeldung nur die der abgezogenen Anzahlungen, den Rest bucht das
@@ -161,8 +164,7 @@ async function kettenNachLeistung(revenue: readonly RevenueSource[], q: Db | Tx)
  */
 async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx, jeKost1 = false): Promise<RevenueSource[]> {
   return [
-    ...(await steuerfreieRechnungenNachLeistung(period, q)),
-    ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+    ...(await steuerfreieNachLeistung(period, q)),
     ...(await gehalten(period, q, jeKost1)),
     ...(ist ? [] : await anzahlungenDerSchlussrechnungBeiSoll(period, q, jeKost1)),
   ];
