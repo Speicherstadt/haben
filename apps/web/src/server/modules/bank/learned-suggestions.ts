@@ -30,6 +30,24 @@ function gelernteKosten(r: KostenZeile, sphaeren: boolean): GelernteKostenstelle
   return kost1 || kost2 ? { ...(kost1 && { kost1 }), ...(kost2 && { kost2 }) } : null;
 }
 
+/** Zählt die Buchungen eines Bankkontos zu den gleichartigen der übrigen */
+function mitBankkonto(
+  kinds: Gleichartige[],
+  value: LearnedBooking,
+  { bank_account_id: konto, count, last }: { bank_account_id: string; count: string; last: string },
+  kosten: GelernteKostenstellen | null,
+): Gleichartige[] {
+  const gleich = (k: Gleichartige) => JSON.stringify(k.value) === JSON.stringify(value);
+  const bisher = kinds.find(gleich);
+  const zusammen = {
+    value,
+    count: (bisher?.count ?? 0) + Number(count),
+    last: bisher && bisher.last > last ? bisher.last : last,
+    kosten: new Map([...(bisher?.kosten ?? []), ...(kosten ? [[konto, kosten] as const] : [])]),
+  };
+  return bisher ? kinds.map((k) => (k === bisher ? zusammen : k)) : [...kinds, zusammen];
+}
+
 /**
  * Frühere Zuordnungen je Gegenpartei, Richtung und Art, ohne aufgehobene; bei „Direkt buchen“ auf eine Kategorie je
  * Kategorie und Steuersatz. Schlüssel ist „IBAN bzw. Name|Vorzeichen“ (siehe historyKey); total zählt die Umsätze, nicht
@@ -93,7 +111,8 @@ async function allocationHistory(by: "iban" | "name", keys: string[], kontenrahm
       from h join totals on totals.key = h.key
      where h.same
      group by h.key, h.bank_account_id, h.kind, h.category, h.tax_rate, h.own_account_id, h.own_account, h.own_account_name,
-              h.own_parent_category, h.own_kontenrahmen, h.own_archived_at, totals.total`);
+              h.own_parent_category, h.own_kontenrahmen, h.own_archived_at, totals.total
+     order by h.kind, h.category, h.tax_rate`);
   for (const r of rows) {
     const entry = result.get(r.key) ?? { kinds: [], total: Number(r.total) };
     // Ein eigenes Konto (#270, #3593), das inzwischen archiviert ist oder zu einem anderen Kontenrahmen gehört,
@@ -109,13 +128,7 @@ async function allocationHistory(by: "iban" | "name", keys: string[], kontenrahm
         ? { kategorie: r.category as DirektKategorie, steuersatz: r.tax_rate, ...(ownAccount ? { ownAccount } : {}) }
         : undefined;
     const value = { kind: r.kind, ...(kategorie ? { kategorie } : ownAccount ? { ownAccount } : {}) };
-    const gleiche = entry.kinds.find((k) => JSON.stringify(k.value) === JSON.stringify(value)) ?? { value, count: 0, last: "", kosten: new Map() };
-    if (gleiche.count === 0) entry.kinds.push(gleiche);
-    gleiche.count += Number(r.count);
-    if (r.last > gleiche.last) gleiche.last = r.last;
-    const kosten = gelernteKosten(r, sphaeren);
-    if (kosten) gleiche.kosten.set(r.bank_account_id, kosten);
-    result.set(r.key, entry);
+    result.set(r.key, { ...entry, kinds: mitBankkonto(entry.kinds, value, r, gelernteKosten(r, sphaeren)) });
   }
   return result;
 }

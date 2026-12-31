@@ -2,7 +2,7 @@ import type { EigenesKonto, KategorieAngabe } from "./direkt-kategorie.ts";
 
 /**
  * Aktive Kostenstellen, mit denen eine Art früher gebucht wurde (#3325, #4522), je Dimension jede einmal; `null` heißt: seit
- * der ersten Buchung mit einer davon auch ohne. Eindeutig ist nur ein einzelner Wert.
+ * es eine davon gibt, auch ohne. Eindeutig ist nur ein einzelner Wert.
  */
 export interface GelernteKostenstellen {
   kost1?: readonly (string | null)[];
