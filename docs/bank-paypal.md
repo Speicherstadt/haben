@@ -61,6 +61,7 @@ Fehlt im PayPal-Konto die Bankgutschrift zu einer Lastschrift, etwa weil ein Exp
 - **Zeitraum:** bis zum Tag vor dem letzten Abruf, auch vor **Abruf ab**. Wo der nächste Abruf beginnt, ändert sich nicht.
 - **Schon im Konto:** Eine Gutschrift mit derselben PayPal-Kennung und demselben Betrag lässt Haben aus, auch wenn sie aus einem Export stammt.
 - **Ohne die Zahlungen dazu** erhöht eine Gutschrift nur das Guthaben, und übernommene Umsätze lassen sich nicht löschen. Fehlen auch die Zahlungen, importiere stattdessen den Aktivitätenexport.
+- **Alles andere,** etwa Abbuchungen aufs Bankkonto oder die Rückbuchung einer geplatzten Lastschrift, holt Haben hier nicht nach.
 - **Von Hand eingetragen:** Wie bei jedem [Quellenwechsel](bank-von-hand.md#quellenwechsel) kommen nur Gutschriften nach dem letzten eingetragenen Tag dazu.
 - **Der Menüpunkt fehlt,** solange kein Abruf Umsätze übernommen hat, wenn der letzte fehlgeschlagen ist und bei einem stillgelegten oder ausgeschlossenen Konto.
 

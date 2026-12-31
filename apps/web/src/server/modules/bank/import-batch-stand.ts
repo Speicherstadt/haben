@@ -56,7 +56,8 @@ async function abrufstand(tx: Tx, { batch, blocking, openFrom }: Validation, { s
 
 /**
  * Lieferung, Abrufstand und Quellenidentitäten festhalten. Eine nachgeholte (`nachholen`) enthält nur einen Teil der Umsätze ihres
- * Zeitraums: Sie bekommt keinen Stand und lässt auch nichts offen, an beidem erkennt sie `standVorAbruf` (zahlungsdienstleister).
+ * Zeitraums: Sie bekommt keinen Stand und lässt auch nichts offen, an beidem erkennen sie `standVorAbruf` (zahlungsdienstleister) und
+ * `inHabenGefuehrt` (archiv).
  */
 export async function recordBatch(
   tx: Tx,
