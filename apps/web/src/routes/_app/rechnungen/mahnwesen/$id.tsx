@@ -28,17 +28,26 @@ export const Route = createFileRoute("/_app/rechnungen/mahnwesen/$id")({
 
 const FORM_ID = "dunning-form";
 
+function MahnTitel({ invoice, titel }: { invoice: ReturnType<typeof Route.useLoaderData>["invoice"]; titel: string }) {
+  return (
+    <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+      <div className="eyebrow">
+        <Link to="/rechnungen/mahnwesen">Mahnwesen</Link> › {belegartWorte(invoice.documentType).wort} {invoice.number}
+      </div>
+      <h1>{titel}</h1>
+    </div>
+  );
+}
+
 function NewDunningPage() {
   const draft = Route.useLoaderData();
   if (draft.problem) {
-    const { id, number, documentType } = draft.invoice;
+    const { id, documentType } = draft.invoice;
     const { wort } = belegartWorte(documentType);
     return (
       <>
         <div className="page-head">
-          <h1>
-            Mahnung zu {wort} {number}
-          </h1>
+          <MahnTitel invoice={draft.invoice} titel="Mahnung" />
         </div>
         <section className="card" aria-label="Mahnung nicht möglich">
           <p style={{ margin: 0 }}>{draft.problem}</p>
@@ -73,12 +82,7 @@ function Mahnformular({ draft }: { draft: ReturnType<typeof Route.useLoaderData>
   return (
     <>
       <div className="page-head">
-        <div>
-          <div className="eyebrow">
-            <Link to="/rechnungen/mahnwesen">Mahnwesen</Link> › {belegartWorte(draft.invoice.documentType).wort} {draft.invoice.number}
-          </div>
-          <h1>{label}</h1>
-        </div>
+        <MahnTitel invoice={draft.invoice} titel={label} />
         <div className="actions editor-actions">
           <PreviewButton preview={preview} />
           {createButton(`${label} erstellen`)}

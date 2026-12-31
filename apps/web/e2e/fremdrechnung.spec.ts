@@ -723,6 +723,8 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   await expect(page.getByText("Gespeichert.")).toBeVisible();
   for (const pfad of [`/rechnungen/mahnwesen/${id}`, `/rechnungen/${id}/raten`]) {
     await gehe(page, pfad);
+    if (pfad.includes("mahnwesen")) await expect(page.locator(".page-head").getByRole("link", { name: "Mahnwesen" })).toBeVisible();
+    await expect(page.getByText(/im Shop oder von Hand/)).toBeVisible();
     await expect(page.getByText(/vollständige Anschrift des Empfängers/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Zurück zur Rechnung" })).toHaveAttribute("href", `/rechnungen/${id}`);
   }

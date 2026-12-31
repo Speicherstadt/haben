@@ -12,7 +12,7 @@ import { gespeicherterEmpfaenger, type EmpfaengerBeleg } from "./sammelkontakt-e
 function anschriftFehlt(e: Empfaenger | undefined, land: string): string | null {
   if (!e?.name.trim()) return "Auf der Rechnung am Sammelkontakt fehlt der Name des Empfängers. Schreib dem Kunden von Hand.";
   if (!e.strasse?.trim() || !e.plz?.trim() || !e.ort?.trim())
-    return "Auf der Rechnung am Sammelkontakt fehlt die vollständige Anschrift des Empfängers. Für das Schreiben braucht Haben Straße, Postleitzahl und Ort.";
+    return "Auf der Rechnung am Sammelkontakt fehlt die vollständige Anschrift des Empfängers. Haben braucht Straße, Postleitzahl und Ort. Erstelle das Schreiben im Shop oder von Hand.";
   if (!LAENDERCODES.has(land)) return "Der Ländercode des Empfängers ist ungültig. Schreib dem Kunden von Hand.";
   if (![e.name, e.strasse, e.adresszusatz, e.plz, e.ort].every((wert) => isPrintable(wert ?? "")))
     return "Name oder Anschrift des Empfängers enthalten Zeichen, die Haben nicht drucken kann. Schreib dem Kunden von Hand.";
