@@ -130,6 +130,12 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg aus einer Rechnung (Postgres, #447
     expect(vorlage!.hinweis).toMatch(/^Die Umsatzsteuer der Rechnung ist nicht übernommen/);
   });
 
+  it("rät Kleinunternehmern nicht, die Vorsteuer zu prüfen: Sie ziehen keine ab", async () => {
+    await sql`update company set kleinunternehmer = true`;
+    const { id } = await rechnung({ net: 10_000, tax: 1_900 });
+    expect(await modul.vorlageAusBeleg(id, HEUTE)).toMatchObject({ hinweis: null, initial: { taxShown: true } });
+  });
+
   it("legt den Dauerbeleg mit der Datei der Rechnung an, ohne sie zu sperren oder ein zweites Formular anzubieten", async () => {
     const { id, sha256 } = await rechnung();
     const { initial } = (await modul.vorlageAusBeleg(id, HEUTE))!;

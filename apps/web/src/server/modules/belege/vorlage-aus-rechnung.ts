@@ -5,6 +5,7 @@ import { type DauerbelegAnfang, type DauerbelegValues, naechsterMonatserster } f
 import { LEERE_LAUFZEIT } from "../../../lib/vertragslaufzeit.ts";
 import { einzigeVertragsnummer } from "./beleg-einordnung.ts";
 import { type Belegposition, istEntnahme, loadPositionen, positionenAusBeleg } from "./positionen.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import { bruttoPosition, erlaubt, istSatz, jeSatzUndKonto, lieferantenKontakt, mitNutzbarenKonten } from "./vorlage-aus-umsatz.ts";
 
 /*
@@ -110,8 +111,10 @@ export async function rechnungsWerte(rechnung: Rechnung, heute: string): Promise
   const kontakt = await lieferantenKontakt(rechnung.supplierContactId, null);
   const supplierName = rechnung.supplierName.trim() || (kontakt?.name ?? "");
   const taxShown = amounts.some((a) => a.tax !== 0);
+  const { kleinunternehmer } = await loadCompany();
   return {
-    hinweis: taxShown ? STEUER_PRUEFEN : rechnung.tax !== 0 ? STEUER_FEHLT : null,
+    // Kleinunternehmer ziehen keine Vorsteuer ab, das sagt ihnen das Formular
+    hinweis: taxShown ? (kleinunternehmer ? null : STEUER_PRUEFEN) : rechnung.tax !== 0 ? STEUER_FEHLT : null,
     initial: {
       name: supplierName.slice(0, 200),
       supplierName,

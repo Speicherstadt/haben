@@ -30,7 +30,7 @@ Erkennt Haben im Bankabgleich eine [regelmäßige Abbuchung](bank-dauerbelege.md
 
 An einer Rechnung öffnet **⋯ › Als Dauerbeleg anlegen** das Formular mit ihren Angaben, etwa an der Jahresrechnung einer Versicherung. Es geht an offenen und gebuchten Rechnungen.
 
-- **Vorbelegt:** Lieferant, Positionen mit Privatanteil, Bezahlung und die Vertragsnummer, wenn die Rechnung genau eine nennt. Der Vertrag ist die Datei der Rechnung.
+- **Vorbelegt:** Lieferant, Positionen, Bezahlung und die Vertragsnummer, wenn die Rechnung genau eine nennt. Ein Privatanteil steht als Position **Privatentnahme** oder als Fläche dabei. Der Vertrag ist die Datei der Rechnung.
 - **Termine:** Intervall und **Erster Beleg am** folgen aus dem [Leistungszeitraum](belege-pruefen.md). Ohne Zeitraum über einen ganzen Monat, ein Quartal, ein halbes oder ein ganzes Jahr wählst du das Intervall selbst.
 - **Betrag ohne Umsatzsteuer:** Hat die Rechnung einen anderen Satz als 19, 7 oder 0 %, einen Abzug oder eine Fremdwährung, steht der Bruttobetrag in Euro da. Enthielt sie Umsatzsteuer, sagt ein Hinweis, dass sie fehlt.
 - **Vorsteuer zu den späteren Terminen:** Du ziehst sie nur ab, wenn das Dokument auch für sie als Rechnung gilt ([unten](#vorsteuer-nur-mit-steuerausweis-oder-als-kleinbetragsrechnung)). Schickt der Lieferant jedes Mal eine neue Rechnung, wähle **Nicht ausgewiesen** und trag den Bruttobetrag ein; die Vorsteuer kommt mit der neuen Rechnung.
