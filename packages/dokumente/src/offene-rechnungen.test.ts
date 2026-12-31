@@ -172,13 +172,13 @@ describe("Übersicht offener Rechnungen (#4060)", () => {
 
   it("setzt das Blatt in jedem Briefbogen barrierefrei mit Titel, auch über mehrere Seiten", async () => {
     const viele = Array.from({ length: 60 }, (_, i) => rechnung({ number: `2026-${100 + i}` }));
-    const lesen = await lesbar(buildOffeneRechnungenPdf(doc(viele, { options: DEFAULT_OPTIONS })));
+    const lesen = await lesbar(await buildOffeneRechnungenPdf(doc(viele, { options: DEFAULT_OPTIONS })));
     expect(lesen.h1).toEqual(["Übersicht offener Rechnungen"]);
     expect(lesen.fenstertitel).toBe(true);
   });
 
-  it.skipIf(!hasPoppler)("druckt weder Umsatzsteuer noch eine Belegnummer und sagt, dass es eine Auskunft ist", () => {
-    const text = pdfText(buildOffeneRechnungenPdf(doc([rechnung({ open: 69_000 })])));
+  it.skipIf(!hasPoppler)("druckt weder Umsatzsteuer noch eine Belegnummer und sagt, dass es eine Auskunft ist", async () => {
+    const text = pdfText(await buildOffeneRechnungenPdf(doc([rechnung({ open: 69_000 })])));
     expect(text).toContain("Rechnung 2026-034 02.09.2026 16.09.2026 1.190,00 € 500,00 € 690,00 €");
     expect(text).toContain("Offen gesamt 690,00 €");
     expect(text).toContain("Sie ersetzt keine Rechnung und ist keine Mahnung.");

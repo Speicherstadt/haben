@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     await removeBackground("test-user");
     const ohneBriefpapier = await preview.documentPreview(input());
     try {
-      await saveBackground("test-user", renderInvoicePdf(sampleDocument()));
+      await saveBackground("test-user", await renderInvoicePdf(sampleDocument()));
       const mitBriefpapier = await preview.documentPreview(input());
       expect(mitBriefpapier.svg).not.toBe(ohneBriefpapier.svg);
       expect(mitBriefpapier.svg).toContain("data:image/png;base64,");

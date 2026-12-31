@@ -181,8 +181,8 @@ describe("Text für Screenreader", () => {
 });
 
 describe.skipIf(!hasPoppler)("Auf dem Blatt", () => {
-  it("zeigt Überschriften und Zwischensumme, aber keinen ausgeblendeten Preis", () => {
-    const text = pdfText(renderInvoicePdf(gegliedert(rechnung())));
+  it("zeigt Überschriften und Zwischensumme, aber keinen ausgeblendeten Preis", async () => {
+    const text = pdfText(await renderInvoicePdf(gegliedert(rechnung())));
     expect(text).toContain("Paket Website");
     expect(text).toContain("Zusätzlich");
     expect(text).toMatch(/Zwischensumme[^\S\n]+2\.880,00\s€/);

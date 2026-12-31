@@ -63,11 +63,11 @@ function confirmationData(
   };
 }
 
-export function buildConfirmationPdf(doc: QuoteDocument, date: string): Uint8Array {
+export function buildConfirmationPdf(doc: QuoteDocument, date: string): Promise<Uint8Array> {
   return renderQuotePdfData(confirmationPdfData(doc, date), date, doc);
 }
 
-export function buildNumberedConfirmationPdf(doc: NumberedConfirmationDocument): Uint8Array {
+export function buildNumberedConfirmationPdf(doc: NumberedConfirmationDocument): Promise<Uint8Array> {
   return renderQuotePdfData(numberedConfirmationPdfData(doc), doc.issueDate, doc);
 }
 
@@ -163,13 +163,13 @@ export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
   };
 }
 
-export function buildDeliveryNotePdf(doc: DeliveryNoteDocument): Uint8Array {
+export function buildDeliveryNotePdf(doc: DeliveryNoteDocument): Promise<Uint8Array> {
   return renderQuotePdfData(deliveryNotePdfData(doc), doc.date, doc);
 }
 
 /** Lieferschein im Entwurf (#2479): „ENTWURF“ über jeder Seite und statt der Nummer */
-export function buildDeliveryNoteDraftPdf(doc: Omit<DeliveryNoteDocument, "number">): DraftPdf {
+export async function buildDeliveryNoteDraftPdf(doc: Omit<DeliveryNoteDocument, "number">): Promise<DraftPdf> {
   const t = texts(doc.language);
   const data = deliveryNotePdfData({ ...doc, number: t.draft.mark });
-  return { pdf: renderQuotePdfData(asDraft(data, t), doc.date, doc), filename: draftFilename(data.title, doc.date, t) };
+  return { pdf: await renderQuotePdfData(asDraft(data, t), doc.date, doc), filename: draftFilename(data.title, doc.date, t) };
 }

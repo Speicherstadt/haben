@@ -43,6 +43,9 @@ export function renderWorkerEnv(cacheDir?: string): Record<string, string> {
 export const packageCacheRoot = (cacheDir: string): string =>
   process.platform === "darwin" ? join(cacheDir, "Library", "Caches", "typst", "packages") : join(cacheDir, "typst", "packages");
 
+/** Der Prozess endete, bevor er antworten konnte: abgestürzt oder über Zeit- oder Speichergrenze. Eine Meldung von Typst ist es nicht */
+export class RenderAbbruch extends Error {}
+
 type Result = { sheet: RenderedSheet } | { pdf: string };
 
 interface Pending {
@@ -130,11 +133,13 @@ export function createRenderClient({
     const gone = () => {
       if (child !== started) return;
       child = undefined;
-      finish((pending) => pending.reject(new Error("Der Render-Prozess wurde unerwartet beendet.")));
+      finish((pending) => pending.reject(new RenderAbbruch("Der Render-Prozess wurde unerwartet beendet.")));
     };
     started.on("exit", gone);
     started.on("error", gone);
     sentFonts = new Set();
+    // Ein wartender Prozess hält Befehle wie „haben export“ nicht am Leben; ein laufender Auftrag tut es über sein Zeitlimit
+    started.unref();
     return started;
   };
 
@@ -153,7 +158,7 @@ export function createRenderClient({
     const id = nextId++;
     const timer = setTimeout(() => {
       stop();
-      finish((p) => p.reject(new Error(`Das Rendern hat das Zeitlimit von ${timeoutMs / 1000} Sekunden überschritten.`)));
+      finish((p) => p.reject(new RenderAbbruch(`Das Rendern hat das Zeitlimit von ${timeoutMs / 1000} Sekunden überschritten.`)));
     }, timeoutMs);
     const { pid } = child;
     const memory = setInterval(() => {
@@ -163,7 +168,7 @@ export function createRenderClient({
         stop();
         // Der Prozess hält noch Speicher früherer Aufträge (Cache von Typst): Erst in einem neuen zählt nur dieser
         if (reused) return finish((p) => queue.unshift(p));
-        finish((p) => p.reject(new Error(`Das Rendern hat das Speicherlimit von ${Math.round(maxMemoryBytes / 1024 / 1024)} MB überschritten.`)));
+        finish((p) => p.reject(new RenderAbbruch(`Das Rendern hat das Speicherlimit von ${Math.round(maxMemoryBytes / 1024 / 1024)} MB überschritten.`)));
       });
     }, MEMORY_CHECK_MS);
     running = { ...pending, id, timer, memory };

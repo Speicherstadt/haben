@@ -29,7 +29,7 @@ describe("PDF der Eröffnungsbilanz (#4172)", () => {
   it("nennt das Register, sobald es in den Firmendaten steht, und erzeugt ein PDF mit Titel", async () => {
     const eingetragen = bilanz(1_250_000, { ...FIRMA, registergericht: "Amtsgericht Bremen", registernummer: "HRB 12345 HB" });
     expect(eroeffnungsbilanzPdfData(eingetragen).kopf[1]).toBe("Registergericht: Amtsgericht Bremen, HRB 12345 HB");
-    const pdf = buildEroeffnungsbilanzPdf(eingetragen, "2026-10-04");
+    const pdf = await buildEroeffnungsbilanzPdf(eingetragen, "2026-10-04");
     expect(await lesbar(pdf)).toEqual({ h1: ["Eröffnungsbilanz zum 15.09.2026"], bilder: [], fenstertitel: true });
   });
 });

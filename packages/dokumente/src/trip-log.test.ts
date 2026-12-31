@@ -83,7 +83,7 @@ describe("Fahrtenbuch als PDF (#1092)", () => {
 
   it("quer auf A4 mit Titel als Überschrift; viele Zeilen laufen auf weitere Seiten", async () => {
     const entries = Array.from({ length: 80 }, (_, i) => entry({ id: String(i), startKm: i * 10, endKm: i * 10 + 10 }));
-    const pdf = buildTripLogPdf(report(entries));
+    const pdf = await buildTripLogPdf(report(entries));
     const doc = await PDFDocument.load(pdf);
     const { width, height } = doc.getPage(0).getSize();
     expect([Math.round(width), Math.round(height)]).toEqual([842, 595]);
@@ -91,8 +91,9 @@ describe("Fahrtenbuch als PDF (#1092)", () => {
     expect(await lesbar(pdf)).toMatchObject({ h1: ["Fahrtenbuch 2026"], fenstertitel: true });
   });
 
-  it("entsteht auch ohne Einträge und mit Emoji im Zweck", () => {
+  it("entsteht auch ohne Einträge und mit Emoji im Zweck", async () => {
     expect(tripLogPdfData(report([]))).toMatchObject({ rows: [], covered: null, empty: "Keine Einträge im Zeitraum." });
-    for (const entries of [[], [entry({ purpose: "Abholung 📦" })]]) expect(Buffer.from(buildTripLogPdf(report(entries)).slice(0, 5)).toString()).toBe("%PDF-");
+    for (const entries of [[], [entry({ purpose: "Abholung 📦" })]])
+      expect(Buffer.from((await buildTripLogPdf(report(entries))).slice(0, 5)).toString()).toBe("%PDF-");
   });
 });

@@ -140,8 +140,8 @@ describe("E-Rechnung", () => {
 });
 
 describe.skipIf(!hasPoppler)("Auf dem Blatt", () => {
-  it("steht der Text zwischen seiner Position und der nächsten, vor der Zwischensumme", () => {
-    const text = pdfText(renderInvoicePdf(mitText(rechnung(), [{}, { subtotalAfter: true }])));
+  it("steht der Text zwischen seiner Position und der nächsten, vor der Zwischensumme", async () => {
+    const text = pdfText(await renderInvoicePdf(mitText(rechnung(), [{}, { subtotalAfter: true }])));
     const stellen = ["Batterien", ohneAuszeichnung, "Zwischensumme", "Anfahrt"].map((wort) => text.indexOf(wort));
     expect(stellen).not.toContain(-1);
     expect(stellen).toEqual([...stellen].sort((a, b) => a - b));

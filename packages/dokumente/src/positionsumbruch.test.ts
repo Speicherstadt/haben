@@ -6,10 +6,10 @@ import { buildQuotePdf } from "./quote.ts";
 import { sampleDocument } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
 
-const belege: [string, (doc: InvoiceDocument) => Uint8Array][] = [
+const belege: [string, (doc: InvoiceDocument) => Promise<Uint8Array>][] = [
   ["Rechnung klassisch", renderInvoicePdf],
   ["Rechnung Modern", (doc) => renderInvoicePdf({ ...doc, layout: { id: "modern" } })],
-  ...(["atelier", "elegant"] as const).map((id): [string, (doc: InvoiceDocument) => Uint8Array] => [
+  ...(["atelier", "elegant"] as const).map((id): [string, (doc: InvoiceDocument) => Promise<Uint8Array>] => [
     id,
     (doc) => renderInvoicePdf({ ...doc, layout: { id, optionen: { fuss: "rechts" } } }),
   ]),
@@ -29,13 +29,13 @@ const belege: [string, (doc: InvoiceDocument) => Uint8Array][] = [
 const urlTeile = ["https://", "server.", "example/", ...Array<string>(10).fill("verzeichnis/"), "datei.pdf"];
 
 describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Wörter in der Positionsspalte (#2845)", () => {
-  it.each(belege)("%s bricht Bezeichnungen, Absätze, Listen und URLs vor der Menge um", (_name, render) => {
+  it.each(belege)("%s bricht Bezeichnungen, Absätze, Listen und URLs vor der Menge um", async (_name, render) => {
     const doc = sampleDocument();
     doc.lines[0]!.description = "W".repeat(100);
     doc.lines[0]!.detail = `- **${"Z".repeat(100)}**\n- ${urlTeile.join("")}\n- Kurzer Suchbegriff\nAbsatz mit ${"X".repeat(100)}`;
     doc.lines[1]!.description = "V".repeat(100);
     delete doc.lines[1]!.detail;
-    const xml = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: render(doc), encoding: "utf8" });
+    const xml = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: await render(doc), encoding: "utf8" });
     const woerter = [...xml.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="[\d.]+">([^<]+)<\/word>/g)].map((m) => ({
       links: Number(m[1]),
       oben: Number(m[2]),

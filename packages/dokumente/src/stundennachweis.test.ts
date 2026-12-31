@@ -127,15 +127,15 @@ describe("Stundennachweis (#417)", () => {
     expect(timesheetPdfData(doc({ entries: [twenty(9500), twenty(12_000)] })).totals.at(-1)).toEqual({ label: "Stunden gesamt", value: "0:40 (0,666 Std.)" });
   });
 
-  it("ergibt ein PDF mit Dateinamen aus der Rechnungsnummer, ohne Zeichen, die in Dateinamen nicht gehen", () => {
-    const nachweis = timesheetPdf(doc({ number: "RE/2026/042", seller: gmbhSeller }));
+  it("ergibt ein PDF mit Dateinamen aus der Rechnungsnummer, ohne Zeichen, die in Dateinamen nicht gehen", async () => {
+    const nachweis = await timesheetPdf(doc({ number: "RE/2026/042", seller: gmbhSeller }));
     expect(nachweis?.filename).toBe("Stundennachweis-RE-2026-042.pdf");
     expect(Buffer.from(nachweis!.pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
-    expect(timesheetPdf(doc({ language: "en" }))?.filename).toBe("Timesheet-2026-042.pdf");
+    expect((await timesheetPdf(doc({ language: "en" })))?.filename).toBe("Timesheet-2026-042.pdf");
   });
 
   it("Titel als Überschrift H1 und im Fenster, das Logo mit dem Firmennamen als Alternativtext (#2399, #2497)", async () => {
-    const nachweis = timesheetPdf(doc({ logo: { data: BEISPIEL_PNG, format: "png" } }));
+    const nachweis = await timesheetPdf(doc({ logo: { data: BEISPIEL_PNG, format: "png" } }));
     expect(await lesbar(nachweis!.pdf)).toEqual({ h1: ["Stundennachweis"], bilder: [sampleSeller.name], fenstertitel: true });
   });
 
@@ -144,13 +144,13 @@ describe("Stundennachweis (#417)", () => {
     expect(footer[0]!.slice(0, 2)).toEqual([sampleSeller.name, "Inh. Erika Beispiel"]);
   });
 
-  it("ohne Einträge gibt es keinen Nachweis", () => {
-    expect(timesheetPdf(doc({ entries: [] }))).toBeNull();
+  it("ohne Einträge gibt es keinen Nachweis", async () => {
+    expect(await timesheetPdf(doc({ entries: [] }))).toBeNull();
   });
 
-  it.skipIf(!hasPoppler)("gibt den Fußspalten ihre Breite wie die Rechnung: Die IBAN steht in einer Zeile (#1649)", () => {
+  it.skipIf(!hasPoppler)("gibt den Fußspalten ihre Breite wie die Rechnung: Die IBAN steht in einer Zeile (#1649)", async () => {
     const options = { ...DEFAULT_OPTIONS, footerCustom: true, footerColumns: ["{telefon}", "Geschäftskonto {bank}, IBAN {iban}", "{steuernummer}"] };
-    const woerter = pdfWords(timesheetPdf(doc({ options }))!.pdf);
+    const woerter = pdfWords((await timesheetPdf(doc({ options })))!.pdf);
     const konto = woerter.find((wort) => wort.text === "Geschäftskonto")!;
     const zeile = woerter.filter((wort) => Math.abs(wort.y0 - konto.y0) < 1 && wort.x0 >= konto.x0).map((wort) => wort.text);
     expect(zeile.join(" ")).toContain("IBAN DE89 3704 0044 0532 0130 00");
@@ -158,7 +158,7 @@ describe("Stundennachweis (#417)", () => {
 
   // Projekt und Tätigkeit dürfen je 200 Zeichen haben (server/functions/leistungen.ts); das PDF ist ab dem Festschreiben
   // gesperrt, ein verdeckter Satz bliebe also. Prüft die Kästen aller Wörter: keine zwei überlappen.
-  it.skipIf(!hasPoppler)("lange Projekte, Wörter und Adressen brechen um, statt in die Nachbarspalte zu laufen", () => {
+  it.skipIf(!hasPoppler)("lange Projekte, Wörter und Adressen brechen um, statt in die Nachbarspalte zu laufen", async () => {
     const lang: TimesheetEntry[] = [
       {
         workedOn: "2026-10-01",
@@ -170,34 +170,34 @@ describe("Stundennachweis (#417)", () => {
       { workedOn: "2026-10-02", minutes: 60, description: "Abstimmung", project: "Wartung", hourlyRateCents: 14_000 },
     ];
     const seller = { ...sampleSeller, email: "buchhaltung.rechnungseingang.abteilung@sehr-lange-domain-beispiel.example" };
-    expect(ueberlappendeWoerter(pdfWords(timesheetPdf(doc({ entries: lang, seller }))!.pdf))).toEqual([]);
+    expect(ueberlappendeWoerter(pdfWords((await timesheetPdf(doc({ entries: lang, seller })))!.pdf))).toEqual([]);
   });
 
   // TDD-Review #2390, Runde 2: Ein Wort, das ungetrennt nicht in die Spalte passt, bekam hinter jedem Zeichen ein U+200B,
   // auch wenn die Silbentrennung es untergebracht hätte. Das U+200B steht in der Textebene, Suchen und Kopieren finden das
   // Wort dann nicht mehr; umbrochen wurde mitten im Wort ohne Trennstrich.
-  it.skipIf(!hasPoppler)("ein langes zusammengesetztes Wort trennt die Silbentrennung, ohne Umbruchzeichen in der Textebene", () => {
+  it.skipIf(!hasPoppler)("ein langes zusammengesetztes Wort trennt die Silbentrennung, ohne Umbruchzeichen in der Textebene", async () => {
     const zusammengesetzt: TimesheetEntry[] = [
       { workedOn: "2026-10-01", minutes: 90, description: "Konzeption", project: "Digitalisierungsstrategieberatung", hourlyRateCents: 9500 },
       { workedOn: "2026-10-02", minutes: 90, description: "Abstimmung", project: "Portal", hourlyRateCents: 14_000 },
     ];
-    const pdf = timesheetPdf(doc({ entries: zusammengesetzt }))!.pdf;
+    const pdf = (await timesheetPdf(doc({ entries: zusammengesetzt })))!.pdf;
     expect(pdfText(pdf)).not.toContain("​");
     expect(ueberlappendeWoerter(pdfWords(pdf))).toEqual([]);
   });
 
-  it.skipIf(!hasPoppler)("ein Wort ohne Trennstelle bricht in der Zelle trotzdem um, statt in die Nachbarspalte zu laufen", () => {
+  it.skipIf(!hasPoppler)("ein Wort ohne Trennstelle bricht in der Zelle trotzdem um, statt in die Nachbarspalte zu laufen", async () => {
     const ohneTrennstelle: TimesheetEntry[] = [
       { workedOn: "2026-10-01", minutes: 90, description: "Abstimmung", project: "4711081500004711081500004711081500004711", hourlyRateCents: 9500 },
       { workedOn: "2026-10-02", minutes: 90, description: "Abstimmung", project: "Portal", hourlyRateCents: 14_000 },
     ];
-    expect(ueberlappendeWoerter(pdfWords(timesheetPdf(doc({ entries: ohneTrennstelle }))!.pdf))).toEqual([]);
+    expect(ueberlappendeWoerter(pdfWords((await timesheetPdf(doc({ entries: ohneTrennstelle })))!.pdf))).toEqual([]);
   });
 
-  it.skipIf(!hasPoppler)("auch der lange Zahlenteil einer Projektkennung bleibt in der Projektspalte", () => {
+  it.skipIf(!hasPoppler)("auch der lange Zahlenteil einer Projektkennung bleibt in der Projektspalte", async () => {
     const nummer = "4711081500004711081500004711081500004711";
     const projekt = [{ ...entries[0]!, project: `Projekt-${nummer}` }, entries[1]!];
-    const woerter = pdfWords(timesheetPdf(doc({ entries: projekt }))!.pdf);
+    const woerter = pdfWords((await timesheetPdf(doc({ entries: projekt })))!.pdf);
     const nachbarspalte = woerter.find((wort) => wort.text === "Tätigkeit")!;
     const projektspalte = woerter.find((wort) => wort.text === "Projekt")!;
     const zweiteZeile = woerter.find((wort) => wort.text === "02.10.2026")!;
@@ -206,8 +206,8 @@ describe("Stundennachweis (#417)", () => {
     for (const teil of teile) expect(teil.x1).toBeLessThan(nachbarspalte.x0);
   });
 
-  it.skipIf(!hasPoppler)("das PDF trägt Kopf, Einträge, Summe und den Fuß mit den Pflichtangaben der GmbH", () => {
-    const text = pdfText(timesheetPdf(doc({ number: "RE/2026/042", seller: gmbhSeller }))!.pdf);
+  it.skipIf(!hasPoppler)("das PDF trägt Kopf, Einträge, Summe und den Fuß mit den Pflichtangaben der GmbH", async () => {
+    const text = pdfText((await timesheetPdf(doc({ number: "RE/2026/042", seller: gmbhSeller })))!.pdf);
     expect(text).toContain("Stundennachweis");
     expect(text).toMatch(/Zur Rechnung\s+RE\/2026\/042 vom 02\.11\.2026/);
     expect(text).toMatch(/01\.10\.2026\s+Portal\s+Konzeption Schnittstelle\s+1:30/);
@@ -229,21 +229,21 @@ describe("Stundennachweis (#417)", () => {
 
     it("trägt den Vermerk auf jeder Seite über dem Inhalt, der festgeschriebene Nachweis keinen", async () => {
       const viele = Array.from({ length: 80 }, (_, i) => ({ ...entries[i % entries.length]! }));
-      const nachweis = buildTimesheetDraftPdf({ ...entwurf, entries: viele });
+      const nachweis = await buildTimesheetDraftPdf({ ...entwurf, entries: viele });
       const layers = await draftLayers(nachweis!.pdf);
       expect(layers.length).toBeGreaterThan(1);
       expect(layers.every((l) => l.marked && l.overContent)).toBe(true);
-      expect((await draftLayers(timesheetPdf(doc({ entries: viele }))!.pdf)).some((l) => l.marked)).toBe(false);
+      expect((await draftLayers((await timesheetPdf(doc({ entries: viele })))!.pdf)).some((l) => l.marked)).toBe(false);
     });
 
-    it("Dateiname wie beim Rechnungsentwurf, nach Sprache; ohne Einträge keiner", () => {
-      expect(buildTimesheetDraftPdf(entwurf)?.filename).toBe("Stundennachweis-Entwurf-2026-11-02.pdf");
-      expect(buildTimesheetDraftPdf({ ...entwurf, language: "en" })?.filename).toBe("Timesheet-Draft-2026-11-02.pdf");
-      expect(buildTimesheetDraftPdf({ ...entwurf, entries: [] })).toBeNull();
+    it("Dateiname wie beim Rechnungsentwurf, nach Sprache; ohne Einträge keiner", async () => {
+      expect((await buildTimesheetDraftPdf(entwurf))?.filename).toBe("Stundennachweis-Entwurf-2026-11-02.pdf");
+      expect((await buildTimesheetDraftPdf({ ...entwurf, language: "en" }))?.filename).toBe("Timesheet-Draft-2026-11-02.pdf");
+      expect(await buildTimesheetDraftPdf({ ...entwurf, entries: [] })).toBeNull();
     });
 
-    it.skipIf(!hasPoppler)("das PDF nennt den Entwurf statt einer Nummer", () => {
-      const text = pdfText(buildTimesheetDraftPdf(entwurf)!.pdf);
+    it.skipIf(!hasPoppler)("das PDF nennt den Entwurf statt einer Nummer", async () => {
+      const text = pdfText((await buildTimesheetDraftPdf(entwurf))!.pdf);
       expect(text).toMatch(/Zur Rechnung\s+Entwurf vom 02\.11\.2026/);
       expect(text).not.toContain("2026-042");
     });
@@ -263,9 +263,9 @@ describe("Uhrzeiten im Stundennachweis (#2572)", () => {
     expect(timesheetPdfData(doc({ language: "en", entries: mitZeit })).rows[0]![0]).toBe("1 Oct 2026 9:00–10:30");
   });
 
-  it.skipIf(!hasPoppler)("stehen im PDF, ohne sich mit der langen Tätigkeit zu überlappen", () => {
+  it.skipIf(!hasPoppler)("stehen im PDF, ohne sich mit der langen Tätigkeit zu überlappen", async () => {
     const lang = { ...mitZeit[0]!, project: "Warenwirtschaftsschnittstellenprojekt", description: "Abstimmung ".repeat(30) };
-    const pdf = timesheetPdf(doc({ entries: [lang] }))!.pdf;
+    const pdf = (await timesheetPdf(doc({ entries: [lang] })))!.pdf;
     expect(pdfText(pdf)).toContain("9:00–10:30");
     expect(ueberlappendeWoerter(pdfWords(pdf))).toEqual([]);
   });
