@@ -16,7 +16,8 @@ export const FUNKTIONEN = [
   {
     id: "elsterhinweise",
     label: "ELSTER-Hinweise in der Übersicht",
-    wirkung: "Hinweis zu ERiC, Aufgabe und Zeile zum ELSTER-Zertifikat. Aus, wenn die Steuerberatung die Meldungen abgibt.",
+    wirkung:
+      "Hinweis zu ERiC, Aufgabe und Zeile zum ELSTER-Zertifikat, unter Umsatzsteuer der Vorschlag zur Dauerfristverlängerung. Aus, wenn die Steuerberatung die Meldungen abgibt.",
   },
 ] as const;
 

@@ -39,6 +39,7 @@ export {
   submitDauerfrist,
   type DauerfristOverview,
 } from "./dauerfrist.ts";
+export { dauerfristNichtAnbieten } from "./dauerfrist-anbieten.ts";
 export { ladeGezahlteSondervorauszahlungen } from "./sondervorauszahlung-gezahlt.ts";
 export { loadZmProtocol, submitZm, zmAbgabe, zmOverview, zmZeitraeume, zmSubmissions, type ZmOverview } from "./zm.ts";
 export { VatError } from "./vat.ts";

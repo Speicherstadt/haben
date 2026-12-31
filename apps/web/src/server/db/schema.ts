@@ -603,6 +603,18 @@ export const vatExtensions = pgTable(
   (t) => [check("vat_extensions_from_month", sql`${t.fromMonth} between 1 and 12`)],
 );
 
+/**
+ * „Nicht mehr vorschlagen“ am Hinweis auf die Dauerfristverlängerung (#4345), je Abgabeart: Monatlich kostet sie eine
+ * Sondervorauszahlung, vierteljährlich nichts. Nach einem Wechsel fragt Haben deshalb einmal neu.
+ */
+export const vatExtensionDismissals = pgTable("vat_extension_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  frequency: text("frequency", { enum: ["monatlich", "vierteljaehrlich"] })
+    .notNull()
+    .unique(),
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Prüfungen und Übermittlungen des Antrags auf Dauerfristverlängerung bzw. der Sondervorauszahlung (USt 1 H), nur anhängen */
 export const vatExtensionSubmissions = pgTable(
   "vat_extension_submissions",

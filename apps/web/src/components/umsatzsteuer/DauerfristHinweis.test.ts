@@ -1,0 +1,92 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DauerfristHinweis, dauerfristHinweisText } from "./DauerfristHinweis.tsx";
+import type { Overview } from "./dauerfrist-formular.ts";
+
+const bereich = vi.hoisted(() => ({ aktiv: true }));
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useRouter: () => ({ invalidate: vi.fn() }),
+}));
+vi.mock("@tanstack/react-start", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-start")>()),
+  useServerFn: (fn: unknown) => fn,
+}));
+vi.mock("../../lib/use-bereich.ts", () => ({ useBereichAktiv: (id: string) => id !== "elsterhinweise" || bereich.aktiv }));
+vi.mock("../../server/functions/dauerfrist.ts", () => ({ dismissDauerfristHinweis: vi.fn() }));
+
+const januar = { year: 2027, month: 1 };
+const monatlich = {
+  year: 2027,
+  frequency: "monatlich",
+  termin: { zeitraum: januar, datum: "2027-02-10" },
+  active: false,
+  beginn: januar,
+  zeitraeume: [],
+  own: null,
+  sent: false,
+  vorschlag: { betrag: 400_000, vorauszahlungen: 4_400_000, angerechnet: 0, months: 12, periods: 12, fehlend: [] },
+  anbieten: true,
+  submissions: [],
+  unklar: null,
+} satisfies Overview;
+const quartal = { ...monatlich, frequency: "vierteljaehrlich", termin: null, beginn: { year: 2027, month: 41 } } satisfies Overview;
+
+const text = (overview: Overview) => dauerfristHinweisText(overview).replaceAll("\u00a0", " ");
+
+describe("Hinweis auf die Dauerfristverlängerung: was sie bringt und kostet (#4345)", () => {
+  it("vierteljährlich: ohne Sondervorauszahlung", () => {
+    expect(text(quartal)).toBe("Du kannst jede Voranmeldung einen Monat später abgeben und zahlen, ohne Sondervorauszahlung.");
+  });
+
+  it("monatlich: Betrag, Termin und Abzug der Sondervorauszahlung", () => {
+    expect(text(monatlich)).toBe(
+      "Du kannst jede Voranmeldung einen Monat später abgeben und zahlen. Dafür zahlst du einmal im Jahr eine Sondervorauszahlung, für 2027 sind es 4.000,00 €. Fällig ist sie mit dem Antrag, spätestens am 10.02.2027. In der letzten Voranmeldung des Jahres wird sie abgezogen.",
+    );
+  });
+
+  it("monatlich nach einem Vorjahr mit Überschuss: 0 €", () => {
+    expect(text({ ...monatlich, vorschlag: { ...monatlich.vorschlag, betrag: 0 } })).toContain("für 2027 sind es 0,00 €.");
+  });
+
+  // Ein Betrag aus einem Teil der Voranmeldungen wäre zu niedrig
+  it.each([
+    ["keine Voranmeldung des Vorjahres da", { betrag: null, fehlend: [{ year: 2026, month: 12 }] }],
+    ["eine Voranmeldung des Vorjahres fehlt", { betrag: 390_000, fehlend: [{ year: 2026, month: 12 }] }],
+  ])("monatlich, %s: die Regel statt eines Betrags", (_, teil) => {
+    const satz = text({ ...monatlich, vorschlag: { ...monatlich.vorschlag, ...teil } });
+    expect(satz).toContain("eine Sondervorauszahlung: ein Elftel der Vorauszahlungen des Vorjahres. Fällig ist sie");
+    expect(satz).not.toContain("€");
+  });
+
+  it("monatlich ohne Vorjahr: die erwarteten Vorauszahlungen (§ 47 Abs. 3 UStDV)", () => {
+    expect(text({ ...monatlich, vorschlag: null })).toContain("ein Elftel der Vorauszahlungen, die du für dieses Jahr erwartest. Fällig ist sie");
+  });
+});
+
+describe("Hinweis auf die Dauerfristverlängerung: wann er dasteht (#4345)", () => {
+  beforeEach(() => {
+    bereich.aktiv = true;
+  });
+  const html = (overview: Overview, kleinunternehmer = false) =>
+    renderToStaticMarkup(createElement(DauerfristHinweis, { overview, kleinunternehmer, onAntrag: () => {} }));
+
+  it("mit dem Weg zum Antrag und „Nicht mehr vorschlagen“", () => {
+    expect(html(quartal)).toMatch(/<button[^>]*>Zum Antrag<\/button><button[^>]*>Nicht mehr vorschlagen<\/button>/);
+  });
+
+  it.each([
+    ["wenn der Server ihn nicht anbietet", { anbieten: false }, false],
+    ["bei Befreiung", { frequency: "keine" }, false],
+    ["solange unklar ist, ob der Antrag angekommen ist", { unklar: {} }, false],
+    ["für Kleinunternehmer", {}, true],
+  ] as const)("nicht %s", (_, teil, kleinunternehmer) => {
+    expect(html({ ...quartal, ...teil } as Overview, kleinunternehmer)).toBe("");
+  });
+
+  it("nicht, wenn die Steuerberatung die Meldungen abgibt", () => {
+    bereich.aktiv = false;
+    expect(html(monatlich)).toBe("");
+  });
+});
