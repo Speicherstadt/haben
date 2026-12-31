@@ -29,7 +29,7 @@ const HINWEISE: Partial<Record<string, string>> = {
 };
 
 // Eigener Render-Prozess: Fotos und Seitenbilder brauchen länger als die Vorschau der Editoren und hielten sie auf. Er
-// endet kurz nach dem letzten Beleg, denn „haben export“ wartet auf ihn
+// endet kurz nach dem letzten Beleg und gibt den Speicher frei, den Fotos brauchen
 const renderer = createRenderClient({ timeoutMs: 30_000, idleMs: 5_000, maxMemoryBytes: MAX_SPEICHER });
 
 /** `gescheitert`: Die Rechnung hätte sich abbilden lassen sollen; HEIC und XML gehören nicht dazu */

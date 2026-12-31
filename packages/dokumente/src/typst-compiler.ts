@@ -16,20 +16,12 @@ const FONT_FILES = [
 ];
 const FONTS = FONT_FILES.map((file) => join(PACKAGE_DIR, "fonts", file));
 
-let compiler: NodeCompiler | undefined;
-
 /** Compiler mit den Schriften der Belege und eigenen (#1376); Typst liest nur Dateien unter workspace */
 export function createCompiler(workspace: string, eigene: readonly Uint8Array[] = []): NodeCompiler {
   return NodeCompiler.create({
     workspace,
     fontArgs: [{ fontBlobs: [...FONTS.map((path) => readFileSync(path)), ...eigene.map((bytes) => Buffer.from(bytes))] }],
   });
-}
-
-/** Nur für Tests: Die App setzt nie selbst, sondern über setzeVorlage (satz.ts) im Render-Prozess */
-export function getCompiler(): NodeCompiler {
-  compiler ??= createCompiler(join(PACKAGE_DIR, "templates"));
-  return compiler;
 }
 
 /** Bei PDFs genügt einer: Gemessen sind zehn nicht schneller, brauchen bei 1.000 Positionen aber 1,5 statt 0,8 GB */
@@ -57,15 +49,6 @@ export function compileTo<T>(
   } finally {
     // Auch nach einem Fehler, sonst behält Typst jeden gescheiterten Versuch im Speicher
     typst.evictCache(keep);
-  }
-}
-
-/** Setzt im eigenen Prozess; nur für Tests, siehe getCompiler */
-export function compileWith(typst: NodeCompiler, template: string, data: unknown, date: string, label: string): Uint8Array {
-  try {
-    return compileTo(typst, template, data, KEEP_PDF, (document) => exportPdf(typst, document, date));
-  } catch (error) {
-    throw new Error(`${label} konnte nicht erzeugt werden: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
 }
 

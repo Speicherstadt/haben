@@ -11,7 +11,8 @@ import { type QuoteDocument, quotePdfData } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { type SheetData, sheetText } from "./sheet-text.ts";
 import type { InvoiceDocument, InvoiceFormat } from "./types.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 // Textzeile zwischen den Positionen (#1210): Text nach einer Position, ohne Nummer, Menge und Preis. Eine Position nach

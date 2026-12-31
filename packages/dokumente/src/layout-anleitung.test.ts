@@ -10,7 +10,8 @@ import { BEISPIEL_DATEIEN, BEISPIEL_PNG, layoutBeispiele } from "./layout-beispi
 import { ANGABE_BEISPIEL, GERUEST, layoutAnleitung, TYPST_VERSION } from "./layout-anleitung.ts";
 import { fehlendeAngaben, ungenutztePflichtfelder } from "./layout-pflicht.ts";
 import { lesbar } from "./test-pdf.ts";
-import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { createCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 
 const hinweis = "Feldvertrag geändert? `bun scripts/feldvertrag/schreiben.ts` schreibt Skill und Doku neu.";
 

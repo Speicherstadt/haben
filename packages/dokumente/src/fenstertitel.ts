@@ -4,10 +4,10 @@
  * Typst schreibt den Eintrag nur beim Export als PDF/UA-1, Haben braucht aber PDF/A-3b (ZUGFeRD), und die Bindung nimmt
  * genau einen Standard. Deshalb kommt er hier dazu, wie Typst ihn bei PDF/UA-1 schreibt.
  *
- * Synchron und ohne PDF-Bibliothek, weil compileWith synchron ist: Typst schreibt den Katalog und das Info-Verzeichnis
- * unkomprimiert und eine klassische Querverweistabelle. Die Zeile kommt in den Katalog; was danach steht, rückt um
- * ihre Länge nach hinten, also wachsen die Einträge der Tabelle hinter der Einfügestelle und startxref um so viel. Alles
- * andere (Info, XMP, Zeitstempel, ID) bleibt Byte für Byte, dieselben Eingaben ergeben also weiter dasselbe PDF.
+ * Ohne PDF-Bibliothek, das genügt: Typst schreibt den Katalog und das Info-Verzeichnis unkomprimiert und eine
+ * klassische Querverweistabelle. Die Zeile kommt in den Katalog; was danach steht, rückt um ihre Länge nach hinten, also
+ * wachsen die Einträge der Tabelle hinter der Einfügestelle und startxref um so viel. Alles andere (Info, XMP,
+ * Zeitstempel, ID) bleibt Byte für Byte, dieselben Eingaben ergeben also weiter dasselbe PDF.
  */
 
 const EINTRAG = "\n    /DisplayDocTitle true";

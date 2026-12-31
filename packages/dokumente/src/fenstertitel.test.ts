@@ -10,7 +10,8 @@ import { renderInvoiceDraftPdf } from "./pdf.ts";
 import { buildQuoteDraftPdf, buildQuotePdf } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { lesbar } from "./test-pdf.ts";
-import { compileWith, createCompiler } from "./typst-compiler.ts";
+import { compileWith } from "./test-compiler.ts";
+import { createCompiler } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 /*

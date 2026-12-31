@@ -588,7 +588,6 @@
 1 packages/dokumente/src/schrift-info.ts let shortened
 1 packages/dokumente/src/schrift-info.ts let t
 1 packages/dokumente/src/schrift-info.ts let trimmed
-1 packages/dokumente/src/typst-compiler.ts let compiler
 1 packages/elster/src/bankverbindung.ts let rest
 1 packages/elster/src/ebilanz/taxonomie.ts let current
 1 packages/elster/src/ebilanz/taxonomie.ts let factor

@@ -37,7 +37,7 @@ export {
   templateInputs,
   type DraftPdf,
 } from "./pdf.ts";
-export { createRenderClient, packageCacheRoot, RenderAbbruch, type RenderClient } from "./render-client.ts";
+export { createRenderClient, packageCacheRoot, type RenderClient, RenderProcessError } from "./render-client.ts";
 export type { RenderedSheet, RenderFont, RenderJob } from "./render-protocol.ts";
 export { SchriftFehler, schriftInfo, type SchriftInfo } from "./schrift-info.ts";
 export { dunningSheetText, type DunningSheetData, sheetText, type SheetData, type SheetTextPart } from "./sheet-text.ts";

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import { BEISPIEL_DATEIEN, BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { type QuoteDocument, quotePdfData } from "./quote.ts";
 import { sampleDocument } from "./samples.ts";
-import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { createCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 import { templateInputs } from "./vorlage-eingaben.ts";
 
 // Optionale und alternative Positionen sagen auf dem Blatt, dass sie nicht zur Angebotssumme zählen (#358): die eingebauten

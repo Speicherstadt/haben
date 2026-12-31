@@ -9,7 +9,8 @@ import { BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { renderInvoicePdf } from "./pdf.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { lesbar } from "./test-pdf.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
  * Getaggtes PDF (#2399): Der Titel des Belegs ist eine Überschrift H1, das Logo trägt den Firmennamen als Alternativtext,
