@@ -1,6 +1,7 @@
-import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import { currentYear, day, SESSION, YEAR } from "./daten.ts";
+import { expect, type Browser, type Locator, type Page, type Route, test } from "@playwright/test";
+import { ANONYMOUS, currentYear, day, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
+import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { planSperre } from "./plan-sperre.ts";
@@ -524,3 +525,226 @@ test("Planung: „Zurück“ und gleich wieder „Vor“, während der Vorschlag
   await bilder(page, 10);
   await expect(feld).toHaveValue("50");
 });
+
+/** Erfundene Buchung für die Bearbeitungsfälle; gibt die Adresse und den Monat für die späteren Eingaben zurück. */
+async function planBuchung(page: Page, text: string, konto: string, betrag: string) {
+  const [jahr, monat] = day(0).split("-").map(Number) as [number, number];
+  const datum = new Date(Date.UTC(jahr, monat - 2, 15));
+  await gehe(page, "/buchungen/neu");
+  const form = page.getByRole("form", { name: "Manuelle Buchung" });
+  await form.getByLabel("Datum").fill(datum.toISOString().slice(0, 10));
+  await form.getByLabel("Buchungstext").fill(text);
+  await form.getByLabel("Konto Zeile 1").fill(konto);
+  await form.getByLabel("Soll Zeile 1").fill(betrag);
+  await form.getByLabel("Konto Zeile 2").fill("1890");
+  await form.getByLabel("Haben Zeile 2").fill(betrag);
+  await form.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(text) })).toBeVisible();
+  return {
+    url: page.url(),
+    text,
+    monatName: new Intl.DateTimeFormat("de-DE", { month: "long", timeZone: "UTC" }).format(datum),
+  };
+}
+
+async function planBuchungStornieren(page: Page, buchung: { url: string; text: string }) {
+  await gehe(page, buchung.url);
+  const row = page.getByRole("row", { name: new RegExp(buchung.text) });
+  const aufklappen = row.getByRole("button", { name: "Buchungszeilen anzeigen" });
+  if (await aufklappen.count()) await aufklappen.click();
+  const stornieren = row.getByRole("button", { name: `${buchung.text} stornieren` });
+  if (!(await stornieren.count())) return;
+  await stornieren.click();
+  await mitServerAufrufen(page, () => page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click());
+}
+
+test("Planung: Bearbeiten mit Kostenart-Reglern, Hand-0, Quellen-Banner und geprüfter neuer Vorbelegung", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    const steuern = await planBuchung(page, `Plan bearbeiten Steuern ${JAHR}`, "4320", "120,00");
+    buchungen.push(steuern);
+    buchungen.push(await planBuchung(page, `Plan bearbeiten Versicherung ${JAHR}`, "4360", "120,00"));
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+
+    const bearbeiten = page.getByRole("region", { name: "Monatswerte bearbeiten" });
+    await expect(bearbeiten).toBeVisible();
+    const reglerSteuern = bearbeiten.getByLabel("Veränderung Steuern vom Einkommen und Ertrag in %");
+    const reglerVersicherung = bearbeiten.getByLabel("Veränderung Versicherungen und Beiträge in %");
+    const monatSteuern = bearbeiten.getByLabel(`Steuern vom Einkommen und Ertrag ${steuern.monatName} ${JAHR} in €`, { exact: true });
+    const monatVersicherung = bearbeiten.getByLabel(`Versicherungen und Beiträge ${steuern.monatName} ${JAHR} in €`, { exact: true });
+    await expect(monatSteuern).toHaveValue("120,00");
+    await expect(monatVersicherung).toHaveValue("120,00");
+
+    // Nur die gewählte Kostenart ändert sich; feste Werte und die andere Kostenart bleiben außen vor.
+    await reglerSteuern.fill("10");
+    await mitServerAufrufen(page, () => reglerSteuern.press("Enter"));
+    await expect(monatSteuern).toHaveValue("132,00");
+    await expect(monatVersicherung).toHaveValue("120,00");
+    await expect(reglerVersicherung).toHaveValue("0");
+    await reglerSteuern.fill("0");
+    await mitServerAufrufen(page, () => reglerSteuern.press("Enter"));
+    await expect(monatSteuern).toHaveValue("120,00");
+
+    // Eine echte 0 ist ein Hand-Wert; leer nimmt genau diesen Monat zur Vorbelegung zurück.
+    await monatSteuern.fill("0");
+    await mitServerAufrufen(page, () => monatSteuern.press("Enter"));
+    await expect(monatSteuern).toHaveValue("0,00");
+    await expect(monatSteuern.locator("xpath=../..")).toContainText("Von Hand");
+    await monatSteuern.fill("");
+    await mitServerAufrufen(page, () => monatSteuern.press("Enter"));
+    await expect(monatSteuern).toHaveValue("120,00");
+    await expect(monatSteuern.locator("xpath=../..")).not.toContainText("Von Hand");
+    await monatSteuern.fill("0");
+    await mitServerAufrufen(page, () => monatSteuern.press("Enter"));
+    await expect(monatSteuern).toHaveValue("0,00");
+
+    // Eine neue Quelle löst nur den Hinweis aus. Erst die sichtbare Vorschau, danach das Speichern ändert den Plan.
+    buchungen.push(await planBuchung(page, `Plan bearbeiten neue Quelle ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    const banner = page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" });
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText("unverändert");
+    const bearbeitenNachQuelle = page.getByRole("region", { name: "Monatswerte bearbeiten" });
+    const versicherungVorher = bearbeitenNachQuelle.getByLabel(`Versicherungen und Beiträge ${steuern.monatName} ${JAHR} in €`, { exact: true });
+    await expect(versicherungVorher).toHaveValue("120,00");
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
+    const vorschau = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" });
+    await expect(vorschau).toContainText("Noch nicht gespeichert");
+    await expect(vorschau.getByRole("table", { name: "Änderungen in der Vorschau" })).toContainText("180,00");
+    await expect(versicherungVorher).toHaveValue("120,00");
+    await mitServerAufrufen(page, () => vorschau.getByRole("button", { name: "Neu vorbelegen speichern" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} neu vorbelegt.` })).toBeVisible();
+    const nachher = page.getByRole("region", { name: "Monatswerte bearbeiten" });
+    await expect(nachher.getByLabel(`Versicherungen und Beiträge ${steuern.monatName} ${JAHR} in €`, { exact: true })).toHaveValue("180,00");
+    const handNachher = nachher.getByLabel(`Steuern vom Einkommen und Ertrag ${steuern.monatName} ${JAHR} in €`, { exact: true });
+    await expect(handNachher).toHaveValue("0,00");
+    await expect(handNachher.locator("xpath=../..")).toContainText("Von Hand");
+    await expect(banner).toHaveCount(0);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const buchung of buchungen.reverse()) await planBuchungStornieren(page, buchung);
+  }
+});
+
+const PLAN_KANZLEI = { name: "Kanzlei Planung E2E", email: "planung-kanzlei@example.com", password: "kanzlei-passwort-e2e" };
+
+async function planEinladungslink(owner: Page, label: string) {
+  await gehe(owner, "/einstellungen?bereich=sicherheit");
+  await owner.getByLabel("Bezeichnung").fill(label);
+  await sitzungAuffrischen();
+  await owner.getByRole("button", { name: "Einladungslink erzeugen" }).click();
+  const link = owner.getByRole("textbox", { name: /Einladungslink für/ });
+  await expect(link).toHaveValue(/\/einladung\//);
+  return link.inputValue();
+}
+
+/** Den erfolgreichen Request des Inhabers mitlesen, um ihn mit der Sitzung der Steuerberatung zu wiederholen. */
+async function planServerFnMitlesen(owner: Page, click: () => Promise<void>) {
+  const gespannt = owner.waitForRequest((request) => request.url().includes("/_serverFn/") && request.method() === "POST");
+  await click();
+  const request = await gespannt;
+  const headers = await request.allHeaders();
+  for (const name of ["cookie", "host", "content-length", "origin"]) delete headers[name];
+  await expect(owner.getByRole("region", { name: "Neu vorbelegen: Vorschau" })).toBeVisible();
+  return { url: request.url(), headers, body: request.postData() ?? "" };
+}
+
+async function planZugangAufraeumen(owner: Page, redeemed: boolean) {
+  await gehe(owner, "/einstellungen?bereich=sicherheit");
+  if (!redeemed) {
+    const einladung = owner.locator(".history-row", { hasText: PLAN_KANZLEI.name }).filter({ has: owner.getByRole("button", { name: "Zurückziehen" }) });
+    if (await einladung.count()) await einladung.getByRole("button", { name: "Zurückziehen" }).click();
+    return;
+  }
+  const aktionen = owner.getByRole("button", { name: `Aktionen für ${PLAN_KANZLEI.name}` });
+  const row = owner.locator(".history-row", { hasText: PLAN_KANZLEI.email }).filter({ has: aktionen });
+  if (!(await row.count())) return;
+  await aktionen.click();
+  await row.getByRole("menuitem", { name: "Entfernen" }).click();
+  await mitServerAufrufen(owner, () => owner.getByRole("dialog").getByRole("button", { name: "Entfernen" }).click());
+}
+
+test("Planung: Bearbeiten bleibt der Steuerberatung ohne Banner, Felder und Live-Entwurf verboten", async ({ page: owner, browser }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  let context: Awaited<ReturnType<Browser["newContext"]>> | undefined;
+  let redeemed = false;
+  try {
+    buchungen.push(await planBuchung(owner, `Plan Rolle Ausgang ${JAHR}`, "4360", "120,00"));
+    await gehe(owner, adresse);
+    await mitServerAufrufen(owner, () => owner.getByRole("button", { name: "Plan anlegen" }).click());
+    buchungen.push(await planBuchung(owner, `Plan Rolle Quelle ${JAHR}`, "4360", "60,00"));
+    await gehe(owner, adresse);
+    await expect(owner.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    const url = await planEinladungslink(owner, PLAN_KANZLEI.name);
+    context = await browser.newContext(ANONYMOUS);
+    const stb = await context.newPage();
+    await gehe(stb, url);
+    await stb.getByLabel("Name").fill(PLAN_KANZLEI.name);
+    await stb.getByLabel("E-Mail").fill(PLAN_KANZLEI.email);
+    await stb.getByLabel("Passwort").fill(PLAN_KANZLEI.password);
+    await stb.getByRole("button", { name: "Zugang anlegen" }).click();
+    await stb.getByRole("link", { name: "Später" }).click();
+    await stb.waitForURL(/\/steuerberatung$/);
+    redeemed = true;
+
+    await gehe(stb, adresse);
+    await expect(plan(stb, "Plan")).toBeVisible();
+    await expect(stb.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toHaveCount(0);
+    await expect(stb.getByRole("region", { name: "Monatswerte bearbeiten" })).toHaveCount(0);
+    await expect(stb.getByRole("button", { name: "Neu vorbelegen", exact: true })).toHaveCount(0);
+    await expect(stb.getByText("Noch nicht gespeichert")).toHaveCount(0);
+
+    await gehe(owner, adresse);
+    // Derselbe Live-Vorschau-Request, den der Inhaber eben stellen durfte, wird mit ihrer Sitzung abgelehnt.
+    const call = await planServerFnMitlesen(owner, () => owner.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
+    const answer = await stb.evaluate(async ({ url: anfrage, headers, body }) => {
+      const response = await fetch(anfrage, { method: "POST", headers, body, credentials: "include" });
+      return { status: response.status, text: await response.text() };
+    }, call);
+    expect(answer.status).toBe(403);
+    expect(answer.text).toContain("Lesezugriff");
+    expect(answer.text).not.toContain("Noch nicht gespeichert");
+    expect(answer.text).not.toContain('"diff"');
+  } finally {
+    await context?.close();
+    await planZugangAufraeumen(owner, redeemed);
+    await gehe(owner, adresse);
+    if (await owner.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(owner);
+    for (const buchung of buchungen.reverse()) await planBuchungStornieren(owner, buchung);
+  }
+});
+
+// Im Pull Request dunkel und am Handy, nachts alle vier Kombinationen.
+for (const modus of kombinationen(["hell", "dunkel"] as const, (m) => m === "dunkel"))
+  for (const [name, groesse] of kombinationen(
+    [
+      ["Desktop", { width: 1440, height: 900 }],
+      ["Handy", HANDY],
+    ] as const,
+    ([gerät]) => gerät === "Handy",
+  ))
+    test(`Planung: Bearbeiten (${name}, ${modus}) bleibt zugänglich und ohne Seiten-Overflow`, async ({ page }) => {
+      await page.addInitScript((m) => localStorage.setItem("haben-modus", m), modus);
+      await page.setViewportSize(groesse);
+      const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=raum`;
+      await gehe(page, adresse);
+      try {
+        await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+        const bearbeiten = page.getByRole("region", { name: "Monatswerte bearbeiten" });
+        await expect(bearbeiten).toBeVisible();
+        await expect(bearbeiten.getByLabel("Veränderung Raumkosten in %")).toBeVisible();
+        await expect(bearbeiten.getByLabel(`Raumkosten Januar ${JAHR} in €`, { exact: true })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+        expect(await axeVerstoesse(page)).toEqual([]);
+      } finally {
+        if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+      }
+    });
