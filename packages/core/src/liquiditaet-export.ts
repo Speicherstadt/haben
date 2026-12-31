@@ -98,7 +98,7 @@ export function liquiditaetToCsv(e: LiquiditaetExport): string {
     z.ausgaenge,
     z.ende,
     z.tiefpunkt,
-    datumDeutsch(z.tiefpunktDatum),
+    z.tiefpunktDatum,
     ...(mitSzenario ? [z.endeOhneSzenario ?? ""] : []),
   ];
   for (const z of e.zeitraeume) rows.push(zeile(z));
