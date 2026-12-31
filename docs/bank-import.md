@@ -49,7 +49,7 @@ Hier liest du die Umsätze eines Kontos aus der Exportdatei deiner Bank ein.
 
 Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen.
 
-- Endet eine CSV-Datei mitten in einer Zeile, wurde sie vermutlich nicht vollständig heruntergeladen. Haben lehnt sie ab; lade sie bei der Bank neu herunter. Mit [Spaltenzuordnung](bank-spaltenzuordnung.md) lässt es nur die abgebrochene Zeile weg.
+- Endet eine CSV-Datei mitten in einer Zeile, wurde sie vermutlich nicht vollständig heruntergeladen. Haben lehnt sie ab; lade sie bei der Bank neu herunter. Mit [Spaltenzuordnung](bank-spaltenzuordnung.md) lässt es nur die abgebrochene Zeile weg. Fehlt nur das Ende eines Textes in der letzten Spalte, ist das nicht immer zu erkennen.
 - Vorgemerkte Umsätze überspringt Haben und meldet ihre Anzahl.
 - Hinweise zu einzelnen Zeilen oder Umsätzen nennt Haben bis zum hundertsten einzeln, danach nur ihre Zahl.
 - Weist eine CAMT-Datei einen Abgang als Rückgabe aus, steht das als Buchungsart am Umsatz, mit dem Grund der Bank (etwa „Rückgabe AM04“).

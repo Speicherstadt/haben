@@ -58,9 +58,9 @@ Reicht der vorige Import über den Anfang der neuen Datei hinaus, kommt ein Hinw
 
 ### Erster Import eines Kontos
 
-Zur ersten Datei gibt es keinen Endsaldo, an dem Haben fehlende Umsätze erkennt. Nach dem Import stehen deshalb Anzahl, Zeitraum und Summe da, bei einer Datei mit Endsaldo auch der Kontostand vor dem ersten Umsatz, berechnet aus Endsaldo und Umsätzen. Vergleiche die Zahlen mit deiner Bank: Weicht der Kontostand davor ab, fehlen Umsätze in der Datei. Lade sie dann neu herunter und importiere sie noch einmal; schon vorhandene Umsätze überspringt Haben.
+Zur ersten Datei gibt es keinen Endsaldo, an dem Haben fehlende Umsätze erkennt. Nach dem Import stehen deshalb Anzahl, erster und letzter Tag und die Summe der Umsätze da, bei einer Datei mit Endsaldo auch der Kontostand vor dem ersten Umsatz, berechnet aus Endsaldo und Umsätzen.
 
-Bankumsätze müssen vollständig sein (GoBD vom 28.11.2019, Rz. 36 und 40).
+Vergleiche die Zahlen mit deiner Bank, denn die Umsätze müssen vollständig sein (GoBD, [BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 36 und 40). Weicht der Kontostand davor ab, fehlen Umsätze in der Datei. Lade sie dann neu herunter und importiere sie noch einmal; schon vorhandene Umsätze überspringt Haben.
 
 ## Unveränderlichkeit
 

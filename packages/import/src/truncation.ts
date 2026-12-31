@@ -39,7 +39,7 @@ function endsInsideValue(earlier: string[][], last: string[]): boolean {
 export function truncationReason(rows: string[][], layout: RowLayout, end: CsvEnd): string | null {
   const last = rows.at(-1);
   if (last === undefined || end === "line-break") return null;
-  if (end === "open-quote") return "das Anführungszeichen ist nicht geschlossen";
+  if (end === "open-quote") return "am Ende fehlt ein Anführungszeichen";
   if (isBlankRow(last)) return null;
   const earlier = rows.slice(0, -1).filter((row) => !isBlankRow(row));
   const expected = earlier.reduce((least, row) => Math.min(least, row.length), layout.width);

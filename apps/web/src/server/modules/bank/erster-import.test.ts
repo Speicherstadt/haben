@@ -41,15 +41,40 @@ describe.skipIf(!testDatabaseUrl)("Erster Dateiimport eines Kontos (Postgres, #4
   it("nennt mit Endsaldo auch den berechneten Stand davor, beim zweiten Import nichts mehr (DKB)", async () => {
     const datei = { bytes: fixture("dkb-neu.csv"), filename: "dkb.csv" };
     const erster = await bank.importStatement(actor, datei, null);
-    const [gespeichert] = await sql`select period_from, period_to, opening_balance, closing_balance from bank_imports`;
+    const [gespeichert] = await sql`select period_from::text, period_to::text, opening_balance, closing_balance from bank_imports`;
+    const [tage] = await sql`select min(booking_date)::text as von, max(booking_date)::text as bis from bank_transactions`;
     expect(erster.ersterImport).toEqual({
       ...(await summeImKonto(erster.accountId)),
-      von: gespeichert!.period_from,
-      bis: gespeichert!.period_to,
+      ...tage,
       salden: { davor: Number(gespeichert!.opening_balance), danach: Number(gespeichert!.closing_balance) },
     });
     expect(erster.ersterImport!.anzahl).toBeGreaterThan(1);
     expect((await bank.importStatement(actor, datei, erster.accountId)).ersterImport).toBeUndefined();
+  });
+
+  it("nennt die Tage der Umsätze, nicht den Zeitraum im Kopf der Datei", () => {
+    const umsatz = (bookingDate: string) => ({ bookingDate, amount: 100, currency: "EUR", counterpartyName: "Kundin A", purpose: "" });
+    const transactions = [umsatz("2026-10-20"), umsatz("2026-10-05")];
+    expect(eckdaten({ format: "dkb-csv", currency: "EUR", warnings: [], transactions, periodFrom: "2026-10-01", periodTo: "2026-10-31" })).toMatchObject({
+      von: "2026-10-05",
+      bis: "2026-10-20",
+    });
+  });
+
+  it("nennt die Eckdaten auch, wenn vorher Umsätze von Hand eingetragen sind", async () => {
+    const konto = await bank.createAccount(actor, { name: "Girokonto", iban: IBAN });
+    const { umsatzEintragen } = await import("./von-hand.ts");
+    const eintrag = {
+      id: crypto.randomUUID(),
+      bankAccountId: konto.id,
+      bookingDate: "2020-01-02",
+      amount: 500,
+      counterpartyName: "Kundin A",
+      purpose: "Rechnung",
+    };
+    await umsatzEintragen(actor, eintrag);
+    const erster = await bank.importStatement(actor, { bytes: fixture("n26.csv"), filename: "n26.csv" }, konto.id);
+    expect(erster.ersterImport).toMatchObject({ anzahl: erster.added });
   });
 
   it("nennt ohne Endsaldo Anzahl, Zeitraum und Summe (N26)", async () => {

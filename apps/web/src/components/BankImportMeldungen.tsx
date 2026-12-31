@@ -33,10 +33,10 @@ const umsatzAnzahl = (anzahl: number) => (anzahl === 1 ? "1 Umsatz" : `${anzahl}
 function ersterImportMeldungen(r: Importiert): ImportMessage[] {
   const erster = r.ersterImport;
   if (!erster) return [];
-  const eckdaten = `Erster Import für ${r.accountName}, ${umsatzAnzahl(erster.anzahl)} vom ${datumsspanne(erster)}, zusammen ${formatEuro(erster.summe)}.`;
+  const eckdaten = `Erster Import für ${r.accountName}: ${umsatzAnzahl(erster.anzahl)} vom ${datumsspanne(erster)}, zusammen ${formatEuro(erster.summe)}.`;
   const vergleich = erster.salden
-    ? `Kontostand davor ${formatEuro(erster.salden.davor)} (berechnet), danach ${formatEuro(erster.salden.danach)}. Vergleiche das mit deiner Bank: Ob Umsätze fehlen, erkennt Haben beim ersten Import nicht.`
-    : "Die Datei nennt keinen Kontostand. Vergleiche Anzahl und Summe mit deiner Bank: Ob Umsätze fehlen, erkennt Haben ohne Kontostand nicht.";
+    ? `Kontostand vor dem ${formatDate(erster.von)}: ${formatEuro(erster.salden.davor)} (berechnet), danach ${formatEuro(erster.salden.danach)}. Vergleiche die Zahlen mit deiner Bank: Beim ersten Import erkennt Haben fehlende Umsätze nicht immer.`
+    : "Vergleiche Anzahl und Summe mit deiner Bank: Ohne passenden Kontostand in der Datei erkennt Haben fehlende Umsätze nicht.";
   return [{ tone: "info", text: `${r.filename}: ${eckdaten} ${vergleich}` }];
 }
 
