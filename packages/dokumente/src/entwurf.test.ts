@@ -60,24 +60,24 @@ describe("draftFilename", () => {
 
 describe("renderInvoiceDraftPdf", () => {
   it("trägt den Vermerk auf jeder Seite, über dem Inhalt", async () => {
-    const { pdf } = renderInvoiceDraftPdf(draftOf({ lines: longLines }));
+    const { pdf } = await renderInvoiceDraftPdf(draftOf({ lines: longLines }));
     const layers = await draftLayers(pdf);
     expect(layers.length).toBeGreaterThan(1);
     expect(layers.every((l) => l.marked && l.overContent)).toBe(true);
   });
 
   it("das endgültige PDF hat keinen Vermerk", async () => {
-    const layers = await draftLayers(renderInvoicePdf(sampleDocument({ lines: longLines })));
+    const layers = await draftLayers(await renderInvoicePdf(sampleDocument({ lines: longLines })));
     expect(layers.some((l) => l.marked)).toBe(false);
   });
 
-  it("ist ein PDF/A-3b mit Dateinamen nach Belegart und Sprache", () => {
-    const de = renderInvoiceDraftPdf(draftOf());
+  it("ist ein PDF/A-3b mit Dateinamen nach Belegart und Sprache", async () => {
+    const de = await renderInvoiceDraftPdf(draftOf());
     expect(Buffer.from(de.pdf).toString("latin1")).toContain("<pdfaid:part>3</pdfaid:part>");
     expect(de.filename).toBe("Rechnung-Entwurf-2026-10-02.pdf");
-    expect(renderInvoiceDraftPdf({ ...draftOf(), language: "en" }).filename).toBe("Invoice-Draft-2026-10-02.pdf");
-    expect(renderInvoiceDraftPdf({ ...draftOf(), variant: "abschlag" }).filename).toBe("Abschlagsrechnung-Entwurf-2026-10-02.pdf");
-    expect(renderInvoiceDraftPdf(draftOf({ kind: "korrektur" })).filename).toBe("Rechnungskorrektur-Entwurf-2026-10-02.pdf");
+    expect((await renderInvoiceDraftPdf({ ...draftOf(), language: "en" })).filename).toBe("Invoice-Draft-2026-10-02.pdf");
+    expect((await renderInvoiceDraftPdf({ ...draftOf(), variant: "abschlag" })).filename).toBe("Abschlagsrechnung-Entwurf-2026-10-02.pdf");
+    expect((await renderInvoiceDraftPdf(draftOf({ kind: "korrektur" }))).filename).toBe("Rechnungskorrektur-Entwurf-2026-10-02.pdf");
   });
 
   it("zeigt ENTWURF statt einer Nummer, auch im GiroCode-Text nichts Bezahlbares", () => {
@@ -91,7 +91,7 @@ describe("renderInvoiceDraftPdf", () => {
 
 describe("buildQuoteDraftPdf", () => {
   it("Angebot mit Vermerk auf jeder Seite", async () => {
-    const draft = buildQuoteDraftPdf({ ...draftOf({ lines: longLines }), validUntil: "2026-11-01" });
+    const draft = await buildQuoteDraftPdf({ ...draftOf({ lines: longLines }), validUntil: "2026-11-01" });
     expect(draft.filename).toBe("Angebot-Entwurf-2026-10-02.pdf");
     const layers = await draftLayers(draft.pdf);
     expect(layers.length).toBeGreaterThan(1);
@@ -101,11 +101,11 @@ describe("buildQuoteDraftPdf", () => {
 
 describe("buildDunningDraftPdf", () => {
   it("Mahnung mit Vermerk, die festgehaltene ohne", async () => {
-    const draft = buildDunningDraftPdf(dunning);
+    const draft = await buildDunningDraftPdf(dunning);
     const pdf = await PDFDocument.load(draft.pdf, { updateMetadata: false });
     expect(pdf.getTitle()).toBe("Entwurf – Zahlungserinnerung zur Rechnung 2026-034");
     expect(draft.filename).toBe("Zahlungserinnerung-Entwurf-2026-10-20.pdf");
     expect((await draftLayers(draft.pdf)).every((l) => l.marked && l.overContent)).toBe(true);
-    expect((await draftLayers(buildDunningPdf(dunning))).some((l) => l.marked)).toBe(false);
+    expect((await draftLayers(await buildDunningPdf(dunning))).some((l) => l.marked)).toBe(false);
   });
 });

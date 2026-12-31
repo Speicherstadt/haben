@@ -16,6 +16,7 @@ import { pdfText } from "./test-pdf-text.ts";
  */
 
 const BREITE_NULL = "\u200b";
+const SYSTEMSCHRIFT_SETZT_ES = (await unprintableCharacter("東")) === null;
 
 describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (Postgres)", () => {
   let foreign: typeof import("./fremdrechnung.ts");
@@ -213,7 +214,7 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
     });
   });
 
-  describe.skipIf(unprintableCharacter("東") === null)("Zeichen, die das PDF nicht setzen kann (sofern keine Systemschrift 東 setzt)", () => {
+  describe.skipIf(SYSTEMSCHRIFT_SETZT_ES)("Zeichen, die das PDF nicht setzen kann (sofern keine Systemschrift 東 setzt)", () => {
     const FELDER = [
       ["number", "Rechnungsnummer", "2026-034", "2026-東"],
       ["buyerOrderReference", "Bestellnummer", "PO-1", "PO-東"],
@@ -248,14 +249,14 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
       if (text !== null) for (const teil of ["★", "Łódź GmbH", "PO-✔", "№ 7/", "☎"]) expect(text).toContain(teil);
     }, 30_000);
 
-    it("nennt ein zusammengesetztes Zeichen ganz und ein Steuerzeichen nur mit seinem Code", () => {
-      expect(invoices.zeichenProblem("RE-東\u{e0100}")).toBe("enthält das Zeichen „東\u{e0100}“ (U+6771 U+E0100), das Haben nicht drucken kann");
-      expect(invoices.zeichenProblem("RE\u0007")).toBe("enthält das Zeichen U+0007, das Haben nicht drucken kann");
+    it("nennt ein zusammengesetztes Zeichen ganz und ein Steuerzeichen nur mit seinem Code", async () => {
+      expect(await invoices.zeichenProblem("RE-東\u{e0100}")).toBe("enthält das Zeichen „東\u{e0100}“ (U+6771 U+E0100), das Haben nicht drucken kann");
+      expect(await invoices.zeichenProblem("RE\u0007")).toBe("enthält das Zeichen U+0007, das Haben nicht drucken kann");
     });
 
-    it("sieht sich von einem übergroßen Namen aus einer E-Rechnung nur den Anfang an", () => {
-      expect(invoices.zeichenProblem(`${"★".repeat(200)}東`)).toBeNull();
-      expect(invoices.zeichenProblem(`${"★".repeat(199)}東`)).toContain("東");
+    it("sieht sich von einem übergroßen Namen aus einer E-Rechnung nur den Anfang an", async () => {
+      expect(await invoices.zeichenProblem(`${"★".repeat(200)}東`)).toBeNull();
+      expect(await invoices.zeichenProblem(`${"★".repeat(199)}東`)).toContain("東");
     });
 
     it("die Übernahme kommt mit der Verbindung ihrer Transaktion aus, auch wenn sie ein Zeichen ablehnt", async () => {

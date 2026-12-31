@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { glypheFehlt } from "./ersatzzeichen.ts";
 import { pdfData, renderInvoiceDraftPdf, renderInvoicePdf } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
+import { characterInPdf } from "./satz.ts";
 import type { InvoiceDocument, InvoiceKind } from "./types.ts";
-import { characterInPdf } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 /*
@@ -24,8 +24,8 @@ function beleg(kind: InvoiceKind, over: Partial<InvoiceDocument> = {}): InvoiceD
   };
 }
 
-describe.skipIf(characterInPdf("東"))("Ersatzzeichen in Storno und Korrektur (#4418), wo keine Systemschrift 東 setzt", () => {
-  it("Storno: alle Texte der Rechnung, Zeilenumbrüche bleiben", () => {
+describe.skipIf(await characterInPdf("東"))("Ersatzzeichen in Storno und Korrektur (#4418), wo keine Systemschrift 東 setzt", () => {
+  it("Storno: alle Texte der Rechnung, Zeilenumbrüche bleiben", async () => {
     const [position] = sampleDocument({ kind: "storno", lines: [zeile("x")] }).lines;
     const doc = beleg("storno", {
       lines: [{ ...position!, description: "Rechnung 2026-東\nzweite Zeile" }],
@@ -38,40 +38,34 @@ describe.skipIf(characterInPdf("東"))("Ersatzzeichen in Storno und Korrektur (#
     expect(data).not.toMatch(/[東京]/);
     for (const text of ["Rechnung 2026-□ vom", "□□ GmbH", "Weg □", "Rechnung 2026-□\\nzweite Zeile", "PO-□", "□ Lager", "Steuerfrei □"])
       expect(data).toContain(text);
-    expect(() => renderInvoicePdf(doc)).not.toThrow();
+    await expect(renderInvoicePdf(doc)).resolves.toBeDefined();
   });
 
-  it("Korrektur: nur, was der Entwurf nicht ändern lässt (Nummer und Käufer der Rechnung); eigener Text scheitert wie sonst", () => {
+  it("Korrektur: nur, was der Entwurf nicht ändern lässt (Nummer und Käufer der Rechnung); eigener Text scheitert wie sonst", async () => {
     const data = JSON.stringify(pdfData(beleg("korrektur")));
     expect(data).not.toMatch(/[東京]/);
     expect(data).toContain("2026-□");
-    expect(() => renderInvoiceDraftPdf(beleg("korrektur"))).not.toThrow();
-    expect(() => renderInvoicePdf(beleg("korrektur", { references: { buyerOrder: "PO-東" } }))).toThrow(/could not be displayed/);
+    await expect(renderInvoiceDraftPdf(beleg("korrektur"))).resolves.toBeDefined();
+    await expect(renderInvoicePdf(beleg("korrektur", { references: { buyerOrder: "PO-東" } }))).rejects.toThrow(/could not be displayed/);
   });
 
-  it("Rechnung: ersetzt nichts, auch wenn sie eine andere ersetzt, außer deren Nummer", () => {
+  it("Rechnung: ersetzt nichts, auch wenn sie eine andere ersetzt, außer deren Nummer", async () => {
     const { corrects, buyer } = beleg("rechnung");
-    expect(() => renderInvoicePdf({ ...sampleDocument(), buyer, ersatzzeichen: true })).toThrow(/could not be displayed/);
-    expect(() => renderInvoicePdf({ ...sampleDocument(), ...(corrects ? { corrects } : {}), ersatzzeichen: true })).not.toThrow();
+    await expect(renderInvoicePdf({ ...sampleDocument(), buyer, ersatzzeichen: true })).rejects.toThrow(/could not be displayed/);
+    await expect(renderInvoicePdf({ ...sampleDocument(), ...(corrects ? { corrects } : {}), ersatzzeichen: true })).resolves.toBeDefined();
   });
 
-  it("ersetzt auch, was Typst nur auf manchem Rechner setzt, denn der zweite Versuch muss gelingen", () => {
+  it("ersetzt auch, was Typst nur auf manchem Rechner setzt, denn der zweite Versuch muss gelingen", async () => {
     const doc = beleg("storno", { corrects: { number: "PO-✧ v\u20d7", issueDate: "2026-09-30" } });
     expect(pdfData(doc).title).toContain("Stornorechnung");
     expect(JSON.stringify(pdfData(doc))).toContain("PO-□ □");
-    expect(() => renderInvoicePdf(doc)).not.toThrow();
+    await expect(renderInvoicePdf(doc)).resolves.toBeDefined();
   });
 
-  it("im ersten Versuch bleibt alles stehen, denn die Schrift eines eigenen Layouts druckt es womöglich", () => {
+  it("im ersten Versuch bleibt alles stehen, denn die Schrift eines eigenen Layouts druckt es womöglich", async () => {
     const doc = beleg("storno", { ersatzzeichen: false });
     expect(JSON.stringify(pdfData(doc))).toContain("東京 GmbH");
-    const fehler = (() => {
-      try {
-        return renderInvoicePdf(doc);
-      } catch (error) {
-        return error;
-      }
-    })();
+    const fehler = await renderInvoicePdf(doc).catch((error: unknown) => error);
     expect(glypheFehlt(fehler)).toBe(true);
     expect(glypheFehlt(new Error("Rechnung 1 unvollständig"))).toBe(false);
   });

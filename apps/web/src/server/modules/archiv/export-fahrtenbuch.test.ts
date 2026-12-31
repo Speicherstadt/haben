@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Fahrtenbuch als Datei (Postgres, #1092)", () 
   beforeEach(async () => {
     await leeren(sql)`truncate trips, vehicles, journal_lines, journal_entries, company, seals, audit_log, audit_chain cascade`;
     await sql`insert into company (id, name) values (1, 'Muster IT')`;
-    vi.mocked(buildTripLogPdf).mockReset().mockReturnValue(new TextEncoder().encode("%PDF-"));
+    vi.mocked(buildTripLogPdf).mockReset().mockResolvedValue(new TextEncoder().encode("%PDF-"));
     requireUser.mockReset().mockResolvedValue({ id: actor });
   });
 

@@ -12,7 +12,9 @@ import { pdfText } from "./test-pdf-text.ts";
  * die Tests.
  */
 
-describe.skipIf(!testDatabaseUrl || unprintableCharacter("東") === null)("Briefe zu einer Rechnung mit nicht druckbarer Nummer (Postgres)", () => {
+const SYSTEMSCHRIFT_SETZT_ES = (await unprintableCharacter("東")) === null;
+
+describe.skipIf(!testDatabaseUrl || SYSTEMSCHRIFT_SETZT_ES)("Briefe zu einer Rechnung mit nicht druckbarer Nummer (Postgres)", () => {
   let rechnungen: typeof import("./index.ts");
   let dunning: typeof import("./dunning.ts");
   let foreign: typeof import("./fremdrechnung.ts");

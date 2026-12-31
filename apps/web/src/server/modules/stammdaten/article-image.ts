@@ -28,7 +28,7 @@ export async function checkArticleImage(data: Uint8Array): Promise<void> {
   if (Math.max(masse.breite, masse.hoehe) > ARTIKELBILD_PIXEL) {
     throw new ArticleImageError(`Das Bild darf höchstens ${ARTIKELBILD_PIXEL} Pixel breit und hoch sein.`);
   }
-  if (!embedsInPdf({ data, format })) {
+  if (!(await embedsInPdf({ data, format }))) {
     throw new ArticleImageError("Das Bild lässt sich nicht in ein PDF einbetten. Speichere es als PNG oder als JPEG in RGB.");
   }
 }

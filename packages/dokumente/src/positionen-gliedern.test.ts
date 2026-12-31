@@ -11,7 +11,8 @@ import { confirmationPdfData, deliveryNotePdfData } from "./order.ts";
 import { pdfData, renderInvoicePdf } from "./pdf.ts";
 import { type QuoteDocument, quotePdfData } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
-import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { createCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 import { type SheetData, sheetText } from "./sheet-text.ts";
 import { templateInputs } from "./vorlage-eingaben.ts";
 import type { InvoiceDocument, InvoiceFormat } from "./types.ts";
@@ -181,8 +182,8 @@ describe("Text für Screenreader", () => {
 });
 
 describe.skipIf(!hasPoppler)("Auf dem Blatt", () => {
-  it("zeigt Überschriften und Zwischensumme, aber keinen ausgeblendeten Preis", () => {
-    const text = pdfText(renderInvoicePdf(gegliedert(rechnung())));
+  it("zeigt Überschriften und Zwischensumme, aber keinen ausgeblendeten Preis", async () => {
+    const text = pdfText(await renderInvoicePdf(gegliedert(rechnung())));
     expect(text).toContain("Paket Website");
     expect(text).toContain("Zusätzlich");
     expect(text).toMatch(/Zwischensumme[^\S\n]+2\.880,00\s€/);

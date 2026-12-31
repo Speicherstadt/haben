@@ -206,7 +206,7 @@ export function offeneRechnungenPdfData(uebersicht: OffeneRechnungenDocument) {
 }
 
 /** Übersicht als PDF/A-3b */
-export function buildOffeneRechnungenPdf(doc: OffeneRechnungenDocument): Uint8Array {
+export function buildOffeneRechnungenPdf(doc: OffeneRechnungenDocument): Promise<Uint8Array> {
   return renderBlattPdf("offene-rechnungen.typ", offeneRechnungenPdfData(doc), doc.date, "Übersicht offener Rechnungen", doc);
 }
 

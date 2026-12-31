@@ -55,15 +55,15 @@ describe("Steuerbescheinigung als PDF (Muster II)", () => {
     expect(rows[kist + 1]).toEqual({ label: "kirchensteuererhebende Religionsgemeinschaft", value: "römisch-katholisch" });
   });
 
-  it("erzeugt ein PDF/A-3b", () => {
-    const pdf = buildSteuerbescheinigungPdf({ bescheinigung: bescheinigung(9) });
+  it("erzeugt ein PDF/A-3b", async () => {
+    const pdf = await buildSteuerbescheinigungPdf({ bescheinigung: bescheinigung(9) });
     const text = Buffer.from(pdf).toString("latin1");
     expect(text.slice(0, 5)).toBe("%PDF-");
     expect(text).toContain("<pdfaid:part>3</pdfaid:part>");
   });
 
   it("Titel als Überschrift H1 und im Fenster, das Logo mit dem Namen des Ausstellers als Alternativtext (#2399, #2497)", async () => {
-    const pdf = buildSteuerbescheinigungPdf({ bescheinigung: bescheinigung(0), logo: { data: BEISPIEL_PNG, format: "png" } });
+    const pdf = await buildSteuerbescheinigungPdf({ bescheinigung: bescheinigung(0), logo: { data: BEISPIEL_PNG, format: "png" } });
     expect(await lesbar(pdf)).toEqual({ h1: ["Steuerbescheinigung"], bilder: ["Nordlicht Software GmbH"], fenstertitel: true });
   });
 });
