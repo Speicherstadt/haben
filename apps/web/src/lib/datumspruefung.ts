@@ -1,5 +1,5 @@
 import { addDays, addMonths, parseIso } from "./date-input.ts";
-import { formatDate, formatLongDate } from "./format.ts";
+import { formatLongDate } from "./format.ts";
 import { jahrFehler } from "./jahre.ts";
 
 export type Datumsstand = { heute: string; beginn: string | null };
@@ -13,7 +13,7 @@ export function datumsfrage(tag: string | null, { heute, beginn }: Datumsstand):
       : tag < addMonths(heute, -12)
         ? "mehr als zwölf Monate zurück"
         : beginn && tag < beginn
-          ? `vor dem Beginn der Bücher am ${formatDate(beginn)}`
+          ? "vor dem Beginn der Bücher"
           : null;
   return grund ? `Stimmt das Datum? ${formatLongDate(tag)} liegt ${grund}.` : null;
 }

@@ -3016,7 +3016,9 @@ summary { cursor: pointer; min-height: 24px; }
 .confirm-dialog[open] { display: flex; flex-direction: column; }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .confirm-dialog > h2 { flex: none; margin: 0; padding: 24px 24px 8px; font-size: 18px; }
-.confirm-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 0 24px 24px; font-size: 14px; }
+.confirm-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 24px 24px; font-size: 14px; }
+.confirm-dialog-body:focus-visible { outline-offset: -2px; }
+.confirm-dialog-content { display: flex; flex-direction: column; gap: 8px; }
 /* Griff eines Blatts von unten (SheetGrip), sichtbar nur in Handybreite */
 .sheet-grip { display: none; flex: none; justify-content: center; padding: 8px 0; touch-action: none; cursor: grab; }
 .sheet-grip::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); }

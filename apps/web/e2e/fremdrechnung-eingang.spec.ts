@@ -546,6 +546,7 @@ test("Auffällige Tage am Beleg und beim Festschreiben einer Rechnung (#4416)", 
   await page.getByLabel("Rechnungsnummer").fill("MF-4416");
   const tag = page.getByLabel("Belegdatum", { exact: true });
   await tag.fill("2006-05-01");
+  await expect(tag).toHaveAccessibleDescription(/1\. Mai 2006/);
   await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
   await nettoEintragen(page, "38,57");
   await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
@@ -554,10 +555,11 @@ test("Auffällige Tage am Beleg und beim Festschreiben einer Rechnung (#4416)", 
   const zeile = page.getByRole("link", { name: /MF-4416/ }).first();
   await expect(zeile).toBeVisible();
   await expect(zeile).toContainText("Datum prüfen");
+  await expect(zeile).not.toContainText("Zu prüfen");
   await zeile.click();
   const formular = page.locator("#beleg-form");
   await expect(formular).toBeVisible();
-  await expect(formular).toContainText("1. Mai 2006");
+  await expect(tag).toHaveAccessibleDescription(/1\. Mai 2006/);
   const buchen = page.getByRole("button", { name: "Buchen", exact: true });
   await buchen.click();
   const dialog = page.getByRole("dialog", { name: "Beleg buchen?" });

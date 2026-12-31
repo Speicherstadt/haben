@@ -6,6 +6,16 @@ import { DocumentStatus } from "./DocumentStatus.tsx";
 const html = (props: Partial<Parameters<typeof DocumentStatus>[0]>) =>
   renderToStaticMarkup(createElement(DocumentStatus, { status: "neu", extractionStatus: "fertig", ...props }));
 
+it("konkretisiert nur den Status „Zu prüfen“ bei auffälligem Datum (#4416)", () => {
+  const markup = html({ datumPruefen: true, uploadedAt: "2026-12-17T10:00:00.000Z" });
+  expect(markup).toContain("Datum prüfen");
+  expect(markup).not.toContain("Zu prüfen");
+  expect(markup).toContain("hochgeladen 17.12.");
+  for (const props of [{ status: "wartend" }, { extractionStatus: "fehler" }, { keinBeleg: true }] as const) {
+    expect(html({ ...props, datumPruefen: true })).toBe(html(props));
+  }
+});
+
 describe("DocumentStatus bei Vorlagegrundlagen (#3298)", () => {
   it("nennt „In Vorlage übernommen“ statt „Zu prüfen“", () => {
     const markup = html({ inVorlage: true });

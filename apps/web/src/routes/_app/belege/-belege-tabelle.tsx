@@ -1,6 +1,5 @@
 import type { Kontenrahmen } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { Status } from "../../../components/Status.tsx";
 import { DocumentStatus, SOURCE_LABEL } from "../../../components/DocumentStatus.tsx";
 import { betragText, type BelegSpalte, kategorieText, lieferantText } from "../../../lib/belegliste.ts";
 import { useVorschauFenster, VorschauKnopf } from "../../../components/DokumentVorschau.tsx";
@@ -50,22 +49,20 @@ function BelegZeile({
   auslesung: Auslesung | null;
   onVorschau: (id: string, knopf: HTMLButtonElement) => void;
 }) {
-  const nummer = doc.invoiceNumber || doc.filename;
   return (
     <div className="doc-wrap">
       {auslesung && <BelegMarkierung id={doc.id} a={auslesung} label={lieferantText(doc)} />}
-      <VorschauKnopf bild={belegBild(doc.id, doc.mimeType)} name={`${lieferantText(doc)}, ${nummer}`} onOeffnen={(knopf) => onVorschau(doc.id, knopf)} />
+      <VorschauKnopf
+        bild={belegBild(doc.id, doc.mimeType)}
+        name={`${lieferantText(doc)}, ${doc.invoiceNumber || doc.filename}`}
+        onOeffnen={(knopf) => onVorschau(doc.id, knopf)}
+      />
       <Link to="/belege/$id" params={{ id: doc.id }} className="table-row document-cols">
         <div className="muted small">{doc.documentDate ? formatDate(doc.documentDate) : "–"}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
           <span className="ellipsis">{lieferantText(doc)}</span>
-          {doc.datumPruefen && (
-            <Status tone="warn" emphasis="notice" inline>
-              Datum prüfen
-            </Status>
-          )}
           <span className="small muted ellipsis">
-            {nummer}
+            {doc.invoiceNumber || doc.filename}
             {doc.recurringDocumentId ? " · Dauerbeleg" : doc.extractedBy ? ` · ${SOURCE_LABEL[doc.extractedBy]}` : ""}
           </span>
         </div>
@@ -89,6 +86,7 @@ function BelegZeile({
             abgelegtGrund={doc.abgelegtGrund}
             inVorlage={doc.inVorlage}
             kursMonat={doc.kursMonat}
+            datumPruefen={doc.datumPruefen}
           />
         </div>
       </Link>

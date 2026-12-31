@@ -14,6 +14,7 @@ import { Belegdaten } from "./-beleg-belegdaten.tsx";
 const zeichne = (referenzen: { buyerOrderReference: string; despatchAdviceReference: string }, gesperrt = false) =>
   renderToStaticMarkup(
     createElement(Belegdaten, {
+      datum: null,
       f: {
         fieldsDisabled: gesperrt,
         invoiceNumber: "PH-1",

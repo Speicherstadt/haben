@@ -481,8 +481,20 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   await expect(frage).toContainText("23,68 €");
   // Nur die ausgewählten Entwürfe erscheinen in der Datumsfrage (#4416).
   await expect(frage).toContainText(formatLongDate(issueDate));
-  await expect(frage.getByRole("listitem").filter({ hasText: "2638-1" })).toContainText("Nordwerk");
+  await expect(frage.getByText("2638-1", { exact: false })).toContainText("Nordwerk");
   await expect(frage).not.toContainText("2638-2");
+  // Auf kleinen Bildschirmen muss die Tastatur auch die letzten Zeilen erreichen (#4416).
+  const groesse = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 480 });
+  const inhalt = frage.getByRole("region", { name: "Angaben und Folgen" });
+  await expect(inhalt).toBeVisible();
+  await frage.getByRole("button", { name: "Abbrechen" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(inhalt).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(() => inhalt.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  if (groesse) await page.setViewportSize(groesse);
   // Abbrechen: So ändert der Test keine Nummern und keine Buchungen; das Festschreiben prüft entwuerfe-freigeben.test.ts
   await frage.getByRole("button", { name: "Abbrechen" }).click();
   await bereit.getByLabel("Alle auswählen").uncheck();

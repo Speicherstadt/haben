@@ -84,17 +84,11 @@ export function DocumentForm({
         </div>
       )}
 
-      {datum && (
-        <div className="banner" role="status">
-          <Icon name="alert" />
-          <span>{datum}</span>
-        </div>
-      )}
       {/* Passt die ausgewiesene Steuer nicht zu Netto × Satz (#2790): Hinweis, keine Sperre */}
       <SteuerSatzHinweis hinweise={steuerHinweiseAmBeleg(f, f.locked)} />
       <ERechnungHinweis stufe={eRechnungStufeAmBeleg(f, data)} vorsteuer={!kleinunternehmer && !data.ohneVorsteuerabzug} nurLesen={f.readOnly} />
 
-      <Belegdaten f={f} data={data} onZuordnen={aktionen.mitUmsatzBuchen} />
+      <Belegdaten f={f} data={data} datum={datum} onZuordnen={aktionen.mitUmsatzBuchen} />
 
       {/* Vorlagegrundlagen: abgelegt ohne Positionen; in Vorlage der Abschlag laut Schreiben und die Positionen eingeklappt zum Korrigieren (#3298, #3386) */}
       {data.zustand === "abgelegt" || data.zustand === "in_vorlage" ? (

@@ -811,7 +811,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       const id = await beleg({ documentDate: "2026-06-30" });
       const t = await token(["belege:buchen"]);
       const vorschau = await send(t, "GET", `/belege/${id}/buchungsvorschau`);
-      expect(vorschau.json).toMatchObject({ dateWarning: expect.stringContaining("vor dem Beginn der Bücher am 01.07.2026") });
+      expect(vorschau.json).toMatchObject({ dateWarning: expect.stringContaining("vor dem Beginn der Bücher") });
+      expect(vorschau.json!.dateWarning).not.toContain("01.07.2026");
       const v = vorschau.json!.version;
       const buchen = (confirmedDate?: string) => send(t, "POST", `/belege/${id}/buchen`, { version: v, confirmedDate });
       expect((await buchen()).status).toBe(409);
