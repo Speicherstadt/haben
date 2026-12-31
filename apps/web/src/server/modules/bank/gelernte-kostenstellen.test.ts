@@ -99,6 +99,30 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     expect(await kostenText("Dezember")).toBe("KOST1 100 · KOST2 P2");
   });
 
+  it("lernt je Bankkonto: Auf einem zweiten Konto gilt dessen Vorgabe, bis dort anders gebucht wurde", async () => {
+    await vorgabe({ defaultKost1Id: laden });
+    for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: laden, kost2Id: umbau });
+    const zweites = dkbCsv(
+      [
+        ["15.12.26", "Funknetz AG", "Shop eins", "-20,00"],
+        ["16.12.26", "Funknetz AG", "Shop zwei", "-20,00"],
+      ],
+      "DE02 1203 0000 0000 2020 51",
+    );
+    await bank.importStatement(actor, zweites, null);
+    const [shop] = await sql<
+      { id: string; name: string }[]
+    >`select a.id, a.name from bank_accounts a join bank_transactions t on t.bank_account_id = a.id where t.purpose = 'Shop eins'`;
+    // Die Buchungsart ist über beide Konten gelernt, die Kostenstelle nicht
+    expect(await kostenText("Shop eins")).toBe(null);
+    await bank.updateAccount(actor, { ...shop!, defaultKost1Id: werkstatt } as never);
+    expect(await kostenText("Shop eins")).toBe("KOST1 200 Werkstatt");
+    expect(await kostenText("Dezember")).toBe("KOST1 100 · KOST2 P1");
+    await telefon("Shop eins", { kost1Id: werkstatt, kost2Id: messe });
+    expect(await kostenText("Shop zwei")).toBe("KOST1 200 · KOST2 P2");
+    expect(await kostenText("Dezember")).toBe("KOST1 100 · KOST2 P1");
+  });
+
   it("bleibt nach Buchungen ohne Kostenstelle bei der Vorgabe des Kontos", async () => {
     for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: null, kost2Id: null });
     expect(await kostenText("Dezember")).toBe(null);
