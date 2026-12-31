@@ -15,7 +15,7 @@ import { leistungstagDerKette, nachLeistungBisZurRueckzahlung } from "../rechnun
 import { kleinunternehmerStand, lastDayOfMonth } from "../stammdaten/index.ts";
 import { entnahmeQuellenImJahr } from "./entnahme-quellen.ts";
 import { ausbuchungenNachLeistung, gehalteneMinderungen, rechnungenNachLeistung, type Rechnung, summe, type Taxes, type Zaehlt } from "./leistung-belege.ts";
-import { steuerfreiNachLeistung } from "./steuerfrei-nach-leistung.ts";
+import { steuerfreieRechnungenNachLeistung, steuerfreiNachLeistung } from "./steuerfrei-nach-leistung.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 import { kennzahlenAusDemJournal, steuerJeKost1ImJahr } from "./vat-journal.ts";
 
@@ -96,6 +96,13 @@ async function kleinunternehmerUmsaetze(period: VatPeriod, revenue: readonly Rev
     ...(await ausbuchungenNachLeistung(period, ["kleinunternehmer"], zaehlt.minderung, q)),
     ...(await gehalteneMinderungen(period, ["kleinunternehmer"], zaehlt.minderung, (r, taxes) => nachLeistungBisZurRueckzahlung(r, q, taxes), q)),
   ];
+}
+
+/** Was die Rechnungen `ids` nach dem Leistungstag zu Kz 43 und 48 des Zeitraums beitragen, neben dem Journal (voranmeldung-frage.ts) */
+export async function nachLeistungstag(period: VatPeriod, ids: ReadonlySet<string>, q: Db | Tx): Promise<Cents> {
+  if (ids.size === 0) return 0;
+  const quellen = [...(await steuerfreieRechnungenNachLeistung(period, q)), ...(await kleinunternehmerUmsaetze(period, [], q))];
+  return summe(quellen.filter((r) => ids.has(r.invoiceId)));
 }
 
 /** Entnahmen in Kz 81: Die Kennzahl gehört zur Behandlung „regulaer“ (Zuordnung je Behandlung wie in der Voranmeldung, #2557) */

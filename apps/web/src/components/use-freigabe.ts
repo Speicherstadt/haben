@@ -2,6 +2,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { abschlussText, aufteilen, type LaufDaten, ohneMailGruppen, PRUEFEN_JE_AUFRUF, type Pruefung, pruefText } from "../lib/freigabe.ts";
 import { alleUmschalten, arbeiteInPaketen, freigeben, nachsenden } from "../lib/freigabe-ablauf.ts";
+import { frageVoranmeldung, meldeGebucht } from "../lib/voranmeldung-rueckfrage.ts";
 import { checkFreigabe, getFreigabe, resendFreigabe, runFreigabe } from "../server/functions/entwuerfe-freigeben.ts";
 import { useArbeit } from "./use-arbeit.ts";
 
@@ -48,8 +49,17 @@ export function useFreigabe(lauf: LaufDaten, mailBereit: boolean) {
     arbeite(
       senden ? "Festschreiben und senden" : "Festschreiben",
       auswahl.length,
-      (steuerung) => freigeben({ lauf, auswahl, senden, aufruf: (data) => festschreiben({ data }), steuerung }),
+      (steuerung) =>
+        freigeben({
+          lauf,
+          auswahl,
+          senden,
+          aufruf: (data) => festschreiben({ data }),
+          frage: (betroffen) => frageVoranmeldung(betroffen, "festschreiben"),
+          steuerung,
+        }),
       (ende) => {
+        if (ende.geaendert.length > 0) meldeGebucht(ende.geaendert, "festschreiben");
         setPruefung(null);
         setErgebnis(ende.ergebnis);
         setMailFehler(ende.mailFehler);

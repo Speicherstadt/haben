@@ -6,12 +6,9 @@ import { z } from "zod";
 import {
   accountSchema,
   accountSettingsSchema,
-  allocate,
   allocateTransfer,
   allocateDirectDebitBatch,
   allocateDirectDebitReturn,
-  allocateSplit,
-  allocationSchema,
   gemeldeteVoranmeldungen,
   gemeldeteUstJahre,
   createAccount,
@@ -34,13 +31,10 @@ import {
   updateAccount,
   reverseAllocation,
   reverseAllocationSchema,
-  splitSchema,
   transactionDetail,
   transferSchema,
-  allocateWithRest,
   allocateFeesToDocument,
   feesSchema,
-  restSchema,
   reverseWriteOff,
   writeOff,
   writeOffSchema,
@@ -218,36 +212,12 @@ export const transferBetweenAccounts = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const allocateTransaction = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(allocationSchema)
-  .handler(async ({ data, context }) => {
-    await allocate(context.user.id, data);
-    return { ok: true };
-  });
-
 /** Notiz zu einer Direktbuchung ergänzen oder ändern (#2438) */
 export const saveAllocationNoteFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), note: noteSchema }))
   .handler(async ({ data, context }) => {
     await saveAllocationNote(context.user.id, data.id, data.note);
-    return { ok: true };
-  });
-
-export const splitTransaction = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(splitSchema)
-  .handler(async ({ data, context }) => {
-    await allocateSplit(context.user.id, data);
-    return { ok: true };
-  });
-
-export const allocateTransactionWithRest = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(restSchema)
-  .handler(async ({ data, context }) => {
-    await allocateWithRest(context.user.id, data);
     return { ok: true };
   });
 

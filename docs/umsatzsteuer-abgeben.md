@@ -100,7 +100,20 @@ In einem Jahr, dessen Abweichungen beim [Update auf das Journal](installation-up
 
 Eine beim Vermerk angenommene Rundung steht dort als Differenz bei Kz 83; die Berichtigung übernimmt sie nicht, sie rechnet Kz 83 aus ihren Werten. Stammt die Differenz aus der Übernahme, bleibt der gesendete Wert; war der gesendete Wert falsch, gehört die Korrektur in die Berichtigung ([§ 153 Abs. 1 Satz 1 Nr. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
 
-Festgeschrieben wird die Anmeldung, nicht der Monat: Buchungen im Monat sind danach weiter möglich. Ergeben sich daraus andere Kennzahlen als abgegeben, zeigt die Seite des Monats einen Hinweis mit den neuen Werten; prüfe dann, ob du eine berichtigte Anmeldung brauchst.
+### Buchen in einen abgegebenen Zeitraum
+
+Festgeschrieben wird die Anmeldung, nicht der Monat: Buchungen im Monat sind danach weiter möglich. Ändert eine Buchung die Kennzahlen einer abgegebenen oder vermerkten Voranmeldung, fragt Haben vorher nach und nennt Zeitraum und Wirkung. Das gilt, wenn du einen Beleg buchst, im Bankabgleich zuordnest oder Vorschläge bestätigst und wenn du Rechnungen festschreibst. Mehrere Buchungen auf einmal ergeben eine Frage.
+
+| Mit der Buchung | Was daraus folgt |
+| --- | --- |
+| steigt die Umsatzsteuer oder sinkt die Vorsteuer | Gemeldet war zu wenig: Berichtige unverzüglich ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)). |
+| steigt die Vorsteuer | Kam die Rechnung erst nach dem Zeitraum an, war die Voranmeldung richtig: Die Vorsteuer gehört in den Zeitraum, in dem du die Rechnung bekommen hast ([§ 15 Abs. 1 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html), UStAE 15.2 Abs. 2). Lag sie schon vor, kannst du berichtigen oder die Vorsteuer in der Jahreserklärung abziehen. |
+| sinkt die Umsatzsteuer | Gemeldet war zu viel: Du kannst berichtigen oder es in der Jahreserklärung ausgleichen. |
+| bleibt die Steuer gleich | Andere Kennzahlen ändern sich, etwa bei § 13b mit vollem Vorsteuerabzug: Prüfe, ob du berichtigen musst. |
+
+Haben zählt Vorsteuer nach dem Belegdatum. In den Zeitraum des Eingangs kommt sie nur mit [Werten von Hand](#werte-von-hand-ändern).
+
+Ohne Rückfrage buchen Kasse, übernommene Rechnungen, Storno, automatische Läufe, REST-API und KI-Assistenten. Weichen die Kennzahlen danach von den abgegebenen ab, zeigt die Seite des Zeitraums einen Hinweis mit den neuen Werten.
 
 ## Werte von Hand ändern
 

@@ -66,6 +66,9 @@ const beiIstZaehlt: Zaehlt = async (r, taxes) => {
   return anfang !== null && (await taxes.companyMode(anfang)) === "ist" && (await taxes.invoicePostingAllowed(r));
 };
 
+/** Rechnungen, Stornos und Korrekturen im Zeitraum ihrer Leistung, wenn ihre Kette in einem Jahr nach Ist beginnt */
+export const steuerfreieRechnungenNachLeistung = (period: VatPeriod, q: Db | Tx) => rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q);
+
 /**
  * Gehaltene Minderungen: bei Ist alle. Bei Soll die Voranmeldung nur die der abgezogenen Anzahlungen, den Rest bucht das
  * Journal; der Bericht je KOST1 auch dort alle aus dem Bestand und zieht dafür die Journalzeilen je Gruppe ab (#484)
@@ -158,7 +161,7 @@ async function kettenNachLeistung(revenue: readonly RevenueSource[], q: Db | Tx)
  */
 async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx, jeKost1 = false): Promise<RevenueSource[]> {
   return [
-    ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+    ...(await steuerfreieRechnungenNachLeistung(period, q)),
     ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
     ...(await gehalten(period, q, jeKost1)),
     ...(ist ? [] : await anzahlungenDerSchlussrechnungBeiSoll(period, q, jeKost1)),

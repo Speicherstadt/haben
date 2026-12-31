@@ -7,7 +7,8 @@ import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { loadMailSettings } from "../modules/mail/index.ts";
 import { freigabeLaeufe, freigabeLauf, gibEntwuerfeFrei, pruefeFreigabe, sendeFreigegebene } from "../modules/rechnungen/index.ts";
 import { letterIssues, loadCompany } from "../modules/stammdaten/index.ts";
-import { draftVersionSchema } from "./schemas.ts";
+import { mitVoranmeldungPruefung } from "../modules/umsatzsteuer/index.ts";
+import { draftVersionSchema, voranmeldungenSchema } from "./schemas.ts";
 
 /*
  * Entwürfe einer Quelle gemeinsam freigeben (#2638), nur für den Inhaber. Der Browser schickt einen Lauf in kleinen
@@ -43,10 +44,13 @@ export const runFreigabe = createServerFn({ method: "POST" })
         .min(1)
         .max(FREIGEBEN_JE_AUFRUF),
       senden: z.boolean(),
+      ...voranmeldungenSchema.shape,
     }),
   )
-  .handler(async ({ data: { entwuerfe, ...optionen }, context }) => {
-    const ergebnis = await gibEntwuerfeFrei(context.user.id, entwuerfe, { ...optionen, umsatzStand: kleinunternehmerStand });
+  .handler(async ({ data: { entwuerfe, voranmeldungen, ...optionen }, context }) => {
+    const ergebnis = await mitVoranmeldungPruefung(voranmeldungen, () =>
+      gibEntwuerfeFrei(context.user.id, entwuerfe, { ...optionen, umsatzStand: kleinunternehmerStand }),
+    );
     if (ergebnis.some((e) => e.nummer !== null)) deliverSoon();
     return ergebnis;
   });

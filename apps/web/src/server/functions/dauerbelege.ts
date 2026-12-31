@@ -30,11 +30,12 @@ import { dauerbelegNichtVorschlagen } from "../modules/bank/index.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
 import { sha256Of } from "../storage.ts";
 import { today } from "../today.ts";
 import { kuendigungAbhakenSchema } from "../../lib/vertragslaufzeit-eingabe.ts";
 import { categoryOptions } from "./category-options.ts";
-import { detailId } from "./schemas.ts";
+import { detailId, voranmeldungenSchema } from "./schemas.ts";
 
 async function formContext() {
   const [company, suppliers, kostenstellen, { accounts: ownAccounts }] = await Promise.all([
@@ -212,8 +213,10 @@ export const runDauerbelegeNow = createServerFn({ method: "POST" })
 /** Bankabgleich: Beleg aus einem Dauerbeleg buchen und dem Umsatz zuordnen */
 export const bookAndAllocateDauerbelegFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(bookAndAllocateSchema)
-  .handler(async ({ data, context }) => {
-    await bookAndAllocateDauerbeleg(context.user.id, data);
-    return { ok: true };
-  });
+  .validator(bookAndAllocateSchema.and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookAndAllocateDauerbeleg(context.user.id, data);
+      return { ok: true };
+    }),
+  );

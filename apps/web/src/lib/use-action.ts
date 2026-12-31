@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { errorMessage } from "./format.ts";
 import { SsoErneuerungAusnahme } from "./sso-vorab.ts";
+import { BUCHUNG_ABGEBROCHEN } from "./voranmeldung-rueckfrage.ts";
 
 export type Notice = {
   tone: "ok" | "danger" | "info";
@@ -27,7 +28,7 @@ export function useAction() {
       if (success) setNotice({ tone: "ok", text: success });
       return true;
     } catch (error) {
-      if (!(error instanceof SsoErneuerungAusnahme)) setNotice({ tone: "danger", text: errorMessage(error) });
+      if (!(error instanceof SsoErneuerungAusnahme || error === BUCHUNG_ABGEBROCHEN)) setNotice({ tone: "danger", text: errorMessage(error) });
       return false;
     } finally {
       setBusy(false);

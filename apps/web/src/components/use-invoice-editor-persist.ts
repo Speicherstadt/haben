@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import type { FormEvent, MouseEvent } from "react";
 import { downloadFrom } from "../lib/download.ts";
 import type { FestschreibBestaetigung } from "../lib/festschreib-bestaetigung.ts";
+import { mitVoranmeldungFrage } from "../lib/voranmeldung-rueckfrage.ts";
 import { finalizeInvoiceDraft } from "../server/functions/invoice-finalize.ts";
 import { removeInvoiceDraft, saveInvoiceDraft } from "../server/functions/invoices.ts";
 import { finalizeQuoteDraft, removeQuoteDraft, saveQuoteDraft } from "../server/functions/quotes.ts";
@@ -121,7 +122,7 @@ function useInvoiceEditorFinalize(
     setUmsatzwarnung,
     shownVersion,
   } = editor;
-  const finalize = useServerFn(finalizeInvoiceDraft);
+  const finalize = mitVoranmeldungFrage(useServerFn(finalizeInvoiceDraft), "festschreiben", ({ status }) => status === "final");
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
   const onFinalize = (event: MouseEvent<HTMLButtonElement>) => {

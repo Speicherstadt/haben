@@ -1,0 +1,57 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { BUCHUNG_ABGEBROCHEN, mitVoranmeldungFrage, schliesseVoranmeldungHinweis, voranmeldungStand } from "./voranmeldung-rueckfrage.ts";
+
+const OKTOBER = { year: 2026, month: 10, umsatzsteuer: 1_900, vorsteuer: 0 };
+const NOVEMBER = { year: 2026, month: 11, umsatzsteuer: 1_900, vorsteuer: 0 };
+const frage = (...betroffen: (typeof OKTOBER)[]) => ({ status: "voranmeldung" as const, betroffen });
+
+/** Wartet auf den Dialog und antwortet wie ein Klick */
+const antworte = (ja: boolean) =>
+  vi.waitFor(() => {
+    const stand = voranmeldungStand();
+    if (stand.art !== "frage") throw new Error("Noch keine Frage");
+    stand.antwort(ja);
+    return stand;
+  });
+
+beforeAll(() => vi.stubGlobal("document", { activeElement: null }));
+beforeEach(schliesseVoranmeldungHinweis);
+
+describe("Ablauf der Rückfrage zur abgegebenen Voranmeldung (#4413)", () => {
+  it("bucht ohne Rückfrage in einem Aufruf und meldet nichts", async () => {
+    const aufruf = vi.fn(async (_: { data: { id: string } }) => ({ ok: true }));
+    expect(await mitVoranmeldungFrage<{ id: string }, { ok: boolean }>(aufruf)({ data: { id: "a" } })).toEqual({ ok: true });
+    expect(aufruf).toHaveBeenCalledTimes(1);
+    expect(voranmeldungStand()).toEqual({ art: "ruhig" });
+  });
+
+  it("schickt nach „Trotzdem buchen“ denselben Aufruf mit den Zeiträumen und meldet sie danach", async () => {
+    const aufruf = vi.fn().mockResolvedValueOnce(frage(OKTOBER)).mockResolvedValueOnce(frage(OKTOBER, NOVEMBER)).mockResolvedValueOnce({ ok: true });
+    const gebucht = mitVoranmeldungFrage<{ id: string }, { ok: boolean }>(aufruf)({ data: { id: "a" } });
+    expect(await antworte(true)).toMatchObject({ aktion: "buchen", betroffen: [OKTOBER] });
+    await vi.waitFor(() => expect(aufruf).toHaveBeenCalledTimes(2));
+    // Inzwischen ist noch eine Voranmeldung abgegeben: Die erste Antwort gilt nicht für sie
+    await antworte(true);
+    expect(await gebucht).toEqual({ ok: true });
+    expect(aufruf).toHaveBeenLastCalledWith({ data: { id: "a", voranmeldungen: ["2026-10", "2026-11"] } });
+    expect(voranmeldungStand()).toMatchObject({ art: "gebucht", zeitraeume: [OKTOBER, NOVEMBER] });
+  });
+
+  it("bricht ohne zweiten Aufruf ab", async () => {
+    const aufruf = vi.fn().mockResolvedValue(frage(OKTOBER));
+    const gebucht = mitVoranmeldungFrage(aufruf)({ data: {} });
+    const abgebrochen = expect(gebucht).rejects.toBe(BUCHUNG_ABGEBROCHEN);
+    await antworte(false);
+    await abgebrochen;
+    expect(aufruf).toHaveBeenCalledTimes(1);
+    expect(voranmeldungStand()).toEqual({ art: "ruhig" });
+  });
+
+  it("meldet nichts, solange das Ergebnis eine andere Rückfrage ist", async () => {
+    const aufruf = vi.fn().mockResolvedValueOnce(frage(OKTOBER)).mockResolvedValueOnce({ status: "umsatzgrenze" });
+    const ergebnis = mitVoranmeldungFrage<object, { status: string }>(aufruf, "festschreiben", ({ status }) => status === "final")({ data: {} });
+    await antworte(true);
+    expect(await ergebnis).toEqual({ status: "umsatzgrenze" });
+    expect(voranmeldungStand()).toEqual({ art: "ruhig" });
+  });
+});
