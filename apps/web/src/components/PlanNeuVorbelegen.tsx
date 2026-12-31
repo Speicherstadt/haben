@@ -1,6 +1,6 @@
 import { formatEuro, planKostenartText, type Cents, type PlanDiff } from "@haben/core";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { postenName } from "../lib/plan-posten.ts";
 import { previewBwaPlanNeuVorbelegung, saveBwaPlanNeuVorbelegung } from "../server/functions/bwa-plan.ts";
@@ -62,9 +62,16 @@ function DiffTabelle({ diff }: { diff: PlanDiff }) {
 function Vorschau({ vorschau, busy, onClose, onSave }: { vorschau: PlanNeuVorbelegung; busy: boolean; onClose: () => void; onSave: () => void }) {
   const { diff } = vorschau;
   const geaendert = diff.basisGeaendert || diff.zeilen.length > 0;
+  const titel = useRef<HTMLHeadingElement>(null);
+  // Beim Erscheinen ankündigen (WCAG 2.2 SC 4.1.3): Der Fokus geht auf die Überschrift, statt die ganze Tabelle als Live-Region anzusagen.
+  useEffect(() => {
+    titel.current?.focus();
+  }, []);
   return (
     <section className="card" aria-labelledby="plan-neu-vorschau-titel">
-      <h2 id="plan-neu-vorschau-titel">Neu vorbelegen: Vorschau</h2>
+      <h2 id="plan-neu-vorschau-titel" ref={titel} tabIndex={-1}>
+        Neu vorbelegen: Vorschau
+      </h2>
       <p>
         <strong>Noch nicht gespeichert.</strong> Hand-Monate, Ausnahmen und Einzelentscheidungen bleiben erhalten. Erst „Neu vorbelegen speichern“ übernimmt
         genau diesen geprüften Stand.
@@ -107,8 +114,20 @@ export function PlanNeuVorbelegen({
   aktion: Aktion;
 }) {
   const [stand, setStand] = useState<{ version: number; vorschau: PlanNeuVorbelegung } | null>(null);
+  const [speichertEigene, setSpeichertEigene] = useState(false);
+  const oeffner = useRef<HTMLButtonElement>(null);
+  const fokusZumOeffner = useRef(false);
   const [ladenFn, speichernFn] = [useServerFn(previewBwaPlanNeuVorbelegung), useServerFn(saveBwaPlanNeuVorbelegung)];
   const vorschau = stand?.version === plan.version ? stand.vorschau : null;
+  // Veraltet ist die Vorschau, sobald sich der Plan seit ihrem Laden geändert hat; das eigene Speichern räumt sie selbst ab.
+  const veraltet = stand !== null && stand.version !== plan.version && !speichertEigene;
+  // Schließt die Vorschau, geht der Fokus zurück auf den Knopf, der sie geöffnet hat (DESIGN.md, Gesperrte Knöpfe).
+  useEffect(() => {
+    if (stand === null && fokusZumOeffner.current) {
+      fokusZumOeffner.current = false;
+      oeffner.current?.focus();
+    }
+  }, [stand]);
   const laden = () => {
     setStand(null);
     void aktion.ausfuehren(async () => {
@@ -116,14 +135,23 @@ export function PlanNeuVorbelegen({
       setStand({ version: plan.version, vorschau: neu });
     });
   };
+  const schließen = () => {
+    fokusZumOeffner.current = true;
+    setStand(null);
+  };
   const speichern = async () => {
     if (!vorschau) return;
+    setSpeichertEigene(true);
     const ok = await aktion.speichern(
       () => speichernFn({ data: { id: plan.id, jahr: plan.jahr, version: plan.version, vorschau: vorschau.plan } }),
       `Plan ${jahrName} neu vorbelegt.`,
       { ruhig: true },
     );
-    if (ok) setStand(null);
+    if (ok) {
+      fokusZumOeffner.current = true;
+      setStand(null);
+    }
+    setSpeichertEigene(false);
   };
   return (
     <>
@@ -133,14 +161,19 @@ export function PlanNeuVorbelegen({
           gespeichert.
         </div>
       )}
+      {veraltet && (
+        <div className="banner banner-warn" role="note">
+          Der Plan hat sich seit der Vorschau geändert. Lade die Vorschau neu, bevor du speicherst.
+        </div>
+      )}
       {planbar && !plan.zeitraumGeaendert && (
         <div className="actions">
-          <button type="button" className="btn" disabled={aktion.busy} onClick={laden}>
+          <button ref={oeffner} type="button" className="btn" disabled={aktion.busy} onClick={laden}>
             Neu vorbelegen
           </button>
         </div>
       )}
-      {vorschau && <Vorschau vorschau={vorschau} busy={aktion.busy} onClose={() => setStand(null)} onSave={() => void speichern()} />}
+      {vorschau && <Vorschau vorschau={vorschau} busy={aktion.busy} onClose={schließen} onSave={() => void speichern()} />}
     </>
   );
 }

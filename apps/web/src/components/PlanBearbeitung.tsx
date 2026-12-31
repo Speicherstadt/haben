@@ -113,7 +113,26 @@ function MonatsEingabe({
   busy: boolean;
   onSpeichern: (betrag: Cents | null) => void;
 }) {
+  const [text, setText] = useState(textVon(wert));
   const [fehler, setFehler] = useState<string | null>(null);
+  const [stand, setStand] = useState(wert);
+  // Geänderter Wert aus dem gespeicherten Plan: angleichen, ohne das Feld neu aufzubauen (Muster useReglerEingabe).
+  // Was inzwischen neu getippt ist und noch nicht gespeichert wurde, bleibt stehen, solange sich der Wert nicht geändert hat.
+  if (stand !== wert) {
+    setStand(wert);
+    setText(textVon(wert));
+    setFehler(null);
+  }
+  const verlassen = () => {
+    const ergebnis = monatsEingabe(text);
+    setFehler(ergebnis.fehler);
+    if (ergebnis.fehler) return;
+    if (ergebnis.betrag === wert || (ergebnis.betrag === null && !hand)) {
+      setText(textVon(wert));
+      return;
+    }
+    onSpeichern(ergebnis.betrag);
+  };
   return (
     <Field label={label} hideLabel error={fehler} announceError>
       {(control) => (
@@ -125,18 +144,12 @@ function MonatsEingabe({
           autoComplete="off"
           size={10}
           disabled={busy}
-          defaultValue={textVon(wert)}
-          onChange={() => setFehler(null)}
-          onBlur={(e) => {
-            const ergebnis = monatsEingabe(e.currentTarget.value);
-            setFehler(ergebnis.fehler);
-            if (ergebnis.fehler) return;
-            if (ergebnis.betrag === wert || (ergebnis.betrag === null && !hand)) {
-              e.currentTarget.value = textVon(wert);
-              return;
-            }
-            onSpeichern(ergebnis.betrag);
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setFehler(null);
           }}
+          onBlur={verlassen}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();

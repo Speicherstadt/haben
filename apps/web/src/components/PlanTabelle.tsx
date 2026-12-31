@@ -113,7 +113,9 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
             <PlanBestandteile form={form} zeilen={zeilen} zeile={offeneZeile} onAusnehmen={onAusnehmen} steuer={steuer} busy={busy} />
           )}
           {bearbeiten && offeneZeile.art === "zeile" && (
-            <PlanBearbeitung key={bearbeiten.version} form={form} zeilen={zeilen} monate={monate} zeile={offeneZeile} aktionen={bearbeiten} busy={busy} />
+            // Stabiler Schlüssel der Zeile statt der Planversion: Die steigt bei jedem Speichern und darf das fokussierte
+            // Feld nicht neu aufbauen, sonst findet useFokusNachSperre es nicht wieder. Nur ein Zeilenwechsel mountet neu.
+            <PlanBearbeitung key={offeneZeile.key} form={form} zeilen={zeilen} monate={monate} zeile={offeneZeile} aktionen={bearbeiten} busy={busy} />
           )}
           <ScrollBox label="Je Monat">
             <table className="report-table plan-je-monat">
