@@ -131,6 +131,14 @@ type Plan = {
   observedIds: string[];
 };
 
+/** Bereits verbundene Zahlungen dürfen einer neuen Zahlung die Dateizeile nicht wegnehmen. */
+async function laufendeVorbereiten(tx: Tx, accountId: string, rows: Row[], eventOf: (t: ParsedTransaction) => string | undefined, laufend?: Laufend) {
+  const bewegung = (row: Row) => laufend?.movements.get(eventOf(row) ?? "");
+  const bekannt = await schonMitDatei(tx, accountId, laufend?.sourceId, rows, bewegung);
+  const offen = rows.filter((row) => bewegung(row) && !bekannt.erkannt.has(row));
+  return { ...bekannt, bewegung, offen };
+}
+
 /**
  * Zeilen ohne feste Kennung am Inhalt erkennen. Mit laufender Referenz auch an Tag und Betrag gegen Dateien abgleichen, wie
  * Zeilen mit fester Kennung, und die Verbindung festhalten (`laufende-referenz.ts`). Ergänzt `plan`.
@@ -140,19 +148,17 @@ async function planFallback(
   accountId: string,
   source: { createdAt: Date; cutoverDate: string | null },
   rows: Row[],
-  { stableIds, laufend }: Fallback,
-  eventOf: (t: ParsedTransaction) => string | undefined,
+  { stableIds }: Fallback,
+  { bewegung, erkannt, gebunden, gespeichert, offen }: Awaited<ReturnType<typeof laufendeVorbereiten>>,
   taken: Set<string>,
   plan: Plan,
 ) {
-  const bewegung = (row: Row) => laufend?.movements.get(eventOf(row) ?? "");
-  const { erkannt, gebunden, gespeichert } = await schonMitDatei(tx, accountId, laufend?.sourceId, rows, bewegung);
   const vergeben = [...stableIds, ...plan.linked.flatMap(({ transactionId }) => transactionId ?? []), ...erkannt.values()];
   const rest = rows.filter((row) => !erkannt.has(row));
   const dateien = await otherImports(
     tx,
     accountId,
-    rest.filter(bewegung).map((row) => row.bookingDate),
+    offen.map((row) => row.bookingDate),
     vergeben,
     source.cutoverDate ? source.createdAt : undefined,
     true,
@@ -231,7 +237,9 @@ export async function planRows(
     // Mit Stichtag nur Dateien nach der Bindung; ohne Stichtag (vor 3b) alle.
     source.cutoverDate ? source.createdAt : undefined,
   );
-  const paare = mitDateienPaaren(abzugleichen, dateien);
+  // Auch laufende Referenzen können besser passen. Ihre Treffer bleiben für planFallback frei.
+  const laufende = fallback && (await laufendeVorbereiten(tx, accountId, rows, eventOf, fallback.laufend));
+  const paare = mitDateienPaaren(laufende ? [...abzugleichen, ...laufende.offen] : abzugleichen, dateien);
   const plan: Plan = { insert: [], linked: [], fileDays: [], observedHashes: [], observedIds: [] };
   const { insert, linked, fileDays, observedHashes, observedIds } = plan;
   const taken = new Set<string>();
@@ -289,7 +297,7 @@ export async function planRows(
     }
   }
 
-  if (fallback) await planFallback(tx, accountId, source, fallbackRows, fallback, eventOf, taken, plan);
+  if (fallback && laufende) await planFallback(tx, accountId, source, fallbackRows, fallback, laufende, taken, plan);
 
   return { ...plan, paypalMatches };
 }

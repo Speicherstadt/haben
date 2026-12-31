@@ -17,13 +17,15 @@ const text = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
 function merkmale<T extends Umsatz>(umsatz: T) {
   const name = text(umsatz.counterpartyName);
   const zweck = text(umsatz.purpose);
+  const namenswoerter = wortliste(name);
   return {
     umsatz,
     gruppe: `${umsatz.bookingDate}|${umsatz.amount}|`,
     iban: umsatz.counterpartyIban?.replace(/\s+/g, "").toUpperCase() ?? "",
     name,
     zweck,
-    namenswoerter: wortliste(name),
+    namenswoerter,
+    ohneRechtsform: namenswoerter.join(" "),
     zweckwoerter: wortliste(zweck),
   };
 }
@@ -85,18 +87,19 @@ export function mitDateienPaaren<T extends Umsatz>(abruf: readonly T[], datei: r
   }
 
   ohneWiderspruch(({ name, zweck }) => (name && zweck ? [`${name}|${zweck}`] : []));
+  ohneWiderspruch(({ ohneRechtsform, zweck }) => (ohneRechtsform && zweck ? [`${ohneRechtsform}|${zweck}`] : []));
   ohneWiderspruch(({ name }) => (name ? [name] : []));
   // „Bäcker Nord“ und „Stromwerk Nord“ teilen nur den Zusatz. Zuerst den ganzen Namen ohne Rechtsform
   // vergleichen, einzelne Wörter nur bei einer Kurzform wie „Stromwerk“.
-  ohneWiderspruch(({ namenswoerter }) => (namenswoerter.length ? [namenswoerter.join(" ")] : []));
+  ohneWiderspruch(({ ohneRechtsform }) => (ohneRechtsform ? [ohneRechtsform] : []));
   beidseitig(
     (m) => (m.namenswoerter.length === 1 ? m.namenswoerter : []),
     (m) => m.namenswoerter,
   );
-  // Bei Karten steht der Händler manchmal nur im Verwendungszweck.
+  // Bei Karten steht der Händler manchmal nur im Zweck. Auch dort reicht ein einzelner Zusatz nicht.
   beidseitig(
-    (m) => m.namenswoerter,
-    (m) => m.zweckwoerter,
+    ({ namenswoerter }) => (namenswoerter.length ? [namenswoerter.slice(0, 2).join(" ")] : []),
+    ({ zweckwoerter }) => zweckwoerter.flatMap((wort, i) => (i ? [wort, `${zweckwoerter[i - 1]} ${wort}`] : [wort])),
   );
   beidseitig(
     ({ zweck }) => (zweck ? [zweck] : []),
