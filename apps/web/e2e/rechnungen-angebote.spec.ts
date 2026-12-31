@@ -193,6 +193,9 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("link", { name: /^AB-\d{4}-001(?!\d)/ }).click();
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
   const bestaetigung = new URL(page.url()).pathname;
+  // Das gespeicherte PDF steht auf der Seite; den Rahmen mit und ohne PDF-Anzeige prüft rechnungen-editor.spec.ts (#2113)
+  const pdfOeffnen = page.getByRole("region", { name: "PDF" }).getByRole("link", { name: "PDF öffnen" });
+  await expect(pdfOeffnen).toHaveAttribute("href", bestaetigung.replace("/auftragsbestaetigungen/", "/api/auftragsbestaetigung/"));
   const karte = page.getByRole("region", { name: "Lieferscheine" });
   await expect(karte).toContainText("Noch kein Lieferschein");
   // Lieferstand je Position und für die ganze Bestätigung (#2712)
