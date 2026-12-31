@@ -140,11 +140,11 @@ const ausnehmen = (z: PlanZeile) => {
 
 const steuerregeln = { kleinunternehmer: false, ohneVorsteuerabzug: false };
 const vorschlagSeite = (): PlanSeite => ({
-  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, plan: null, steuerregeln },
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, plan: null, steuerregeln, quellenGeaendert: false },
   vorschlag: { basis: { ...BASIS, art: "vorjahr" }, zeilen: [REST, NOTAR, MESSE], andereGewinnermittlung: false },
 });
 const planSeite = (plan: Partial<Plan> = {}): PlanSeite => ({
-  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, vorschlag: null, steuerregeln },
+  ...{ jahr: 2027, jahre: [2026, 2027, 2028], form: "form43", planbar: true, vorschlag: null, steuerregeln, quellenGeaendert: false },
   plan: {
     ...{ id: "plan-1", version: 3, jahr: 2027, zeitraum: { von: "2027-01-01", bis: "2027-12-31" }, werte: [] },
     ...{ basis: BASIS, verteilung: "gleichmaessig", regler: 250, reglerJeKostenart: { raum: 700 }, zeilen: [REST, NOTAR, MESSE] },
