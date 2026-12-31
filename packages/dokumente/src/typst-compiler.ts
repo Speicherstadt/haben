@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { NodeCompiler, type NodeTypstDocument } from "@myriaddreamin/typst-ts-node-compiler";
 import { withDisplayDocTitle } from "./fenstertitel.ts";
 import type { Logo } from "./types.ts";
+import { zeichenFehler } from "./zeichen-fehler.ts";
 
 // Paketverzeichnis mit templates/ und fonts/; im gebündelten Server per HABEN_EINVOICE_DIR gesetzt.
 export const PACKAGE_DIR = process.env.HABEN_EINVOICE_DIR ?? fileURLToPath(new URL("..", import.meta.url));
@@ -73,6 +74,8 @@ export function compileWith(typst: NodeCompiler, template: string, data: unknown
       throw new Error(`${label} konnte nicht erzeugt werden: ${JSON.stringify(diagnostics)}`);
     }
     return exportPdf(typst, document, date);
+  } catch (error) {
+    throw zeichenFehler(error, data) ?? error;
   } finally {
     // Auch nach einem Fehler, sonst behält Typst jeden gescheiterten Versuch im Speicher
     typst.evictCache(10);

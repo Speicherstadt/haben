@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { buildEInvoice } from "./xml.ts";
+import { sampleDocument } from "./samples.ts";
+import type { InvoiceDocument } from "./types.ts";
+import { ZeichenFehler, zeichenFehler, zeichenName } from "./zeichen-fehler.ts";
+
+/** Meldung von Typst, wie sie beim Schreiben des PDF/A kommt (0.7.0 des Node-Compilers), mit dem Zeichen in Rust-Schreibweise */
+const typst = (...zeichen: string[]) =>
+  new Error(
+    `[${zeichen
+      .map(
+        (z) =>
+          `SourceDiagnostic { severity: Error, span: Span(1), message: "PDF/A-3b error: the text \`\\"${z}\\"\` could not be displayed with font \`\\"IBM Plex Sans\\"\`", trace: [], hints: ["try using a different font"] }`,
+      )
+      .join(", ")}]`,
+  );
+const meldung = (error: Error, daten: unknown) => zeichenFehler(error, daten)?.message;
+
+describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
+  it("nennt das Zeichen, den Text und in einem Brief die Stelle", () => {
+    const brief = {
+      docTitle: "Rechnung für 東京",
+      senderLine: "Erika Mustermann · Berlin",
+      author: "Erika Mustermann",
+      recipient: ["Beispiel GmbH"],
+      lines: [
+        { pos: "1", description: "Beratung", detail: null },
+        { pos: "2.1", description: "Beratung 東京", detail: null },
+      ],
+      meta: [{ label: "Bestellung", value: "PO-東" }],
+    };
+    expect(meldung(typst("東", "京"), brief)).toBe(
+      "Haben kann das Zeichen „東“ (U+6771) nicht drucken. Es steht in „Beratung 東京“ (Position 2.1). Bitte ändere es dort.",
+    );
+    const { lines: _, ...ohnePositionen } = brief;
+    expect(meldung(typst("東"), ohnePositionen)).toContain("„PO-東“ (Bestellung)");
+    expect(meldung(typst("東"), { ...ohnePositionen, recipient: ["東京 GmbH", "Weg 1"] })).toContain("„東京 GmbH“ (Anschrift des Empfängers)");
+    expect(meldung(typst("東"), { ...ohnePositionen, meta: [], author: "東 Design" })).toContain("„東 Design“ (Firmenname)");
+  });
+
+  it("auf anderen Blättern nennt sie nur den Text, in einer beschrifteten Zeile auch die Beschriftung", () => {
+    expect(meldung(typst("東"), { recipient: [["A", "Lager 東"]] })).toContain("Es steht in „Lager 東“. Bitte");
+    expect(meldung(typst("東"), { rows: [{ label: "Fahrzeug", value: "東 1" }] })).toContain("„東 1“ (Fahrzeug)");
+  });
+
+  it("kürzt langen Text auf die Umgebung des Zeichens und schreibt ihn in eine Zeile", () => {
+    const text = `${"Anfang ".repeat(20)}\nhier 東 dort\n${" Ende".repeat(20)}`;
+    expect(meldung(typst("東"), { text })).toMatch(/Es steht in „….{10,30} hier 東 dort .{10,30}…“\./u);
+  });
+
+  it("nennt ein zusammengesetztes Emoji ganz und ein unsichtbares Zeichen mit seiner Nummer", () => {
+    expect(meldung(typst("👨", "\\\\u{200d}", "👩"), { text: "Familie 👨‍👩‍👧" })).toContain(
+      "das Zeichen „👨‍👩‍👧“ (U+1F468 U+200D U+1F469 U+200D U+1F467) nicht",
+    );
+    expect(meldung(typst("\\\\u{7}"), { text: "a\u0007b" })).toContain("das Zeichen U+0007 nicht drucken");
+    expect(zeichenName("東")).toBe("„東“ (U+6771)");
+  });
+
+  it("steht das Zeichen in keinem Text, etwa weil ein eigenes Layout es druckt, nennt sie die möglichen Stellen", () => {
+    expect(meldung(typst("東"), { text: "ohne" })).toBe(
+      "Haben kann das Zeichen „東“ (U+6771) nicht drucken. Bitte ändere es im Beleg, am Kontakt oder im eigenen Layout.",
+    );
+  });
+
+  it("lässt andere Fehler, wie sie sind", () => {
+    expect(zeichenFehler(new Error("[]"), { text: "東" })).toBeUndefined();
+    expect(zeichenFehler("could not be displayed", {})).toBeUndefined();
+  });
+
+  it("jedes PDF wirft sie statt der Meldung von Typst; U+0378 ist nicht vergeben und fehlt jeder Schrift", async () => {
+    const doc = sampleDocument();
+    const [zeile] = doc.lines;
+    const setzen = (over: Partial<InvoiceDocument>) => buildEInvoice({ ...doc, ...over });
+    await expect(setzen({ lines: [{ ...zeile!, description: "Beratung \u0378" }] })).rejects.toThrow(
+      new ZeichenFehler("Haben kann das Zeichen U+0378 nicht drucken. Es steht in „Beratung \u0378“ (Position 1). Bitte ändere es dort."),
+    );
+    await expect(setzen({ intro: "Guten Tag \u0378" })).rejects.toThrow("„Guten Tag \u0378“ (Einleitung)");
+    await expect(setzen({ note: "Danke \u0378" })).rejects.toThrow("„Danke \u0378“ (Hinweis)");
+    await expect(setzen({ buyer: { ...doc.buyer, ort: "Bonn \u0378" } })).rejects.toThrow(/\u0378“ \(Anschrift des Empfängers\)/u);
+    await expect(setzen({ references: { project: "P \u0378" } })).rejects.toThrow("„P \u0378“ (Projekt)");
+  });
+});

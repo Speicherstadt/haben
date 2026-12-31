@@ -63,6 +63,25 @@ test("Kleinbetragsrechnung: ohne Straße des Kunden ein Hinweis statt der Meldun
   await kleinbetragOhneAnschriftPruefen(page);
 });
 
+test("Zeichen, das keine Schrift setzt: Festschreiben und PDF des Entwurfs nennen Zeichen und Position (#4573)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  // U+0378 ist nicht vergeben und fehlt deshalb auch den Schriften des Rechners
+  await bezeichnungFeld(page, 1).fill("Beratung \u0378");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const meldung = "Haben kann das Zeichen U+0378 nicht drucken. Es steht in „Beratung \u0378“ (Position 1). Bitte ändere es dort.";
+  await expect(page.getByText(meldung)).toBeVisible({ timeout: 30_000 });
+  const entwurf = await page.request.get(page.url().replace("/rechnungen/", "/api/entwurf/rechnung/"));
+  expect(entwurf.status()).toBe(409);
+  expect(await entwurf.text()).toBe(meldung);
+  expect(entwurf.headers()["x-robots-tag"]).toBeDefined();
+});
+
 test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahmens, „PDF öffnen“ auch am Desktop (#2113)", async ({ browser }) => {
   // Die festgeschriebene Rechnung bringt der Abzug mit; dazu ein festgeschriebenes Angebot und ein Beleg als PDF, der in der
   // Seitenansicht steht (#2155)

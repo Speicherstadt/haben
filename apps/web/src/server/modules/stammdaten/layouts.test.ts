@@ -145,6 +145,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await expect(anlegen({ name: "Kaputt", art: "beleg", source: `#let d = 1\n#nichtda${FELDER}` })).rejects.toThrow(/Zeile 2: unknown variable: nichtda/);
   }, 60_000);
 
+  it("nennt ein Zeichen, das keine Schrift setzt (#4573); U+0378 ist nicht vergeben", async () => {
+    await expect(anlegen({ name: "Zeichen", art: "beleg", source: `#"\\u{378}"\n${eigene("beleg")}` })).rejects.toThrow(
+      /: Haben kann das Zeichen U\+0378 nicht drucken/,
+    );
+  }, 60_000);
+
   it("bricht eine zu lange Vorlage nach dem Zeitlimit ab", async () => {
     // Verschachtelt, damit die Vorlage lange läuft, aber keinen Arbeitsspeicher belegt (range legt die ganze Liste an)
     const source = `#{ for i in range(100000) { for j in range(100000) { } } }${FELDER}`;

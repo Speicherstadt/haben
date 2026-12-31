@@ -6,14 +6,17 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { createServer, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bodyLimitMiddleware } from "./server/body-limit.ts";
+import { zeichenMiddleware } from "./server/zeichen-antwort.ts";
 import { startInstance } from "./start.ts";
 
 describe("Einbindung der Schutzschichten in start.ts", () => {
   it("die Größenprüfung läuft als erste Request-Middleware, vor CSRF-Prüfung und Antwort-Headern", async () => {
     const { requestMiddleware } = await startInstance.getOptions();
-    expect(requestMiddleware).toHaveLength(3);
+    expect(requestMiddleware).toHaveLength(4);
     // Vor allem anderen: Danach liest der Server den Body der Server Function
     expect(requestMiddleware![0]).toBe(bodyLimitMiddleware);
+    // Ganz innen: Auch ihre Antwort bekommt die Sicherheits-Header
+    expect(requestMiddleware![3]).toBe(zeichenMiddleware);
   });
 
   it("die Antworten bekommen frame-ancestors, die Permissions-Policy, Cache-Control und X-Robots-Tag", () => {

@@ -36,6 +36,12 @@ Eine Rechnung braucht einen positiven Gesamtbetrag, eine Rechnungskorrektur eine
 
 Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor einen Hinweis; festschreiben geht trotzdem.
 
+### Zeichen, die Haben nicht drucken kann
+
+Emojis oder chinesische Zeichen kann Haben nicht in ein PDF setzen. Steht eines auf dem Beleg, nennt Haben beim Festschreiben das Zeichen, den Text und die Stelle, etwa „Position 2“ oder „Anschrift des Empfängers“, und der Entwurf bleibt. Ändere es dort. Bei Angeboten und Mahnungen ist es genauso.
+
+Buchstaben mit Akzent, Kyrillisch und Griechisch gehen. Brauchst du andere, lade eine [eigene Schrift](belegvorlagen-hochladen.md#eigene-schriften) dafür hoch und nimm ein eigenes Layout, das sie verwendet.
+
 ## Wann Haben nachfragt
 
 Bei Abbruch bleibt in allen drei Fällen der Entwurf.

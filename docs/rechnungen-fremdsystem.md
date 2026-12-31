@@ -66,7 +66,7 @@ Eine früher so übernommene Rechnung lässt sich in Haben stornieren: Im PDF de
 
 [Mahnung](rechnungen-mahnen.md), [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden), [Vereinbarung über Ratenzahlung](rechnungen-raten.md#ratenzahlung) und [Lieferschein](lieferscheine.md#aus-einer-rechnung) nennen eine solche Rechnung ebenfalls mit `□`, auch eine aus dem [Umzug](#übernommene-rechnungen-aus-dem-umzug); der GiroCode der Mahnung enthält die genaue Nummer.
 
-Steht das Zeichen in Name oder Anschrift des Kontakts, in Einleitung oder Schluss der Mahnung oder in einer Position des Lieferscheins, entsteht der Beleg nicht, und Haben meldet einen Fehler. Ändere es dort.
+Steht das Zeichen in Name oder Anschrift des Kontakts, in Einleitung oder Schluss der Mahnung oder in einer Position des Lieferscheins, entsteht der Beleg nicht, und Haben [nennt Zeichen und Stelle](rechnungen-festschreiben.md#zeichen-die-haben-nicht-drucken-kann). Ändere es dort.
 
 ## Mehrere auf einmal
 

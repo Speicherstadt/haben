@@ -9,9 +9,6 @@ import type { Buyer, InvoiceDocument, InvoiceKind, Letterhead, Seller } from "./
  * stehen, was die Schrift eines eigenen Layouts druckt. Das XML nennt Nummer (BT-25) und Käufer (BT-44) immer genau.
  */
 
-/** Meldung von Typst beim Schreiben des PDF/A, wenn keine Schrift ein Zeichen setzt */
-export const glypheFehlt = (error: unknown): boolean => error instanceof Error && error.message.includes("could not be displayed");
-
 /**
  * Alle Texte eines Werts, auch in Listen und Objekten. Der heutige Firmenname bleibt: Er lässt sich ändern, und als
  * Kontoinhaber gälte er sonst als ein anderer (accountHolder).
