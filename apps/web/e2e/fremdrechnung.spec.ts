@@ -718,6 +718,43 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   expect(pageErrors).toEqual([]);
 });
 
+test("Als versendet markieren: auch bei einer Rechnung aus dem Fremdsystem, „Senden“ wird dabei nie zum nächsten Schritt (#4555)", async () => {
+  await formularOeffnen(page);
+  await datei(page, "FS-4555.pdf", await fremdesPdf(page, "FS-4555"));
+  await angabenEintragen("FS-4555");
+  // Noch nicht fällig: Sonst wäre „Mahnen“ der nächste Schritt, und die Prüfung der Hauptaktion sagte nichts
+  await page.getByLabel("Fällig am").fill(day(14));
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  const rechnung = new URL(page.url()).pathname;
+
+  const bereich = page.getByRole("region", { name: "Versand" });
+  const senden = bereich.getByRole("button", { name: "Rechnung senden" });
+  await expect(senden).not.toHaveClass(/btn-primary/);
+  await bereich.getByRole("button", { name: "Anders versendet" }).click();
+  await page.getByRole("menuitem", { name: "Als versendet markieren …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Als versendet markieren" });
+  await pickOption(dialog.getByRole("combobox", { name: "Weg" }), "Post");
+  await dialog.getByRole("button", { name: "Als versendet markieren" }).click();
+
+  await expect(bereich.getByRole("status").filter({ hasText: "ist markiert: per Post versendet am" })).toBeFocused();
+  await expect(bereich).toContainText("Von Hand markiert");
+  await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
+  await expect(bereich.getByRole("button", { name: "Anders versendet" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await gehe(page, "/rechnungen");
+  await expect(page.locator(`a[href="${rechnung}"]`).getByTitle(/^per Post versendet am /)).toBeVisible();
+
+  await gehe(page, rechnung);
+  await bereich.getByRole("button", { name: "Markierung aufheben" }).click();
+  await expect(bereich.getByRole("status").filter({ hasText: "Die Markierung ist aufgehoben." })).toBeFocused();
+  await expect(senden).not.toHaveClass(/btn-primary/);
+  await expect(bereich.getByRole("button", { name: "Anders versendet" })).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
 test("Mit Sphären steht die fehlende KOST1 am Feld, ohne Rückfrage (#3806)", async () => {
   // Nach den Buchungen dieses Durchlaufs lässt sich die Rechtsform nicht mehr ändern: an den Triggern vorbei
   await mitDatenbank(async (sql) => {
