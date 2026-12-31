@@ -308,7 +308,10 @@ describe("Server Functions", () => {
   it("Plan-Bearbeitung, Live-Vorschau und Neu-Vorbelegen bleiben ausdrücklich Inhaber-only", () => {
     for (const name of ["updateBwaPlanMonat", "updateBwaPlanRegler", "previewBwaPlanNeuVorbelegung", "saveBwaPlanNeuVorbelegung"]) {
       const id = `bwa-plan.ts:${name}`;
-      expect(fns.find((fn) => fn.id === id), id).toMatchObject({ method: "POST", middleware: ["authMiddleware"] });
+      expect(
+        fns.find((fn) => fn.id === id),
+        id,
+      ).toMatchObject({ method: "POST", middleware: ["authMiddleware"] });
       expect(STEUERBERATUNG_LIEST).not.toContain(id);
     }
   });

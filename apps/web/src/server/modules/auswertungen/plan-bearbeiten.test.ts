@@ -68,7 +68,13 @@ describe.skipIf(!testDatabaseUrl)("Plan bearbeiten (Postgres, PR 6)", () => {
   });
 
   it("rechnet den Regler nur für die gewählte Kostenart und lässt feste Werte stehen", async () => {
-    const fest = zeile({ herkunft: "dauerbeleg", herkunftId: "38760000-0000-4000-8000-000000000001", bezeichnung: "Miete", basis: null, betraege: Array(12).fill(80_000) });
+    const fest = zeile({
+      herkunft: "dauerbeleg",
+      herkunftId: "38760000-0000-4000-8000-000000000001",
+      bezeichnung: "Miete",
+      basis: null,
+      betraege: Array(12).fill(80_000),
+    });
     const { id, version } = await anlegen(eingabe([zeile(), fest]));
     const ergebnis = await bearbeiten.planReglerAendern(actor, id, 2027, version, "raum", 1_000);
     const geladen = (await speicher.planLaden(2027))!;
