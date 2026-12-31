@@ -13,7 +13,7 @@ Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öff
 
 Haben fragt beim Buchen nach, wenn das Belegdatum mehr als zwölf Monate zurückliegt, mehr als 31 Tage in der Zukunft liegt oder vor dem Beginn der Bücher liegt.
 
-Solche Belege tragen in der Liste **Datum prüfen**. Auch bei Belegen aus dem Postfach oder der REST-API steht der Hinweis am Beleg. Vergleiche den ausgeschriebenen Tag mit dem Original. Stimmt er, bestätige mit **Buchen** oder **Buchen und weiter**. Sonst brich ab und ändere das Belegdatum.
+Unter **Zu prüfen** tragen solche Belege den Hinweis **Datum prüfen**. Auch bei Belegen aus dem Postfach oder der REST-API steht der Hinweis am Beleg. Vergleiche den ausgeschriebenen Tag mit dem Original. Stimmt er, bestätige die Buchung im Dialog. Sonst brich ab und ändere das Belegdatum. Wartet der Beleg nach der Freigabe auf den Umrechnungskurs, erscheint die Rückfrage erst wieder, wenn du den Beleg änderst.
 
 ## Schritt für Schritt
 

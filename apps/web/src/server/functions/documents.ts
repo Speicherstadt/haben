@@ -126,7 +126,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const betriebe = result.document.lockedAt ? null : await betriebeDerPositionen(db, result.positionen, company);
     return {
       document,
-      datumsstand: vorlage.zustand === "neu" ? await datumsstand() : null,
+      datumsstand: vorlage.zustand === "neu" || vorlage.zustand === "wartend" ? await datumsstand() : null,
       ...vorlage,
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
       ...(await belegErkennung(data)),

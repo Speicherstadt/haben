@@ -806,6 +806,36 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       expect(await journal(id)).toEqual([]);
     });
 
+    it("berücksichtigt den tatsächlichen Buchbeginn bei Vorschau und Buchung (#4416)", async () => {
+      await belege.bookDocument(actor, await beleg({ documentDate: "2026-07-01" }));
+      const id = await beleg({ documentDate: "2026-06-30" });
+      const t = await token(["belege:buchen"]);
+      const vorschau = await send(t, "GET", `/belege/${id}/buchungsvorschau`);
+      expect(vorschau.json).toMatchObject({ dateWarning: expect.stringContaining("vor dem Beginn der Bücher am 01.07.2026") });
+      const v = vorschau.json!.version;
+      const buchen = (confirmedDate?: string) => send(t, "POST", `/belege/${id}/buchen`, { version: v, confirmedDate });
+      expect((await buchen()).status).toBe(409);
+      expect(await journal(id)).toEqual([]);
+      expect((await buchen("2026-06-30")).json).toMatchObject({ bookedNow: true });
+    });
+
+    it("fragt nach bestätigter Freigabe auf den Kurs wartender Belege erst bei Änderung erneut (#4416)", async () => {
+      const id = await beleg({
+        documentDate: "2027-12-01",
+        currency: "USD",
+        exchangeRate: null,
+        amounts: [{ taxRate: 1900, net: 0, tax: 0, originalNet: 10_000, originalTax: 1_900 }],
+      } as Partial<Eingabe>);
+      const t = await token(["belege:buchen"]);
+      const v = await version(t, id);
+      const wartet = await send(t, "POST", `/belege/${id}/buchen`, { version: v, confirmedDate: "2027-12-01" });
+      expect(wartet.json).toMatchObject({ bookedNow: true, status: "wartend" });
+      const wieder = await send(t, "POST", `/belege/${id}/buchen`, { version: v });
+      expect(wieder.json).toMatchObject({ bookedNow: false, status: "wartend" });
+      const vorschau = await send(t, "GET", `/belege/${id}/buchungsvorschau`);
+      expect(vorschau.json).toMatchObject({ dateWarning: null });
+    });
+
     it("zeigt ein auffälliges Datum an und bucht nur das bestätigte Datum der geprüften Version (#4416)", async () => {
       const id = await beleg({ documentDate: "2006-05-01" });
       const t = await token(["belege:buchen"]);

@@ -20,9 +20,9 @@ Festgeschrieben wird nur ein Entwurf, der
 - die Zahlungsart `bereits_bezahlt` hat ([Bereits bezahlte Rechnungen](api-rechnungen.md#bereits-bezahlte-rechnungen)), sonst `422`; das gilt auch für eine schon in Haben festgeschriebene Rechnung, die versendet werden soll. Andere Zahlungsarten nur mit dem Haken am Token ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)),
 - keinen Hinweis hat, der im Editor das Festschreiben verhindert. Sonst kommt `422` mit den Hinweisen in `issues`.
 
-  Als `422` kommen auch die [Rückfragen](rechnungen-festschreiben.md#wann-haben-nachfragt) zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
+  Als `422` kommen auch die [Rückfragen](rechnungen-festschreiben.md#wann-haben-nachfragt) zum Rechnungsdatum, zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
 
-Mit `senden` braucht Haben einen [E-Mail-Zugang](einrichtung-email.md) und am Kontakt eine E-Mail-Adresse. Fehlt eins davon, kommt `422`, und nichts wird festgeschrieben. Bei `422` bleibt der Entwurf unverändert. Eine stornierte Rechnung versendet die API nicht (`422`); das geht nur in Haben.
+Mit `senden` braucht Haben einen [E-Mail-Zugang](einrichtung-email.md) und am Kontakt eine E-Mail-Adresse. Fehlt eins davon, kommt `422`, und nichts wird festgeschrieben. Bei `422` bleibt der Entwurf unverändert. Stimmt das auffällige Rechnungsdatum, schreibst du den Entwurf in Haben fest. Eine stornierte Rechnung versendet die API nicht (`422`); das geht nur in Haben.
 
 Wird die Rechnung storniert, während der Aufruf wartet und noch keine Mail gegangen ist, meldet er `fehlgeschlagen`. Ändert jemand den Entwurf zwischen Prüfung und Festschreiben, prüft Haben ihn neu; nach drei Änderungen in Folge kommt `422`.
 

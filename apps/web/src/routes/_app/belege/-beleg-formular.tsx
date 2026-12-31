@@ -56,7 +56,9 @@ export function DocumentForm({
   const { readOnly, dirty, form, onSave } = f;
   const { kleinunternehmer } = f.vorsteuerBeleg.company;
   const { issues } = data;
-  const datum = data.datumsstand && datumsfrage(f.documentDate, data.datumsstand);
+  // Ein wartender Beleg ist bereits freigegeben. Eine Änderung nimmt die Freigabe zurück.
+  const bestaetigt = data.document.status === "wartend" && !dirty;
+  const datum = data.datumsstand && !bestaetigt ? datumsfrage(f.documentDate, data.datumsstand) : null;
   const gleicheNummer = useGleicheNummer(data, f);
   const [ablegenGrund, setAblegenGrund] = useState("");
 

@@ -144,7 +144,7 @@ export const DOCUMENT_EDIT_ROUTES: ApiRoute[] = [
     requestBody: "DocumentBook",
     responses: { 200: { schema: "DocumentBooked", description: "Gebucht (oder schon gebucht)" } },
     errors: {
-      409: "Der Beleg wird gerade ausgelesen, hat sich seit dem Lesen geändert oder ist mit einem anderen Stand gebucht (version), oder mögliche Dublette ohne duplicateConfirmed",
+      409: "Der Beleg wird gerade ausgelesen, hat sich seit dem Lesen geändert oder ist mit einem anderen Stand gebucht (version). Auch bei möglicher Dublette ohne duplicateConfirmed oder auffälligem Belegdatum ohne passendes confirmedDate",
       422: "Noch nicht bereit (issues nennt die Gründe einzeln mit ihrem Feld), gesperrter Zeitraum, Vorlagegrundlage oder eine Abrechnung über einen Zeitraum; nichts gebucht",
     },
     handler: bookDocumentHandler,

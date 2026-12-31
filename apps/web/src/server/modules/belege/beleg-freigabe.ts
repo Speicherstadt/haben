@@ -213,7 +213,7 @@ export async function belegBuchungsvorschau(id: string): Promise<(VorschauStand 
   const stand: VorschauStand = {
     version,
     gleicheNummer: await belegeMitGleicherNummer(doc),
-    datumsfrage: datumsfrage(doc.documentDate, await datumsstand()),
+    datumsfrage: doc.status === "wartend" ? null : datumsfrage(doc.documentDate, await datumsstand()),
     bewirtung: hospitalityNotice(await hospitalityVersions(id), positionen, { ...doc, amounts }),
   };
   const grund = nurImFormular(doc);
