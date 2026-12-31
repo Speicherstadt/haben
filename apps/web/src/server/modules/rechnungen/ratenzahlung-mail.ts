@@ -2,10 +2,10 @@ import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { copyAddress, MailError, mitSignatur, send } from "../mail/index.ts";
-import { withCurrentBuyer } from "./invoice-document.ts";
+import { mahnanschrift, mahnMail } from "./mahnanschrift.ts";
 import { blindCopy, loadInvoice, type OutgoingMail, outgoingMailSchema, pflichtangaben, signaturVorschau } from "./invoice-mail.ts";
 import { listInvoices } from "./invoices.ts";
-import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
+import { ansprechpartnerEmailOf } from "./mail-empfaenger.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { ratenzahlungValues } from "./mail-werte.ts";
 import { loadRatenzahlungPdf } from "./ratenzahlung-schreiben.ts";
@@ -15,7 +15,7 @@ import { loadRatenzahlungPdf } from "./ratenzahlung-schreiben.ts";
  * „ratenzahlung“ in der Sprache der Rechnung, das gespeicherte Schreiben als Anhang, Eintrag im E-Mail-Protokoll der Rechnung.
  */
 
-async function lade(id: string) {
+async function lade(id: string, to?: string) {
   const [plan] = await db.select().from(schema.installmentPlans).where(eq(schema.installmentPlans.id, id));
   if (!plan) throw new MailError("Ratenzahlung nicht gefunden.");
   if (plan.liftedOn) throw new MailError("Diese Ratenzahlung ist aufgehoben.");
@@ -24,17 +24,17 @@ async function lade(id: string) {
   if (!listed || listed.open <= 0) throw new MailError("An dieser Rechnung ist nichts mehr offen, die Ratenzahlung geht nicht mehr hinaus.");
   const invoice = await loadInvoice(plan.invoiceId);
   // `{kunde}` nennt denselben Namen wie das Schreiben
-  const buyer = invoice.buyer && (await withCurrentBuyer(db, invoice.buyer, invoice.contactId));
+  const buyer = await mahnanschrift(db, invoice, to);
   return { plan, invoice: { ...invoice, buyer }, schreiben: (await loadRatenzahlungPdf(id))! };
 }
 
-/** Vorschlag für das Formular. Empfänger ist wie bei der Mahnung die Buchhaltung, nie das Postfach für E-Rechnungen */
+/** Vorschlag für das Formular mit demselben Empfänger wie bei der Mahnung */
 export async function ratenzahlungMailDraft(id: string, senderName = "") {
   const { plan, invoice, schreiben } = await lade(id);
   const versand = await belegVersand(invoice);
   const { settings } = versand;
   const templates = mailChoices(versand, "ratenzahlung", invoice.language, ratenzahlungValues(plan.installments, invoice), senderName);
-  const empfaenger = await empfaengerMitQuelle(invoice, "mahnung");
+  const empfaenger = await mahnMail(invoice);
   return {
     to: empfaenger.to,
     empfaengerQuelle: empfaenger.quelle,
@@ -52,7 +52,7 @@ export async function ratenzahlungMailDraft(id: string, senderName = "") {
 
 export async function sendRatenzahlungMail(actor: string, id: string, input: OutgoingMail) {
   const mail = outgoingMailSchema.parse(input);
-  const { invoice, schreiben } = await lade(id);
+  const { invoice, schreiben } = await lade(id, mail.to);
   const { settings, company, marke, signatur } = await belegVersand(invoice);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   const ansprechpartner = ansprechpartnerEmailOf(invoice.buyer);

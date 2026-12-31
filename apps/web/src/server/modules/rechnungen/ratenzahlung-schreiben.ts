@@ -5,7 +5,8 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 import { loadCompany, loadLetterhead, mitBriefpapier, mitEingebautemLayout } from "../stammdaten/index.ts";
 import { profilDerRechnung } from "./dunning.ts";
-import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
+import { mahnanschrift } from "./mahnanschrift.ts";
+import { withCurrentSeller } from "./invoice-document.ts";
 import { InvoiceError } from "./invoice-error.ts";
 
 /*
@@ -13,7 +14,7 @@ import { InvoiceError } from "./invoice-error.ts";
  * im Dokumentenspeicher, auch wenn die Vereinbarung später aufgehoben ist.
  */
 
-/** Setzt das Schreiben im Markenprofil der Rechnung mit den heutigen Angaben beider Seiten und legt es ab; liefert den SHA-256 */
+/** Setzt das Schreiben im Markenprofil der Rechnung mit der Anschrift wie bei der Mahnung und legt es ab; liefert den SHA-256 */
 export async function schreibenAblegen(tx: Tx, invoiceId: string, installments: Rate[], today: string): Promise<string> {
   const [invoice] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new InvoiceError("Rechnung nicht gefunden.");
@@ -24,7 +25,7 @@ export async function schreibenAblegen(tx: Tx, invoiceId: string, installments: 
     date: today,
     language,
     seller: withCurrentSeller(invoice.seller, await loadCompany(tx)),
-    buyer: await withCurrentBuyer(tx, invoice.buyer, invoice.contactId),
+    buyer: await mahnanschrift(tx, invoice),
     rechnung: { number, issueDate, variant, documentType },
     installments,
   });

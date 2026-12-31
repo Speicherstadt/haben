@@ -12,7 +12,7 @@ Hat ein Kunde noch etwas offen, schickst du ihm eine Übersicht oder vereinbarst
 
 Fragt ein Kunde, was noch offen ist, schickst du ihm alles auf einem Blatt: Auf der Seite des [Kontakts](kontakte.md) öffnet **Offene Rechnungen senden** die Übersicht mit dem Stand von heute.
 
-Den Knopf gibt es, sobald eine Rechnung des Kunden offen ist, auch vor der Fälligkeit.
+Den Knopf gibt es, sobald eine Rechnung des Kunden offen ist, auch vor der Fälligkeit. Bei einem [Sammelkontakt](rechnungen-fremdsystem-kunden.md#buchung-und-mahnung) entfällt die Übersicht, weil sie Rechnungen verschiedener Kunden mischen könnte.
 
 - **Inhalt:** je Rechnung Nummer, Datum, Fälligkeit, Betrag, was schon beglichen ist, und der offene Rest; Überfälliges ist gekennzeichnet.
 

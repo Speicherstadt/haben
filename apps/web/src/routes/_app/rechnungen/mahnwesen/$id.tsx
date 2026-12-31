@@ -30,6 +30,31 @@ const FORM_ID = "dunning-form";
 
 function NewDunningPage() {
   const draft = Route.useLoaderData();
+  if (draft.problem) {
+    const { id, number, documentType } = draft.invoice;
+    const { wort } = belegartWorte(documentType);
+    return (
+      <>
+        <div className="page-head">
+          <h1>
+            Mahnung zu {wort} {number}
+          </h1>
+        </div>
+        <section className="card" aria-label="Mahnung nicht möglich">
+          <p style={{ margin: 0 }}>{draft.problem}</p>
+          <div className="actions">
+            <Link className="btn" to="/rechnungen/$id" params={{ id }}>
+              Zurück zur {wort}
+            </Link>
+          </div>
+        </section>
+      </>
+    );
+  }
+  return <Mahnformular draft={draft} />;
+}
+
+function Mahnformular({ draft }: { draft: ReturnType<typeof Route.useLoaderData> }) {
   const form = useDunningForm(draft);
   const { busy, notice, confirm, onSubmit, onDraftPdf } = useDunningActions(draft.invoice, form);
   const preview = useDocumentPreview();

@@ -52,7 +52,7 @@ export async function customerEmail(invoice: { buyer: unknown; contactId: string
  * Die eine Adresse des Empfängers auf dem Beleg, sonst leer. BT-49 und BT-58 nennen eine Adresse; wer bestellt, darf über
  * eine Liste darin nicht weitere Postfächer anschreiben lassen.
  */
-export function adresseVomBeleg(kaeufer: Buyer): string {
+export function adresseVomBeleg(kaeufer: Pick<Buyer, "empfaenger">): string {
   const email = kaeufer.empfaenger?.email?.trim() ?? "";
   return z.email().safeParse(email).success ? email : "";
 }

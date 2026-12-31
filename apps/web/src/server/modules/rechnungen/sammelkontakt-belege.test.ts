@@ -312,15 +312,17 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     return { contactId, entwurf: await ersatz(contactId, id, { ...wiePdf, ...(person ? { contactPersonId: person } : {}) }) };
   }
 
-  it("Ratenzahlung: die Mail nennt denselben Namen wie das Schreiben und geht an den Sammelkontakt", async () => {
+  it("Ratenzahlung zur Ersatzrechnung: die Mail nennt und erreicht die Empfängerin der Rechnung", async () => {
     const { entwurf } = await ersatzAnErika();
     const { id } = await festschreiben(entwurf);
     await zugang({ "ratenzahlung:de": { subject: "Raten für {kunde}", body: "Hallo {kunde}," } });
     const installments = ["2026-12-01", "2027-01-04"].map((dueDate) => ({ dueDate, amount: 59_500 }));
     const plan = await invoices.ratenzahlungVereinbaren(actor, { invoiceId: id, installments }, "2026-11-10");
     const vorschlag = await invoices.ratenzahlungMailDraft(plan.id);
-    expect(vorschlag.to).toBe("shop@example.com");
-    expect(vorschlag.subject).toBe("Raten für Webshop-Kunden");
+    expect(vorschlag).toMatchObject({ to: erika.email, subject: "Raten für Erika Muster" });
+    gesetzt.mails.length = 0;
+    await invoices.sendRatenzahlungMail(actor, plan.id, vorschlag);
+    expect(gesetzt.mails).toMatchObject([{ to: erika.email, subject: "Raten für Erika Muster" }]);
   }, 60_000);
 
   it("Vorschau und Entwurfs-PDF der Ersatzrechnung nennen den Empfänger", async () => {
@@ -379,7 +381,7 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
     expect(gesetzt.mails[0]!.cc).toBeUndefined();
   }, 60_000);
 
-  it("Mahnung zur Ersatzrechnung: die Mail nennt wie ihr PDF den Sammelkontakt", async () => {
+  it("Mahnung zur Ersatzrechnung: die Mail nennt und erreicht die Empfängerin der Rechnung", async () => {
     const { entwurf } = await ersatzAnErika();
     const { id } = await festschreiben(entwurf);
     await zugang({ "mahnung-1:de": { subject: "Mahnung für {kunde}", body: "Hallo {kunde}," } });
@@ -388,6 +390,10 @@ describe.skipIf(!testDatabaseUrl)("Belege aus Haben am Sammelkontakt (Postgres)"
       { invoiceId: id, level: 1, dueDate: "2027-12-01", fee: 0, flatFee: false, interest: null, intro: "Bitte zahlen.", closing: "" },
       "2026-11-10",
     );
-    expect((await mail.dunningMailDraft(mahnung.id)).subject).toBe("Mahnung für Webshop-Kunden");
+    const vorschlag = await mail.dunningMailDraft(mahnung.id);
+    expect(vorschlag).toMatchObject({ to: erika.email, subject: "Mahnung für Erika Muster" });
+    gesetzt.mails.length = 0;
+    await mail.sendDunningMail(actor, mahnung.id, vorschlag, "2026-11-10");
+    expect(gesetzt.mails).toMatchObject([{ to: erika.email, subject: "Mahnung für Erika Muster" }]);
   }, 60_000);
 });

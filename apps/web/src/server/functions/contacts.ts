@@ -65,7 +65,7 @@ export const getContactDetail = createServerFn({ method: "GET" })
       listTags(),
       contactUsage(data),
       hatOffeneRechnungen(data, today()),
-      uebersichtGesendet(data),
+      !result.contact.isSammelkontakt && uebersichtGesendet(data),
       gesperrteBankverbindungen(data),
     ]);
     return { ...result, offeneRechnungen, uebersichtVerschickt, deletable: usage.length === 0, ibansMitUeberweisung, tags: tags.get(data) ?? [], allTags };
