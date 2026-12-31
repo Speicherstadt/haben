@@ -38,7 +38,7 @@ Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor ei
 
 ### Zeichen, die Haben nicht drucken kann
 
-Für chinesische, japanische und koreanische Zeichen und manche Emojis (etwa Flaggen) fehlt Haben die Schrift. Steht eines auf dem Beleg, nennt Haben beim Festschreiben das Zeichen, den Text und die Stelle, etwa „Position 2“ oder „Anschrift des Empfängers“, und der Entwurf bleibt. Ändere es dort. Bei Angeboten und Mahnungen ist es genauso.
+Emojis oder chinesische Zeichen kann Haben nicht in ein PDF setzen. Steht eines auf dem Beleg, nennt Haben beim Festschreiben und beim [Entwurf als PDF](rechnungen-entwurf.md#entwurf-als-pdf) das Zeichen, den Text und die Stelle, etwa „Position 2“ oder „Anschrift des Empfängers“, und der Entwurf bleibt. Ändere es dort. Die Vorschau meldet nichts. Bei Angeboten und Mahnungen ist es genauso.
 
 Buchstaben mit Akzent, Kyrillisch und Griechisch gehen. Brauchst du andere, lade eine [eigene Schrift](belegvorlagen-hochladen.md#eigene-schriften) dafür hoch und nimm ein eigenes Layout, das sie verwendet.
 
