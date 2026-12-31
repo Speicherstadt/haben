@@ -58,7 +58,7 @@ Nur unsichtbare Zeichen nimmt Haben heraus und weist darauf hin: `2026-007` mit 
 
 ### Zeichen, die Haben nicht drucken kann
 
-[Emojis oder chinesische Zeichen](rechnungen-festschreiben.md#zeichen-die-haben-nicht-drucken-kann) kann Haben nicht in ein PDF setzen. Steht ein solches Zeichen in Rechnungsnummer, Bestellnummer, Auftragsnummer oder Kundenname, nennt Haben beides und übernimmt die Rechnung erst, wenn du es geändert hast. Mit [eigenen Schriften](belegvorlagen-hochladen.md#eigene-schriften) kannst du trotzdem übernehmen, denn eine davon kann das Zeichen enthalten.
+Steht ein [Zeichen, das Haben nicht drucken kann](rechnungen-festschreiben.md#zeichen-die-haben-nicht-drucken-kann), etwa ein chinesisches, in Rechnungsnummer, Bestellnummer, Auftragsnummer oder Kundenname, nennt Haben beides und übernimmt die Rechnung erst, wenn du es geändert hast. Mit [eigenen Schriften](belegvorlagen-hochladen.md#eigene-schriften) kannst du trotzdem übernehmen, denn eine davon kann das Zeichen enthalten.
 
 Ein Storno oder eine Korrektur aus dem Fremdsystem übernimmt Haben auch mit solchen Zeichen, sonst ließe sich die Rechnung nicht aufheben.
 
