@@ -26,7 +26,7 @@ function lastDigits(value: string): number {
   return digits === 3 ? 0 : digits;
 }
 
-const withoutCurrency = (value: string) => value.replace(/\s?(€|EUR)$/, "");
+const withoutCurrency = (value: string) => value.replace(/\s*(€|EUR)$/i, "");
 
 /** Vergleicht den letzten Betrag oder Tag mit denen darüber: Schreibt die Bank alle gleich lang, ist ein kürzerer abgebrochen. */
 function valueEnd(above: string[], value: string): Truncation | null {
@@ -35,6 +35,8 @@ function valueEnd(above: string[], value: string): Truncation | null {
   const cut = { cut: `der Wert ${zitat(value)} hört mittendrin auf` };
   const earlier = above.map(withoutCurrency);
   const amount = withoutCurrency(value);
+  // Steht die Währung in jeder Zeile darüber hinter dem Betrag, zeigt sie, ob er vollständig ist
+  if (above.length > 0 && above.every((v) => withoutCurrency(v) !== v)) return amount === value ? cut : null;
   const digits = lastDigits(amount);
   const usual = new Set(earlier.map(lastDigits));
   if (usual.size === 1 && !usual.has(digits) && digits < Math.max(...usual)) return cut;
@@ -47,8 +49,8 @@ function valueEnd(above: string[], value: string): Truncation | null {
 function currencyEnd(above: string[], last: string[]): Truncation | null {
   const value = last.at(-1)!.trim();
   if (/^[A-Za-z]{3}$/.test(value)) return null;
+  if (value !== "") return { cut: `die Währung ${zitat(value)} hört mittendrin auf` };
   const filled = above.filter((v) => v !== "").length;
-  if (value !== "") return filled === above.length ? { cut: `die Währung ${zitat(value)} hört mittendrin auf` } : null;
   if (above.length > 0 && filled === 0) return null;
   return above.length > 0 && filled === above.length ? { cut: "die Währung fehlt" } : { unsure: last.findLast((v) => v.trim() !== "")! };
 }

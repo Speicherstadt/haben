@@ -103,6 +103,22 @@ describe("Datei eines bekannten Formats, die mitten in einer Zeile endet (#4420)
     expect(() => parseStatement(voll.slice(0, -3))).toThrow(/\(die Währung fehlt\)/);
   });
 
+  it.each([
+    ["ing.csv", "119,50;"],
+    ["consorsbank-9spalten.csv", "-49,00;"],
+  ])("%s: lehnt eine Datei mit einer einzigen Zeile ab, der die Währung fehlt", (name, schnitt) => {
+    const text = new TextDecoder("windows-1252").decode(fixture(name));
+    const abgebrochen = text.slice(0, text.indexOf(schnitt) + schnitt.length);
+    expect(abgebrochen.endsWith(schnitt)).toBe(true);
+    expect(() => parseStatement(new Uint8Array(Buffer.from(abgebrochen, "latin1")), name)).toThrow("die Währung fehlt");
+  });
+
+  it("übergeht eine leere Zeile, wenn sie die Spalten der Zeilen darüber zählt", () => {
+    const [kopf, ...zeilen] = DKB_VOLL.split('\n"29.09.26"');
+    const abgebrochen = `${kopf}\n"29.09.26"${zeilen[0]!.split("\n")[0]}\n\n"28.09.26";"28.09.26";"Gebucht";"Alex Beispiel";"Papier GmbH";"Rechnung 2";"Ausgang";"DE75512108001245126199";"-15,00"`;
+    expect(() => parseStatement(bytes(abgebrochen), "dkb.csv")).toThrow("9 statt 12 Spalten");
+  });
+
   it("lehnt eine Datei ab, die mitten in einem Umlaut endet", () => {
     const voll = new TextDecoder("windows-1252").decode(fixture("commerzbank.csv")).trimEnd();
     const zeile = voll.slice(voll.lastIndexOf("\n") + 1);
@@ -214,15 +230,21 @@ describe("Datei mit zugeordneten Spalten, die mitten in einer Zeile endet (#4420
     ["mehr Nachkommastellen als darüber", ["500", "1.200", "12,50"]],
     ["nachgestelltes Minus", ["11,90-", "15,00-"]],
     ["nachgestelltes Minus vor der Währung", ["11,90- EUR", "15,00- EUR"]],
+    ["Eingang mit Währung nach lauter Ausgängen", ["11,90- EUR", "12,00- EUR", "300,00 EUR"]],
+    ["Eingänge und Ausgänge mit Währung", ["11,90- eur", "12,00  eur", "300,00 eur"]],
   ])("sagt nichts, wenn der letzte Betrag vollständig ist: %s", (_fall, werte) => {
     const { betraege, warnungen } = betragLetzter(...werte);
     expect(betraege).toHaveLength(werte.length);
     expect(warnungen).toEqual([]);
   });
 
-  it.each(["11,90-", "11,90- EUR"])("macht aus einem Ausgang keinen Eingang, wenn das nachgestellte Minus fehlt: %s", (davor) => {
+  it.each([
+    ["11,90-", -1190],
+    ["11,90- EUR", -1190],
+    ["11,90 EUR", 1190],
+  ])("macht aus einem Ausgang keinen Eingang, wenn das nachgestellte Minus fehlt: %s", (davor, betrag) => {
     const { betraege, warnungen } = betragLetzter(davor, "15,00");
-    expect(betraege).toEqual([-1190]);
+    expect(betraege).toEqual([betrag]);
     expect(warnungen).toEqual([expect.stringContaining("der Wert „15,00“ hört mittendrin auf")]);
   });
 

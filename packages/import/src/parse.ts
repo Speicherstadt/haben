@@ -104,7 +104,9 @@ function readCsv(text: string, delimiter: string, headerRow: number, layout: Csv
   const width = header.length - (layout.missingColumns ?? 0);
   const currencyColumn = /^(währung|currency)/.test(normalizeHeader(header[width - 1] ?? "")) ? width - 1 : undefined;
   const truncation = layout.isFooter?.(rows.at(-1)!) ? null : truncationOf(rows.slice(headerRow + 1), { width, currencyColumn }, end);
-  return { format: layout.format, rows, headerRow, truncated: truncation && "cut" in truncation ? truncation.cut : null };
+  // Unsicher ist hier nur eine leere Währung in der einzigen Zeile; diese Banken nennen immer eine
+  const truncated = truncation && ("cut" in truncation ? truncation.cut : "die Währung fehlt");
+  return { format: layout.format, rows, headerRow, truncated };
 }
 
 function detect(text: string, label: string): Detected {
