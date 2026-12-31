@@ -150,6 +150,32 @@ describe("Diff und Vergleich (#1611, PR 6)", () => {
     expect(planEingabeGleich(vorher, vorher)).toBe(true);
     expect(planEingabeGleich(vorher, nachher)).toBe(false);
   });
+
+  it("vergleicht unabhängig von der Reihenfolge der Regler-Schlüssel und Zeilen", () => {
+    const a: PlanBearbeitungsStand = {
+      ...stand([
+        zeile({ kostenart: "raum", betraege: [11_000, 22_000, 33_000] }),
+        zeile({ kostenart: "kfz", herkunftId: "werkstatt", bezeichnung: "Werkstatt", betraege: [4_000, 5_000, 6_000] }),
+      ]),
+      reglerJeKostenart: { raum: 250, kfz: 100 },
+    };
+    const b: PlanBearbeitungsStand = {
+      ...a,
+      reglerJeKostenart: { kfz: 100, raum: 250 },
+      zeilen: [...a.zeilen].reverse(),
+    };
+    expect(planEingabeGleich(a, b)).toBe(true);
+  });
+
+  it("lässt unveränderte Zeilen im Diff weg", () => {
+    const gleich = zeile({ kostenart: "raum", betraege: [7_000, 8_000, 9_000] });
+    const vorher = stand([gleich, zeile({ kostenart: "kfz", betraege: [1_000, 2_000, 3_000] })]);
+    const nachher = stand([{ ...gleich }, zeile({ kostenart: "kfz", betraege: [1_000, 2_000, 9_000] })]);
+    const diff = planDiff(vorher, nachher, MONATE);
+    expect(diff.basisGeaendert).toBe(false);
+    expect(diff.zeilen.map((z) => z.schluessel)).toEqual(["kfz|vorjahr|"]);
+    expect(diff.zeilen[0]?.monate).toEqual([{ monat: MONATE[2], vorher: 3_000, nachher: 9_000 }]);
+  });
 });
 
 describe("Quellenvergleich für das Banner (#1611, PR 6)", () => {

@@ -22,6 +22,26 @@ const aktionen = (): PlanBearbeitungsAktionen => ({
   onRegler: vi.fn(),
 });
 
+function bearbeitungHtml(zeilen: PlanZeile[]): string {
+  return renderToStaticMarkup(
+    createElement(PlanBearbeitung, {
+      form: "form43",
+      zeilen,
+      monate: ["2027-01-01", "2027-02-01"],
+      zeile: {
+        key: "steuernVersicherungenBeitraege",
+        label: "Steuern, Versicherungen, Beiträge",
+        art: "zeile",
+        jahr: 50_000,
+        monate: [30_000, 10_000],
+        herkuenfte: ["vorjahr", "hand"],
+      },
+      aktionen: aktionen(),
+      busy: false,
+    }),
+  );
+}
+
 describe("Monatswerte und Regler je Kostenart (#1611, PR 6)", () => {
   it("unterscheidet leer von einer echten 0 und meldet ungültige Beträge", () => {
     expect(monatsEingabe("")).toEqual({ betrag: null, fehler: null });
@@ -65,5 +85,24 @@ describe("Monatswerte und Regler je Kostenart (#1611, PR 6)", () => {
     expect(html).toContain('value="0,00"');
     expect(html).toContain("Von Hand");
     expect(html).toContain("leer zurück zur Vorbelegung");
+  });
+
+  it("trägt die Beschriftung der Bearbeitungstabelle unsichtbar als zugänglichen Namen", () => {
+    const html = bearbeitungHtml([zeile({ kostenart: "betrieblicheSteuern", basis: [10_000, 10_000], betraege: [10_000, 10_000] })]);
+    expect(html).toContain('<caption class="visually-hidden">Monatswerte je Kostenart; leer zurück zur Vorbelegung</caption>');
+  });
+
+  it("sagt bei nur festen oder Hand-Werten, wann der gespeicherte Regler wirkt", () => {
+    const html = bearbeitungHtml([
+      zeile({ kostenart: "betrieblicheSteuern", basis: [10_000, 10_000], betraege: [10_000, 10_000] }),
+      zeile({ kostenart: "versicherungen", herkunft: "hand", basis: null, betraege: [null, 0] }),
+    ]);
+    // Mit geschätzten Werten bleibt der bestehende Hinweis.
+    expect(html).toContain("Gilt nur für geschätzte und übernommene Werte dieser Kostenart, nicht für feste Verträge oder Hand-Monate");
+    // Ohne sie sagt der Hinweis präzis, dass der gespeicherte Regler später wirkt, statt „wirkt dort nicht“.
+    expect(html).toContain(
+      "Derzeit nur feste oder Hand-Werte; der gespeicherte Regler gilt, sobald „Neu vorbelegen“ geschätzte oder übernommene Werte dieser Kostenart ergibt",
+    );
+    expect(html).not.toContain("wirkt dort nicht");
   });
 });

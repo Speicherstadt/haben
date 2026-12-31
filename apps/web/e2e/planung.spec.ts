@@ -748,3 +748,322 @@ for (const modus of kombinationen(["hell", "dunkel"] as const, (m) => m === "dun
         if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
       }
     });
+
+// Fokus und Ankündigung der Bearbeitung und der Live-Vorschau (Review-Runde 1 zu #1611, PR 6):
+// DESIGN.md, Gesperrte Knöpfe — schließt eine Aktion ein Formular, geht der Fokus zurück auf den Knopf, der es geöffnet hat;
+// docs/barrierefreiheit.md — verschwindet das Element mit dem Fokus, bekommt das nächste sinnvolle Element den Fokus.
+
+/** Was den Fokus gerade hat, für die Meldungen der Fokus-Tests. */
+async function aktivElement(page: Page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    return {
+      tag: el?.tagName ?? null,
+      ariaLabel: el?.getAttribute("aria-label"),
+      text: (el?.textContent ?? "").trim().slice(0, 80),
+      istBody: el === null || el === document.body,
+    };
+  });
+}
+
+/** Rein per Tastatur (Tab) zu einem Feld mit diesem aria-label gehen. */
+async function tabZumFeld(page: Page, ariaLabel: string, max = 150) {
+  for (let i = 0; i < max; i++) {
+    if ((await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === ariaLabel) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`Feld „${ariaLabel}“ per Tab nicht erreicht`);
+}
+
+/** Rein per Tastatur (Tab) zu einem Element gehen, das kein aria-label-Attribut trägt (Label-Verknüpfung). */
+async function tabZumElement(page: Page, locator: Locator, max = 150) {
+  const handle = await locator.elementHandle();
+  if (!handle) throw new Error("Element nicht gefunden");
+  for (let i = 0; i < max; i++) {
+    if (await page.evaluate((el) => document.activeElement === el, handle)) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error("Element per Tab nicht erreicht");
+}
+
+/** Ob der Fokus auf dem Öffner-Knopf „Neu vorbelegen“ steht. */
+async function fokusAufOeffner(page: Page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    return el?.tagName === "BUTTON" && (el.textContent ?? "").trim() === "Neu vorbelegen";
+  });
+}
+
+test("Planung: Nach dem Speichern eines Monatswerts mit der Tastatur bleibt der Fokus im Feld", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    const steuern = await planBuchung(page, `Plan Fokus Monat ${JAHR}`, "4320", "120,00");
+    buchungen.push(steuern);
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+
+    const label = `Steuern vom Einkommen und Ertrag ${steuern.monatName} ${JAHR} in €`;
+    const feld = page.getByLabel(label, { exact: true });
+    await expect(feld).toHaveValue("120,00");
+
+    // Rein per Tastatur: mit Tab ins Feld, alles markieren, neuen Wert tippen, Enter zum Speichern.
+    await tabZumFeld(page, label);
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type("150");
+    await mitServerAufrufen(page, () => page.keyboard.press("Enter"));
+    await expect(page.getByRole("status").filter({ hasText: "Monatswert von Hand gespeichert." })).toBeVisible();
+    // Der Neuaufbau nach dem Speichern ist abgeschlossen: gespeicherter Wert steht, Feld ist wieder frei.
+    await expect(feld).toHaveValue("150,00");
+    await expect(feld).toBeEnabled();
+
+    // docs/barrierefreiheit.md: „Verschwindet das Element mit dem Fokus, bekommt das nächste sinnvolle Element den Fokus.“
+    // Hier bleibt das Feld stehen; useFokusNachSperre gibt den Fokus an dasselbe Feld zurück.
+    await expect.poll(async () => (await aktivElement(page)).ariaLabel, { message: `Fokus nach dem Speichern: ${JSON.stringify(await aktivElement(page))}` }).toBe(label);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Nach dem Speichern des Kostenart-Reglers mit der Tastatur bleibt der Fokus im Feld", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    buchungen.push(await planBuchung(page, `Plan Fokus Regler ${JAHR}`, "4320", "120,00"));
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+
+    const regler = page.getByLabel("Veränderung Steuern vom Einkommen und Ertrag in %", { exact: true });
+    await expect(regler).toHaveValue("0");
+
+    await tabZumElement(page, regler);
+    await page.keyboard.press("Control+A");
+    await page.keyboard.type("10");
+    await mitServerAufrufen(page, () => page.keyboard.press("Enter"));
+    await expect(page.getByRole("status").filter({ hasText: "Veränderung 10 % gespeichert." })).toBeVisible();
+    await expect(regler).toHaveValue("10");
+    await expect(regler).toBeEnabled();
+
+    const handle = await regler.elementHandle();
+    await expect
+      .poll(async () => page.evaluate((el) => document.activeElement === el, handle), {
+        message: `Fokus nach dem Speichern: ${JSON.stringify(await aktivElement(page))}`,
+      })
+      .toBe(true);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Nach „Neu vorbelegen speichern“ geht der Fokus zurück auf den Knopf „Neu vorbelegen“", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    buchungen.push(await planBuchung(page, `Plan Fokus Speichern A ${JAHR}`, "4360", "120,00"));
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+    buchungen.push(await planBuchung(page, `Plan Fokus Speichern B ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    await expect(page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    const oeffner = page.getByRole("button", { name: "Neu vorbelegen", exact: true });
+    await oeffner.focus();
+    await mitServerAufrufen(page, () => page.keyboard.press("Enter"));
+    const vorschau = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" });
+    await expect(vorschau).toBeVisible();
+
+    const speichern = vorschau.getByRole("button", { name: "Neu vorbelegen speichern" });
+    await speichern.focus();
+    await mitServerAufrufen(page, () => page.keyboard.press("Enter"));
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} neu vorbelegt.` })).toBeVisible();
+    await expect(vorschau).toHaveCount(0);
+    // Das eigene erfolgreiche Speichern löst keine Versionswarnung aus.
+    await expect(page.getByRole("note").filter({ hasText: "seit der Vorschau geändert" })).toHaveCount(0);
+
+    // DESIGN.md, Gesperrte Knöpfe: „Schließt die Aktion ein Formular, geht der Fokus zurück auf den Knopf, der es geöffnet hat.“
+    await expect.poll(async () => fokusAufOeffner(page), { message: `Fokus nach dem Speichern: ${JSON.stringify(await aktivElement(page))}` }).toBe(true);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Nach „Vorschau schließen“ geht der Fokus zurück auf den Knopf „Neu vorbelegen“", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    buchungen.push(await planBuchung(page, `Plan Fokus Schließen A ${JAHR}`, "4360", "120,00"));
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+    buchungen.push(await planBuchung(page, `Plan Fokus Schließen B ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    await expect(page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    const oeffner = page.getByRole("button", { name: "Neu vorbelegen", exact: true });
+    await oeffner.focus();
+    await mitServerAufrufen(page, () => page.keyboard.press("Enter"));
+    const vorschau = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" });
+    await expect(vorschau).toBeVisible();
+
+    const schließen = vorschau.getByRole("button", { name: "Vorschau schließen" });
+    await schließen.focus();
+    await page.keyboard.press("Enter");
+    await expect(vorschau).toHaveCount(0);
+
+    // Gleiches Fokus-Ziel wie nach dem Speichern: zurück auf den Öffner.
+    await expect.poll(async () => fokusAufOeffner(page), { message: `Fokus nach dem Schließen: ${JSON.stringify(await aktivElement(page))}` }).toBe(true);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Die Live-Vorschau wird beim Erscheinen angekündigt (Fokus oder Status)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    buchungen.push(await planBuchung(page, `Plan Fokus Status A ${JAHR}`, "4360", "120,00"));
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+    buchungen.push(await planBuchung(page, `Plan Fokus Status B ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    await expect(page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    const oeffner = page.getByRole("button", { name: "Neu vorbelegen", exact: true });
+    await oeffner.focus();
+    await mitServerAufrufen(page, () => page.keyboard.press("Enter"));
+    await expect(page.getByRole("region", { name: "Neu vorbelegen: Vorschau" })).toBeVisible();
+
+    // WCAG 2.2 SC 4.1.3 (Status Messages, AA): Fokus in der Region oder eine Live-Region an ihr oder einem Vorfahren.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const region = document.querySelector('section[aria-labelledby="plan-neu-vorschau-titel"]');
+          if (!region) return false;
+          if (region.contains(document.activeElement)) return true;
+          for (let el: Element | null = region; el; el = el.parentElement) {
+            const rolle = el.getAttribute("role");
+            const ariaLive = el.getAttribute("aria-live");
+            if (ariaLive === "polite" || ariaLive === "assertive" || rolle === "status" || rolle === "alert") return true;
+          }
+          return false;
+        }),
+      )
+      .toBe(true);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Im Diff der Vorschau steht der Monat mit Namen und Jahr statt als Tag datum", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    const quelle = await planBuchung(page, `Plan Monatsformat A ${JAHR}`, "4360", "120,00");
+    buchungen.push(quelle);
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+    buchungen.push(await planBuchung(page, `Plan Monatsformat B ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    await expect(page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
+    const diffTabelle = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" }).getByRole("table", { name: "Änderungen in der Vorschau" });
+    await expect(diffTabelle).toBeVisible();
+
+    // Wie die Bearbeitungs-Tabelle („Januar 2027“) statt formatDate („01.01.2027“).
+    await expect(diffTabelle).toContainText(`${quelle.monatName} ${JAHR}`);
+    await expect(diffTabelle).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Die Diff-Tabelle trägt ihre Beschriftung unsichtbar als zugänglichen Namen", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    buchungen.push(await planBuchung(page, `Plan Caption A ${JAHR}`, "4360", "120,00"));
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+    buchungen.push(await planBuchung(page, `Plan Caption B ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    await expect(page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
+    const vorschau = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" });
+    await expect(vorschau.getByRole("table", { name: "Änderungen in der Vorschau" })).toBeVisible();
+
+    // visually-hidden wie an den Bestands-Tabellen: kein abgeschnittener oder zentrierter sichtbarer Caption-Text.
+    await expect(vorschau.locator("caption")).toHaveClass(/visually-hidden/);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
+
+test("Planung: Wechselt die Planversion bei offener Vorschau, warnt eine Meldung und „Neu vorbelegen“ lädt neu", async ({ page }) => {
+  test.setTimeout(240_000);
+  const buchungen: { url: string; text: string }[] = [];
+  const adresse = `/auswertungen/planung?jahr=${JAHR}&zeile=steuernVersicherungenBeitraege`;
+  try {
+    const quelle = await planBuchung(page, `Plan Version A ${JAHR}`, "4360", "120,00");
+    buchungen.push(quelle);
+    await gehe(page, adresse);
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeVisible();
+    buchungen.push(await planBuchung(page, `Plan Version B ${JAHR}`, "4360", "60,00"));
+    await gehe(page, adresse);
+    await expect(page.getByRole("note").filter({ hasText: "Quellen haben sich seit dem Anlegen geändert" })).toBeVisible();
+
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
+    const vorschau = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" });
+    await expect(vorschau).toBeVisible();
+
+    // Ein gespeicherter Monatswert erhöht die Version, während die Vorschau offen steht.
+    const feld = page.getByRole("region", { name: "Monatswerte bearbeiten" }).getByLabel(`Versicherungen und Beiträge ${quelle.monatName} ${JAHR} in €`, { exact: true });
+    await feld.fill("999");
+    await mitServerAufrufen(page, () => feld.press("Enter"));
+    await expect(page.getByRole("status").filter({ hasText: "Monatswert von Hand gespeichert." })).toBeVisible();
+
+    // Die veraltete Vorschau wird nicht mehr zum Speichern angeboten, aber das verschweigt die Seite nicht.
+    await expect(vorschau).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Neu vorbelegen speichern" })).toHaveCount(0);
+    const warnung = page.getByRole("note").filter({ hasText: "seit der Vorschau geändert" });
+    await expect(warnung).toBeVisible();
+
+    // Über den Öffner lässt sich die Vorschau neu laden; die Warnung verschwindet mit der frischen Vorschau.
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
+    await expect(page.getByRole("region", { name: "Neu vorbelegen: Vorschau" })).toBeVisible();
+    await expect(warnung).toHaveCount(0);
+  } finally {
+    await gehe(page, adresse);
+    if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
+    for (const b of buchungen.reverse()) await planBuchungStornieren(page, b);
+  }
+});
