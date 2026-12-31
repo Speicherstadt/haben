@@ -167,6 +167,7 @@ export * from "./dunning.ts";
 export * from "./ratenzahlung.ts";
 export * from "./zahlungserinnerung.ts";
 export * from "./mail-templates.ts";
+export * from "./mail-named-templates.ts";
 export * from "./vorsteuerabzug.ts";
 export * from "./lohnsteuer/index.ts";
 export * from "./sozialversicherung/index.ts";

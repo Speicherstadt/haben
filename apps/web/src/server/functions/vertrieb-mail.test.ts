@@ -18,11 +18,13 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   sendOffeneRechnungenMail: send,
   sendQuoteReminderMail: sendReminder,
   sendRatenzahlungMail: send,
+  sendBestaetigungMail: send,
   invoiceMailDraft: send,
   quoteMailDraft: send,
   dunningMailDraft: send,
   offeneRechnungenMailDraft: send,
   ratenzahlungMailDraft: send,
+  bestaetigungMailDraft: send,
   scheduleDraft: send,
   planMail: send,
   cancelScheduledMail: send,
@@ -38,7 +40,7 @@ const call = (fn: unknown, data: unknown) =>
 
 describe("Belegversand durch „vertrieb“ (#607)", () => {
   beforeEach(() => vi.clearAllMocks());
-  it.each(["rechnung", "mahnung", "uebersicht", "ratenzahlung"])("„vertrieb“ versendet keine %s", async (kind) => {
+  it.each(["rechnung", "mahnung", "uebersicht", "ratenzahlung", "auftragsbestaetigung", "abrufbestaetigung"])("„vertrieb“ versendet keine %s", async (kind) => {
     await expect(call(mail.sendDocumentMail, { kind, id: "x", mail: {} })).rejects.toThrow("versendet der Inhaber");
     await expect(call(mail.getMailDraft, { kind, id: "x" })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
@@ -55,7 +57,8 @@ describe("Belegversand durch „vertrieb“ (#607)", () => {
 
   it("„vertrieb“ hakt Hinweise auf unzustellbare Angebote ab, nicht auf Rechnungen (#4222)", async () => {
     const bounceIds = ["b"];
-    await expect(call(mail.dismissUndeliveredMail, { kind: "rechnung", id: "x", bounceIds })).rejects.toThrow("versendet der Inhaber");
+    for (const kind of ["rechnung", "auftragsbestaetigung"])
+      await expect(call(mail.dismissUndeliveredMail, { kind, id: "x", bounceIds })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
     await call(mail.dismissUndeliveredMail, { kind: "angebot", id: "x", bounceIds });
     expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds);

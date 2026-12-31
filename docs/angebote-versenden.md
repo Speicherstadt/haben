@@ -58,6 +58,8 @@ Hast du gerade gegründet und wartest noch auf Steuernummer oder USt-IdNr., kann
 
 Jeder Versand steht beim Angebot; ✉ in der Liste markiert versendete Angebote. Kam die E-Mail nicht an, kann Haben das [am Angebot melden](rechnungen-versenden.md#nicht-zugestellt); Nachfassen erledigt den Hinweis auch.
 
+Hat der Kunde angenommen, sendest du an derselben Stelle die [Auftragsbestätigung](auftragsbestaetigungen.md#per-e-mail-senden).
+
 Für Kunden mit Sprache Englisch sind Angebot und E-Mail englisch ([Rechnungen auf Englisch](rechnungen-ausland.md#rechnungen-auf-englisch)).
 
 Wo der Browser es kann, gibst du ein festgeschriebenes Angebot mit [**Teilen**](rechnungen-liste.md#teilen) direkt an eine andere App, etwa an einen Messenger.

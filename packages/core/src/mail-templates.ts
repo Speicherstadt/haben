@@ -1,5 +1,5 @@
 /*
- * Vorlagen für E-Mails zu Rechnungen, Angeboten, Mahnungen, Ratenzahlungen und zur Übersicht offener Rechnungen: Betreff und
+ * Vorlagen für E-Mails zu Rechnungen, Angeboten, Auftragsbestätigungen, Mahnungen, Ratenzahlungen und zur Übersicht offener Rechnungen: Betreff und
  * Text je Art und Sprache, mit Platzhaltern wie {nummer} oder {betrag}. Eine leere Vorlage fällt zurück auf die allgemeine ihrer Gruppe in derselben Sprache
  * (etwa Abschlagsrechnung → Rechnung) und danach auf den eingebauten Standardtext. Betreff und Text fallen einzeln
  * zurück, eine Vorlage nur mit eigenem Betreff behält also den Standardtext. Vorlagen eines Markenprofils (#245) gehen
@@ -15,7 +15,7 @@ export type MailLanguage = "de" | "en";
 
 export const MAIL_LANGUAGES: Record<MailLanguage, string> = { de: "Deutsch", en: "Englisch" };
 
-type Gruppe = "rechnung" | "angebot" | "nachfassen" | "mahnung" | "uebersicht" | "ratenzahlung";
+type Gruppe = "rechnung" | "angebot" | "nachfassen" | "auftragsbestaetigung" | "mahnung" | "uebersicht" | "ratenzahlung";
 
 /** Arten mit eigener Vorlage. general: die allgemeine Vorlage, auf die die Art zurückfällt */
 export const MAIL_TEMPLATE_KINDS = {
@@ -27,6 +27,7 @@ export const MAIL_TEMPLATE_KINDS = {
   angebot: { label: "Angebot", group: "angebot", general: null, languages: ["de", "en"] },
   // Eigene Gruppe (#4052): Text und benannte Vorlagen zum Angebot passen nicht zum Nachfassen
   nachfassen: { label: "Angebot nachfassen", group: "nachfassen", general: null, languages: ["de", "en"] },
+  auftragsbestaetigung: { label: "Auftragsbestätigung", group: "auftragsbestaetigung", general: null, languages: ["de", "en"] },
   // Mahnungen gibt es nur auf Deutsch (das PDF der Mahnung ist deutsch)
   mahnung: { label: "Mahnung (allgemein)", group: "mahnung", general: null, languages: ["de"] },
   "mahnung-1": { label: "Zahlungserinnerung", group: "mahnung", general: "mahnung", languages: ["de"] },
@@ -40,7 +41,7 @@ export type MailTemplateKind = keyof typeof MAIL_TEMPLATE_KINDS;
 type MailTemplateGroup = (typeof MAIL_TEMPLATE_KINDS)[MailTemplateKind]["group"];
 
 /**
- * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues, dunningValues, uebersichtValues
+ * Platzhalter in Betreff und Text je Gruppe, wie der Versand sie füllt (invoiceValues, quoteValues, bestaetigungValues, dunningValues, uebersichtValues
  * und ratenzahlungValues in apps/web, rechnungen/mail-werte.ts); deren Rückgabetyp nimmt die Namen von hier, so bleiben beide gleich. Ein Angebot
  * kennt kein {art}.
  */
@@ -89,6 +90,19 @@ export const MAIL_PLACEHOLDERS = {
   rechnung: RECHNUNG_MAIL_PLACEHOLDERS,
   angebot: ANGEBOT_MAIL_PLACEHOLDERS,
   nachfassen: ANGEBOT_MAIL_PLACEHOLDERS,
+  auftragsbestaetigung: {
+    nummer: { label: "Nummer", group: BELEG, description: "auf Abruf die des Angebots" },
+    datum: { label: "Datum der Bestätigung", group: BELEG, description: "auf Abruf der Tag der Annahme" },
+    betrag: { label: "Gesamtbetrag", group: BELEG },
+    angebotsnummer: { label: "Nummer des Angebots", group: BELEG, description: "leer ohne Angebot" },
+    angebotsdatum: { label: "Datum des Angebots", group: BELEG, description: "leer ohne Angebot" },
+    kunde: BELEG_PLATZHALTER.kunde,
+    kundennummer: BELEG_PLATZHALTER.kundennummer,
+    ansprechpartner: BELEG_PLATZHALTER.ansprechpartner,
+    firma: { label: "Dein Firmenname", group: PARTEIEN },
+    marke: MARKE,
+    absender: ABSENDER,
+  },
   mahnung: {
     ...RECHNUNG_MAIL_PLACEHOLDERS,
     betrag: { label: "Offener Gesamtbetrag", group: BELEG },
@@ -227,6 +241,30 @@ Kind regards
 {firma}`,
     },
   },
+  auftragsbestaetigung: {
+    de: {
+      subject: "Auftragsbestätigung {nummer} von {firma}",
+      body: `Guten Tag,
+
+vielen Dank für Ihren Auftrag. Anbei erhalten Sie unsere Auftragsbestätigung {nummer} vom {datum} über {betrag}.
+
+Für Rückfragen sind wir gern für Sie da.
+
+Mit freundlichen Grüßen
+{firma}`,
+    },
+    en: {
+      subject: "Order confirmation {nummer} from {firma}",
+      body: `Dear Sir or Madam,
+
+thank you for your order. Please find attached our order confirmation {nummer} dated {datum} for {betrag}.
+
+Please do not hesitate to contact us if you have any questions.
+
+Kind regards
+{firma}`,
+    },
+  },
   mahnung: { de: mahnungVorlage("rechnung") },
   uebersicht: {
     de: {
@@ -274,73 +312,8 @@ Kind regards
   },
 };
 
-/**
- * Weitere Vorlage mit eigenem Namen (#2501), etwa je Leistung mit eigenen Hinweisen. Sie gilt für ihre Art und, wenn sie
- * zur allgemeinen Vorlage gehört, auch für deren Arten (eine Vorlage zu „Rechnung“ auch für Abschlagsrechnungen). Leerer
- * Betreff oder Text: der der Vorgabe (resolveMailTemplate).
- */
-export interface MailNamedTemplate {
-  id: string;
-  name: string;
-  kind: MailTemplateKind;
-  language: MailLanguage;
-  subject: string;
-  body: string;
-}
-
-/** Vorlage zur Wahl im Versandformular; id null ist die Vorgabe */
-export interface MailTemplateChoice extends MailTemplate {
-  id: string | null;
-  name: string;
-}
-
-export const MAIL_DEFAULT_CHOICE_NAME = "Standard";
-
-/** Höchstzahl benannter Vorlagen; eine Liste für die Auswahl, kein Textarchiv */
-export const MAX_NAMED_MAIL_TEMPLATES = 50;
-
 /** Zeichen der Signatur unter Mails an Kunden (#4021), allgemein und je Markenprofil */
 export const MAX_MAIL_SIGNATURE = 2000;
-
-const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase("de") === b.trim().toLocaleLowerCase("de");
-
-/**
- * Fehler am Namen einer benannten Vorlage, null wenn er passt. Je Gruppe (Rechnungen, Angebote, Nachfassen, Mahnungen, Übersicht, Ratenzahlungen) und
- * Sprache gibt es jeden Namen einmal, denn beim Versand einer Abschlagsrechnung stehen auch die Vorlagen zu „Rechnung“ zur Wahl; und
- * keine heißt wie die Vorgabe.
- */
-export function namedMailTemplateProblem(template: MailNamedTemplate, all: readonly MailNamedTemplate[]): string | null {
-  const name = template.name.trim();
-  if (!name) return "Gib der Vorlage einen Namen.";
-  if (name.length > 60) return "Name der Vorlage: höchstens 60 Zeichen.";
-  if (sameName(name, MAIL_DEFAULT_CHOICE_NAME)) return `„${MAIL_DEFAULT_CHOICE_NAME}“ heißt schon die Vorgabe; wähle einen anderen Namen.`;
-  const group = MAIL_TEMPLATE_KINDS[template.kind].group;
-  const taken = all.some(
-    (other) =>
-      other.id !== template.id && other.language === template.language && MAIL_TEMPLATE_KINDS[other.kind].group === group && sameName(other.name, name),
-  );
-  return taken ? `Eine Vorlage „${name}“ gibt es für diese Belege schon.` : null;
-}
-
-/** Die Vorgabe und die benannten Vorlagen für Art und Sprache des Belegs, nach Name; `marke` wie bei resolveMailTemplate */
-export function mailTemplateChoices(
-  templates: MailTemplates | null | undefined,
-  named: readonly MailNamedTemplate[] | null | undefined,
-  kind: MailTemplateKind,
-  language: MailLanguage,
-  marke?: MailTemplates | null,
-  art?: Belegart,
-): MailTemplateChoice[] {
-  const entry = MAIL_TEMPLATE_KINDS[kind];
-  const lang: MailLanguage = (entry.languages as readonly MailLanguage[]).includes(language) ? language : "de";
-  const standard = resolveMailTemplate(templates, kind, lang, marke, art);
-  const kinds: MailTemplateKind[] = entry.general ? [kind, entry.general] : [kind];
-  const own = (named ?? [])
-    .filter((t) => t.language === lang && kinds.includes(t.kind))
-    .sort((a, b) => a.name.localeCompare(b.name, "de"))
-    .map((t) => ({ id: t.id, name: t.name, subject: t.subject.trim() || standard.subject, body: t.body.trim() || standard.body }));
-  return [{ id: null, name: MAIL_DEFAULT_CHOICE_NAME, ...standard }, ...own];
-}
 
 /** Woher ein Feld kommt, für den Hinweis in den Einstellungen; `marke`: aus den Vorlagen des Markenprofils */
 export type MailTemplateSource = { kind: MailTemplateKind; marke?: true } | "standard";

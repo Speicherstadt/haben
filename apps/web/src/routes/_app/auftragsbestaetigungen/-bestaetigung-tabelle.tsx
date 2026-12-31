@@ -1,6 +1,7 @@
 import { formatCurrency } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DeliveryStatus } from "../../../components/DeliveryStatus.tsx";
+import { Icon } from "../../../components/Icon.tsx";
 import { ZeilenAktionen } from "../../../components/ZeilenAktionen.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
@@ -23,7 +24,15 @@ export function ConfirmationTable({ rows }: { rows: Awaited<ReturnType<typeof ge
       {rows.map((row) => (
         <div key={row.id} className="doc-wrap">
           <Link to="/auftragsbestaetigungen/$id" params={{ id: row.id }} className="table-row invoice-cols confirmation-cols">
-            <div className="mono small">{row.number}</div>
+            <div className="mono small">
+              {row.number}
+              {row.mailed && (
+                <span className="small muted mail-mark" title="per E-Mail versendet">
+                  <Icon name="mail" size={14} />
+                  <span className="visually-hidden"> per E-Mail versendet</span>
+                </span>
+              )}
+            </div>
             <div>
               {row.customer}
               {row.externalSource && (

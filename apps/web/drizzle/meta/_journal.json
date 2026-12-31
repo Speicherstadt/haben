@@ -4964,6 +4964,13 @@
       "when": 1798665754336,
       "tag": "0708_dauerbeleg_neuerfassung",
       "breakpoints": true
+    },
+    {
+      "idx": 709,
+      "version": "7",
+      "when": 1798744632313,
+      "tag": "0709_mail_auftragsbestaetigung",
+      "breakpoints": true
     }
   ]
 }

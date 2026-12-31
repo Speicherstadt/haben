@@ -130,4 +130,6 @@ export const SETTINGS_EXPORT_FORMAT = "haben-einstellungen";
 // Hinweise unter Fristen erscheinen (taxpayerSchema in stammdaten/taxpayer.ts).
 // 69: Belegtext „Schlusssatz der Auftragsbestätigung“ (#4387). Eine ältere Datei hat keinen; es gilt der Standardtext. Eine ältere
 // Instanz kennt den Slug nicht und lehnte die Datei sonst beim Prüfen ab (belegtexteSchema in stammdaten/belegtexte.ts).
-export const SETTINGS_EXPORT_VERSION = 69;
+// 70: E-Mail-Vorlage „Auftragsbestätigung“ (#4386). Eine ältere Datei hat keine; es gilt der Standardtext. Eine ältere Instanz kennt
+// die Art nicht und lehnte die Datei sonst mit „Unbekannte Vorlage“ ab (mailTemplateMapSchema in packages/core).
+export const SETTINGS_EXPORT_VERSION = 70;

@@ -72,8 +72,8 @@ export async function confirmationQuoteDocument(q: Db | Tx, { quote, lines, choi
   });
 }
 
-/** Auftragsbestätigung auf Abruf zum angenommenen Angebot, datiert auf die Annahme */
-export async function confirmationPdf(quoteId: string) {
+/** Inhalt der Auftragsbestätigung auf Abruf zum angenommenen Angebot, datiert auf die Annahme */
+export async function abrufbestaetigung(quoteId: string) {
   const accepted = await acceptedQuote(quoteId);
   const { quote } = accepted;
   if (orderLines(accepted.lines, accepted.choices).length === 0)
@@ -86,13 +86,19 @@ export async function confirmationPdf(quoteId: string) {
   const doc = abrufbestaetigungMitPlatzhaltern(inhalt, await belegSaetze(db, company, quote), datum);
   // Wie beim Festschreiben (order-confirmations.ts): Das Angebot geht ohne die Nummern, die Bestätigung nicht (#3831)
   if (!doc.seller.steuernummer && !doc.seller.ustId) throw new OrderDocumentError("Firmendaten: Steuernummer oder USt-IdNr. fehlt.");
-  const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(db, quote.seller.profil?.id), (letterhead) =>
+  const filename = companyFilename(`${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}`, doc.seller.name, "pdf");
+  return { quote, doc, datum, filename };
+}
+
+export async function abrufbestaetigungPdf({ quote, doc, datum }: Awaited<ReturnType<typeof abrufbestaetigung>>) {
+  return withCustomLayout("auftragsbestaetigung", await loadLetterhead(db, quote.seller.profil?.id), (letterhead) =>
     buildConfirmationPdf({ ...doc, ...letterhead }, datum),
   );
-  return {
-    pdf,
-    filename: companyFilename(`${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}`, doc.seller.name, "pdf"),
-  };
+}
+
+export async function confirmationPdf(quoteId: string) {
+  const bestaetigung = await abrufbestaetigung(quoteId);
+  return { pdf: await abrufbestaetigungPdf(bestaetigung), filename: bestaetigung.filename };
 }
 
 export interface DeliverySource {

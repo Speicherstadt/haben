@@ -66,7 +66,9 @@ async function record(tx: Tx, { messageId, failed }: DeliveryReport, reportedAt:
   const [mail] = await tx
     .select({ id: mailLog.id, recipient: mailLog.recipient, cc: mailLog.cc, bcc: mailLog.bcc })
     .from(mailLog)
-    .where(and(eq(mailLog.messageId, messageId), inArray(mailLog.kind, ["rechnung", "mahnung", "ratenzahlung", "angebot", "nachfassen"])));
+    .where(
+      and(eq(mailLog.messageId, messageId), inArray(mailLog.kind, ["rechnung", "mahnung", "ratenzahlung", "angebot", "nachfassen", "auftragsbestaetigung"])),
+    );
   const recipients = mail ? failedRecipients(mail, failed) : [];
   if (!mail || recipients.length === 0) return 0;
   const added = await tx
