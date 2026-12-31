@@ -5,7 +5,8 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
-import { currentDay, USER, YEAR } from "./daten.ts";
+import { formatLongDate } from "../src/lib/format.ts";
+import { currentDay, day, USER, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, ohneAxeVerstoesse, trefferliste, ueberSchnellsuche, belegLoeschen } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -440,6 +441,7 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const headers = { Authorization: `Bearer ${await page.getByLabel(/Token für „Abo-Entwürfe“/).inputValue()}` };
   const kontakte = (await (await page.request.get("/api/v1/kontakte?q=Nordwerk", { headers })).json()) as { data: { id: string }[] };
+  const issueDate = day(45);
   const ids: string[] = [];
   for (const [externalId, taxRate] of [
     ["2638-1", 1900],
@@ -449,6 +451,7 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
       headers,
       data: {
         contactId: kontakte.data[0]!.id,
+        issueDate,
         externalSource: "e2eabo",
         externalId,
         lines: [{ description: "Monatsabo", quantity: 1000, unit: "Stk.", unitPrice: 1990, taxRate }],
@@ -476,6 +479,10 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   await bereit.getByRole("button", { name: /^Eine Rechnung festschreiben/ }).click();
   const frage = page.getByRole("dialog", { name: /^Eine Rechnung festschreiben/ });
   await expect(frage).toContainText("23,68 €");
+  // Nur die ausgewählten Entwürfe erscheinen in der Datumsfrage (#4416).
+  await expect(frage).toContainText(formatLongDate(issueDate));
+  await expect(frage.getByRole("listitem").filter({ hasText: "2638-1" })).toContainText("Nordwerk");
+  await expect(frage).not.toContainText("2638-2");
   // Abbrechen: So ändert der Test keine Nummern und keine Buchungen; das Festschreiben prüft entwuerfe-freigeben.test.ts
   await frage.getByRole("button", { name: "Abbrechen" }).click();
   await bereit.getByLabel("Alle auswählen").uncheck();

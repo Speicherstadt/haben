@@ -78,6 +78,13 @@ describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ nicht erfährt (Postgres, 
   const fest = async () => (await invoices.finalizeInvoice(actor, (await entwurf(13_361)).id, kleinunternehmerStand)).id;
   const hole = (id: string) => (fns.getInvoiceDetail as unknown as Fn)({ data: id, context });
 
+  it("bekommt bei neuen und gespeicherten Entwürfen keinen Buchbeginn aus dem Journal (#4416)", async () => {
+    const neu = await (fns.getNewInvoice as unknown as Fn)({ data: undefined, context });
+    const gespeichert = await hole((await entwurf(10_000)).id);
+    expect(neu.kontext.datumsstand).toBeNull();
+    expect(gespeichert.kontext.datumsstand).toBeNull();
+  });
+
   it("bekommt im Rechnungseditor die eigenen Erlöskonten, aber keine Aufwandskonten der Buchhaltung (#1281)", async () => {
     await sql`delete from own_accounts`;
     await sql`insert into own_accounts (kontenrahmen, account, name, parent_category, created_by)

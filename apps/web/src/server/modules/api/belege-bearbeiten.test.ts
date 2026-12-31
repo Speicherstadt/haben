@@ -4,6 +4,9 @@ import { altbestandSchreiben, leeren, setupTestDb, testDatabaseUrl } from "../..
 import { today } from "../../today.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
+// Das Beispiel vom 15.09.2026 bleibt ein üblicher Beleg, auch wenn der Test später läuft (#4416).
+vi.mock("../../today.ts", () => ({ today: () => "2026-12-01" }));
+
 // Die KI liest nichts aus: Die Belege füllt der Test wie die Oberfläche
 vi.mock("../belege/extraction.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../belege/extraction.ts")>()),

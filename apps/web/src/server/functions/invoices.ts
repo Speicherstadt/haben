@@ -148,7 +148,7 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
   ]);
   return {
     ...context,
-    datumsstand: status === "draft" ? await datumsstand() : null,
+    datumsstand: role === "inhaber" && status === "draft" ? await datumsstand() : null,
     kostenstellen,
     // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
     erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),
