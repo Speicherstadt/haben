@@ -26,7 +26,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { bankkontoStand } from "../../lib/kontenkarten.ts";
 import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
-import { buchungenZu } from "../modules/buchhaltung/index.ts";
+import { datumsstand, buchungenZu } from "../modules/buchhaltung/index.ts";
 import { openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
 import { deliverSoon, deliveryForInvoice } from "../modules/ablage/index.ts";
 import { serviceEntriesOfInvoice } from "../modules/leistungen/index.ts";
@@ -148,6 +148,7 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
   ]);
   return {
     ...context,
+    datumsstand: status === "draft" ? await datumsstand() : null,
     kostenstellen,
     // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
     erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),

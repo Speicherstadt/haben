@@ -68,6 +68,8 @@ Eine früher verworfene Datei wartet wieder. Die Liste siehst du nur direkt nach
 
 ## Alle eindeutigen übernehmen
 
+[Ungewöhnliche Rechnungsdaten](belege-pruefen.md#datum-prüfen) schreibt Haben in der Rückfrage bei der jeweiligen Rechnung aus. Prüfe diese Tage vor dem Übernehmen.
+
 **Alle eindeutigen übernehmen** unter **Zu übernehmen** übernimmt nach einer Rückfrage alle Rechnungen, bei denen das Formular nichts zu entscheiden hätte, gebucht wie mit **Übernehmen**.
 
 Die Rückfrage nennt Nummer, Kunde, Steuerbehandlung, Kostenstellen (ohne Kennung aus den Angaben „ohne Kostenstelle“, sobald welche angelegt sind) und Betrag.

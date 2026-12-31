@@ -178,6 +178,20 @@ function Auswahl({ freigabe: f, lauf, mailBereit }: { freigabe: ReturnType<typeo
         onConfirm={() => void f.onFreigeben()}
         onClose={() => setFrage(false)}
       >
+        {lauf.datumsfrage && (
+          <>
+            <p>
+              <strong>{lauf.datumsfrage}</strong>
+            </p>
+            <ul className="banner-list">
+              {f.auswahl.map((e) => (
+                <li key={e.id}>
+                  {e.kennung} · {e.kunde}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <FestschreibenHinweise open={frage} earlierThanLast={lauf.spaeter} numberDate={lauf.datum} ustId={null} euKunde={null} />
         <p>Für jede Rechnung: {FINALIZE_DIALOG_TEXT} Gebucht wird wie beim einzelnen Festschreiben.</p>
         {f.senden && <p>Danach geht jede Rechnung mit der Vorlage an die E-Mail-Adresse ihres Kunden.</p>}

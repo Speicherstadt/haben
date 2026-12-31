@@ -112,7 +112,16 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
       kundeId = await firma(kontenrahmen, versteuerung);
       eintrag = await einliefern(pdf, "SHOP-1042.pdf");
       expect(await belege.eindeutigePruefen([eintrag])).toEqual([
-        { id: eintrag, eindeutig: true, nummer: "SHOP-1042", kunde: "Webshop-Kunden", steuer: "19 % USt", kostenstellen: [], brutto: 2_990 },
+        {
+          id: eintrag,
+          eindeutig: true,
+          datum: "2026-10-02",
+          nummer: "SHOP-1042",
+          kunde: "Webshop-Kunden",
+          steuer: "19 % USt",
+          kostenstellen: [],
+          brutto: 2_990,
+        },
       ]);
       const [ergebnis] = await belege.eindeutigeUebernehmen(actor, [eintrag], kleinunternehmerStand);
       expect(ergebnis).toMatchObject({ id: eintrag, nummer: "SHOP-1042", invoiceId: expect.any(String) });
@@ -202,7 +211,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
 
     expect(await belege.eindeutigePruefen(ids)).toEqual([
       { id: ohneXml, eindeutig: false, nummer: null, grund: "Das PDF enthält keine E-Rechnung." },
-      { id: erste, eindeutig: true, nummer: "SHOP-1", kunde: "Webshop-Kunden", steuer: "19 % USt", kostenstellen: [], brutto: 2_990 },
+      { id: erste, eindeutig: true, datum: "2026-10-02", nummer: "SHOP-1", kunde: "Webshop-Kunden", steuer: "19 % USt", kostenstellen: [], brutto: 2_990 },
       {
         id: doppelt,
         eindeutig: false,
@@ -210,7 +219,7 @@ describe.skipIf(!testDatabaseUrl)("Alle eindeutigen Ausgangsrechnungen übernehm
         grund: "Die Rechnungsnummer SHOP-1 tragen mehrere Rechnungen; die weiteren übernimmst du im Formular.",
       },
       { id: storno, eindeutig: false, nummer: "SHOP-S1", grund: expect.any(String) },
-      { id: zweite, eindeutig: true, nummer: "SHOP-2", kunde: "Webshop-Kunden", steuer: "19 % USt", kostenstellen: [], brutto: 2_990 },
+      { id: zweite, eindeutig: true, datum: "2026-10-02", nummer: "SHOP-2", kunde: "Webshop-Kunden", steuer: "19 % USt", kostenstellen: [], brutto: 2_990 },
     ]);
     // Prüfen bucht nichts
     expect(await sql`select count(*)::int as n from invoices`).toEqual([{ n: 0 }]);

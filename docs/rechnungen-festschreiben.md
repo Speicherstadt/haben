@@ -15,6 +15,8 @@ Mit dem Festschreiben bekommt die [Rechnung](rechnungen.md) ihre Nummer, PDF und
 
 **Festschreiben** im Editor öffnet einen Dialog, der Nummer, Kunde und Betrag nennt; erst **Festschreiben** dort führt es aus. Liegt das Rechnungsdatum vor dem der letzten Rechnung im Nummernkreis, weist er darauf hin.
 
+Bei einem [auffälligen Datum](belege-pruefen.md#datum-prüfen) fragt Haben nach und schreibt den Tag aus. Stimmt er, bestätige mit **Festschreiben**. Bei der [gemeinsamen Freigabe](rechnungen-freigeben.md) stehen die betroffenen Entwürfe in der Rückfrage.
+
 Festgeschrieben wird der Stand, den der Editor zeigt.
 
 Hat ihn inzwischen etwas anderes geändert, etwa ein zweiter Tab, die REST-API oder der Abruf eines Wechselkurses, bleibt der Entwurf; lade die Seite neu und prüfe ihn. Das gilt auch für Angebot und Lieferschein.

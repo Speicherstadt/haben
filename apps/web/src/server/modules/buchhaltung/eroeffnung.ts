@@ -1,5 +1,6 @@
 import { ACCOUNTS, type Cents, type KontoSaldo, type Kontenrahmen } from "@haben/core";
 import { and, asc, between, eq, gt, gte, inArray, isNotNull, isNull, lt, min, ne, not, or, sql } from "drizzle-orm";
+import { today } from "../../today.ts";
 import { alias } from "drizzle-orm/pg-core";
 import { ERSTES_DATUM, jahrFehler, LETZTES_DATUM } from "../../../lib/jahre.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -69,6 +70,11 @@ export async function beginnDerBuecher(q: Q = db): Promise<BeginnDerBuecher> {
   const ersteAndere = andere?.date ?? null;
   if (eroeffnung && (ersteAndere === null || eroeffnung.date <= ersteAndere)) return { date: eroeffnung.date, eroeffnung: true };
   return { date: ersteAndere, eroeffnung: false };
+}
+
+/** Dieselben Bezugstage für Rückfragen im Formular, bei der gemeinsamen Freigabe und in der REST-API (#4416). */
+export async function datumsstand(q: Q = db) {
+  return { heute: today(), beginn: (await beginnDerBuecher(q)).date };
 }
 
 /**

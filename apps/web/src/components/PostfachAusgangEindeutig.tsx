@@ -41,6 +41,11 @@ export function EindeutigeRueckfrage({
           <li key={g.id}>
             <span className="mono">{g.nummer}</span> · {g.kunde} · {[g.steuer, ...g.kostenstellen].join(" · ")} ·{" "}
             <span className="num">{formatEuro(g.brutto)}</span>
+            {g.datumsfrage && (
+              <div>
+                <strong>{g.datumsfrage}</strong>
+              </div>
+            )}
           </li>
         ))}
       </ul>

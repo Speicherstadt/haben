@@ -803,6 +803,23 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Belege ändern und buchen (#439, Po
       expect(await journal(id)).toEqual([]);
     });
 
+    it("zeigt ein auffälliges Datum an und bucht nur das bestätigte Datum der geprüften Version (#4416)", async () => {
+      const id = await beleg({ documentDate: "2006-05-01" });
+      const t = await token(["belege:buchen"]);
+      const vorschau = await send(t, "GET", `/belege/${id}/buchungsvorschau`);
+      expect(vorschau.json).toMatchObject({ dateWarning: expect.stringContaining("1. Mai 2006") });
+      const v = vorschau.json!.version;
+      const buchen = (confirmedDate?: string) => send(t, "POST", `/belege/${id}/buchen`, { version: v, confirmedDate });
+      for (const datum of [undefined, "2006-05-02"]) {
+        const antwort = await buchen(datum);
+        expect(antwort.status).toBe(409);
+        expect(antwort.json!.error!.issues).toEqual([{ path: "confirmedDate", message: expect.stringContaining("1. Mai 2006") }]);
+        expect(await journal(id)).toEqual([]);
+      }
+      expect((await buchen("2006-05-01")).json).toMatchObject({ bookedNow: true });
+      expect((await buchen()).json).toMatchObject({ bookedNow: false });
+    });
+
     it("nennt eine mögliche Dublette in der Vorschau und bucht erst mit duplicateConfirmed", async () => {
       const erste = await beleg({ invoiceNumber: "RE-2026-77" });
       await belege.bookDocument(actor, erste);
