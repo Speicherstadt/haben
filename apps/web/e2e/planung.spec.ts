@@ -821,7 +821,9 @@ test("Planung: Nach dem Speichern eines Monatswerts mit der Tastatur bleibt der 
 
     // docs/barrierefreiheit.md: „Verschwindet das Element mit dem Fokus, bekommt das nächste sinnvolle Element den Fokus.“
     // Hier bleibt das Feld stehen; useFokusNachSperre gibt den Fokus an dasselbe Feld zurück.
-    await expect.poll(async () => (await aktivElement(page)).ariaLabel, { message: `Fokus nach dem Speichern: ${JSON.stringify(await aktivElement(page))}` }).toBe(label);
+    await expect
+      .poll(async () => (await aktivElement(page)).ariaLabel, { message: `Fokus nach dem Speichern: ${JSON.stringify(await aktivElement(page))}` })
+      .toBe(label);
   } finally {
     await gehe(page, adresse);
     if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
@@ -1046,7 +1048,9 @@ test("Planung: Wechselt die Planversion bei offener Vorschau, warnt eine Meldung
     await expect(vorschau).toBeVisible();
 
     // Ein gespeicherter Monatswert erhöht die Version, während die Vorschau offen steht.
-    const feld = page.getByRole("region", { name: "Monatswerte bearbeiten" }).getByLabel(`Versicherungen und Beiträge ${quelle.monatName} ${JAHR} in €`, { exact: true });
+    const feld = page
+      .getByRole("region", { name: "Monatswerte bearbeiten" })
+      .getByLabel(`Versicherungen und Beiträge ${quelle.monatName} ${JAHR} in €`, { exact: true });
     await feld.fill("999");
     await mitServerAufrufen(page, () => feld.press("Enter"));
     await expect(page.getByRole("status").filter({ hasText: "Monatswert von Hand gespeichert." })).toBeVisible();
