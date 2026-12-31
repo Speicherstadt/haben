@@ -345,6 +345,11 @@ test("Dauerfristverlängerung vorschlagen: Der Hinweis führt zum Antrag und lä
   await expect(page.getByRole("region", { name: `Dauerfristverlängerung ${YEAR + 1}` })).toBeInViewport();
 
   await hinweis.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  const frage = page.getByRole("dialog", { name: "Dauerfristverlängerung nicht mehr vorschlagen?" });
+  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(hinweis).toBeVisible();
+  await hinweis.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await frage.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Haben schlägt die Dauerfristverlängerung nicht mehr vor." })).toBeFocused();
   await expect(hinweis).toBeHidden();
   await go(`/umsatzsteuer/${YEAR + 1}-02`);

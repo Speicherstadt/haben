@@ -26,7 +26,7 @@ export type FunktionId = (typeof FUNKTIONEN)[number]["id"];
 /** „Wer gibt die Meldungen ab?“ (#3248), gleich lautend in der Einrichtung und unter Einstellungen › ELSTER */
 export const MELDUNGEN_FRAGE = "Wer gibt die Meldungen ab?";
 export const MELDUNGEN_HINWEIS =
-  "Gibt die Steuerberatung Voranmeldung, Zusammenfassende Meldung und Erklärungen ab, blendet die Übersicht die Hinweise zu ERiC und zum ELSTER-Zertifikat aus. Die Seiten zu den Steuern bleiben mit ihren Fristen.";
+  "Gibt die Steuerberatung Voranmeldung, Zusammenfassende Meldung und Erklärungen ab, blendet die Übersicht die Hinweise zu ERiC und zum ELSTER-Zertifikat aus und die Seite Umsatzsteuer den Vorschlag zur Dauerfristverlängerung. Die Seiten zu den Steuern bleiben mit ihren Fristen.";
 /** `value` ist die Sichtbarkeit der ELSTER-Hinweise */
 export const MELDUNGEN_OPTIONEN = [
   { value: true, label: "Ich gebe die Meldungen selbst über Haben ab" },

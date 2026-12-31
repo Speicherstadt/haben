@@ -175,7 +175,8 @@ function VatPeriodPage() {
       </div>
 
       <ZeitraumHinweise data={data} />
-      <DauerfristHinweis overview={data.dauerfrist} kleinunternehmer={data.kleinunternehmer} onAntrag={zumAntrag} />
+      {/* key: Nach einem Wechsel der Abgabeart gilt die Meldung „nicht mehr vorschlagen“ nicht mehr */}
+      <DauerfristHinweis key={data.dauerfrist.frequency} overview={data.dauerfrist} kleinunternehmer={data.kleinunternehmer} onAntrag={zumAntrag} />
 
       {/* key: Formular bei Wechsel der Anmeldung (Berichtigung) und nach dem Speichern neu aufsetzen, auf die Millisekunde,
           damit auch zwei Speichervorgänge in derselben Sekunde es neu aufsetzen (#1804) */}

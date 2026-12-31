@@ -17,13 +17,15 @@ vi.mock("../../lib/use-bereich.ts", () => ({ useBereichAktiv: (id: string) => id
 vi.mock("../../server/functions/dauerfrist.ts", () => ({ dismissDauerfristHinweis: vi.fn() }));
 
 const januar = { year: 2027, month: 1 };
+/** Was der Hinweis von den Zeiträumen des Jahres braucht: den ersten */
+const zeitraeume = (year: number, month: number) => [{ period: { year, month } }] as unknown as Overview["zeitraeume"];
 const monatlich = {
   year: 2027,
   frequency: "monatlich",
   termin: { zeitraum: januar, datum: "2027-02-10" },
   active: false,
   beginn: januar,
-  zeitraeume: [],
+  zeitraeume: zeitraeume(2027, 1),
   own: null,
   sent: false,
   vorschlag: { betrag: 400_000, vorauszahlungen: 4_400_000, angerechnet: 0, months: 12, periods: 12, fehlend: [] },
@@ -31,7 +33,13 @@ const monatlich = {
   submissions: [],
   unklar: null,
 } satisfies Overview;
-const quartal = { ...monatlich, frequency: "vierteljaehrlich", termin: null, beginn: { year: 2027, month: 41 } } satisfies Overview;
+const quartal = {
+  ...monatlich,
+  frequency: "vierteljaehrlich",
+  termin: null,
+  beginn: { year: 2027, month: 41 },
+  zeitraeume: zeitraeume(2027, 41),
+} satisfies Overview;
 
 const text = (overview: Overview) => dauerfristHinweisText(overview).replaceAll("\u00a0", " ");
 
@@ -46,8 +54,20 @@ describe("Hinweis auf die Dauerfristverlängerung: was sie bringt und kostet (#4
     );
   });
 
-  it("monatlich nach einem Vorjahr mit Überschuss: 0 €", () => {
-    expect(text({ ...monatlich, vorschlag: { ...monatlich.vorschlag, betrag: 0 } })).toContain("für 2027 sind es 0,00 €.");
+  it("monatlich nach einem Vorjahr mit Überschuss: nichts zu zahlen, nur der Antrag bis zum Termin", () => {
+    expect(text({ ...monatlich, vorschlag: { ...monatlich.vorschlag, betrag: 0 } })).toBe(
+      "Du kannst jede Voranmeldung einen Monat später abgeben und zahlen. Eine Sondervorauszahlung fällt für 2027 nicht an. Den Antrag sendest du spätestens am 10.02.2027.",
+    );
+  });
+
+  // Antrag am 5. Januar 2027 für 2026: Für November und früher bleibt der alte Termin (§ 48 Abs. 1 Satz 1 UStDV)
+  it.each([
+    ["monatlich", { ...monatlich, year: 2026, beginn: { year: 2026, month: 12 }, zeitraeume: zeitraeume(2026, 1) }, "Dezember 2026"],
+    ["vierteljährlich", { ...quartal, year: 2026, beginn: { year: 2026, month: 44 }, zeitraeume: zeitraeume(2026, 41) }, "das 4. Quartal 2026"],
+  ])("im Lauf des Jahres, %s: nennt den ersten Zeitraum mit Verlängerung", (_, overview, ab) => {
+    expect(text(overview)).toMatch(
+      new RegExp(`^Beantragst du sie jetzt, kannst du ab der Voranmeldung für ${ab} jede einen Monat später abgeben und zahlen[.,]`),
+    );
   });
 
   // Ein Betrag aus einem Teil der Voranmeldungen wäre zu niedrig
@@ -61,7 +81,7 @@ describe("Hinweis auf die Dauerfristverlängerung: was sie bringt und kostet (#4
   });
 
   it("monatlich ohne Vorjahr: die erwarteten Vorauszahlungen (§ 47 Abs. 3 UStDV)", () => {
-    expect(text({ ...monatlich, vorschlag: null })).toContain("ein Elftel der Vorauszahlungen, die du für dieses Jahr erwartest. Fällig ist sie");
+    expect(text({ ...monatlich, vorschlag: null })).toContain("ein Elftel der Vorauszahlungen, die du für 2027 erwartest. Fällig ist sie");
   });
 });
 
@@ -72,7 +92,8 @@ describe("Hinweis auf die Dauerfristverlängerung: wann er dasteht (#4345)", () 
   const html = (overview: Overview, kleinunternehmer = false) =>
     renderToStaticMarkup(createElement(DauerfristHinweis, { overview, kleinunternehmer, onAntrag: () => {} }));
 
-  it("mit dem Weg zum Antrag und „Nicht mehr vorschlagen“", () => {
+  it("mit dem Weg zum Antrag, zum Eintragen einer bestehenden und „Nicht mehr vorschlagen“", () => {
+    expect(html(quartal)).toContain("Hast du sie schon, trag sie unter „Fristen und Zeitraum ändern“ ein.");
     expect(html(quartal)).toMatch(/<button[^>]*>Zum Antrag<\/button><button[^>]*>Nicht mehr vorschlagen<\/button>/);
   });
 
