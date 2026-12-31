@@ -1,6 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
+import { meldungMitFokus } from "../lib/fokus-woanders.ts";
 import { useAction } from "../lib/use-action.ts";
 import { useBereichAktiv } from "../lib/use-bereich.ts";
 import { dismissDauerbelegZurRechnung } from "../server/functions/dauerbelege.ts";
@@ -13,11 +14,19 @@ interface Rechnung {
   supplierName: string;
 }
 
-function Vorschlag({ rechnung, busy, onAblehnen }: { rechnung: Rechnung; busy: boolean; onAblehnen: () => void }) {
+interface VorschlagProps {
+  rechnung: Rechnung;
+  /** Verschwindet nach „Nicht mehr vorschlagen“ */
+  bereich: RefObject<HTMLElement | null>;
+  busy: boolean;
+  onAblehnen: () => void;
+}
+
+function Vorschlag({ rechnung, bereich, busy, onAblehnen }: VorschlagProps) {
   const [frage, setFrage] = useState(false);
   if (!useBereichAktiv("/dauerbelege")) return null;
   return (
-    <section aria-label="Wiederkehrende Rechnung" className="banner banner-info">
+    <section ref={bereich} aria-label="Wiederkehrende Rechnung" className="banner banner-info">
       <Icon name="info" />
       <div className="stack" style={{ gap: 8 }}>
         <div>
@@ -60,19 +69,22 @@ export function WiederkehrendeRechnung({ rechnung, vorschlagen }: { rechnung: Re
   const router = useRouter();
   const dismiss = useServerFn(dismissDauerbelegZurRechnung);
   const { busy, notice, setNotice, run } = useAction();
+  const bereich = useRef<HTMLElement>(null);
 
   async function ablehnen() {
+    // Vor dem Neuladen: danach steht der Vorschlag nicht mehr da
+    const weg = bereich.current;
     const gelungen = await run(async () => {
       await dismiss({ data: rechnung.id });
       await router.invalidate();
     });
-    if (gelungen) setNotice({ tone: "ok", text: `Für „${rechnung.supplierName}“ kommt kein Vorschlag mehr.`, fokus: true });
+    if (gelungen) setNotice(meldungMitFokus(`Für „${rechnung.supplierName}“ kommt kein Vorschlag mehr.`, weg));
   }
 
   return (
     <>
       <NoticeBanner notice={notice} />
-      {vorschlagen && <Vorschlag rechnung={rechnung} busy={busy} onAblehnen={() => void ablehnen()} />}
+      {vorschlagen && <Vorschlag rechnung={rechnung} bereich={bereich} busy={busy} onAblehnen={() => void ablehnen()} />}
     </>
   );
 }
