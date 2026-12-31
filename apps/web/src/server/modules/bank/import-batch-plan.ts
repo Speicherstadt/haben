@@ -140,6 +140,22 @@ async function laufendeVorbereiten(tx: Tx, accountId: string, rows: Row[], event
 }
 
 /**
+ * Nur noch nicht erkannte laufende Zahlungen konkurrieren mit festen Referenzen um eine Dateizeile. Die
+ * Vorkommen je Inhalt zählen, weil sich beim Folgeabruf auch ihre Nummer und damit ihr Hash verschieben kann.
+ * Ein Treffer in der gerade zu vergleichenden Datei bleibt dabei ein Kandidat für die gemeinsame Zuordnung.
+ */
+function konkurrierendeZeilen(feste: Row[], dateien: Awaited<ReturnType<typeof otherImports>>, laufende?: Awaited<ReturnType<typeof laufendeVorbereiten>>) {
+  if (!laufende?.offen.length || !dateien.length) return feste;
+  const frei = new Set(dateien.map((d) => d.hash));
+  const nachInhalt = gruppiert(laufende.offen, (row) => transactionHash(row, 0));
+  const neu = [...nachInhalt].flatMap(([inhalt, gruppe]) => {
+    const bekannt = laufende.gespeichert.get(inhalt)?.filter((hash) => !frei.has(hash)).length ?? 0;
+    return gruppe.slice(bekannt);
+  });
+  return [...feste, ...neu];
+}
+
+/**
  * Zeilen ohne feste Kennung am Inhalt erkennen. Mit laufender Referenz auch an Tag und Betrag gegen Dateien abgleichen, wie
  * Zeilen mit fester Kennung, und die Verbindung festhalten (`laufende-referenz.ts`). Ergänzt `plan`.
  */
@@ -239,7 +255,7 @@ export async function planRows(
   );
   // Auch laufende Referenzen können besser passen. Ihre Treffer bleiben für planFallback frei.
   const laufende = fallback && (await laufendeVorbereiten(tx, accountId, rows, eventOf, fallback.laufend));
-  const paare = mitDateienPaaren(laufende ? [...abzugleichen, ...laufende.offen] : abzugleichen, dateien);
+  const paare = mitDateienPaaren(konkurrierendeZeilen(abzugleichen, dateien, laufende), dateien);
   const plan: Plan = { insert: [], linked: [], fileDays: [], observedHashes: [], observedIds: [] };
   const { insert, linked, fileDays, observedHashes, observedIds } = plan;
   const taken = new Set<string>();
