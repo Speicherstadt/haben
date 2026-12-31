@@ -2,6 +2,7 @@ import { formatEuro, planKostenartText, type Cents, type PlanDiff } from "@haben
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { formatDate } from "../lib/format.ts";
+import { formatMonthLabel } from "../lib/month-picker.ts";
 import { postenName } from "../lib/plan-posten.ts";
 import { previewBwaPlanNeuVorbelegung, saveBwaPlanNeuVorbelegung } from "../server/functions/bwa-plan.ts";
 import type { Plan, PlanNeuVorbelegung } from "../server/modules/auswertungen/index.ts";
@@ -20,7 +21,7 @@ function DiffTabelle({ diff }: { diff: PlanDiff }) {
   return (
     <ScrollBox label="Änderungen in der Neu-Vorbelegen-Vorschau">
       <table className="report-table">
-        <caption>Änderungen in der Vorschau</caption>
+        <caption className="visually-hidden">Änderungen in der Vorschau</caption>
         <thead>
           <tr>
             <th scope="col">Posten</th>
@@ -47,7 +48,7 @@ function DiffTabelle({ diff }: { diff: PlanDiff }) {
                   {ART[zeile.art]}
                   {zeile.monate.length === 0 && <div className="small muted">Name, Basis oder Ausnahme geändert</div>}
                 </td>
-                <td>{monat.monat === "–" ? "–" : formatDate(monat.monat)}</td>
+                <td>{monat.monat === "–" ? "–" : formatMonthLabel(monat.monat.slice(0, 7))}</td>
                 <td className="num">{betragText(monat.vorher)}</td>
                 <td className="num">{betragText(monat.nachher)}</td>
               </tr>

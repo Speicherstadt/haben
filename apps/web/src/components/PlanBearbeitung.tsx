@@ -73,7 +73,7 @@ function KostenartRegler({
       hint={
         wirkt
           ? "Gilt nur für geschätzte und übernommene Werte dieser Kostenart, nicht für feste Verträge oder Hand-Monate"
-          : "Diese Kostenart hat nur feste oder Hand-Werte; die Veränderung wirkt dort nicht"
+          : "Derzeit nur feste oder Hand-Werte; der gespeicherte Regler gilt, sobald „Neu vorbelegen“ geschätzte oder übernommene Werte dieser Kostenart ergibt"
       }
       error={eingabe.fehler}
       announceError
@@ -174,7 +174,7 @@ function BearbeitungsTabelle({
   return (
     <ScrollBox label="Monatswerte je Kostenart bearbeiten">
       <table className="report-table plan-bearbeitung-tabelle">
-        <caption>Monatswerte je Kostenart; leer zurück zur Vorbelegung</caption>
+        <caption className="visually-hidden">Monatswerte je Kostenart; leer zurück zur Vorbelegung</caption>
         <thead>
           <tr>
             <th scope="col">Monat</th>
