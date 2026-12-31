@@ -12,11 +12,14 @@ import { characterInPdf } from "./typst-compiler.ts";
  * steht dort □. Was sich am Kontakt oder im Formular ändern lässt, bleibt, wie es ist.
  */
 
+/** Absender mit dem Konto der Rechnung, das auf einen früheren Firmennamen lautet */
+const seller = { ...sampleSeller, bank: "京 Bank", kontoinhaber: "東京 Handel" };
+
 const mahnung = (over: Partial<DunningDocument> = {}): DunningDocument => ({
   level: 1,
   date: "2026-10-16",
   dueDate: "2026-10-26",
-  seller: sampleSeller,
+  seller,
   buyer: { ...sampleBuyer, kundennummer: "K-東", ansprechpartner: { name: "京 Muster" } },
   invoice: { number: "2026-東", issueDate: "2026-09-02", dueDate: "2026-09-16" },
   payments: [{ date: "2026-10-01", amount: 1_000, via: "bank", text: "東京 GmbH", reversed: false }],
@@ -40,6 +43,7 @@ const uebersicht = (over: Partial<OffeneRechnungenDocument> = {}): OffeneRechnun
     umgerechnet: false,
     ueberfaellig: false,
     paymentMethod: "ueberweisung",
+    konto: { iban: "DE02120300000000202051", bank: "京 Bank", kontoinhaber: "東京 Handel" },
   };
   return {
     date: "2026-10-16",
@@ -60,7 +64,7 @@ const uebersicht = (over: Partial<OffeneRechnungenDocument> = {}): OffeneRechnun
 const ratenzahlung = (over: Partial<RatenzahlungDocument> = {}): RatenzahlungDocument => ({
   date: "2026-10-16",
   language: "de",
-  seller: sampleSeller,
+  seller,
   buyer: { ...sampleBuyer, kundennummer: "K-東" },
   rechnung: { number: "2026-東", issueDate: "2026-09-02" },
   installments: [
@@ -77,7 +81,7 @@ const lieferschein = (over: Partial<DeliveryNoteDocument> = {}): DeliveryNoteDoc
   references: { buyerOrder: "PO-東" },
   date: "2026-10-16",
   deliveryDate: "2026-09-01",
-  seller: sampleSeller,
+  seller,
   buyer: { ...sampleBuyer, kundennummer: "K-東" },
   lines: [{ position: 1, description: "Dichtungssatz", quantity: 2000, unit: "Stk." }],
   ersatzzeichen: true,
@@ -85,7 +89,7 @@ const lieferschein = (over: Partial<DeliveryNoteDocument> = {}): DeliveryNoteDoc
 });
 
 describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
-  it("Mahnung: Nummer, Kundennummer, Ansprechpartner und Zahlungen; GiroCode und Zahlungslink nennen die Nummer genau", () => {
+  it("Mahnung: Nummer, Kundennummer, Ansprechpartner, Konto und Zahlungen; GiroCode und Zahlungslink nennen die Nummer genau", () => {
     const { qr, paymentLink, paymentLinkQr, ...texte } = dunningPdfData(mahnung());
     const genau = dunningPdfData(mahnung({ ersatzzeichen: false }));
     expect({ qr, paymentLink, paymentLinkQr }).toEqual({ qr: genau.qr, paymentLink: genau.paymentLink, paymentLinkQr: genau.paymentLinkQr });
@@ -94,7 +98,7 @@ describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
     expect(JSON.stringify(texte)).not.toMatch(/[東京]/);
     expect(texte).toMatchObject({
       reference: "zur Rechnung 2026-□ vom 02.09.2026",
-      paymentDetails: { reference: "Rechnung 2026-□" },
+      paymentDetails: { reference: "Rechnung 2026-□", accountHolder: "□□ Handel", bank: "□ Bank" },
       paymentHistory: [{ note: "□□ GmbH" }],
       invoices: [{ number: "2026-□" }],
     });
@@ -102,7 +106,7 @@ describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
     expect(texte.recipient).toContain("□ Muster");
   });
 
-  it("Übersicht: Nummern, Bezug und Zahlungsempfänger einer Abtretung", () => {
+  it("Übersicht: Nummern, Konto, Bezug und Zahlungsempfänger einer Abtretung", () => {
     const data = offeneRechnungenPdfData(uebersicht());
     expect(JSON.stringify(data)).not.toMatch(/[東京]/);
     expect(data.rows.map((r) => r.label)).toEqual(["Rechnung 2026-□", "Rechnung 2026-035", "Stornorechnung 2026-036"]);
@@ -110,7 +114,14 @@ describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
     expect(data.rows[2]!.hints).toEqual(["Erstattung zu Rechnung 2026-□"]);
   });
 
-  it("Ratenzahlung: Nummer und Kundennummer", () => {
+  it.each(["Atelier ★ Nord", "Mu\u0308ller Handel"])("Übersicht: Der heutige Firmenname %j gilt nicht als fremder Kontoinhaber", (name) => {
+    const [rechnung] = uebersicht().rechnungen;
+    const rechnungen = [{ ...rechnung!, number: "2026-007", konto: { iban: sampleSeller.iban!, kontoinhaber: name } }];
+    const blatt = (ersatzzeichen: boolean) => offeneRechnungenPdfData(uebersicht({ seller: { ...sampleSeller, name }, rechnungen, ersatzzeichen }));
+    expect(blatt(true)).toEqual(blatt(false));
+  });
+
+  it("Ratenzahlung: Nummer, Kundennummer und Konto", () => {
     const data = ratenzahlungPdfData(ratenzahlung());
     expect(JSON.stringify(data)).not.toMatch(/[東京]/);
     expect(data.reference).toBe("zu Rechnung 2026-□");

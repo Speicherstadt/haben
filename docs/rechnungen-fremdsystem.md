@@ -64,7 +64,9 @@ Ein Storno oder eine Korrektur aus dem Fremdsystem übernimmt Haben auch mit sol
 
 Eine früher so übernommene Rechnung lässt sich in Haben stornieren: Im PDF des Stornos steht `□` für jedes Zeichen, das der Schrift IBM Plex Sans fehlt, die E-Rechnung darin nennt den genauen Text. Bei einer Korrektur gilt das für Nummer und Kunde der Rechnung; Positionen und Bestellnummer änderst du im Entwurf.
 
-[Mahnung](rechnungen-mahnen.md), [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden), [Vereinbarung über Ratenzahlung](rechnungen-raten.md#ratenzahlung) und [Lieferschein](lieferscheine.md#aus-einer-rechnung) nennen eine solche Rechnung ebenfalls mit `□`; GiroCode und Zahlungslink der Mahnung enthalten die genaue Nummer. Steht das Zeichen in einem Text, den du ändern kannst, etwa im Namen des Kontakts, in der Einleitung oder in einer Position, ändere es dort, sonst entsteht das PDF nicht.
+[Mahnung](rechnungen-mahnen.md), [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden), [Vereinbarung über Ratenzahlung](rechnungen-raten.md#ratenzahlung) und [Lieferschein](lieferscheine.md#aus-einer-rechnung) nennen eine solche Rechnung ebenfalls mit `□`, auch eine aus dem [Umzug](#übernommene-rechnungen-aus-dem-umzug); der GiroCode der Mahnung enthält die genaue Nummer.
+
+Steht das Zeichen in Name oder Anschrift des Kontakts, in Einleitung oder Schluss der Mahnung oder in einer Position des Lieferscheins, entsteht der Beleg nicht, und Haben meldet einen Fehler. Ändere es dort.
 
 ## Mehrere auf einmal
 

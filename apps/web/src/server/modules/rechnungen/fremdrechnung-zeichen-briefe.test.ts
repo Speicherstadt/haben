@@ -53,7 +53,7 @@ describe.skipIf(!testDatabaseUrl || unprintableCharacter("東") === null)("Brief
   beforeEach(async () => {
     await leeren(sql)`truncate delivery_notes, delivery_note_drafts, delivery_note_number_counters, installment_plans, dunnings, write_offs,
       allocations, cash_entries, bank_transactions, bank_imports, bank_accounts,
-      journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company, beleg_layouts cascade`;
+      journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company, letterhead_profiles, beleg_layouts cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung)
       values (1, 'Erika Mustermann', 'Lindenstraße 12', '10969', 'Berlin', 'rechnung@mustermann.example', '+49 30 1234567', '13/345/67890',
               'DE123456789', 'BE', 'DE89370400440532013000', 'soll')`;

@@ -256,7 +256,7 @@ export const mahnungDatenSchema = z
       .strictObject({
         amount: text("Zahlbetrag einschließlich angesetzter Kosten, wie total.value"),
         dueDate: text("Neue Zahlungsfrist der Mahnung"),
-        reference: text("Verwendungszweck, wie im GiroCode"),
+        reference: text("Verwendungszweck wie im GiroCode; ein nicht druckbares Zeichen bleibt nur dort genau, hier steht □"),
         accountHolder: text("Kontoinhaber, ersatzweise Firmenname"),
         bank: text("Name der Bank, leer ohne Angabe"),
         iban: text("IBAN in Vierergruppen, leer ohne Angabe"),

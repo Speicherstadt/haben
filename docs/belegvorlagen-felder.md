@@ -353,7 +353,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `paymentDetails` | `object` | nein |  | Zahlungsanweisung als einzelne Felder |
 | `paymentDetails.amount` | `string` | ja |  | Zahlbetrag einschließlich angesetzter Kosten, wie total.value |
 | `paymentDetails.dueDate` | `string` | ja |  | Neue Zahlungsfrist der Mahnung |
-| `paymentDetails.reference` | `string` | ja |  | Verwendungszweck, wie im GiroCode |
+| `paymentDetails.reference` | `string` | ja |  | Verwendungszweck wie im GiroCode; ein nicht druckbares Zeichen bleibt nur dort genau, hier steht □ |
 | `paymentDetails.accountHolder` | `string` | ja |  | Kontoinhaber, ersatzweise Firmenname |
 | `paymentDetails.bank` | `string` | ja |  | Name der Bank, leer ohne Angabe |
 | `paymentDetails.iban` | `string` | ja |  | IBAN in Vierergruppen, leer ohne Angabe |

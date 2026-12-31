@@ -47,7 +47,7 @@ export interface DunningDocument extends Letterhead {
 
 /** Druckfertige Texte für templates/mahnung.typ */
 export function dunningPdfData(brief: DunningDocument) {
-  // GiroCode und Zahlungslink nennen die Nummer immer genau: Sie stehen als Bild und kodiert auf dem Blatt
+  // GiroCode und Zahlungslink bekommen die genauen Angaben: Sie stehen als Bild und kodiert auf dem Blatt
   const doc = briefMitErsatzzeichen(brief, ["invoice", "payments"]);
   const { seller, buyer, amounts } = doc;
   const details = dunningLayoutData(doc);
@@ -78,7 +78,7 @@ export function dunningPdfData(brief: DunningDocument) {
   const girocode =
     seller.iban && doc.options?.giroCode !== false
       ? girocodeSvg({
-          name: accountHolder(seller),
+          name: accountHolder(brief.seller),
           iban: seller.iban,
           ...(seller.bic ? { bic: seller.bic } : {}),
           amount: amounts.total,

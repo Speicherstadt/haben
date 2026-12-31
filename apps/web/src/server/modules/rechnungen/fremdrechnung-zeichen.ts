@@ -84,7 +84,7 @@ async function kundenname({ contactId, buyerName }: Pick<ForeignInvoiceProposal,
 
 /**
  * Hinweise zum Vorschlag. Bei Storno und Korrektur nur zur bereinigten Nummer: Sie heben eine gebuchte Rechnung auf und
- * müssen sich übernehmen lassen, wie sie sind; ihre Nummer kommt nur noch als Bezug auf ein weiteres Blatt (mitErsatzzeichen).
+ * müssen sich übernehmen lassen, wie sie sind; ihre Nummer steht danach nur noch auf anderen Blättern, dort mit Ersatzzeichen.
  */
 export async function zeichenHinweise(vorschlag: ForeignInvoiceProposal, gelieferteNummer: string, invoice: IncomingInvoice | null): Promise<string[]> {
   const entfernt = [...new Set(gelieferteNummer)].filter((zeichen) => ohneUnsichtbares(zeichen) === "").flatMap(codepunkte);

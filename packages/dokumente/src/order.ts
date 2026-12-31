@@ -101,7 +101,8 @@ export interface DeliveryNoteDocument extends Letterhead {
 
 /** Lieferschein: Positionen mit Menge, ohne Preise, mit Feld für die Empfangsbestätigung */
 export function deliveryNotePdfData(lieferschein: DeliveryNoteDocument) {
-  // Der freie Lieferschein hat nichts aus einem festgeschriebenen Beleg; auch die Kundennummer ist dann die von heute
+  // Der freie Lieferschein hat nichts aus einem festgeschriebenen Beleg. Mit Bezug steht □ auch in der Kundennummer, wenn man
+  // im Entwurf einen anderen Kunden gewählt hat: Woher sie kommt, weiß das Blatt nicht
   const doc = lieferschein.reference ? briefMitErsatzzeichen(lieferschein, ["reference", "references"]) : lieferschein;
   const { seller, buyer } = doc;
   const t = texts(doc.language);
