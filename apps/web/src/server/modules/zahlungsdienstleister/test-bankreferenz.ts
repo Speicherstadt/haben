@@ -9,7 +9,17 @@ import { expect } from "vitest";
 import { leeren, setupTestDb } from "../../test-db.ts";
 import { alsPayPal } from "./test-verbindung.ts";
 
-export type Zeile = { id: string; code: string; betrag: string; tag?: string; bankReferenz?: string; zahlung?: string; waehrung?: string };
+export type Zeile = {
+  id: string;
+  code: string;
+  betrag: string;
+  tag?: string;
+  bankReferenz?: string;
+  zahlung?: string;
+  waehrung?: string;
+  status?: string;
+  betreff?: string;
+};
 export type Umsatz = { tag?: string; name?: string; zweck: string; betrag: string; kundenreferenz?: string };
 
 export const JETZT = new Date("2026-11-20T10:00:00Z");
@@ -48,7 +58,8 @@ function nachgebauteApi(lieferung: ApiStand): typeof fetch {
           transaction_event_code: z.code,
           transaction_initiation_date: `${z.tag ?? "2026-11-10"}T10:00:00Z`,
           transaction_amount: { currency_code: z.waehrung ?? "EUR", value: z.betrag },
-          transaction_status: z.code === "T0300" ? "P" : "S",
+          transaction_status: z.status ?? (z.code === "T0300" ? "P" : "S"),
+          ...(z.betreff ? { transaction_subject: z.betreff } : {}),
           ...(z.bankReferenz ? { bank_reference_id: z.bankReferenz } : {}),
           ...(z.zahlung ? { paypal_reference_id: z.zahlung, paypal_reference_id_type: "TXN" } : {}),
         },

@@ -1,6 +1,6 @@
 import { addDays } from "@haben/core";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { testDatabaseUrl } from "../../test-db.ts";
+import { leeren, testDatabaseUrl } from "../../test-db.ts";
 import { lieferungSpeichern } from "./lieferung-speichern.ts";
 import { bankreferenzUmgebung, gutschrift, JETZT, KENNUNGEN, lastschrift, type Umgebung, type Zeile, zahlung } from "./test-bankreferenz.ts";
 
@@ -151,6 +151,65 @@ describe.skipIf(!testDatabaseUrl)("PayPal-Bankgutschriften nachholen (Postgres)"
     expect(ergebnis).toMatchObject({ uebernommen: 1, vorhanden: 2 });
     expect(ergebnis.meldungen).toEqual([expect.stringContaining("Währung USD, Haben übernimmt nur Euro. (GUT1234567890125)")]);
     expect(ergebnis.meldungen.join()).not.toContain("vollständig");
+  });
+
+  it("meldet eine Bankgutschrift mit unbekanntem Status und hält damit keinen Abrufstand an", async () => {
+    await u.stand(ZEILEN, [], undefined, importieren);
+    const vorher = await abrufstaende();
+    u.lieferung.zeilen = [am("2026-03-15", gutschrift(MRZ)), am("2026-11-11", gutschrift("1234567890126", { status: "R" }))];
+    const ergebnis = await nachholen();
+    expect(ergebnis).toMatchObject({ uebernommen: 1, meldungen: [expect.stringContaining("Status R nicht bekannt")] });
+    expect(ergebnis.meldungen.join()).not.toContain("vollständig");
+    expect(await abrufstaende()).toEqual(vorher);
+  });
+
+  it("nimmt den Stand weiter von einer älteren Lieferung, die etwas offen ließ und keinen eigenen hat", async () => {
+    await u.stand(ZEILEN, [], undefined, importieren);
+    await u.sql`insert into import_batches (source_id, idempotency_key, fetch_id, part_index, part_last, coverage_from, coverage_to, blocking, open_from,
+        fingerprint, bank_import_id, complete)
+      select source_id, 'alt', 'alt', 0, true, '2026-10-20', '2026-11-21', 1, '2026-10-20', 'alt', bank_import_id, false from import_batches limit 1`;
+    expect((await abrufstaende()).ausLieferungen).toEqual({ von: "2026-10-20", bis: "2026-10-19" });
+  });
+
+  it("lässt vor dem Stichtag auch dann nur Bankgutschriften durch, wenn die Lieferung mehr enthält", async () => {
+    await u.stand(ZEILEN.slice(-2), []);
+    u.lieferung.zeilen = ZEILEN;
+    const { row, adapter, zugang, config } = (await u.psp.ladeVerbindung(await verbindungId()))!;
+    const alles = await adapter.holen(zugang, config, { dateFrom: "2026-01-01", dateTo: "2026-11-19", accountId: row.accountId, now: spaeter });
+    await lieferungSpeichern(u.actor, row, row.bankAccountId!, alles, { now: spaeter, art: "bankgutschriften" }, u.bank.bankgutschriftenSpeichern);
+    expect(await umsaetze()).toEqual([`GUT${FEB} paypal-api`, `GUT${MRZ} paypal-api`, ...VORHER.slice(-2)]);
+  });
+
+  it("deckt für das Jahresarchiv keinen Tag ab: Umsätze der bisherigen Buchhaltung bleiben darin", async () => {
+    const { legacyBankFile } = await import("../archiv/export-legacy-bank.ts");
+    await leeren(u.sql)`truncate legacy_bank_transactions, lexoffice_imports cascade`;
+    await u.stand([...ZEILEN, am("2026-10-15", gutschrift("1234567890127"))].slice(1), []);
+    const [abruf] = await u.sql`insert into lexoffice_imports (source, status, progress) values ('sevdesk', 'fertig', '{}') returning id`;
+    // 12.02. und 05.05. liegen zwischen den nachgeholten Gutschriften, der 10.11. im Abruf
+    for (const tag of ["2026-02-12", "2026-05-05", "2026-11-10"])
+      await u.sql`insert into legacy_bank_transactions (import_id, source, external_id, account_id, account_name, account_kind, currency, date, amount, status, purpose, raw)
+        values (${abruf!.id}, 'sevdesk', ${tag}, '77', 'PayPal alt', 'paypal', 'EUR', ${tag}, -699, '100', 'Einkauf', '{}')`;
+    const archiviert = async () => {
+      const zeilen = new TextDecoder().decode((await legacyBankFile(2026))?.content as Uint8Array).split("\n");
+      return zeilen.filter((zeile) => zeile.includes("Einkauf")).map((zeile) => zeile.split(";")[0]);
+    };
+    const vorher = await archiviert();
+    expect(vorher).toHaveLength(2);
+    expect(await nachholen()).toMatchObject({ uebernommen: 3 });
+    expect(await archiviert()).toEqual(vorher);
+  });
+
+  it("ordnet danach wie jeder Abruf von selbst zu", async () => {
+    const { testkunde, testrechnung } = await import("../auswertungen/test-automatik.ts");
+    const eingang: Zeile = { id: "EINGANG0000000001", code: "T0006", betrag: "595.00", betreff: "Bestellung 4000123456" };
+    await u.stand([eingang, am("2026-11-10", gutschrift(NOV))], []);
+    await u.sql`update bank_accounts set auto_allocation_enabled = true where provider = 'paypal'`;
+    await u.sql`update company set iban = 'DE89370400440532013000', telefon = '+49 941 1'`;
+    await testrechnung(await testkunde(), { bestellnummer: "4000123456" });
+    u.lieferung.zeilen = [am("2026-03-15", gutschrift(MRZ))];
+    expect(await u.zuordnungen()).toBe(0);
+    expect(await nachholen()).toMatchObject({ uebernommen: 1 });
+    expect(await u.zuordnungen()).toBe(1);
   });
 
   it("lehnt einen Zeitraum ab, der sich nicht nachholen lässt, ohne PayPal zu fragen", async () => {
