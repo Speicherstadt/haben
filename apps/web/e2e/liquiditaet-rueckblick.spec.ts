@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { day, SESSION } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
@@ -6,7 +7,8 @@ import { gehe } from "./warten.ts";
 
 /*
  * Rückblick der Liquiditätsvorschau (#2539) mit der Momentaufnahme aus dem Grundbestand: von der Vorschau öffnen, je Monat
- * vergleichen, Link und unbekannte Aufnahme, Handy, hell und dunkel. Den Zustand ohne Aufnahme prüft LiquiditaetRueckblick.test.ts.
+ * vergleichen, Link und unbekannte Aufnahme, Export als CSV und PDF, Handy, hell und dunkel. Den Zustand ohne Aufnahme prüft
+ * LiquiditaetRueckblick.test.ts.
  */
 
 test.use({ storageState: SESSION });
@@ -40,6 +42,24 @@ test("Liquidität: Rückblick aus der Vorschau öffnen, Stände und Gründe verg
   await expect(tabelle.getByRole("columnheader", { name: "Monat" })).toBeVisible();
   await expect(raster).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Vergleich je Monat" })).toHaveCount(1);
+});
+
+test("Liquidität: Rückblick-Export als CSV und PDF mit Aufnahme und Raster (#2539)", async ({ page }) => {
+  await gehe(page, `${SEITE}?aufnahme=${AUFNAHME}&raster=monat`);
+  const kopf = page.locator(".page-head");
+  for (const format of ["csv", "pdf"] as const) {
+    const link = kopf.getByRole("link", { name: format.toUpperCase(), exact: true });
+    await expect(link).toHaveAttribute("href", `/api/auswertungen/liquiditaet-rueckblick/${format}?aufnahme=${AUFNAHME}&raster=monat`);
+    const download = page.waitForEvent("download");
+    await link.click();
+    const datei = await download;
+    expect(datei.suggestedFilename()).toBe(`Liquidität-Rückblick-${AUFNAHME}-Mustermann-IT-Max-Mustermann.${format}`);
+    const inhalt = await readFile((await datei.path())!);
+    if (format === "csv") {
+      expect(inhalt.toString("utf8")).toContain("Vergleich je;Monat");
+      expect(inhalt.toString("utf8")).toContain("Vergleich je Monat");
+    } else expect(inhalt.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  }
 });
 
 test("Liquidität: eine Aufnahme, die es nicht gibt, nennt der Rückblick und zeigt eine andere", async ({ page }) => {
