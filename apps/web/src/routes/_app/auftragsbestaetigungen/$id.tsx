@@ -82,15 +82,12 @@ function OrderConfirmationPage() {
               <dd className="amount">{formatCurrency(confirmation.gross, confirmation.currency)}</dd>
             </dl>
           </section>
-          {lieferstand && (
-            <>
-              <DeliveryNotesCard notes={deliveryNotes} quelle={{ confirmationId: confirmation.id }} canCreate={schreiben && lieferscheine} />
-              <DeliveryStateCard lines={lines} />
-            </>
-          )}
+          {lieferstand && <DeliveryNotesCard notes={deliveryNotes} quelle={{ confirmationId: confirmation.id }} canCreate={schreiben && lieferscheine} />}
           <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} blocked={blocked} />
         </div>
       </div>
+      {/* Volle Breite: Neben dem PDF liefen lange Mengen und Einheiten aus der Karte */}
+      {lieferstand && <DeliveryStateCard lines={lines} />}
     </>
   );
 }
