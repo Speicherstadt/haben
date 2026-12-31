@@ -67,10 +67,11 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     const [konto] = await sql<{ id: string; name: string }[]>`select id, name from bank_accounts`;
     await bank.updateAccount(actor, { ...konto!, ...standard } as never);
   }
-  /** Was die Zeile zum Bestätigen zeigt, ohne die Kategorie davor */
+  /** Die Kostenstellen, die die Zeile zum Bestätigen zeigt */
   async function kostenText(zweck: string) {
     const zeilen = await bank.umsatzauswahl(await bank.listAccounts(), "offen", "", { feld: "datum", richtung: "ab" } as never);
-    return zeilen.find((zeile) => zeile.purpose === zweck)!.bestaetigung!.text.replace(/^[^·]*/, "");
+    const { kosten = null } = zeilen.find((zeile) => zeile.purpose === zweck)!.bestaetigung as { kosten?: string };
+    return kosten;
   }
   const journal = async (zweck: string) =>
     sql<{ kost1: string | null; kost2: string | null }[]>`select l.kost1, l.kost2 from journal_lines l join journal_entries e on e.id = l.entry_id
@@ -84,7 +85,7 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     await firma(kontenrahmen, versteuerung);
     await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
     for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: laden, kost2Id: umbau });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 · KOST2 P1");
+    expect(await kostenText("Dezember")).toBe("KOST1 100 · KOST2 P1");
     expect((await bank.transactionDetail(await idVon("Dezember")))!.direct).toMatchObject({ kind: "kategorie", kosten: { kost1: [laden], kost2: [umbau] } });
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
     expect(await journal("Dezember")).toEqual([{ kost1: "100", kost2: "P1" }]);
@@ -93,33 +94,41 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
   it("nimmt je Kostenstelle die Vorgabe des Kontos, wenn sie wechselte", async () => {
     await telefon("Oktober", { kost1Id: laden, kost2Id: umbau });
     await telefon("November", { kost1Id: laden, kost2Id: messe });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
+    expect(await kostenText("Dezember")).toBe("KOST1 100 Laden");
     await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 · KOST2 P2");
+    expect(await kostenText("Dezember")).toBe("KOST1 100 · KOST2 P2");
   });
 
   it("bleibt nach Buchungen ohne Kostenstelle bei der Vorgabe des Kontos", async () => {
     for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: null, kost2Id: null });
-    expect(await kostenText("Dezember")).toBe("");
+    expect(await kostenText("Dezember")).toBe(null);
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
     expect(await journal("Dezember")).toEqual([]);
     await vorgabe({ defaultKost1Id: werkstatt });
-    expect(await kostenText("Zusatzkarte")).toBe("· KOST1 200 Werkstatt");
+    expect(await kostenText("Zusatzkarte")).toBe("KOST1 200 Werkstatt");
   });
 
-  it("lernt eine Kostenstelle, auch wenn die Buchungen davor keine hatten, aber nicht, wenn danach eine ohne kam", async () => {
-    await telefon("Oktober", { kost1Id: null, kost2Id: umbau });
-    await telefon("November", { kost1Id: laden, kost2Id: null });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
-    await telefon("Dezember", { kost1Id: null, kost2Id: null });
-    expect(await kostenText("Zusatzkarte")).toBe("");
+  it("übergeht Buchungen ohne Kostenstelle aus der Zeit, bevor es sie gab, danach sind sie nicht eindeutig", async () => {
+    await telefon("Oktober", { kost1Id: null, kost2Id: null });
+    const garten = await kostenstellen.createCostCenter(actor, { dimension: "kost1", code: "300", name: "Garten", sphaere: null });
+    await telefon("November", { kost1Id: garten, kost2Id: umbau });
+    // P1 gab es schon im Oktober
+    expect(await kostenText("Dezember")).toBe("KOST1 300 Garten");
+    await telefon("Dezember", { kost1Id: null, kost2Id: umbau });
+    expect(await kostenText("Zusatzkarte")).toBe(null);
   });
 
-  it("schlägt eine archivierte Kostenstelle nicht vor, sondern die seitdem gewählte", async () => {
+  it("schlägt eine archivierte Kostenstelle nicht vor, sondern die seitdem gewählte oder die Vorgabe des Kontos", async () => {
+    await vorgabe({ defaultKost2Id: messe });
     await telefon("Oktober", { kost1Id: laden, kost2Id: umbau });
     await telefon("November", { kost1Id: werkstatt, kost2Id: umbau });
     for (const id of [laden, umbau]) await kostenstellen.setCostCenterArchived(actor, id, true);
-    expect(await kostenText("Dezember")).toBe("· KOST1 200 Werkstatt");
+    expect(await kostenText("Dezember")).toBe("KOST1 200 · KOST2 P2");
+    // Auch eine archivierte Vorgabe entfällt, in der Zeile und in der Buchung
+    await kostenstellen.setCostCenterArchived(actor, messe, true);
+    expect(await kostenText("Dezember")).toBe("KOST1 200 Werkstatt");
+    await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
+    expect(await journal("Dezember")).toEqual([{ kost1: "200", kost2: null }]);
   });
 
   it("zählt eine aufgehobene Buchung nicht", async () => {
@@ -128,6 +137,6 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${await idVon("November")}`;
     await bank.reverseAllocation(actor, zuordnung!.id);
     await telefon("November", { kost1Id: laden });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
+    expect(await kostenText("Dezember")).toBe("KOST1 100 Laden");
   });
 });

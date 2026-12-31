@@ -3,6 +3,7 @@ import { Link, createFileRoute, redirect, useNavigate, useRouter } from "@tansta
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod/mini";
 import { type GebuehrZeilen, UmsatzBetrag, useGebuehrZeilen } from "../../components/BankGebuehr.tsx";
+import { vorschlagText } from "../../lib/bestaetigen-grenze.ts";
 import { formatDate } from "../../lib/format.ts";
 import { getBankOverview, getBankTransaction, getRueckleitungMeldung } from "../../server/functions/bank.ts";
 import { BANK_WECHSEL_GRUPPE } from "../../lib/tastenkuerzel.ts";
@@ -368,7 +369,7 @@ function UmsatzListe({
                 <UmsatzStatus tx={tx} />
               </span>
             </Link>
-            {tx.bestaetigung && <ZeileBestaetigen id={tx.id} b={bestaetigen} label={tx.counterpartyName || "Umsatz"} text={tx.bestaetigung.text} />}
+            {tx.bestaetigung && <ZeileBestaetigen id={tx.id} b={bestaetigen} label={tx.counterpartyName || "Umsatz"} text={vorschlagText(tx.bestaetigung)} />}
           </div>
         ))}
         {data.grenze && (

@@ -56,7 +56,8 @@ const ETSY_ALTE_GUTHABENBEWEGUNG = /^(zahlung|payment) · (kartenzahlung|gebühr
 /** Was „Bestätigen“ bucht (#1440): genau der Vorschlag, den die Liste zeigt; null, wenn er sich nicht ohne Rückfrage buchen lässt */
 export type Bestaetigung =
   /** `stammeinlage`: zählt gegen die offene Einlage auf das Stammkapital (#4172) */
-  | { input: AllocationInput; text: string; stammeinlage?: true }
+  /** `kosten` nennt die Kostenstellen (#4522), in der Zeile unter dem Text */
+  | { input: AllocationInput; text: string; kosten?: string; stammeinlage?: true }
   | { split: SplitInput; text: string }
   /** Geldtransit zwischen zwei eigenen Konten: beide Umsätze, die Gegenbuchung ist eindeutig (#2856) */
   | { transfer: { transactionId: string; counterpartId: string }; text: string };
@@ -83,16 +84,17 @@ export type KostenVorgabe = {
  * bestätigt wird genau das, was dasteht. Null, wenn sie mit Sphären keine eindeutige KOST1 mit Sphäre hat.
  */
 function kostenDesVorschlags({ kind, kosten }: DirectSuggestion, vorgabe: KostenVorgabe | undefined) {
-  if (!vorgabe || !direktMitKostenstelle(kind)) return { ids: {}, zusatz: "" };
+  if (!vorgabe || !direktMitKostenstelle(kind)) return { ids: {}, anzeige: {} };
   const stelle = (dimension: "kost1" | "kost2") => vorgabe.stellen.get(eindeutigeKostenstelle(kosten?.[dimension]) ?? vorgabe.standard[dimension] ?? "");
   const kost1 = stelle("kost1");
   const kost2 = stelle("kost2");
   if (vorgabe.sphaeren && (!kost1?.sphaere || (kosten?.kost1?.length ?? 0) > 1)) return null;
-  // Zu zweit ohne Namen, sonst schneidet die Liste die zweite ab
-  const text = (name: string, k: Kostenstelle | undefined) => (k ? ` · ${name} ${k.code}${kost1 && kost2 ? "" : ` ${k.name}`}` : "");
+  // Zu zweit ohne Namen, damit beide in eine Zeile passen
+  const text = (name: string, k: Kostenstelle | undefined) => (k ? [`${name} ${k.code}${kost1 && kost2 ? "" : ` ${k.name}`}`] : []);
+  const texte = [...text("KOST1", kost1), ...text("KOST2", kost2)];
   return {
     ids: { ...(kost1 && { kost1Id: kost1.id }), ...(kost2 && { kost2Id: kost2.id }) },
-    zusatz: text("KOST1", kost1) + text("KOST2", kost2),
+    anzeige: texte.length > 0 ? { kosten: texte.join(" · ") } : {},
   };
 }
 
@@ -157,7 +159,8 @@ export function bestaetigungFuer(
       input: { kind: "kategorie", transactionId, amount, kategorie: { kategorie, steuersatz, ownAccountId: ownAccount?.id }, ...kosten.ids },
       // Mit dem eigenen Aufwandskonto (#270) zeigt die Zeile dessen Nummer und Namen, nicht die Kategorie:
       // bestätigt wird genau das, was dasteht
-      text: kategorieAnzeige(art.kategorie, kontenrahmen) + kosten.zusatz,
+      text: kategorieAnzeige(art.kategorie, kontenrahmen),
+      ...kosten.anzeige,
     };
   }
   const kind = EINFACHE_ARTEN.find((k) => k === art.kind);
@@ -165,7 +168,8 @@ export function bestaetigungFuer(
   if (art.stammeinlage) return { input: { kind, transactionId, amount }, text: EINLAGE_TEXT, stammeinlage: true };
   return {
     input: { kind, transactionId, amount, ownAccountId: art.ownAccount?.id, ...kosten.ids },
-    text: mitEigenemKonto(directBookingLabel(kind, rechtsform), art.ownAccount) + kosten.zusatz,
+    text: mitEigenemKonto(directBookingLabel(kind, rechtsform), art.ownAccount),
+    ...kosten.anzeige,
   };
 }
 

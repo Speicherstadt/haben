@@ -45,7 +45,7 @@ So gelernt werden:
 
     Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.
 
-KOST1 und KOST2 kommen aus denselben Buchungen, wenn sie dort eindeutig sind. Hast du gewechselt oder seit der ersten Buchung mit einer Kostenstelle auch ohne gebucht, gilt die [Vorbelegung des Kontos](bank-direkt-buchen.md#kostenstellen-und-sphären). Archivierte Kostenstellen zählen nicht.
+KOST1 und KOST2 kommen aus denselben Buchungen, wenn sie dort immer gleich sind; Buchungen aus der Zeit, bevor es die Kostenstelle gab, zählen nicht mit. Hast du gewechselt oder ohne Kostenstelle gebucht, gilt die [Vorbelegung des Kontos](bank-direkt-buchen.md#kostenstellen-und-sphären), ebenso statt einer archivierten. Mit Sphären buchst du nach einem Wechsel der KOST1 [einzeln](bank-umsatzliste.md#was-sich-bestätigen-lässt).
 
 Nie gelernt werden Geldtransit, alles mit dem Finanzamt, Lohn, Sozialversicherung, Steuerzahlungen und Darlehen.
 

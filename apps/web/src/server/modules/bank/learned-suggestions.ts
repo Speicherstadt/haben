@@ -37,8 +37,8 @@ async function allocationHistory(by: "iban" | "name", keys: string[], kontenrahm
   const result: History = new Map();
   if (keys.length === 0) return result;
   const key = by === "iban" ? sql`upper(replace(t.counterparty_iban, ' ', ''))` : sql`lower(btrim(t.counterparty_name))`;
-  // Seit der ersten Buchung mit einer Kostenstelle auch ohne gebucht; vorher gab es sie vielleicht noch nicht (#4522)
-  const auchOhne = (code: SQL, id: SQL) => sql`max(h.created_at) filter (where ${code} is null) >= min(h.created_at) filter (where ${id} is not null)`;
+  // Auch ohne Kostenstelle gebucht, seit es die gewählte gibt; vorher ließ sie sich nicht wählen (#4522)
+  const auchOhne = (code: SQL, angelegt: SQL) => sql`max(h.created_at) filter (where ${code} is null) >= min(${angelegt})`;
   // Eine Art zählt nur mit dem Vorzeichen des Umsatzes: Die von einer Auszahlung abgezogene Gebühr (Teil mit umgekehrtem
   // Vorzeichen) macht aus der Auszahlung keinen Eingang „Gebühren“. total zählt alle Umsätze der Gegenpartei in der Richtung.
   const rows = await db.execute<
@@ -63,7 +63,7 @@ async function allocationHistory(by: "iban" | "name", keys: string[], kontenrahm
              oa.account as own_account, oa.name as own_account_name, oa.parent_category as own_parent_category,
              oa.kontenrahmen as own_kontenrahmen,
              oa.archived_at::text as own_archived_at, t.id, t.booking_date, a.created_at,
-             k.kost1, k1.id as kost1_id, k.kost2, k2.id as kost2_id,
+             k.kost1, k1.id as kost1_id, k1.created_at as kost1_angelegt, k.kost2, k2.id as kost2_id, k2.created_at as kost2_angelegt,
              sign(a.amount) = sign(t.amount) as same
         from allocations a join bank_transactions t on t.id = a.transaction_id
         left join own_accounts oa on oa.id = a.own_account_id
@@ -83,8 +83,8 @@ async function allocationHistory(by: "iban" | "name", keys: string[], kontenrahm
     totals as (select key, count(distinct id) as total from h group by key)
     select h.key, h.kind, h.category, h.tax_rate, h.own_account_id, h.own_account, h.own_account_name,
            h.own_parent_category, h.own_kontenrahmen, h.own_archived_at,
-           array_agg(distinct h.kost1_id::text) filter (where h.kost1_id is not null) as kost1_ids, ${auchOhne(sql`h.kost1`, sql`h.kost1_id`)} as kost1_ohne,
-           array_agg(distinct h.kost2_id::text) filter (where h.kost2_id is not null) as kost2_ids, ${auchOhne(sql`h.kost2`, sql`h.kost2_id`)} as kost2_ohne,
+           array_agg(distinct h.kost1_id::text) filter (where h.kost1_id is not null) as kost1_ids, ${auchOhne(sql`h.kost1`, sql`h.kost1_angelegt`)} as kost1_ohne,
+           array_agg(distinct h.kost2_id::text) filter (where h.kost2_id is not null) as kost2_ids, ${auchOhne(sql`h.kost2`, sql`h.kost2_angelegt`)} as kost2_ohne,
            count(distinct h.id) as count, max(h.booking_date)::text as last, totals.total
       from h join totals on totals.key = h.key
      where h.same

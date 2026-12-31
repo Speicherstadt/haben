@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { buchungsabruf, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
+import { buchungsabruf, direktBuchen, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
 
 /* Daten und Schritte zu bank-bestaetigen.spec.ts; die Umgebung (Datenbank, Schlüssel) setzt der Test, bevor er sie aufruft */
@@ -243,16 +243,18 @@ export async function kostenstellenGelernt(page: Page, actor: string) {
 
   await gehe(page, "/bank?filter=alle&suche=Wartungsvertrag");
   const zeile = page.locator(".tx-wrap").filter({ hasText: "Wartungsvertrag drei" });
-  await expect(zeile).toContainText("Vorschlag: Erlöse 19 % · KOST1 LADEN · KOST2 P1");
-  // Der längere Text lässt am Handy Platz für die Gegenpartei
+  await expect(zeile).toContainText("Vorschlag: Erlöse 19 % KOST1 LADEN · KOST2 P1");
+  // Auch am Handy stehen beide Kostenstellen ganz da und lassen Platz für die Gegenpartei
   const breite = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await zeile.locator(".tx-name").evaluate((e) => e.clientWidth)).toBeGreaterThan(100);
+  expect(await zeile.locator(".status-detail").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   if (breite) await page.setViewportSize(breite);
 
   await umsatzWaehlen(zeile.getByRole("link"));
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
   await expect(panel.getByLabel("KOST1", { exact: true })).toHaveText("LADEN Ladengeschäft");
   await expect(panel.getByLabel("KOST2", { exact: true })).toHaveText("P1 Umbau");
 

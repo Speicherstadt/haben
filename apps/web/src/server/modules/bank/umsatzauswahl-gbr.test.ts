@@ -59,5 +59,5 @@ it("bestätigt eine gelernte Bankgebühr mit der angezeigten KOST1 statt der Kon
     ["laden", { id: "laden", code: "4", name: "Laden", sphaere: "wirtschaftlich" }],
   ]);
   const vorschlag = bestaetigungFuer(zeile, undefined, null, gebuehr, "gmbh", "SKR04", geschaeft, { stellen, standard: { kost1: "laden" }, sphaeren: true });
-  expect(vorschlag).toMatchObject({ input: { kind: "gebuehren", kost1Id: "verein" }, text: "Kontoführung und Bankgebühren · KOST1 1 Verein" });
+  expect(vorschlag).toMatchObject({ input: { kind: "gebuehren", kost1Id: "verein" }, text: "Kontoführung und Bankgebühren", kosten: "KOST1 1 Verein" });
 });

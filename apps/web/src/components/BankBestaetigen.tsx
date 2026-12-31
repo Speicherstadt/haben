@@ -134,7 +134,11 @@ export function ListenKopf({ b, children }: { b: Bestaetigen; children: ReactNod
   );
 }
 
-type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & { amount: number; bestaetigung: { text: string } | null; automatisch: boolean };
+type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & {
+  amount: number;
+  bestaetigung: { text: string; kosten?: string } | null;
+  automatisch: boolean;
+};
 
 /** Status einer Zeile: Ein Vorschlag nennt gleich, was gebucht wird („Rechnung 2026-003“), und am aufgeteilten Umsatz den Rest */
 export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
@@ -150,7 +154,7 @@ export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
       </>
     );
   return (
-    <Status tone="info" emphasis="notice" detail={tx.open === tx.amount ? null : restOffen(tx.open)}>
+    <Status tone="info" emphasis="notice" detail={[tx.bestaetigung.kosten, tx.open !== tx.amount && restOffen(tx.open)].filter(Boolean).join(" · ")}>
       <span className="visually-hidden">Vorschlag: </span>
       {tx.bestaetigung.text}
     </Status>
