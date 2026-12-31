@@ -7,6 +7,10 @@
 .freigabe-zeile {
   grid-template-columns: 28px minmax(160px, 1fr) 170px 110px 110px 120px;
 }
+/* Ohne Umsatzsteuer nur der Gesamtbetrag (#4498) */
+.freigabe-ohne-steuer .freigabe-zeile {
+  grid-template-columns: 28px minmax(160px, 1fr) 170px 120px;
+}
 .freigabe-zeile > *,
 .freigabe-grund > * {
   min-width: 0;
@@ -18,16 +22,15 @@
 }
 /* Ohne Netto und Steuer, die Summen stehen darüber */
 @container (max-width: 779px) {
-  .freigabe-zeile {
+  .freigabe-tabelle .freigabe-zeile {
     grid-template-columns: 28px minmax(160px, 1fr) 150px 110px;
   }
-  .freigabe-zeile > :nth-child(4),
-  .freigabe-zeile > :nth-child(5) {
+  .freigabe-steuer {
     display: none;
   }
 }
 @container (max-width: 519px) {
-  .freigabe-zeile {
+  .freigabe-tabelle .freigabe-zeile {
     grid-template-columns: 28px minmax(0, 1fr) auto;
     padding-block: 8px;
   }

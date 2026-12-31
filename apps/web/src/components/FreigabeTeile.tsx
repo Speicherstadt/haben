@@ -2,6 +2,7 @@ import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { Entwurf, Freigabe, LaufDaten, summenDerAuswahl, zusammen } from "../lib/freigabe.ts";
+import { summenName, weistSteuerAus } from "../lib/preis-worte.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { ZAHLUNGSART } from "./invoice-editor-abschnitte.ts";
 import type { Fortschritt } from "./use-arbeit.ts";
@@ -74,7 +75,7 @@ export function FreigabeGruende({ zeilen }: { zeilen: readonly { id: string; kun
   );
 }
 
-/** Die wählbaren Entwürfe mit ihren Beträgen */
+/** Die wählbaren Entwürfe mit ihren Beträgen; weist keiner Umsatzsteuer aus, nur mit dem Gesamtbetrag (#4498) */
 export function FreigabeTabelle({
   entwuerfe,
   gewaehlt,
@@ -86,8 +87,10 @@ export function FreigabeTabelle({
   onAlle: () => void;
   onUmschalten: (id: string) => void;
 }) {
+  // Es zählen alle Zeilen, nicht die Auswahl: Sonst sprängen die Spalten beim An- und Abwählen
+  const mitSteuer = entwuerfe.some((e) => weistSteuerAus(e.taxTreatment));
   return (
-    <div className="table freigabe-tabelle">
+    <div className={`table freigabe-tabelle${mitSteuer ? "" : " freigabe-ohne-steuer"}`}>
       <div className="table-row head freigabe-zeile">
         <input
           type="checkbox"
@@ -101,9 +104,13 @@ export function FreigabeTabelle({
         />
         <div>Kunde</div>
         <div>Zahlungsart</div>
-        <div className="num">Netto</div>
-        <div className="num">Steuer</div>
-        <div className="num">Brutto</div>
+        {mitSteuer && (
+          <>
+            <div className="num freigabe-steuer">Netto</div>
+            <div className="num freigabe-steuer">Steuer</div>
+          </>
+        )}
+        <div className="num">{summenName(mitSteuer)}</div>
       </div>
       {entwuerfe.map((e) => (
         <div key={e.id} className="table-row freigabe-zeile">
@@ -116,8 +123,12 @@ export function FreigabeTabelle({
           />
           <RechnungLink id={e.id} kunde={e.kunde} zeile={e.kennung} />
           <div className="small">{ZAHLUNGSART[e.zahlungsart]}</div>
-          <div className="num">{formatEuro(e.net)}</div>
-          <div className="num">{formatEuro(e.tax)}</div>
+          {mitSteuer && (
+            <>
+              <div className="num freigabe-steuer">{formatEuro(e.net)}</div>
+              <div className="num freigabe-steuer">{formatEuro(e.tax)}</div>
+            </>
+          )}
           <div className="num">{formatEuro(e.gross)}</div>
         </div>
       ))}
