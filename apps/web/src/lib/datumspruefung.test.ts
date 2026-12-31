@@ -23,6 +23,6 @@ describe("Datum vor dem Buchen prüfen (#4416)", () => {
     expect(datumsfrage("2026-10-01", mitStart)).toBeNull();
   });
   it("lässt leere und ungültige Tage der Eingabeprüfung", () => {
-    for (const wert of [null, "", "2026-02-30", "2006-0"]) expect(datumsfrage(wert, stand)).toBeNull();
+    for (const wert of [null, "", "2026-02-30", "2006-0", "1999-12-31", "2101-01-01", "20000-05-01"]) expect(datumsfrage(wert, stand)).toBeNull();
   });
 });
