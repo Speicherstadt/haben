@@ -304,8 +304,9 @@ export function buchungsregelVorschlag(
   kontoId: string,
   regeln: readonly Buchungsregel[],
   kleinunternehmer: boolean,
+  mitSphaeren: boolean,
 ): DirectSuggestion | null {
-  return kernVorschlag(tx, kontoId, regeln, kleinunternehmer);
+  return kernVorschlag(tx, kontoId, regeln, kleinunternehmer, mitSphaeren);
 }
 
 /** Alle Regeln für Einstellungen › Buchungsregeln, dazu Konten, Kategorien und eigene Konten zur Auswahl */

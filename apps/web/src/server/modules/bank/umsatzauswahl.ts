@@ -212,7 +212,8 @@ export async function mitHinweisen(
     own,
   );
   const { rechtsform, kontenrahmen } = company;
-  const mitSphaere = sphaerenAktiv(company) ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
+  const mitSphaeren = sphaerenAktiv(company);
+  const mitSphaere = mitSphaeren ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
   const beimDienstleister = new Set(konten.filter((konto) => konto.provider).map((konto) => konto.id));
   const ueberReferenz = await referenzGegenbuchungen(umsatze, own);
   const uebertraege = new Set<string>();
@@ -245,7 +246,8 @@ export async function mitHinweisen(
     if (!match && !direct && row.open === row.amount) {
       direct = regelVorschlag(row, current, stand);
       // Eigene Buchungsregeln stehen nach den festen Regeln der Kontozwecke und vor dem Gelernten (#4497)
-      if (!direct && current && current.purpose !== "privat") direct = buchungsregelVorschlag(row, row.bankAccountId, regeln, company.kleinunternehmer);
+      if (!direct && current && current.purpose !== "privat")
+        direct = buchungsregelVorschlag(row, row.bankAccountId, regeln, company.kleinunternehmer, mitSphaeren);
     }
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).
     const previous = learned.get(row.id);

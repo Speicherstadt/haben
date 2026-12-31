@@ -100,21 +100,29 @@ describe("Buchungsregeln: Beschreibung und Vorschlag", () => {
       regel([text("verwendungszweck", "enthaelt", "WAREHOUSE_DAMAGE")], { id: "passt", position: 3 }),
       regel([text("verwendungszweck", "enthaelt", "WAREHOUSE_DAMAGE")], { id: "danach", position: 4 }),
     ];
-    expect(buchungsregelVorschlag(umsatz, "k1", regeln, false)).toMatchObject({
+    expect(buchungsregelVorschlag(umsatz, "k1", regeln, false, false)).toMatchObject({
       kind: "kategorie",
       kategorie: ziel,
       regel: { id: "passt", beschreibung: "Verwendungszweck enthält „WAREHOUSE_DAMAGE“" },
     });
   });
 
+  it("überspringt Spenden, wenn die Sphären ausgeschaltet sind", () => {
+    const umsatz = tx(1000, "Förderverein", "SPENDE");
+    const regeln = [regel([text("verwendungszweck", "enthaelt", "SPENDE")], { ziel: { kategorie: "spendeErhalten", steuersatz: 0 } })];
+    expect(buchungsregelVorschlag(umsatz, "k1", regeln, false, false)).toBeNull();
+    expect(buchungsregelVorschlag(umsatz, "k1", regeln, false, true)).toMatchObject({ kind: "kategorie" });
+  });
+
   it("gibt ohne passende oder buchbare Regel nichts zurück", () => {
     const umsatz = tx(1250, "Amazon EU", "Erstattung");
-    expect(buchungsregelVorschlag(umsatz, "k1", [regel([text("verwendungszweck", "enthaelt", "WAREHOUSE_DAMAGE")])], false)).toBeNull();
+    expect(buchungsregelVorschlag(umsatz, "k1", [regel([text("verwendungszweck", "enthaelt", "WAREHOUSE_DAMAGE")])], false, false)).toBeNull();
     expect(
       buchungsregelVorschlag(
         tx(1250, "Amazon EU", "Erstattung · WAREHOUSE_DAMAGE"),
         "k1",
         [regel([text("verwendungszweck", "enthaelt", "WAREHOUSE_DAMAGE")], { ziel: { kategorie: "steuerfrei", steuersatz: 0 } })],
+        false,
         false,
       ),
     ).toBeNull();

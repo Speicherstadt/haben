@@ -77,7 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
 
   it("schlägt bei passendem Umsatz die Kategorie vor, mit der Regel als Herkunft", async () => {
     const id = await bank.speichereBuchungsregel(actor, regel);
-    const vorschlag = bank.buchungsregelVorschlag(umsatz, KONTO_A, await bank.ladeBuchungsregeln(), false);
+    const vorschlag = bank.buchungsregelVorschlag(umsatz, KONTO_A, await bank.ladeBuchungsregeln(), false, false);
     expect(vorschlag).toMatchObject({
       kind: "kategorie",
       kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 },
@@ -89,8 +89,8 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
     const id = await bank.speichereBuchungsregel(actor, regel);
     await bank.speichereBuchungsregel(actor, { ...regel, id, alleKonten: false, kontoIds: [KONTO_B] });
     const regeln = await bank.ladeBuchungsregeln();
-    expect(bank.buchungsregelVorschlag(umsatz, KONTO_A, regeln, false)).toBeNull();
-    expect(bank.buchungsregelVorschlag(umsatz, KONTO_B, regeln, false)).toMatchObject({ kind: "kategorie" });
+    expect(bank.buchungsregelVorschlag(umsatz, KONTO_A, regeln, false, false)).toBeNull();
+    expect(bank.buchungsregelVorschlag(umsatz, KONTO_B, regeln, false, false)).toMatchObject({ kind: "kategorie" });
   });
 
   it("deaktiviert eine Regel, ohne sie zu löschen", async () => {
@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
       [zweite, 0],
       [erste, 1],
     ]);
-    expect(bank.buchungsregelVorschlag(umsatz, KONTO_A, await bank.ladeBuchungsregeln(), false)?.regel?.id).toBe(zweite);
+    expect(bank.buchungsregelVorschlag(umsatz, KONTO_A, await bank.ladeBuchungsregeln(), false, false)?.regel?.id).toBe(zweite);
   });
 
   it("wirkt in der Umsatzliste auf schon importierte offene Umsätze", async () => {

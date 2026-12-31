@@ -1,6 +1,6 @@
 // Ein Umsatz mit Zuordnungen und Vorschlägen für den offenen Teil
 
-import { aufKontoAngeboten } from "@haben/core";
+import { aufKontoAngeboten, sphaerenAktiv } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -68,7 +68,10 @@ export async function transactionDetail(id: string, jeAufruf = postenJeAufruf())
   // Eigene Buchungsregeln stehen nach den festen Regeln der Kontozwecke und vor dem Gelernten (#4497)
   if (automatic && !direct && account && account.purpose !== "privat" && tx.open === tx.amount) {
     const regeln = await ladeBuchungsregeln();
-    if (regeln.length > 0) direct = buchungsregelVorschlag(tx, tx.bankAccountId, regeln, (await loadCompany()).kleinunternehmer);
+    if (regeln.length > 0) {
+      const company = await loadCompany();
+      direct = buchungsregelVorschlag(tx, tx.bankAccountId, regeln, company.kleinunternehmer, sphaerenAktiv(company));
+    }
   }
   // Sonst aus früheren Buchungen derselben Gegenpartei (Gebühren, Privat …), schwächer als die Regeln der Kontozwecke
   if (automatic && !direct && account && tx.open === tx.amount) direct = (await learnedDirectSuggestions([tx])).get(tx.id) ?? null;

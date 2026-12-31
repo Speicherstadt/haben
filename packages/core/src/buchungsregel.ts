@@ -1,4 +1,5 @@
 import { type KategorieAngabe, kategorieFehler } from "./direkt-kategorie.ts";
+import { sphaerenEinnahmeFehler } from "./sphaeren-einnahmen.ts";
 import type { DirectSuggestion } from "./direkt-vorschlag.ts";
 import type { MatchTransaction } from "./matching.ts";
 import { formatEuro, type Cents } from "./money.ts";
@@ -138,11 +139,12 @@ export function buchungsregelVorschlag(
   kontoId: string,
   regeln: readonly Buchungsregel[],
   kleinunternehmer: boolean,
+  mitSphaeren: boolean,
 ): DirectSuggestion | null {
   for (const regel of regeln) {
     if (!regel.aktiv || !buchungsregelGiltFuerKonto(regel, kontoId)) continue;
     if (!buchungsregelTrifft(tx, regel)) continue;
-    if (kategorieFehler(regel.ziel, kleinunternehmer)) continue;
+    if (kategorieFehler(regel.ziel, kleinunternehmer) || sphaerenEinnahmeFehler(regel.ziel.kategorie, mitSphaeren)) continue;
     const beschreibung = buchungsregelBeschreibung(regel);
     return { kind: "kategorie", kategorie: regel.ziel, reasons: [beschreibung], regel: { id: regel.id, beschreibung } };
   }
