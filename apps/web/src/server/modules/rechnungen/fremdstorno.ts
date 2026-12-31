@@ -62,7 +62,10 @@ export async function cancelledForeignInvoice(preceding: IncomingInvoice["preced
         eq(schema.invoices.status, "final"),
       ),
     );
-  return found.length === 1 ? found[0]! : null;
+  // Vor #4418 konnten 2026-007 und dieselbe Nummer mit unsichtbarem Zeichen nebeneinander entstehen: Dann gilt die genaue
+  const genau = found.filter(({ externalId }) => numbers.includes(externalId ?? ""));
+  const treffer = genau.length > 0 ? genau : found;
+  return treffer.length === 1 ? treffer[0]! : null;
 }
 
 /** Steuer je Satz einer festgeschriebenen Rechnung */

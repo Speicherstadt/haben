@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isPrintable, printableText, unprintableCharacter } from "./printable-text.ts";
-import { textInPdf } from "./typst-compiler.ts";
+import { isPrintable, printableText, unprintableCharacter, withReplacements } from "./printable-text.ts";
+import { characterInPdf } from "./typst-compiler.ts";
 
 describe("Text für PDF/A (#3363)", () => {
   it("lässt übliche Zeichen stehen, auch mit Akzent, kyrillisch und griechisch", () => {
@@ -25,7 +25,11 @@ describe("Text für PDF/A (#3363)", () => {
     expect(unprintableCharacter("RE\u0007 1")).toBe("\u0007");
   });
 
-  it.skipIf(textInPdf("東"))("ebenso ein chinesisches Zeichen und ein zusammengesetztes Emoji, wo keine Systemschrift sie setzt", () => {
+  it("ersetzt mit □, was die Hausschrift nicht hat, und lässt Unsichtbares weg", () => {
+    expect(withReplacements("RE-東\u200e7\u2060\n★ a")).toBe("RE-□7\n□ a");
+  });
+
+  it.skipIf(characterInPdf("東"))("ebenso ein chinesisches Zeichen und ein zusammengesetztes Emoji, wo keine Systemschrift sie setzt", () => {
     expect(unprintableCharacter("★ PO-東京")).toBe("東");
     expect(unprintableCharacter("Crew 👩‍🚀 東")).toBe("👩‍🚀");
   });

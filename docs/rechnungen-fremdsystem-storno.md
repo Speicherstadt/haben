@@ -25,7 +25,7 @@ Vor dem Übernehmen fragt Haben mit Nummer, betroffener Rechnung, Kunde und Betr
 
 ### Buchung
 
-Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und Original bleiben wie im Fremdsystem. Beide übernehmen die Kostenstellen der Rechnung, auch inzwischen archivierte.
+Haben bucht sie zu ihrem Datum wie ein eigenes [Storno oder eine eigene Korrektur](rechnungen-korrigieren.md#storno-und-rechnungskorrektur) ([§ 17 Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)); Nummer und Original bleiben wie im Fremdsystem, bis auf [unsichtbare Zeichen in der Nummer](rechnungen-fremdsystem.md#nummer). Beide übernehmen die Kostenstellen der Rechnung, auch inzwischen archivierte.
 
 War die Rechnung schon bezahlt, mindert die Umsatzsteuer auf die Überzahlung erst die Rückzahlung, die du im Bankabgleich zuordnest ([Bereits bezahlte Rechnung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung)).
 

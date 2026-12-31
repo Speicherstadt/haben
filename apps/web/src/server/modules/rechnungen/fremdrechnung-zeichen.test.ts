@@ -4,6 +4,7 @@ import { testschrift } from "@haben/dokumente/testschrift";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { mitEinerVerbindung } from "../../test-db-verbindung.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfText } from "./test-pdf-text.ts";
@@ -145,6 +146,17 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
       expect(await anzahl()).toBe(1);
     });
 
+    it("liegen zwei gleich aussehende Nummern vor, gilt für Storno und Beleg die genaue", async () => {
+      const { id } = await uebernehmen();
+      const { id: andere } = await uebernehmen({ number: "2026-006" });
+      await frueherUebernommen(andere, { number: `2026-007${BREITE_NULL}`, external_id: `2026-007${BREITE_NULL}` });
+      expect(await fremdstorno.cancelledForeignInvoice([{ number: "2026-007" }])).toMatchObject({ id });
+      const { knownInvoiceNumber } = await import("../belege/own-invoice.ts");
+      // Nach einer Änderung liegt die Zeile in Postgres hinter der anderen
+      await frueherUebernommen(id, { number: "2026-007" });
+      expect(await knownInvoiceNumber("2026-007", 476_000, "EUR")).toBe("2026-007");
+    });
+
     it("zählen für den eigenen Nummernkreis nicht: Die nächste eigene Rechnung bekommt eine höhere Nummer", async () => {
       const { id } = await uebernehmen({ number: `2026-007${BREITE_NULL}` });
       const storno = await invoices.cancelInvoice(actor, id, today);
@@ -219,9 +231,14 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
       expect(invoices.zeichenProblem("RE\u0007")).toBe("enthält das Zeichen U+0007, das Haben nicht drucken kann");
     });
 
-    it("hält sich an einem übergroßen Namen aus einer E-Rechnung nicht auf", () => {
-      // Jeder Buchstabe außerhalb der Hausschrift kostet eine Probe von gut einer Millisekunde; die Zeitgrenze sind 5 Sekunden
-      expect(invoices.zeichenProblem(`${"ש".repeat(20_000)}東`)).toBeNull();
+    it("sieht sich von einem übergroßen Namen aus einer E-Rechnung nur den Anfang an", () => {
+      expect(invoices.zeichenProblem(`${"★".repeat(200)}東`)).toBeNull();
+      expect(invoices.zeichenProblem(`${"★".repeat(199)}東`)).toContain("東");
+    });
+
+    it("die Übernahme kommt mit der Verbindung ihrer Transaktion aus, auch wenn sie ein Zeichen ablehnt", async () => {
+      await expect(mitEinerVerbindung(() => uebernehmen({ number: "2026-東" }))).rejects.toThrow(/Die Rechnungsnummer enthält das Zeichen „東“/);
+      expect(await mitEinerVerbindung(() => uebernehmen())).toMatchObject({ id: expect.any(String) });
     });
 
     it("das Storno aus dem Fremdsystem bleibt möglich, auch wenn seine Nummer ein solches Zeichen trägt", async () => {

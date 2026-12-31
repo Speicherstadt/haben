@@ -46,7 +46,7 @@ const codepunkte = (text: string) => [...text].map((zeichen) => `U+${zeichen.cod
 const HOECHSTENS = 200;
 
 /** Ob ein nicht druckbares Zeichen die Übernahme verhindert, statt nur als Hinweis zu erscheinen */
-export const zeichenVerhindern = async (): Promise<boolean> => (await listFonts()).length === 0;
+export const zeichenVerhindern = async (q: Db | Tx = db): Promise<boolean> => (await listFonts(q)).length === 0;
 
 /** „enthält das Zeichen …“, wenn das Beleg-PDF eines nicht setzen kann, sonst null */
 export function zeichenProblem(wert: string): string | null {

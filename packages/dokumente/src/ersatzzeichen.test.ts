@@ -3,7 +3,7 @@ import { glypheFehlt } from "./ersatzzeichen.ts";
 import { pdfData, renderInvoiceDraftPdf, renderInvoicePdf } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
 import type { InvoiceDocument, InvoiceKind } from "./types.ts";
-import { textInPdf } from "./typst-compiler.ts";
+import { characterInPdf } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 /*
@@ -24,7 +24,7 @@ function beleg(kind: InvoiceKind, over: Partial<InvoiceDocument> = {}): InvoiceD
   };
 }
 
-describe.skipIf(textInPdf("東"))("Ersatzzeichen in Storno und Korrektur (#4418), wo keine Systemschrift 東 setzt", () => {
+describe.skipIf(characterInPdf("東"))("Ersatzzeichen in Storno und Korrektur (#4418), wo keine Systemschrift 東 setzt", () => {
   it("Storno: alle Texte der Rechnung, Zeilenumbrüche bleiben", () => {
     const [position] = sampleDocument({ kind: "storno", lines: [zeile("x")] }).lines;
     const doc = beleg("storno", {

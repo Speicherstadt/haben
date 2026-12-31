@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PACKAGE_DIR, textInPdf } from "./typst-compiler.ts";
+import { ohneUnsichtbares } from "@haben/core";
+import { characterInPdf, PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
  * Text, den Typst in PDF/A setzen kann (#3363): Für ein Zeichen ohne Glyphe bricht PDF/A ab. Wo der Text schon
@@ -58,26 +59,42 @@ const segments = (value: string) => graphemes(value.replace(/\p{Cc}+/gu, " "));
 /** Ob Typst jedes Zeichen setzen kann, für Text, den ein festgeschriebener Beleg später unverändert an einen neuen weitergibt */
 export const isPrintable = (value: string): boolean => segments(value).every(hasGlyphs);
 
-/**
- * Das erste Zeichen, an dem ein PDF scheitert, sonst null; ein zusammengesetztes Emoji zählt als eines. Genauer als
- * isPrintable: Typst setzt auch ★ oder Hebräisch, aus anderen Schriften. Welche, weiß nur Typst selbst (#4418).
- */
-export function unprintableCharacter(value: string): string | null {
-  const missing = graphemes(value).filter((segment) => !hasGlyphs(segment));
-  if (missing.length === 0 || textInPdf(missing.join(" "))) return null;
-  return missing.find((segment) => !textInPdf(segment)) ?? null;
+/** Ergebnis der Probe je Zeichen: Sie dauert knapp eine Millisekunde und hält so lange den Server auf */
+const probed = new Map<string, boolean>();
+
+function printsElsewhere(character: string): boolean {
+  const known = probed.get(character);
+  if (known !== undefined) return known;
+  const prints = characterInPdf(character);
+  probed.set(character, prints);
+  return prints;
 }
 
-const replaceMissing = (line: string) =>
-  segments(line)
-    .map((segment) => (hasGlyphs(segment) ? segment : REPLACEMENT))
-    .join("");
+/**
+ * Das erste Zeichen, an dem ein PDF scheitert, sonst null; ein zusammengesetztes Emoji zählt als eines. Genauer als
+ * isPrintable: Typst setzt auch ★ oder Hebräisch, aus anderen Schriften. Welche, weiß nur Typst selbst (#4418). Akzente und
+ * Vokalzeichen (\p{M}) zählen nicht, denn ob sie gehen, hängt vom Buchstaben davor ab.
+ */
+export function unprintableCharacter(value: string): string | null {
+  const fails = (character: string) => !/\p{M}/u.test(character) && !hasGlyphs(character) && !printsElsewhere(character);
+  return graphemes(value).find((segment) => [...segment].some(fails)) ?? null;
+}
 
-/** Ersetzt Zeichen ohne Glyphe in mehrzeiligem Text, der sonst bleibt, wie er ist */
-export const withReplacements = (value: string): string => value.split("\n").map(replaceMissing).join("\n");
+const replaceMissing = (segment: string) => (hasGlyphs(segment) ? segment : REPLACEMENT);
+
+/** Ersetzt Zeichen ohne Glyphe in mehrzeiligem Text; unsichtbare fallen weg, statt als Ersatzzeichen aufzutauchen */
+export const withReplacements = (value: string): string =>
+  value
+    .split("\n")
+    .map((line) =>
+      segments(line)
+        .map((segment) => (hasGlyphs(segment) ? segment : replaceMissing(ohneUnsichtbares(segment))))
+        .join(""),
+    )
+    .join("\n");
 
 /** Ersetzt Zeichen ohne Glyphe, etwa Emojis, und lässt sehr lange Wörter umbrechen */
 export function printableText(value: string): string {
-  const clean = replaceMissing(value);
+  const clean = segments(value).map(replaceMissing).join("");
   return clean.replace(/\S{19,}/gu, (word) => word.match(new RegExp(`.{1,${WORD_LENGTH}}`, "gu"))!.join(ZERO_WIDTH_SPACE));
 }

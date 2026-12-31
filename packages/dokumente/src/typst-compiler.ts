@@ -8,7 +8,7 @@ import type { Logo } from "./types.ts";
 // Paketverzeichnis mit templates/ und fonts/; im gebündelten Server per HABEN_EINVOICE_DIR gesetzt.
 export const PACKAGE_DIR = process.env.HABEN_EINVOICE_DIR ?? fileURLToPath(new URL("..", import.meta.url));
 const IMAGE_PROBE_TEMPLATE = join(PACKAGE_DIR, "templates", "bildprobe.typ");
-const TEXT_PROBE_TEMPLATE = join(PACKAGE_DIR, "templates", "zeichenprobe.typ");
+const CHARACTER_PROBE_TEMPLATE = join(PACKAGE_DIR, "templates", "zeichenprobe.typ");
 const FONT_FILES = [
   ...["IBMPlexSans", "IBMPlexSerif", "FiraSans", "Figtree", "Inter", "LibreFranklin", "Literata", "Lora", "NunitoSans"].flatMap((family) =>
     ["Regular", "Medium", "SemiBold", "Italic", "SemiBoldItalic"].map((style) => `${family}-${style}.ttf`),
@@ -50,10 +50,13 @@ export function embedsInPdf(image: Logo): boolean {
   }
 }
 
-/** Ob Typst jedes Zeichen setzt, wenn nötig aus einer anderen Schrift; eine fehlende Glyphe fällt ihm erst beim Schreiben des PDF/A auf */
-export function textInPdf(text: string): boolean {
+/**
+ * Ob Typst dieses eine Zeichen setzt, wenn nötig aus einer anderen Schrift; eine fehlende Glyphe fällt ihm erst beim Schreiben
+ * des PDF/A auf. Nur für einzelne Zeichen: Fremden Text setzt erst der Beleg, nicht schon eine Prüfung davor.
+ */
+export function characterInPdf(character: string): boolean {
   try {
-    compileWith(getCompiler(), TEXT_PROBE_TEMPLATE, { text }, "2026-01-01", "Die Zeichenprobe");
+    compileWith(getCompiler(), CHARACTER_PROBE_TEMPLATE, { character }, "2026-01-01", "Die Zeichenprobe");
     return true;
   } catch {
     return false;
