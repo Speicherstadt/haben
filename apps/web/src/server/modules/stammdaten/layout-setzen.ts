@@ -1,5 +1,5 @@
 import type { LayoutAngabe, LayoutDocumentType } from "@haben/core";
-import { glypheFehlt, kenntPflichtangabenFelder, type Letterhead, type PdfRequest } from "@haben/dokumente";
+import { glypheFehlt, kenntPflichtangabenFelder, type Letterhead, type PdfRequest, RenderProcessError } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { mitBriefpapier } from "./briefpapier.ts";
@@ -91,15 +91,16 @@ async function eigenesPdf(layout: typeof schema.belegLayouts.$inferSelect, lette
 
 /**
  * Setzt einen Beleg mit dem Layout der Belegart (setze). Fehlt eine Glyphe, versucht Haben es einmal mit Ersatzzeichen: Sie
- * stehen nur für Texte, die ein Storno oder eine Korrektur vom Original hat (#4418); sonst bleibt es beim ersten Fehler.
+ * stehen nur für Texte, die ein Storno oder eine Korrektur vom Original hat (#4418); sonst bleibt es beim ersten Fehler,
+ * außer der Render-Prozess endete.
  */
 export async function withCustomLayout<T>(type: LayoutDocumentType, letterhead: Letterhead, build: (letterhead: Letterhead) => T, q: Db | Tx = db): Promise<T> {
   try {
     return await setze(type, letterhead, build, q);
   } catch (error) {
     if (!glypheFehlt(error)) throw error;
-    return setze(type, { ...letterhead, ersatzzeichen: true }, build, q).catch(() => {
-      throw error;
+    return setze(type, { ...letterhead, ersatzzeichen: true }, build, q).catch((zweiter: unknown) => {
+      throw zweiter instanceof RenderProcessError ? zweiter : error;
     });
   }
 }
