@@ -4,7 +4,7 @@ import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { inBloecken } from "../../db/in-bloecken.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { otherImports } from "./andere-importe.ts";
-import { dateiKennung, gruppiert, type Laufend, schonMitDatei, vorkommenVerteilen } from "./laufende-referenz.ts";
+import { dateiKennung, gruppiert, type Laufend, schonMitDatei, type Vorkommen, vorkommenVerteilen } from "./laufende-referenz.ts";
 import { knownHashes } from "./statement-import.ts";
 import { paypalDateiabgleich, paypalAbrufBereitsVorhanden } from "./paypal-dateiabgleich.ts";
 
@@ -59,7 +59,7 @@ async function planFallbackRows(
   rows: Row[],
   stableIds: string[],
   taken: Set<string>,
-  gespeichert: ReadonlyMap<string, string[]>,
+  gespeichert: Vorkommen,
   mitNummer: (row: Row) => boolean,
   dateiHashes: ReadonlySet<string>,
 ) {
@@ -72,7 +72,7 @@ async function planFallbackRows(
   );
   for (const { hash } of stable) taken.add(hash);
   const gruppen = [...gruppiert(rows, (row) => transactionHash(row, 0))].map(([inhalt, gruppe]) => {
-    const vorhanden = (gespeichert.get(inhalt) ?? []).filter((hash) => !taken.has(hash));
+    const vorhanden = (gespeichert.get(inhalt) ?? []).map((u) => u.hash).filter((hash) => !taken.has(hash));
     // So viele freie Vorkommen, dass auch neben den gespeicherten für jede Zeile eines bleibt
     return { gruppe, hashes: [...new Set([...vorhanden, ...freieVorkommen(gruppe[0]!, gruppe.length + vorhanden.length, taken)])] };
   });
@@ -132,11 +132,19 @@ type Plan = {
 };
 
 /** Bereits verbundene Zahlungen dürfen einer neuen Zahlung die Dateizeile nicht wegnehmen. */
-async function laufendeVorbereiten(tx: Tx, accountId: string, rows: Row[], eventOf: (t: ParsedTransaction) => string | undefined, laufend?: Laufend) {
+async function laufendeVorbereiten(
+  tx: Tx,
+  accountId: string,
+  rows: Row[],
+  eventOf: (t: ParsedTransaction) => string | undefined,
+  { laufend, stableIds }: Fallback,
+  aliases: ReadonlyMap<string, string>,
+) {
   const bewegung = (row: Row) => laufend?.movements.get(eventOf(row) ?? "");
   const bekannt = await schonMitDatei(tx, accountId, laufend?.sourceId, rows, bewegung);
   const offen = rows.filter((row) => bewegung(row) && !bekannt.erkannt.has(row));
-  return { ...bekannt, bewegung, offen };
+  const belegt = new Set([...stableIds, ...aliases.values(), ...bekannt.erkannt.values()]);
+  return { ...bekannt, bewegung, offen, belegt };
 }
 
 /**
@@ -149,8 +157,10 @@ function konkurrierendeZeilen(feste: Row[], dateien: Awaited<ReturnType<typeof o
   const frei = new Set(dateien.map((d) => d.hash));
   const nachInhalt = gruppiert(laufende.offen, (row) => transactionHash(row, 0));
   const neu = [...nachInhalt].flatMap(([inhalt, gruppe]) => {
-    const bekannt = laufende.gespeichert.get(inhalt)?.filter((hash) => !frei.has(hash)).length ?? 0;
-    return gruppe.slice(bekannt);
+    const verfuegbar = (laufende.gespeichert.get(inhalt) ?? []).filter((u) => !laufende.belegt.has(u.id) && !frei.has(u.hash));
+    const namen = new Map(verfuegbar.map((u) => [u.hash, u.name]));
+    const bekannt = vorkommenVerteilen(gruppe, [...namen.keys()], namen, frei, () => true);
+    return gruppe.filter((row) => !bekannt.has(row));
   });
   return [...feste, ...neu];
 }
@@ -254,7 +264,7 @@ export async function planRows(
     source.cutoverDate ? source.createdAt : undefined,
   );
   // Auch laufende Referenzen können besser passen. Ihre Treffer bleiben für planFallback frei.
-  const laufende = fallback && (await laufendeVorbereiten(tx, accountId, rows, eventOf, fallback.laufend));
+  const laufende = fallback && (await laufendeVorbereiten(tx, accountId, rows, eventOf, fallback, aliases));
   const paare = mitDateienPaaren(konkurrierendeZeilen(abzugleichen, dateien, laufende), dateien);
   const plan: Plan = { insert: [], linked: [], fileDays: [], observedHashes: [], observedIds: [] };
   const { insert, linked, fileDays, observedHashes, observedIds } = plan;

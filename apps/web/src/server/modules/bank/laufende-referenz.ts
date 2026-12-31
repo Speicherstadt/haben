@@ -112,12 +112,16 @@ function amPruefwert(rows: readonly Row[], verbunden: readonly Verbunden[], bewe
   return paare;
 }
 
+export type Vorkommen = Map<string, { id: string; hash: string; name: string }[]>;
+
 /** Dubletten-Hashes der gespeicherten Umsätze je Inhalt; die Vorkommen können Lücken haben, wo ein Dateiumsatz verbunden ist */
-async function gespeicherteVorkommen(tx: Tx, accountId: string, days: string[]): Promise<Map<string, string[]>> {
+async function gespeicherteVorkommen(tx: Tx, accountId: string, days: string[]): Promise<Vorkommen> {
   if (days.length === 0) return new Map();
   const t = schema.bankTransactions;
   const umsaetze = await tx
     .select({
+      id: t.id,
+      name: t.counterpartyName,
       hash: t.dedupHash,
       bookingDate: t.bookingDate,
       amount: t.amount,
@@ -126,8 +130,7 @@ async function gespeicherteVorkommen(tx: Tx, accountId: string, days: string[]):
     })
     .from(t)
     .where(and(eq(t.bankAccountId, accountId), inArray(t.bookingDate, days)));
-  const jeInhalt = gruppiert(umsaetze, (umsatz) => transactionHash({ ...umsatz, counterpartyIban: umsatz.counterpartyIban ?? undefined }, 0));
-  return new Map([...jeInhalt].map(([key, gruppe]) => [key, gruppe.map(({ hash }) => hash)]));
+  return gruppiert(umsaetze, (umsatz) => transactionHash({ ...umsatz, counterpartyIban: umsatz.counterpartyIban ?? undefined }, 0));
 }
 
 /**
