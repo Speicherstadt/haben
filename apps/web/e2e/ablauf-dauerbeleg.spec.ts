@@ -10,7 +10,7 @@ import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { testClient } from "../src/server/test-db-client.ts";
 import { currentDay, currentYear, day } from "./daten.ts";
 import { databaseUrlFuer, portFuer, type Durchlauf } from "./durchlaeufe.ts";
-import { axeVerstoesse, dkb, durchlaufSeite, ohneAxeVerstoesse } from "./einrichtung.ts";
+import { axeVerstoesse, bestaetigen, dkb, durchlaufSeite, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { ketteUnveraendert } from "./kette.ts";
@@ -355,6 +355,7 @@ test("Rechnung über ein Jahr: Dauerbeleg vorschlagen, anlegen und die Rechnung 
   await go(beleg);
   await expect(hinweis).toBeHidden();
   await page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true }).click();
+  await mitServerAufrufen(page, () => bestaetigen(page, "Buchen"));
   await expect(page.locator(".page-head")).toContainText("Gebucht");
 });
 

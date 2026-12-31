@@ -91,7 +91,7 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
   it("„Als Dauerbeleg anlegen“ an der gewöhnlichen Rechnung, offen wie gebucht, statt „Als Vorlage anlegen“ (#4479)", () => {
     const rechnung = { reverseCharge: null, abrechnung: null, net: 119_000, tax: 0 };
     const daten = (document: Record<string, unknown> = {}, rest: Record<string, unknown> = {}) =>
-      angaben({ document: { ...rechnung, ...document }, rest: { angekuendigterAbschlag: false, selfBillingNumber: null, ...rest } });
+      angaben({ document: { ...rechnung, ...document }, rest: { angekuendigterAbschlag: false, keineRechnung: false, selfBillingNumber: null, ...rest } });
     const namen = (data: Detail, head = kopf()) => punkte(data, head).map((i) => i.label);
     for (const status of ["neu", "gebucht", "wartend"]) {
       expect(namen(daten({ status }))).toContain("Als Dauerbeleg anlegen");
@@ -103,8 +103,9 @@ describe("Beleg-Menü: Als Vorlage anlegen (#3298)", () => {
       ?.onSelect?.();
     expect(zurVorlage).toHaveBeenCalledWith(belegId);
     // Mit Hinweis bleibt es bei der Vorlagegrundlage (#3298)
-    expect(namen(daten({}, { angekuendigterAbschlag: true }))).toContain("Als Vorlage anlegen");
-    expect(namen(daten({}, { angekuendigterAbschlag: true }))).not.toContain("Als Dauerbeleg anlegen");
+    const abschlag = namen(daten({}, { angekuendigterAbschlag: true, keineRechnung: true }));
+    expect(abschlag).toContain("Als Vorlage anlegen");
+    expect(abschlag).not.toContain("Als Dauerbeleg anlegen");
     expect(namen(daten({ status: "gebucht" }, { cancellation: { id: "s" } }))).not.toContain("Als Dauerbeleg anlegen");
     expect(namen(daten({}, { selfBillingNumber: "GS-1" }))).not.toContain("Als Dauerbeleg anlegen");
     expect(namen(daten(), kopf(false))).not.toContain("Als Dauerbeleg anlegen");

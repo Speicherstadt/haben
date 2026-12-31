@@ -356,7 +356,7 @@ describe("alsVorlageAnlegenMoeglich (#3298)", () => {
 
 describe("alsDauerbelegAnlegenMoeglich (#4479)", () => {
   const rechnung = { recurringDocumentId: null, abgelegtAm: null, reverseCharge: null, abrechnung: null, net: 119_000, tax: 0 };
-  const ohne = { angekuendigterAbschlag: false, keinBeleg: false, storniert: false, selbstAusgestellt: false };
+  const ohne = { keineRechnung: false, storniert: false, selbstAusgestellt: false };
 
   it("bietet die Aktion an einer gewöhnlichen Rechnung an", () => {
     expect(alsDauerbelegAnlegenMoeglich(rechnung, ohne, [])).toBe(true);
@@ -372,8 +372,7 @@ describe("alsDauerbelegAnlegenMoeglich (#4479)", () => {
     ["Gutschrift", { net: -10_000, tax: -1_900 }, {}, []],
     ["storniert", {}, { storniert: true }, []],
     ["selbst ausgestellt", {}, { selbstAusgestellt: true }, []],
-    ["angekündigter Abschlag, dort „Als Vorlage anlegen“", {}, { angekuendigterAbschlag: true }, []],
-    ["laut KI kein Beleg", {}, { keinBeleg: true }, []],
+    ["laut Auslesung keine Rechnung, etwa ein Abschlagsplan mit „Als Vorlage anlegen“", {}, { keineRechnung: true }, []],
     ["Dauerbeleg mit derselben Datei", {}, {}, [{ id: "vorlage-1" }]],
   ])("nicht: %s", (_fall, felder, hinweise, vorlagen) => {
     expect(alsDauerbelegAnlegenMoeglich({ ...rechnung, ...felder }, { ...ohne, ...hinweise }, vorlagen)).toBe(false);

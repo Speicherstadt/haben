@@ -32,8 +32,8 @@ function Vorschlag({ rechnung, bereich, busy, onAblehnen }: VorschlagProps) {
         <div>
           <strong>Wiederkehrende Rechnung?</strong>
           <div>
-            Sie gilt für ein Jahr. Mit einem Dauerbeleg legt Haben zum nächsten Termin einen Beleg an, und der Vertrag steht unter „Verträge“. Diese Rechnung
-            buchst du wie gewohnt.
+            Sie gilt für ein Jahr. Ein Dauerbeleg legt zum nächsten Termin einen Beleg an und führt den Vertrag unter „Verträge“. Die Rechnung selbst bleibt,
+            wie sie ist.
           </div>
         </div>
         <div className="actions">

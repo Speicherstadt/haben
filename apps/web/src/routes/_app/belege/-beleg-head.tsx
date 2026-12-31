@@ -155,12 +155,7 @@ function BelegMenu({ data, headState }: { data: Detail; headState: BelegHeadStat
 export const gehtAlsDauerbeleg = (data: Detail): boolean =>
   alsDauerbelegAnlegenMoeglich(
     data.document,
-    {
-      angekuendigterAbschlag: data.angekuendigterAbschlag,
-      keinBeleg: data.keinBeleg,
-      storniert: data.cancellation !== null,
-      selbstAusgestellt: data.selfBillingNumber !== null,
-    },
+    { keineRechnung: data.keineRechnung, storniert: data.cancellation !== null, selbstAusgestellt: data.selfBillingNumber !== null },
     data.vorlagen,
   );
 

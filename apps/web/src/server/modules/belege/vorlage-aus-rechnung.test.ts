@@ -41,6 +41,9 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg aus einer Rechnung (Postgres, #447
     bis?: string | null;
     vertragsnummer?: string | string[];
     hinweis?: boolean;
+    /** Weitere Merkmale der Auslesung, etwa eine erkannte Ausgangsrechnung */
+    auslesung?: Record<string, unknown>;
+    auslesungStatus?: "fertig" | "wartet" | "laeuft" | "fehler";
     reverseCharge?: string | null;
     net?: number;
     tax?: number;
@@ -53,11 +56,11 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg aus einer Rechnung (Postgres, #447
     const sha256 = await storage.storeFile(bytes);
     const net = o.net ?? 119_000;
     const tax = o.tax ?? 0;
-    const extraction = { vertragsnummer: o.vertragsnummer ?? ["VS-4711 / 08"], abschlagszahlung: o.hinweis ?? false, rechnungsnummer: "R-1" };
+    const extraction = { vertragsnummer: o.vertragsnummer ?? ["VS-4711 / 08"], abschlagszahlung: o.hinweis ?? false, rechnungsnummer: "R-1", ...o.auslesung };
     const [doc] = await sql<{ id: string }[]>`
       insert into documents (sha256, filename, mime_type, size, status, extracted_by, extraction_status, extraction, supplier_name, currency,
         invoice_number, document_date, service_from, service_to, net, tax, gross, payment, reverse_charge)
-      values (${sha256}, 'beitrag.pdf', 'application/pdf', ${bytes.byteLength}, 'neu', 'ki', 'fertig', ${JSON.stringify(extraction)}::jsonb, 'Beispiel Versicherung AG',
+      values (${sha256}, 'beitrag.pdf', 'application/pdf', ${bytes.byteLength}, 'neu', 'ki', ${o.auslesungStatus ?? "fertig"}::extraction_status, ${JSON.stringify(extraction)}::jsonb, 'Beispiel Versicherung AG',
         ${o.currency ?? "EUR"}, 'R-1', '2026-10-15', ${o.von === undefined ? "2026-11-01" : o.von}, ${o.bis === undefined ? "2027-11-01" : o.bis},
         ${net}, ${tax}, ${net + tax}, 'bank', ${o.reverseCharge ?? null})
       returning id`;
@@ -117,14 +120,17 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg aus einer Rechnung (Postgres, #447
 
   it("übernimmt Vorsteuer und nennt sie, wenn ein Dauerbeleg sie nicht trägt", async () => {
     const inland = await rechnung({ net: 10_000, tax: 1_900 });
-    expect(await modul.vorlageAusBeleg(inland.id, HEUTE)).toMatchObject({ hinweis: null, initial: { taxShown: true, amounts: [{ net: 10_000, tax: 1_900 }] } });
+    expect(await modul.vorlageAusBeleg(inland.id, HEUTE)).toMatchObject({
+      hinweis: expect.stringMatching(/^Prüfe die Vorsteuer: Zu den späteren Terminen/),
+      initial: { taxShown: true, amounts: [{ net: 10_000, tax: 1_900 }] },
+    });
     const ausland = await rechnung({ net: 10_000, tax: 1_900, currency: "CHF" });
     const vorlage = await modul.vorlageAusBeleg(ausland.id, HEUTE);
     expect(vorlage).toMatchObject({ initial: { taxShown: false, amounts: [{ taxRate: 0, net: 11_900, tax: 0 }] } });
     expect(vorlage!.hinweis).toMatch(/^Die Umsatzsteuer der Rechnung ist nicht übernommen/);
   });
 
-  it("legt den Dauerbeleg mit der Datei der Rechnung an; sie bleibt buchbar und bekommt kein zweites Formular", async () => {
+  it("legt den Dauerbeleg mit der Datei der Rechnung an, ohne sie zu sperren oder ein zweites Formular anzubieten", async () => {
     const { id, sha256 } = await rechnung();
     const { initial } = (await modul.vorlageAusBeleg(id, HEUTE))!;
     const dauerbeleg = await modul.createDauerbelegAusBeleg("test-user", id, { ...initial, recurrence: "P1Y" } as DauerbelegInput);
@@ -163,6 +169,53 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg aus einer Rechnung (Postgres, #447
     }
   });
 
+  it.each([
+    ["eigene Ausgangsrechnung", { eigeneRechnung: { sicher: true } }],
+    ["erhaltene Gutschrift mit positivem Betrag", { gutschrift: { sicher: true } }],
+  ])("nicht bei erkannter %s", async (_name, auslesung) => {
+    const { id } = await rechnung({ auslesung });
+    expect(await modul.vorlageAusBeleg(id, HEUTE)).toBeNull();
+    expect((await vorlagegrundlage.detailVorlage(id, { status: "neu", abgelegtAm: null }, null)).keineRechnung).toBe(true);
+  });
+
+  it.each(["wartet", "laeuft", "fehler"] as const)(
+    "macht aus einem Abschlagsplan keine Rechnung, solange die Neuauslesung „%s“ meldet",
+    async (auslesungStatus) => {
+      const { id } = await rechnung({ hinweis: true, auslesungStatus });
+      expect(await modul.vorlageAusBeleg(id, HEUTE)).toBeNull();
+      // Eine gewöhnliche Rechnung bleibt es
+      const { id: gewoehnlich } = await rechnung({ auslesungStatus });
+      expect(await modul.vorlageAusBeleg(gewoehnlich, HEUTE)).toMatchObject({ art: "rechnung" });
+    },
+  );
+
+  it("übernimmt den Privatanteil an seiner Position, auch den Prozentsatz eines Altbelegs, und lässt sich speichern", async () => {
+    const { id } = await rechnung({ net: 5_000, tax: 950 });
+    await sql`insert into document_splits (document_id, position, category, tax_rate, net, tax, parent_id)
+      select ${id}, 2, 'privatentnahme', 1900, 5000, 950, s.id from document_splits s where s.document_id = ${id}`;
+    const { initial } = (await modul.vorlageAusBeleg(id, HEUTE))!;
+    expect(initial.amounts).toMatchObject([
+      { category: "versicherung", net: 5_000, tax: 950 },
+      { category: "privatentnahme", net: 5_000, tax: 950, parentKey: initial.amounts[0]!.key },
+    ]);
+    const { id: vorlageId } = await modul.createDauerbelegAusBeleg("test-user", id, { ...initial, recurrence: "P1Y" } as DauerbelegInput);
+    const [gespeichert] = await sql`select jsonb_array_length(amounts) as zeilen from recurring_documents where id = ${vorlageId}`;
+    expect(gespeichert).toEqual({ zeilen: 2 });
+
+    const alt = await rechnung({ net: 10_000, tax: 1_900 });
+    await sql`delete from document_splits where document_id = ${alt.id}`;
+    await sql.begin(async (tx) => {
+      // Neue Belege nehmen den Prozentsatz nicht mehr an
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into document_amounts (document_id, tax_rate, net, tax) values (${alt.id}, 1900, 10000, 1900)`;
+      await tx`update documents set status = 'gebucht', locked_at = now(), category = 'telefon', private_share = 50 where id = ${alt.id}`;
+    });
+    expect((await modul.vorlageAusBeleg(alt.id, HEUTE))!.initial.amounts).toMatchObject([
+      { category: "telefon", net: 5_000, tax: 950 },
+      { category: "privatentnahme", net: 5_000, tax: 950, parentKey: expect.any(String) },
+    ]);
+  });
+
   it("bleibt bei einem angekündigten Abschlag bei der Vorlagegrundlage (#3298)", async () => {
     const { id } = await rechnung({ hinweis: true });
     expect(await modul.vorlageAusBeleg(id, HEUTE)).toMatchObject({
@@ -192,6 +245,28 @@ describe.skipIf(!testDatabaseUrl)("Dauerbeleg aus einer Rechnung (Postgres, #447
         { taxRate: 1900, net: 15_000, tax: 2_850, category: "software", ownAccountId: null, description: "Lizenz, Support" },
         { taxRate: 1900, net: 10_000, tax: 1_900, category: "telefon", ownAccountId: null, description: "Lizenz" },
       ]);
+    });
+
+    it("führt den Privatanteil zusammengefasster Positionen in einer Zeile, einen ohne Position für sich", () => {
+      const privat = { category: "privatentnahme", net: 2_000, tax: 380, description: "" };
+      const [software, anteil, ohnePosition] = rechnungsmodul.positionenDerRechnung(
+        [zeile(), zeile({ ...privat, parentId: 1 }), zeile({ net: 5_000, tax: 950 }), zeile({ ...privat, parentId: 3 }), zeile({ ...privat, parentId: null })],
+        24_990,
+        true,
+      );
+      expect(software).toMatchObject({ category: "software", net: 15_000, tax: 2_850, key: expect.any(String) });
+      expect(anteil).toMatchObject({ category: "privatentnahme", net: 4_000, tax: 760, parentKey: software!.key });
+      expect(ohnePosition).toMatchObject({ category: "privatentnahme", net: 2_000, tax: 380 });
+      expect(ohnePosition).not.toHaveProperty("parentKey");
+    });
+
+    it("behält die Fläche eines Privatanteils nur an einer einzelnen Position", () => {
+      const allocation = { kind: "area" as const, business: 80_000, total: 100_000 };
+      const privat = { category: "privatentnahme", net: 2_000, tax: 380, allocation };
+      const einzeln = rechnungsmodul.positionenDerRechnung([zeile(), zeile({ ...privat, parentId: 1 })], 14_280, true);
+      expect(einzeln[1]).toMatchObject({ allocation });
+      const zwei = rechnungsmodul.positionenDerRechnung([zeile(), zeile({ ...privat, parentId: 1 }), zeile()], 26_180, true);
+      expect(zwei[1]).not.toHaveProperty("allocation");
     });
 
     it("lässt eine fehlende oder für Dauerbelege unzulässige Kategorie zu wählen und behält den Betrag", () => {

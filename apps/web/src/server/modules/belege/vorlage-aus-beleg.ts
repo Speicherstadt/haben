@@ -6,7 +6,7 @@ import { type DauerbelegAnfang, type DauerbelegValues, naechsterMonatserster } f
 import { LEERE_LAUFZEIT } from "../../../lib/vertragslaufzeit.ts";
 import { formatSize } from "../../../lib/format.ts";
 import { db, schema } from "../../db/index.ts";
-import { angekuendigterAbschlagSql, keinBelegSql } from "../../db/vorlagegrundlage.ts";
+import { angekuendigterAbschlagSql, keinBelegSql, keineRechnungSql } from "../../db/vorlagegrundlage.ts";
 import { loadFile } from "../../storage.ts";
 import { decimalToCentsGerundet } from "./betrag-lesen.ts";
 import { createDauerbeleg, type Dauerbeleg, DauerbelegError, type DauerbelegFile, type DauerbelegInput } from "./dauerbelege.ts";
@@ -31,7 +31,10 @@ export interface VorlageAusBeleg {
   art: "vorlagegrundlage" | "rechnung";
   /** Die Datei des Belegs, am Formular verlinkt; geladen wird sie beim Speichern über ihren SHA-256 */
   datei: { href: string; name: string; groesse: string };
-  /** Warum die Beträge leer bleiben, obwohl der Beleg welche hat (#2805); sonst null. Der Satz ist dann erst zu wählen */
+  /**
+   * Was an den Beträgen zu prüfen ist, sonst null. Vorlagegrundlage: warum sie leer bleiben, obwohl der Beleg welche hat (#2805);
+   * der Satz ist dann erst zu wählen. Rechnung: ob ihre Umsatzsteuer übernommen ist (#4479)
+   */
   hinweis: string | null;
   /** Anfangswerte des Dauerbeleg-Formulars */
   initial: DauerbelegAnfang;
@@ -67,6 +70,8 @@ async function belegZeile(id: string) {
       currency: schema.documents.currency,
       net: schema.documents.net,
       tax: schema.documents.tax,
+      category: schema.documents.category,
+      ownAccountId: schema.documents.ownAccountId,
       privateShare: schema.documents.privateShare,
       serviceFrom: schema.documents.serviceFrom,
       serviceTo: schema.documents.serviceTo,
@@ -75,6 +80,7 @@ async function belegZeile(id: string) {
       extraction: schema.documents.extraction,
       angekuendigterAbschlag: angekuendigterAbschlagSql(schema.documents),
       keinBeleg: keinBelegSql(schema.documents),
+      keineRechnung: keineRechnungSql(schema.documents),
       // `documents.id` ausgeschrieben: Drizzle ließe die Tabelle weg, und `id` wäre die der Unterabfrage
       storniert: sql<boolean>`exists (select 1 from document_cancellations s where s.document_id = documents.id)`,
       selbstAusgestellt: sql<boolean>`exists (select 1 from self_billings g where g.document_id = documents.id)`,

@@ -118,14 +118,13 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const company = await loadCompany();
     const stand = await kleinunternehmerStand();
     const { extraction, ...document } = result.document;
-    const vorlage = await detailVorlage(data, result.document, extraction);
+    const vorlage = { ...(await detailVorlage(data, result.document, extraction)), dauerbelegVorschlag: await dauerbelegVorschlagen(document, today()) };
     const { cancellation, reentryId } = await documentCancellation(data);
     const kursMonat = result.document.status === "wartend" ? belegKursMonat(result.document) : null;
     const betriebe = result.document.lockedAt ? null : await betriebeDerPositionen(db, result.positionen, company);
     return {
       document,
       ...vorlage,
-      dauerbelegVorschlag: await dauerbelegVorschlagen(document),
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
       ...(await belegErkennung(data)),
       // Der Prozentsatz steht am Beleg selbst (Altbestand); die Vorschau rechnet ihn wie gebucht

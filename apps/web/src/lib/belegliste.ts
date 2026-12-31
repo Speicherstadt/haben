@@ -158,7 +158,7 @@ export function alsVorlageAnlegenMoeglich(
 /**
  * „Als Dauerbeleg anlegen“ (#4479): an jeder gewöhnlichen Rechnung, offen oder gebucht. Nicht an dem, was ein Dauerbeleg nicht
  * trägt (§ 13b, innergemeinschaftlicher Erwerb, Gutschrift) oder was so nicht wiederkehrt (Storno, Abrechnung über
- * Vorauszahlungen), und nicht mit einem Hinweis aus `alsVorlageAnlegenMoeglich`.
+ * Vorauszahlungen), und nicht an dem, was laut Auslesung keine Rechnung eines Lieferanten ist (`keineRechnungSql`).
  */
 export function alsDauerbelegAnlegenMoeglich(
   doc: {
@@ -169,7 +169,7 @@ export function alsDauerbelegAnlegenMoeglich(
     net: number;
     tax: number;
   },
-  hinweise: { angekuendigterAbschlag: boolean; keinBeleg?: boolean; storniert: boolean; selbstAusgestellt: boolean },
+  hinweise: { keineRechnung: boolean; storniert: boolean; selbstAusgestellt: boolean },
   vorlagen: readonly unknown[],
 ): boolean {
   return (
@@ -180,8 +180,7 @@ export function alsDauerbelegAnlegenMoeglich(
     doc.net + doc.tax >= 0 &&
     !hinweise.storniert &&
     !hinweise.selbstAusgestellt &&
-    !hinweise.angekuendigterAbschlag &&
-    hinweise.keinBeleg !== true &&
+    !hinweise.keineRechnung &&
     vorlagen.length === 0
   );
 }
