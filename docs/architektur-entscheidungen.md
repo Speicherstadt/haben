@@ -89,7 +89,7 @@ Eine Vorlage statt zweier, die auseinanderlaufen können; Umbrüche und Seiten s
 
 Der Render-Prozess bleibt warm, bekommt nichts aus der Umgebung der App, kein Netz und wird nach 5 s oder ab 1 GB belegtem Speicher hart beendet (`render-client.ts`).
 
-Die PDFs der eingebauten Layouts setzt ein zweiter Prozess derselben Bauart (`satz.ts`), mit 2 Minuten und 4 GB: Ein Kassenbuch mit 5.000 Zeilen braucht 3 s und 1,5 GB. Die App rechnet währenddessen weiter, und endet der Prozess vorzeitig, scheitert nur dieses Dokument.
+Die PDFs der eingebauten Vorlagen, neben Belegen auch Kassenbuch, BWA oder Lohnabrechnung, setzt ein zweiter Prozess derselben Bauart (`satz.ts`), mit 2 Minuten und 4 GB: Ein Kassenbuch mit 5.000 Zeilen braucht 3 s und 1,5 GB. Die App rechnet währenddessen weiter, und endet der Prozess vorzeitig, scheitert nur dieses Dokument.
 
 ## Belegvorschau aus Seitenbildern vom Server, MuPDF im eigenen Prozess
 

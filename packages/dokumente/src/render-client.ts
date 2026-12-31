@@ -46,8 +46,14 @@ export const packageCacheRoot = (cacheDir: string): string =>
 /** Der Prozess endete, bevor er antworten konnte; eine Meldung von Typst ist es nicht */
 export class RenderProcessError extends Error {}
 
-/** Er endete, weil der Auftrag die Zeit- oder Speichergrenze überschritt */
+/** Er endete, weil der Auftrag zu lange brauchte oder zu viel Speicher */
 export class RenderLimitError extends RenderProcessError {}
+
+/** Eigene Abbrüche tragen den Prozess vorher aus; SIGKILL schickt dann der Kernel, wenn der Arbeitsspeicher ausgeht */
+const beendet = (signal: NodeJS.Signals | null): RenderProcessError =>
+  signal === "SIGKILL"
+    ? new RenderLimitError("Der Render-Prozess wurde beendet, vermutlich reichte der Arbeitsspeicher nicht.")
+    : new RenderProcessError("Der Render-Prozess wurde unerwartet beendet.");
 
 type Result = { sheet: RenderedSheet } | { pdf: string };
 
@@ -133,13 +139,13 @@ export function createRenderClient({
   const start = (): ChildProcess => {
     const started = spawnWorker(workerPath, cacheDir);
     started.on("message", (message) => onMessage(message as RenderResponse));
-    const gone = () => {
+    const gone = (signal: NodeJS.Signals | null) => {
       if (child !== started) return;
       child = undefined;
-      finish((pending) => pending.reject(new RenderProcessError("Der Render-Prozess wurde unerwartet beendet.")));
+      finish((pending) => pending.reject(beendet(signal)));
     };
-    started.on("exit", gone);
-    started.on("error", gone);
+    started.on("exit", (_code, signal) => gone(signal));
+    started.on("error", () => gone(null));
     sentFonts = new Set();
     // Ein wartender Prozess hält Befehle wie „haben export“ nicht am Leben; ein laufender Auftrag tut es über sein Zeitlimit
     started.unref();
