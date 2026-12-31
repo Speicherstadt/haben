@@ -226,9 +226,9 @@ describe("Kopf und CSV der Vorschau", () => {
     expect(zeilen).toContain("Kennzahl;Euro;Anmerkung;Im Szenario (Euro);Anmerkung im Szenario");
     expect(zeilen).toContain("Kontostand heute;1000,00;2 Konten;;");
     expect(zeilen).toContain("Woche;Anfang (EUR);Eingänge (EUR);Ausgänge (EUR);Ende (EUR);Tiefster Stand (EUR);Tiefster Stand am;Ende ohne Szenario (EUR)");
-    expect(zeilen).toContain("20.11.–22.11.;1000,00;3000,00;-1500,00;2500,00;1000,00;20.11.2026;2500,00");
-    expect(zeilen).toContain("23.11.–29.11.;2500,00;0,00;0,00;2500,00;2500,00;23.11.2026;");
-    expect(zeilen).toContain("Gesamt;1000,00;3000,00;-1500,00;2500,00;1000,00;20.11.2026;2500,00");
+    expect(zeilen).toContain("20.11.–22.11.;1000,00;3000,00;-1500,00;2500,00;1000,00;2026-11-20;2500,00");
+    expect(zeilen).toContain("23.11.–29.11.;2500,00;0,00;0,00;2500,00;2500,00;2026-11-23;");
+    expect(zeilen).toContain("Gesamt;1000,00;3000,00;-1500,00;2500,00;1000,00;2026-11-20;2500,00");
     expect(zeilen).toContain("Datum;Posten;Quelle;Sicherheit;Betrag (EUR)");
     expect(zeilen).toContain("2026-12-01;RE-2026-0012 · Muster GmbH;Rechnung;erwartet;3000,00");
     expect(zeilen).toContain("2026-12-10;Miete;Beleg;fest, privat;-1500,00");
