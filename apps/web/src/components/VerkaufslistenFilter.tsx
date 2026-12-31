@@ -4,20 +4,19 @@ import { type ListenZeitraum, zeitraumGesetzt } from "../lib/listen-zeitraum.ts"
 type Liste = "/angebote" | "/auftragsbestaetigungen" | "/lieferscheine";
 
 /**
- * Die Stände von Angeboten, Auftragsbestätigungen oder Lieferscheinen als Chips. Der gewählte ist ausdrücklich markiert:
- * Ab Seite 2 weicht die Adresse vom Link ab, der wieder auf Seite 1 beginnt.
+ * Die Stände von Angeboten, Auftragsbestätigungen oder Lieferscheinen als Chips. Den gewählten markiert der Link
+ * nach der neuen Adresse, auch während der Server noch lädt; `seite` fehlt im Ziel ganz, damit er es auch ab Seite 2 tut.
  */
-export function StandChips<S extends string>({ liste, namen, gewaehlt }: { liste: Liste; namen: Record<S, string>; gewaehlt: S | undefined }) {
+export function StandChips<S extends string>({ liste, namen }: { liste: Liste; namen: Record<S, string> }) {
   return (
     <nav aria-label="Filter" className="chip-row">
       {[undefined, ...(Object.keys(namen) as S[])].map((stand) => (
         <Link
           key={stand ?? "alle"}
           to={liste}
-          search={(prev: object) => ({ ...prev, status: stand, seite: undefined }) as never}
-          activeOptions={{ exact: true }}
-          className={stand === gewaehlt ? "chip active" : "chip"}
-          aria-current={stand === gewaehlt ? "page" : undefined}
+          search={({ seite: _, ...prev }: { seite?: number }) => ({ ...prev, status: stand }) as never}
+          activeOptions={{ explicitUndefined: true }}
+          className="chip"
         >
           {stand ? namen[stand] : "Alle"}
         </Link>

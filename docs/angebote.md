@@ -14,7 +14,7 @@ Das Suchfeld über der Liste filtert nach Nummer, Kunde und Bruttobetrag, ab dre
 Daneben wählst du einen **Zeitraum** nach Angebotsdatum (Jahr, Quartal, Monat oder eigener) und den Stand:
 
 - **Offen** umfasst auch abgelaufene Angebote, auf die der Kunde nicht geantwortet hat.
-- **Angenommen** zeigt angenommene Angebote ohne eigene Rechnung. Über eine Auftragsbestätigung oder im früheren Programm abgerechnete stehen auch hier.
+- **Angenommen** zeigt angenommene Angebote, die noch nicht vollständig abgerechnet sind. Über eine Auftragsbestätigung abgerechnete bleiben auch hier, ebenso importierte, die das frühere Programm nicht als vollständig berechnet meldet.
 - **Erledigt** sind abgerechnete, abgelehnte und durch eine Revision ersetzte.
 
 Suche und Filter bleiben beim Neuladen und Teilen der Adresse erhalten.

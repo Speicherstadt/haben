@@ -212,7 +212,20 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
   await filter.getByRole("link", { name: "Zu liefern" }).click();
   await expect(page).toHaveURL(/status=offen/);
   await expect(filter.getByRole("status")).toHaveText("3 Auftragsbestätigungen");
+  // Solange die Antwort aussteht, ist schon der neue Chip markiert und nur er
+  let weiter = () => {};
+  const angehalten = new Promise<void>((resolve) => (weiter = resolve));
+  await page.route("**/_serverFn/**", async (route) => {
+    await angehalten;
+    await route.continue();
+  });
+  const gewaehlt = filter.locator('.chip[aria-current="page"]');
   await filter.getByRole("link", { name: "Geliefert" }).click();
+  await expect(gewaehlt).toHaveText(["Geliefert"]);
+  await expect(filter.getByRole("status")).toHaveText("3 Auftragsbestätigungen");
+  weiter();
+  await page.unroute("**/_serverFn/**");
+  await expect(gewaehlt).toHaveText(["Geliefert"]);
   await expect(page.getByText("Keine Auftragsbestätigung in diesem Zeitraum unter „Geliefert“.")).toBeVisible();
   await expect(filter.getByRole("status")).toHaveText("0 von 3 Auftragsbestätigungen");
   await page.getByRole("link", { name: "Filter zurücksetzen" }).click();

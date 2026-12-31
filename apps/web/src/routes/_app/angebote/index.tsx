@@ -3,7 +3,7 @@ import { formatCurrency, inCentRange } from "@haben/core";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod/mini";
-import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerHoechstens, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { KeineTreffer, StandChips } from "../../../components/VerkaufslistenFilter.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
@@ -16,6 +16,9 @@ import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { ANGEBOTSFILTER, ANGEBOTSFILTER_NAME, filterAngebote, verkaufslisteAdresse } from "../../../lib/verkaufslisten.ts";
 import { AngeboteTabelle } from "./-angebote-tabelle.tsx";
+
+/** Einzahl, Mehrzahl und Dativ für den Zähler */
+const ANGEBOTE = ["Angebot", "Angebote", "Angeboten"] as const;
 
 export const Route = createFileRoute("/_app/angebote/")({
   validateSearch: z.object({ ...verkaufslisteAdresse, status: z.optional(z.enum(ANGEBOTSFILTER)) }),
@@ -83,13 +86,17 @@ function QuotesPage() {
         </p>
       )}
       {quotes.length > 0 && (
-        <FilterLeiste label="Angebote filtern" zaehler={zaehlerText(shown.length, quotes.length, ["Angebot", "Angebote", "Angeboten"])}>
+        <FilterLeiste
+          label="Angebote filtern"
+          zaehler={zaehlerText(shown.length, quotes.length, ANGEBOTE)}
+          hoechstens={zaehlerHoechstens(quotes.length, ANGEBOTE)}
+        >
           <FilterSuche label="Angebote durchsuchen" placeholder="Suchen: Nummer, Kunde oder Text" value={query} onChange={setQuery} />
           <ZeitraumPicker
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis }), resetScroll: false })}
           />
-          <StandChips liste="/angebote" namen={ANGEBOTSFILTER_NAME} gewaehlt={status} />
+          <StandChips liste="/angebote" namen={ANGEBOTSFILTER_NAME} />
         </FilterLeiste>
       )}
       <NoticeBanner notice={notice} />

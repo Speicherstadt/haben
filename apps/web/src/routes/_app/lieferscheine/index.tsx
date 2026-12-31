@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod/mini";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
-import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerHoechstens, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { LIEFERSCHEINFILTER, LIEFERSCHEINFILTER_NAME, verkaufslisteAdresse } from "../../../lib/verkaufslisten.ts";
 import { KeineTreffer, Seitenwahl, StandChips } from "../../../components/VerkaufslistenFilter.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
@@ -14,6 +14,9 @@ import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useAction } from "../../../lib/use-action.ts";
 import { getDeliveryNoteList, newFreeDeliveryNote, removeDeliveryNote } from "../../../server/functions/delivery-notes.ts";
 import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
+
+/** Einzahl, Mehrzahl und Dativ für den Zähler */
+const LIEFERSCHEINE = ["Lieferschein", "Lieferscheine", "Lieferscheinen"] as const;
 
 export const Route = createFileRoute("/_app/lieferscheine/")({
   validateSearch: z.object({
@@ -69,13 +72,13 @@ function DeliveryNotesPage() {
       </div>
       <NoticeBanner notice={notice} />
       {alle > 0 && (
-        <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, alle, ["Lieferschein", "Lieferscheine", "Lieferscheinen"])}>
+        <FilterLeiste label="Lieferscheine filtern" zaehler={zaehlerText(total, alle, LIEFERSCHEINE)} hoechstens={zaehlerHoechstens(alle, LIEFERSCHEINE)}>
           <FilterSuche label="Lieferscheine durchsuchen" placeholder="Suchen: Nummer, Kunde oder Bezug" value={query} maxLength={100} onChange={setQuery} />
           <ZeitraumPicker
             zeitraum={{ von, bis }}
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis, seite: undefined }), resetScroll: false })}
           />
-          <StandChips liste="/lieferscheine" namen={LIEFERSCHEINFILTER_NAME} gewaehlt={status} />
+          <StandChips liste="/lieferscheine" namen={LIEFERSCHEINFILTER_NAME} />
         </FilterLeiste>
       )}
       <section className="card" aria-label="Liste der Lieferscheine">

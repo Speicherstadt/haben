@@ -1,7 +1,7 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/mini";
-import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
+import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerHoechstens, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { BESTAETIGUNGSFILTER, BESTAETIGUNGSFILTER_NAME, verkaufslisteAdresse } from "../../../lib/verkaufslisten.ts";
 import { KeineTreffer, Seitenwahl, StandChips } from "../../../components/VerkaufslistenFilter.tsx";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
@@ -10,6 +10,9 @@ import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { getOrderConfirmations } from "../../../server/functions/order-confirmations.ts";
 import { ConfirmationTable } from "./-bestaetigung-tabelle.tsx";
 import aktionenStyles from "../../../styles/zeilen-aktionen.css?url";
+
+/** Einzahl, Mehrzahl und Dativ für den Zähler */
+const BESTAETIGUNGEN = ["Auftragsbestätigung", "Auftragsbestätigungen", "Auftragsbestätigungen"] as const;
 
 export const Route = createFileRoute("/_app/auftragsbestaetigungen/")({
   validateSearch: z.object({
@@ -53,7 +56,8 @@ function OrderConfirmationsPage() {
       {alle > 0 && (
         <FilterLeiste
           label="Auftragsbestätigungen filtern"
-          zaehler={zaehlerText(total, alle, ["Auftragsbestätigung", "Auftragsbestätigungen", "Auftragsbestätigungen"])}
+          zaehler={zaehlerText(total, alle, BESTAETIGUNGEN)}
+          hoechstens={zaehlerHoechstens(alle, BESTAETIGUNGEN)}
         >
           <FilterSuche
             label="Auftragsbestätigungen durchsuchen"
@@ -67,7 +71,7 @@ function OrderConfirmationsPage() {
             onChange={(z) => void navigate({ search: (prev) => ({ ...prev, von: z.von, bis: z.bis, seite: undefined }), resetScroll: false })}
           />
           {/* Sind Lieferscheine ausgeblendet (Einstellungen › Bereiche), lohnt der Filter nicht; die Liste zeigt den Stand nur noch, wo schon geliefert ist */}
-          {(lieferscheine || status) && <StandChips liste="/auftragsbestaetigungen" namen={BESTAETIGUNGSFILTER_NAME} gewaehlt={status} />}
+          {(lieferscheine || status) && <StandChips liste="/auftragsbestaetigungen" namen={BESTAETIGUNGSFILTER_NAME} />}
         </FilterLeiste>
       )}
       <section className="card" aria-label="Liste der Auftragsbestätigungen">

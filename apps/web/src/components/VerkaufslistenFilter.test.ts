@@ -4,12 +4,11 @@ import { expect, it, vi } from "vitest";
 
 const adresse = { suche: "Nordwerk", von: "2026-01-01", bis: "2026-12-31", status: "storniert", seite: 2 };
 
-type LinkProps = { children: ReactNode; to: string; search: (prev: object) => object; "aria-current"?: "page" };
+type LinkProps = { children: ReactNode; to: string; search: (prev: object) => object };
 
 // Der Ersatz schreibt die Suchparameter, zu denen der Link führt, in ein Attribut
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, search, "aria-current": current }: LinkProps) =>
-    createElement("a", { href: to, "data-search": JSON.stringify(search(adresse)), "aria-current": current }, children),
+  Link: ({ children, to, search }: LinkProps) => createElement("a", { href: to, "data-search": JSON.stringify(search(adresse)) }, children),
 }));
 
 import { Seitenwahl, StandChips } from "./VerkaufslistenFilter.tsx";
@@ -19,14 +18,13 @@ const ziele = (html: string) =>
 
 it("behält beim Wechsel des Chips Suche und Zeitraum und beginnt auf Seite 1", () => {
   const namen = { entwurf: "Entwürfe", storniert: "Storniert" };
-  const html = renderToStaticMarkup(createElement(StandChips<keyof typeof namen>, { liste: "/lieferscheine", namen, gewaehlt: "storniert" }));
+  const html = renderToStaticMarkup(createElement(StandChips<keyof typeof namen>, { liste: "/lieferscheine", namen }));
   const ohneStand = { suche: "Nordwerk", von: "2026-01-01", bis: "2026-12-31" };
   expect(ziele(html)).toEqual([
     ["Alle", ohneStand],
     ["Entwürfe", { ...ohneStand, status: "entwurf" }],
     ["Storniert", { ...ohneStand, status: "storniert" }],
   ]);
-  expect(html.match(/aria-current="page"[^>]*>[^<]*/g)).toEqual(['aria-current="page">Storniert']);
 });
 
 it("behält beim Blättern alle Filter und bietet nur vorhandene Seiten an", () => {
