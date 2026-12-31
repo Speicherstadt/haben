@@ -45,6 +45,8 @@ So gelernt werden:
 
     Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.
 
+KOST1 und KOST2 kommen aus denselben Buchungen, wenn sie dort eindeutig sind. Hast du gewechselt oder seit der ersten Buchung mit einer Kostenstelle auch ohne gebucht, gilt die [Vorbelegung des Kontos](bank-direkt-buchen.md#kostenstellen-und-sphären). Archivierte Kostenstellen zählen nicht.
+
 Nie gelernt werden Geldtransit, alles mit dem Finanzamt, Lohn, Sozialversicherung, Steuerzahlungen und Darlehen.
 
 Gebucht wird erst mit **Buchen** oder [**… bestätigen**](bank-umsatzliste.md#vorschläge-bestätigen); gelernte Vorschläge bucht Haben nie von selbst, auch nicht mit der [automatischen Zuordnung](bank-automatik.md#eindeutige-zahlungseingänge-automatisch-zuordnen).

@@ -4,6 +4,7 @@ import {
   directBookingLabel,
   direktMitKostenstelle,
   eindeutigeGegenbuchung,
+  eindeutigeKostenstelle,
   ganzOffen,
   kategorieAnzeige,
   mitEigenemKonto,
@@ -37,7 +38,7 @@ import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
-type Konto = { id: string; purpose: AccountPurpose; provider?: string | null; defaultKost1Id?: string | null };
+type Konto = { id: string; purpose: AccountPurpose; provider?: string | null; defaultKost1Id?: string | null; defaultKost2Id?: string | null };
 
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
 const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
@@ -67,15 +68,31 @@ const geldtransitBestaetigung = (transactionId: string, counterpartId: string, g
   text: `Geldtransit mit ${gegenkonto.name}`,
 });
 
-type Kost1 = { id: string; code: string; name: string };
+type Kostenstelle = { id: string; code: string; name: string; sphaere?: string | null };
 
-/** Offene KOST1 mit Sphäre und die Vorgabe des Kontos; ohne eingeschaltete Sphären fehlt die Angabe */
-export type SphaerenVorgabe = { stellen: ReadonlyMap<string, Kost1>; standardKost1Id: string | null };
+/** Aktive Kostenstellen und die Vorgaben des Kontos */
+export type KostenVorgabe = {
+  stellen: ReadonlyMap<string, Kostenstelle>;
+  standard: { kost1?: string | null; kost2?: string | null };
+  /** Mit eingeschalteten Sphären (#3325) braucht die Buchung eine KOST1 mit Sphäre */
+  sphaeren: boolean;
+};
 
-/** Die früher immer gewählte KOST1, ohne frühere die Vorgabe des Kontos; null, wenn sie wechselte oder keine Sphäre hat */
-function kost1MitSphaere({ kost1Ids = [] }: DirectSuggestion, { stellen, standardKost1Id }: SphaerenVorgabe): Kost1 | null {
-  if (kost1Ids.length > 1) return null;
-  return stellen.get(kost1Ids[0] ?? standardKost1Id ?? "") ?? null;
+/**
+ * Die früher immer gewählten Kostenstellen, sonst die Vorgaben des Kontos (#4522), und der Text dazu: Die Zeile nennt sie, denn
+ * bestätigt wird genau das, was dasteht. Null, wenn sie mit Sphären keine eindeutige KOST1 mit Sphäre hat.
+ */
+function kostenDesVorschlags({ kind, kosten }: DirectSuggestion, vorgabe: KostenVorgabe | undefined) {
+  if (!vorgabe || !direktMitKostenstelle(kind)) return { ids: {}, zusatz: "" };
+  const stelle = (dimension: "kost1" | "kost2") => vorgabe.stellen.get(eindeutigeKostenstelle(kosten?.[dimension]) ?? vorgabe.standard[dimension] ?? "");
+  const kost1 = stelle("kost1");
+  const kost2 = stelle("kost2");
+  if (vorgabe.sphaeren && (!kost1?.sphaere || (kosten?.kost1?.length ?? 0) > 1)) return null;
+  const text = (name: string, k: Kostenstelle | undefined) => (k ? ` · ${name} ${k.code} ${k.name}` : "");
+  return {
+    ids: { ...(kost1 && { kost1Id: kost1.id }), ...(kost2 && { kost2Id: kost2.id }) },
+    zusatz: text("KOST1", kost1) + text("KOST2", kost2),
+  };
 }
 
 export function bestaetigungFuer(
@@ -86,7 +103,7 @@ export function bestaetigungFuer(
   rechtsform: Parameters<typeof directBookingLabel>[1],
   kontenrahmen: Parameters<typeof kategorieAnzeige>[1],
   konto: Pick<Konto, "purpose" | "provider">,
-  sphaeren?: SphaerenVorgabe,
+  kostenVorgabe?: KostenVorgabe,
 ): Bestaetigung | null {
   if (rechtsform === "gbr" && konto.purpose === "privat") return null;
   const transactionId = row.id;
@@ -129,28 +146,25 @@ export function bestaetigungFuer(
   // Wie in der Detailansicht: eine Regel der Kontozwecke gilt vor dem Gelernten (transaction-detail.ts); ist sie nicht bestätigbar, bleibt es beim Einzelbuchen
   const art = direkt ?? gelernt;
   if (!art || art.requiresCounterpart) return null;
-  // Mit Sphären (#3325) nur mit eindeutiger KOST1, und die Zeile nennt sie: bestätigt wird genau das, was dasteht
-  const kost1 = sphaeren && direktMitKostenstelle(art.kind) ? kost1MitSphaere(art, sphaeren) : undefined;
-  if (kost1 === null) return null;
-  const kost1Id = kost1 && { kost1Id: kost1.id };
-  const zusatz = kost1 ? ` · KOST1 ${kost1.code} ${kost1.name}` : "";
+  const kosten = kostenDesVorschlags(art, kostenVorgabe);
+  if (!kosten) return null;
   if (art.kind === "kategorie") {
     // Das gelernte eigene Aufwandskonto (#270) ging sonst unterwegs verloren: Die Buchung braucht die ID, nicht die Angabe
     if (!art.kategorie) return null;
     const { kategorie, steuersatz, ownAccount } = art.kategorie;
     return {
-      input: { kind: "kategorie", transactionId, amount, kategorie: { kategorie, steuersatz, ownAccountId: ownAccount?.id }, ...kost1Id },
+      input: { kind: "kategorie", transactionId, amount, kategorie: { kategorie, steuersatz, ownAccountId: ownAccount?.id }, ...kosten.ids },
       // Mit dem eigenen Aufwandskonto (#270) zeigt die Zeile dessen Nummer und Namen, nicht die Kategorie:
       // bestätigt wird genau das, was dasteht
-      text: kategorieAnzeige(art.kategorie, kontenrahmen) + zusatz,
+      text: kategorieAnzeige(art.kategorie, kontenrahmen) + kosten.zusatz,
     };
   }
   const kind = EINFACHE_ARTEN.find((k) => k === art.kind);
   if (!kind || (kind === "privat" && rechtsform === "gbr")) return null;
   if (art.stammeinlage) return { input: { kind, transactionId, amount }, text: EINLAGE_TEXT, stammeinlage: true };
   return {
-    input: { kind, transactionId, amount, ownAccountId: art.ownAccount?.id, ...kost1Id },
-    text: mitEigenemKonto(directBookingLabel(kind, rechtsform), art.ownAccount) + zusatz,
+    input: { kind, transactionId, amount, ownAccountId: art.ownAccount?.id, ...kosten.ids },
+    text: mitEigenemKonto(directBookingLabel(kind, rechtsform), art.ownAccount) + kosten.zusatz,
   };
 }
 
@@ -210,7 +224,7 @@ export async function mitHinweisen(
   );
   const company = await loadCompany();
   const { rechtsform, kontenrahmen } = company;
-  const mitSphaere = sphaerenAktiv(company) ? new Map((await listCostCenters()).filter((k) => k.sphaere && !k.archivedAt).map((k) => [k.id, k])) : null;
+  const stellen = new Map((await listCostCenters()).filter((k) => !k.archivedAt).map((k) => [k.id, k]));
   const beimDienstleister = new Set(konten.filter((konto) => konto.provider).map((konto) => konto.id));
   const ueberReferenz = await referenzGegenbuchungen(umsatze, own);
   const uebertraege = new Set<string>();
@@ -246,9 +260,9 @@ export async function mitHinweisen(
     const gelerntErlaubt = previous !== undefined && aufKontoAngeboten(previous.kind, purpose) ? previous : undefined;
     // Geldtransit zwischen zwei Bankkonten: bestätigbar, wenn die Gegenbuchung eindeutig ist (uebertraegeErgaenzen)
     if (direct?.kind === "geldtransit" && !direct.requiresCounterpart && !konto?.provider && aufKontoAngeboten("geldtransit", purpose)) uebertraege.add(row.id);
-    const sphaeren = mitSphaere ? { stellen: mitSphaere, standardKost1Id: konto?.defaultKost1Id ?? null } : undefined;
+    const kostenVorgabe = { stellen, standard: { kost1: konto?.defaultKost1Id, kost2: konto?.defaultKost2Id }, sphaeren: sphaerenAktiv(company) };
     const bestaetigung = hasSuggestion
-      ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, kontenrahmen, { purpose, provider: konto?.provider }, sphaeren)
+      ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, kontenrahmen, { purpose, provider: konto?.provider }, kostenVorgabe)
       : null;
     return {
       ...row,

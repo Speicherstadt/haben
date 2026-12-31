@@ -72,7 +72,7 @@ function useWahl(
       : kategorieWahlFuer(kategorieOptionen, tx.amount);
   });
   const [amount, setAmount] = useState(formatDecimal(Math.abs(best?.amount ?? tx.open)));
-  const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>(() => gelernteKostenwahl(direct?.kost1Ids, kostenstellen));
+  const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>(() => gelernteKostenwahl(direct?.kosten, kostenstellen));
   /** Notiz zur Direktbuchung (#2438) */
   const [note, setNote] = useState("");
   /** Eigenes Zins- oder Privatkonto (#3593); ein gelernter Vorschlag bringt es mit */

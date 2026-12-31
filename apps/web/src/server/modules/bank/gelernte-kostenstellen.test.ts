@@ -1,0 +1,133 @@
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { dkbCsv } from "./test-kontoauszug.ts";
+
+/* KOST1 und KOST2 früherer Direktbuchungen im Vorschlag (#4522), ohne Sphären; mit Sphären steht es in bank-sphaeren.test.ts */
+describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postgres, #4522)", () => {
+  let sql: postgres.Sql;
+  let bank: typeof import("./index.ts");
+  let bestaetigen: typeof import("./bestaetigen.ts");
+  let kostenstellen: typeof import("../kostenstellen/index.ts");
+  const actor = "gelernte-kostenstellen";
+  let laden: string;
+  let werkstatt: string;
+  let umbau: string;
+  let messe: string;
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    bank = await import("./index.ts");
+    bestaetigen = await import("./bestaetigen.ts");
+    kostenstellen = await import("../kostenstellen/index.ts");
+  }, 60_000);
+
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  async function firma(kontenrahmen: string, versteuerung: string) {
+    await leeren(
+      sql,
+    )`truncate allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
+    await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung)
+      values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen}, ${versteuerung})`;
+    await bank.importStatement(
+      actor,
+      dkbCsv([
+        ["13.10.26", "Funknetz AG", "Oktober", "-20,00"],
+        ["13.11.26", "Funknetz AG", "November", "-20,00"],
+        ["13.12.26", "Funknetz AG", "Dezember", "-20,00"],
+        ["14.12.26", "Funknetz AG", "Zusatzkarte", "-20,00"],
+      ]),
+      null,
+    );
+    const stelle = (dimension: "kost1" | "kost2", code: string, name: string) =>
+      kostenstellen.createCostCenter(actor, { dimension, code, name, sphaere: null });
+    laden = await stelle("kost1", "100", "Laden");
+    werkstatt = await stelle("kost1", "200", "Werkstatt");
+    umbau = await stelle("kost2", "P1", "Umbau");
+    messe = await stelle("kost2", "P2", "Messe");
+  }
+  beforeEach(() => firma("SKR03", "ist"));
+
+  const idVon = async (zweck: string) => (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${zweck}`)[0]!.id;
+  const telefon = async (zweck: string, kosten: { kost1Id?: string | null; kost2Id?: string | null }) =>
+    bank.allocate(
+      actor,
+      bank.allocationSchema.parse({
+        kind: "kategorie",
+        transactionId: await idVon(zweck),
+        amount: -20_00,
+        kategorie: { kategorie: "telefon", steuersatz: 0 },
+        ...kosten,
+      }),
+    );
+  async function vorgabe(standard: { defaultKost1Id?: string; defaultKost2Id?: string }) {
+    const [konto] = await sql<{ id: string; name: string }[]>`select id, name from bank_accounts`;
+    await bank.updateAccount(actor, { ...konto!, ...standard } as never);
+  }
+  /** Was die Zeile zum Bestätigen zeigt, ohne die Kategorie davor */
+  async function kostenText(zweck: string) {
+    const zeilen = await bank.umsatzauswahl(await bank.listAccounts(), "offen", "", { feld: "datum", richtung: "ab" } as never);
+    return zeilen.find((zeile) => zeile.purpose === zweck)!.bestaetigung!.text.replace(/^[^·]*/, "");
+  }
+  const journal = async (zweck: string) =>
+    sql<{ kost1: string | null; kost2: string | null }[]>`select l.kost1, l.kost2 from journal_lines l join journal_entries e on e.id = l.entry_id
+      join allocations a on a.id = e.source_id join bank_transactions t on t.id = a.transaction_id
+     where t.purpose = ${zweck} and (l.kost1 is not null or l.kost2 is not null)`;
+
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ])("%s, %s: zeigt KOST1 und KOST2 der früheren Buchungen und bucht sie beim Bestätigen", async (kontenrahmen, versteuerung) => {
+    await firma(kontenrahmen, versteuerung);
+    await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
+    for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: laden, kost2Id: umbau });
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden · KOST2 P1 Umbau");
+    expect((await bank.transactionDetail(await idVon("Dezember")))!.direct).toMatchObject({ kind: "kategorie", kosten: { kost1: [laden], kost2: [umbau] } });
+    await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
+    expect(await journal("Dezember")).toEqual([{ kost1: "100", kost2: "P1" }]);
+  });
+
+  it("nimmt je Kostenstelle die Vorgabe des Kontos, wenn sie wechselte", async () => {
+    await telefon("Oktober", { kost1Id: laden, kost2Id: umbau });
+    await telefon("November", { kost1Id: laden, kost2Id: messe });
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
+    await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden · KOST2 P2 Messe");
+  });
+
+  it("bleibt nach Buchungen ohne Kostenstelle bei der Vorgabe des Kontos", async () => {
+    for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: null, kost2Id: null });
+    expect(await kostenText("Dezember")).toBe("");
+    await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
+    expect(await journal("Dezember")).toEqual([]);
+    await vorgabe({ defaultKost1Id: werkstatt });
+    expect(await kostenText("Zusatzkarte")).toBe("· KOST1 200 Werkstatt");
+  });
+
+  it("lernt eine Kostenstelle, auch wenn die Buchungen davor keine hatten, aber nicht, wenn danach eine ohne kam", async () => {
+    await telefon("Oktober", { kost1Id: null, kost2Id: umbau });
+    await telefon("November", { kost1Id: laden, kost2Id: null });
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
+    await telefon("Dezember", { kost1Id: null, kost2Id: null });
+    expect(await kostenText("Zusatzkarte")).toBe("");
+  });
+
+  it("schlägt eine archivierte Kostenstelle nicht vor, sondern die seitdem gewählte", async () => {
+    await telefon("Oktober", { kost1Id: laden, kost2Id: umbau });
+    await telefon("November", { kost1Id: werkstatt, kost2Id: umbau });
+    for (const id of [laden, umbau]) await kostenstellen.setCostCenterArchived(actor, id, true);
+    expect(await kostenText("Dezember")).toBe("· KOST1 200 Werkstatt");
+  });
+
+  it("zählt eine aufgehobene Buchung nicht", async () => {
+    await telefon("Oktober", { kost1Id: laden });
+    await telefon("November", { kost1Id: werkstatt });
+    const [zuordnung] = await sql<{ id: string }[]>`select id from allocations where transaction_id = ${await idVon("November")}`;
+    await bank.reverseAllocation(actor, zuordnung!.id);
+    await telefon("November", { kost1Id: laden });
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
+  });
+});
