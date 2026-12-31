@@ -35,3 +35,7 @@ export function bekaemeFremdeKennung(kontenrahmen: Kontenrahmen, { anlage }: Dat
   const fremd = (ohne: Seite, mit: Seite) => zaehlt(ohne) && ((!ohne.kost1 && !!mit.kost1) || (!ohne.kost2 && !!mit.kost2));
   return fremd(soll, haben) || fremd(haben, soll);
 }
+
+/** Ob beide Seiten eine eigene, verschiedene Kennung tragen; ein Satz hat je Dimension nur ein Feld */
+export const zweiKennungen = (soll: Seite, haben: Seite): boolean =>
+  (["kost1", "kost2"] as const).some((dimension) => soll[dimension] && haben[dimension] && soll[dimension] !== haben[dimension]);

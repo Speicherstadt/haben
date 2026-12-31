@@ -5,7 +5,7 @@
 
 import { ACCOUNTS, ertragKontenMitAutomatik, LOHN_SACHBEZUG_KONTEN, voucherField, type Cents } from "@haben/core";
 import { type BruttoZeile, bruttoZeilen } from "./datev-brutto.ts";
-import { bekaemeFremdeKennung, kostenstellencode } from "./datev-kost.ts";
+import { bekaemeFremdeKennung, kostenstellencode, zweiKennungen } from "./datev-kost.ts";
 
 export interface DatevExportLine {
   account: string;
@@ -33,6 +33,8 @@ export interface DatevExportEntry {
   sonstigerErtrag?: boolean;
   /** Buchung einer Anlage (Eröffnung, Abschreibung, Abgang, Entnahme): Das GWG-Konto ist dort Bestand */
   anlage?: boolean;
+  /** Von Hand erfasst: Jede Zeile hat ihre eigenen Kostenstellen, auch verschiedene in Soll und Haben (#4521) */
+  vonHand?: boolean;
 }
 
 export interface DatevExportHeader {
@@ -158,9 +160,13 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
     const credit = credits[c]!;
     const amount = Math.min(debit.rest, credit.rest);
     const satz = (soll: Satzseite, haben: Satzseite) => buchungssatz(entry, kontenrahmen, soll, haben, amount);
-    // Zuerst als ein Satz: Zwei verschiedene Kennungen lehnt er ab, auch wenn die andere Dimension geteilt werden müsste.
-    const gemeinsam = satz(debit, credit);
-    rows.push(...(bekaemeFremdeKennung(kontenrahmen, entry, debit, credit) ? [satz(debit, verrechnung), satz(verrechnung, credit)] : [gemeinsam]));
+    const geteilt = () => [satz(debit, verrechnung), satz(verrechnung, credit)];
+    if (entry.vonHand && zweiKennungen(debit, credit)) rows.push(...geteilt());
+    else {
+      // Zuerst als ein Satz: Zwei verschiedene Kennungen lehnt er ab, auch wenn die andere Dimension geteilt werden müsste.
+      const gemeinsam = satz(debit, credit);
+      rows.push(...(bekaemeFremdeKennung(kontenrahmen, entry, debit, credit) ? geteilt() : [gemeinsam]));
+    }
     debit.rest -= amount;
     credit.rest -= amount;
     if (debit.rest === 0) d++;

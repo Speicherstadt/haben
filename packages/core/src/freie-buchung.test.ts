@@ -108,6 +108,24 @@ for (const kr of ["SKR03", "SKR04"] as const) {
   });
 }
 
+const ACCOUNTS_PRIVAT = { SKR03: "1800", SKR04: "2100" } as const;
+
+describe("Kostenstellen einer freien Buchung (#4521)", () => {
+  it.each(["SKR03", "SKR04"] as const)("%s: das Netto trägt KOST1 und KOST2, die Umsatzsteuer nur KOST1, das Gegenkonto seine eigenen", (kr) => {
+    const k = K[kr];
+    const lines: ManualLine[] = [
+      { account: ACCOUNTS_PRIVAT[kr], debit: 11_900, credit: 0, kost2: "P2" },
+      { account: k.erloese19, debit: 0, credit: 11_900, taxCode: "USt19", kost1: "LADEN", kost2: "P1" },
+    ];
+    expect(freieBuchungIssues(lines, kontext(kr))).toEqual([]);
+    expect(freieBuchungPosting(lines, kr).map(({ debit, credit, kost1, kost2 }) => [debit - credit, kost1, kost2])).toEqual([
+      [11_900, undefined, "P2"],
+      [-10_000, "LADEN", "P1"],
+      [-1_900, "LADEN", undefined],
+    ]);
+  });
+});
+
 describe("Sachentnahme (§ 3 Abs. 1b UStG) als freie Buchung", () => {
   const SACH = { SKR03: { 1900: "8910", 700: "8915", privat: "1800" }, SKR04: { 1900: "4620", 700: "4610", privat: "2100" } } as const;
   for (const kr of ["SKR03", "SKR04"] as const) {
@@ -182,8 +200,6 @@ describe("SKR04 4630 neu buchen", () => {
     expect(manualPostingIssues(zeilen(null), "SKR04", "einzelunternehmen").join(" ")).toContain("Konto 4630");
   });
 });
-
-const ACCOUNTS_PRIVAT = { SKR03: "1800", SKR04: "2100" } as const;
 
 describe.each(["SKR03", "SKR04"] as const)("Eigene Sachkonten (#270) in manuellen Buchungen im Einzelunternehmen (%s)", (kr) => {
   const eigenes = kr === "SKR03" ? "4999" : "6999";

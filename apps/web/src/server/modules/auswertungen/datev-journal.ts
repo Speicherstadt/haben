@@ -43,6 +43,7 @@ export async function datevJournal(year: number, start: string, end: string, sta
       locked: e.lockedAt !== null,
       sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
       anlage: e.sourceType === "asset",
+      vonHand: e.sourceType === "manuell" || e.sourceType === "eroeffnung",
       lines: exportZeilen(kontenrahmen, byEntry.get(e.id) ?? []),
       bezug: vorgang?.bezug ?? null,
       contactId: vorgang?.contactId ?? null,
