@@ -10,7 +10,8 @@ import type { DocumentInput } from "./beleg-schema.ts";
  */
 
 const GB = 1024 * 1024 * 1024;
-const speicher = vi.hoisted(() => vi.fn<() => Promise<number>>());
+// Anfangs 0: Auch der Prozess, der den Beleg beim Hochladen liest, misst hier
+const speicher = vi.hoisted(() => vi.fn(async () => 0));
 vi.mock("@haben/dokumente/prozess-speicher", () => ({ belegterSpeicher: speicher }));
 vi.mock("../../auth.ts", () => ({
   auth: () => ({
