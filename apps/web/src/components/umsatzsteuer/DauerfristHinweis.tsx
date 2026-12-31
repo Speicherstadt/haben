@@ -27,13 +27,12 @@ export function dauerfristHinweisText(overview: Overview): string {
     ? `Beantragst du sie jetzt, kannst du ab der Voranmeldung für ${ab} jede einen Monat später abgeben und zahlen`
     : "Du kannst jede Voranmeldung einen Monat später abgeben und zahlen";
   if (!termin) return `${nutzen}, ohne Sondervorauszahlung.`;
-  const spaetestens = `spätestens am ${formatDate(termin.datum)}`;
   const betrag = vorschlag && vorschlag.fehlend.length === 0 ? vorschlag.betrag : null;
   // Beginnt die Verlängerung mit einem Quartal vor der ersten monatlichen Voranmeldung, muss der Antrag schon früher da sein
-  const antrag = beginn?.month === termin.zeitraum.month ? ` Den Antrag sendest du ${spaetestens}.` : "";
-  if (betrag === 0) return `${nutzen}. Eine Sondervorauszahlung fällt für ${year} nicht an.${antrag}`;
+  const spaetestens = beginn?.month === termin.zeitraum.month ? `spätestens am ${formatDate(termin.datum)}` : null;
+  if (betrag === 0) return `${nutzen}. Eine Sondervorauszahlung fällt für ${year} nicht an.${spaetestens ? ` Den Antrag sendest du ${spaetestens}.` : ""}`;
   const hoehe = betrag === null ? `: ${regel(overview)}` : `, für ${year} sind es ${formatEuro(betrag)}`;
-  return `${nutzen}. Dafür zahlst du einmal im Jahr eine Sondervorauszahlung${hoehe}. Fällig ist sie mit dem Antrag, ${spaetestens}. In der letzten Voranmeldung des Jahres wird sie abgezogen.`;
+  return `${nutzen}. Dafür zahlst du einmal im Jahr eine Sondervorauszahlung${hoehe}. Fällig ist sie mit dem Antrag${spaetestens ? `, ${spaetestens}` : ""}. In der letzten Voranmeldung des Jahres wird sie abgezogen.`;
 }
 
 type Abgabeart = Exclude<Overview["frequency"], "keine">;

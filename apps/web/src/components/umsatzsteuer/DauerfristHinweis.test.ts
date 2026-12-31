@@ -61,7 +61,7 @@ describe("Hinweis auf die Dauerfristverlängerung: was sie bringt und kostet (#4
   });
 
   // Vierteljährlich, ab April monatlich: Der 10. Mai gilt für April, der Antrag fürs 1. Quartal müsste früher da sein (§ 48 Abs. 1 Satz 1 UStDV)
-  it("nennt ohne Sondervorauszahlung keinen Termin, wenn die Verlängerung schon vor der ersten monatlichen Voranmeldung beginnt", () => {
+  it("nennt keinen Termin für den Antrag, wenn die Verlängerung schon vor der ersten monatlichen Voranmeldung beginnt", () => {
     const wechsel = {
       ...monatlich,
       beginn: quartal.beginn,
@@ -71,6 +71,9 @@ describe("Hinweis auf die Dauerfristverlängerung: was sie bringt und kostet (#4
     expect(text({ ...wechsel, vorschlag: { ...monatlich.vorschlag, betrag: 0 } })).toBe(
       "Du kannst jede Voranmeldung einen Monat später abgeben und zahlen. Eine Sondervorauszahlung fällt für 2027 nicht an.",
     );
+    expect(text(wechsel)).toContain("für 2027 sind es 4.000,00 €. Fällig ist sie mit dem Antrag. In der letzten Voranmeldung");
+    // Ist das Quartal vorbei, beginnt sie mit April, und der Termin stimmt wieder
+    expect(text({ ...wechsel, beginn: { year: 2027, month: 4 } })).toContain("Fällig ist sie mit dem Antrag, spätestens am 10.05.2027.");
   });
 
   // Antrag am 5. Januar 2027 für 2026: Für November und früher bleibt der alte Termin (§ 48 Abs. 1 Satz 1 UStDV)
