@@ -107,16 +107,21 @@ describe.skipIf(!testDatabaseUrl)("Abruf und Datei bei gleichem Tag und Betrag (
 
   for (const art of ["feste", "laufende"]) {
     const ref = (nr: number) => (art === "feste" ? `ID-${nr}` : `${tag}-${nr}`);
-    it.each([false, true])(`${art} Referenz, Bäcker zuerst, Stromwerk im Abruf: %s`, async (beide) => {
+    it.each([
+      ["Bäcker GmbH", false],
+      ["Bäcker GmbH", true],
+      ["Bäcker Nord GmbH", false],
+      ["Bäcker Nord GmbH", true],
+    ] as const)(`${art} Referenz, %s zuerst, Stromwerk im Abruf: %s`, async (name, beide) => {
       await datei("STROMWERK NORD GMBH", "Abschlag");
-      const baecker = zahlung(ref(0), "Bäcker GmbH", "Kartenzahlung");
+      const baecker = zahlung(ref(0), name, "Kartenzahlung");
       const strom = zahlung(ref(1), "Stromwerk Nord", "Strom Oktober");
       const ergebnis = await abruf(beide ? [baecker, strom] : [baecker]);
       expect(ergebnis.added).toBe(1);
       expect(ergebnis.warnings).toHaveLength(beide ? 1 : 0);
-      expect(await namen()).toEqual(["Bäcker GmbH", "STROMWERK NORD GMBH"]);
+      expect(await namen()).toEqual([name, "STROMWERK NORD GMBH"]);
       expect((await abruf([baecker, strom])).added).toBe(0);
-      expect(await namen()).toEqual(["Bäcker GmbH", "STROMWERK NORD GMBH"]);
+      expect(await namen()).toEqual([name, "STROMWERK NORD GMBH"]);
     });
 
     it(`${art} Referenz, verschiedene Namen trotz leerer IBAN und leerem Zweck`, async () => {

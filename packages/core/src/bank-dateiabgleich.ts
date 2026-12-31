@@ -32,6 +32,7 @@ type Merkmale = ReturnType<typeof merkmale>;
 type Schluessel = (m: Merkmale) => string[];
 
 /**
+ * Vollständige und einmalige Erfassung (GoBD vom 28.11.2019, Rz. 36 und 41). Die Vergleichsregeln folgen #4419.
  * Jede Dateizeile höchstens einmal. Je Stufe alle Abrufzeilen prüfen, bevor eine schwächere Übereinstimmung zählt.
  * Auch bei vielen gleichen Beträgen nur die passenden Einträge nachschlagen, nicht alle Paare ausprobieren.
  */
@@ -85,7 +86,13 @@ export function mitDateienPaaren<T extends Umsatz>(abruf: readonly T[], datei: r
 
   ohneWiderspruch(({ name, zweck }) => (name && zweck ? [`${name}|${zweck}`] : []));
   ohneWiderspruch(({ name }) => (name ? [name] : []));
-  ohneWiderspruch((m) => m.namenswoerter);
+  // „Bäcker Nord“ und „Stromwerk Nord“ teilen nur den Zusatz. Zuerst den ganzen Namen ohne Rechtsform
+  // vergleichen, einzelne Wörter nur bei einer Kurzform wie „Stromwerk“.
+  ohneWiderspruch(({ namenswoerter }) => (namenswoerter.length ? [namenswoerter.join(" ")] : []));
+  beidseitig(
+    (m) => (m.namenswoerter.length === 1 ? m.namenswoerter : []),
+    (m) => m.namenswoerter,
+  );
   // Bei Karten steht der Händler manchmal nur im Verwendungszweck.
   beidseitig(
     (m) => m.namenswoerter,
