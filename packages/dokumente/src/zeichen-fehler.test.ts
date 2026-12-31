@@ -38,9 +38,24 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
     expect(meldung(typst("東"), { ...ohnePositionen, meta: [], author: "東 Design" })).toContain("„東 Design“ (Firmenname)");
   });
 
+  it("nennt Texte wie im Formular: Kopf- und Fußtext, in der Mahnung Einleitung und Schluss", () => {
+    const beleg = { senderLine: "Erika Mustermann · Berlin", intro: "Hallo 東", note: "Danke 京" };
+    expect(meldung(typst("東"), beleg)).toContain("„Hallo 東“ (Kopftext)");
+    expect(meldung(typst("京"), beleg)).toContain("„Danke 京“ (Fußtext)");
+    const mahnung = { senderLine: "Erika Mustermann · Berlin", intro: "Hallo 東", closing: "Gruß 京" };
+    expect(meldung(typst("東"), mahnung)).toContain("„Hallo 東“ (Einleitung)");
+    expect(meldung(typst("京"), mahnung)).toContain("„Gruß 京“ (Schluss)");
+  });
+
   it("auf anderen Blättern nennt sie nur den Text, in einer beschrifteten Zeile auch die Beschriftung", () => {
     expect(meldung(typst("東"), { recipient: [["A", "Lager 東"]] })).toContain("Es steht in „Lager 東“. Bitte");
     expect(meldung(typst("東"), { rows: [{ label: "Fahrzeug", value: "東 1" }] })).toContain("„東 1“ (Fahrzeug)");
+  });
+
+  it("nennt den Titel des Dokuments zuletzt: Haben setzt ihn aus Firma oder Person zusammen, ändern lässt er sich nicht", () => {
+    expect(meldung(typst("東"), { docTitle: "BWA März 2026 東京 GmbH", author: "東京 GmbH" })).toContain("„東京 GmbH“ (Firmenname)");
+    expect(meldung(typst("東"), { docTitle: "Lohnkonto 2026 Anna 東", person: { name: "Anna 東" } })).toContain("Es steht in „Anna 東“. Bitte");
+    expect(meldung(typst("東"), { docTitle: "Kasse 東" })).toContain("„Kasse 東“");
   });
 
   it("kürzt langen Text auf die Umgebung des Zeichens und schreibt ihn in eine Zeile", () => {
@@ -53,6 +68,7 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
       "das Zeichen „👨‍👩‍👧“ (U+1F468 U+200D U+1F469 U+200D U+1F467) nicht",
     );
     expect(meldung(typst("\\\\u{7}"), { text: "a\u0007b" })).toContain("das Zeichen U+0007 nicht drucken");
+    expect(meldung(typst("東京"), { text: "in 東京 heute" })).toContain("das Zeichen „東京“ (U+6771 U+4EAC) nicht drucken. Es steht in „東京“");
     expect(zeichenName("東")).toBe("„東“ (U+6771)");
   });
 
@@ -74,8 +90,8 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
     await expect(setzen({ lines: [{ ...zeile!, description: "Beratung \u{50000}" }] })).rejects.toThrow(
       new ZeichenFehler("Haben kann das Zeichen U+50000 nicht drucken. Es steht in „Beratung \u{50000}“ (Position 1). Bitte ändere es dort."),
     );
-    await expect(setzen({ intro: "Guten Tag \u{50000}" })).rejects.toThrow("„Guten Tag \u{50000}“ (Einleitung)");
-    await expect(setzen({ note: "Danke \u{50000}" })).rejects.toThrow("„Danke \u{50000}“ (Hinweis)");
+    await expect(setzen({ intro: "Guten Tag \u{50000}" })).rejects.toThrow("„Guten Tag \u{50000}“ (Kopftext)");
+    await expect(setzen({ note: "Danke \u{50000}" })).rejects.toThrow("„Danke \u{50000}“ (Fußtext)");
     await expect(setzen({ buyer: { ...doc.buyer, ort: "Bonn \u{50000}" } })).rejects.toThrow(/\u{50000}“ \(Anschrift des Empfängers\)/u);
     await expect(setzen({ references: { project: "P \u{50000}" } })).rejects.toThrow("„P \u{50000}“ (Projekt)");
   });

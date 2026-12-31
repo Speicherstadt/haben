@@ -1,7 +1,7 @@
 /*
  * Ein Zeichen, das keine Schrift setzt (#4573): PDF/A verlangt für jedes eine Glyphe, und Typst nennt beim Schreiben des PDF nur
- * das Zeichen. Haben sucht dazu den Text aus den Daten der Vorlage, damit man ihn findet und ändert. Ohne Node-Module, denn
- * über start.ts lädt auch der Browser diese Datei.
+ * das Zeichen. Haben sucht dazu den Text aus den Daten der Vorlage, damit man ihn findet und ändert. Ohne Node-Module, damit
+ * start.ts nicht schon mit dieser Datei den Compiler lädt.
  */
 
 /** Für den Nutzer bestimmt: nennt Zeichen, Text und Stelle */
@@ -25,12 +25,12 @@ export function zeichenName(zeichen: string): string {
   return /^[\p{C}\p{Z}]/u.test(zeichen) ? codes : `„${zeichen}“ (${codes})`;
 }
 
-/** Felder eines Briefs (Feldvertrag, layout-schema.ts), nach denen Haben zuerst sucht: Sie stehen auf dem Blatt und lassen sich ändern */
+/** Felder eines Briefs (Feldvertrag, layout-schema.ts), benannt wie im Formular. Haben sucht zuerst darin: Sie lassen sich ändern */
 const BRIEFFELDER: Record<string, string> = {
   recipient: "Anschrift des Empfängers",
-  intro: "Einleitung",
+  intro: "Kopftext",
   lines: "Positionen",
-  note: "Hinweis",
+  note: "Fußtext",
   closing: "Schluss",
   meta: "Angaben neben der Anschrift",
   author: "Firmenname",
@@ -38,6 +38,12 @@ const BRIEFFELDER: Record<string, string> = {
   senderLine: "Absender",
   footer: "Fußzeile",
 };
+
+/** Nur Briefe folgen dem Feldvertrag, und nur Mahnungen haben einen Schluss; auf anderen Blättern kann ein gleicher Name etwas anderes heißen */
+function bekannteFelder(daten: object): Record<string, string> {
+  if (!("senderLine" in daten)) return { author: BRIEFFELDER.author! };
+  return "closing" in daten ? { ...BRIEFFELDER, intro: "Einleitung" } : BRIEFFELDER;
+}
 
 interface Fundstelle {
   text: string;
@@ -59,14 +65,14 @@ function fundstelle(wert: unknown, zeichen: string, stelle?: string): Fundstelle
 }
 
 function inDaten(daten: unknown, zeichen: string): Fundstelle | undefined {
-  // Nur Briefe folgen dem Feldvertrag; auf anderen Blättern können dieselben Namen etwas anderes heißen
-  if (daten !== null && typeof daten === "object" && "senderLine" in daten) {
-    for (const [feld, name] of Object.entries(BRIEFFELDER)) {
-      const fund = fundstelle((daten as Record<string, unknown>)[feld], zeichen, name);
-      if (fund) return fund;
-    }
+  if (daten === null || typeof daten !== "object") return undefined;
+  // Den Titel setzt Haben aus Firma, Person oder Nummer zusammen; dort steht das Zeichen, das sich ändern lässt
+  const { docTitle, ...blatt } = daten as Record<string, unknown>;
+  for (const [feld, name] of Object.entries(bekannteFelder(daten))) {
+    const fund = fundstelle(blatt[feld], zeichen, name);
+    if (fund) return fund;
   }
-  return fundstelle(daten, zeichen);
+  return fundstelle(blatt, zeichen) ?? fundstelle(docTitle, zeichen);
 }
 
 const segmenter = new Intl.Segmenter("de", { granularity: "grapheme" });
