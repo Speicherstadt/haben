@@ -45,6 +45,8 @@ const zeile = (r: Rechnung, mailed: boolean, dispatch: ManualDispatch | undefine
   issueDate: r.issueDate,
   dueDate: r.dueDate,
   gross: r.gross,
+  /** Nennt das Vorschaufenster „Brutto“ oder ohne Umsatzsteuer „Gesamtbetrag“ (#4498) */
+  taxTreatment: r.taxTreatment,
   suchBruttoEuro: r.suchBruttoEuro,
   suchBruttoFremd: r.suchBruttoFremd,
   buyerOrderReference: r.buyerOrderReference,

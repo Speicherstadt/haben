@@ -21,6 +21,26 @@ it.each([
   expect(html).toContain(`<span class="select-value">${symbol} netto</span>`);
 });
 
+it.each([
+  ["netto", true, "€ netto", "Feste Beträge gelten netto wie die Preise."],
+  ["brutto", true, "€ brutto", "Feste Beträge gelten brutto wie die Preise."],
+  ["brutto", false, "€", null],
+] as const)("nennt feste Beträge bei Preisen %s, Umsatzsteuer %s als „%s“ (#4498)", (priceMode, taxed, einheit, satz) => {
+  const html = renderToStaticMarkup(
+    createElement(PaymentPlanFields, {
+      id: "plan",
+      rows: [zeile("betrag", "150,00"), { ...zeile("rest", ""), key: 2 }],
+      onChange: () => undefined,
+      priceMode,
+      taxed,
+    }),
+  );
+  expect(html).toContain(`<span class="select-value">${einheit}</span>`);
+  expect(html).toContain("ihn rechnet die Schlussrechnung ab.");
+  if (satz) expect(html).toContain(satz);
+  else expect(html).not.toMatch(/netto|brutto/i);
+});
+
 describe("parsePlanRows", () => {
   it("liest Prozent als Basispunkte und Beträge als Cent", () => {
     expect(parsePlanRows([zeile("prozent", "30"), zeile("betrag", "1.500,00"), zeile("rest", "")])).toEqual({

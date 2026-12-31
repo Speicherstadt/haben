@@ -255,6 +255,12 @@ describe("Artikel in die Karte „Positionen“ übernehmen", () => {
     expect(karte({ mitRabatt: false, priceMode: "brutto" }, voll).html).toMatch(/trag 214,20\s€/);
   });
 
+  it("nennt ohne Umsatzsteuer weder netto noch brutto (#4498)", () => {
+    const { html } = karte({ mitRabatt: true, special: true });
+    expect(html).toContain('aria-label="Einzelpreis Position 1 in Euro"');
+    expect(html).not.toMatch(/netto|brutto/i);
+  });
+
   it("merkt sich bei 0 % den Satz des Artikels: Zurück auf „Regulär“ gelten wieder 19 %", () => {
     const [line] = waehlen("position", { mitRabatt: false, special: true });
     expect(parseLine(line!, true).taxRate).toBe(0);

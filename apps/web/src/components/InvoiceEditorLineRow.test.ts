@@ -2,19 +2,19 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { emptyLine, parseLine } from "../lib/editor-lines.ts";
+import type { PreisBasis } from "../lib/preis-worte.ts";
 import { EditorLineRow } from "./InvoiceEditorLineRow.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
 // Eine Position im Editor (#358): eine gespeicherte Beschreibung steht ohne Klick da, der Rabatt immer, der Einzelpreis nennt netto/brutto
 
-const render = (patch: Partial<ReturnType<typeof emptyLine>>, grossPrices = false) => {
+const render = (patch: Partial<ReturnType<typeof emptyLine>>, preisBasis: PreisBasis = "netto") => {
   const line = { ...emptyLine("Std.", 1900), description: "Beratung", quantity: "1", unitPrice: "100", ...patch };
   const editor = {
     editable: true,
     quote: false,
     currencyCode: "EUR",
-    grossPrices,
-    amountLabel: "Betrag",
+    preisBasis,
     parsed: [parseLine(line)],
     lines: [line],
     units: [],
@@ -69,7 +69,7 @@ describe("Position im Editor", () => {
 
   it("zeigt den Betrag schon ohne Bezeichnung, gedämpft, und ohne Eingaben 0,00 €", () => {
     expect(render({ description: "", unitPrice: "100" })).toContain(
-      'line-net line-net-offen"><span class="line-cell-label">Betrag</span><span class="line-net-value">100,00\u00a0€',
+      'line-net line-net-offen"><span class="line-cell-label">Gesamt netto</span><span class="line-net-value">100,00\u00a0€',
     );
     expect(render({ description: "", unitPrice: "" })).toContain("0,00\u00a0€");
     expect(render({ unitPrice: "100" })).not.toContain("line-net-offen");
@@ -77,7 +77,22 @@ describe("Position im Editor", () => {
 
   it("nennt am Einzelpreis netto oder brutto wie der Spaltenkopf", () => {
     expect(render({})).toContain('aria-label="Einzelpreis netto Position 1 in Euro"');
-    expect(render({}, true)).toContain('aria-label="Einzelpreis brutto Position 1 in Euro"');
+    expect(render({}, "brutto")).toContain('aria-label="Einzelpreis brutto Position 1 in Euro"');
+  });
+
+  it("nennt ohne Umsatzsteuer weder netto noch brutto, auch am Handy und für den Screenreader (#4498)", () => {
+    const html = render({}, null);
+    expect(html).not.toMatch(/netto|brutto/i);
+    expect(html).toContain('aria-label="Einzelpreis Position 1 in Euro"');
+    expect(html).toContain('<span class="label-lang">Einzelpreis</span><span class="label-kurz">Preis</span>');
+    expect(html).toContain('<span class="line-cell-label">Betrag</span>');
+  });
+
+  it("zeigt ohne Umsatzsteuer „–“ statt „0 %“, den Nullsteuersatz weiter als „0 %“ (#4498)", () => {
+    const satz = (html: string) => /aria-label="Steuersatz Position 1"[^>]*>.*?<span class="select-value">([^<]*)</.exec(html)?.[1];
+    expect(satz(render({ taxRate: 0 }, null))).toBe("–");
+    expect(satz(render({ taxRate: 0 }))).toBe("0 %");
+    expect(satz(render({ taxRate: 0 }, "brutto"))).toBe("0 %");
   });
 
   it("rechnet den Betrag in der Währung des Belegs (#2063)", () => {
@@ -86,8 +101,7 @@ describe("Position im Editor", () => {
       editable: true,
       quote: true,
       currencyCode: "CHF",
-      grossPrices: false,
-      amountLabel: "Betrag",
+      preisBasis: "netto",
       parsed: [parseLine(line)],
       lines: [line],
       units: [],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abschlussText, aufteilen, ergebnisText, freigabeWeg, laufName, ohneMailGruppen, pruefText, zusammen } from "./freigabe.ts";
+import { abschlussText, aufteilen, ergebnisText, freigabeWeg, laufName, ohneMailGruppen, pruefText, summenDerAuswahl, zusammen } from "./freigabe.ts";
 
 const entwurf = (id: string, weitere: object = {}) => ({
   id,
@@ -9,6 +9,7 @@ const entwurf = (id: string, weitere: object = {}) => ({
   tax: 1_900,
   gross: 11_900,
   zahlungsart: "ueberweisung" as const,
+  taxTreatment: "regulaer" as const,
   ...weitere,
 });
 const geprueft = (id: string, weitere: object = {}) => ({ id, version: "v", grund: null, mailGrund: null, ...weitere });
@@ -44,6 +45,18 @@ describe("Freigabe eines Laufs (#2638)", () => {
       gross: 23_919,
       zahlungsarten: "2\u00a0×\u00a0Überweisung, 1\u00a0×\u00a0SEPA-Lastschrift",
     });
+  });
+
+  it("nennt nur den Gesamtbetrag, wenn keine gewählte Rechnung Umsatzsteuer ausweist (#4498)", () => {
+    const ohne = { ...entwurf("4"), tax: 0, gross: 10_000, taxTreatment: "kleinunternehmer" as const };
+    const namen = (...lauf: Parameters<typeof summenDerAuswahl>) => summenDerAuswahl(...lauf).map((s) => `${s.label} ${s.value}`.replace("\u00a0", " "));
+    expect(namen([ohne], [ohne])).toEqual(["Gesamtbetrag 100,00 €"]);
+    // Gemischt: Es zählt die Auswahl, nicht der Lauf
+    expect(namen([ohne, entwurf("1")], [ohne, entwurf("1")])).toEqual(["Netto 200,00 €", "Umsatzsteuer 19,00 €", "Brutto 219,00 €"]);
+    expect(namen([ohne], [ohne, entwurf("1")])).toEqual(["Gesamtbetrag 100,00 €"]);
+    // Nichts gewählt: wie der Lauf
+    expect(namen([], [ohne])).toEqual(["Gesamtbetrag 0,00 €"]);
+    expect(namen([], [ohne, entwurf("1")])).toEqual(["Netto 0,00 €", "Umsatzsteuer 0,00 €", "Brutto 0,00 €"]);
   });
 
   it("nennt, was festgeschrieben, gesendet und gescheitert ist", () => {

@@ -105,7 +105,7 @@ const querySchema = z
     message: "externalSource und externalId müssen gemeinsam angegeben werden.",
   });
 
-type Confirmation = NonNullable<Awaited<ReturnType<typeof getOrderConfirmation>>>;
+type Confirmation = Omit<NonNullable<Awaited<ReturnType<typeof getOrderConfirmation>>>, "taxTreatment">;
 function responseBody(row: Confirmation, baseUrl: string) {
   return {
     ...row,
@@ -137,7 +137,9 @@ async function get(request: ApiRequest): Promise<ApiResult> {
   const [row, state] = await Promise.all([getOrderConfirmation(request.params.id!), confirmationDeliveryState(request.params.id!)]);
   if (!row || !state) return notFound("Auftragsbestätigung nicht gefunden.");
   const { texts, lines, ...references } = state;
-  return ok({ ...responseBody(row, request.baseUrl), ...texts, lines, references } satisfies z.output<typeof confirmationDetailSchema>);
+  // Die Behandlung nennt nur die Seite; die Antwort der API bleibt, wie sie beschrieben ist
+  const { taxTreatment: _, ...confirmation } = row;
+  return ok({ ...responseBody(confirmation, request.baseUrl), ...texts, lines, references } satisfies z.output<typeof confirmationDetailSchema>);
 }
 
 async function download(request: ApiRequest): Promise<ApiResult> {

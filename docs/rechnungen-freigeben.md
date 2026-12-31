@@ -33,7 +33,7 @@ Legt dein Werkzeug viele Entwürfe auf einmal an, etwa die Abos eines Monats, sc
 1. Wähle unter **Quelle und Rechnungsdatum** den Lauf. Dazu gehören alle Rechnungsentwürfe mit derselben Quelle und demselben Rechnungsdatum.
 2. Mit **Entwürfe prüfen** geht Haben jeden Entwurf durch wie vor dem [einzelnen Festschreiben](rechnungen-festschreiben.md#was-vor-dem-festschreiben-geprüft-wird). Geändert wird dabei nichts.
 3. Unter **Nicht dabei** steht, was liegen bleibt, mit dem Grund und einem Link zum Entwurf. Behebe ihn dort und prüfe noch einmal, oder schreib den Entwurf einzeln fest.
-4. Unter **Bereit zum Festschreiben** siehst du Anzahl, Summen und Zahlungsarten. Nimm bei Bedarf Entwürfe aus der Auswahl und lege fest, ob die Rechnungen danach mit der Vorlage per E-Mail an die Kunden gehen.
+4. Unter **Bereit zum Festschreiben** siehst du Anzahl, Summen (ohne Umsatzsteuer nur den Gesamtbetrag) und Zahlungsarten. Nimm bei Bedarf Entwürfe aus der Auswahl und lege fest, ob die Rechnungen danach mit der Vorlage per E-Mail an die Kunden gehen.
 5. Bestätige die Rückfrage. Lass die Seite offen, bis der Lauf fertig ist.
 
 ## Was nur einzeln geht

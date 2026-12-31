@@ -36,6 +36,7 @@ import { formatDate } from "../lib/format.ts";
 import { parseEditorDiscount, parseLine, positionenFehler, positionsSchluessel } from "../lib/editor-lines.ts";
 import { mitPassendemErloeskonto } from "../lib/erloeskonten.ts";
 import { pflichtfeldFehler } from "../lib/pflichtfelder-editor.ts";
+import { preisBasis } from "../lib/preis-worte.ts";
 import { gueltigesZahlungsziel, invoiceTitle } from "../lib/invoice.ts";
 import type { ContactOption } from "./invoice-editor-types.ts";
 import { parsePlanRows } from "./PaymentPlanFields.tsx";
@@ -65,8 +66,6 @@ export function editorLines(state: InvoiceEditorState) {
   const currencyCode = currency.trim().toUpperCase();
   // Fremdwährung bei Rechnung und Angebot (#2063); Storno und Korrektur übernehmen die Währung ihrer Rechnung
   const foreign = (kind === "rechnung" || kind === "angebot") && currencyCode !== "EUR";
-  // Gegenstück zu „Einzelpreis netto“: der Betrag der ganzen Position
-  const amountLabel = grossPrices ? "Gesamt brutto" : "Gesamt netto";
   // Vorschau: je Abschlagsrechnung und Steuersatz eine negative Position, wie beim Speichern
   const deductionPreview = [
     ...deducted.flatMap((a) =>
@@ -95,7 +94,7 @@ export function editorLines(state: InvoiceEditorState) {
     grossPrices,
     currencyCode,
     foreign,
-    amountLabel,
+    preisBasis: preisBasis(taxTreatment, priceMode),
     deductionPreview,
     title,
   };

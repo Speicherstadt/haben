@@ -74,6 +74,18 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigungen festschreiben (Postgre
     expect(row!.document.lines.map((l: { textAfter?: string }) => l.textAfter)).toEqual(["Zugang über den Hausmeister", undefined]);
   });
 
+  it("nennt der Seite die Umsatzsteuer-Behandlung der Bestätigung (#4498)", async () => {
+    const { confirmation } = await festschreiben(direct("2029-05-01"));
+    expect((await rechnungen.getOrderConfirmation(confirmation.id))!.taxTreatment).toBe("regulaer");
+    const steuerfrei = direct("2029-05-02", {
+      taxTreatment: "steuerfrei",
+      exemptionReason: "Steuerfrei nach § 4 Nr. 21 UStG",
+      lines: [{ ...line, taxRate: 0 }],
+    });
+    const ohne = await festschreiben(steuerfrei);
+    expect((await rechnungen.getOrderConfirmation(ohne.confirmation.id))!.taxTreatment).toBe("steuerfrei");
+  });
+
   it("vergibt bei zwei gleichzeitigen Bestätigungen fortlaufende Nummern ohne Lücke", async () => {
     const results = await Promise.all([festschreiben(direct("2030-05-01")), festschreiben(direct("2030-05-01"))]);
     expect(results.map(({ confirmation }) => confirmation.number).sort()).toEqual(["AB-2030-001", "AB-2030-002"]);

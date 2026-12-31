@@ -203,6 +203,7 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
         tax: 1_900,
         gross: 11_900,
         zahlungsart: "bereits_bezahlt",
+        taxTreatment: "regulaer",
       });
     }, 30_000);
 

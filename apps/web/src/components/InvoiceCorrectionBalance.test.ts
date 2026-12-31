@@ -12,6 +12,7 @@ const stand = (props: Partial<Editor> = {}) => {
     keptDeductions: [],
     previewNet: -10_000,
     previewGross: -11_900,
+    showsVat: true,
     ...props,
   };
   return renderToStaticMarkup(createElement(InvoiceCorrectionBalance, { editor })).replaceAll("\u00a0", " ");
@@ -30,6 +31,13 @@ describe("Stand im Korrekturentwurf einer Schlussrechnung (#3222)", () => {
   it("erklärt die übernommenen Abzüge eines älteren Entwurfs", () => {
     const keptDeductions = [{ description: "Abschlag", unit: "Psch.", quantity: 1000, unitPrice: 30_000, taxRate: 1900, deductionOf: "A-1" }] as const;
     expect(stand({ keptDeductions: [...keptDeductions] })).toContain("Dieser ältere Entwurf rechnet die Abschläge wieder hinzu");
+  });
+
+  it("nennt nur mit Umsatzsteuer Bruttobeträge (#4498)", () => {
+    expect(stand()).toContain("Schlussrechnung nach Abschlägen (brutto)");
+    const ohne = stand({ showsVat: false });
+    expect(ohne).toContain(">Schlussrechnung nach Abschlägen<");
+    expect(ohne).not.toMatch(/brutto/i);
   });
 
   it("bleibt bei gewöhnlichen Rechnungen und deren Korrekturen ausgeblendet", () => {

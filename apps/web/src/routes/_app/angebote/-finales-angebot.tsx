@@ -7,10 +7,12 @@ import { InvoiceAttachments } from "../../../components/InvoiceAttachments.tsx";
 import { QuoteChoices } from "../../../components/QuoteChoices.tsx";
 import { QuotePlan } from "../../../components/QuotePlan.tsx";
 import { QuoteStatus } from "../../../components/QuoteStatus.tsx";
+import { SummenAngaben } from "../../../components/SummenAngaben.tsx";
 import { QuoteHead } from "./-angebot-kopf.tsx";
 import { MailCard } from "./-angebot-mail.tsx";
 import { RecurringCard } from "./-laufende-leistungen.tsx";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
+import { weistSteuerAus } from "../../../lib/preis-worte.ts";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { useAction } from "../../../lib/use-action.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
@@ -95,6 +97,7 @@ export function FinalQuote({ data }: { data: Detail }) {
                 onChange={setChosen}
                 locked={choicesLocked}
                 currency={quote.currency}
+                taxed={weistSteuerAus(quote.taxTreatment)}
               />
               {quote.decision === "angenommen" && !invoice && !choicesLocked && choicesChanged && (
                 <div className="actions">
@@ -112,7 +115,7 @@ export function FinalQuote({ data }: { data: Detail }) {
             <QuotePlan
               plan={data.plan}
               currency={quote.currency}
-              taxed={TAX_TREATMENTS[quote.taxTreatment].showsVat}
+              taxed={weistSteuerAus(quote.taxTreatment)}
               canBill={canBill}
               canSchluss={canSchluss}
               busy={busy}
@@ -167,14 +170,13 @@ function FactsCard({ quote }: { quote: Detail["quote"] }) {
             <dd>einmalige Leistungen, ohne die laufenden</dd>
           </>
         )}
-        <dt>Netto</dt>
-        <dd className="amount">{formatCurrency(quote.net, quote.currency)}</dd>
-        <dt>Umsatzsteuer</dt>
-        <dd className="amount">{formatCurrency(quote.tax, quote.currency)}</dd>
-        <dt>Brutto</dt>
-        <dd className="amount" style={{ fontWeight: 600 }}>
-          {formatCurrency(quote.gross, quote.currency)}
-        </dd>
+        <SummenAngaben
+          geld={(cents) => formatCurrency(cents, quote.currency)}
+          steuerAusgewiesen={weistSteuerAus(quote.taxTreatment)}
+          net={quote.net}
+          steuern={[{ label: "Umsatzsteuer", tax: quote.tax }]}
+          gross={quote.gross}
+        />
         {quote.priceMode === "brutto" && (
           <>
             <dt>Preise</dt>

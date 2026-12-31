@@ -9,6 +9,7 @@ import {
   lineAmount,
   lineDiscountProblem,
   outgoingTaxIssues,
+  type TaxTreatment,
   treatmentIssues,
   UNITS,
 } from "@haben/core";
@@ -208,6 +209,9 @@ const summaryColumns = {
   gross: sql<number>`(${table.document} #>> '{totals,gross}')::bigint`.mapWith(Number),
 };
 
+/** Behandlung wie auf dem Blatt; ohne Feld gilt „regulaer“ (InvoiceDocument) */
+const taxTreatment = sql<TaxTreatment>`coalesce(${table.document} #>> '{taxTreatment}', 'regulaer')`;
+
 function byReference(reference: ExternalReference) {
   return and(eq(table.externalSource, reference.externalSource), eq(table.externalId, reference.externalId));
 }
@@ -288,7 +292,10 @@ export async function createOrderConfirmationInTransaction(
 }
 
 export async function getOrderConfirmation(id: string) {
-  const [row] = await db.select(summaryColumns).from(table).where(eq(table.id, id));
+  const [row] = await db
+    .select({ ...summaryColumns, taxTreatment })
+    .from(table)
+    .where(eq(table.id, id));
   return row ?? null;
 }
 
@@ -329,6 +336,7 @@ export async function confirmationQuotePreview(id: string) {
         otherVariant: otherVariant(quotePosition),
       };
     }),
+    taxTreatment: doc.taxTreatment ?? "regulaer",
     priceMode: doc.priceMode ?? "netto",
     discount: doc.discount ?? null,
     buyerOrderReference: quote.buyerOrderReference,

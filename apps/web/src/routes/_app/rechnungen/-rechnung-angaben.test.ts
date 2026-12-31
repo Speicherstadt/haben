@@ -17,7 +17,7 @@ vi.mock("../../../components/Ledger.tsx", () => ({ BuchungLinks: leer }));
 
 const { RechnungAngaben } = await import("./-rechnung-angaben.tsx");
 
-function angaben(abziehbar: boolean, lines: object[] = [], fromQuote: object | null = null) {
+function angaben(abziehbar: boolean, lines: object[] = [], fromQuote: object | null = null, felder: object = {}) {
   const invoice = {
     id: "a1",
     kind: "rechnung",
@@ -32,6 +32,7 @@ function angaben(abziehbar: boolean, lines: object[] = [], fromQuote: object | n
     priceMode: "netto",
     format: "zugferd",
     taxTreatment: "regulaer",
+    ...felder,
   };
   const data = { invoice, lines, corrects: null, correctedBy: [], buchungen: [], deducts: [], deductedIn: [], abziehbar, fromQuote };
   return renderToStaticMarkup(createElement(RechnungAngaben, { data, cancelled: undefined, action: {} } as unknown as Parameters<typeof RechnungAngaben>[0]));
@@ -54,15 +55,35 @@ describe("Schlussrechnung an der Abschlagsrechnung", () => {
   });
 });
 
+/** Angaben als Text mit einfachen Leerzeichen */
+const text = (lines: object[], felder?: object) =>
+  angaben(true, lines, null, felder)
+    .replace(/<[^>]+>/g, " ")
+    .replace(/[\s\u00a0\u202f]+/g, " ");
+
 describe("Kaution in den Angaben (#1664)", () => {
-  const text = (lines: object[]) =>
-    angaben(true, lines)
-      .replace(/<[^>]+>/g, " ")
-      .replace(/[\u00a0\u202f]/g, " ");
   it("steht als eigener Betrag zwischen Umsatzsteuer und Brutto", () => {
     expect(text([{ net: 100_000 }, { net: 20_000, kaution: true }])).toMatch(/Umsatzsteuer\s+190,00 €\s+Kaution \(ohne Umsatzsteuer\)\s+200,00 €\s+Brutto/);
   });
   it("fehlt ohne Kaution", () => {
     expect(text([{ net: 100_000, kaution: null }])).not.toContain("Kaution");
+  });
+});
+
+describe("Summen ohne Umsatzsteuer (#4498)", () => {
+  const ohne = { taxTreatment: "reverse_charge", net: 100_000, tax: 0, gross: 100_000 };
+  it("zeigt nur den Gesamtbetrag", () => {
+    const html = text([{ net: 100_000 }], ohne);
+    // „Umsatzsteuer“ nennt nur noch die Behandlung, keinen Betrag
+    expect(html).toContain("Fällig 15.09.2026 Gesamtbetrag 1.000,00 € Format");
+    expect(html).not.toMatch(/netto|brutto/i);
+  });
+  it("zeigt mit Kaution dieselben Zeilen wie das Blatt", () => {
+    expect(text([{ net: 100_000 }, { net: 20_000, kaution: true }], { ...ohne, gross: 120_000 })).toContain(
+      "Summe ohne Kaution 1.000,00 € Kaution (ohne Umsatzsteuer) 200,00 € Gesamtbetrag 1.200,00 €",
+    );
+  });
+  it("zeigt beim Nullsteuersatz weiter Netto, Umsatzsteuer und Brutto: Er ist ausgewiesen", () => {
+    expect(text([{ net: 100_000 }], { ...ohne, taxTreatment: "regulaer" })).toContain("Netto 1.000,00 € Umsatzsteuer 0,00 € Brutto 1.000,00 €");
   });
 });

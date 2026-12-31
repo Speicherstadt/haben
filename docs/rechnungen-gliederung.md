@@ -55,7 +55,7 @@ Wer an Verbraucher verkauft, nennt Endpreise inklusive Umsatzsteuer, z. B. 9,80 
 | Summenblock | Summe netto, Umsatzsteuer je Satz, Gesamtbetrag | Gesamtbetrag (inkl. USt), darunter „darin enthalten“ Netto und Umsatzsteuer je Satz |
 
 - **Centgenau:** Der Gesamtbetrag stimmt auf den Cent mit den Endpreisen überein; die Steuer kann einen Cent von der Summe der einzelnen Zeilen abweichen, wie EN 16931 es vorsieht.
-- **Nur „Regulär“:** Bruttopreise gibt es nur bei „Regulär“.
+- **Nur „Regulär“:** Bruttopreise gibt es nur bei „Regulär“. Bei Belegen ohne Umsatzsteuer (Kleinunternehmer, Reverse Charge, Ausfuhr usw.) entfallen „netto“ und „brutto“ auch im Editor und in den Angaben des Belegs: Dort stehen **Einzelpreis**, **Betrag** und **Gesamtbetrag**, im Feld **USt** „–“ statt „0 %“.
 - **Wechsel:** Den Preismodus zu wechseln rechnet die eingegebenen Preise nicht um.
 - **Übernahme:** Storno, Korrektur, Rechnungen aus Angebot oder Vorlage und Schlussrechnungen aus einer Abschlagsrechnung übernehmen den Preismodus.
 - **E-Rechnung:** Sie enthält immer Nettobeträge; Haben verteilt das Netto so auf die Positionen, dass ihre Summe genau stimmt.

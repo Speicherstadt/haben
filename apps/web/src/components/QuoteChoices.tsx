@@ -18,6 +18,7 @@ export function QuoteChoices({
   onChange,
   locked,
   currency,
+  taxed,
 }: {
   lines: ChoiceLine[];
   chosen: number[];
@@ -25,6 +26,8 @@ export function QuoteChoices({
   locked: boolean;
   /** Währung des Angebots; die Beträge der Positionen stehen darin (#2063) */
   currency: string;
+  /** Mit Steuerausweis gelten die Beträge netto, sonst gibt es nur einen */
+  taxed: boolean;
 }) {
   // Nummern wie im Editor und auf dem Blatt: Alternativen 1a, 1b (#358)
   const numbers = quoteLineNumbers(lines.map((l) => l.kind));
@@ -62,7 +65,8 @@ export function QuoteChoices({
                   onChange={() => pick(main.position, l.position)}
                 />
                 <span>
-                  Pos. {nummer(l)} {l.description} · <span className="amount">{formatCurrency(l.net, currency)}</span> netto
+                  Pos. {nummer(l)} {l.description} · <span className="amount">{formatCurrency(l.net, currency)}</span>
+                  {taxed && " netto"}
                 </span>
               </label>
             ))}
@@ -76,7 +80,8 @@ export function QuoteChoices({
             <label key={l.position} className="checkbox">
               <input type="checkbox" checked={chosen.includes(l.position)} disabled={locked} onChange={(e) => toggle(l.position, e.target.checked)} />
               <span>
-                Pos. {nummer(l)} {l.description} · <span className="amount">{formatCurrency(l.net, currency)}</span> netto
+                Pos. {nummer(l)} {l.description} · <span className="amount">{formatCurrency(l.net, currency)}</span>
+                {taxed && " netto"}
               </span>
             </label>
           ))}

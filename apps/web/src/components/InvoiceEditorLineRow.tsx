@@ -2,6 +2,7 @@ import { discountedLineAmount, formatCurrency } from "@haben/core";
 import type { ReactNode } from "react";
 import { type LineState, newLineKey, nullPosition, type PositionsFeld, positionsSchluessel, wieArtikel } from "../lib/editor-lines.ts";
 import { duplizierePositionOhneWerte } from "../lib/pflichtfelder-editor.ts";
+import { mitBasis, positionsbetragName, type PreisBasis } from "../lib/preis-worte.ts";
 import { canRemoveLine, KindTag, kautionActions, kindActions, mainNumberOf, positionNumbers, removeLine } from "./QuoteLines.tsx";
 import { ArbeitskostenZelle } from "./ArbeitskostenField.tsx";
 import { LineDetailField } from "./LineDescription.tsx";
@@ -25,8 +26,8 @@ export const STEUERSAETZE = [
   { value: "0", label: "0 %" },
 ];
 
-/** Spaltenkopf und Name am Handy: ob die Einzelpreise netto oder brutto gelten (#358) */
-export const einzelpreisKopf = (brutto: boolean) => `Einzelpreis ${brutto ? "brutto" : "netto"}`;
+/** Ohne Umsatzsteuer „–“ wie auf dem Blatt: „0 %“ läse sich wie der Nullsteuersatz (§ 12 Abs. 3 UStG), der ausgewiesen wird (#4498) */
+const OHNE_STEUERSATZ = [{ value: "0", label: "–" }];
 
 /**
  * Meldung eines Felds der Position aus useSubmitCheck. Rot erst, wenn eine Aktion an ihm scheitert (Speichern,
@@ -89,9 +90,8 @@ export function EditorLineRow(props: { editor: InvoiceEditorModel; line: LineSta
         parsed={editor.parsed[index]!}
         zelle={zelle}
         units={editor.units}
-        amountLabel={editor.amountLabel}
         currencyCode={editor.currencyCode}
-        grossPrices={editor.grossPrices}
+        preisBasis={editor.preisBasis}
         fixedRate={line.kaution ? 0 : editor.fixedRate}
         mitRabatt
         mengeHinweisId={overrun ? confirmationHintId(line.key) : undefined}
@@ -111,9 +111,8 @@ export function LineZahlen({
   parsed: p,
   zelle,
   units,
-  amountLabel,
   currencyCode,
-  grossPrices,
+  preisBasis,
   fixedRate,
   mitRabatt,
   preisHinweisId,
@@ -125,9 +124,9 @@ export function LineZahlen({
   parsed: Parameters<typeof discountedLineAmount>[0] & { valid: boolean };
   zelle: (feld: PositionsFeld) => string | undefined;
   units: readonly string[];
-  amountLabel: string;
   currencyCode: string;
-  grossPrices: boolean;
+  /** Nennt an Einzelpreis und Betrag, ob sie netto oder brutto gelten (#358), ohne Umsatzsteuer keins von beiden (#4498) */
+  preisBasis: PreisBasis;
   fixedRate: LineState["taxRate"] | null;
   mitRabatt: boolean;
   /** Id eines Hinweises zum Einzelpreis unter der Position */
@@ -154,8 +153,8 @@ export function LineZahlen({
         className="line-cell"
         label={
           <>
-            <span className="label-lang">{einzelpreisKopf(grossPrices)}</span>
-            <span className="label-kurz">Preis {grossPrices ? "brutto" : "netto"}</span>
+            <span className="label-lang">{mitBasis("Einzelpreis", preisBasis)}</span>
+            <span className="label-kurz">{mitBasis("Preis", preisBasis)}</span>
           </>
         }
         error={zelle("einzelpreis")}
@@ -168,7 +167,7 @@ export function LineZahlen({
               {...control}
               className="num"
               inputMode="decimal"
-              aria-label={`${einzelpreisKopf(grossPrices)} Position ${nummer} in ${currencyCode === "EUR" ? "Euro" : currencyCode}`}
+              aria-label={`${mitBasis("Einzelpreis", preisBasis)} Position ${nummer} in ${currencyCode === "EUR" ? "Euro" : currencyCode}`}
               value={line.unitPrice}
               placeholder="0,00"
               onChange={(e) => update({ unitPrice: e.target.value })}
@@ -182,7 +181,7 @@ export function LineZahlen({
             {...control}
             label={`Steuersatz Position ${nummer}`}
             value={String(fixedRate ?? line.taxRate)}
-            options={STEUERSAETZE}
+            options={preisBasis ? STEUERSAETZE : OHNE_STEUERSATZ}
             disabled={fixedRate !== null}
             onChange={(rate) => update({ taxRate: Number(rate) as 1900 | 700 | 0 })}
           />
@@ -208,7 +207,7 @@ export function LineZahlen({
         </Field>
       )}
       {/* Der Betrag steht, sobald Menge und Preis da sind; gedämpft, solange die Position unvollständig ist und nicht mitzählt */}
-      <LineAmount label={amountLabel} offen={!p.valid}>
+      <LineAmount label={positionsbetragName(preisBasis)} offen={!p.valid}>
         {formatCurrency(discountedLineAmount(p), currencyCode)}
       </LineAmount>
     </div>

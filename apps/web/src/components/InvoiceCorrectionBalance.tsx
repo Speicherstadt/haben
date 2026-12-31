@@ -2,11 +2,11 @@ import { correctionBalance, formatCurrency } from "@haben/core";
 import { Icon } from "./Icon.tsx";
 import type { InvoiceEditorModel } from "./use-invoice-editor.ts";
 
-type BalanceEditor = Pick<InvoiceEditorModel, "corrects" | "correctionBasis" | "currencyCode" | "keptDeductions" | "previewGross" | "previewNet">;
+type BalanceEditor = Pick<InvoiceEditorModel, "corrects" | "correctionBasis" | "currencyCode" | "keptDeductions" | "previewGross" | "previewNet" | "showsVat">;
 
 /** Der Rechnungsbetrag nach Abzug der Abschläge und aller Korrekturen. Zahlungen ändern nur den offenen Posten. */
 export function InvoiceCorrectionBalance({ editor }: { editor: BalanceEditor }) {
-  const { corrects, correctionBasis, currencyCode, keptDeductions, previewGross, previewNet } = editor;
+  const { corrects, correctionBasis, currencyCode, keptDeductions, previewGross, previewNet, showsVat } = editor;
   const schluss = corrects?.finalInvoiceGross;
   if (schluss == null || !correctionBasis) return null;
   const rest = correctionBalance(correctionBasis, { net: previewNet, gross: previewGross }, currencyCode);
@@ -22,10 +22,10 @@ export function InvoiceCorrectionBalance({ editor }: { editor: BalanceEditor }) 
           </span>
         </div>
       )}
-      <table className="summen-tabelle" aria-label="Stand der Schlussrechnung in Bruttobeträgen">
+      <table className="summen-tabelle" aria-label={showsVat ? "Stand der Schlussrechnung in Bruttobeträgen" : "Stand der Schlussrechnung"}>
         <tbody>
           <tr>
-            <th scope="row">Schlussrechnung nach Abschlägen (brutto)</th>
+            <th scope="row">Schlussrechnung nach Abschlägen{showsVat && " (brutto)"}</th>
             <td className="num">{geld(schluss)}</td>
           </tr>
           <tr>

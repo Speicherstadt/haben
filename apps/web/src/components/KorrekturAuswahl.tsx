@@ -1,5 +1,6 @@
-import { discountedLineAmount, discountFromColumns, formatCurrency, formatQuantityWithUnit, formatRate, type PriceMode } from "@haben/core";
+import { discountedLineAmount, discountFromColumns, formatCurrency, formatQuantityWithUnit, formatRate } from "@haben/core";
 import { useState } from "react";
+import { mitBasis, type PreisBasis } from "../lib/preis-worte.ts";
 import type { InvoiceLine } from "../server/modules/rechnungen/index.ts";
 import { FormDialog } from "./FormDialog.tsx";
 
@@ -8,7 +9,7 @@ export type KorrekturPosition = Pick<
   "id" | "description" | "quantity" | "unit" | "unitPrice" | "taxRate" | "discountAmount" | "discountPercent"
 > & { nummer: string };
 
-function Positionsangabe({ zeile, waehrung }: { zeile: KorrekturPosition; waehrung: string }) {
+function Positionsangabe({ zeile, waehrung, mitSteuersatz }: { zeile: KorrekturPosition; waehrung: string; mitSteuersatz: boolean }) {
   const discount = discountFromColumns(zeile.discountPercent, zeile.discountAmount);
   const betrag = discountedLineAmount({ ...zeile, discount });
   return (
@@ -16,7 +17,8 @@ function Positionsangabe({ zeile, waehrung }: { zeile: KorrekturPosition; waehru
       <span className="korrektur-bezeichnung">
         {zeile.nummer}. {zeile.description}
         <span className="small muted">
-          {formatQuantityWithUnit(zeile.quantity, zeile.unit)} · {formatRate(zeile.taxRate)}
+          {formatQuantityWithUnit(zeile.quantity, zeile.unit)}
+          {mitSteuersatz && ` · ${formatRate(zeile.taxRate)}`}
         </span>
       </span>
       <span className="num">{formatCurrency(betrag, waehrung)}</span>
@@ -34,7 +36,7 @@ export function KorrekturAuswahl({
 }: {
   positionen: KorrekturPosition[];
   waehrung: string;
-  preise: PriceMode;
+  preise: PreisBasis;
   schliessen: () => void;
   uebernehmen: (ids: string[]) => void;
 }) {
@@ -54,7 +56,7 @@ export function KorrekturAuswahl({
           <button type="button" className="btn btn-ghost" onClick={() => setIds(alle ? [] : positionen.map((p) => p.id))}>
             {alle ? "Auswahl aufheben" : "Alle auswählen"}
           </button>
-          <span className="small muted">Betrag {preise} vor Gesamtrabatt</span>
+          <span className="small muted">{mitBasis("Betrag", preise)} vor Gesamtrabatt</span>
         </div>
         <fieldset className="korrektur-auswahl">
           <legend className="visually-hidden">Leistungen</legend>
@@ -68,7 +70,7 @@ export function KorrekturAuswahl({
                   setIds((alt) => (checked ? [...alt, zeile.id] : alt.filter((id) => id !== zeile.id)));
                 }}
               />
-              <Positionsangabe zeile={zeile} waehrung={waehrung} />
+              <Positionsangabe zeile={zeile} waehrung={waehrung} mitSteuersatz={preise !== null} />
             </label>
           ))}
         </fieldset>

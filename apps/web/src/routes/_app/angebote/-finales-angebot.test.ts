@@ -90,6 +90,33 @@ it("nennt die Kundenart vom Festschreiben, auch „Ungeklärt“; ein Angebot vo
   expect(mit({})).not.toContain("Kundenart");
 });
 
+it("zeigt Summen, laufende Leistungen und Auswahl nur mit Umsatzsteuer netto und brutto (#4498)", () => {
+  const lines = [
+    { position: 1, description: "Webseite", kind: null, net: 300_000 },
+    { position: 2, description: "Schulung", kind: "optional", net: 50_000 },
+  ];
+  const mit = (felder: object, taxes: object[], gross: number) =>
+    seite({
+      quote: { ...angebot, recurrence: "monatlich", ...felder },
+      lines,
+      recurringTotals: { net: 10_000, taxes, gross },
+    })
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ");
+
+  const regulaer = mit({}, [{ rate: 1900, tax: 1_900 }], 11_900);
+  expect(regulaer).toContain("Netto 3.000,00 € Umsatzsteuer 570,00 € Brutto 3.570,00 €");
+  expect(regulaer).toContain("Netto 100,00 € Umsatzsteuer 19 % 19,00 € Brutto 119,00 €");
+  expect(regulaer).toContain("Schulung · 500,00 € netto");
+
+  // Der Server liefert auch ohne Steuerausweis eine Zeile zu 0 %
+  const ohne = mit({ taxTreatment: "reverse_charge", tax: 0, gross: 300_000 }, [{ rate: 0, tax: 0 }], 10_000);
+  expect(ohne).toContain("Gesamtbetrag 3.000,00 €");
+  expect(ohne).toContain("Gesamtbetrag 100,00 €");
+  expect(ohne).toContain("Schulung · 500,00 €");
+  expect(ohne).not.toMatch(/netto|brutto|Umsatzsteuer \d/i);
+});
+
 describe("Schlussrechnung in Kopf und Zahlungsplan (#4047)", () => {
   const zeile = { net: 100_000, gross: 119_000, status: "offen", invoice: null };
   const plan = {

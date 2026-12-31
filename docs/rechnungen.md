@@ -47,7 +47,7 @@ Format, Zahlungsziel und Skonto kommen vom Kontakt, soweit dort eingetragen; hat
 
 **Position hinzufügen** übernimmt Einheit und Steuersatz der letzten Zeile. Rechts über den Positionen wählst du **Netto** oder **Brutto** (siehe [Netto- oder Bruttopreise](rechnungen-gliederung.md#nettopreise-oder-bruttopreise)); Vorgabe ist netto.
 
-Unter den Positionen fügen **Überschrift**, **Textzeile**, **Zwischensumme** und **Gesamtrabatt** die [Gliederung](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) und den [Gesamtrabatt](rechnungen-gliederung.md#rabatte) an. Darunter stehen die Summen wie auf dem Blatt: Summe netto, Umsatzsteuer je Satz und Gesamtbetrag.
+Unter den Positionen fügen **Überschrift**, **Textzeile**, **Zwischensumme** und **Gesamtrabatt** die [Gliederung](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) und den [Gesamtrabatt](rechnungen-gliederung.md#rabatte) an. Darunter stehen die Summen wie auf dem Blatt: Summe netto, Umsatzsteuer je Satz und Gesamtbetrag, [ohne Umsatzsteuer](rechnungen-gliederung.md#nettopreise-oder-bruttopreise) nur der Gesamtbetrag.
 
 ### Kopf- und Fußtext
 

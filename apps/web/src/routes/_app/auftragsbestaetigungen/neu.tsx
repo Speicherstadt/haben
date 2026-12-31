@@ -8,6 +8,7 @@ import { NewContactDialog } from "../../../components/NewContactDialog.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { VerlassenNachfragen } from "../../../components/VerlassenNachfragen.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
+import { summenName, weistSteuerAus } from "../../../lib/preis-worte.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { getNewOrderConfirmation } from "../../../server/functions/order-confirmations.ts";
 import { formKey, QuotePositions } from "./-bestaetigung-angebot.tsx";
@@ -74,7 +75,11 @@ function ConfirmationForm({ data }: { data: NewConfirmation }) {
         onConfirm={form.save}
         facts={[
           { label: "Kunde", value: buyer },
-          { label: "Brutto", value: formatCurrency(total, quote?.currency ?? "EUR"), strong: true },
+          {
+            label: summenName(quote ? weistSteuerAus(quote.taxTreatment) : !form.special),
+            value: formatCurrency(total, quote?.currency ?? "EUR"),
+            strong: true,
+          },
         ]}
       >
         {quote && quote.existing.length > 0 && (

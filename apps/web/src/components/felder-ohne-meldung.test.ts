@@ -147,8 +147,7 @@ describe("Feld mit Fehler nur mit Text am Feld (#2917)", () => {
           editor: {
             editable: true,
             quote: false,
-            grossPrices: false,
-            amountLabel: "Betrag",
+            preisBasis: "netto",
             currencyCode: "EUR",
             fixedRate: null,
             parsed: [parseLine(line)],

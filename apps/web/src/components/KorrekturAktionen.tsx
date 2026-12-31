@@ -1,5 +1,6 @@
-import { type Belegart, belegartWorte, formatCurrency, type PriceMode } from "@haben/core";
+import { type Belegart, belegartWorte, formatCurrency } from "@haben/core";
 import { useState } from "react";
+import { mitBasis, type PreisBasis } from "../lib/preis-worte.ts";
 import type { CorrectionSelection } from "../server/modules/rechnungen/index.ts";
 import { KorrekturAuswahl, type KorrekturPosition } from "./KorrekturAuswahl.tsx";
 import { MoreActionsMenu, type ActionMenuItem } from "./MoreActionsMenu.tsx";
@@ -10,7 +11,8 @@ type Props = {
   busy: boolean;
   positionen: KorrekturPosition[];
   waehrung: string;
-  preise: PriceMode;
+  /** Wofür die Preise der Positionen gelten */
+  preise: PreisBasis;
   rest: { gross: number; problem: string | null } | null;
   /** Warum sich die Rechnung nicht korrigieren lässt; null = frei */
   gesperrt?: string | null;
@@ -31,7 +33,7 @@ function KorrekturKnopf({ busy, positionen, waehrung, preise, rest, gesperrt, on
     items.push({
       key: "rest",
       label: "Gesamten Restbetrag korrigieren",
-      hinweis: rest.problem ?? `${formatCurrency(rest.gross, waehrung)} brutto nach Abschlägen und Korrekturen`,
+      hinweis: rest.problem ?? `${mitBasis(formatCurrency(rest.gross, waehrung), preise && "brutto")} nach Abschlägen und Korrekturen`,
       beschreibung: rest.problem ? "amend-correct-hint" : undefined,
       disabled: busy || !!rest.problem,
       onSelect: () => onCorrect({ kind: "rest" }),

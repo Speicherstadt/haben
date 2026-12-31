@@ -164,7 +164,7 @@ export function RecurringForm({
     setLines,
   });
 
-  const { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, articles, kleinunternehmer);
+  const { zeroRateOnly, parsed, taxNote, fehler, valid, werte, termin, beendetAm } = vorlageStand(v, lines, articles, kleinunternehmer);
   const vorgabe = kostenstellenDesProfils(markenprofile, v.letterheadProfileId || contacts.find((c) => c.id === v.contactId)?.letterheadProfileId);
   const { form, error, check } = useSubmitCheck(fehler);
   // Nach einem Fehler beim Speichern steht der Fokus wieder im gesperrten Feld
@@ -228,7 +228,7 @@ export function RecurringForm({
           </fieldset>
         </form>
         <div className="stack">
-          <NaechsterTermin v={v} termin={termin} grossPrices={grossPrices} parsed={parsed} taxNote={taxNote} />
+          <NaechsterTermin v={v} termin={termin} parsed={parsed} taxNote={taxNote} />
           {seite}
         </div>
         <NewContactDialog
@@ -246,17 +246,10 @@ export function RecurringForm({
 type Stand = ReturnType<typeof vorlageStand>;
 
 /** Zeitraum und Beträge der nächsten Rechnung, neben dem Formular */
-function NaechsterTermin({ v, termin, grossPrices, parsed, taxNote }: { v: FormState } & Pick<Stand, "termin" | "grossPrices" | "parsed" | "taxNote">) {
+function NaechsterTermin({ v, termin, parsed, taxNote }: { v: FormState } & Pick<Stand, "termin" | "parsed" | "taxNote">) {
   if (!termin) return null;
   return (
-    <RecurringPreview
-      nextDate={v.nextDate}
-      period={termin.period}
-      amountLabel={grossPrices ? "Brutto" : "Netto"}
-      parsed={parsed}
-      taxTreatment={v.taxTreatment}
-      taxNote={taxNote}
-    />
+    <RecurringPreview nextDate={v.nextDate} period={termin.period} priceMode={v.priceMode} parsed={parsed} taxTreatment={v.taxTreatment} taxNote={taxNote} />
   );
 }
 
@@ -277,7 +270,7 @@ function vorlageStand(v: FormState, lines: LineState[], articles: ArticleOption[
   const termin = fehler.term || fehler.endDate ? null : schedule;
   /** „Letzte Rechnung bis“, wenn der nächste Termin dahinter liegt, wie nach dem letzten Lauf */
   const beendetAm = fehler.endDate && isRecurringCalendarDate(v.endDate) ? v.endDate : null;
-  return { zeroRateOnly, grossPrices, parsed, taxNote, fehler, valid, werte, termin, beendetAm };
+  return { zeroRateOnly, parsed, taxNote, fehler, valid, werte, termin, beendetAm };
 }
 
 /** Was beim Speichern übergeben wird: Text zu Zahlen, und nur, was zur Umsatzsteuer und zum Modus passt */

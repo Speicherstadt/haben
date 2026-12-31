@@ -1,30 +1,26 @@
 import { formatCurrency, formatPercent, kuendigungsfristText, recurrenceLabel } from "@haben/core";
 import { Link } from "@tanstack/react-router";
+import { SummenAngaben } from "../../../components/SummenAngaben.tsx";
+import { weistSteuerAus } from "../../../lib/preis-worte.ts";
 import type { Detail } from "./-finales-angebot.tsx";
 
 /** Laufende Positionen eines festgeschriebenen Angebots (#4218): Summe je Intervall und die wiederkehrende Rechnung daraus */
 export function RecurringCard({ data, canCreate }: { data: Detail; canCreate: boolean }) {
   const { quote, recurringTotals } = data;
   if (!quote.recurrence || !recurringTotals) return null;
-  const geld = (cents: number) => formatCurrency(cents, quote.currency);
   return (
     <section className="card" aria-labelledby="recurring-heading">
       <h2 id="recurring-heading">Laufende Leistungen</h2>
       <dl className="facts">
         <dt>Intervall</dt>
         <dd>{recurrenceLabel(quote.recurrence)}</dd>
-        <dt>Netto</dt>
-        <dd className="amount">{geld(recurringTotals.net)}</dd>
-        {recurringTotals.taxes.map((tax) => (
-          <div key={tax.rate} style={{ display: "contents" }}>
-            <dt>Umsatzsteuer {formatPercent(tax.rate)}</dt>
-            <dd className="amount">{geld(tax.tax)}</dd>
-          </div>
-        ))}
-        <dt>Brutto</dt>
-        <dd className="amount" style={{ fontWeight: 600 }}>
-          {geld(recurringTotals.gross)}
-        </dd>
+        <SummenAngaben
+          geld={(cents) => formatCurrency(cents, quote.currency)}
+          steuerAusgewiesen={weistSteuerAus(quote.taxTreatment)}
+          net={recurringTotals.net}
+          steuern={recurringTotals.taxes.map(({ rate, tax }) => ({ label: `Umsatzsteuer ${formatPercent(rate)}`, tax }))}
+          gross={recurringTotals.gross}
+        />
         {quote.minTermMonths && (
           <>
             <dt>Mindestlaufzeit</dt>

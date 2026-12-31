@@ -7,6 +7,7 @@ import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
 import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
+import { summenName, weistSteuerAus } from "../../../lib/preis-worte.ts";
 import { getInvoiceDetail } from "../../../server/functions/invoices.ts";
 import type { Rechnungszeile } from "./-rechnungsliste-daten.ts";
 
@@ -49,6 +50,7 @@ export function RechnungFenster({
 function RechnungAngaben({ invoice, rolle }: { invoice: Rechnungszeile; rolle: string }) {
   const { daten, fehler } = useVorschauDaten(invoice.id, ladeRechnung, JSON.stringify(invoice));
   const { wort } = belegartWorte(invoice.documentType);
+  const steuerAusgewiesen = weistSteuerAus(invoice.taxTreatment);
   return (
     <>
       <section className="card" aria-label={invoice.documentType ? `Daten der ${wort}` : "Rechnungsdaten"}>
@@ -57,10 +59,14 @@ function RechnungAngaben({ invoice, rolle }: { invoice: Rechnungszeile; rolle: s
           <dd>{invoice.number ?? "–"}</dd>
           <dt>Datum</dt>
           <dd>{formatDate(invoice.issueDate)}</dd>
-          <dt>Brutto</dt>
+          <dt>{summenName(steuerAusgewiesen)}</dt>
           <dd>{formatEuro(invoice.gross)}</dd>
-          <dt>Steuersatz</dt>
-          <dd>{daten ? formatSaetze(daten.lines.map((l) => l.taxRate)) : "…"}</dd>
+          {steuerAusgewiesen && (
+            <>
+              <dt>Steuersatz</dt>
+              <dd>{daten ? formatSaetze(daten.lines.map((l) => l.taxRate)) : "…"}</dd>
+            </>
+          )}
         </dl>
         <InvoiceStatus invoice={invoice} />
         <Link to="/rechnungen/$id" params={{ id: invoice.id }} className="btn">
