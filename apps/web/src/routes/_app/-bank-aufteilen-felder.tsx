@@ -6,7 +6,7 @@ import { SteuerFelder, type SteuerOptionen } from "../../components/SteuerFelder
 import { DARLEHEN_OPTION, type Data, KATEGORIE_OPTION, STEUER_OPTION, itemLabel } from "./-bank-daten.ts";
 import { direktkonto, type SplitRow, type SplitTarget } from "./-bank-aufteilen.tsx";
 import { type Direktkonto, DirektkontoWahl } from "./-bank-eigenes-konto.tsx";
-import { BankKostenstellenWahl, darlehenVorgabe, kostenGruppe, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
+import { BankKostenstellenWahl, darlehenVorgabe, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
 
 export const signed = (cents: number) => `${cents < 0 ? "-" : ""}${formatDecimal(Math.abs(cents))}`;
 
@@ -81,6 +81,12 @@ export function TeilNotiz({ row, index, update }: { row: SplitRow; index: number
   );
 }
 
+/** Vorbelegung einer Zeile: beim Darlehen die des Darlehens, bei Privatem keine (#4523), sonst die des Kontos */
+export function vorgabeZu(row: SplitRow, kostenstellen: Data["kostenstellen"], darlehen: DarlehenOptionen, kostenVorgabe: BankKostenwahl) {
+  if (row.target === "darlehen") return darlehenVorgabe(kostenstellen, darlehen.loans, row.darlehen.loanId);
+  return row.target === "privat" ? {} : kostenVorgabe;
+}
+
 /** Weitere Angaben eines Teils je nach Ziel: Steuerart und Jahr, Darlehen oder Kategorie; über die ganze Breite der Zeile */
 export function ZielFelder({
   row,
@@ -104,6 +110,7 @@ export function ZielFelder({
   error: (feld: string) => string | undefined;
   update: (patch: Partial<SplitRow>) => void;
 }) {
+  const vorgabe = vorgabeZu(row, optionen.kostenstellen, optionen.darlehen, optionen.kostenVorgabe);
   if (row.target === "steuer")
     return (
       <div style={{ gridColumn: "1 / -1" }}>
@@ -120,7 +127,7 @@ export function ZielFelder({
           <BankKostenstellenWahl
             key={row.darlehen.loanId}
             kostenstellen={optionen.kostenstellen}
-            vorgabe={darlehenVorgabe(optionen.kostenstellen, optionen.darlehen.loans, row.darlehen.loanId)}
+            vorgabe={vorgabe}
             wert={row.kostenwahl ?? {}}
             onChange={(kostenwahl) => update({ kostenwahl })}
           />
@@ -147,9 +154,8 @@ export function ZielFelder({
       <DirektkontoWahl konto={direktkonto(row, amount, optionen.konten)} onChange={(ownAccountId) => update({ ownAccountId })} />
       {direktKostenstelleWaehlbar(row.target) && (
         <BankKostenstellenWahl
-          key={kostenGruppe(row.target)}
           kostenstellen={optionen.kostenstellen}
-          vorgabe={row.target === "privat" ? {} : optionen.kostenVorgabe}
+          vorgabe={vorgabe}
           wert={row.kostenwahl ?? {}}
           onChange={(kostenwahl) => update({ kostenwahl })}
         />

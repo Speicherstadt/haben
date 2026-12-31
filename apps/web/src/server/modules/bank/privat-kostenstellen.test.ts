@@ -121,13 +121,14 @@ describe.skipIf(!testDatabaseUrl)("Privateinlage und Privatentnahme mit Kostenst
     await firma(u, SKR03);
     const { k1, k2 } = await stellen();
     await expect(privat(-50_00, { kost1Id: k2 })).rejects.toThrow("gehört zu KOST2");
+    const transactionId = await umsatz(u, -50_00);
+    for (const wahl of [{ kost1Id: k1 }, { kost2Id: k2 }])
+      await expect(u.bank.allocate(actor, { kind: "geldtransit", transactionId, amount: -50_00, ...wahl })).rejects.toThrow(
+        "Einnahmen, Ausgaben, Privateinlagen und Privatentnahmen",
+      );
     const { setCostCenterArchived } = await import("../kostenstellen/index.ts");
     await setCostCenterArchived(actor, k1, true);
     await expect(privat(-50_00, { kost1Id: k1 })).rejects.toThrow("archiviert");
-    const transactionId = await umsatz(u, -50_00);
-    await expect(u.bank.allocate(actor, { kind: "geldtransit", transactionId, amount: -50_00, kost2Id: k2 })).rejects.toThrow(
-      "Einnahmen, Ausgaben, Privateinlagen und Privatentnahmen",
-    );
     expect(await zeilen()).toEqual([]);
   });
 

@@ -29,6 +29,7 @@ vi.mock("./-bank-zuordnung-aufrufe.ts", () => ({ useZuordnungsAufrufe: () => auf
 import type { ReactElement } from "react";
 import { Aufteilen } from "./-bank-aufteilen.tsx";
 import { SplitTargetField, ZielFelder } from "./-bank-aufteilen-felder.tsx";
+import { BankKostenstellenWahl } from "./-bank-kostenstellen.tsx";
 import type { Detail } from "./-bank-daten.ts";
 import { type Optionen, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 
@@ -201,7 +202,14 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     ziel(2, "darlehen");
     aendern(2, { kostenwahl: { kost1Id: "k3" } });
     aendern(2, { darlehen: rate("auto"), amount: "-2,00" });
+    // Das Feld zeigt dieselbe Vorgabe, mit der gebucht wird
+    const angezeigt = (i: number) => {
+      const felder = elemente((ZielFelder as (props: object) => unknown)(zeile(ZielFelder, i))).find((e) => e.type === BankKostenstellenWahl)!.props;
+      return { vorgabe: felder.vorgabe, wert: felder.wert };
+    };
     ziel(3, "privat");
+    expect(angezeigt(1)).toMatchObject({ vorgabe: { kost1Id: "konto" } });
+    expect(angezeigt(3)).toEqual({ vorgabe: {}, wert: {} });
     aendern(3, { amount: "-1,00", kostenwahl: { kost2Id: "p1" } });
     (rendern()[0]!.props.onSubmit as (event: object) => void)({ preventDefault: () => {} });
 
