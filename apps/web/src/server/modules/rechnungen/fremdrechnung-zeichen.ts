@@ -3,7 +3,8 @@ import { type IncomingInvoice, readEInvoice, unprintableCharacter } from "@haben
 import { eq, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
-import { ohneUnsichtbaresSql } from "../../db/unsichtbar-sql.ts";
+import { LEERRAUM, ohneUnsichtbaresSql } from "../../db/unsichtbar-sql.ts";
+import { listFonts } from "../stammdaten/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
 
@@ -11,6 +12,7 @@ import { isCancellation } from "./fremdstorno-pruefung.ts";
  * Zeichen in Rechnungen aus einem Fremdsystem, die erst später stören (#4418). Unsichtbare gehören nicht zur Nummer: Mit
  * U+200B dahinter gälte 2026-007 als frei, und die eigene 2026-007 ließe sich nicht mehr festschreiben. Was das Beleg-PDF
  * nicht setzen kann, stünde auf Storno und Korrektur nur als Ersatzzeichen; Haben nennt es deshalb vor dem Übernehmen.
+ * Eigene Schriften (#1376) kennt die Probe nicht: Mit ihnen druckt ein eigenes Layout womöglich mehr, dann bleibt es beim Hinweis.
  */
 
 /** Die Nummer, wie man sie liest: ohne unsichtbare Zeichen und Leerraum am Rand */
@@ -18,7 +20,7 @@ export const sichtbareNummer = (nummer: string) => ohneUnsichtbares(nummer).trim
 
 /** Trägt die Spalte eine der Nummern? Unsichtbare Zeichen zählen nicht, vor #4418 übernahm Haben Nummern mit ihnen */
 export const nummerGleich = (spalte: AnyPgColumn, nummern: readonly string[]) =>
-  inArray(sql`btrim(${ohneUnsichtbaresSql(spalte)})`, nummern.map(sichtbareNummer));
+  inArray(sql`btrim(${ohneUnsichtbaresSql(spalte)}, ${LEERRAUM})`, nummern.map(sichtbareNummer));
 
 export async function nummerVergeben(q: Db | Tx, nummer: string): Promise<boolean> {
   const [rechnung] = await q
@@ -42,6 +44,9 @@ const codepunkte = (text: string) => [...text].map((zeichen) => `U+${zeichen.cod
 
 /** So lang darf ein Kundenname höchstens sein, die Nummern sind kürzer; eine E-Rechnung von außen bringt beliebig viel mit */
 const HOECHSTENS = 200;
+
+/** Ob ein nicht druckbares Zeichen die Übernahme verhindert, statt nur als Hinweis zu erscheinen */
+export const zeichenVerhindern = async (): Promise<boolean> => (await listFonts()).length === 0;
 
 /** „enthält das Zeichen …“, wenn das Beleg-PDF eines nicht setzen kann, sonst null */
 export function zeichenProblem(wert: string): string | null {
@@ -81,8 +86,10 @@ async function kundenname({ contactId, buyerName }: Pick<ForeignInvoiceProposal,
 export async function zeichenHinweise(vorschlag: ForeignInvoiceProposal, gelieferteNummer: string, invoice: IncomingInvoice | null): Promise<string[]> {
   const entfernt = [...new Set(gelieferteNummer)].filter((zeichen) => ohneUnsichtbares(zeichen) === "").flatMap(codepunkte);
   const { nummer } = belegartWorte(vorschlag.art);
+  const nichtGesetzt = invoice && isCancellation(invoice) ? [] : nichtDruckbar(vorschlag, await kundenname(vorschlag));
+  const ausweg = nichtGesetzt.length === 0 || (await zeichenVerhindern()) ? "" : " Enthält eine deiner eigenen Schriften das Zeichen, kann es bleiben.";
   return [
     ...(entfernt.length > 0 ? [`Aus der ${nummer} hat Haben unsichtbare Zeichen entfernt (${entfernt.join(", ")}).`] : []),
-    ...(invoice && isCancellation(invoice) ? [] : nichtDruckbar(vorschlag, await kundenname(vorschlag)).map((problem) => `${problem}.`)),
+    ...nichtGesetzt.map((problem) => `${problem}.${ausweg}`),
   ];
 }

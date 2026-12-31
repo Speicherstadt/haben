@@ -21,6 +21,7 @@ export {
 export { companyFilename, invoiceFilename, namePart, type InvoiceFileFacts } from "./dateiname.ts";
 export { xmlBytes } from "./xml-bytes.ts";
 export { embedsInPdf } from "./typst-compiler.ts";
+export { glypheFehlt } from "./ersatzzeichen.ts";
 export { isPrintable, unprintableCharacter } from "./printable-text.ts";
 export { briefpapierUnterlegen, pruefeBriefpapierPdf, type BriefpapierPruefung } from "./briefpapier-pdf.ts";
 export {

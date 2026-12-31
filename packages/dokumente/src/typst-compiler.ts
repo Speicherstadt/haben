@@ -50,7 +50,7 @@ export function embedsInPdf(image: Logo): boolean {
   }
 }
 
-/** Ob eine der mitgelieferten Schriften jedes Zeichen setzt; eine fehlende Glyphe fällt Typst erst beim Schreiben des PDF/A auf */
+/** Ob Typst jedes Zeichen setzt, wenn nötig aus einer anderen Schrift; eine fehlende Glyphe fällt ihm erst beim Schreiben des PDF/A auf */
 export function textInPdf(text: string): boolean {
   try {
     compileWith(getCompiler(), TEXT_PROBE_TEMPLATE, { text }, "2026-01-01", "Die Zeichenprobe");

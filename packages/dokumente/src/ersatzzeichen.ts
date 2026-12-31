@@ -3,10 +3,14 @@ import type { InvoiceDocument } from "./types.ts";
 
 /*
  * Storno und Korrektur tragen Texte des festgeschriebenen Originals weiter, die niemand mehr ändern kann (#4418). Kam es aus
- * einem Fremdsystem, kann ein Zeichen dabei sein, das Typst nicht setzt; ohne Ersatz ließe es sich nie stornieren. Eigene
- * Rechnungen sind davon frei, sonst hätten sie selbst kein PDF. Nur das PDF bekommt das Ersatzzeichen: Das XML nennt Nummer
- * (BT-25) und Käufer (BT-44) genau.
+ * einem Fremdsystem, kann ein Zeichen dabei sein, das Typst nicht setzt; ohne Ersatz ließe es sich nie stornieren. Haben setzt
+ * deshalb erst den genauen Text und nur, wenn das an einer Glyphe scheitert, mit Ersatzzeichen (withCustomLayout in
+ * apps/web): So bleibt stehen, was die Schrift eines eigenen Layouts druckt. Das XML nennt Nummer (BT-25) und Käufer (BT-44)
+ * immer genau.
  */
+
+/** Meldung von Typst beim Schreiben des PDF/A, wenn keine Schrift ein Zeichen setzt */
+export const glypheFehlt = (error: unknown): boolean => error instanceof Error && error.message.includes("could not be displayed");
 
 /** Alle Texte eines Werts, auch in Listen und Objekten */
 function ersetzt<T>(wert: T): T {
@@ -23,7 +27,7 @@ function vomOriginal({ kind, corrects, buyer, lines, references, deliveryAddress
 }
 
 export function mitErsatzzeichen(doc: InvoiceDocument): InvoiceDocument {
-  if (!doc.corrects) return doc;
+  if (!doc.ersatzzeichen || !doc.corrects) return doc;
   const vorhanden = Object.fromEntries(Object.entries(vomOriginal(doc)).filter(([, wert]) => wert !== undefined));
   return { ...doc, ...ersetzt(vorhanden) };
 }

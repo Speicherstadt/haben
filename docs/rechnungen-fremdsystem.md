@@ -58,7 +58,7 @@ Nur unsichtbare Zeichen nimmt Haben heraus und weist darauf hin: `2026-007` mit 
 
 ### Zeichen, die Haben nicht drucken kann
 
-Emojis oder chinesische Zeichen kann Haben nicht in ein PDF setzen. Steht ein solches Zeichen in Rechnungsnummer, Bestellnummer, Auftragsnummer oder Kundenname, nennt Haben beides und übernimmt die Rechnung erst, wenn du es geändert hast. Zeichen aus Akzentschriften, Kyrillisch oder Griechisch gehen.
+Emojis oder chinesische Zeichen kann Haben nicht in ein PDF setzen. Steht ein solches Zeichen in Rechnungsnummer, Bestellnummer, Auftragsnummer oder Kundenname, nennt Haben beides und übernimmt die Rechnung erst, wenn du es geändert hast. Buchstaben mit Akzent, Kyrillisch und Griechisch gehen. Mit [eigenen Schriften](belegvorlagen-hochladen.md#eigene-schriften) kannst du trotzdem übernehmen, denn eine davon kann das Zeichen enthalten.
 
 Eine früher so übernommene Rechnung lässt sich trotzdem stornieren: Im PDF des Stornos steht dafür `□`, die E-Rechnung darin nennt den genauen Text. Bei einer Korrektur gilt das für Nummer und Kunde der Rechnung, Positionen und Bestellnummer änderst du im Entwurf.
 

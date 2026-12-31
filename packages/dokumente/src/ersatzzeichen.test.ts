@@ -1,22 +1,30 @@
 import { describe, expect, it } from "vitest";
+import { glypheFehlt } from "./ersatzzeichen.ts";
 import { pdfData, renderInvoiceDraftPdf, renderInvoicePdf } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
 import type { InvoiceDocument, InvoiceKind } from "./types.ts";
+import { textInPdf } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 /*
  * Storno und Korrektur zu einer Rechnung, deren festgeschriebene Texte das PDF nicht setzen kann (#4418), etwa aus einem
- * Fremdsystem übernommen: Im PDF steht das Ersatzzeichen, im XML der genaue Text.
+ * Fremdsystem übernommen: Scheitert das PDF daran, steht im zweiten Versuch das Ersatzzeichen, im XML der genaue Text.
  */
 
 const zeile = (description: string) => ({ description, quantity: 1000, unit: "Psch." as const, unitPrice: 10_000, taxRate: 1900 as const });
 
 function beleg(kind: InvoiceKind, over: Partial<InvoiceDocument> = {}): InvoiceDocument {
   const doc = sampleDocument({ kind });
-  return { ...doc, corrects: { number: "2026-東", issueDate: "2026-09-30" }, buyer: { ...doc.buyer, name: "東京 GmbH", strasse: "Weg 京" }, ...over };
+  return {
+    ...doc,
+    corrects: { number: "2026-東", issueDate: "2026-09-30" },
+    buyer: { ...doc.buyer, name: "東京 GmbH", strasse: "Weg 京" },
+    ersatzzeichen: true,
+    ...over,
+  };
 }
 
-describe("Ersatzzeichen in Storno und Korrektur (#4418)", () => {
+describe.skipIf(textInPdf("東"))("Ersatzzeichen in Storno und Korrektur (#4418), wo keine Systemschrift 東 setzt", () => {
   it("Storno: alle Texte der Rechnung, Zeilenumbrüche bleiben", () => {
     const [position] = sampleDocument({ kind: "storno", lines: [zeile("x")] }).lines;
     const doc = beleg("storno", {
@@ -43,8 +51,29 @@ describe("Ersatzzeichen in Storno und Korrektur (#4418)", () => {
 
   it("Rechnung: ersetzt nichts, auch wenn sie eine andere ersetzt, außer deren Nummer", () => {
     const { corrects, buyer } = beleg("rechnung");
-    expect(() => renderInvoicePdf({ ...sampleDocument(), buyer })).toThrow(/could not be displayed/);
-    expect(() => renderInvoicePdf({ ...sampleDocument(), ...(corrects ? { corrects } : {}) })).not.toThrow();
+    expect(() => renderInvoicePdf({ ...sampleDocument(), buyer, ersatzzeichen: true })).toThrow(/could not be displayed/);
+    expect(() => renderInvoicePdf({ ...sampleDocument(), ...(corrects ? { corrects } : {}), ersatzzeichen: true })).not.toThrow();
+  });
+
+  it("ersetzt auch, was Typst nur auf manchem Rechner setzt, denn der zweite Versuch muss gelingen", () => {
+    const doc = beleg("storno", { corrects: { number: "PO-✧ v\u20d7", issueDate: "2026-09-30" } });
+    expect(pdfData(doc).title).toContain("Stornorechnung");
+    expect(JSON.stringify(pdfData(doc))).toContain("PO-□ □");
+    expect(() => renderInvoicePdf(doc)).not.toThrow();
+  });
+
+  it("im ersten Versuch bleibt alles stehen, denn die Schrift eines eigenen Layouts druckt es womöglich", () => {
+    const doc = beleg("storno", { ersatzzeichen: false });
+    expect(JSON.stringify(pdfData(doc))).toContain("東京 GmbH");
+    const fehler = (() => {
+      try {
+        return renderInvoicePdf(doc);
+      } catch (error) {
+        return error;
+      }
+    })();
+    expect(glypheFehlt(fehler)).toBe(true);
+    expect(glypheFehlt(new Error("Rechnung 1 unvollständig"))).toBe(false);
   });
 
   it("das XML des Stornos nennt Rechnung und Käufer genau (BT-25, BT-44)", async () => {
@@ -55,7 +84,7 @@ describe("Ersatzzeichen in Storno und Korrektur (#4418)", () => {
   });
 
   it("lässt ein druckbares Storno unverändert", () => {
-    const doc = sampleDocument({ kind: "storno" });
+    const doc = { ...sampleDocument({ kind: "storno" }), ersatzzeichen: true };
     expect(JSON.stringify(pdfData(doc))).not.toContain("□");
   });
 });

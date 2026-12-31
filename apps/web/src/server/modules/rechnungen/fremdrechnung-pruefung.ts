@@ -4,7 +4,7 @@ import type { Tx } from "../../db/index.ts";
 import { sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { sphaereFehlt } from "./fremdrechnung-kostenstellen.ts";
 import type { AdoptInput } from "./fremdrechnung.ts";
-import { nichtDruckbar } from "./fremdrechnung-zeichen.ts";
+import { nichtDruckbar, zeichenVerhindern } from "./fremdrechnung-zeichen.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
@@ -41,7 +41,7 @@ export async function assertAdoptable(tx: Tx, company: Company, contact: Contact
       land.inland,
     ),
     ...(await sphaereFehlt(tx, company, input)),
-    ...nichtDruckbar(input, contact.name),
+    ...((await zeichenVerhindern()) ? nichtDruckbar(input, contact.name) : []),
   ];
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
 }

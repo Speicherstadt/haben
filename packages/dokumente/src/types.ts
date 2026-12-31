@@ -237,6 +237,8 @@ export interface Letterhead {
    * der Belegart aus demselben Profil (withCustomLayout in apps/web).
    */
   profil?: string;
+  /** Zweiter Versuch, wenn eine Glyphe fehlt: Texte aus dem Original eines Stornos oder einer Korrektur mit □ statt des Zeichens (ersatzzeichen.ts) */
+  ersatzzeichen?: boolean;
 }
 
 /** Was eine Vorlage zum Setzen bekommt; data ist schon mit dem Briefkopf ergänzt (templateInputs) */
