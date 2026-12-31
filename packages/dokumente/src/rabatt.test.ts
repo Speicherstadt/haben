@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pdfData } from "./pdf.ts";
-import { discountLines, sampleDocument } from "./samples.ts";
+import { discountLines, sampleDocument, zeroRateLines } from "./samples.ts";
 import { buildEInvoice } from "./xml.ts";
 
 const nbsp = (s: string) => s.replace(/ €/g, " €").replace(/ %/g, " %");
@@ -77,6 +77,12 @@ describe("Rabatte im PDF", () => {
       { label: "Gesamtrabatt", value: nbsp("−100,00 €") },
     ]);
     expect(data.totals.gross.value).toBe(nbsp("13.495,70 €"));
+  });
+
+  it("ohne Steuerausweis folgt auf den Rabatt gleich der Gesamtbetrag", () => {
+    const data = pdfData(sampleDocument({ lines: zeroRateLines, taxTreatment: "kleinunternehmer", discount: { kind: "prozent", value: 1000 } }));
+    expect(data.totals.rows.map((r) => r.label)).toEqual(["Zwischensumme", nbsp("Gesamtrabatt 10 %")]);
+    expect(data.totals.gross).toEqual({ label: "Gesamtbetrag", value: nbsp("1.080,00 €") });
   });
 
   it("ohne Rabatt wie bisher", () => {

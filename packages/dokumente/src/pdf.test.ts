@@ -156,10 +156,11 @@ describe("pdfData", () => {
     expect(data.totals.included?.rows.map((r) => r.label)).toEqual(["Net", "VAT 19 %"]);
   });
 
-  it("ohne Steuerausweis bleibt es bei der normalen Darstellung", () => {
-    const doc = sampleDocument({ lines: zeroRateLines, taxTreatment: "kleinunternehmer", priceMode: "brutto" });
+  it.each(["kleinunternehmer", "reverse_charge", "ausfuhr", "steuerfrei"] as const)("%s: ohne Steuerausweis nur Betrag und Gesamtbetrag", (taxTreatment) => {
+    const doc = sampleDocument({ lines: zeroRateLines, taxTreatment, priceMode: "brutto" });
     const data = pdfData(doc);
-    expect(data.labels.columns.net).toBe("Netto");
+    expect(data.labels.columns.net).toBe("Betrag");
+    expect(data.totals.rows).toEqual([]);
     expect(data.totals.gross.label).toBe("Gesamtbetrag");
     expect(data.totals.included).toBeNull();
   });

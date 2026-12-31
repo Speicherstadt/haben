@@ -5,7 +5,7 @@ import { row, text } from "./layout-schema-text.ts";
 export const laufendBlock = z
   .strictObject({
     title: text("Überschrift mit dem Intervall, z. B. „Laufende Leistungen, monatlich“"),
-    rows: z.array(row).describe("Netto und Umsatzsteuer je Satz, bei Bruttopreisen die enthaltenen Beträge"),
+    rows: z.array(row).describe("Netto und Umsatzsteuer je Satz, bei Bruttopreisen die enthaltenen Beträge; leer ohne Umsatzsteuer"),
     gross: row.describe("Gesamtbetrag je Intervall"),
     term: text("Mindestlaufzeit und Kündigungsfrist; null ohne").nullable(),
   })
@@ -15,7 +15,11 @@ export const laufendBlock = z
 
 export const totalsBlock = z
   .strictObject({
-    rows: z.array(row).describe("Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution"),
+    rows: z
+      .array(row)
+      .describe(
+        "Zeilen über dem Gesamtbetrag: Rabatt, Summe netto, Umsatzsteuer je Satz, ggf. Kaution; leer, wenn nur der Gesamtbetrag bleibt (ohne Umsatzsteuer, bei Bruttopreisen ohne Rabatt)",
+      ),
     gross: row.describe("Gesamtbetrag"),
     included: z
       .strictObject({

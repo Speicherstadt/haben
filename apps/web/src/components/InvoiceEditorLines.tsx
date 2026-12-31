@@ -245,7 +245,7 @@ export function Summen(props: {
       ]
     : [];
   const rows = kaution
-    ? [...(steuern ? steuerzeilen : [{ label: "Summe netto", amount: geld(netto) }]), { label: "Kaution (ohne Umsatzsteuer)", amount: geld(kaution) }]
+    ? [...(steuern ? steuerzeilen : [{ label: "Summe ohne Kaution", amount: geld(netto) }]), { label: "Kaution (ohne Umsatzsteuer)", amount: geld(kaution) }]
     : steuerzeilen;
   return (
     <TotalsTable

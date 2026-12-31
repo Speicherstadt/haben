@@ -83,7 +83,7 @@ export const TEXTS = {
     received: "Leistung vollständig und ordnungsgemäß erhalten:",
     signature: "Datum, Unterschrift",
     deduction: (number: string, date: string, net: string, tax: string | null) =>
-      `Abzüglich Abschlagsrechnung ${number} vom ${date} (netto ${net}${tax ? `, USt ${tax}` : ""})`,
+      `Abzüglich Abschlagsrechnung ${number} vom ${date} (${tax ? `netto ${net}, USt ${tax}` : net})`,
     invoiceNumber: "Rechnungsnummer",
     invoiceDate: "Rechnungsdatum",
     quoteNumber: "Angebotsnummer",
@@ -103,7 +103,11 @@ export const TEXTS = {
     },
     columns: { pos: "Pos.", itemNumber: "Art.-Nr.", description: "Beschreibung", quantity: "Menge", unitPrice: "Einzelpreis", vat: "USt", net: "Netto" },
     grossColumn: "Brutto",
+    /** Ohne Steuerausweis (Kleinunternehmer, Reverse Charge usw.) gibt es weder Netto noch Brutto */
+    amountColumn: "Betrag",
     totalNet: "Summe netto",
+    /** Ohne Steuerausweis, wenn der Gesamtbetrag eine Kaution enthält: das Entgelt in einer Summe (§ 34a Nr. 5 UStDV) */
+    totalBeforeDeposit: "Summe ohne Kaution",
     subtotal: "Zwischensumme",
     /** Textzeile nach einer Position im XML (#1210) */
     afterLine: (number: string, text: string) => `Nach Pos. ${number}: ${text}`,
@@ -238,7 +242,7 @@ export const TEXTS = {
     received: "Received in full and in good order:",
     signature: "Date, signature",
     deduction: (number: string, date: string, net: string, tax: string | null) =>
-      `Less partial invoice ${number} of ${date} (net ${net}${tax ? `, VAT ${tax}` : ""})`,
+      `Less partial invoice ${number} of ${date} (${tax ? `net ${net}, VAT ${tax}` : net})`,
     invoiceNumber: "Invoice number",
     invoiceDate: "Invoice date",
     quoteNumber: "Quote number",
@@ -257,7 +261,9 @@ export const TEXTS = {
     },
     columns: { pos: "No.", itemNumber: "Item no.", description: "Description", quantity: "Qty", unitPrice: "Unit price", vat: "VAT", net: "Net" },
     grossColumn: "Gross",
+    amountColumn: "Amount",
     totalNet: "Total net",
+    totalBeforeDeposit: "Total excluding deposit",
     subtotal: "Subtotal",
     afterLine: (number: string, text: string) => `After item ${number}: ${text}`,
     bundle: "Package",

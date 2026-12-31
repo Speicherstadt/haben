@@ -49,7 +49,8 @@ describe("Angebot", () => {
 
   it("zeigt bei Kleinunternehmern den Hinweis statt der Steuer", () => {
     const data = quotePdfData(sampleQuote({ taxTreatment: "kleinunternehmer" }));
-    expect(data.totals!.rows).toHaveLength(1);
+    expect(data.totals!.rows).toEqual([]);
+    expect(data.labels.columns.net).toBe("Betrag");
     expect(data.taxNote).toMatch(/§ 19 UStG/);
   });
 

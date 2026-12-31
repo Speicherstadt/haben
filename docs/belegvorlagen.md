@@ -47,4 +47,8 @@ Gesetzt wird in einem eigenen Prozess ohne Zugriff auf Datenbank und Schlüssel,
 
 Ein eigenes Layout soll mit jeder neuen Version von Haben weiter funktionieren. Jedes Layout gehört zu einer Version des Feldvertrags (heute Version 1). Neue Felder kommen nur dazu; ein Feld fällt nicht weg, wird nicht umbenannt und wechselt nicht den Typ.
 
-Was ein neues Feld enthält, zeigt ein eigenes Layout erst, wenn du es dort einbaust: Eine [Textzeile](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) etwa fehlt ohne `textAfterBlocks` im PDF, in der E-Rechnung steht sie trotzdem. Lässt sich ein Bruch nicht vermeiden, gibt es eine neue Version, und Layouts der alten bekommen ihre Daten weiter im alten Format.
+Was ein neues Feld enthält, zeigt ein eigenes Layout erst, wenn du es dort einbaust: Eine [Textzeile](rechnungen-gliederung.md#überschriften-textzeilen-zwischensummen-und-paketpreise) etwa fehlt ohne `textAfterBlocks` im PDF, in der E-Rechnung steht sie trotzdem.
+
+Listen dürfen leer sein: Ohne Umsatzsteuer, Rabatt und Kaution steht in `totals.rows` keine Zeile, bei laufenden Leistungen ohne Umsatzsteuer keine in `recurring.rows`. Bis Haben 0.20 stand dort „Summe netto“. Setzt ein älteres Layout mindestens eine Zeile voraus, etwa mit `d.totals.rows.first()`, lässt es sich für solche Belege nicht mehr setzen. Ob deines betroffen ist, zeigt **Ersetzen** mit derselben Datei: Haben prüft sie dabei neu.
+
+Lässt sich ein Bruch nicht vermeiden, gibt es eine neue Version, und Layouts der alten bekommen ihre Daten weiter im alten Format.

@@ -26,9 +26,16 @@ describe("Kaution auf dem Blatt", () => {
     expect(ohneNbsp(data.totals.gross.value)).toBe("307,10 €");
   });
 
-  it("Kleinunternehmer: Netto und Kaution, keine Zeile zur Umsatzsteuer", () => {
+  it("Kleinunternehmer: Entgelt in einer Summe (§ 34a UStDV) und Kaution, auch nach einem Rabatt", () => {
     const data = pdfData(sampleDocument({ lines: STEUERFREI_MIT_KAUTION, taxTreatment: "kleinunternehmer" }));
-    expect(zeilen(data.totals.rows)).toEqual(["Summe netto: 100,00 €", "Kaution (ohne Umsatzsteuer): 200,00 €"]);
+    expect(zeilen(data.totals.rows)).toEqual(["Summe ohne Kaution: 100,00 €", "Kaution (ohne Umsatzsteuer): 200,00 €"]);
+    const mitRabatt = pdfData(sampleDocument({ lines: STEUERFREI_MIT_KAUTION, taxTreatment: "kleinunternehmer", discount: { kind: "prozent", value: 1000 } }));
+    expect(zeilen(mitRabatt.totals.rows)).toEqual([
+      "Zwischensumme: 100,00 €",
+      "Gesamtrabatt 10 %: −10,00 €",
+      "Summe ohne Kaution: 90,00 €",
+      "Kaution (ohne Umsatzsteuer): 200,00 €",
+    ]);
   });
 });
 

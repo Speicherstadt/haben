@@ -33,6 +33,21 @@ describe("Feldvertrag der Belegvorlagen", () => {
     const fehlen = [...aktuell.beleg, ...aktuell.mahnung].map((feld) => feld.path).filter((pfad) => !gesehen.has(pfad));
     expect([...new Set(fehlen)]).toEqual([]);
   });
+
+  // Ein Layout, das eine Zeile über dem Gesamtbetrag voraussetzt, soll schon beim Hochladen auffallen (#4454)
+  it.each(["totals", "recurring"] as const)("ein Beispiel hat in %s keine Zeilen über dem Gesamtbetrag", (block) => {
+    const zeilen = layoutBeispiele().map((b) => (b.data as Partial<Record<typeof block, { rows: unknown[] } | null>>)[block]?.rows);
+    expect(zeilen).toContainEqual([]);
+  });
+
+  it("ohne Steuerausweis ergeben die Positionen der Beispielrechnung den Gesamtbetrag (#4454)", () => {
+    const { lines, totalAmount } = layoutBeispiele().find((b) => b.name === "Rechnung als Kleinunternehmer")!.data as {
+      lines: { net: string }[];
+      totalAmount: number;
+    };
+    const cent = lines.map((line) => Number(line.net.replace(/\D/g, "")));
+    expect(cent.reduce((summe, betrag) => summe + betrag, 0)).toBe(totalAmount);
+  });
 });
 
 describe("Eingefrorener Stand des Vertrags", () => {

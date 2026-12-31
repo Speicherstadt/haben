@@ -73,4 +73,11 @@ describe("Summen im Belegeditor (#355, #2063)", () => {
     );
     expect(text({ ...props, geld, kaution: 0, brutto: 11_900 })).not.toContain("Kaution");
   });
+
+  it("nennt ohne Umsatzsteuer die Summe ohne Kaution statt „netto“, wie das Blatt", () => {
+    const props = { netto: 10_000, steuern: null, name: "Gesamtbetrag", hinweis: null, rabatt: null };
+    const geld = (cents: number) => formatCurrency(cents, "EUR");
+    expect(text({ ...props, geld, kaution: 20_000, brutto: 30_000 })).toMatch(/Summe ohne Kaution\s+100,00 €\s+Kaution \(ohne Umsatzsteuer\)\s+200,00 €/);
+    expect(text({ ...props, geld, brutto: 10_000 })).not.toContain("netto");
+  });
 });

@@ -7,7 +7,7 @@ import {
   deliveryNotePdfData,
   numberedConfirmationPdfData,
 } from "./order.ts";
-import { mixedRateLines, sampleDocument } from "./samples.ts";
+import { mixedRateLines, sampleDocument, zeroRateLines } from "./samples.ts";
 
 const sample = sampleDocument({ lines: mixedRateLines });
 const quote = {
@@ -33,6 +33,13 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(data.payment).toMatch(/^Vielen Dank für Ihren Auftrag/);
     expect(confirmationPdfData({ ...quote, language: "en" }, "2026-09-25").title).toBe("Order confirmation");
     expect(Buffer.from(buildConfirmationPdf(quote, "2026-09-25").subarray(0, 5)).toString()).toBe("%PDF-");
+  });
+
+  it("Auftragsbestätigung ohne Steuerausweis: Spalte „Betrag“, nur die Auftragssumme (#4454)", () => {
+    const { lines, totals } = sampleDocument({ lines: zeroRateLines, taxTreatment: "kleinunternehmer" });
+    const data = confirmationPdfData({ ...quote, lines, totals, taxTreatment: "kleinunternehmer" }, "2026-09-25");
+    expect(data.labels.columns.net).toBe("Betrag");
+    expect(data.totals).toMatchObject({ rows: [], gross: { label: "Auftragssumme" } });
   });
 
   it("Festgeschriebene Bestätigung führt eine eigene Nummer und den Angebotsbezug nur bei Übernahme", () => {

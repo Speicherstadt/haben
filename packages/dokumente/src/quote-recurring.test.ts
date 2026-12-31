@@ -42,6 +42,20 @@ describe("Angebot mit laufenden Positionen (#4218)", () => {
     expect(belegDatenSchema.shape.recurring.safeParse(data.recurring).success).toBe(true);
   });
 
+  it("zeigt ohne Steuerausweis nur den Gesamtbetrag je Intervall (#4454)", () => {
+    const free = lines.map((l) => ({ ...l, taxRate: 0 as const }));
+    const data = quotePdfData({
+      ...doc,
+      taxTreatment: "kleinunternehmer",
+      lines: free,
+      totals: computeInvoice([free[0]!], "netto").totals,
+      recurring: { ...doc.recurring!, totals: computeInvoice([free[1]!], "netto").totals },
+    });
+    expect(data.recurring?.rows).toEqual([]);
+    expect(data.recurring?.gross.value).toContain("89,00");
+    expect(belegDatenSchema.shape.recurring.safeParse(data.recurring).success).toBe(true);
+  });
+
   it("zeigt ohne einmalige Positionen keine Angebotssumme über 0,00 €", () => {
     const data = quotePdfData({ ...doc, lines: [lines[1]!], totals: computeInvoice([], "netto").totals });
     expect(data.totals).toBeNull();

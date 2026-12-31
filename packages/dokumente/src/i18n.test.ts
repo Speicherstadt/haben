@@ -28,17 +28,25 @@ describe("Belege auf Englisch", () => {
     expect(data.recipient.at(-1)).toBe("UNITED KINGDOM");
     expect(data.lines[0]).toMatchObject({ quantity: "152 hrs", unitPrice: "€95.00", net: "€14,440.00", rate: "–" });
     expect(data.lines[1]).toMatchObject({ quantity: "1 flat rate" });
-    expect(data.totals.rows).toEqual([{ label: "Total net", value: "€14,629.90" }]);
+    expect(data.totals.rows).toEqual([]);
     expect(data.totals.gross.label).toBe("Total amount");
     expect(data.payment).toBe("Please transfer the amount by 16 Oct 2026, quoting the invoice number.");
     expect(data.taxNote).toBe("Reverse charge: VAT liability of the recipient (Art. 196 VAT Directive).");
     expect(data.labels).toEqual({
-      columns: { pos: "No.", itemNumber: "Item no.", description: "Description", quantity: "Qty", unitPrice: "Unit price", vat: "VAT", net: "Net" },
+      columns: { pos: "No.", itemNumber: "Item no.", description: "Description", quantity: "Qty", unitPrice: "Unit price", vat: "VAT", net: "Amount" },
       page: ["Page", "of", ""],
     });
     expect(data.footer[0]).toContain("Phone +49 30 1234567");
     expect(data.footer[2]).toEqual(["Tax number 13/345/67890", "VAT ID DE123456789"]);
     expect(renderInvoicePdf(doc).byteLength).toBeGreaterThan(5000);
+  });
+
+  it("nennt den abgezogenen Abschlag nur mit Umsatzsteuer netto", () => {
+    expect(texts("de").deduction("2026-001", "02.10.2026", "100,00 €", "19,00 €")).toBe(
+      "Abzüglich Abschlagsrechnung 2026-001 vom 02.10.2026 (netto 100,00 €, USt 19,00 €)",
+    );
+    expect(texts("de").deduction("2026-001", "02.10.2026", "100,00 €", null)).toBe("Abzüglich Abschlagsrechnung 2026-001 vom 02.10.2026 (100,00 €)");
+    expect(texts("en").deduction("2026-001", "2 Oct 2026", "€100.00", null)).toBe("Less partial invoice 2026-001 of 2 Oct 2026 (€100.00)");
   });
 
   it("übersetzt Angebote und behält Deutsch als Vorgabe", () => {
