@@ -901,10 +901,10 @@ test("Buchung von Hand: KOST1 und KOST2 je Zeile wählen, im Journal sehen und a
     await form.getByLabel(`Konto Zeile ${zeile}`).fill(konto);
     await form.getByLabel(`${seite} Zeile ${zeile}`).fill(betrag);
     // Freiwillig und ohne Vorbelegung
-    await expect(form.getByLabel(`Kostenstelle KOST1 Zeile ${zeile}`)).toHaveText("Ohne Kostenstelle");
+    await expect(form.getByRole("combobox", { name: `Kostenstelle KOST1 Zeile ${zeile}` })).toHaveText("Ohne Kostenstelle");
   }
-  await pickOption(form.getByLabel("Kostenstelle KOST1 Zeile 1"), "AUSW1 Werkstatt");
-  await pickOption(form.getByLabel("KOST2 Zeile 2", { exact: true }), "AUSW2 Projekt Nord");
+  await pickOption(form.getByRole("combobox", { name: "Kostenstelle KOST1 Zeile 1" }), "AUSW1 Werkstatt");
+  await pickOption(form.getByRole("combobox", { name: "KOST2 Zeile 2", exact: true }), "AUSW2 Projekt Nord");
   await form.getByRole("button", { name: "Buchen" }).click();
 
   await page.waitForURL(/\/buchungen\?/);
