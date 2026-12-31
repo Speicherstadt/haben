@@ -20,22 +20,37 @@ export interface RowLayout {
 /** `cut`: warum die letzte Zeile abgebrochen ist. `unsure`: ihr letzter Wert, dem nicht anzusehen ist, ob er vollständig ist */
 export type Truncation = { cut: string } | { unsure: string };
 
-/** Stellen hinter dem letzten Punkt oder Komma, auch mit Vorzeichen oder Währung dahinter: 2 bei „15,00-“, 4 bei „01.10.2026“; „1.234“ sind Tausender */
+/** Stellen hinter dem letzten Punkt oder Komma, auch mit Vorzeichen dahinter: 2 bei „15,00-“, 4 bei „01.10.2026“; „1.234“ sind Tausender */
 function lastDigits(value: string): number {
-  const digits = /[.,](\d+)[-+]?(\s?(€|EUR))?$/.exec(value)?.[1]?.length ?? 0;
+  const digits = /[.,](\d+)[-+]?$/.exec(value)?.[1]?.length ?? 0;
   return digits === 3 ? 0 : digits;
 }
 
+const withoutCurrency = (value: string) => value.replace(/\s?(€|EUR)$/, "");
+
 /** Vergleicht den letzten Betrag oder Tag mit denen darüber: Schreibt die Bank alle gleich lang, ist ein kürzerer abgebrochen. */
-function valueEnd(earlier: string[], value: string): Truncation | null {
-  if (/(^\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})$/.test(value)) return null;
+function valueEnd(above: string[], value: string): Truncation | null {
+  // Ein vollständiger Tag, auch mit Uhrzeit dahinter
+  if (/^\d{4}-\d{2}-\d{2}|\d{2}[./]\d{2}[./]\d{4}$/.test(value)) return null;
   const cut = { cut: `der Wert ${zitat(value)} hört mittendrin auf` };
-  const digits = lastDigits(value);
+  const earlier = above.map(withoutCurrency);
+  const amount = withoutCurrency(value);
+  const digits = lastDigits(amount);
   const usual = new Set(earlier.map(lastDigits));
   if (usual.size === 1 && !usual.has(digits) && digits < Math.max(...usual)) return cut;
   const signed = earlier.filter((v) => /[-+]$/.test(v)).length;
-  if (signed > 0 && !/[-+]$/.test(value)) return signed === earlier.length ? cut : { unsure: value };
+  if (signed > 0 && !/[-+]$/.test(amount)) return signed === earlier.length ? cut : { unsure: value };
   return usual.size > 0 && digits >= Math.max(2, ...usual) ? null : { unsure: value };
+}
+
+/** Ohne Währung nimmt Haben Euro an; ob sie fehlt, sagen nur die Zeilen darüber. */
+function currencyEnd(above: string[], last: string[]): Truncation | null {
+  const value = last.at(-1)!.trim();
+  if (/^[A-Za-z]{3}$/.test(value)) return null;
+  const filled = above.filter((v) => v !== "").length;
+  if (value !== "") return filled === above.length ? { cut: `die Währung ${zitat(value)} hört mittendrin auf` } : null;
+  if (above.length > 0 && filled === 0) return null;
+  return above.length > 0 && filled === above.length ? { cut: "die Währung fehlt" } : { unsure: last.findLast((v) => v.trim() !== "")! };
 }
 
 /** Endet die Datei ohne Zeilenumbruch und ohne Anführungszeichen in einem Feld, entscheidet der Vergleich mit den Zeilen darüber. */
@@ -43,9 +58,7 @@ function fieldEnd(earlier: string[][], last: string[], { currencyColumn, valueCo
   const column = last.length - 1;
   const above = earlier.map((row) => (row[column] ?? "").trim());
   const value = last[column]!.trim();
-  if (column === currencyColumn && !/^[A-Za-z]{3}$/.test(value) && above.every((v) => v !== "")) {
-    return { cut: value === "" ? "die Währung fehlt" : `die Währung ${zitat(value)} hört mittendrin auf` };
-  }
+  if (column === currencyColumn) return currencyEnd(above, last);
   if (!valueColumns.includes(column) || value === "") return null;
   return valueEnd(
     above.filter((v) => v !== ""),

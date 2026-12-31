@@ -50,6 +50,16 @@ describe("Datei eines bekannten Formats, die mitten in einer Zeile endet (#4420)
     expect(() => parseStatement(bytes(`${C24_KOPF}\n${C24_ZEILE.slice(0, C24_ZEILE.lastIndexOf(","))}`))).toThrow(/bricht in Zeile 2 ab/);
   });
 
+  it("nimmt eine einzige Zeile mit leerer letzter Spalte, auch wenn der Kopf ganz in Anführungszeichen steht (N26)", () => {
+    const [kopf, , zeile] = new TextDecoder().decode(fixture("n26.csv")).split(/\r?\n/);
+    expect(zeile).toMatch(/,$/);
+    expect(parseStatement(bytes(`${kopf}\n${zeile}`)).transactions).toHaveLength(1);
+  });
+
+  it("nimmt eine Datei mit Leerzeichen hinter dem letzten Zeilenumbruch", () => {
+    expect(parseStatement(bytes(`${DKB_VOLL}\n `)).transactions).toHaveLength(2);
+  });
+
   it("sagt, wenn der Kontostand am Ende der Datei fehlt (Deutsche Bank)", () => {
     const text = new TextDecoder().decode(fixture("deutsche-bank-group.csv"));
     const ohneFuss = text.slice(0, text.lastIndexOf("Kontostand;"));
@@ -203,14 +213,15 @@ describe("Datei mit zugeordneten Spalten, die mitten in einer Zeile endet (#4420
     ["gleich viele Nachkommastellen", ["-11,90", "-1.234,56"]],
     ["mehr Nachkommastellen als darüber", ["500", "1.200", "12,50"]],
     ["nachgestelltes Minus", ["11,90-", "15,00-"]],
+    ["nachgestelltes Minus vor der Währung", ["11,90- EUR", "15,00- EUR"]],
   ])("sagt nichts, wenn der letzte Betrag vollständig ist: %s", (_fall, werte) => {
     const { betraege, warnungen } = betragLetzter(...werte);
     expect(betraege).toHaveLength(werte.length);
     expect(warnungen).toEqual([]);
   });
 
-  it("macht aus einem Ausgang keinen Eingang, wenn das nachgestellte Minus fehlt", () => {
-    const { betraege, warnungen } = betragLetzter("11,90-", "15,00");
+  it.each(["11,90-", "11,90- EUR"])("macht aus einem Ausgang keinen Eingang, wenn das nachgestellte Minus fehlt: %s", (davor) => {
+    const { betraege, warnungen } = betragLetzter(davor, "15,00");
     expect(betraege).toEqual([-1190]);
     expect(warnungen).toEqual([expect.stringContaining("der Wert „15,00“ hört mittendrin auf")]);
   });
@@ -230,6 +241,31 @@ describe("Datei mit zugeordneten Spalten, die mitten in einer Zeile endet (#4420
     const { betraege, warnungen } = ohneBetrag(voll.slice(0, -3));
     expect(betraege).toEqual([-1190]);
     expect(warnungen).toEqual([expect.stringContaining("die Währung fehlt")]);
+  });
+
+  it.each([
+    ["einzige Zeile", "", [-1500], ["hinter „-15,00“ ohne Zeilenumbruch"]],
+    [
+      "darüber nur manchmal",
+      "01.10.2026;Hosting AG;-11,90;EUR\n01.10.2026;Hosting AG;-12,90;\n",
+      [-1190, -1290, -1500],
+      ["hinter „-15,00“ ohne Zeilenumbruch"],
+    ],
+    ["darüber nie", "01.10.2026;Hosting AG;-11,90;\n", [-1190, -1500], []],
+  ])("übernimmt eine Zeile mit leerer Währung und bittet um einen Vergleich, wenn sie fehlen könnte: %s", (_fall, davor, betraege, hinweise) => {
+    expect(ohneBetrag(`Buchungstag;Empfänger;Betrag;Währung\n${davor}02.10.2026;Papier GmbH;-15,00;`)).toEqual({
+      betraege,
+      warnungen: hinweise.map((h) => expect.stringContaining(h)),
+    });
+  });
+
+  it.each(["02.10.2026", "02/10/2026", "2026-10-02", "2026-10-02T12:30:00"])("sagt nichts zu einem vollständigen Tag in der einzigen Zeile: %s", (tag) => {
+    expect(ohneBetrag(`Empfänger;Betrag;Buchungstag\nPapier GmbH;-15,00;${tag}`)).toEqual({ betraege: [-1500], warnungen: [] });
+  });
+
+  it("nimmt eine letzte Zeile, die wie jede darüber kürzer ist als der Kopf", () => {
+    const voll = `Buchungstag;Betrag;Empfänger;Notiz\n01.10.2026;-11,90;"Hosting AG"\n02.10.2026;-15,00;"Papier GmbH"`;
+    expect(ohneBetrag(voll)).toEqual({ betraege: [-1190, -1500], warnungen: [] });
   });
 
   it("liest die übrigen Zeilen richtig, wenn die Datei mitten in einem Umlaut endet", () => {

@@ -70,6 +70,29 @@ describe.skipIf(!testDatabaseUrl)("Erster Dateiimport eines Kontos (Postgres, #4
     expect((await bank.importStatement(actor, datei, konto.id)).ersterImport).toMatchObject({ anzahl: 4 });
   });
 
+  const n26 = (tag: string) =>
+    new TextEncoder().encode(
+      `"Booking Date","Value Date","Partner Name","Partner Iban",Type,"Payment Reference","Account Name","Amount (EUR)","Original Amount","Original Currency","Exchange Rate"\n${tag},${tag},"Kundin A",,"Credit Transfer","Rechnung","Hauptkonto",100.00,,,\n`,
+    );
+
+  it("nennt nach einem Import mit Umsätzen, aber ohne Endsaldo nichts mehr (N26)", async () => {
+    const konto = await bank.createAccount(actor, { name: "N26", iban: IBAN });
+    const lade = (tag: string) => bank.importStatement(actor, { bytes: n26(tag), filename: `${tag}.csv` }, konto.id);
+    expect((await lade("2026-10-01")).ersterImport).toMatchObject({ anzahl: 1 });
+    const zweiter = await lade("2026-10-02");
+    expect(zweiter.added).toBe(1);
+    expect(zweiter.ersterImport).toBeUndefined();
+  });
+
+  it("nennt nach einem leeren Auszug mit Endsaldo nichts mehr: An ihm zeigt sich, ob Umsätze fehlen", async () => {
+    const konto = await bank.createAccount(actor, { name: "Girokonto", iban: IBAN });
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, closing_balance, added, skipped)
+      values (${konto.id}, 'leer.csv', 'leer', 'camt053', '2020-01-01', '2020-01-31', 10000, 0, 0)`;
+    const datei = await bank.importStatement(actor, { bytes: n26("2026-10-01"), filename: "n26.csv" }, konto.id);
+    expect(datei.added).toBe(1);
+    expect(datei.ersterImport).toBeUndefined();
+  });
+
   it("nennt die Eckdaten auch, wenn vorher Umsätze von Hand eingetragen sind", async () => {
     const konto = await bank.createAccount(actor, { name: "Girokonto", iban: IBAN });
     const { umsatzEintragen } = await import("./von-hand.ts");
