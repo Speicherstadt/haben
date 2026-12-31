@@ -1,10 +1,10 @@
 import { computeInvoiceTotals, gleichgestellteKonten, invoicePosting, type TaxTreatment } from "@haben/core";
 import { describe, expect, it } from "vitest";
+import { encodeCp1252 } from "./cp1252.ts";
 import {
   buildDatevBuchungsstapel,
   DATEV_AUTOMATIC_ACCOUNTS,
   DATEV_COLUMNS,
-  encodeCp1252,
   splitEntry,
   type DatevExportEntry,
   type DatevExportHeader,
