@@ -2,7 +2,7 @@ import { betragFeld, kopfAktion, nachweisWaehlen, summen } from "./dauerbeleg.ts
 import { bruttoFeld, kategorieFeld, satzFeld } from "./beleg-positionen.ts";
 import { waehleKategorie } from "./kategorie.ts";
 import { formatDate } from "../src/lib/format.ts";
-import { pickOption } from "./pick-option.ts";
+import { pickTaxRate } from "./pick-tax-rate.ts";
 import { addDays, addMonthsAnchored } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
@@ -330,7 +330,7 @@ test("Rechnung über ein Jahr: Dauerbeleg vorschlagen, anlegen und die Rechnung 
   await page.getByLabel("Belegdatum", { exact: true }).fill(von);
   await waehleKategorie(kategorieFeld(page), "versicherung");
   await bruttoFeld(page).fill("1.190,00");
-  await pickOption(satzFeld(page), "0 %");
+  await pickTaxRate(satzFeld(page), "0");
   await rechnungSpeichern();
   await expect(hinweis).toBeHidden();
   await page.getByLabel("Leistung von", { exact: true }).fill(von);
