@@ -40,9 +40,9 @@ In der Liste haben Auftragsbestätigungen **PDF herunterladen**, **Drucken** und
 - Die **auf Abruf** sendest du am angenommenen Angebot unter **Per E-Mail**, solange es dazu keine festgeschriebene gibt. Der Versand steht beim Angebot.
 
 > [!NOTE]
-> Haben speichert das PDF auf Abruf nicht. Eine versendete Auftragsbestätigung ist ein Handelsbrief und sechs Jahre aufzubewahren (§ 147 Abs. 1 Nr. 3 AO, § 257 Abs. 1 Nr. 3 HGB): Schreib sie vor dem Senden fest oder hebe die Kopie aus deinem Postfach auf.
+> Haben speichert das PDF auf Abruf nicht. Eine versendete Auftragsbestätigung ist ein Handels- oder Geschäftsbrief und sechs Jahre aufzubewahren (§ 147 Abs. 1 Nr. 3 AO, § 257 Abs. 1 Nr. 3 HGB): Schreib sie vor dem Senden fest, oder wähle **Blindkopie an mich** und hebe die Kopie auf.
 
-Kam die E-Mail nicht an, kann Haben das [an der Bestätigung melden](rechnungen-versenden.md#nicht-zugestellt).
+Kam die E-Mail nicht an, kann Haben das [an der Bestätigung melden](rechnungen-versenden.md#nicht-zugestellt), auf Abruf am Angebot.
 
 ## Positionen und Teilmengen bestätigen
 

@@ -76,7 +76,13 @@ export {
 } from "./ratenzahlung-aendern.ts";
 export { loadRatenzahlungPdf, ratenzahlungenZu } from "./ratenzahlung-schreiben.ts";
 export { ratenzahlungMailDraft, sendRatenzahlungMail } from "./ratenzahlung-mail.ts";
-export { bestaetigungMailDraft, confirmationsSentByMail, mailsForConfirmation, sendBestaetigungMail } from "./order-confirmation-mail.ts";
+export {
+  bestaetigungMailDraft,
+  bestaetigungMailSchema,
+  confirmationsSentByMail,
+  mailsForConfirmation,
+  sendBestaetigungMail,
+} from "./order-confirmation-mail.ts";
 export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
 export { type ManualDispatch, manualDispatchesFor, manualDispatchSchema, markDispatched, unmarkDispatched } from "./manual-dispatch.ts";
 export {

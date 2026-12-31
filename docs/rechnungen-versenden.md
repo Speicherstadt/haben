@@ -133,7 +133,8 @@ Der Hinweis verschwindet, sobald
 
 - dieselbe E-Mail erneut hinausgeht, bei Mahnungen dieselbe Stufe,
 - du auf **Abhaken** klickst,
-- die Rechnung storniert oder das Angebot ersetzt oder beantwortet ist.
+- die Rechnung storniert oder das Angebot ersetzt oder beantwortet ist,
+- bei der Auftragsbestätigung auf Abruf die Annahme zurückgenommen ist oder eine festgeschriebene hinausging.
 
 Im Verlauf bleibt die E-Mail „Gesendet“. [Ohne Hinweis heißt nicht „angekommen“](einrichtung-email.md#unzustellbare-e-mails).
 

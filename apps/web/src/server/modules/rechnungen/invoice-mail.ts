@@ -346,6 +346,8 @@ export async function mailsForQuote(quoteId: string) {
       subject: schema.mailLog.subject,
       ok: schema.mailLog.ok,
       error: schema.mailLog.error,
+      sentFolder: schema.mailLog.sentFolder,
+      sentFolderError: schema.mailLog.sentFolderError,
       attachments: schema.mailLog.attachments,
       createdAt: schema.mailLog.createdAt,
     })

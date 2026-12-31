@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { db, schema } from "../../db/index.ts";
 import { copyAddress, MailError, mitSignatur, send } from "../mail/index.ts";
-import { blindCopy, type OutgoingMail, outgoingMailSchema, pflichtangaben, signaturVorschau } from "./invoice-mail.ts";
-import { ansprechpartnerEmailOf, empfaengerMitQuelle } from "./mail-empfaenger.ts";
+import { blindCopy, outgoingMailSchema, pflichtangaben, signaturVorschau } from "./invoice-mail.ts";
+import { empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { belegVersand, mailChoices, markenAbsender } from "./mail-vorlagen.ts";
 import { bestaetigungValues } from "./mail-werte.ts";
-import { loadOrderConfirmationPdf } from "./order-confirmations.ts";
+import { loadOrderConfirmationPdf, orderConfirmationsForQuote } from "./order-confirmations.ts";
 import { abrufbestaetigung, abrufbestaetigungPdf } from "./order-documents.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 
@@ -21,6 +23,13 @@ export interface BestaetigungFuerMail {
   id: string;
 }
 
+export const bestaetigungMailSchema = outgoingMailSchema.extend({
+  /** `stand` aus dem Entwurf (bestaetigungMailDraft) */
+  stand: z.string().max(100),
+});
+
+export type BestaetigungMail = z.input<typeof bestaetigungMailSchema>;
+
 async function ladeFestgeschriebene(id: string) {
   const table = schema.orderConfirmations;
   const [row] = await db.select({ contactId: table.contactId, document: table.document }).from(table).where(eq(table.id, id));
@@ -33,6 +42,9 @@ async function ladeAufAbruf(id: string) {
   // Wie beim Angebot selbst geht nur die jüngste Fassung hinaus (#1570)
   const nachfolger = await replacedByNumber(id);
   if (nachfolger) throw new MailError(`Das Angebot ist ersetzt durch ${nachfolger}; sende die jüngste Revision.`);
+  // Der Kunde soll keine zweite Bestätigung mit anderer Nummer bekommen
+  const [festgeschrieben] = await orderConfirmationsForQuote(id);
+  if (festgeschrieben) throw new MailError(`Zum Angebot ist Auftragsbestätigung ${festgeschrieben.number} festgeschrieben; sende sie von ihrer eigenen Seite.`);
   const bestaetigung = await abrufbestaetigung(id);
   const { quote, doc, datum, filename } = bestaetigung;
   return {
@@ -46,22 +58,18 @@ async function ladeAufAbruf(id: string) {
 
 const lade = ({ kind, id }: BestaetigungFuerMail) => (kind === "abrufbestaetigung" ? ladeAufAbruf(id) : ladeFestgeschriebene(id));
 
-/** Wie beim Angebot zuerst an den Ansprechpartner am Beleg, sonst nach dem Zweck „Angebote“ des Kontakts, nie an das Postfach für E-Rechnungen */
-async function empfaengerDer({ document, contactId }: Awaited<ReturnType<typeof lade>>) {
-  const ansprechpartner = ansprechpartnerEmailOf(document.buyer);
-  if (ansprechpartner) return { to: ansprechpartner, quelle: "vom Ansprechpartner am Beleg" };
-  return empfaengerMitQuelle({ buyer: document.buyer, contactId }, "angebot");
-}
+/** Ändert sich mit Auswahl, Tag der Annahme und Anschriften, denn auf Abruf entsteht das PDF erst beim Senden */
+const standOf = (document: object) => createHash("sha256").update(JSON.stringify(document)).digest("hex");
 
 /** Vorschlag für das Formular: Empfänger, Betreff und Text aus der Vorlage in der Sprache der Bestätigung */
 export async function bestaetigungMailDraft(quelle: BestaetigungFuerMail, senderName = "") {
-  const bestaetigung = await lade(quelle);
-  const { document, filename } = bestaetigung;
+  const { document, contactId, filename } = await lade(quelle);
   const language = document.language ?? "de";
   const versand = await belegVersand(document);
   const { settings } = versand;
   const templates = mailChoices(versand, "auftragsbestaetigung", language, bestaetigungValues(document), senderName);
-  const empfaenger = await empfaengerDer(bestaetigung);
+  // Wie das Angebot an Ansprechpartner oder Zweck „Angebote“, nie an das Postfach für E-Rechnungen
+  const empfaenger = await empfaengerMitQuelle({ buyer: document.buyer, contactId }, "angebot");
   return {
     to: empfaenger.to,
     empfaengerQuelle: empfaenger.quelle,
@@ -72,15 +80,18 @@ export async function bestaetigungMailDraft(quelle: BestaetigungFuerMail, sender
     ansprechpartnerEmail: "",
     ...signaturVorschau(versand, language),
     attachments: [filename],
+    stand: standOf(document),
     absender: markenAbsender(versand),
     configured: Boolean(settings),
     copyPossible: copyAddress(settings) !== "",
   };
 }
 
-export async function sendBestaetigungMail(actor: string, quelle: BestaetigungFuerMail, input: OutgoingMail) {
-  const mail = outgoingMailSchema.parse(input);
+export async function sendBestaetigungMail(actor: string, quelle: BestaetigungFuerMail, input: BestaetigungMail) {
+  const mail = bestaetigungMailSchema.parse(input);
   const { document, filename, pdf, protokoll } = await lade(quelle);
+  if (mail.stand !== standOf(document))
+    throw new MailError("Die Auftragsbestätigung hat sich seit dem Öffnen geändert. Lade die Seite neu und prüfe Betrag und Text.");
   const { settings, company, marke, signatur } = await belegVersand(document);
   if (!settings) throw new MailError("Es ist kein E-Mail-Zugang eingerichtet (Einstellungen › E-Mail-Versand).");
   return send(actor, {

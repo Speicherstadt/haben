@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   bestaetigungMailDraft,
+  bestaetigungMailSchema,
   cancelScheduledMail,
   dismissUndelivered,
   dunningMailDraft,
@@ -45,7 +46,7 @@ const outgoing = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("mahnung"), id: z.uuid(), mail: outgoingMailSchema }),
   z.object({ kind: z.literal("angebot"), id: z.uuid(), mail: invoiceMailSchema, seen }),
   z.object({ kind: z.literal("nachfassen"), id: z.uuid(), mail: invoiceMailSchema }),
-  z.object({ kind: z.enum(["auftragsbestaetigung", "abrufbestaetigung"]), id: z.uuid(), mail: outgoingMailSchema }),
+  z.object({ kind: z.enum(["auftragsbestaetigung", "abrufbestaetigung"]), id: z.uuid(), mail: bestaetigungMailSchema }),
   z.object({ kind: z.literal("uebersicht"), id: z.uuid(), mail: uebersichtMailSchema }),
   z.object({ kind: z.literal("ratenzahlung"), id: z.uuid(), mail: outgoingMailSchema }),
 ]);

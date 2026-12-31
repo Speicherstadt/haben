@@ -190,11 +190,20 @@ describe("Auftragsbestätigung auf Abruf per E-Mail (#4386)", () => {
   const knopf = /<button[^>]*>Auftragsbestätigung senden<\/button>/;
 
   it("bietet das angenommene Angebot an, ohne den Versand mit dem des Angebots zu verwechseln", () => {
-    expect(seite({ quote })).toMatch(/>Angebot senden<\/button><button[^>]*>Auftragsbestätigung senden<\/button>/);
+    // Nach der Zusage ist die Bestätigung der nächste Schritt
+    expect(seite({ quote })).toMatch(/>Auftragsbestätigung senden<\/button><button[^>]*>Angebot senden<\/button>/);
     const gesendet = seite({ quote, mails: [{ ...mail, kind: "auftragsbestaetigung" }] });
     expect(gesendet).toContain("Auftragsbestätigung an einkauf@nordwerk.example");
-    expect(gesendet).toMatch(/>Angebot senden<\/button><button[^>]*>Auftragsbestätigung erneut senden<\/button>/);
-    expect(seite({ quote, mails: [{ ...mail, kind: "angebot" }] })).toMatch(/>Erneut senden<\/button><button[^>]*>Auftragsbestätigung senden<\/button>/);
+    expect(gesendet).toMatch(/>Auftragsbestätigung erneut senden<\/button><button[^>]*>Angebot senden<\/button>/);
+    // Neben ihr nennt „Erneut senden“, was hinausgeht
+    expect(seite({ quote, mails: [{ ...mail, kind: "angebot" }] })).toMatch(
+      />Auftragsbestätigung senden<\/button><button[^>]*>Angebot erneut senden<\/button>/,
+    );
+  });
+
+  it("nennt im Verlauf, wo die gesendete Mail liegt: Das PDF auf Abruf hebt Haben nicht auf", () => {
+    const abgelegt = seite({ quote, mails: [{ ...mail, kind: "auftragsbestaetigung", sentFolder: "Gesendet", sentFolderError: null }] });
+    expect(abgelegt).toContain("abgelegt in „Gesendet“");
   });
 
   it.each<[string, Record<string, unknown>]>([

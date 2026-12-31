@@ -122,12 +122,14 @@ function useMailFormState(kind: MailKind, id: string) {
   };
 }
 
-/** Auftragsbestätigung, Mahnung und Ratenzahlung haben keine Anhänge zur Auswahl; die Übersicht nennt den angezeigten Stand, damit nur geht, was man gesehen hat */
+/** Auftragsbestätigung, Mahnung und Ratenzahlung haben keine Anhänge zur Auswahl; Auftragsbestätigung und Übersicht nennen den angezeigten Stand, damit nur geht, was man gesehen hat */
 function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[], seen: SeenMail) {
   const { to, subject, body, copyToMe, ansprechpartnerCopy, draft } = state;
   const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
-  if (kind === "mahnung" || kind === "ratenzahlung" || kind === "auftragsbestaetigung" || kind === "abrufbestaetigung") return { kind, id, mail };
-  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand: draft && "stand" in draft ? draft.stand : "" } };
+  const stand = draft && "stand" in draft ? draft.stand : "";
+  if (kind === "mahnung" || kind === "ratenzahlung") return { kind, id, mail };
+  if (kind === "auftragsbestaetigung" || kind === "abrufbestaetigung") return { kind, id, mail: { ...mail, stand } };
+  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand } };
   return { kind, id, mail: { ...mail, attachmentIds }, seen };
 }
 

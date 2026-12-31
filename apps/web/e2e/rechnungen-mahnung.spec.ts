@@ -118,7 +118,7 @@ test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen läss
   await expect(meldung).toBeInViewport();
   const label = (hour: number) => sendTimeLabel(berlinInstant(termin, hour)!, new Date());
   await expect(karte).toContainText(`Geplant für ${label(8)}`);
-  await expect(karte).toContainText("An einkauf@rheinpixel.example");
+  await expect(karte).toContainText("Angebot an einkauf@rheinpixel.example");
   await expect(hinweis).toBeVisible();
   await expect(karte.getByRole("button", { name: "Angebot senden" })).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);
@@ -316,11 +316,7 @@ test("Auftragsbestätigung senden: am angenommenen Angebot und an der festgeschr
   await expect(karte).toContainText("Auftragsbestätigung an einkauf@rheinpixel.example");
 
   // Festgeschrieben hat sie eine eigene Nummer und geht von ihrer Seite hinaus, nicht mehr vom Angebot
-  await formular
-    .getByRole("link", { name: "Bestätigung festschreiben" })
-    .or(karte.getByRole("link", { name: "Bestätigung festschreiben" }))
-    .first()
-    .click();
+  await karte.getByRole("link", { name: "Bestätigung festschreiben" }).click();
   await page.waitForURL(/auftragsbestaetigungen\/neu/);
   await warteAufSeite(page);
   await page.getByRole("button", { name: "Festschreiben" }).click();

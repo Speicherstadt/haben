@@ -1,42 +1,18 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { Fragment, useState } from "react";
-import { AttachmentNames } from "../../../components/AttachmentNames.tsx";
+import { MailVerlauf } from "../../../components/MailVerlauf.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { focusOpenMail, isOpen, OPEN_MAIL_ID, ScheduledMailEntry } from "../../../components/ScheduledMail.tsx";
 import { SendMailForm } from "../../../components/SendMail.tsx";
-import { OutcomeStatus } from "../../../components/Status.tsx";
 import { UndeliveredMails } from "../../../components/UndeliveredMails.tsx";
-import { formatDateTime } from "../../../lib/format.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { useVertrieb } from "../../../lib/use-rolle.tsx";
 import type { Notice } from "../../../lib/use-action.ts";
 import type { Detail } from "./-finales-angebot.tsx";
 
-const KNOPF_ID = { angebot: OPEN_MAIL_ID, nachfassen: "mail-nachfassen", abrufbestaetigung: "mail-auftragsbestaetigung" };
+/** In der Reihenfolge der Knöpfe: Nach der Zusage ist die Auftragsbestätigung der nächste Schritt */
+const KNOPF_ID = { abrufbestaetigung: "mail-auftragsbestaetigung", angebot: OPEN_MAIL_ID, nachfassen: "mail-nachfassen" };
 type Art = keyof typeof KNOPF_ID;
-
-/** Bisheriger Versand des Angebots, auch gescheiterter */
-function MailLog({ mails }: Pick<Detail, "mails">) {
-  if (mails.length === 0)
-    return (
-      <p className="small muted" style={{ margin: 0 }}>
-        Noch nicht per E-Mail versendet.
-      </p>
-    );
-  return mails.map((m) => (
-    <div key={m.id} className="history-row">
-      <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-        {m.kind === "auftragsbestaetigung" ? "Auftragsbestätigung an" : "An"} {m.recipient}
-        <span className="small muted" style={{ display: "block" }}>
-          {formatDateTime(m.createdAt)}
-          {!m.ok && ` · ${m.error}`}
-        </span>
-        <AttachmentNames names={m.attachments} />
-      </div>
-      <OutcomeStatus ok={m.ok}>{m.ok ? (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet") : "Fehlgeschlagen"}</OutcomeStatus>
-    </div>
-  ));
-}
 
 /** Die Auftragsbestätigung auf Abruf geht vom Angebot hinaus (#4386), eine festgeschriebene von ihrer eigenen Seite */
 function useBestaetigungSendbar({ quote, orderConfirmations }: Pick<Detail, "quote" | "orderConfirmations">) {
@@ -48,8 +24,9 @@ function useBestaetigungSendbar({ quote, orderConfirmations }: Pick<Detail, "quo
 function Knoepfe({ arten, mails, open }: Pick<Detail, "mails"> & { arten: Art[]; open: (art: Art) => void }) {
   if (arten.length === 0) return null;
   const bestaetigt = mails.some((m) => m.ok && m.kind === "auftragsbestaetigung");
+  const erneut = arten.includes("abrufbestaetigung") ? "Angebot erneut senden" : "Erneut senden";
   const text = {
-    angebot: mails.some((m) => m.ok && m.kind !== "auftragsbestaetigung") ? "Erneut senden" : "Angebot senden",
+    angebot: mails.some((m) => m.ok && m.kind !== "auftragsbestaetigung") ? erneut : "Angebot senden",
     nachfassen: "Nachfassen",
     abrufbestaetigung: bestaetigt ? "Auftragsbestätigung erneut senden" : "Auftragsbestätigung senden",
   };
@@ -100,7 +77,11 @@ export function MailCard({ data }: { data: Pick<Detail, "quote" | "mails" | "sch
     <section className="card" aria-labelledby="mail-heading">
       <h2 id="mail-heading">Per E-Mail</h2>
       <UndeliveredMails kind="angebot" id={quote.id} mails={undelivered} titel={(m) => UNZUSTELLBAR[m.kind] ?? "Angebot"} onDismissed={setMailNotice} />
-      <MailLog mails={mails} />
+      <MailVerlauf
+        mails={mails}
+        titel={(m) => (m.kind === "auftragsbestaetigung" ? "Auftragsbestätigung" : "Angebot")}
+        gesendet={(m) => (m.kind === "nachfassen" ? "Nachgefasst" : "Gesendet")}
+      />
       <NoticeBanner notice={mailNotice} />
       {/* Beim Nachfassen und bei der Auftragsbestätigung bleibt er stehen: Es ist eine weitere E-Mail und ändert ihn nicht */}
       {scheduledMail && mailing !== "angebot" && (
