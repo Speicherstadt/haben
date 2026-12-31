@@ -59,6 +59,12 @@ describe("Kacheln der Konten", () => {
     expect(kacheln([alt])).toBe("");
   });
 
+  it("zeigt bei zwei stillgelegten Konten nur „Alle Konten“ (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30", offen: 0 });
+    const zweit = karte({ id: "zweit", name: "Zweitkonto", closedOn: "2026-10-31", offen: 0 });
+    expect(text(kacheln([alt, zweit]))).toBe("|Alle Konten|2 Konten|");
+  });
+
   it("nennen Name, Zeit, Saldo und offene Umsätze", () => {
     expect(text(kacheln([karte()]))).toBe("|Girokonto|aktualisiert |06:00|1.234,56\u00a0€|3 offen|");
   });

@@ -121,7 +121,7 @@ export function StillgelegteKonten({
             <li
               key={account.id}
               className="table-row"
-              style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}
+              style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", overflowWrap: "anywhere" }}
             >
               <span>
                 <Link to="/bank" search={{ konto: account.id, filter: "alle" }}>
