@@ -1,0 +1,14 @@
+# systemd öffnet die Ports und reicht sie an den Caddy weiter. Mit PublishPort= nähme Podman ohne root die Verbindungen
+# über einen eigenen Prozess an, und Caddy und Haben sähen jeden Besucher unter derselben Adresse: Alle teilten sich eine
+# Grenze für Anmeldeversuche. Gehört nach ~/.config/systemd/user/, andere Ports trägst du hier ein.
+[Unit]
+Description=Haben – Ports von Caddy
+
+[Socket]
+# Die Reihenfolge zählt: Im Caddyfile heißen sie fd/3, fd/4 und fdgram/5
+ListenStream=80
+ListenStream=443
+# HTTP/3 (QUIC); ohne fällt der Browser auf HTTP/2 zurück
+ListenDatagram=443
+# IPv4 und IPv6, auch wenn das System beides trennt (net.ipv6.bindv6only)
+BindIPv6Only=both

@@ -57,7 +57,7 @@ Nötig ist Podman 5.0 oder neuer, ältere Versionen übergehen das Drop-in.
 
 Richte die Testinstanz in einer Root-Shell (`sudo -i`) nach [Podman Quadlets](https://haben.app/installation-quadlets.html#podman-quadlets) ein, mit diesen Unterschieden:
 
-- Die Quadlets liegen in `/etc/containers/systemd/`, `haben-backup.timer` in `/etc/systemd/system/`. `%h` und `~` sind `/root`.
+- Die Quadlets liegen in `/etc/containers/systemd/`, `haben-backup.timer` und `haben-caddy.socket` in `/etc/systemd/system/`. `%h` und `~` sind `/root`.
 - `systemctl` und `journalctl` laufen ohne `--user`. `loginctl enable-linger` und die Freigabe der Ports unter 1024 entfallen.
 
 Vor dem ersten Start von `haben-db` kommen das Drop-in [haben-db-sperre.conf](https://github.com/Speicherstadt/haben/blob/main/deploy/quadlet/haben-db-sperre.conf) und die drei Dateien für den TLS-Port als Secrets dazu. `$RAW` ist die Adresse aus der Anleitung:
@@ -86,14 +86,14 @@ Das Drop-in gibt `haben-db` `SYS_ADMIN`, `SYS_RESOURCE` und `MKNOD`, schaltet Ap
 - **Trennung vom Host:** Root in `haben-db` ist mit diesen Rechten root auf dem Host. Wer aus `haben-backup` oder `haben-caddy` ausbricht, ist es auch.
 - **Eigene Nutzer-IDs:** Die App läuft auf dem Host als Nutzer mit der ID 1000, oft der erste angelegte, Postgres mit der ID 999. Wer dort dieselbe ID hat, liest den `HABEN_ENCRYPTION_KEY` der App oder die geöffnete Datenbank mit.
 - **Abgeschottetes Netz:** Jeder Nutzer des Hosts und ohne Firewall auch andere Rechner im selben Netz erreichen die Container über ihre Adresse. Vor 5432 und 5433 stehen nur Datenbankpasswort und Token. Port 3000 der App hat kein HTTPS, und wer ihn direkt erreicht, umgeht mit gefälschtem `X-Forwarded-For` die Grenze für Anmeldeversuche.
-- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 443` wirken darauf nicht; prüfe von außen, welche Ports offen sind. Ein aktives `ufw` sperrt die Container voneinander und nach außen ab, bis es diese Regeln kennt:
+- **Firewall wie bisher:** Verbindungen der Container gelten als weitergeleitet, nicht als eingehend. Regeln wie `ufw allow 3000` wirken darauf nicht; prüfe von außen, welche Ports offen sind. Nur die Ports von Caddy öffnet systemd auf dem Host, dafür gelten solche Regeln. Ein aktives `ufw` sperrt die Container voneinander und nach außen ab, bis es diese Regeln kennt:
 
   ```sh
   bridge=$(podman network inspect haben --format '{{.NetworkInterface}}')
   ufw allow in on "$bridge" to any port 53                       # Namen der Container
   ufw route allow in on "$bridge"                                # Verbindungen nach außen
-  ufw route allow out on "$bridge" to any port 80,443 proto tcp  # Caddy
-  ufw route allow out on "$bridge" to any port 443 proto udp     # Caddy, HTTP/3
+  ufw allow 80,443/tcp                                           # Caddy
+  ufw allow 443/udp                                              # Caddy, HTTP/3
   ```
 
 Das [Werkzeug für Instanzen](https://haben.app/installation-instanzen-werkzeug.html#mit-podman-quadlets) kennt den Testbetrieb nicht.

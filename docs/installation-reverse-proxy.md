@@ -44,7 +44,7 @@ Läuft dein Proxy direkt auf dem Host statt in einem Container, nimmst du die Va
 
 ## Quadlets
 
-`haben-caddy.container`, `haben-caddy.volume` und das `Caddyfile` nicht ablegen und nur `haben-db` und `haben-app` starten. Die App hängt im Netz `haben`:
+`haben-caddy.container`, `haben-caddy.socket`, `haben-caddy.volume` und das `Caddyfile` nicht ablegen und nur `haben-db` und `haben-app` starten. Die App hängt im Netz `haben`:
 
 - Proxy als Podman-Container: ihn zusätzlich in das Netz `haben` hängen. In seiner Quadlet-Datei eine weitere Zeile `Network=haben.network`, sonst `podman network connect haben DEIN_PROXY_CONTAINER`. Weiterleiten an `haben-app:3000`.
 - Proxy auf dem Host: in `haben-app.container` die Zeile `PublishPort=127.0.0.1:3000:3000` ergänzen und an `127.0.0.1:3000` weiterleiten.
@@ -81,9 +81,9 @@ Die Beispiele gelten für Apache 2.4, nginx 1.30, Nginx Proxy Manager 2.16, Trae
 </VirtualHost>
 ```
 
-**Caddy:** Den Block aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen.
+**Caddy:** Den Block der Domain (ab `haben.example.de {`) aus `deploy/Caddyfile` des verwendeten Releases in dein Caddyfile übernehmen, mit deiner Domain (bei Caddy direkt auf dem Host `reverse_proxy 127.0.0.1:3000`), und `caddy reload` ausführen.
 
-Die globale Option `servers { 0rtt off }` vom Anfang der Datei gehört in den globalen Block deines Caddyfile, falls es schon einen hat. Sie braucht Caddy 2.11; ein älterer startet mit ihr nicht. Sie wirkt erst nach einem Neustart von Caddy, `caddy reload` behält den laufenden HTTP/3-Listener samt 0-RTT.
+Von den globalen Optionen am Anfang der Datei gehört nur `servers { 0rtt off }` in den globalen Block deines Caddyfile. Fehlt er, leg ihn ganz oben an. Die Option braucht Caddy 2.11; ein älterer startet mit ihr nicht. Sie wirkt erst nach einem Neustart von Caddy, `caddy reload` behält den laufenden HTTP/3-Listener samt 0-RTT.
 
 **nginx:** Zertifikat wie für deine anderen Seiten (etwa certbot). Wichtig sind `client_max_body_size` (Standard ist 1 MB) und die `proxy_set_header`-Zeilen:
 
@@ -204,6 +204,7 @@ Haben läuft hinter dem Proxy von Cloudflare (orangene Wolke) und hinter einem C
 		trusted_proxies static <NETZE_VON_CLOUDFLARE>
 		client_ip_headers CF-Connecting-IP
 	}
+	# … übrige Optionen unverändert
 }
 
 haben.example.de {
