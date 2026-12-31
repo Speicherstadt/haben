@@ -50,7 +50,7 @@ Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger a
 
 Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt.
 
-[Zahlungserinnerung und Mahnung](rechnungen-mahnen.md) sowie das [Schreiben zur Ratenzahlung](rechnungen-raten.md) gehen an den Empfänger der Rechnung. Fehlt sein Name, die Straße, die Postleitzahl oder der Ort, nennt Haben den Grund und erstellt kein Schreiben.
+[Zahlungserinnerung und Mahnung](rechnungen-mahnen.md) sowie das [Schreiben zur Ratenzahlung](rechnungen-raten.md) gehen an den Empfänger der Rechnung. Fehlt sein Name, die Straße, die Postleitzahl oder der Ort, nennt Haben den Grund und erstellt kein Schreiben. Das gilt auch bei einem ungültigen Ländercode oder Zeichen, die sich nicht drucken lassen.
 
 Für die E-Mail schlägt Haben nur die Adresse des Empfängers vor. Fehlt sie, stehen dort mehrere Adressen oder gehört sie zum Sammelkontakt, bleibt das Feld leer. Auch wenn du die Adresse selbst einträgst, kannst du das Schreiben nicht an ein Postfach des Sammelkontakts schicken.
 

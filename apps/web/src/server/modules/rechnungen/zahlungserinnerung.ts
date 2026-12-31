@@ -1,4 +1,4 @@
-import { addDays, type Cents, ERINNERUNG_TAGE_VORGABE, erinnerungFaellig, erinnerungHindernis } from "@haben/core";
+import { addDays, type Cents, ERINNERUNG_TAGE_VORGABE, erinnerungFaellig, erinnerungHindernis, kontaktMitEmpfaenger } from "@haben/core";
 import { and, desc, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
@@ -25,7 +25,7 @@ export interface MahnBankstand {
   /** Bis zu welchem Tag Haben alle Umsätze eines dieser Konten ab einem Tag kennt; null, wenn schon der Anfang fehlt */
   umsaetzeBis: (ibans: readonly string[]) => Promise<(iban: string, seit: string) => string | null>;
   /** Rechnungen, zu denen ein nicht zugeordneter Eingang passen kann */
-  wartendeEingaenge: (rechnungen: readonly (ZuMahnendeRechnung & { id: string })[]) => Promise<ReadonlySet<string>>;
+  wartendeEingaenge: (rechnungen: readonly (ZuMahnendeRechnung & { id: string; empfaengerName: string | null })[]) => Promise<ReadonlySet<string>>;
 }
 
 export interface Erinnerung {
@@ -158,12 +158,19 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
   const wartend = await bank.wartendeEingaenge(
     geprueft
       .filter((g) => !g.hindernis)
-      .map(({ rechnung: r }) => ({ id: r.id, number: r.number!, paymentReference: r.paymentReference, open: r.open, raten: ratenbetraege(r, today) })),
+      .map(({ rechnung: r, fakten }) => ({
+        id: r.id,
+        empfaengerName: fakten.empfaengerName,
+        number: r.number!,
+        paymentReference: r.paymentReference,
+        open: r.open,
+        raten: ratenbetraege(r, today),
+      })),
   );
   return geprueft.map(({ rechnung: r, fakten, hindernis }) => ({
     id: r.id,
     number: r.number!,
-    customer: r.customerLabel,
+    customer: kontaktMitEmpfaenger(r.customer, fakten.empfaengerName),
     dueDate: r.dueDate,
     open: r.faellig.betrag,
     empfaenger: fakten.empfaenger ?? "",

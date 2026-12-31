@@ -1,5 +1,5 @@
 import { kontaktwege, splitEmails } from "@haben/core";
-import type { Buyer, Empfaenger } from "@haben/dokumente";
+import { type Buyer, type Empfaenger, isPrintable, LAENDERCODES } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { mitKontaktanschrift } from "./invoice-document.ts";
@@ -9,10 +9,13 @@ import { adresseVomBeleg, empfaengerMitQuelle } from "./mail-empfaenger.ts";
 import { gespeicherterEmpfaenger, type EmpfaengerBeleg } from "./sammelkontakt-empfaenger.ts";
 
 /** Für einen Brief braucht auch ein Kleinbetrag eine vollständige Anschrift. */
-function anschriftFehlt(e?: Empfaenger): string | null {
+function anschriftFehlt(e: Empfaenger | undefined, land: string): string | null {
   if (!e?.name.trim()) return "Auf der Rechnung am Sammelkontakt fehlt der Name des Empfängers. Schreib dem Kunden von Hand.";
   if (!e.strasse?.trim() || !e.plz?.trim() || !e.ort?.trim())
     return "Auf der Rechnung am Sammelkontakt fehlt die vollständige Anschrift des Empfängers. Für das Schreiben braucht Haben Straße, Postleitzahl und Ort.";
+  if (!LAENDERCODES.has(land)) return "Der Ländercode des Empfängers ist ungültig. Schreib dem Kunden von Hand.";
+  if (![e.name, e.strasse, e.adresszusatz, e.plz, e.ort].every((wert) => isPrintable(wert ?? "")))
+    return "Name oder Anschrift des Empfängers enthalten Zeichen, die Haben nicht drucken kann. Schreib dem Kunden von Hand.";
   return null;
 }
 
@@ -29,7 +32,8 @@ function hinterSammelkontakt(beleg: EmpfaengerBeleg, kontakt?: Briefkontakt, to?
   const amKontakt = (adresse: string) => adressen.includes(adresse.toLowerCase());
   if (splitEmails(to).some(amKontakt)) throw new InvoiceError("Gib die E-Mail-Adresse des Empfängers ein. An den Sammelkontakt geht das Schreiben nicht.");
   const email = empfaenger ? adresseVomBeleg({ empfaenger }) : "";
-  return { empfaenger, email: amKontakt(email) ? "" : email, problem: anschriftFehlt(empfaenger) };
+  const land = (empfaenger?.land || beleg.buyer?.land || "").toUpperCase();
+  return { empfaenger, land, email: amKontakt(email) ? "" : email, problem: anschriftFehlt(empfaenger, land) };
 }
 
 /** Zahlungserinnerung, Mahnung und Ratenbrief gehen an dieselbe Person (#4485), ohne Anrede oder Ansprechpartner des Sammelkontakts. */
@@ -43,7 +47,7 @@ async function briefziel(q: Db | Tx, beleg: BriefBeleg, to?: string): Promise<{ 
   if (!ziel) return { buyer: mitKontaktanschrift(buyer, kontakt), problem: null };
   if (ziel.problem) return { buyer: null, problem: ziel.problem };
   const empfaenger = ziel.empfaenger!;
-  const { name, strasse, plz, ort, adresszusatz, land } = empfaenger;
+  const { name, strasse, plz, ort, adresszusatz } = empfaenger;
   const { email } = ziel;
   return {
     problem: null,
@@ -52,7 +56,7 @@ async function briefziel(q: Db | Tx, beleg: BriefBeleg, to?: string): Promise<{ 
       strasse: strasse!,
       plz: plz!,
       ort: ort!,
-      land: (land || buyer.land).toUpperCase(),
+      land: ziel.land,
       ...(adresszusatz ? { adresszusatz } : {}),
       ...(buyer.kundennummer ? { kundennummer: buyer.kundennummer } : {}),
       ...(email ? { email } : {}),
@@ -83,8 +87,8 @@ export function mahnMail(beleg: { buyer: Buyer; contactId: string | null }) {
 /** Der frühere Versand bleibt Voraussetzung der Freigabe. Am Sammelkontakt ist er nie die Quelle der Adresse. */
 export function erinnerungsAdresse(beleg: EmpfaengerBeleg, kontakt: Briefkontakt, gesendetAn: string | null) {
   const ziel = hinterSammelkontakt(beleg, kontakt);
-  if (!ziel) return { empfaenger: gesendetAn, problem: null };
+  if (!ziel) return { empfaenger: gesendetAn, empfaengerName: null, problem: null };
   const to = ziel.email;
   const problem = ziel.problem ?? (to ? null : "Die E-Mail-Adresse des Empfängers fehlt auf der Rechnung. Mahne sie von Hand.");
-  return { empfaenger: gesendetAn ? to : null, problem };
+  return { empfaenger: gesendetAn ? to : null, empfaengerName: ziel.empfaenger?.name ?? null, problem };
 }

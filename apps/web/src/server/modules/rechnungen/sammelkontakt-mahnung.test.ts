@@ -138,6 +138,18 @@ describe.skipIf(!testDatabaseUrl)("Schreiben zu Rechnungen am Sammelkontakt (#44
     },
   );
 
+  it.each([
+    [{ ...erika, land: "Deutschland" }, /Ländercode/],
+    [{ ...erika, name: "Erika \uFFFF" }, /drucken/],
+  ] as const)("erklärt vor dem Erstellen, warum die Anschrift nicht druckbar ist (%o)", async (empfaenger, grund) => {
+    const { id } = await rechnung(empfaenger);
+    expect((await rechnungen.dunningDraft(id, heute))?.problem).toMatch(grund);
+    expect((await rechnungen.ratenzahlungVorschlag(id, heute))?.problem).toMatch(grund);
+    await expect(mahnen(id)).rejects.toThrow(grund);
+    await expect(raten(id)).rejects.toThrow(grund);
+    expect(await rechnungen.dunningsFor([id])).toEqual([]);
+  });
+
   it("bietet für Sammelkontakte auch über direkte Aufrufe keine gemeinsame Übersicht an", async () => {
     const { contactId } = await rechnung(erika);
     expect(await rechnungen.uebersichtAmKontakt(contactId, heute)).toBeNull();
@@ -146,12 +158,34 @@ describe.skipIf(!testDatabaseUrl)("Schreiben zu Rechnungen am Sammelkontakt (#44
     await expect(rechnungen.offeneRechnungenMailDraft(contactId, "", heute)).rejects.toThrow();
   });
 
-  it("liest frühere Übernahmen nur am Sammelkontakt aus dem XML und ändert die Rechnung nicht", async () => {
-    const contactId = await kontakt(false);
+  async function ausXml(contactId: string) {
     const doc = { ...sampleDocument({ number: "WS-2001", buyer: erika }), issueDate: "2026-10-02", dueDate: "2026-10-16" };
     const { xml } = await buildEInvoice({ ...doc, format: "xrechnung-cii", buyer: { ...erika, leitwegId: "991-12345-67" } });
     const datei = { bytes: new TextEncoder().encode(xml), filename: "WS-2001.xml", mimeType: "application/xml" };
-    const { id } = await fremd.adoptForeignInvoiceFile(actor, { ...(await fremd.foreignInvoiceProposal(datei)), contactId }, datei, kleinunternehmerStand);
+    return fremd.adoptForeignInvoiceFile(actor, { ...(await fremd.foreignInvoiceProposal(datei)), contactId }, datei, kleinunternehmerStand);
+  }
+  it.each([false, true])("hält die Erinnerung bei Zahlung vom Empfänger an, frühere Übernahme %s", async (alt) => {
+    const contactId = await kontakt(!alt);
+    const { id } = await ausXml(contactId);
+    await sql`update contacts set is_sammelkontakt = true, payment_reminders = true where id=${contactId}`;
+    await sql`insert into mail_log (invoice_id, kind, recipient, subject, ok) values (${id}, 'rechnung', ${erika.email}, 'Rechnung', true)`;
+    const { zahlungserinnerungen } = await import("./zahlungserinnerung.ts");
+    const { mahnBankstand, createAccount } = await import("../bank/index.ts");
+    const konto = (await createAccount(actor, { name: "Geschäftskonto", iban: "DE89370400440532013000" })).id;
+    const [batch] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped, warnings)
+      values (${konto}, 'Abruf', ${crypto.randomUUID()}, 'camt053', '2026-10-01', '2026-10-28', 1, 0, '[]'::jsonb) returning id`;
+    const abfragen = () => zahlungserinnerungen(heute, mahnBankstand);
+    expect((await abfragen()).bereit).toMatchObject([{ id, customer: "Webshop-Kunden (Erika Muster)", empfaenger: erika.email }]);
+    await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
+      values (${konto}, ${batch!.id}, '2026-10-28', 1109, 'EUR', ${erika.name}, 'Teilzahlung', ${crypto.randomUUID()})`;
+    const ergebnis = await abfragen();
+    expect(ergebnis.bereit).toEqual([]);
+    expect(ergebnis.angehalten).toMatchObject([{ id, empfaenger: erika.email }]);
+  });
+
+  it("liest frühere Übernahmen nur am Sammelkontakt aus dem XML und ändert die Rechnung nicht", async () => {
+    const contactId = await kontakt(false);
+    const { id } = await ausXml(contactId);
     const stand = () => sql`select buyer,xml from invoices where id = ${id}`;
     const vorher = await stand();
     expect(vorher[0]!.buyer).not.toHaveProperty("empfaenger");
