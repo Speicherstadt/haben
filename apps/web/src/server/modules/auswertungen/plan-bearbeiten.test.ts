@@ -63,6 +63,7 @@ describe.skipIf(!testDatabaseUrl)("Plan bearbeiten (Postgres, PR 6)", () => {
     expect(audit.some((e) => e.actor === actor && e.action === "INSERT")).toBe(true);
     expect(audit.some((e) => e.actor === actor && e.action === "UPDATE")).toBe(true);
     await expect(bearbeiten.planMonatAendern(actor, id, 2027, version, "raum", "2027-02-01", null)).rejects.toThrow(/zwischenzeitlich/);
+    await expect(neu.planNeuVorbelegung(id, 2027, version)).rejects.toThrow(/zwischenzeitlich/);
     await bearbeiten.planMonatAendern(actor, id, 2027, nullVersuch.version, "raum", "2027-02-01", null);
     geladen = (await speicher.planLaden(2027))!;
     expect(geladen.zeilen.some((z) => z.herkunft === "hand")).toBe(false);
@@ -120,7 +121,9 @@ describe.skipIf(!testDatabaseUrl)("Plan bearbeiten (Postgres, PR 6)", () => {
     const { id, version } = await anlegen();
     await expect(neu.planNeuVorbelegung(id, 2027, version)).rejects.toThrow(/vollen gebuchten Monat/);
     await sql`update business_plans set period_from = '2027-02-01'`;
-    await expect(bearbeiten.planMonatAendern(actor, id, 2027, version, "raum", "2027-02-01", 1)).rejects.toThrow(/Wirtschaftsjahr/);
+    await expect(bearbeiten.planMonatAendern(actor, id, 2027, version, "raum", "2027-02-01", 1)).rejects.toThrow(
+      /Das Wirtschaftsjahr hat sich seit dem Anlegen geändert/,
+    );
     expect((await speicher.planLaden(2027))!.version).toBe(version);
   });
 });
