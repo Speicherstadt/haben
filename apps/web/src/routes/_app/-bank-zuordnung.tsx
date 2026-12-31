@@ -29,7 +29,7 @@ import { buchungstag, ReassignmentField } from "./-bank-wiederzuordnung.tsx";
 import { FreieGegenbuchungKarte } from "./-bank-zuordnung-gegenbuchung.tsx";
 import { BesterTreffer, DirektVorschlagKarte, UmsatzKopf, ZuordnungenListe } from "./-bank-zuordnung-teile.tsx";
 import { type Gebuehr, type Optionen, useEnterOrdnetZu, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
-import { aktiveKontovorgabe, BankKostenstellenWahl, mitKostenstellenWahl } from "./-bank-kostenstellen.tsx";
+import { aktiveKontovorgabe, BankKostenstellenWahl, kostenGruppe, mitKostenstellenWahl } from "./-bank-kostenstellen.tsx";
 import { DocumentThumbnail, linkedDocument } from "./-bank-zuordnung-miniatur.tsx";
 import { HauptAktion, useFokusImPanel, useWege } from "./-bank-zuordnung-wege.tsx";
 
@@ -317,8 +317,12 @@ function Auswahl({ z }: { z: Zuordnung }) {
       )}
       {mode === "direct" && <DirektkontoWahl konto={wahl.direktkonto} onChange={wahl.setDirektkontoId} />}
       {mode === "direct" && mitKostenstellenWahl(directKind) && (directKind !== "darlehen" || wahl.darlehen.loanId) && (
-        // Je Darlehen neu, damit die Felder dessen Vorgabe zeigen
-        <BankKostenstellenWahl key={directKind === "darlehen" ? wahl.darlehen.loanId : "konto"} kostenstellen={optionen.kostenstellen} {...wahl.kosten} />
+        // Je Darlehen und für Privates neu, damit die Felder die passende Vorgabe zeigen
+        <BankKostenstellenWahl
+          key={directKind === "darlehen" ? wahl.darlehen.loanId : kostenGruppe(directKind)}
+          kostenstellen={optionen.kostenstellen}
+          {...wahl.kosten}
+        />
       )}
       {mode === "direct" && (
         <Field label="Notiz (optional)">

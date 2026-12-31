@@ -11,7 +11,7 @@ import { type Data, type Detail, itemTarget } from "./-bank-daten.ts";
 import { SplitTargetField, TeilNotiz, ZielFelder, signed } from "./-bank-aufteilen-felder.tsx";
 import { type Direktkonto, direktkontoZumBuchen } from "./-bank-eigenes-konto.tsx";
 import { ReassignmentField, reassignmentError, reassignmentId } from "./-bank-wiederzuordnung.tsx";
-import { darlehenVorgabe, mitKostenstellenWahl, sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
+import { darlehenVorgabe, kostenGruppe, mitKostenstellenWahl, sichtbareKostenwahl, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
 import { AddButton } from "../../components/AddButton.tsx";
 import type { Zuordnung } from "./-bank-zuordnung-zustand.ts";
 
@@ -176,18 +176,19 @@ function teilFuerBuchung(
 }
 
 /**
- * Zeile nach einer Änderung. Die Wahl der Kostenstellen gehört beim Darlehen zu diesem Darlehen (#3672): Ein Wechsel zum
- * oder vom Darlehen oder zu einem anderen beginnt wieder mit der Vorgabe.
+ * Zeile nach einer Änderung. Die Wahl der Kostenstellen gehört beim Darlehen zu diesem Darlehen (#3672), bei Privatem ist sie ohne
+ * Vorgabe (#4523): Ein Wechsel zwischen den Gruppen oder zu einem anderen Darlehen beginnt wieder mit der Vorgabe.
  */
 export function zeileGeaendert(row: SplitRow, patch: Partial<SplitRow>): SplitRow {
-  const zielart = patch.target !== undefined && (patch.target === "darlehen") !== (row.target === "darlehen");
+  const zielart = patch.target !== undefined && kostenGruppe(patch.target) !== kostenGruppe(row.target);
   const anderes = patch.darlehen !== undefined && patch.darlehen.loanId !== row.darlehen.loanId;
   return { ...row, ...patch, ...((zielart || anderes) && { kostenwahl: {} }) };
 }
 
-/** Vorbelegung einer Zeile: beim Darlehen die des Darlehens, sonst die des Kontos */
+/** Vorbelegung einer Zeile: beim Darlehen die des Darlehens, bei Privatem keine (#4523), sonst die des Kontos */
 function vorgabeZu(row: SplitRow, kostenstellen: Data["kostenstellen"], darlehen: DarlehenOptionen, kostenVorgabe: BankKostenwahl) {
-  return row.target === "darlehen" ? darlehenVorgabe(kostenstellen, darlehen.loans, row.darlehen.loanId) : kostenVorgabe;
+  if (row.target === "darlehen") return darlehenVorgabe(kostenstellen, darlehen.loans, row.darlehen.loanId);
+  return row.target === "privat" ? {} : kostenVorgabe;
 }
 
 export function Aufteilen({ z }: { z: Zuordnung }) {

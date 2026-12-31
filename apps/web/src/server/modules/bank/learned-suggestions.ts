@@ -2,6 +2,7 @@
 
 import {
   aufRechtsformAngeboten,
+  direktMitKostenstelle,
   learnedDirectBooking,
   type DirectSuggestion,
   type LearnedBooking,
@@ -84,7 +85,9 @@ async function allocationHistory(by: "iban" | "name", keys: string[], kontenrahm
       r.category !== null && r.tax_rate !== null
         ? { kategorie: r.category as DirektKategorie, steuersatz: r.tax_rate, ...(ownAccount ? { ownAccount } : {}) }
         : undefined;
-    const value = { kind: r.kind, ...(kategorie ? { kategorie } : ownAccount ? { ownAccount } : {}), ...(r.kost1_ids ? { kost1Ids: r.kost1_ids } : {}) };
+    // Eine KOST1 an Privatem ist freiwillig (#4523) und sagt nichts über die nächste Buchung
+    const kost1Ids = direktMitKostenstelle(r.kind) ? r.kost1_ids : null;
+    const value = { kind: r.kind, ...(kategorie ? { kategorie } : ownAccount ? { ownAccount } : {}), ...(kost1Ids ? { kost1Ids } : {}) };
     entry.kinds.push({ value, count: Number(r.count), last: r.last });
     result.set(r.key, entry);
   }

@@ -65,6 +65,9 @@ export function direktMitKostenstelle(kind: string): boolean {
   return ["kategorie", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"].includes(kind);
 }
 
+/** Dazu Privateinlage und Privatentnahme (#4523): KOST1 und KOST2 freiwillig, ohne Vorgabe des Kontos und ohne Sphäre */
+export const direktKostenstelleWaehlbar = (kind: string): boolean => kind === "privat" || direktMitKostenstelle(kind);
+
 /** Bezeichnung einer Buchung ohne Beleg; „privat“ heißt in GmbH und UG Gesellschafter-Verrechnungskonto */
 export function directBookingLabel(kind: DirectBooking, rechtsform: Rechtsform): string {
   return kind === "privat" ? ownerLabels(rechtsform).bank : DIRECT_BOOKINGS[kind];

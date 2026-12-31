@@ -1,4 +1,4 @@
-import { direktMitKostenstelle } from "@haben/core";
+import { direktKostenstelleWaehlbar } from "@haben/core";
 import { useEffect, useRef, useState } from "react";
 import { Field } from "../../components/Field.tsx";
 import { kostenstellenEintraege, type KostenstellenWahlwert } from "../../components/KostenstelleWahl.tsx";
@@ -22,7 +22,10 @@ export function aktiveKontovorgabe(
 }
 
 /** Arten mit Auswahl der Kostenstellen; das Darlehen hat eine eigene Vorgabe und keine Sphärenpflicht (#3672) */
-export const mitKostenstellenWahl = (art: string) => art === "darlehen" || direktMitKostenstelle(art);
+export const mitKostenstellenWahl = (art: string) => art === "darlehen" || direktKostenstelleWaehlbar(art);
+
+/** Darlehen (#3672) und Privates (#4523) haben eine andere Vorgabe als das Konto: Wer die Gruppe wechselt, beginnt mit deren Vorgabe */
+export const kostenGruppe = (art: string) => (art === "darlehen" || art === "privat" ? art : "konto");
 
 /** Beim Darlehen gilt die Vorgabe des gewählten Darlehens statt der des Kontos (#3672) */
 export function darlehenVorgabe(

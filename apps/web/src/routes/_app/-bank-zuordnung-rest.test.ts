@@ -148,6 +148,23 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     expect(aufrufe.allocateFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ kind: "darlehen", ...erwartet }) });
   });
 
+  it.each<[string, Schritt[], object]>([
+    ["ohne Wahl keine, auch nicht die Vorgabe des Kontos", [], { kost1Id: null, kost2Id: null }],
+    ["die gewählten", [(w) => w.kosten.onChange({ kost1Id: "k3" })], { kost1Id: "k3", kost2Id: null }],
+    [
+      "nicht die Wahl für eine Gebühr",
+      [(w) => w.setDirectKind("gebuehren"), (w) => w.kosten.onChange({ kost1Id: "k3" }), (w) => w.setDirectKind("privat")],
+      { kost1Id: null, kost2Id: null },
+    ],
+  ])("Privat (#4523): %s", async (_, schritte, erwartet) => {
+    const rendern = hook({}, ausgang, mitDarlehen);
+    rendern().wahl.setMode("direct");
+    rendern().wahl.setDirectKind("privat");
+    for (const schritt of schritte) schritt(rendern().wahl);
+    await rendern().submitAllocation();
+    expect(aufrufe.allocateFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ kind: "privat", ...erwartet }) });
+  });
+
   type Element = ReactElement<Record<string, unknown>>;
   /** Alle Elemente unter `knoten`, ohne die Bauteile darin zu rendern */
   const elemente = (knoten: unknown): Element[] => {
@@ -157,7 +174,7 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     return [element, ...elemente(element.props.children)];
   };
 
-  it("Aufteilen: Jeder Teil schickt seine Wahl, ohne eigene die Vorgabe seines Darlehens, die Gebühr die des Kontos", () => {
+  it("Aufteilen: Jeder Teil schickt seine Wahl, ohne eigene die Vorgabe seines Darlehens, die Gebühr die des Kontos, Privates keine", () => {
     const parts: object[] = [];
     const z = {
       ...hook({ splitCandidates: [] }, ausgang, { ...mitDarlehen, directKinds: [{ value: "gebuehren", label: "Gebühren" }] })(),
@@ -177,18 +194,22 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     const hinzufuegen = () => (rendern().find((e) => e.props.children === "Teil hinzufügen")!.props.onClick as () => void)();
 
     hinzufuegen();
+    hinzufuegen();
     ziel(0, "darlehen");
-    aendern(0, { darlehen: rate("haus"), amount: "-7,00", kostenwahl: { kost1Id: "k3" } });
+    aendern(0, { darlehen: rate("haus"), amount: "-6,00", kostenwahl: { kost1Id: "k3" } });
     aendern(1, { amount: "-1,00" });
     ziel(2, "darlehen");
     aendern(2, { kostenwahl: { kost1Id: "k3" } });
     aendern(2, { darlehen: rate("auto"), amount: "-2,00" });
+    ziel(3, "privat");
+    aendern(3, { amount: "-1,00", kostenwahl: { kost2Id: "p1" } });
     (rendern()[0]!.props.onSubmit as (event: object) => void)({ preventDefault: () => {} });
 
     expect(parts).toEqual([
-      expect.objectContaining({ kind: "darlehen", amount: -700, kost1Id: "k3", kost2Id: "p1" }),
+      expect.objectContaining({ kind: "darlehen", amount: -600, kost1Id: "k3", kost2Id: "p1" }),
       expect.objectContaining({ kind: "gebuehren", amount: -100, kost1Id: "konto", kost2Id: null }),
       expect.objectContaining({ kind: "darlehen", amount: -200, kost1Id: "k2", kost2Id: null }),
+      expect.objectContaining({ kind: "privat", amount: -100, kost1Id: null, kost2Id: "p1" }),
     ]);
   });
 });

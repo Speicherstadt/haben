@@ -1,4 +1,4 @@
-import { direktMitKostenstelle, formatDecimal, NOTIZ_MAX_ZEICHEN, kontaktMitEmpfaenger } from "@haben/core";
+import { direktKostenstelleWaehlbar, formatDecimal, NOTIZ_MAX_ZEICHEN, kontaktMitEmpfaenger } from "@haben/core";
 import { DarlehenFelder, type DarlehenOptionen } from "../../components/DarlehenFelder.tsx";
 import { Field } from "../../components/Field.tsx";
 import { KategorieFelder, type KategorieOptionen } from "../../components/KategorieFelder.tsx";
@@ -6,7 +6,7 @@ import { SteuerFelder, type SteuerOptionen } from "../../components/SteuerFelder
 import { DARLEHEN_OPTION, type Data, KATEGORIE_OPTION, STEUER_OPTION, itemLabel } from "./-bank-daten.ts";
 import { direktkonto, type SplitRow, type SplitTarget } from "./-bank-aufteilen.tsx";
 import { type Direktkonto, DirektkontoWahl } from "./-bank-eigenes-konto.tsx";
-import { BankKostenstellenWahl, darlehenVorgabe, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
+import { BankKostenstellenWahl, darlehenVorgabe, kostenGruppe, type BankKostenwahl } from "./-bank-kostenstellen.tsx";
 
 export const signed = (cents: number) => `${cents < 0 ? "-" : ""}${formatDecimal(Math.abs(cents))}`;
 
@@ -145,10 +145,11 @@ export function ZielFelder({
         </div>
       )}
       <DirektkontoWahl konto={direktkonto(row, amount, optionen.konten)} onChange={(ownAccountId) => update({ ownAccountId })} />
-      {direktMitKostenstelle(row.target) && (
+      {direktKostenstelleWaehlbar(row.target) && (
         <BankKostenstellenWahl
+          key={kostenGruppe(row.target)}
           kostenstellen={optionen.kostenstellen}
-          vorgabe={optionen.kostenVorgabe}
+          vorgabe={row.target === "privat" ? {} : optionen.kostenVorgabe}
           wert={row.kostenwahl ?? {}}
           onChange={(kostenwahl) => update({ kostenwahl })}
         />
