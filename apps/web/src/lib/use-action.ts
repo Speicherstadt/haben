@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { BUCHUNG_ABGEBROCHEN } from "./buchung-abgebrochen.ts";
 import { errorMessage } from "./format.ts";
 import { SsoErneuerungAusnahme } from "./sso-vorab.ts";
-import { BUCHUNG_ABGEBROCHEN } from "./voranmeldung-rueckfrage.ts";
 
 export type Notice = {
   tone: "ok" | "danger" | "info";

@@ -17,7 +17,8 @@ import type { Zuordnung } from "./-bank-zuordnung-zustand.ts";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { type VonHandTexte, vonHandTexte, vorgewaehltesKonto } from "../../lib/von-hand.ts";
-import { BUCHUNG_ABGEBROCHEN, mitVoranmeldungFrage } from "../../lib/voranmeldung-rueckfrage.ts";
+import { BUCHUNG_ABGEBROCHEN } from "../../lib/buchung-abgebrochen.ts";
+import { mitVoranmeldungFrage } from "../../lib/voranmeldung-rueckfrage.ts";
 
 /*
  * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Konto ohne Abruf und ohne externe Quelle, beim Bankkonto

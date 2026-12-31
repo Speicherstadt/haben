@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BUCHUNG_ABGEBROCHEN, mitVoranmeldungFrage, schliesseVoranmeldungHinweis, voranmeldungStand } from "./voranmeldung-rueckfrage.ts";
+import { BUCHUNG_ABGEBROCHEN } from "./buchung-abgebrochen.ts";
+import { mitVoranmeldungFrage, schliesseVoranmeldungHinweis, voranmeldungStand } from "./voranmeldung-rueckfrage.ts";
 
 const OKTOBER = { year: 2026, month: 10, umsatzsteuer: 1_900, vorsteuer: 0 };
 const NOVEMBER = { year: 2026, month: 11, umsatzsteuer: 1_900, vorsteuer: 0 };

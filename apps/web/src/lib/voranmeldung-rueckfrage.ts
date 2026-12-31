@@ -1,4 +1,5 @@
 import { periodKey } from "@haben/core";
+import { BUCHUNG_ABGEBROCHEN } from "./buchung-abgebrochen.ts";
 import { type BetroffeneVoranmeldung, zusammenfassen } from "./voranmeldung-frage.ts";
 
 /*
@@ -54,9 +55,6 @@ export function schliesseVoranmeldungHinweis() {
   jetzt.meldung = null;
   setStand(RUHIG);
 }
-
-/** Geworfen, wenn die Person die Rückfrage abbricht: Der Ablauf danach entfällt, und useAction zeigt keine Meldung */
-export const BUCHUNG_ABGEBROCHEN = new Error("Abgebrochen.");
 
 /** Fragt nach und liefert bei „Trotzdem buchen“ die bestätigten Zeiträume für den zweiten Aufruf, sonst null */
 export async function frageVoranmeldung(
