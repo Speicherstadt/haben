@@ -29,7 +29,7 @@ Die Sofortabbuchung erkennt Haben im englischen Export noch nicht.
 
 ## PayPal-Umsätze über die API
 
-Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Der Export bleibt der Weg für Zeiträume vor dem ersten Abruf.
+Statt des Aktivitätenexports (CSV) kann Haben die Umsätze von PayPal selbst abrufen: nach Zeitplan und mit **Jetzt abrufen**. Der Export bleibt der Weg für Zeiträume vor dem ersten Abruf, nur fehlende [Bankgutschriften](#bankgutschriften-nachholen) holt Haben auch dort nach.
 
 ### Einrichten
 
@@ -60,11 +60,9 @@ Fehlt im PayPal-Konto die Bankgutschrift zu einer Lastschrift, etwa weil ein Exp
 
 - **Zeitraum:** bis zum Tag vor dem letzten Abruf, auch vor **Abruf ab**. Wo der nächste Abruf beginnt, ändert sich nicht.
 - **Schon im Konto:** Eine Gutschrift mit derselben PayPal-Kennung und demselben Betrag lässt Haben aus, auch wenn sie aus einem Export stammt.
-- **Ohne die Zahlungen dazu** erhöht eine Gutschrift nur das Guthaben. Hol sie für Zeiträume nach, deren Zahlungen schon im Konto stehen, sonst importiere den Aktivitätenexport.
+- **Ohne die Zahlungen dazu** erhöht eine Gutschrift nur das Guthaben, und übernommene Umsätze lassen sich nicht löschen. Fehlen auch die Zahlungen, importiere stattdessen den Aktivitätenexport.
 - **Von Hand eingetragen:** Wie bei jedem [Quellenwechsel](bank-von-hand.md#quellenwechsel) kommen nur Gutschriften nach dem letzten eingetragenen Tag dazu.
-- **Der Menüpunkt fehlt,** solange kein Abruf Umsätze übernommen hat oder der letzte fehlgeschlagen ist.
-
-Andere Umsätze aus der Zeit vor **Abruf ab**, auch Abbuchungen aufs Bankkonto, kommen weiter nur aus dem Aktivitätenexport.
+- **Der Menüpunkt fehlt,** solange kein Abruf Umsätze übernommen hat, wenn der letzte fehlgeschlagen ist und bei einem stillgelegten oder ausgeschlossenen Konto.
 
 ### Zeitzone
 

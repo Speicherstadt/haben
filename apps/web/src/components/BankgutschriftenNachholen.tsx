@@ -49,11 +49,15 @@ export function BankgutschriftenDialog({
   }
 
   return (
-    <FormDialog open title="Bankgutschriften nachholen" onClose={onClose} gesperrt={busy}>
+    <FormDialog open title={`${verbindung.name}: Bankgutschriften nachholen`} onClose={onClose} gesperrt={busy}>
       <form ref={form} onSubmit={onSubmit} aria-label={`Bankgutschriften für ${verbindung.name} nachholen`} noValidate>
         <p style={{ marginBottom: 0 }}>
           Zahlst du per Lastschrift, gleicht eine Gutschrift vom Bankkonto die Zahlung in diesem Konto aus. Fehlt sie in Haben, holst du sie hier für einen
           Zeitraum nach, auch vor dem ersten Abruf. Was schon im Konto steht, lässt Haben aus.
+        </p>
+        <p style={{ margin: 0 }}>
+          Wähle einen Zeitraum, dessen Zahlungen schon im Konto stehen: Ohne sie erhöht eine Gutschrift nur das Guthaben. Übernommene Umsätze lassen sich nicht
+          löschen.
         </p>
         <fieldset className="fieldset-plain" disabled={busy}>
           <div className="form-row cols-2">

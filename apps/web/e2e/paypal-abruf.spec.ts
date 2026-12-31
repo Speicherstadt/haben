@@ -435,7 +435,7 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
 });
 
 test("Bankgutschriften nachholen: Die Gutschrift vor dem ersten Abruf kommt dazu, die vorhandenen bleiben einmal stehen (#2504)", async () => {
-  const dialog = page.getByRole("dialog", { name: "Bankgutschriften nachholen" });
+  const dialog = page.getByRole("dialog", { name: "PayPal: Bankgutschriften nachholen" });
   const oeffnen = async () => {
     await verbindung().getByRole("button", { name: "Weitere Aktionen für PayPal" }).click();
     await page.getByRole("menuitem", { name: "Bankgutschriften nachholen …" }).click();
