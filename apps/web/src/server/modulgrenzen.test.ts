@@ -250,6 +250,7 @@ describe("Struktur der Module", () => {
         "meldung-siegel.ts",
         "pfad.ts",
         "pfad-middleware.ts",
+        "zeichen-antwort.ts",
         "ziel.ts",
         "zugang-name.ts",
       ].sort(),
