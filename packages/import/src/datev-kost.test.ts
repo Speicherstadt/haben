@@ -285,6 +285,23 @@ describe("von Hand erfasste Buchung mit Kostenstellen je Zeile (#4521)", () => {
     ]);
   });
 
+  it.each(FAELLE)("dasselbe Bestands- oder Privatkonto, Kennung nur auf einer Seite: Der Satz hebt sich nicht auf, $kr $dimension", ({ kr, dimension }) => {
+    const { privatentnahmen, verrechnung } = ACCOUNTS[kr];
+    const kennung = { [dimension]: "LADEN" };
+    const nurSoll = vonHand([soll(privatentnahmen, 500, kennung), haben(privatentnahmen, 500)]);
+    const nurHaben = vonHand([soll(privatentnahmen, 500), haben(privatentnahmen, 500, kennung)]);
+    for (const [entry, mitKennung] of [
+      [nurSoll, 500],
+      [nurHaben, -500],
+    ] as const) {
+      expect(splitEntry(entry, kr).map((r) => [r.account, r.contraAccount])).toEqual([
+        [privatentnahmen, verrechnung],
+        [verrechnung, privatentnahmen],
+      ]);
+      expect(imStapel(kr, dimension, [entry])).toMatchObject({ [`${privatentnahmen} LADEN`]: mitKennung, [`${privatentnahmen} ohne`]: -mitKennung });
+    }
+  });
+
   it("ohne die Angabe „von Hand“ bleiben zwei Kennungen in einem Satz abgelehnt", () => {
     const { werbung, gebuehr } = KONTEN.SKR03;
     const entry = vonHand([soll(werbung, 500, { kost1: "LADEN" }), haben(gebuehr, 500, { kost1: "WERKSTATT" })]);

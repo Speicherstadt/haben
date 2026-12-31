@@ -172,7 +172,7 @@ describe.skipIf(!testDatabaseUrl)("Buchung von Hand mit Kostenstellen je Zeile (
     );
 
     it("eine Eröffnungsbuchung behält ihre Kostenstellen, am Ergebnis je Kostenstelle ändert sie nichts", async () => {
-      const { laden } = await setup(kr, "ist", "gmbh");
+      const { laden, werkstatt } = await setup(kr, "ist", "gmbh");
       const id = await manual.createManualEntry(
         actor,
         {
@@ -181,13 +181,15 @@ describe.skipIf(!testDatabaseUrl)("Buchung von Hand mit Kostenstellen je Zeile (
           description: "Eröffnungsbilanz",
           lines: [
             { account: k.gesellschafter, debit: 100_000, credit: 0, kost1Id: laden },
-            { account: k.kapital, debit: 0, credit: 100_000 },
+            { account: k.kapital, debit: 0, credit: 100_000, kost1Id: werkstatt },
           ],
         },
         today,
       );
-      expect((await zeilen(id)).map(([, , kost1]) => kost1)).toEqual(["LADEN", null]);
+      expect((await zeilen(id)).map(([, , kost1]) => kost1)).toEqual(["LADEN", "WERKSTATT"]);
       expect(await jeKostenstelle()).toEqual({});
+      // Zwei Kennungen passen nicht in einen DATEV-Satz; ohne Teilung bräche der Export des Jahres ab
+      expect(await imStapel([k.gesellschafter, k.kapital])).toEqual({ [`${k.gesellschafter} LADEN/ohne`]: 100_000, [`${k.kapital} WERKSTATT/ohne`]: -100_000 });
     }, 60_000);
   });
 

@@ -6,7 +6,7 @@
 import { ACCOUNTS, ertragKontenMitAutomatik, LOHN_SACHBEZUG_KONTEN, voucherField, type Cents } from "@haben/core";
 import { encodeCp1252 } from "./cp1252.ts";
 import { type BruttoZeile, bruttoZeilen } from "./datev-brutto.ts";
-import { bekaemeFremdeKennung, kostenstellencode, zweiKennungen } from "./datev-kost.ts";
+import { bekaemeFremdeKennung, kostenstellencode, verschiedeneKennungen } from "./datev-kost.ts";
 
 export interface DatevExportLine {
   account: string;
@@ -162,7 +162,7 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
     const amount = Math.min(debit.rest, credit.rest);
     const satz = (soll: Satzseite, haben: Satzseite) => buchungssatz(entry, kontenrahmen, soll, haben, amount);
     const geteilt = () => [satz(debit, verrechnung), satz(verrechnung, credit)];
-    if (entry.vonHand && zweiKennungen(debit, credit)) rows.push(...geteilt());
+    if (entry.vonHand && verschiedeneKennungen(debit, credit)) rows.push(...geteilt());
     else {
       // Zuerst als ein Satz: Zwei verschiedene Kennungen lehnt er ab, auch wenn die andere Dimension geteilt werden müsste.
       const gemeinsam = satz(debit, credit);

@@ -36,6 +36,12 @@ export function bekaemeFremdeKennung(kontenrahmen: Kontenrahmen, { anlage }: Dat
   return fremd(soll, haben) || fremd(haben, soll);
 }
 
-/** Ob beide Seiten eine eigene, verschiedene Kennung tragen; ein Satz hat je Dimension nur ein Feld */
-export const zweiKennungen = (soll: Seite, haben: Seite): boolean =>
-  (["kost1", "kost2"] as const).some((dimension) => soll[dimension] && haben[dimension] && soll[dimension] !== haben[dimension]);
+/**
+ * Ob ein Satz die Kennungen beider Seiten nicht wiedergibt: Je Dimension hat er nur ein Feld. Auf demselben Konto genügt dafür
+ * eine Kennung auf einer Seite, denn der Satz höbe sich dort auf.
+ */
+export const verschiedeneKennungen = (soll: Seite, haben: Seite): boolean =>
+  (["kost1", "kost2"] as const).some((dimension) => {
+    const [links, rechts] = [soll[dimension] || null, haben[dimension] || null];
+    return links !== rechts && (soll.account === haben.account || (links !== null && rechts !== null));
+  });
