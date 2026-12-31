@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { parseStatement } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -61,6 +62,14 @@ describe.skipIf(!testDatabaseUrl)("Erster Dateiimport eines Kontos (Postgres, #4
     });
   });
 
+  it("nennt die Eckdaten auch, wenn vorher nur ein Auszug ohne Umsätze und ohne Endsaldo da war", async () => {
+    const konto = await bank.createAccount(actor, { name: "Girokonto", iban: IBAN });
+    await sql`insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+      values (${konto.id}, 'leer.csv', 'leer', 'ing-csv', '2020-01-01', '2020-01-31', 0, 0)`;
+    const datei = { bytes: fixture("n26.csv"), filename: "n26.csv" };
+    expect((await bank.importStatement(actor, datei, konto.id)).ersterImport).toMatchObject({ anzahl: 4 });
+  });
+
   it("nennt die Eckdaten auch, wenn vorher Umsätze von Hand eingetragen sind", async () => {
     const konto = await bank.createAccount(actor, { name: "Girokonto", iban: IBAN });
     const { umsatzEintragen } = await import("./von-hand.ts");
@@ -75,6 +84,16 @@ describe.skipIf(!testDatabaseUrl)("Erster Dateiimport eines Kontos (Postgres, #4
     await umsatzEintragen(actor, eintrag);
     const erster = await bank.importStatement(actor, { bytes: fixture("n26.csv"), filename: "n26.csv" }, konto.id);
     expect(erster.ersterImport).toMatchObject({ anzahl: erster.added });
+  });
+
+  it("nennt bei einem Abruf keine Eckdaten: Niemand sieht seine Meldung", async () => {
+    const konto = await bank.createAccount(actor, { name: "N26", iban: IBAN });
+    const { withActor } = await import("../../db/actor.ts");
+    const { storeStatement } = await import("./statement-import.ts");
+    const statement = parseStatement(fixture("n26.csv"), "n26.csv");
+    const abruf = await withActor(actor, (tx) => storeStatement(tx, statement, { filename: "Abruf", sha256: "abruf" }, konto.id));
+    expect(abruf.added).toBe(4);
+    expect(abruf.ersterImport).toBeUndefined();
   });
 
   it("nennt ohne Endsaldo Anzahl, Zeitraum und Summe (N26)", async () => {

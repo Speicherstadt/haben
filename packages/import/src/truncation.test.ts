@@ -71,6 +71,35 @@ describe("Datei eines bekannten Formats, die mitten in einer Zeile endet (#4420)
     expect(() => parseStatement(bisZumStatus)).toThrow(/bricht in Zeile \d+ ab \(die letzte Spalte ist leer\)/);
   });
 
+  const PAYPAL_KOPF = `"Datum","Uhrzeit","Zeitzone","Name","Typ","Status","Währung","Brutto","Gebühr","Netto","Transaktionscode","Auswirkung auf Guthaben"`;
+  const PAYPAL_ZEILE = `"12.02.2026","09:14:02","MEZ","Versand GmbH","Allgemeine Autorisierung","Ausstehend","EUR","-6,99","0,00","-6,99","1AA","Memo"`;
+
+  it("hält eine Vormerkung nicht für einen Umsatz, wenn „Memo“ dahinter fehlt (PayPal)", () => {
+    const voll = `${PAYPAL_KOPF}\n${PAYPAL_ZEILE}`;
+    expect(parseStatement(bytes(voll)).transactions).toEqual([]);
+    expect(() => parseStatement(bytes(voll.slice(0, voll.lastIndexOf('"Memo"'))))).toThrow(/bricht in Zeile 2 ab \(die letzte Spalte ist leer\)/);
+  });
+
+  it("bucht nicht den Nettobetrag, wenn der Betrag mit Kosten dahinter fehlt (eBay)", () => {
+    const voll = `"Transaktionsdatum";"Typ";"Bestellnummer";"Betrag abzügl. Kosten";"Auszahlungsnr.";"Transaktionsbetrag (inkl. Kosten)"\n"03.10.2026";"Bestellung";"12-1";"8,50";"";"10,00"`;
+    expect(parseStatement(bytes(voll)).transactions.map((t) => t.amount)).toEqual([1000, -150]);
+    expect(() => parseStatement(bytes(voll.slice(0, voll.lastIndexOf('"10,00"'))))).toThrow(/bricht in Zeile 2 ab/);
+  });
+
+  it.each(["ing.csv", "consorsbank.csv"])("%s: lehnt eine Datei ab, die in der Währung endet", (name) => {
+    const voll = fixture(name).slice(0, fixture(name).findLastIndex((b) => b !== 0x0a && b !== 0x0d) + 1);
+    expect(parseStatement(voll).transactions.at(-1)!.currency).toBe("EUR");
+    expect(() => parseStatement(voll.slice(0, -1))).toThrow(/\(die Währung „EU“ hört mittendrin auf\)/);
+    expect(() => parseStatement(voll.slice(0, -3))).toThrow(/\(die Währung fehlt\)/);
+  });
+
+  it("lehnt eine Datei ab, die mitten in einem Umlaut endet", () => {
+    const voll = new TextDecoder("windows-1252").decode(fixture("commerzbank.csv")).trimEnd();
+    const zeile = voll.slice(voll.lastIndexOf("\n") + 1);
+    const mitUmlaut = bytes(`${voll}\n${zeile.slice(0, zeile.lastIndexOf(";") + 1)}Büro ü`);
+    expect(() => parseStatement(mitUmlaut.slice(0, -1))).toThrow(/\(das letzte Zeichen ist unvollständig\)/);
+  });
+
   const FORMATE = [
     "dkb-neu.csv",
     "dkb-alt.csv",
@@ -155,9 +184,85 @@ describe("Datei mit zugeordneten Spalten, die mitten in einer Zeile endet (#4420
     expect(ohneBetrag(`${kopf}\n02.10.2026;Papier GmbH;-15,5\n03.10.2026;Papier GmbH;-15`).betraege).toEqual([-1190, -1550, -1500]);
   });
 
+  const spalten = (kopf: string, werte: string[]) => [kopf, ...werte.map((wert, i) => `0${i + 1}.10.2026;Hosting AG;${wert}`)].join("\n");
+  const betragLetzter = (...werte: string[]) => ohneBetrag(spalten("Buchungstag;Empfänger;Betrag", werte));
+
+  it.each([
+    ["einzige Zeile", ["-1"]],
+    ["verschieden lange Beträge", ["-11,90", "4760", "-1"]],
+    ["ganze Beträge", ["500", "800", "1.2"]],
+    ["nachgestelltes Minus nur manchmal", ["11,90-", "20,00", "15,00"]],
+  ])("bittet um einen Vergleich, wenn dem letzten Betrag der Abbruch nicht anzusehen ist: %s", (_fall, werte) => {
+    const { betraege, warnungen } = betragLetzter(...werte);
+    expect(betraege).toHaveLength(werte.length);
+    expect(warnungen).toEqual([expect.stringContaining(`endet in Zeile ${werte.length + 1} hinter „${werte.at(-1)}“ ohne Zeilenumbruch`)]);
+    expect(ohneBetrag(`${spalten("Buchungstag;Empfänger;Betrag", werte)}\n`).warnungen).toEqual([]);
+  });
+
+  it.each([
+    ["gleich viele Nachkommastellen", ["-11,90", "-1.234,56"]],
+    ["mehr Nachkommastellen als darüber", ["500", "1.200", "12,50"]],
+    ["nachgestelltes Minus", ["11,90-", "15,00-"]],
+  ])("sagt nichts, wenn der letzte Betrag vollständig ist: %s", (_fall, werte) => {
+    const { betraege, warnungen } = betragLetzter(...werte);
+    expect(betraege).toHaveLength(werte.length);
+    expect(warnungen).toEqual([]);
+  });
+
+  it("macht aus einem Ausgang keinen Eingang, wenn das nachgestellte Minus fehlt", () => {
+    const { betraege, warnungen } = betragLetzter("11,90-", "15,00");
+    expect(betraege).toEqual([-1190]);
+    expect(warnungen).toEqual([expect.stringContaining("der Wert „15,00“ hört mittendrin auf")]);
+  });
+
+  it("nennt den Ausweg für eine vollständige Datei: ein Zeilenumbruch am Ende", () => {
+    const werte = ["-11,90", "-15,25", "4760"];
+    expect(betragLetzter(...werte)).toEqual({
+      betraege: [-1190, -1525],
+      warnungen: [expect.stringContaining("ist sie vollständig, füge am Ende einen Zeilenumbruch an")],
+    });
+    expect(ohneBetrag(`${spalten("Buchungstag;Empfänger;Betrag", werte)}\n`)).toEqual({ betraege: [-1190, -1525, 476000], warnungen: [] });
+  });
+
+  it("nimmt einen Betrag nicht in Euro an, wenn die Währung dahinter fehlt", () => {
+    const voll = `Buchungstag;Empfänger;Betrag;Währung\n01.10.2026;Hosting AG;-11,90;EUR\n02.10.2026;Papier GmbH;-15,00;USD`;
+    expect(ohneBetrag(voll).betraege).toEqual([-1190]);
+    const { betraege, warnungen } = ohneBetrag(voll.slice(0, -3));
+    expect(betraege).toEqual([-1190]);
+    expect(warnungen).toEqual([expect.stringContaining("die Währung fehlt")]);
+  });
+
+  it("liest die übrigen Zeilen richtig, wenn die Datei mitten in einem Umlaut endet", () => {
+    const voll = bytes(`Buchungstag;Betrag;Empfänger\n01.10.2026;-11,90;Büro Müller\n02.10.2026;-15,00;Grü`);
+    const datei = readBankCsv(voll.slice(0, -1));
+    if ("error" in datei) throw new Error(datei.error);
+    expect(datei.encoding).toBe("utf-8");
+    const { statement } = parseMappedStatement(datei.records, 0, suggestBankMapping(datei.records, 0));
+    expect(statement!.transactions.map((t) => t.counterpartyName)).toEqual(["Büro Müller"]);
+    expect(statement!.warnings).toEqual([expect.stringContaining("das letzte Zeichen ist unvollständig")]);
+  });
+
+  it("vergleicht nur mit Zeilen, die dort einen Wert haben, und übergeht leere Zeilen", () => {
+    const kopf = "Buchungstag;Empfänger;Soll;Haben\n01.10.2026;Hosting AG;11,90;\n;;;\n02.10.2026;Kundin A;;300,00";
+    expect(ohneBetrag(kopf).warnungen).toEqual([expect.stringContaining("hinter „300,00“ ohne Zeilenumbruch")]);
+    expect(ohneBetrag(`${kopf}\n03.10.2026;Kundin B;;250,00`)).toEqual({ betraege: [-1190, 30000, 25000], warnungen: [] });
+    expect(ohneBetrag(`${kopf}\n03.10.2026;Kundin B;;2`).betraege).toEqual([-1190, 30000]);
+  });
+
+  it("erkennt den Abbruch auch in einem Betrag mit Währung dahinter", () => {
+    expect(betragLetzter("-11,90 €", "-15,00 €")).toEqual({ betraege: [-1190, -1500], warnungen: [] });
+    expect(betragLetzter("-11,90 €", "-15,0").betraege).toEqual([-1190]);
+  });
+
   it("übernimmt keine Zeile mit offenem Anführungszeichen", () => {
     const voll = `"Buchungstag";"Betrag";"Zweck"\n"01.10.2026";"-11,90";"Rechnung 1"\n"02.10.2026";"-15,00";"Rechnung 2"`;
     const { betraege, warnungen } = ohneBetrag(voll.slice(0, -3));
+    expect(betraege).toEqual([-1190]);
+    expect(warnungen).toHaveLength(1);
+  });
+
+  it("nennt auch eine letzte Zeile, von der nur das Anführungszeichen da ist", () => {
+    const { betraege, warnungen } = ohneBetrag(`"Buchungstag";"Betrag"\n"01.10.2026";"-11,90"\n"`);
     expect(betraege).toEqual([-1190]);
     expect(warnungen).toHaveLength(1);
   });

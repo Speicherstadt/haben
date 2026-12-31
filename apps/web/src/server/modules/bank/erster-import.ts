@@ -1,7 +1,6 @@
 import type { Cents } from "@haben/core";
 import type { ParsedStatement } from "@haben/import";
-import { and, eq, ne } from "drizzle-orm";
-import { echterImport } from "../../db/bank-open.ts";
+import { and, eq, gt, isNotNull, ne, or } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { FORMAT_VON_HAND } from "./von-hand.ts";
 
@@ -21,12 +20,13 @@ export type ErsterImport = {
   salden: { davor: Cents; danach: Cents } | null;
 };
 
-/** Hat das Konto schon einen Import mit Inhalt? Umsätze von Hand nennen keinen Endsaldo und zählen nicht */
+/** Hat das Konto schon einen Import mit Umsätzen oder Endsaldo? Umsätze von Hand sagen nichts über die übrigen und zählen nicht */
 export async function hatImport(tx: Tx, kontoId: string): Promise<boolean> {
+  const i = schema.bankImports;
   const rows = await tx
-    .select({ id: schema.bankImports.id })
-    .from(schema.bankImports)
-    .where(and(eq(schema.bankImports.bankAccountId, kontoId), ne(schema.bankImports.format, FORMAT_VON_HAND), echterImport))
+    .select({ id: i.id })
+    .from(i)
+    .where(and(eq(i.bankAccountId, kontoId), ne(i.format, FORMAT_VON_HAND), or(gt(i.added, 0), isNotNull(i.closingBalance))))
     .limit(1);
   return rows.length > 0;
 }

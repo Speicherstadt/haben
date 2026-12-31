@@ -18,7 +18,8 @@ import { isVolksbankHeader, parseVolksbank } from "./volksbank.ts";
 import { isSwanHeader, parseSwan } from "./swan.ts";
 import { isPayPalHeader, isShopifyHeader, isStripeHeader, parsePayPal, parseShopify, parseStripe } from "./psp.ts";
 import { type Columns, findHeaderRow } from "./table.ts";
-import { type RowLayout, truncationReason } from "./truncation.ts";
+import { truncationOf } from "./truncation.ts";
+import { normalizeHeader } from "./text.ts";
 import type { ParsedStatement, StatementFormat } from "./types.ts";
 
 // accountable-xlsx steht nicht in der Liste: diese Umsaetze kommen mit dem Export, nie als Datei
@@ -50,7 +51,7 @@ type Detected =
       truncated: string | null;
     };
 
-interface CsvLayout extends Pick<RowLayout, "lastColumnFilled"> {
+interface CsvLayout {
   format: CsvFormat;
   isHeader: (columns: Columns) => boolean;
   /** So viele Spalten haben die Umsätze weniger als die Kopfzeile */
@@ -70,7 +71,7 @@ const CSV_LAYOUTS: { delimiter: string; layouts: CsvLayout[] }[] = [
       { format: "dkb-csv", isHeader: isDkbHeader },
       { format: "dkb-csv-alt", isHeader: isDkbAltHeader },
       { format: "commerzbank-csv", isHeader: isCommerzbankHeader },
-      { format: "bw-bank-csv", isHeader: isBwBankHeader, lastColumnFilled: true },
+      { format: "bw-bank-csv", isHeader: isBwBankHeader },
       { format: "ing-csv", isHeader: isIngHeader },
       { format: "deutsche-bank-group-csv", isHeader: isDeutscheBankGroupHeader, isFooter: isClosingBalanceRow },
       { format: "deutsche-bank-group-csv", isHeader: isDeutscheBankGroupAltHeader, isFooter: isClosingBalanceRow },
@@ -99,11 +100,11 @@ const CSV_LAYOUTS: { delimiter: string; layouts: CsvLayout[] }[] = [
 
 function readCsv(text: string, delimiter: string, headerRow: number, layout: CsvLayout): Detected {
   const { rows, end } = splitCsv(text, delimiter);
-  const width = rows[headerRow]!.length - (layout.missingColumns ?? 0);
-  const truncated = layout.isFooter?.(rows.at(-1)!)
-    ? null
-    : truncationReason(rows.slice(headerRow + 1), { width, lastColumnFilled: layout.lastColumnFilled }, end);
-  return { format: layout.format, rows, headerRow, truncated };
+  const header = rows[headerRow]!;
+  const width = header.length - (layout.missingColumns ?? 0);
+  const currencyColumn = /^(währung|currency)/.test(normalizeHeader(header[width - 1] ?? "")) ? width - 1 : undefined;
+  const truncation = layout.isFooter?.(rows.at(-1)!) ? null : truncationOf(rows.slice(headerRow + 1), { width, currencyColumn }, end);
+  return { format: layout.format, rows, headerRow, truncated: truncation && "cut" in truncation ? truncation.cut : null };
 }
 
 function detect(text: string, label: string): Detected {

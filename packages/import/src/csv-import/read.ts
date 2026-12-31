@@ -1,4 +1,5 @@
 import { isBlankRow, parseCsv } from "../csv.ts";
+import { decodeUtf8 } from "../decode.ts";
 
 /**
  * CSV-Datei für den Import von Kontakten, Artikeln und Anlagen lesen: Kodierung und Trennzeichen erkennen, Kopfzeile
@@ -47,13 +48,11 @@ export function decodeCsvBytes(bytes: Uint8Array, choice: CsvEncodingChoice): { 
   if (b0 === 0xff && b1 === 0xfe) return { text: new TextDecoder("utf-16le").decode(bytes.subarray(2)), encoding: "utf-16" };
   if (b0 === 0xfe && b1 === 0xff) return { text: new TextDecoder("utf-16be").decode(bytes.subarray(2)), encoding: "utf-16" };
   if (choice === "windows-1252") return { text: new TextDecoder("windows-1252").decode(bytes), encoding: "windows-1252" };
-  try {
-    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), encoding: "utf-8" };
-  } catch {
-    if (choice === "utf-8") return { error: "Die Datei ist kein gültiges UTF-8. Wähle als Kodierung Windows-1252." };
-    // Excel unter Windows speichert „CSV (Trennzeichen-getrennt)“ in Windows-1252
-    return { text: new TextDecoder("windows-1252").decode(bytes), encoding: "windows-1252" };
-  }
+  const text = decodeUtf8(bytes);
+  if (text !== null) return { text, encoding: "utf-8" };
+  if (choice === "utf-8") return { error: "Die Datei ist kein gültiges UTF-8. Wähle als Kodierung Windows-1252." };
+  // Excel unter Windows speichert „CSV (Trennzeichen-getrennt)“ in Windows-1252
+  return { text: new TextDecoder("windows-1252").decode(bytes), encoding: "windows-1252" };
 }
 
 /**
