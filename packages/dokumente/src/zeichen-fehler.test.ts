@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildEInvoice } from "./xml.ts";
 import { sampleDocument } from "./samples.ts";
 import type { InvoiceDocument } from "./types.ts";
+import { characterInPdf } from "./typst-compiler.ts";
 import { ZeichenFehler, zeichenFehler, zeichenName } from "./zeichen-fehler.ts";
 
 /** Meldung von Typst, wie sie beim Schreiben des PDF/A kommt (0.7.0 des Node-Compilers), mit dem Zeichen in Rust-Schreibweise */
@@ -72,15 +73,17 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
     expect(zeichenName("東")).toBe("„東“ (U+6771)");
   });
 
-  it.each([
-    ["3️⃣", "U+0033 U+FE0F U+20E3"],
-    ["a⃗", "U+0061 U+20D7"],
-  ])("nennt %s ganz und an seiner Stelle, obwohl Typst zuerst das Zeichen darin nennt, das auch in der Anschrift steht", async (zeichen, codes) => {
-    const doc = sampleDocument();
-    const beleg = { ...doc, buyer: { ...doc.buyer, strasse: "Marktplatz 3" }, lines: [{ ...doc.lines[0]!, description: `${zeichen} Tage Workshop` }] };
-    await expect(buildEInvoice(beleg)).rejects.toThrow(
-      `Haben kann das Zeichen „${zeichen}“ (${codes}) nicht drucken. Es steht in „${zeichen} Tage Workshop“ (Position 1). Bitte ändere es dort.`,
+  it("nennt 3️⃣ ganz und an seiner Stelle, obwohl Typst zuerst die Ziffer nennt, die auch in der Anschrift steht", () => {
+    const beleg = { senderLine: "Erika Mustermann · Berlin", recipient: ["Marktplatz 3"], lines: [{ pos: "1", description: "3️⃣ Tage Workshop" }] };
+    expect(meldung(typst("3", "\\\\u{fe0f}", "\\\\u{20e3}"), beleg)).toBe(
+      "Haben kann das Zeichen „3️⃣“ (U+0033 U+FE0F U+20E3) nicht drucken. Es steht in „3️⃣ Tage Workshop“ (Position 1). Bitte ändere es dort.",
     );
+  });
+
+  it.skipIf(characterInPdf("a⃗"))("so auch im echten PDF, wo keine Systemschrift a⃗ setzt", async () => {
+    const doc = sampleDocument();
+    const beleg = { ...doc, buyer: { ...doc.buyer, strasse: "Am Markt 3" }, lines: [{ ...doc.lines[0]!, description: "a⃗ als Vektor" }] };
+    await expect(buildEInvoice(beleg)).rejects.toThrow("das Zeichen „a⃗“ (U+0061 U+20D7) nicht drucken. Es steht in „a⃗ als Vektor“ (Position 1)");
   });
 
   it("nennt von mehreren Zeichen hintereinander nur das erste", () => {
