@@ -218,6 +218,7 @@ describe("Datei mit zugeordneten Spalten, die mitten in einer Zeile endet (#4420
     ["verschieden lange Beträge", ["-11,90", "4760", "-1"]],
     ["ganze Beträge", ["500", "800", "1.2"]],
     ["nachgestelltes Minus nur manchmal", ["11,90-", "20,00", "15,00"]],
+    ["nachgestelltes Minus und Währung nur manchmal", ["11,90-  EUR", "20,00", "15,00"]],
   ])("bittet um einen Vergleich, wenn dem letzten Betrag der Abbruch nicht anzusehen ist: %s", (_fall, werte) => {
     const { betraege, warnungen } = betragLetzter(...werte);
     expect(betraege).toHaveLength(werte.length);
@@ -232,6 +233,7 @@ describe("Datei mit zugeordneten Spalten, die mitten in einer Zeile endet (#4420
     ["nachgestelltes Minus vor der Währung", ["11,90- EUR", "15,00- EUR"]],
     ["Eingang mit Währung nach lauter Ausgängen", ["11,90- EUR", "12,00- EUR", "300,00 EUR"]],
     ["Eingänge und Ausgänge mit Währung", ["11,90- eur", "12,00  eur", "300,00 eur"]],
+    ["Währung nur hinter manchen Beträgen", ["-11,90 EUR", "4.760,00", "12,50"]],
   ])("sagt nichts, wenn der letzte Betrag vollständig ist: %s", (_fall, werte) => {
     const { betraege, warnungen } = betragLetzter(...werte);
     expect(betraege).toHaveLength(werte.length);

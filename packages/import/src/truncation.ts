@@ -5,7 +5,8 @@ import { zitat } from "./hinweise.ts";
  * Bricht der Download einer CSV-Datei ab, endet sie mitten in einer Zeile (#4420). Der Rest der Zeile kann trotzdem einen
  * Umsatz ergeben, aus „-15,00“ etwa einen über −1,00 €. Ein fehlender Zeilenumbruch allein sagt nichts: Viele Banken
  * schreiben hinter die letzte Zeile keinen. Nicht anzusehen ist der Abbruch einer Datei, die genau hinter einer Zeile endet
- * (dafür stehen nach dem ersten Import die Eckdaten zum Vergleich da) oder in einem Text ohne Anführungszeichen in der letzten Spalte.
+ * (dafür stehen nach dem ersten Import die Eckdaten zum Vergleich da), in einem Text ohne Anführungszeichen in der letzten Spalte
+ * oder vor einem nachgestellten Minus, wenn darüber nur Eingänge ohne Vorzeichen und Währung stehen.
  */
 
 export interface RowLayout {
