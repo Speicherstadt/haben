@@ -52,14 +52,16 @@ describe.skipIf(!testDatabaseUrl)("Plan bearbeiten (Postgres, PR 6)", () => {
   };
 
   it("speichert einen Hand-Monat mit 0 und nimmt ihn über null zurück, mit Audit und Versionsschutz", async () => {
+    const ab = Number((await sql`select coalesce(max(id), 0) as id from audit_log`)[0]!.id);
     const { id, version } = await anlegen();
     const nullVersuch = await bearbeiten.planMonatAendern(actor, id, 2027, version, "raum", "2027-02-01", 0);
     expect(nullVersuch.version).toBe(version + 1);
     let geladen = (await speicher.planLaden(2027))!;
     expect(geladen.zeilen.find((z) => z.herkunft === "hand")).toMatchObject({ betraege: [null, 0, ...Array(10).fill(null)] });
     expect(geladen.werte[1]).toMatchObject({ betrag: 0, herkuenfte: ["hand"] });
-    const audit = await sql`select action, actor from audit_log where table_name like 'business_plan%' order by id`;
+    const audit = await sql`select action, actor from audit_log where id > ${ab} and table_name like 'business_plan%' order by id`;
     expect(audit.some((e) => e.actor === actor && e.action === "INSERT")).toBe(true);
+    expect(audit.some((e) => e.actor === actor && e.action === "UPDATE")).toBe(true);
     await expect(bearbeiten.planMonatAendern(actor, id, 2027, version, "raum", "2027-02-01", null)).rejects.toThrow(/zwischenzeitlich/);
     await bearbeiten.planMonatAendern(actor, id, 2027, nullVersuch.version, "raum", "2027-02-01", null);
     geladen = (await speicher.planLaden(2027))!;

@@ -120,6 +120,14 @@ describe("Neu vorbelegen mit erhaltenen Entscheidungen (#1611, PR 6)", () => {
       { ...neu, bezeichnung: alt.bezeichnung, ausgenommen: "Von Hand ausgenommen" },
     ]);
   });
+
+  it("hält Ausnahmen, Einzelentscheidungen und ausdrückliche Steuersätze auch ohne frische Quelle", () => {
+    const ausgenommen = zeile({ kostenart: "kfz", herkunftId: "weg", ausgenommen: "Bewusst nicht eingeplant" });
+    const einzeln = zeile({ kostenart: "werbeReise", herkunftId: "auch-weg", ausgenommen: null });
+    const steuer = zeile({ kostenart: "raum", steuersatz: 1900 });
+    const gespeichert = stand([ausgenommen, einzeln, steuer]);
+    expect(planNeuVorbelegen(gespeichert, [], gespeichert.basis).zeilen).toEqual([ausgenommen, einzeln, steuer]);
+  });
 });
 
 describe("Diff und Vergleich (#1611, PR 6)", () => {
