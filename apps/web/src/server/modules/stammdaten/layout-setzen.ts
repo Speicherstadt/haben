@@ -90,19 +90,15 @@ async function eigenesPdf(layout: typeof schema.belegLayouts.$inferSelect, lette
 
 /**
  * Setzt einen Beleg und versucht es einmal mit Ersatzzeichen, wenn eine Glyphe fehlt: Sie stehen nur für Texte, die niemand
- * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente). Fehlt danach noch eine, nennt der Fehler die: Dieser Text
- * lässt sich ändern (#4573). Sonst bleibt es beim ersten Fehler.
+ * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente). Scheitert auch das, gilt dieser Fehler: Er nennt, was noch im
+ * Weg steht, etwa ein Zeichen in einem Text, der sich ändern lässt (#4573).
  */
 export async function mitErsatzversuch<Doc extends Letterhead, T>(doc: Doc, build: (doc: Doc) => T): Promise<Awaited<T>> {
   try {
     return await build(doc);
   } catch (error) {
     if (!(error instanceof ZeichenFehler)) throw error;
-    try {
-      return await build({ ...doc, ersatzzeichen: true });
-    } catch (zweiter) {
-      throw zweiter instanceof ZeichenFehler ? zweiter : error;
-    }
+    return await build({ ...doc, ersatzzeichen: true });
   }
 }
 
