@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { pdfFehlerAlsAntwort } from "../../pdf-fehler.ts";
+import { pdfFehlerMiddleware } from "../../pdf-fehler.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 vi.mock("../../auth.ts", () => ({
@@ -54,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Entwurfs-PDF, wenn der Render-Prozess abbrich
     const { Route } = await import("../../../routes/api/entwurf/rechnung.$id.ts");
     const { GET } = (Route.options.server as unknown as { handlers: { GET: (a: unknown) => Promise<Response> } }).handlers;
     const abruf = () => GET({ request: new Request(`http://localhost/api/entwurf/rechnung/${id}`), params: { id } });
-    const antwort = await pdfFehlerAlsAntwort(abruf);
+    const antwort = await (pdfFehlerMiddleware.options.server!({ next: abruf } as never) as unknown as Promise<Response>);
     expect(antwort.status).toBe(422);
     expect(antwort.headers.get("content-type")).toBe("text/plain; charset=utf-8");
     expect(await antwort.text()).toMatch(/konnte nicht erzeugt werden: .*ungewöhnlichen Zeichen/);

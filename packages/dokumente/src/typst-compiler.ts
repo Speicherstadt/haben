@@ -24,8 +24,8 @@ export function createCompiler(workspace: string, eigene: readonly Uint8Array[] 
   });
 }
 
-/** Bei PDFs genügt einer: Gemessen sind zehn nicht schneller, brauchen bei 1.000 Positionen aber 1,5 statt 0,8 GB */
-export const KEEP_PDF = 1;
+/** PDFs brauchen keinen: Behalten ist gemessen nicht schneller, drei Kassenbücher mit 4.000 Zeilen belegen so aber 1,4 statt 1,9 GB */
+export const KEEP_PDF = 0;
 /** Die Vorschau setzt beim Tippen fast dasselbe Blatt immer wieder */
 export const KEEP_PREVIEW = 10;
 
