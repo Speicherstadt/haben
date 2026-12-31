@@ -14,8 +14,8 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "|").replaceAll(/\|+/g, 
 const bankstand = (danach: LetzterBankstand["danach"]): LetzterBankstand => ({ stand: 500_000, vom: "2026-11-14", danach });
 
 describe("Hinweis der Liquiditätsvorschau", () => {
-  const hinweis = (stand: LetzterBankstand | null, datum: string) => {
-    const konto = { name: "Girokonto", stand: 500_000, datum, alt: true, seit: null, offeneUmsaetze: 0, bankstand: stand };
+  const hinweis = (stand: LetzterBankstand | null, datum: string, zweck = "geschaeft") => {
+    const konto = { name: "Girokonto", zweck, stand: 500_000, datum, alt: true, seit: null, offeneUmsaetze: 0, bankstand: stand };
     const konten = { konten: [konto] } as unknown as Parameters<typeof LiquiditaetHinweise>[0]["konten"];
     return text(renderToStaticMarkup(createElement(LiquiditaetHinweise, { konten, weitere: [], rolle: "steuerberater" })));
   };
@@ -26,8 +26,9 @@ describe("Hinweis der Liquiditätsvorschau", () => {
       "|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026 plus die Umsätze bis 20.11.2026.|",
     );
     expect(hinweis(bankstand("luecke"), "2026-11-14")).toContain(
-      "|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026. Danach fehlt ein Auszug, deshalb rechnet Haben nicht weiter.|",
+      "|Der Kontostand von Girokonto ist der Stand der Bank vom 14.11.2026. Danach fehlt ein Auszug: Die Umsätze danach fehlen im Startwert.|",
     );
+    expect(hinweis(bankstand("luecke"), "2026-11-14", "ruecklage")).toContain("Die Umsätze danach fehlen in der Rücklage.|");
     expect(hinweis(null, "2026-11-20")).toContain("|Der Kontostand von Girokonto ist vom 20.11.2026.|");
   });
 });
@@ -51,8 +52,9 @@ describe("Karte „Kontostand“ und Steuerkonto der Übersicht", () => {
 
   it("nennen bei einem Rückfall den Tag des Stands der Bank, sonst wie bisher den letzten Import", () => {
     const html = karten(bankstand("eingerechnet"));
-    expect(html).toContain("|Kontostand Girokonto|5.000,00\u00a0€|Stand der Bank vom 14.11.2026 plus Umsätze danach|");
-    expect(html).toContain("keine Zahllast offen|Stand der Bank vom 14.11.2026 plus Umsätze danach|");
+    expect(html).toContain("|Kontostand Girokonto|5.000,00\u00a0€|Bankstand 14.11. + Umsätze|");
+    expect(html).toContain("keine Zahllast offen|Bankstand 14.11. + Umsätze|");
+    expect(karten(bankstand("luecke"))).toContain("|Stand 14.11. · Auszug fehlt|");
     expect(karten(null)).toContain("|Kontostand Girokonto|5.000,00\u00a0€|Stand letzter Import 20.11.2026|");
   });
 });

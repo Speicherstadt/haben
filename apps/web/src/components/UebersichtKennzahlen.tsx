@@ -1,7 +1,7 @@
 import { formatEuro, periodLabel } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { formatDate, formatDayMonth } from "../lib/format.ts";
-import { bankstandText } from "../lib/letzter-bankstand.ts";
+import { bankstandZeile } from "../lib/letzter-bankstand.ts";
 import type { getInvoiceSummary } from "../server/functions/invoices.ts";
 import type { getOverview } from "../server/functions/vat.ts";
 import type { VoranmeldungStand } from "./uebersicht-umsatzsteuer.ts";
@@ -22,7 +22,7 @@ export const ohneKennzahlen = (data: UebersichtDaten, vorStart: boolean) =>
 
 /** Woher der Kontostand auf der Karte kommt */
 function standText({ bankstand, balanceFromOpening, balanceDate }: Rechnungen["bank"][number]): string {
-  if (bankstand) return bankstandText(bankstand);
+  if (bankstand) return bankstandZeile(bankstand);
   if (balanceFromOpening) return "Anfangsbestand plus Umsätze";
   return balanceDate ? `Stand letzter Import ${formatDate(balanceDate)}` : "Stand letzter Import";
 }
@@ -88,7 +88,7 @@ export function UebersichtKennzahlen({ data, stand }: { data: UebersichtDaten; s
                   ? `offene Zahllast ${formatEuro(zahllastOffen)} – es fehlen ${formatEuro(taxShortfall)}`
                   : `offene Zahllast ${formatEuro(zahllastOffen)} – gedeckt`}
           </div>
-          {taxAccount.bankstand && <div className="small muted">{bankstandText(taxAccount.bankstand)}</div>}
+          {taxAccount.bankstand && <div className="small muted">{bankstandZeile(taxAccount.bankstand)}</div>}
         </div>
       )}
       {[

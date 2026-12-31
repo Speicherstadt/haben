@@ -56,6 +56,15 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
   /** Auszug mit Endsaldo 5.000,00 € zum 14.12. */
   const mitStand = () => importieren({ von: "2026-12-01", bis: "2026-12-14", anfang: 480_000, ende: 500_000, umsaetze: [["2026-12-14", 20_000]] });
 
+  /** Lieferung einer Quelle zum Import; `checkpoint` ist der Tag, bis zu dem sie vollständig ist */
+  async function lieferung(importId: string, provider: string, { von, bis, checkpoint }: { von: string; bis: string; checkpoint: string | null }) {
+    const [quelle] = await sql<{ id: string }[]>`insert into import_sources (bank_account_id, provider, external_account_id, account_kind)
+      values (${konto}, ${provider}, 'konto-1', 'bank') returning id`;
+    await sql`insert into import_batches
+        (source_id, idempotency_key, fetch_id, part_index, part_last, coverage_from, coverage_to, blocking, fingerprint, bank_import_id, checkpoint, complete)
+      values (${quelle!.id}, 'l1', 'a1', 0, true, ${von}, ${bis}, 1, 'f', ${importId}, ${checkpoint}, false)`;
+  }
+
   const stand = async () => {
     const [a] = await bank.listAccounts();
     return { stand: bankkontoStand(a!), bank: a!.letzterBankstand };
@@ -72,7 +81,7 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
     });
   });
 
-  it("rechnet die Umsätze danach ein, auch einen späten vom selben Tag, aber keine bestätigte Dublette", async () => {
+  it("rechnet die Umsätze danach ein, auch einen späten vom selben Tag, aber keine Dublette", async () => {
     await mitStand();
     await importieren({
       von: "2026-12-14",
@@ -86,12 +95,24 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
     // 500.000 − 1.000 − 2.500 + 700; die 20.000 vom 14.12. stecken schon im Endsaldo
     expect(await stand()).toEqual({ stand: 497_200, bank: { stand: 497_200, vom: "2026-12-14", danach: "eingerechnet" } });
 
-    const { markiereManuelleDublette } = await import("./duplicate-review.ts");
     await importieren({ von: "2026-12-16", bis: "2026-12-17", umsaetze: [["2026-12-16", 700]] });
     expect((await stand()).stand).toBe(497_900);
-    const [original, dublette] = await sql<{ id: string }[]>`select id from bank_transactions where amount = 700 order by created_at`;
-    await markiereManuelleDublette(actor, { transactionId: dublette!.id, originalId: original!.id, requestId: crypto.randomUUID() });
+    const [original, zweiter] = await sql<{ id: string }[]>`select id from bank_transactions where amount = 700 order by created_at`;
+    // Ein offener Verdacht zählt erst, wenn ihn jemand als eigenen Umsatz bestätigt
+    const { decideDuplicate, markiereManuelleDublette } = await import("./duplicate-review.ts");
+    const [verdacht] = await sql<{ id: string }[]>`insert into bank_duplicate_reviews (transaction_id, original_transaction_id)
+      values (${zweiter!.id}, ${original!.id}) returning id`;
     expect((await stand()).stand).toBe(497_200);
+    await decideDuplicate(actor, { id: verdacht!.id, decision: "distinct", requestId: crypto.randomUUID() });
+    expect((await stand()).stand).toBe(497_900);
+
+    await importieren({ von: "2026-12-17", bis: "2026-12-18", umsaetze: [["2026-12-17", -300]] });
+    const dritter = await importieren({ von: "2026-12-17", bis: "2026-12-18", umsaetze: [["2026-12-17", -300]] });
+    expect((await stand()).stand).toBe(497_300);
+    const paar = await sql<{ id: string; import_id: string }[]>`select id, import_id from bank_transactions where amount = -300`;
+    const [dublette, erster] = paar.toSorted((x) => (x.import_id === dritter ? -1 : 1));
+    await markiereManuelleDublette(actor, { transactionId: dublette!.id, originalId: erster!.id, requestId: crypto.randomUUID() });
+    expect((await stand()).stand).toBe(497_600);
   });
 
   it("nimmt einen älteren Auszug, der später dazukommt, nicht als neuen Umsatz", async () => {
@@ -131,16 +152,45 @@ describe.skipIf(!testDatabaseUrl)("Letzter bekannter Kontostand der Bank (Postgr
     expect((await stand()).bank).toEqual({ stand: 500_000, vom: "2026-12-14", danach: "luecke" });
   });
 
-  it("rechnet mit einem Abruf nicht weiter, der noch nicht vollständig ist", async () => {
+  it.each([null, "2026-12-15"])("rechnet mit einer Lieferung nicht weiter, in der Umsätze fehlen (vollständig bis %s)", async (checkpoint) => {
     await mitStand();
-    const teil = await importieren({ von: "2026-12-14", bis: "2026-12-16", umsaetze: [["2026-12-16", -2_500]], format: "importvertrag-v1" });
-    const [quelle] = await sql<{ id: string }[]>`insert into import_sources (bank_account_id, provider, external_account_id, account_kind)
-      values (${konto}, 'beispiel', 'konto-1', 'bank') returning id`;
-    const [lieferung] = await sql<{ id: string }[]>`insert into import_batches
-        (source_id, idempotency_key, fetch_id, part_index, part_last, coverage_from, coverage_to, blocking, fingerprint, bank_import_id, checkpoint, complete)
-      values (${quelle!.id}, 'l1', 'a1', 0, false, '2026-12-14', '2026-12-16', 0, 'f', ${teil}, null, false) returning id`;
+    const zeitraum = { von: "2026-12-14", bis: "2026-12-16" };
+    const teil = await importieren({ ...zeitraum, umsaetze: [["2026-12-16", -2_500]], format: "importvertrag-v1" });
+    await lieferung(teil, "beispiel", { ...zeitraum, checkpoint });
     expect((await stand()).bank).toEqual({ stand: 500_000, vom: "2026-12-14", danach: "luecke" });
-    expect(lieferung).toBeDefined();
+  });
+
+  it.each([null, "2026-12-15"])("ein vorgemerkter Umsatz über Enable Banking ist keine Lücke (vollständig bis %s)", async (checkpoint) => {
+    await mitStand();
+    const zeitraum = { von: "2026-12-08", bis: "2026-12-16" };
+    const abruf = await importieren({ ...zeitraum, umsaetze: [["2026-12-16", -2_500]], format: "enablebanking" });
+    await lieferung(abruf, "enablebanking", { ...zeitraum, checkpoint });
+    expect((await stand()).bank).toEqual({ stand: 497_500, vom: "2026-12-14", danach: "eingerechnet" });
+  });
+
+  it("zählt einen späten Umsatz mit, wenn der Abruf weiter reicht als der Tag seines Kontostands", async () => {
+    // FinTS nennt den Stand vom 14.12., abgerufen ist bis 16.12.; den Umsatz vom 15.12. bringt erst der nächste Abruf
+    await importieren({ von: "2026-12-07", bis: "2026-12-16", ende: 500_000, umsaetze: [["2026-12-14", 20_000]], format: "fints" });
+    await importieren({ von: "2026-12-09", bis: "2026-12-17", umsaetze: [["2026-12-15", -2_500]], format: "fints" });
+    expect((await stand()).stand).toBe(497_500);
+  });
+
+  it("zählt einen Umsatz zum nächsten Werktag mit, den der Kontostand desselben Abrufs noch nicht enthält (#3592)", async () => {
+    const umsaetze: Import["umsaetze"] = [
+      ["2026-12-11", 20_000],
+      ["2026-12-14", -2_500],
+    ];
+    await importieren({ von: "2026-12-05", bis: "2026-12-12", ende: 500_000, umsaetze, format: "enablebanking" });
+    await importieren({ von: "2026-12-07", bis: "2026-12-14", format: "enablebanking" });
+    expect((await stand()).stand).toBe(497_500);
+  });
+
+  it("nimmt eine Datei ohne genannten Beginn nicht als anschließend: Vor ihrem ersten Umsatz kann ein Auszug fehlen", async () => {
+    await mitStand();
+    await importieren({ von: "2026-12-20", bis: "2026-12-22", umsaetze: [["2026-12-20", -2_500]], format: "n26-csv" });
+    expect((await stand()).bank).toEqual({ stand: 500_000, vom: "2026-12-14", danach: "luecke" });
+    await importieren({ von: "2026-12-15", bis: "2026-12-19", umsaetze: [["2026-12-15", 300]], format: "n26-csv" });
+    expect((await stand()).stand).toBe(497_800);
   });
 
   it("zählt Umsätze von Hand nach dem letzten Auszug mit; sie lassen keine Lücke", async () => {

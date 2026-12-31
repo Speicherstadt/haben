@@ -1,4 +1,4 @@
-import { formatDate } from "./format.ts";
+import { formatDate, formatDayMonth } from "./format.ts";
 
 /** Kontostand eines Kontos, dessen neuester Import keinen Endsaldo nennt: der letzte bekannte der Bank (#4343) */
 export type LetzterBankstand = {
@@ -12,11 +12,18 @@ export type LetzterBankstand = {
 
 type Herkunft = Pick<LetzterBankstand, "vom" | "danach">;
 
-/** Auf der Kachel des Kontos, statt des Zeitpunkts der letzten Aktualisierung */
+/** Nach dem letzten Kontostand der Bank fehlt ein Auszug: Haben rechnet nicht weiter, bis ihn jemand importiert */
+export const AUSZUG_FEHLT = "Auszug fehlt";
+
+/** Auf der Kachel des Kontos, statt des Zeitpunkts der letzten Aktualisierung; eine Lücke nennt dort der Status */
 export const bankstandKurz = ({ vom, danach }: Herkunft): string =>
-  danach === "eingerechnet" ? `Gerechnet ab ${formatDate(vom)}` : `Stand vom ${formatDate(vom)}${danach === "luecke" ? " · Lücke" : ""}`;
+  danach === "eingerechnet" ? `Bankstand ${formatDayMonth(vom)} + Umsätze` : `Stand ${formatDayMonth(vom)}`;
+
+/** Unter dem Kontostand der Übersicht, wo kein Status steht */
+export const bankstandZeile = (herkunft: Herkunft): string =>
+  [bankstandKurz(herkunft), herkunft.danach === "luecke" && AUSZUG_FEHLT].filter(Boolean).join(" · ");
 
 const DANACH = { nichts: "", eingerechnet: " plus Umsätze danach", luecke: ", danach fehlt ein Auszug" } as const;
 
-/** Ausgeschrieben, im Kopf der Bankseite und in der Übersicht */
+/** Ausgeschrieben, im Kopf der Bankseite und an der Rücklage für Steuern */
 export const bankstandText = ({ vom, danach }: Herkunft): string => `Stand der Bank vom ${formatDate(vom)}${DANACH[danach]}`;

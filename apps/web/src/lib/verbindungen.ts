@@ -1,5 +1,6 @@
 import { PAYMENT_PROVIDERS } from "@haben/core";
 import type { KartenStatus, Kontokarte } from "./kontenkarten.ts";
+import { AUSZUG_FEHLT } from "./letzter-bankstand.ts";
 
 /*
  * Was zu einem Status eines Kontos zu tun ist (#1951): ein Knopf, der ihn löst, und der Satz im Hinweis unter der
@@ -72,6 +73,8 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
       return store ?? (zugang?.versuchtWieder ? ABRUFEN : ZUGANG);
     case WAHL_OFFEN:
       return WAEHLEN;
+    case AUSZUG_FEHLT:
+      return karte.externeQuelle ? null : DATEI;
     case "Veraltet":
       if (store) return store;
       if (zugang) return ABRUFEN;
@@ -127,6 +130,8 @@ export function hinweisText(karte: Karte): string {
       return "Die Bank hat die Konten freigegeben. Haben ruft ab, sobald du gewählt hast, welche es übernimmt.";
     case "Konflikt":
       return `Der Abruf liefert ${status.detail ?? "Umsätze"} anders als beim ersten Mal. Bis du entscheidest, übernimmt Haben davon nichts.`;
+    case AUSZUG_FEHLT:
+      return `Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn ${karte.externeQuelle ? "die externe Quelle ihn nachliefert" : "du ihn importierst"}.`;
     case "Veraltet":
       // Das Datum endet mit einem Punkt („13.11.“), der zugleich den Satz beendet
       if (store) return `Der letzte Stand ist vom ${status.detail} Haben hat seitdem nichts${mitStore(karte, store, "von")} abgerufen. ${pruefen}`;

@@ -4,10 +4,11 @@ import { siehtSeite } from "../lib/rollen.ts";
 import type { Kontostaende, Kontostand } from "../server/modules/liquiditaet/index.ts";
 
 /** Der neueste Import nennt keinen Kontostand (#4343): von wann der Stand der Bank ist und bis wann Haben weitergerechnet hat */
-function bankstandHinweis({ name, bankstand, datum }: Kontostand): string[] {
+function bankstandHinweis({ name, zweck, bankstand, datum }: Kontostand): string[] {
   if (!bankstand) return [];
   const vom = `Der Kontostand von ${name} ist der Stand der Bank vom ${formatDate(bankstand.vom)}`;
-  if (bankstand.danach === "luecke") return [`${vom}. Danach fehlt ein Auszug, deshalb rechnet Haben nicht weiter.`];
+  if (bankstand.danach === "luecke")
+    return [`${vom}. Danach fehlt ein Auszug: Die Umsätze danach fehlen ${zweck === "ruecklage" ? "in der Rücklage" : "im Startwert"}.`];
   return [bankstand.danach === "eingerechnet" && datum ? `${vom} plus die Umsätze bis ${formatDate(datum)}.` : `${vom}.`];
 }
 

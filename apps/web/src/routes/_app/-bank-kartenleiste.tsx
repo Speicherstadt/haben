@@ -91,6 +91,8 @@ function Kachel({
         ) : (
           <span className="ellipsis">{leise}</span>
         )}
+        {/* Der Status steht oben an der Stelle des Vorbehalts; nennt er ihn nicht selbst, steht er beim Saldo */}
+        {status && saldo !== null && vorbehalt && status.detail !== vorbehalt && <span className="konto-vorbehalt ellipsis">{vorbehalt}</span>}
         {offen > 0 && <span>{offen} offen</span>}
       </span>
     </Link>

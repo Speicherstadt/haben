@@ -1,7 +1,7 @@
-import { lueckenlosBis, nenntBeginn } from "@haben/import";
-import { and, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { lueckenlosBis } from "@haben/import";
+import { and, desc, eq, gt, gte, isNotNull, ne, or, sql } from "drizzle-orm";
 import type { LetzterBankstand } from "../../../lib/letzter-bankstand.ts";
-import { bankDuplicateConfirmedSql, echterImport } from "../../db/bank-open.ts";
+import { bankDuplicateProposalEligibleSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { abgedecktBis, reichtBis, ungefiltert, vollstaendigBis } from "./import-abdeckung.ts";
 import { FORMAT_VON_HAND } from "./von-hand.ts";
@@ -28,37 +28,44 @@ async function letzterEndsaldo(bankAccountId: string) {
 type Endsaldo = NonNullable<Awaited<ReturnType<typeof letzterEndsaldo>>>;
 
 /**
+ * Bis zu welchem Tag ein Import alles Gebuchte enthält, null bei fehlenden Umsätzen. Beim Abruf über Enable Banking und Vivid bleibt
+ * der `checkpoint` vor einem vorgemerkten Umsatz stehen; der gehört nicht zum Kontostand, und Gebuchtes ist bis zum Ende da.
+ */
+const gebuchtBis = sql<string | null>`case
+  when ${i.format} in ('enablebanking', 'vivid') then ${reichtBis}
+  when ${ungefiltert} and ${vollstaendigBis} is not null then ${abgedecktBis}
+end`;
+
+/**
  * Ob ein Import weiter reicht, als die Umsätze seit dem Endsaldo ohne Lücke da sind. Ein gefilterter Export und ein Abruf, der noch
- * nicht vollständig ist, schließen keine Lücke; Umsätze von Hand sagen nichts über die übrigen und lassen keine.
+ * nicht vollständig ist, schließen keine Lücke; Umsätze von Hand sagen nichts über die übrigen und lassen keine. Nennt eine Datei
+ * ihren Beginn nicht, gilt ihr erster Umsatz (`vonGenannt`): Ein Kontostand, dem ein Auszug fehlt, wäre falsch.
  */
 async function hatLuecke(bankAccountId: string, bank: Endsaldo): Promise<boolean> {
   const danach = await db
-    .select({
-      format: i.format,
-      von: i.periodFrom,
-      bis: abgedecktBis,
-      reichtBis,
-      vollstaendig: sql<boolean>`${ungefiltert} and ${vollstaendigBis} is not null`,
-      anfang: i.openingBalance,
-      ende: i.closingBalance,
-    })
+    .select({ von: i.periodFrom, bis: gebuchtBis, reichtBis, anfang: i.openingBalance, ende: i.closingBalance })
     .from(i)
     .where(and(eq(i.bankAccountId, bankAccountId), echterImport, ne(i.format, FORMAT_VON_HAND), sql`${reichtBis} > ${bank.bis}`));
-  const zeitraeume = danach.filter((z) => z.vollstaendig).map((z) => ({ ...z, vonGenannt: nenntBeginn(z.format) }));
+  const zeitraeume = danach.flatMap(({ bis, ...z }) => (bis === null ? [] : [{ ...z, bis, vonGenannt: true }]));
   const lueckenlos = lueckenlosBis([{ ...bank, vonGenannt: true }, ...zeitraeume], bank.bis) ?? bank.bis;
   return danach.some((z) => z.reichtBis > lueckenlos);
 }
 
 /**
- * Umsätze nach dem Endsaldo ohne bestätigte Dubletten. Vom Tag des Endsaldos zählt, was erst ein späterer Import brachte: Ein Abruf
- * am Vormittag kennt den Umsatz vom Nachmittag noch nicht.
+ * Umsätze, die der Endsaldo nicht enthält, ohne Dubletten und offenen Verdacht: alle nach seinem Tag und, was erst ein späterer Import
+ * zu seinem Zeitraum brachte. Ein Abruf am Vormittag kennt den Umsatz vom Nachmittag nicht, und bei FinTS reicht der Zeitraum über
+ * den Tag des Kontostands hinaus.
  */
 async function umsaetzeNach(bankAccountId: string, bank: Endsaldo): Promise<{ summe: number; anzahl: number }> {
-  const spaeter = sql`${t.bookingDate} > ${bank.bis} or (${t.bookingDate} = ${bank.bis} and ${t.createdAt} > (select e.created_at from bank_imports e where e.id = ${bank.id}))`;
+  const nachgekommen = and(
+    gte(t.bookingDate, bank.von ?? bank.bis),
+    ne(t.importId, bank.id),
+    sql`${t.createdAt} > (select e.created_at from bank_imports e where e.id = ${bank.id})`,
+  );
   const [zeile] = await db
     .select({ summe: sql<string>`coalesce(sum(${t.amount}), 0)`, anzahl: sql<number>`count(*)::int` })
     .from(t)
-    .where(and(eq(t.bankAccountId, bankAccountId), ne(t.importId, bank.id), sql`(${spaeter})`, sql`not ${bankDuplicateConfirmedSql}`));
+    .where(and(eq(t.bankAccountId, bankAccountId), or(gt(t.bookingDate, bank.bis), nachgekommen), bankDuplicateProposalEligibleSql));
   return { summe: Number(zeile?.summe ?? 0), anzahl: zeile?.anzahl ?? 0 };
 }
 

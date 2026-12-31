@@ -34,7 +34,7 @@ Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapi
 
 Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchung für die EÜR ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
 
-Liefert der letzte Import oder Abruf einen Endsaldo, zeigt Haben ihn unter [Bank](bank.md) auf der Kachel des Kontos. Ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
+Hat ein Import oder Abruf einen Endsaldo geliefert, zeigt Haben den [letzten Kontostand der Bank](bank-konten.md) auf der Kachel des Kontos. Ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
 
 ## In EÜR-Jahren und in der GbR
 
