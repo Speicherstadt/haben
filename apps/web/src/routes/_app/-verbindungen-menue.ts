@@ -6,7 +6,7 @@ import type { Zeile } from "./-verbindungen-zeilen.tsx";
 
 /* Menü `⋯` der Zeilen auf der Seite Verbindungen (-verbindungen-zeilen.tsx) */
 
-/** Menü `⋯` einer Zeile: Name und Zweck, Bearbeiten oder Zugang, Quelle, Ausschließen, Trennen bzw. Entfernen */
+/** Menü `⋯` einer Zeile: Name und Zweck, Bearbeiten oder Zugang, Nachholen, Quelle, Ausschließen, Trennen bzw. Entfernen */
 export function zeilenMenue(
   zeile: Zeile,
   {
@@ -56,6 +56,9 @@ export function zeilenMenue(
     const label = z.art === "psp" ? "Bearbeiten …" : z.art === "enablebanking" ? "Neu anmelden" : "Zugang ändern";
     items.push({ key: "zugang", label, disabled: abruf.zugangGesperrt(z), beschreibung: grund(false), onSelect: () => abruf.zugangAendern(z) });
   }
+  const psp = z?.art === "psp" ? abruf.finde(z).psp : undefined;
+  if (psp?.nachholbar)
+    items.push({ key: "nachholen", label: "Bankgutschriften nachholen …", disabled: abruf.psp.gesperrt, onSelect: () => abruf.psp.nachholenFragen(psp) });
   if (id && kannQuelle) items.push({ key: "quelle", label: "Externe Quelle hinzufügen …", onSelect: () => quelleFreigeben(id) });
   if (id) items.push({ key: "stilllegen", label: "Konto stilllegen …", onSelect: () => stilllegen(id) });
   if (id) items.push(ausschlussMenuePunkt(id, zeile.key, ausschliessen));

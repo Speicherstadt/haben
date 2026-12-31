@@ -5,6 +5,7 @@ import { formatDate, formatDateTime } from "../lib/format.ts";
 import { useAction } from "../lib/use-action.ts";
 import { zugangGueltigBisText } from "../lib/zahlungsdienstleister-text.ts";
 import { removePspConnectionFn, syncPspNow } from "../server/functions/zahlungsdienstleister.ts";
+import { BankgutschriftenDialog } from "./BankgutschriftenNachholen.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { FormDialog } from "./FormDialog.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
@@ -12,8 +13,8 @@ import { type PspDaten, type PspVerbindung, VerbindungFormular } from "./Zahlung
 
 /*
  * Verbindungen zu Zahlungsdienstleistern über ihre API (#1729) an den Zeilen der Konten (#1951): „Jetzt abrufen“,
- * „Bearbeiten“ (auch „Zugang ändern“) im Dialog und „Entfernen“. Neu verbunden wird über die geführte Einrichtung
- * (routes/_app/bank_.verbinden.$anbieter.tsx).
+ * „Bearbeiten“ (auch „Zugang ändern“) und „Bankgutschriften nachholen“ im Dialog und „Entfernen“. Neu verbunden wird über
+ * die geführte Einrichtung (routes/_app/bank_.verbinden.$anbieter.tsx).
  */
 
 /** Stand einer Verbindung in einem Satz, oben im Dialog „Bearbeiten“ */
@@ -30,6 +31,28 @@ export function verbindungStand(daten: PspDaten, v: PspVerbindung): string {
   ].join("");
 }
 
+/** Stand und Hinweise über dem Formular „Bearbeiten“ */
+function BearbeitenKopf({ daten, verbindung }: { daten: PspDaten; verbindung: PspVerbindung }) {
+  return (
+    <>
+      {/* Oben der Abstand zur Überschrift wie bei jedem ersten Element im Dialog, unten der Abstand des Formulars */}
+      <p className="small" style={{ marginBottom: 0 }}>
+        {verbindungStand(daten, verbindung)}
+      </p>
+      {verbindung.unlesbar && (
+        <div className="banner banner-danger" role="note">
+          {verbindung.lastError}
+        </div>
+      )}
+      {verbindung.hinweis && (
+        <div className="banner banner-warn" role="note">
+          {verbindung.hinweis}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * Aktionen der Verbindungen und der Bereich mit Dialogen und Meldungen; die Meldung nach dem Entfernen steht hier, weil die
  * Zeile danach weg ist
@@ -41,6 +64,7 @@ export function usePspAbruf(daten: PspDaten) {
   const [laeuft, setLaeuft] = useState<string | null>(null);
   const [bearbeiten, setBearbeiten] = useState<PspVerbindung | null>(null);
   const [entfernen, setEntfernen] = useState<PspVerbindung | null>(null);
+  const [nachholen, setNachholen] = useState<PspVerbindung | null>(null);
   const { busy, notice, setNotice, run } = useAction();
 
   const abrufen = async (v: PspVerbindung) => {
@@ -62,24 +86,7 @@ export function usePspAbruf(daten: PspDaten) {
           <VerbindungFormular
             daten={daten}
             verbindung={bearbeiten}
-            kopf={
-              <>
-                {/* Oben der Abstand zur Überschrift wie bei jedem ersten Element im Dialog, unten der Abstand des Formulars */}
-                <p className="small" style={{ marginBottom: 0 }}>
-                  {verbindungStand(daten, bearbeiten)}
-                </p>
-                {bearbeiten.unlesbar && (
-                  <div className="banner banner-danger" role="note">
-                    {bearbeiten.lastError}
-                  </div>
-                )}
-                {bearbeiten.hinweis && (
-                  <div className="banner banner-warn" role="note">
-                    {bearbeiten.hinweis}
-                  </div>
-                )}
-              </>
-            }
+            kopf={<BearbeitenKopf daten={daten} verbindung={bearbeiten} />}
             onFertig={(hinweise) => {
               setBearbeiten(null);
               // Hinweise der Prüfung, etwa ein fehlendes Recht für neue Metadaten, stehen in der Meldung (#1915)
@@ -109,6 +116,17 @@ export function usePspAbruf(daten: PspDaten) {
           an.
         </p>
       </ConfirmDialog>
+      {nachholen?.nachholbar && (
+        <BankgutschriftenDialog
+          verbindung={nachholen}
+          grenzen={nachholen.nachholbar}
+          onClose={() => setNachholen(null)}
+          onFertig={(meldung) => {
+            setNachholen(null);
+            setNotice(meldung);
+          }}
+        />
+      )}
       <NoticeBanner notice={notice} />
     </>
   );
@@ -119,6 +137,10 @@ export function usePspAbruf(daten: PspDaten) {
     abrufen,
     bearbeiten: (v: PspVerbindung) => setBearbeiten(v),
     entfernenFragen: (v: PspVerbindung) => setEntfernen(v),
+    nachholenFragen: (v: PspVerbindung) => {
+      setNotice(null);
+      setNachholen(v);
+    },
     sichtbar: notice !== null,
     bereich,
   };

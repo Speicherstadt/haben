@@ -54,6 +54,18 @@ PayPal liefert Transaktionen der letzten drei Jahre; einen älteren **Abruf ab**
 - **Ausstehend oder abgelehnt:** keine Umsätze, die Meldung des Abrufs nennt sie. Reservierungen im Guthaben lässt Haben aus.
 - **Trotzdem übernommen,** auch wenn PayPal sie noch als ausstehend meldet: die Bankgutschrift zu einer Lastschrift, die Allgemeine Abbuchung zu einer Erstattung und die Sofortabbuchung aufs Bankkonto (Ereigniscode T0403, Status R), die PayPal nie abschließt.
 
+### Bankgutschriften nachholen
+
+Fehlt im PayPal-Konto die Bankgutschrift zu einer Lastschrift, etwa weil ein Export sie nicht enthielt, holst du sie unter **Einstellungen › Bank** an der PayPal-Verbindung nach: **⋯ › Bankgutschriften nachholen …**, **Von** und **Bis** wählen, **Nachholen**. Die Meldung danach nennt, wie viele Haben übernommen hat.
+
+- **Zeitraum:** bis zum Tag vor dem letzten Abruf, auch vor **Abruf ab**. Wo der nächste Abruf beginnt, ändert sich nicht.
+- **Schon im Konto:** Eine Gutschrift mit derselben PayPal-Kennung und demselben Betrag lässt Haben aus, auch wenn sie aus einem Export stammt.
+- **Ohne die Zahlungen dazu** erhöht eine Gutschrift nur das Guthaben. Hol sie für Zeiträume nach, deren Zahlungen schon im Konto stehen, sonst importiere den Aktivitätenexport.
+- **Von Hand eingetragen:** Wie bei jedem [Quellenwechsel](bank-von-hand.md#quellenwechsel) kommen nur Gutschriften nach dem letzten eingetragenen Tag dazu.
+- **Der Menüpunkt fehlt,** solange kein Abruf Umsätze übernommen hat oder der letzte fehlgeschlagen ist.
+
+Andere Umsätze aus der Zeit vor **Abruf ab**, auch Abbuchungen aufs Bankkonto, kommen weiter nur aus dem Aktivitätenexport.
+
 ### Zeitzone
 
 Haben bildet den Buchungstag in der Zeitzone, die du beim Verbinden einstellst (Standard `Europe/Berlin`); sie sollte der Spalte „Zeitzone“ deines Exports entsprechen. Ändere sie nicht nachträglich: Derselbe Umsatz mit anderem Tag wäre ein Konflikt, der den Abruf anhält.
@@ -64,7 +76,7 @@ Haben bildet den Buchungstag in der Zeitzone, die du beim Verbinden einstellst (
 - **Tag:** Der Export nennt den Tag der Fertigstellung, der Abruf den Beginn der Transaktion; bei verzögerten Zahlungen wie einer Lastschrift weichen sie ab.
 - **Nur Euro:** Andere Währungen meldet Haben und übernimmt sie nicht.
 - **Kein Saldo:** Was vor **Abruf ab** im Guthaben lag, trägst du als Anfangsbestand ein ([Saldo und Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand)).
-- **Livebetrieb:** Der Abruf ist noch nicht an einem Konto im Livebetrieb geprüft.
+- **Livebetrieb:** Der Abruf ist noch nicht an einem Konto im Livebetrieb geprüft, auch nicht das Nachholen der Bankgutschriften.
 
 ## PayPal-Gebühren automatisch buchen
 

@@ -29,6 +29,8 @@ export interface SourceBinding {
   accountKind: AccountKind;
   /** YYYY-MM-DD, erster Tag, den diese Quelle liefert */
   cutoverDate?: string;
+  /** Welche Bewegungen Haben trotzdem vor dem Stichtag annimmt; nur ein Nachholabruf nennt sie (#2504), gespeichert wird das nicht */
+  vorStichtag?: (m: ImportMovement) => boolean;
 }
 
 /**

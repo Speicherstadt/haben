@@ -9,10 +9,10 @@ import { expect } from "vitest";
 import { leeren, setupTestDb } from "../../test-db.ts";
 import { alsPayPal } from "./test-verbindung.ts";
 
-export type Zeile = { id: string; code: string; betrag: string; tag?: string; bankReferenz?: string; zahlung?: string };
+export type Zeile = { id: string; code: string; betrag: string; tag?: string; bankReferenz?: string; zahlung?: string; waehrung?: string };
 export type Umsatz = { tag?: string; name?: string; zweck: string; betrag: string; kundenreferenz?: string };
 
-const JETZT = new Date("2026-11-20T10:00:00Z");
+export const JETZT = new Date("2026-11-20T10:00:00Z");
 /** Drei gleich hohe Zahlungen an einem Tag; die Bank bucht sie zwei Tage später in anderer Reihenfolge ab */
 export const KENNUNGEN = ["1234567890121", "1234567890122", "1234567890123"];
 export const AUSZAHLUNG = "12345678901234567";
@@ -37,19 +37,20 @@ export type Umgebung = Awaited<ReturnType<typeof bankreferenzUmgebung>>;
 /** Datenbank, Module und die Schritte, aus denen die Tests ihren Stand bauen; einmal je Testdatei in `beforeAll` */
 export async function bankreferenzUmgebung() {
   const actor = "test-user";
-  /** Was die nachgebaute API gerade liefert */
-  const lieferung: { zeilen: Zeile[]; abrufe: number } = { zeilen: [], abrufe: 0 };
+  /** Was die nachgebaute API gerade liefert, ohne Rücksicht auf Zeitraum und Ereigniscode; danach wurde sie gefragt */
+  const lieferung: { zeilen: Zeile[]; abrufe: number; anfragen: URLSearchParams[] } = { zeilen: [], abrufe: 0, anfragen: [] };
   const api = (async (input: string | URL | Request) => {
     const url = new URL(String(input));
     if (url.pathname === "/v1/oauth2/token") return Response.json({ access_token: "token", expires_in: 3600 });
     if (url.pathname === "/v1/reporting/balances") return Response.json({ account_id: "BEISPIELHAENDLER1" });
+    lieferung.anfragen.push(url.searchParams);
     return Response.json({
       transaction_details: lieferung.zeilen.map((z) => ({
         transaction_info: {
           transaction_id: z.id,
           transaction_event_code: z.code,
           transaction_initiation_date: `${z.tag ?? "2026-11-10"}T10:00:00Z`,
-          transaction_amount: { currency_code: "EUR", value: z.betrag },
+          transaction_amount: { currency_code: z.waehrung ?? "EUR", value: z.betrag },
           transaction_status: z.code === "T0300" ? "P" : "S",
           ...(z.bankReferenz ? { bank_reference_id: z.bankReferenz } : {}),
           ...(z.zahlung ? { paypal_reference_id: z.zahlung, paypal_reference_id_type: "TXN" } : {}),
@@ -61,16 +62,30 @@ export async function bankreferenzUmgebung() {
   }) as typeof fetch;
 
   const sql = await setupTestDb();
-  const paypal = alsPayPal(await import("./index.ts"));
+  const psp = await import("./index.ts");
+  const paypal = alsPayPal(psp);
   const bank = await import("../bank/index.ts");
   paypal.setPayPalClientFactory((options) => new PayPalClient({ ...options, fetch: api, now: () => JETZT.getTime(), sleep: async () => {} }));
 
-  /** Firma, PayPal-Konto mit diesen Zeilen aus dem Abruf und ein Girokonto mit diesen Umsätzen */
-  async function stand(paypalZeilen: Zeile[], bankUmsaetze: Umsatz[], [kontenrahmen, versteuerung] = ["SKR03", "ist"]) {
+  /**
+   * Firma, PayPal-Konto mit diesen Zeilen aus dem Abruf und ein Girokonto mit diesen Umsätzen; `vorher` füllt das PayPal-Konto, bevor
+   * es verbunden wird
+   */
+  async function stand(
+    paypalZeilen: Zeile[],
+    bankUmsaetze: Umsatz[],
+    [kontenrahmen, versteuerung] = ["SKR03", "ist"],
+    vorher?: (kontoId: string) => Promise<unknown>,
+  ) {
     await leeren(sql)`truncate psp_connections, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, documents,
       contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung)
       values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen!}, ${versteuerung!})`;
+    if (vorher) {
+      const [konto] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index)
+        values ('PayPal', 'zahlungsdienstleister', 'paypal', 3) returning id`;
+      await vorher(konto!.id);
+    }
     await paypal.savePayPalConnection(actor, { clientId: "AaBbCcDdEeFf1234", clientSecret: "geheim-geheim-geheim", fetchFrom: "2026-11-01" });
     await abrufen(paypalZeilen);
     await auszug(bankUmsaetze);
@@ -133,5 +148,21 @@ export async function bankreferenzUmgebung() {
   };
   const zuordnungen = async () => (await sql<{ n: number }[]>`select count(*)::int as n from allocations`)[0]!.n;
 
-  return { actor, sql, bank, bestaetigeVorschlaege: bank.bestaetigeVorschlaege, stand, abrufen, auszug, id, lastschriftId, detail, liste, salden, zuordnungen };
+  return {
+    actor,
+    sql,
+    bank,
+    psp,
+    lieferung,
+    bestaetigeVorschlaege: bank.bestaetigeVorschlaege,
+    stand,
+    abrufen,
+    auszug,
+    id,
+    lastschriftId,
+    detail,
+    liste,
+    salden,
+    zuordnungen,
+  };
 }

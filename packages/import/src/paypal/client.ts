@@ -190,9 +190,10 @@ export class PayPalClient {
    * Alle Zeilen, die das Guthaben ändern (`balance_affecting_records_only=Y`), für die Tage `dateFrom` bis `dateTo`, über alle Fenster
    * und Seiten. Die API schneidet nach Zeitpunkt, Haben bucht nach dem Tag in der Zeitzone des Kontos (`eintraege.ts`): Der Client holt deshalb
    * einen Tag davor und zwei danach mit, die Auswahl trifft der Aufrufer. Ein Fenster ist höchstens 30 Tage lang; das Ende
-   * liegt nie nach jetzt. Eine Zeile, die auf zwei Seiten oder in zwei Fenstern steht, kommt einmal.
+   * liegt nie nach jetzt. Eine Zeile, die auf zwei Seiten oder in zwei Fenstern steht, kommt einmal. `eventCode` (`transaction_type`)
+   * beschränkt die Antwort auf einen Ereigniscode.
    */
-  async transactions(dateFrom: string, dateTo: string): Promise<PayPalTransaction[]> {
+  async transactions(dateFrom: string, dateTo: string, eventCode?: string): Promise<PayPalTransaction[]> {
     const end = Math.min(startOfDay(dateTo) + 2 * DAY, Math.floor(this.#now() / 1000));
     const all: PayPalTransaction[] = [];
     const seen = new Set<string>();
@@ -205,6 +206,7 @@ export class PayPalClient {
           end_date: isoSeconds(windowEnd),
           fields: "all",
           balance_affecting_records_only: "Y",
+          ...(eventCode ? { transaction_type: eventCode } : {}),
           page_size: String(PAGE_SIZE),
           page: String(page),
         });
