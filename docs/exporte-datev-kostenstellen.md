@@ -36,7 +36,8 @@ Träfe aber ein Aufwands- oder Ertragskonto mit Kostenstelle auf eines ohne, st�
 
 - einer Korrektur, die Erlös von einer Kostenstelle auf keine umhängt oder eine nachträgt,
 - einer Rechnung oder einem Beleg mit einer Minusposition,
-- einer Schlussrechnung, deren Anzahlung einen anderen Steuersatz hat.
+- einer Schlussrechnung, deren Anzahlung einen anderen Steuersatz hat,
+- einer [manuellen Buchung](buchhaltung-manuell.md), deren Zeilen in Soll und Haben verschiedene Kostenstellen tragen.
 
 Beispiel im SKR03 bei Soll-Versteuerung: Eine Korrektur nimmt 1.000 € zu 19 % bei `PV` zurück und stellt 900 € ohne Kostenstelle ein:
 
