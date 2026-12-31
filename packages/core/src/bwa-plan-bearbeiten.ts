@@ -98,8 +98,26 @@ export function planNeuVorbelegen(stand: PlanBearbeitungsStand, frischeZeilen: r
   return { ...stand, basis, zeilen: [...vorhanden, ...hinzu] };
 }
 
-/** Ob sich die Quellen gegenüber dem gespeicherten Stand geändert haben. Vorläufiger Rot-Stand für die Tests. */
-export function planQuellenGeaendert(_stand: PlanBearbeitungsStand, _frischeZeilen: readonly PlanZeile[], _basis: Zeitraum | null): boolean {
+const gleicheMonate = (a: readonly (Cents | null)[] | null, b: readonly (Cents | null)[] | null): boolean =>
+  a === null || b === null ? a === b : a.length === b.length && a.every((wert, i) => wert === b[i]);
+
+/**
+ * Ob sich eine Quelle seit dem Speichern geändert hat. Verglichen werden Herkunft, Name und unveränderte Basisbeträge;
+ * Regler-Ergebnisse, Hand-Monate, Steuersätze und bewusste Übernahmeentscheidungen lösen keinen Quellenhinweis aus.
+ */
+export function planQuellenGeaendert(stand: PlanBearbeitungsStand, frischeZeilen: readonly PlanZeile[], basis: Zeitraum | null): boolean {
+  if (!basis || stand.basis.von !== basis.von || stand.basis.bis !== basis.bis) return true;
+  const alt = new Map(stand.zeilen.filter((z) => z.herkunft !== "hand").map((z) => [planZeileSchluessel(z), z]));
+  const neu = new Map(frischeZeilen.map((z) => [planZeileSchluessel(z), z]));
+  if (alt.size !== neu.size) return true;
+  for (const [schluessel, vorher] of alt) {
+    const nachher = neu.get(schluessel);
+    if (!nachher || vorher.bezeichnung !== nachher.bezeichnung || !gleicheMonate(vorher.basis, nachher.basis)) return true;
+    // Bei feststehenden Verträgen ist der Betrag selbst die Quelle; bei Schätzwerten steht die Änderung im Regler.
+    if (vorher.basis === null && nachher.basis === null && !gleicheMonate(vorher.betraege, nachher.betraege)) return true;
+    const entschieden = vorher.ausgenommen === VON_HAND_AUSGENOMMEN || (vorher.ausgenommen === null && einzelnUebernommen(vorher));
+    if (!entschieden && vorher.ausgenommen !== nachher.ausgenommen) return true;
+  }
   return false;
 }
 
@@ -134,7 +152,7 @@ export function planEingabeGleich(a: PlanBearbeitungsStand, b: PlanBearbeitungsS
       verteilung: stand.verteilung,
       regler: stand.regler,
       reglerJeKostenart: Object.entries(stand.reglerJeKostenart).sort(([x], [y]) => x.localeCompare(y)),
-      zeilen: stand.zeilen.map((z) => [planZeileSchluessel(z), inhalt(z)]).sort(([x], [y]) => x.localeCompare(y)),
+      zeilen: stand.zeilen.map((z) => [planZeileSchluessel(z), inhalt(z)] as const).sort(([x], [y]) => x.localeCompare(y)),
     });
   return kanonisch(a) === kanonisch(b);
 }
