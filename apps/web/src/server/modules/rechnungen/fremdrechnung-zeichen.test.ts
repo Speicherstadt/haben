@@ -158,6 +158,15 @@ describe.skipIf(!testDatabaseUrl)("Zeichen einer Rechnung aus dem Fremdsystem (P
         expect(await storniert("2026-034\u2060")).toBeUndefined();
       });
 
+      it("nennt die Datei zwei Rechnungen, zählt jede für sich: Haben schlägt keine vor", async () => {
+        const { id } = await dateiUebernehmen(datei("rechnung"));
+        await dateiUebernehmen(datei("rechnung", { "2026-034": "2026-099" }));
+        const genannt = (number: string, gelieferteNummer = number) => ({ number, gelieferteNummer });
+        const mitUnsichtbarem = genannt("2026-099", `2026-099${BREITE_NULL}`);
+        expect(await fremdstorno.cancelledForeignInvoice([genannt("2026-034"), mitUnsichtbarem])).toBeNull();
+        expect(await fremdstorno.cancelledForeignInvoice([genannt("2026-034"), genannt("2026-034", `2026-034${BREITE_NULL}`)])).toMatchObject({ id });
+      });
+
       it("für die eigene Rechnung unter den Belegen", async () => {
         const { id } = await uebernehmen();
         const { id: andere } = await uebernehmen({ number: "2026-006" });

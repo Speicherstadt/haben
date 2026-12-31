@@ -62,10 +62,14 @@ export async function cancelledForeignInvoice(preceding: readonly Bezug[] | unde
         eq(schema.invoices.status, "final"),
       ),
     );
-  // Vor #4418 konnten 2026-007 und dieselbe Nummer mit unsichtbarem Zeichen nebeneinander entstehen: Dann gilt, was genau in der Datei steht
-  const genau = found.filter(({ externalId }) => preceding?.some((ref) => (ref.gelieferteNummer ?? ref.number) === externalId));
-  const treffer = genau.length > 0 ? genau : found;
-  return treffer.length === 1 ? treffer[0]! : null;
+  // Vor #4418 konnten 2026-007 und dieselbe Nummer mit unsichtbarem Zeichen nebeneinander entstehen: Dann gilt je Bezug, was genau in der Datei steht
+  const gemeint = (preceding ?? []).flatMap((ref) => {
+    const gleich = found.filter(({ externalId }) => sichtbareNummer(externalId ?? "") === sichtbareNummer(ref.number));
+    const genau = gleich.filter(({ externalId }) => externalId === (ref.gelieferteNummer ?? ref.number));
+    return genau.length > 0 ? genau : gleich;
+  });
+  const [rechnung, ...weitere] = new Set(gemeint);
+  return rechnung && weitere.length === 0 ? rechnung : null;
 }
 
 /** Steuer je Satz einer festgeschriebenen Rechnung */
