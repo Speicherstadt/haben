@@ -40,7 +40,7 @@ Ein Hinweis oben nennt:
 
 **CSV** und **PDF** im Kopf der Seite laden genau die gezeigte Ansicht herunter, ohne Dialog: mit dem gewählten Horizont, den Schaltern und einem offenen Szenario, dessen Satz im Kopf der Datei steht. Die Summen stimmen mit der Seite überein. In der Datei stehen die Firma, der Horizont mit Stand und das Szenario im Kopf, darunter die Kennzahlen, die Tabelle je Woche oder Monat mit einer Gesamt-Zeile, alle Posten mit Datum, Text, Quelle, Sicherheit und Betrag und am Ende die Hinweise. Das PDF ist quer auf A4, die CSV im [CSV-Format der Exporte](exporte-inhalt.md#csv-format). Auch die [Steuerberatung](steuerberatung.md) kann beide Links abrufen.
 
-Auf der Seite [Rückblick](liquiditaet-rueckblick.md) exportieren die beiden Links die gewählte Aufnahme im gewählten Raster.
+Den Export des Rückblicks beschreibt die [Rückblick-Doku](liquiditaet-rueckblick.md#als-csv-und-pdf-herunterladen).
 
 ## Wobei brauchst du Hilfe?
 
