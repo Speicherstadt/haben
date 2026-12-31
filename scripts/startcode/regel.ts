@@ -4,8 +4,11 @@
  * eine Konstante aus einer Datei mit Komponenten, lädt auch die Anmeldung diese Komponenten samt allem, was sie importieren.
  */
 
-/** Grenze in KB (brotli). Reicht sie nicht mehr, erst die Ursache suchen (Kommentar oben), dann hier anheben */
-export const GRENZE_KB = 280;
+/**
+ * Grenze in KB (brotli). Reicht sie nicht mehr, erst die Ursache suchen (Kommentar oben), dann hier anheben.
+ * 290 statt 280: Die Einstellungen-Seite „Buchungsregeln“ (#4497) bringt Formular, Bedingungen und Kontoauswahl mit.
+ */
+export const GRENZE_KB = 290;
 
 const FEST = /(?:\bfrom|\bimport)\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
 const NACHGELADEN = /\bimport\(\s*["'`]\.\/([^"'`]+\.js)["'`]/g;
