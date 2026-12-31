@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPrintable, printableText } from "./printable-text.ts";
+import { isPrintable, printableText, unprintableCharacter } from "./printable-text.ts";
 
 describe("Text für PDF/A (#3363)", () => {
   it("lässt übliche Zeichen stehen, auch mit Akzent, kyrillisch und griechisch", () => {
@@ -14,9 +14,21 @@ describe("Text für PDF/A (#3363)", () => {
     expect(printableText("a\u0007b")).toBe("a b");
   });
 
-  it("erkennt Text, den PDF/A nicht setzen kann, auch wenn er nur zu lang oder mit Steuerzeichen ist", () => {
-    expect(["RV-2026/17 „Büro“", "RE".repeat(50), "a\u0007b", ""].map(isPrintable)).toEqual([true, true, true, true]);
-    expect(["RV-7 ✅", "東京"].map(isPrintable)).toEqual([false, false]);
+  it("erkennt Text, den PDF/A nicht setzen kann, nicht aber nur zu langen oder umbrochenen", () => {
+    expect(["RV-2026/17 „Büro“", "RE".repeat(50), "a\tb\nc", ""].map(isPrintable)).toEqual([true, true, true, true]);
+    // Anders als printableText macht ein Beleg aus einem Steuerzeichen kein Leerzeichen, das PDF scheitert daran
+    expect(["RV-7 ✅", "東京", "a\u0007b"].map(isPrintable)).toEqual([false, false, false]);
+  });
+
+  it("nennt das erste Zeichen, das kein mitgelieferter Font setzt, auch ein zusammengesetztes (#4418)", () => {
+    expect(["PO-東京", "🎄 Markt", "Team 👨‍👩‍👧", "a\u0007b"].map(unprintableCharacter)).toEqual(["東", "🎄", "👨‍👩‍👧", "\u0007"]);
+    // Die Hausschrift hat diese Zeichen nicht, Typst nimmt sie aus einer anderen mitgelieferten; unsichtbare stören nicht
+    for (const text of ["★ ☎ ✔", "שלום", "PO\u200b-1\u200e", "a\tb\nc", ""]) expect(unprintableCharacter(text)).toBeNull();
+  });
+
+  it("prüft auch einen langen Text außerhalb der Hausschrift, ohne den Server aufzuhalten", () => {
+    // Je Buchstabe eine eigene Probe dauerte hier eine halbe Minute; die Zeitgrenze des Tests sind 5 Sekunden
+    expect(isPrintable("שלום עולם ".repeat(2000))).toBe(true);
   });
 
   it("lässt lange Wörter umbrechen, ohne Zeichen zu verlieren", () => {

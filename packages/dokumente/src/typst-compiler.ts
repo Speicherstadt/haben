@@ -8,6 +8,7 @@ import type { Logo } from "./types.ts";
 // Paketverzeichnis mit templates/ und fonts/; im gebündelten Server per HABEN_EINVOICE_DIR gesetzt.
 export const PACKAGE_DIR = process.env.HABEN_EINVOICE_DIR ?? fileURLToPath(new URL("..", import.meta.url));
 const IMAGE_PROBE_TEMPLATE = join(PACKAGE_DIR, "templates", "bildprobe.typ");
+const TEXT_PROBE_TEMPLATE = join(PACKAGE_DIR, "templates", "zeichenprobe.typ");
 const FONT_FILES = [
   ...["IBMPlexSans", "IBMPlexSerif", "FiraSans", "Figtree", "Inter", "LibreFranklin", "Literata", "Lora", "NunitoSans"].flatMap((family) =>
     ["Regular", "Medium", "SemiBold", "Italic", "SemiBoldItalic"].map((style) => `${family}-${style}.ttf`),
@@ -46,6 +47,16 @@ export function embedsInPdf(image: Logo): boolean {
     return false;
   } finally {
     typst.unmapShadow(path);
+  }
+}
+
+/** Ob eine der mitgelieferten Schriften jedes Zeichen setzt; eine fehlende Glyphe fällt Typst erst beim Schreiben des PDF/A auf */
+export function textInPdf(text: string): boolean {
+  try {
+    compileWith(getCompiler(), TEXT_PROBE_TEMPLATE, { text }, "2026-01-01", "Die Zeichenprobe");
+    return true;
+  } catch {
+    return false;
   }
 }
 

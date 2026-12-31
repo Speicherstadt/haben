@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PACKAGE_DIR } from "./typst-compiler.ts";
+import { PACKAGE_DIR, textInPdf } from "./typst-compiler.ts";
 
 /*
  * Text, den Typst in PDF/A setzen kann (#3363): Für ein Zeichen ohne Glyphe bricht PDF/A ab. Wo der Text schon
  * unveränderlich gebucht ist (Kassenbuch), ließe er sich nicht mehr korrigieren; dort steht ein Ersatzzeichen. Auf dem
- * Rechner springen dafür Systemschriften ein, im Container nicht. Was geht, steht deshalb in der Schrift selbst.
+ * Rechner springen dafür Systemschriften ein, im Container nicht. Was geht, sagen deshalb die mitgelieferten Schriften: für
+ * fast jeden Text die Zeichentabelle der Hausschrift, für den Rest eine Probe mit Typst (#4418).
  */
 
 const FONT = join(PACKAGE_DIR, "fonts", "IBMPlexSans-Regular.ttf");
@@ -52,15 +53,39 @@ const hasGlyphs = (segment: string) => {
   return [...segment].every((c) => codePoints.has(c.codePointAt(0)!));
 };
 
-const segments = (value: string) => [...segmenter.segment(value.normalize("NFC").replace(/\p{Cc}+/gu, " "))].map(({ segment }) => segment);
+const segments = (value: string) => [...segmenter.segment(value.normalize("NFC"))].map(({ segment }) => segment);
+
+/** Ergebnisse der Probe: Sie kostet je Zeichen gut eine Millisekunde, ein langer hebräischer Text sonst viele Sekunden */
+const probed = new Map<string, boolean>();
+const PROBED_MAX = 10_000;
+
+function probe(segment: string): boolean {
+  const known = probed.get(segment);
+  if (known !== undefined) return known;
+  const result = textInPdf(segment);
+  if (probed.size >= PROBED_MAX) probed.clear();
+  probed.set(segment, result);
+  return result;
+}
+
+const settable = (segment: string) => (!/\p{Cc}/u.test(segment) && hasGlyphs(segment)) || probe(segment);
+
+/** Das erste Zeichen, an dem das PDF scheiterte, sonst null; ein zusammengesetztes Emoji zählt als eines */
+export const unprintableCharacter = (value: string): string | null => segments(value).find((segment) => !settable(segment)) ?? null;
 
 /** Ob Typst jedes Zeichen setzen kann, für Text, den ein festgeschriebener Beleg später unverändert an einen neuen weitergibt */
-export const isPrintable = (value: string): boolean => segments(value).every(hasGlyphs);
+export const isPrintable = (value: string): boolean => unprintableCharacter(value) === null;
 
-/** Ersetzt Zeichen ohne Glyphe, etwa Emojis, und lässt sehr lange Wörter umbrechen */
+/** Ersetzt nur, was Typst nicht setzen kann, für mehrzeiligen Text auf Belegen; druckbarer Text bleibt, wie er ist */
+export const withReplacements = (value: string): string =>
+  isPrintable(value)
+    ? value
+    : segments(value)
+        .map((segment) => (settable(segment) ? segment : REPLACEMENT))
+        .join("");
+
+/** Einzeiliger Text: ersetzt Zeichen ohne Glyphe, etwa Emojis, und lässt sehr lange Wörter umbrechen */
 export function printableText(value: string): string {
-  const clean = segments(value)
-    .map((segment) => (hasGlyphs(segment) ? segment : REPLACEMENT))
-    .join("");
+  const clean = withReplacements(value.replace(/\p{Cc}+/gu, " ")).normalize("NFC");
   return clean.replace(/\S{19,}/gu, (word) => word.match(new RegExp(`.{1,${WORD_LENGTH}}`, "gu"))!.join(ZERO_WIDTH_SPACE));
 }
