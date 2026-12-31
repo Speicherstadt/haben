@@ -87,8 +87,8 @@ export const isMocoRecurringEnded = (e: MocoRecurringExpense, today: string) => 
 };
 
 /**
- * Leistungszeitraum: Wochen decken sich mit Haben (ab dem Termin bzw. die Tage davor). Bei Monaten rechnet Haben in
- * Kalendermonaten; das passt nur, wenn der Termin am Monatsersten liegt.
+ * Leistungszeitraum: Wochen decken sich mit Haben (ab dem Termin bzw. die Tage davor). Bei Monaten rechnen
+ * „laufend“ und „vorher“ in Kalendermonaten; das passt nur, wenn der Termin am Monatsersten liegt. Sonst wählt die Person.
  */
 function servicePeriodOf(direction: string, recurrence: Recurrence, anchorDay: number, hints: string[]): ServicePeriodMode {
   if (direction !== "forward" && direction !== "backward") return "keiner";

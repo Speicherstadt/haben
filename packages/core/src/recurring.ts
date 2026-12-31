@@ -9,7 +9,8 @@ import { recurrenceParts } from "./recurrence.ts";
  */
 /**
  * Leistungszeitraum der Rechnung, bis auf „ab“ in ganzen Kalendermonaten: laufend = ab dem Monat des Rechnungsdatums
- * (Vorauszahlung), ab = ab dem Rechnungsdatum bis zum Tag vor dem nächsten Termin (Vertrag ab Monatsmitte, #4581), folgend = ab dem Monat danach (Vorauszahlung mit Vorlauf: Rechnung im Dezember für Januar), vorher = die Monate davor
+ * (Vorauszahlung), ab = ab dem Rechnungsdatum bis zum Tag vor dem nächsten Termin (Vertrag ab Monatsmitte, #4581),
+ * folgend = ab dem Monat danach (Vorauszahlung mit Vorlauf: Rechnung im Dezember für Januar), vorher = die Monate davor
  * (Abrechnung), bis = die Monate bis einschließlich Rechnungsmonat (Abrechnung zum Ende des Zeitraums, #2516),
  * keiner = ohne.
  */
@@ -69,12 +70,13 @@ export function addMonthsAnchored(date: string, months: number, anchorDay: numbe
 }
 
 /** Modi, die bei Monaten in ganzen Kalendermonaten rechnen */
-type KalenderModus = Exclude<ServicePeriodMode, "ab">;
+type CalendarPeriodMode = Exclude<ServicePeriodMode, "ab">;
 
 /** Erster Monat des Leistungszeitraums, in Monaten ab dem Rechnungsmonat */
-const startMonthOffset = (mode: Exclude<KalenderModus, "keiner">, interval: number) => ({ laufend: 0, folgend: 1, vorher: -interval, bis: 1 - interval })[mode];
+const startMonthOffset = (mode: Exclude<CalendarPeriodMode, "keiner">, interval: number) =>
+  ({ laufend: 0, folgend: 1, vorher: -interval, bis: 1 - interval })[mode];
 
-export function servicePeriodFor(issueDate: string, interval: number, mode: KalenderModus): { from: string; to: string } | null {
+export function servicePeriodFor(issueDate: string, interval: number, mode: CalendarPeriodMode): { from: string; to: string } | null {
   if (mode === "keiner") return null;
   const year = Number(issueDate.slice(0, 4));
   const month = Number(issueDate.slice(5, 7)) - 1;
@@ -110,9 +112,9 @@ export function recurringAnchorDay(previous: { nextDate: string; recurrence: str
 
 /**
  * Leistungszeitraum einer Rechnung. „ab“ endet am Tag vor dem nächsten Termin und braucht dafür den Ankertag: Vom 28.02.
- * geht es bei Ankertag 31 bis zum 30.03., damit sich die Zeiträume lückenlos anschließen. Sonst Monate wie servicePeriodFor; Wochen: laufend = die Tage ab dem Rechnungsdatum,
- * folgend = die Tage ab dem nächsten Termin, vorher = die Tage bis zum Vortag, bis = die Tage bis einschließlich
- * Rechnungsdatum.
+ * geht es bei Ankertag 31 bis zum 30.03., damit sich die Zeiträume lückenlos anschließen.
+ * Sonst Monate wie servicePeriodFor; Wochen: laufend = die Tage ab dem Rechnungsdatum, folgend = die Tage ab dem nächsten
+ * Termin, vorher = die Tage bis zum Vortag, bis = die Tage bis einschließlich Rechnungsdatum.
  */
 export function invoiceServicePeriod(
   issueDate: string,
