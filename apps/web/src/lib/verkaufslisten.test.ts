@@ -21,8 +21,14 @@ it("gruppiert die Stände der Angebote, abgelaufene bleiben offen", () => {
 });
 
 it("ordnet jeden bekannten Status importierter Angebote ein, einen unbekannten nur unter Alle", () => {
+  const gruppe = (stand: string) => Object.keys(ORDER_STATUSES).filter((status) => angebotGruppe(importiertes(status)) === stand);
+  expect(Object.fromEntries(ANGEBOTSFILTER.map((stand) => [stand, gruppe(stand).sort()]))).toEqual({
+    entwurf: ["100", "Entwurf", "draft"],
+    offen: ["200", "Verschickt", "created", "negotiation", "open", "sent"],
+    angenommen: ["500", "750", "Angenommen", "accepted", "partially_billed", "partlyInvoiced"],
+    erledigt: ["1000", "300", "Abgelehnt", "Storniert", "archived", "billed", "declined", "invoiced", "rejected"],
+  });
   expect(Object.keys(ORDER_STATUSES).filter((status) => !angebotGruppe(importiertes(status)))).toEqual([]);
-  expect(["open", "partlyInvoiced", "rejected"].map((status) => angebotGruppe(importiertes(status)))).toEqual(["offen", "angenommen", "erledigt"]);
   const unbekannt = [importiertes("neu im Export")];
   expect(filterAngebote(unbekannt, {})).toEqual(unbekannt);
   for (const status of ANGEBOTSFILTER) expect(filterAngebote(unbekannt, { status })).toEqual([]);
