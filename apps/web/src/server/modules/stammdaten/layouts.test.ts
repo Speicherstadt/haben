@@ -2,7 +2,16 @@ import { EINGEBAUTE_LAYOUTS, LAYOUT_DOCUMENT_TYPES, layoutVarianten } from "@hab
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { dunningAmounts } from "@haben/core";
-import { buildDeliveryNotePdf, buildDunningPdf, buildEInvoice, eingebautesLayoutAlsDatei, LAYOUT_PFLICHTFELDER, startvorlage } from "@haben/dokumente";
+import {
+  buildDeliveryNotePdf,
+  buildDunningPdf,
+  buildEInvoice,
+  eingebautesLayoutAlsDatei,
+  LAYOUT_PFLICHTFELDER,
+  RenderProcessError,
+  startvorlage,
+  ZeichenFehler,
+} from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { gmbhSeller, sampleBuyer, sampleDocument, sampleSeller } from "../../../../../../packages/dokumente/src/samples.ts";
@@ -300,6 +309,15 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     expect(Buffer.from(pdf).toString("latin1")).toContain("factur-x.xml");
     expect(xml).toContain("2026-034");
   }, 60_000);
+
+  it("fehlt eine Glyphe, gilt nach dem zweiten Versuch dessen Fehler (#4418, #4573)", async () => {
+    const setze = (zweiter: Error) => {
+      const fehler = [new ZeichenFehler("Haben kann das Zeichen „東“ (U+6771) nicht drucken."), zweiter];
+      return setzen.withCustomLayout("rechnung", {}, () => Promise.reject(fehler.shift()));
+    };
+    await expect(setze(new Error("etwas anderes"))).rejects.toThrow("etwas anderes");
+    await expect(setze(new RenderProcessError("Der Arbeitsspeicher reichte nicht."))).rejects.toThrow("Arbeitsspeicher");
+  });
 
   it("setzt die eingebaute Vorlage nicht mit und erzeugt das XML nur einmal (#609)", async () => {
     const beleg = await anlegen({ name: "Ein Lauf", art: "beleg", source: eigene("beleg") });
