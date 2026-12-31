@@ -140,6 +140,9 @@ type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & {
   automatisch: boolean;
 };
 
+/** „KOST2 P1“ bricht in der schmalen Spalte nicht zwischen Feld und Kennung um */
+const ohneUmbruch = (kosten = "") => kosten.replace(/(KOST[12]) /g, "$1\u00a0");
+
 /** Status einer Zeile: Ein Vorschlag nennt gleich, was gebucht wird („Rechnung 2026-003“), und am aufgeteilten Umsatz den Rest */
 export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
   if (!tx.bestaetigung)
@@ -154,7 +157,11 @@ export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
       </>
     );
   return (
-    <Status tone="info" emphasis="notice" detail={[tx.bestaetigung.kosten, tx.open !== tx.amount && restOffen(tx.open)].filter(Boolean).join(" · ")}>
+    <Status
+      tone="info"
+      emphasis="notice"
+      detail={[ohneUmbruch(tx.bestaetigung.kosten), tx.open !== tx.amount && restOffen(tx.open)].filter(Boolean).join(" · ")}
+    >
       <span className="visually-hidden">Vorschlag: </span>
       {tx.bestaetigung.text}
     </Status>

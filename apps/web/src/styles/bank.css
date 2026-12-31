@@ -90,6 +90,8 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
    her: Beide sind dann gleich breit statt 4 zu 5 */
 .card.tx-karte:has(.tx-check) .tx-wrap { grid-template-columns: calc(var(--card-pad) + var(--check-spalte)) minmax(0, 1fr) 44px; }
 .card.tx-karte:has(.tx-check) .tx-wrap .tx-cols { padding-right: 4px; }
+/* Kennungen einer Kostenstelle haben bis zu 36 Zeichen ohne Leerzeichen (#4522) */
+.card.tx-karte .status-detail { overflow-wrap: anywhere; }
 .card.tx-karte:has(.tx-check) .tx-kopf > :last-child { grid-column: 2; }
 .card.tx-karte:has(.tx-check) .tx-kopf > .tx-confirm-bar { grid-column: 2 / -1; }
 .tx-bestaetigen { grid-column: 3; grid-row: 1; align-self: center; }
