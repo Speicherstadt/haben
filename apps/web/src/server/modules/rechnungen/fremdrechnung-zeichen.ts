@@ -1,0 +1,88 @@
+import { type Belegart, belegartWorte, ohneUnsichtbares } from "@haben/core";
+import { type IncomingInvoice, readEInvoice, unprintableCharacter } from "@haben/dokumente";
+import { eq, inArray, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { type Db, db, schema, type Tx } from "../../db/index.ts";
+import { ohneUnsichtbaresSql } from "../../db/unsichtbar-sql.ts";
+import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
+import { isCancellation } from "./fremdstorno-pruefung.ts";
+
+/*
+ * Zeichen in Rechnungen aus einem Fremdsystem, die erst später stören (#4418). Unsichtbare gehören nicht zur Nummer: Mit
+ * U+200B dahinter gälte 2026-007 als frei, und die eigene 2026-007 ließe sich nicht mehr festschreiben. Was das Beleg-PDF
+ * nicht setzen kann, stünde auf Storno und Korrektur nur als Ersatzzeichen; Haben nennt es deshalb vor dem Übernehmen.
+ */
+
+/** Die Nummer, wie man sie liest: ohne unsichtbare Zeichen und Leerraum am Rand */
+export const sichtbareNummer = (nummer: string) => ohneUnsichtbares(nummer).trim();
+
+/** Trägt die Spalte eine der Nummern? Unsichtbare Zeichen zählen nicht, vor #4418 übernahm Haben Nummern mit ihnen */
+export const nummerGleich = (spalte: AnyPgColumn, nummern: readonly string[]) =>
+  inArray(sql`btrim(${ohneUnsichtbaresSql(spalte)})`, nummern.map(sichtbareNummer));
+
+export async function nummerVergeben(q: Db | Tx, nummer: string): Promise<boolean> {
+  const [rechnung] = await q
+    .select({ id: schema.invoices.id })
+    .from(schema.invoices)
+    .where(nummerGleich(schema.invoices.number, [nummer]))
+    .limit(1);
+  return rechnung !== undefined;
+}
+
+/** Die E-Rechnung einer fremden Datei, ihre Nummer und die genannten Rechnungen (BT-1, BT-25) ohne unsichtbare Zeichen; `xml` bleibt */
+export async function leseFremdeERechnung(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
+  const read = await readEInvoice(file);
+  if (!read) return null;
+  const { number, precedingInvoices } = read.invoice;
+  const bezug = precedingInvoices?.map((ref) => ({ ...ref, number: sichtbareNummer(ref.number) }));
+  return { ...read, gelieferteNummer: number, invoice: { ...read.invoice, number: sichtbareNummer(number), ...(bezug ? { precedingInvoices: bezug } : {}) } };
+}
+
+const codepunkte = (text: string) => [...text].map((zeichen) => `U+${zeichen.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`);
+
+/** So lang darf ein Kundenname höchstens sein, die Nummern sind kürzer; eine E-Rechnung von außen bringt beliebig viel mit */
+const HOECHSTENS = 200;
+
+/** „enthält das Zeichen …“, wenn das Beleg-PDF eines nicht setzen kann, sonst null */
+export function zeichenProblem(wert: string): string | null {
+  const anfang = [...wert.slice(0, 2 * HOECHSTENS)].slice(0, HOECHSTENS).join("");
+  const zeichen = unprintableCharacter(anfang);
+  if (zeichen === null) return null;
+  const codes = codepunkte(zeichen).join(" ");
+  return `enthält das Zeichen ${/^[\p{C}\p{Z}]/u.test(zeichen) ? codes : `„${zeichen}“ (${codes})`}, das Haben nicht drucken kann`;
+}
+
+type Angaben = { art: Belegart; number: string; buyerOrderReference: string; sellerOrderReference: string };
+
+/** Je Feld, das auf Storno und Korrektur stünde, das erste nicht druckbare Zeichen und wo es sich ändern lässt */
+export function nichtDruckbar({ art, number, buyerOrderReference, sellerOrderReference }: Angaben, kunde: string): string[] {
+  const felder = [
+    { name: `Die ${belegartWorte(art).nummer}`, wert: number, abhilfe: "ändere sie im Fremdsystem" },
+    { name: "Die Bestellnummer", wert: buyerOrderReference, abhilfe: "ändere sie unter „Bankabgleich“" },
+    { name: "Die Auftragsnummer", wert: sellerOrderReference, abhilfe: "ändere sie unter „Bankabgleich“" },
+    { name: "Der Kundenname", wert: kunde, abhilfe: "ändere ihn am Kunden" },
+  ];
+  return felder.flatMap(({ name, wert, abhilfe }) => {
+    const problem = zeichenProblem(wert);
+    return problem ? [`${name} ${problem} (${abhilfe})`] : [];
+  });
+}
+
+async function kundenname({ contactId, buyerName }: Pick<ForeignInvoiceProposal, "contactId" | "buyerName">): Promise<string> {
+  if (!contactId) return buyerName ?? "";
+  const [kontakt] = await db.select({ name: schema.contacts.name }).from(schema.contacts).where(eq(schema.contacts.id, contactId));
+  return kontakt?.name ?? "";
+}
+
+/**
+ * Hinweise zum Vorschlag. Bei Storno und Korrektur nur zur bereinigten Nummer: Sie heben eine gebuchte Rechnung auf und
+ * müssen sich übernehmen lassen, wie sie sind; ihre Nummer kommt nur noch als Bezug auf ein weiteres Blatt (mitErsatzzeichen).
+ */
+export async function zeichenHinweise(vorschlag: ForeignInvoiceProposal, gelieferteNummer: string, invoice: IncomingInvoice | null): Promise<string[]> {
+  const entfernt = [...new Set(gelieferteNummer)].filter((zeichen) => ohneUnsichtbares(zeichen) === "").flatMap(codepunkte);
+  const { nummer } = belegartWorte(vorschlag.art);
+  return [
+    ...(entfernt.length > 0 ? [`Aus der ${nummer} hat Haben unsichtbare Zeichen entfernt (${entfernt.join(", ")}).`] : []),
+    ...(invoice && isCancellation(invoice) ? [] : nichtDruckbar(vorschlag, await kundenname(vorschlag)).map((problem) => `${problem}.`)),
+  ];
+}

@@ -2,7 +2,14 @@ import { z } from "zod";
 import { db } from "../../db/index.ts";
 import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, outgoingPage, type OutgoingRow } from "../belege/index.ts";
 import { findCostCenters } from "../kostenstellen/index.ts";
-import { ausgangsDateiProblem, foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice, type ForeignInvoiceAngaben } from "../rechnungen/index.ts";
+import {
+  ausgangsDateiProblem,
+  foreignDeliveryCheck,
+  foreignInvoiceAngabenSchema,
+  getInvoice,
+  type ForeignInvoiceAngaben,
+  zeichenProblem,
+} from "../rechnungen/index.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
@@ -136,8 +143,18 @@ async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promi
   };
 }
 
+/** Felder, die auf ein Storno gehören: Was Haben nicht drucken kann, lehnt das Formular ab (#4418), hier erfährt es das Programm */
+const GEDRUCKT = ["number", "buyerOrderReference", "sellerOrderReference"] as const;
+
 /** Die Angaben, eingepackt wie im Body: So nennen die Fehler das Feld mit angaben.… */
-const angabenField = z.object({ angaben: foreignInvoiceAngabenSchema });
+const angabenField = z.object({
+  angaben: foreignInvoiceAngabenSchema.superRefine((angaben, ctx) => {
+    for (const feld of GEDRUCKT) {
+      const problem = zeichenProblem(angaben[feld] ?? "");
+      if (problem) ctx.addIssue({ code: "custom", path: [feld], message: `Das Feld ${problem}` });
+    }
+  }),
+});
 
 /** angaben kommt als Text im Formular: erst JSON, dann dieselben Prüfungen wie im Formular */
 function parseAngaben(raw: string | undefined): { data: ForeignInvoiceAngaben | null } | { failure: ApiResult } {

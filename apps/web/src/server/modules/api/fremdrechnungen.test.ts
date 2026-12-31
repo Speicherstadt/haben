@@ -322,6 +322,39 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1/rechnungen/extern (Postgres)
     expect((await einliefern(t, pdf("t"), { angaben: angaben({ number: `RE\u0000-1` }) })).status).toBe(400);
   }, 30_000);
 
+  it("Zeichen, an denen später das Storno scheitert (#4418): in angaben 400 mit Feld und Zeichen, aus Datei und Kontakt als Hinweis", async () => {
+    const t = await token(["rechnungen:extern"]);
+    for (const feld of ["number", "buyerOrderReference", "sellerOrderReference"]) {
+      const { status, json } = await einliefern(t, pdf("z"), { angaben: angaben({ [feld]: "A-東" }) });
+      expect({ status, issues: json!.error!.issues }).toEqual({
+        status: 400,
+        issues: [{ path: `angaben.${feld}`, message: "Das Feld enthält das Zeichen „東“ (U+6771), das Haben nicht drucken kann" }],
+      });
+    }
+    expect(await offene()).toBe(0);
+    const { id } = await contacts.createContact(actor, {
+      kundennummer: "",
+      name: "東京 GmbH",
+      strasse: "",
+      plz: "",
+      ort: "",
+      land: "DE",
+      email: "",
+      ustId: "",
+      iban: "",
+      leitwegId: "",
+      defaultFormat: null,
+    });
+    const created = await einliefern(t, pdf("z"), { angaben: angaben({ contactId: id, number: "SHOP-1001\u200b" }) });
+    expect(created.status).toBe(201);
+    const hinweise = [
+      expect.stringContaining("Aus der Rechnungsnummer hat Haben unsichtbare Zeichen entfernt (U+200B)."),
+      expect.stringContaining("Der Kundenname enthält das Zeichen „東“ (U+6771)"),
+    ];
+    expect(created.json!.hinweise).toEqual(expect.arrayContaining(hinweise));
+    expect((await send(t, "GET", `/rechnungen/extern/${created.json!.id as string}`)).json!.hinweise).toEqual(expect.arrayContaining(hinweise));
+  }, 30_000);
+
   it("Bestellnummer, Auftragsnummer und Verwendungszweck: aus den Angaben übernommen, über GET /rechnungen lesbar (#2554)", async () => {
     const referenzen = { buyerOrderReference: "PO-77812", sellerOrderReference: "AU-1001", paymentReference: "Kd 4711 Best SHOP-1001" };
     const t = await token(["rechnungen:extern", "rechnungen:lesen"]);
