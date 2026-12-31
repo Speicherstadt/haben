@@ -88,7 +88,7 @@ describe("Tabellen der Planung (#1611)", () => {
       }),
     );
     expect(html).toContain("Monatswerte bearbeiten");
-    expect(html.match(/Veränderung .* in %/g)).toHaveLength(2);
+    expect(html.match(/Veränderung [^<]* in %/g)).toHaveLength(2);
     expect(tabelle(zeilen, undefined)).not.toContain("Monatswerte bearbeiten");
   });
 
