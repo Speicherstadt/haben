@@ -1,7 +1,6 @@
 /*
  * Ein Zeichen, das keine Schrift setzt (#4573): PDF/A verlangt für jedes eine Glyphe, und Typst nennt beim Schreiben des PDF nur
- * das Zeichen. Haben sucht dazu den Text aus den Daten der Vorlage, damit man ihn findet und ändert. Ohne Node-Module, damit
- * start.ts nicht schon mit dieser Datei den Compiler lädt.
+ * das Zeichen. Haben sucht dazu den Text aus den Daten der Vorlage, damit man ihn findet und ändert.
  */
 
 /** Für den Nutzer bestimmt: nennt Zeichen, Text und Stelle */

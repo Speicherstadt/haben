@@ -87,6 +87,6 @@ export function tripLogPdfData({ firma: company, vehicle, zeitraum, stand, entri
   };
 }
 
-export function buildTripLogPdf(report: TripLogReport): Uint8Array {
+export function buildTripLogPdf(report: TripLogReport): Promise<Uint8Array> {
   return renderBlattPdf("fahrtenbuch.typ", tripLogPdfData(report), report.stand, "Fahrtenbuch", {});
 }

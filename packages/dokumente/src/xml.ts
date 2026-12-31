@@ -21,7 +21,7 @@ export async function buildEInvoice(doc: InvoiceDocument): Promise<{ xml: string
     throw new Error(`Rechnung ${doc.number} unvollständig: ${problems.join("; ")}`);
   }
   const data = toEInvoiceData(doc);
-  const visual = doc.selfBilledBy ? renderSelfBillingPdf(doc) : renderInvoicePdf(doc);
+  const visual = await (doc.selfBilledBy ? renderSelfBillingPdf(doc) : renderInvoicePdf(doc));
 
   if (doc.format === "zugferd") {
     const xml = ciiXml(data, "factur-x");

@@ -34,6 +34,6 @@ export function selfBillingPdfData(doc: InvoiceDocument) {
   };
 }
 
-export function renderSelfBillingPdf(doc: InvoiceDocument): Uint8Array {
+export function renderSelfBillingPdf(doc: InvoiceDocument): Promise<Uint8Array> {
   return renderQuotePdfData(selfBillingPdfData(doc), doc.issueDate, doc);
 }

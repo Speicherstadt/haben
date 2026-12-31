@@ -151,10 +151,13 @@ const GEDRUCKT = ["number", "buyerOrderReference", "sellerOrderReference"] as co
 const angabenField = z.object({ angaben: foreignInvoiceAngabenSchema });
 
 async function nichtGedruckt(angaben: ForeignInvoiceAngaben): Promise<ApiResult | null> {
-  const issues = GEDRUCKT.flatMap((feld) => {
-    const problem = zeichenProblem(angaben[feld] ?? "");
-    return problem ? [{ path: `angaben.${feld}`, message: `Das Feld ${problem}` }] : [];
-  });
+  const probleme = await Promise.all(
+    GEDRUCKT.map(async (feld) => {
+      const problem = await zeichenProblem(angaben[feld] ?? "");
+      return problem ? [{ path: `angaben.${feld}`, message: `Das Feld ${problem}` }] : [];
+    }),
+  );
+  const issues = probleme.flat();
   if (issues.length === 0 || !(await zeichenVerhindern())) return null;
   return fail("validation_failed", `Ungültige Eingabe. ${issues.map(({ path, message }) => `${path}: ${message}`).join("; ")}`, { issues });
 }

@@ -12,8 +12,7 @@
     "./prozess-speicher": "./src/prozess-speicher.ts",
     "./qr": "./src/qr.ts",
     "./samples": "./src/samples.ts",
-    "./testschrift": "./src/testschrift.ts",
-    "./zeichen-fehler": "./src/zeichen-fehler.ts"
+    "./testschrift": "./src/testschrift.ts"
   },
   "scripts": {
     "typecheck": "bun check --no-script -p .",

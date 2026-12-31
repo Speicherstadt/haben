@@ -22,7 +22,7 @@ function satisfiesBrDe18(terms: string): boolean {
 }
 
 describe("Skonto auf der Ausgangsrechnung", () => {
-  it("PDF: je Stufe Frist als Datum, Skontobetrag und Zahlbetrag unter dem Zahlungsziel", () => {
+  it("PDF: je Stufe Frist als Datum, Skontobetrag und Zahlbetrag unter dem Zahlungsziel", async () => {
     const data = pdfData({ ...sampleDocument(), skonto });
     expect(data.payment).toBe(
       "Bitte überweisen Sie den Betrag bis zum 16.10.2026 unter Angabe der Rechnungsnummer. " +
@@ -34,7 +34,7 @@ describe("Skonto auf der Ausgangsrechnung", () => {
     );
     // GiroCode bleibt beim vollen Betrag: welches Skonto der Kunde nutzt, steht beim Erstellen nicht fest
     expect(data.qr).not.toBeNull();
-    expect(renderInvoicePdf({ ...sampleDocument(), skonto }).subarray(0, 5)).toEqual(new TextEncoder().encode("%PDF-"));
+    expect((await renderInvoicePdf({ ...sampleDocument(), skonto })).subarray(0, 5)).toEqual(new TextEncoder().encode("%PDF-"));
   });
 
   it("druckt ohne Skonto das Zahlungsziel und beim Storno den passenden Zahlungssatz", () => {

@@ -5,12 +5,14 @@ import { buildDeliveryNoteDraftPdf, buildDeliveryNotePdf, type DeliveryNoteDocum
 import { buildOffeneRechnungenPdf, type OffeneRechnung, type OffeneRechnungenDocument, offeneRechnungenPdfData } from "./offene-rechnungen.ts";
 import { buildRatenzahlungPdf, type RatenzahlungDocument, ratenzahlungPdfData } from "./ratenzahlung.ts";
 import { sampleBuyer, sampleSeller } from "./samples.ts";
-import { characterInPdf } from "./typst-compiler.ts";
+import { characterInPdf } from "./satz.ts";
 
 /*
  * Briefe zu Rechnungen, deren festgeschriebene Texte das PDF nicht setzen kann (#4418): Im zweiten Versuch (ersatzzeichen)
  * steht dort □. Was sich am Kontakt oder im Formular ändern lässt, bleibt, wie es ist.
  */
+
+const SYSTEMSCHRIFT_SETZT_ES = await characterInPdf("東");
 
 /** Absender mit dem Konto der Rechnung, das auf einen früheren Firmennamen lautet */
 const seller = { ...sampleSeller, bank: "京 Bank", kontoinhaber: "東京 Handel" };
@@ -159,7 +161,7 @@ describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
     expect(dunningPdfData(mahnung({ intro: "Danke 東", closing: "Gruß 京" }))).toMatchObject({ intro: "Danke 東", closing: "Gruß 京" });
   });
 
-  it.skipIf(characterInPdf("東"))("damit entsteht jedes PDF, ohne nicht, wo keine Systemschrift 東 setzt", () => {
+  it.skipIf(SYSTEMSCHRIFT_SETZT_ES)("damit entsteht jedes PDF, ohne nicht, wo keine Systemschrift 東 setzt", async () => {
     for (const ersatzzeichen of [true, false])
       for (const setzen of [
         () => buildDunningPdf(mahnung({ ersatzzeichen })),
@@ -169,7 +171,7 @@ describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
         () => buildDeliveryNotePdf(lieferschein({ ersatzzeichen })),
         () => buildDeliveryNoteDraftPdf(lieferschein({ ersatzzeichen })),
       ])
-        if (ersatzzeichen) expect(setzen).not.toThrow();
-        else expect(setzen).toThrow(/Haben kann das Zeichen/);
+        if (ersatzzeichen) await expect(setzen()).resolves.toBeDefined();
+        else await expect(setzen()).rejects.toThrow(/Haben kann das Zeichen/);
   });
 });

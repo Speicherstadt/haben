@@ -39,13 +39,13 @@ describe("Gesellschafterprotokoll", () => {
   ])("druckt das Ergebnis %i als %s", async (neuerVortrag, wort) => {
     const d = { ...daten, neuerVortrag };
     expect(gesellschafterbeschlussPdfData(d).verwendung).toContain(wort);
-    const pdf = await PDFDocument.load(buildGesellschafterbeschlussPdf(d));
+    const pdf = await PDFDocument.load(await buildGesellschafterbeschlussPdf(d));
     expect(pdf.getPageCount()).toBe(1);
     expect(pdf.getTitle()).toBe("Beschluss des Alleingesellschafters 2025");
   });
   it("setzt lange Angaben und Typst-Zeichen als Text ohne Quellcodeausführung", async () => {
     const d = { ...daten, gesellschafter: `#panic("kein Code") ${"Muster ".repeat(20)}`, fassungBezeichnung: "Vollständiger Abschluss ".repeat(8) };
-    const pdf = await PDFDocument.load(buildGesellschafterbeschlussPdf(d));
+    const pdf = await PDFDocument.load(await buildGesellschafterbeschlussPdf(d));
     expect(pdf.getPageCount()).toBeLessThanOrEqual(2);
   });
 });

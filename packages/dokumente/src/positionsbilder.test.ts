@@ -77,11 +77,11 @@ const ALLE = [["rechnung.typ", undefined] as const, ...VARIANTEN];
 const poppler = spawnSync("pdfimages", ["-v"]).status === 0;
 
 /** Bilder in Millimetern und Text je Seite, gelesen aus dem fertigen PDF */
-function blaetter(doc: QuoteDocument, layout: { id: string; optionen: Record<string, string> } | undefined) {
+async function blaetter(doc: QuoteDocument, layout: { id: string; optionen: Record<string, string> } | undefined) {
   const ordner = mkdtempSync(join(tmpdir(), "haben-bilder-"));
   try {
     const datei = join(ordner, "angebot.pdf");
-    writeFileSync(datei, buildQuotePdf({ ...doc, ...(layout ? { layout } : {}) }));
+    writeFileSync(datei, await buildQuotePdf({ ...doc, ...(layout ? { layout } : {}) }));
     const texte = execFileSync("pdftotext", ["-raw", datei, "-"], { encoding: "utf8" }).split("\f").slice(0, -1);
     // page num type width height color comp bpc enc interp object ID x-ppi y-ppi size ratio
     const zeilen = execFileSync("pdfimages", ["-list", datei], { encoding: "utf8" }).trim().split("\n").slice(2);
@@ -95,9 +95,9 @@ function blaetter(doc: QuoteDocument, layout: { id: string; optionen: Record<str
 }
 
 describe.skipIf(!poppler)("Bilder auf dem Blatt", () => {
-  it.each(ALLE)("%s: höchstens 30 mm hoch und 40 mm breit, im Seitenverhältnis des Bilds", (vorlage, layout) => {
+  it.each(ALLE)("%s: höchstens 30 mm hoch und 40 mm breit, im Seitenverhältnis des Bilds", async (vorlage, layout) => {
     const doc = angebot([{ image: HOCH, detail: "" }, { image: QUER, detail: "Montage\n- Kabel\n- Halter", kind: "optional" }, { image: PANORAMA }, {}]);
-    const bilder = blaetter(doc, layout).flatMap((seite) => seite.bilder);
+    const bilder = (await blaetter(doc, layout)).flatMap((seite) => seite.bilder);
     expect(bilder).toHaveLength(3);
     for (const [i, verhaeltnis] of [300 / 800, 800 / 300, 800 / 80].entries()) {
       const { breite, hoehe } = bilder[i]!;
@@ -109,16 +109,16 @@ describe.skipIf(!poppler)("Bilder auf dem Blatt", () => {
     }
   });
 
-  it.each(ALLE)("%s: 40 Positionen brechen um, jede steht mit ihrem Bild auf einer Seite", (_vorlage, layout) => {
+  it.each(ALLE)("%s: 40 Positionen brechen um, jede steht mit ihrem Bild auf einer Seite", async (_vorlage, layout) => {
     const doc = angebot(Array.from({ length: 40 }, (_, i) => ({ description: `Artikel-${i + 1}-Ende`, image: i % 2 ? HOCH : QUER, detail: "Text" })));
-    const seiten = blaetter(doc, layout);
+    const seiten = await blaetter(doc, layout);
     expect(seiten.flatMap((seite) => seite.bilder)).toHaveLength(40);
     expect(seiten.map((seite) => seite.text.match(/Artikel-\d+-Ende/g)?.length ?? 0)).toEqual(seiten.map((seite) => seite.bilder.length));
   });
 
-  it.each(ALLE)("%s: ein langer Text zur Position läuft unter dem Bild auf die nächste Seite weiter", (_vorlage, layout) => {
+  it.each(ALLE)("%s: ein langer Text zur Position läuft unter dem Bild auf die nächste Seite weiter", async (_vorlage, layout) => {
     const lang = Array.from({ length: 90 }, (_, i) => `Zeile ${i + 1} der Beschreibung`).join("\n");
-    const seiten = blaetter(angebot([{ image: HOCH, detail: lang }]), layout);
+    const seiten = await blaetter(angebot([{ image: HOCH, detail: lang }]), layout);
     expect(seiten.length).toBeGreaterThan(1);
     expect(seiten[0]!.bilder).toHaveLength(1);
     // pdftotext setzt in schmalen Spalten nicht jeden Leerraum

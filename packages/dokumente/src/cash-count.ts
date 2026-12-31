@@ -73,6 +73,6 @@ export function cashCountPdfData({ firma: name, stand, counts }: CashCountReport
   };
 }
 
-export function buildCashCountPdf(report: CashCountReport): Uint8Array {
+export function buildCashCountPdf(report: CashCountReport): Promise<Uint8Array> {
   return renderBlattPdf("zaehlprotokoll-kasse.typ", cashCountPdfData(report), report.stand, "Zählprotokoll", {});
 }

@@ -84,7 +84,7 @@ test("Zeichen, das keine Schrift setzt: Festschreiben und PDF des Entwurfs nenne
     await page.setViewportSize({ width: 1440, height: 900 });
   }
   const entwurf = await page.request.get(page.url().replace("/rechnungen/", "/api/entwurf/rechnung/"));
-  expect(entwurf.status()).toBe(409);
+  expect(entwurf.status()).toBe(422);
   expect(await entwurf.text()).toBe(meldung);
   expect(entwurf.headers()["x-robots-tag"]).toBeDefined();
 });

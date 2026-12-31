@@ -36,7 +36,7 @@ function worte(pdf: Uint8Array): Wort[] | null {
   }
 }
 
-const hatPdftotext = worte(renderInvoicePdf(sampleDocument())) !== null;
+const hatPdftotext = worte(await renderInvoicePdf(sampleDocument())) !== null;
 
 // Die Randspalte von Elegant und Atelier: 42 mm ab 158 mm (layout-elegant-rechts.typ, layout-atelier-rechts.typ)
 const MM = (mm: number) => (mm / 25.4) * 72;
@@ -95,8 +95,8 @@ function zeilen(alle: Wort[], ab: number): Wort[][] {
 describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen umbrechen (#2101)", () => {
   describe.each(BELEGE)("%s", (_art, setzen) => {
     describe.each(FUSS_UNTEN)("%s", (_name, layout) => {
-      it("bricht eine E-Mail-Adresse nach @ und Punkt um, nicht mitten in einem Teil", () => {
-        const alle = worte(setzen(layout, optionen(["{email}", "Sprechzeiten", VOLL, `${VOLL}\n{steuernummer}`])))!;
+      it("bricht eine E-Mail-Adresse nach @ und Punkt um, nicht mitten in einem Teil", async () => {
+        const alle = worte(await setzen(layout, optionen(["{email}", "Sprechzeiten", VOLL, `${VOLL}\n{steuernummer}`])))!;
         const nachbar = alle.filter((wort) => wort.text === "Sprechzeiten").at(-1)!;
         const reihen = zeilen(alle, nachbar.yMin - 1).map((reihe) => reihe.filter((wort) => wort.xMax <= nachbar.xMin).map((wort) => wort.text));
         // Spalte 1 steht links von „Sprechzeiten“: erst „buchhaltung@“, darunter „mustermannconsulting.de“
@@ -108,8 +108,8 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
         for (const wort of alle.filter((w) => /buchhaltung|mustermann/.test(w.text))) expect(wort.xMax).toBeLessThanOrEqual(nachbar.xMin);
       });
 
-      it("bricht eine URL nur nach / oder Punkt um und eine IBAN nur an ihren Leerzeichen", () => {
-        const alle = worte(setzen(layout, optionen([`Web: ${URL}`, "NACHBAR\n{iban}", VOLL, `${VOLL}\n{steuernummer}`])))!;
+      it("bricht eine URL nur nach / oder Punkt um und eine IBAN nur an ihren Leerzeichen", async () => {
+        const alle = worte(await setzen(layout, optionen([`Web: ${URL}`, "NACHBAR\n{iban}", VOLL, `${VOLL}\n{steuernummer}`])))!;
         const nachbar = alle.filter((wort) => wort.text === "NACHBAR").at(-1)!;
         const iban = alle.filter((wort) => /^(DE\d\d|\d{4}|\d\d)$/.test(wort.text) && wort.yMin >= nachbar.yMin - 1);
         // Die IBAN steht in Vierergruppen, in keiner Gruppe eine Umbruchstelle: Typst bricht am Leerzeichen
@@ -126,8 +126,8 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
         expect(reihen.join("")).toBe(URL);
       });
 
-      it("bricht einen Teil, der allein nicht in die Spalte passt, weiter innerhalb der Spalte", () => {
-        const alle = worte(setzen(layout, optionen([LANG, "NACHBAR", "Termine", "{steuernummer}"])))!;
+      it("bricht einen Teil, der allein nicht in die Spalte passt, weiter innerhalb der Spalte", async () => {
+        const alle = worte(await setzen(layout, optionen([LANG, "NACHBAR", "Termine", "{steuernummer}"])))!;
         const nachbar = alle.filter((wort) => wort.text === "NACHBAR").at(-1)!;
         const teile = alle.filter((wort) => /^A+$/.test(wort.text) && wort.yMin >= nachbar.yMin - 1);
         expect(teile.length).toBeGreaterThan(1);
@@ -135,8 +135,8 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
         for (const wort of teile) expect(wort.xMax).toBeLessThanOrEqual(nachbar.xMin);
       });
 
-      it("ein Wort, das in die Spalte passt, bleibt in einer Zeile", () => {
-        const alle = worte(setzen(layout, optionen(["{email}", "Sprechzeiten", "Termine", "{steuernummer}"])))!;
+      it("ein Wort, das in die Spalte passt, bleibt in einer Zeile", async () => {
+        const alle = worte(await setzen(layout, optionen(["{email}", "Sprechzeiten", "Termine", "{steuernummer}"])))!;
         const wort = alle.filter((w) => w.text === "Sprechzeiten");
         expect(wort).toHaveLength(1);
         expect(wort[0]!.xMax - wort[0]!.xMin).toBeGreaterThan(20);
@@ -149,19 +149,19 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
   describe.each(BELEGE)("%s: Messung in den tatsächlichen Schnitten", (_art, setzen) => {
     const vier = (spalte: string) => optionen([spalte, "NACHBAR", VOLL, `${VOLL}\n{steuernummer}`]);
 
-    it("ein Wort, das nur fett zu breit ist, bricht um und läuft nicht in die Nachbarspalte", () => {
+    it("ein Wort, das nur fett zu breit ist, bricht um und läuft nicht in die Nachbarspalte", async () => {
       // „buchhaltung@mustermannconso.de“: normal 113,7 pt, fett 117,4 pt
-      const alle = worte(setzen(undefined, vier("*{email}*"), "buchhaltung@mustermannconso.de"))!;
+      const alle = worte(await setzen(undefined, vier("*{email}*"), "buchhaltung@mustermannconso.de"))!;
       const nachbar = alle.filter((wort) => wort.text === "NACHBAR").at(-1)!;
       const adresse = alle.filter((wort) => /buchhaltung|mustermannco|^de$/.test(wort.text));
       expect(adresse.length).toBeGreaterThan(1);
       for (const wort of adresse) expect(wort.xMax).toBeLessThanOrEqual(nachbar.xMin);
     });
 
-    it("ein Teil in Normalschrift hinter einem fetten Teil wird in seinem eigenen Schnitt gemessen", () => {
+    it("ein Teil in Normalschrift hinter einem fetten Teil wird in seinem eigenen Schnitt gemessen", async () => {
       // Der Teil „buchhaltungmustermannconsult“ passt allein (102 pt), mit dem fetten Vorsatz davor wäre er zu breit
       const teil = "buchhaltungmustermannconsult";
-      const alle = worte(setzen(undefined, vier("*xxxxxxxxxxxxxxxxxxxx.*{email}"), teil))!;
+      const alle = worte(await setzen(undefined, vier("*xxxxxxxxxxxxxxxxxxxx.*{email}"), teil))!;
       expect(alle.find((wort) => wort.text === teil)).toBeDefined();
     });
   });
@@ -170,8 +170,8 @@ describe.skipIf(!hatPdftotext)("Fußzeile: lange Wörter an sinnvollen Stellen u
     ["Elegant", { id: "elegant", optionen: { fuss: "rechts" } }],
     ["Atelier", { id: "atelier", optionen: { fuss: "rechts" } }],
   ] as const)("%s mit Fuß in der Randspalte", (_name, layout) => {
-    it.each(BELEGE)("%s: eine zu breite E-Mail-Adresse steht ungetrennt in einer Zeile, etwas kleiner gesetzt", (_art, setzen) => {
-      const alle = worte(setzen(layout, optionen(["{email}", "Sprechzeiten"])))!;
+    it.each(BELEGE)("%s: eine zu breite E-Mail-Adresse steht ungetrennt in einer Zeile, etwas kleiner gesetzt", async (_art, setzen) => {
+      const alle = worte(await setzen(layout, optionen(["{email}", "Sprechzeiten"])))!;
       const adresse = alle.filter((wort) => wort.text === EMAIL);
       expect(adresse).toHaveLength(1);
       const nachbar = alle.filter((wort) => wort.text === "Sprechzeiten").at(-1)!;

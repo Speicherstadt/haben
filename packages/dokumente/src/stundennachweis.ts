@@ -174,12 +174,12 @@ export function timesheetPdfData(doc: TimesheetData) {
 }
 
 /** Stundennachweis als PDF/A-3b mit Dateinamen für den Anhang; ohne Einträge keiner */
-export function timesheetPdf(doc: TimesheetDocument): { filename: string; pdf: Uint8Array } | null {
+export async function timesheetPdf(doc: TimesheetDocument): Promise<{ filename: string; pdf: Uint8Array } | null> {
   if (doc.entries.length === 0) return null;
   const l = LABELS[doc.language ?? "de"];
   return {
     filename: `${fileSafe(l.title)}-${fileSafe(doc.number)}.pdf`,
-    pdf: renderBlattPdf("stundennachweis.typ", timesheetPdfData(doc), doc.issueDate, "Stundennachweis", doc),
+    pdf: await renderBlattPdf("stundennachweis.typ", timesheetPdfData(doc), doc.issueDate, "Stundennachweis", doc),
   };
 }
 
@@ -188,12 +188,12 @@ export function timesheetPdf(doc: TimesheetDocument): { filename: string; pdf: U
  * „Entwurf vom …“ und „ENTWURF“ über jeder Seite (templates/entwurf.typ), Dateiname wie beim Rechnungsentwurf; ohne
  * Einträge keiner
  */
-export function buildTimesheetDraftPdf(doc: Omit<TimesheetDocument, "number">): DraftPdf | null {
+export async function buildTimesheetDraftPdf(doc: Omit<TimesheetDocument, "number">): Promise<DraftPdf | null> {
   if (doc.entries.length === 0) return null;
   const t = texts(doc.language, doc.currency);
   const l = LABELS[doc.language ?? "de"];
   return {
-    pdf: renderBlattPdf("stundennachweis.typ", asDraft(timesheetPdfData({ ...doc, number: null }), t), doc.issueDate, "Stundennachweis", doc),
+    pdf: await renderBlattPdf("stundennachweis.typ", asDraft(timesheetPdfData({ ...doc, number: null }), t), doc.issueDate, "Stundennachweis", doc),
     filename: draftFilename(l.title, doc.issueDate, t),
   };
 }

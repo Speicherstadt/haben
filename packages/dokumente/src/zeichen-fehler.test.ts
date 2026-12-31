@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildEInvoice } from "./xml.ts";
 import { sampleDocument } from "./samples.ts";
+import { characterInPdf } from "./satz.ts";
 import type { InvoiceDocument } from "./types.ts";
-import { characterInPdf } from "./typst-compiler.ts";
 import { ZeichenFehler, zeichenFehler, zeichenName } from "./zeichen-fehler.ts";
+
+const SYSTEMSCHRIFT_SETZT_VEKTOR = await characterInPdf("a⃗");
 
 /** Meldung von Typst, wie sie beim Schreiben des PDF/A kommt (0.7.0 des Node-Compilers), mit dem Zeichen in Rust-Schreibweise */
 const typst = (...zeichen: string[]) =>
@@ -80,7 +82,7 @@ describe("Meldung zu einem Zeichen, das keine Schrift setzt (#4573)", () => {
     );
   });
 
-  it.skipIf(characterInPdf("a⃗"))("so auch im echten PDF, wo keine Systemschrift a⃗ setzt", async () => {
+  it.skipIf(SYSTEMSCHRIFT_SETZT_VEKTOR)("so auch im echten PDF, wo keine Systemschrift a⃗ setzt", async () => {
     const doc = sampleDocument();
     const beleg = { ...doc, buyer: { ...doc.buyer, strasse: "Am Markt 3" }, lines: [{ ...doc.lines[0]!, description: "a⃗ als Vektor" }] };
     await expect(buildEInvoice(beleg)).rejects.toThrow("das Zeichen „a⃗“ (U+0061 U+20D7) nicht drucken. Es steht in „a⃗ als Vektor“ (Position 1)");
