@@ -24,7 +24,7 @@ export function createCompiler(workspace: string, eigene: readonly Uint8Array[] 
   });
 }
 
-/** PDFs brauchen keinen: Behalten ist gemessen nicht schneller, drei Kassenbücher mit 4.000 Zeilen belegen so aber 1,4 statt 1,9 GB */
+/** PDFs brauchen keinen: Schneller wäre nur dasselbe Dokument noch einmal, drei Kassenbücher mit 4.000 Zeilen belegen so 1,4 statt 1,9 GB */
 export const KEEP_PDF = 0;
 /** Die Vorschau setzt beim Tippen fast dasselbe Blatt immer wieder */
 export const KEEP_PREVIEW = 10;
