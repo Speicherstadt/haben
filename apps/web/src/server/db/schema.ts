@@ -82,6 +82,7 @@ import {
   type SkontoStufe,
   type TaxShare,
   type DirektKategorie,
+  type BuchungsregelBedingung,
   BESCHAEFTIGUNGSARTEN,
   KONFESSIONEN,
   type Beschaeftigungsart,
@@ -4717,6 +4718,54 @@ export const bankTransactions = pgTable(
     index("bank_transactions_amount_search_idx").on(t.amount),
     index("bank_transactions_booking_date_search_idx").on(t.bookingDate),
   ],
+);
+
+/**
+ * Eigene Buchungsregeln für Zahlungen (#4497): Bedingungen auf Gegenpartei, Betrag und Verwendungszweck, Aktion ein
+ * Buchungsvorschlag auf Kategorie und Steuersatz. Regeln schlagen nur vor; gebucht wird erst nach dem Bestätigen.
+ * `position` ist die Priorität, die erste passende Regel gewinnt. `all_accounts` gilt für alle Konten, sonst stehen die
+ * Konten in `bank_booking_rule_accounts`. Die Bedingungen liegen als JSONB-Liste vor: Sie werden nie einzeln abgefragt,
+ * sondern mit der Regel geladen.
+ */
+export const bookingRules = pgTable(
+  "bank_booking_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    position: integer("position").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    /** Alle Bedingungen müssen zutreffen; false: eine genügt */
+    matchAll: boolean("match_all").notNull().default(true),
+    /** Gilt für alle Konten; false: nur für die in bank_booking_rule_accounts */
+    allAccounts: boolean("all_accounts").notNull().default(true),
+    category: text("category").$type<DirektKategorie>().notNull(),
+    /** Basispunkte wie KategorieAngabe.steuersatz: 0, 700 oder 1900 */
+    taxRate: integer("tax_rate").$type<BasisPoints>().notNull(),
+    /** Eigenes Aufwands- oder Erlöskonto; das Löschen blockiert, solange eine Regel darauf zeigt */
+    ownAccountId: uuid("own_account_id").references(() => ownAccounts.id, { onDelete: "restrict" }),
+    conditions: jsonb("conditions").$type<BuchungsregelBedingung[]>().notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("bank_booking_rules_position", sql`${t.position} >= 0`),
+    check("bank_booking_rules_tax_rate", sql`${t.taxRate} in (0, 700, 1900)`),
+    check("bank_booking_rules_conditions", sql`jsonb_typeof(${t.conditions}) = 'array' and jsonb_array_length(${t.conditions}) >= 1`),
+  ],
+);
+
+/** Konten, für die eine Buchungsregel gilt; nur bei `all_accounts = false` */
+export const bookingRuleAccounts = pgTable(
+  "bank_booking_rule_accounts",
+  {
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => bookingRules.id, { onDelete: "cascade" }),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.bankAccountId] })],
 );
 
 /**

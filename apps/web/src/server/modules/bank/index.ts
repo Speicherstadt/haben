@@ -87,6 +87,22 @@ export { korrekturStaende, restNachKorrekturen, type StandDerKorrektur } from ".
 export { eingangZurRechnungOffen } from "./eingang-zur-rechnung.ts";
 export { mahnBankstand } from "./mahn-bankstand.ts";
 export { learnedDirectSuggestions } from "./learned-suggestions.ts";
+export {
+  BuchungsregelError,
+  buchungsregelVorschlag,
+  dupliziereBuchungsregel,
+  buchungsregelnUebersicht,
+  ladeBuchungsregeln,
+  listBuchungsregelKonten,
+  loescheBuchungsregel,
+  setzeBuchungsregelAktiv,
+  sortiereBuchungsregeln,
+  speichereBuchungsregel,
+  type BuchungsregelAnzeige,
+  type BuchungsregelEingabe,
+  type BuchungsregelKonto,
+  type BuchungsregelnUebersicht,
+} from "./buchungsregeln.ts";
 export { allocateTransfer, allocateTransferIn, freieGegenbuchungen, transferSchema, type FreieGegenbuchung } from "./transfers.ts";
 export { allocate, allocateExchangeDifferenceIn, allocateIn, allocateSplit, allocationSchema, splitSchema } from "./allocation.ts";
 export { gemeldeteVoranmeldungen, lockAllocatedTransactions, reverseAllocation, reverseAllocationIn, reverseAllocationSchema } from "./allocation-reversal.ts";

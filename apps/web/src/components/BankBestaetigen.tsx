@@ -135,11 +135,25 @@ export function ListenKopf({ b, children }: { b: Bestaetigen; children: ReactNod
   );
 }
 
-type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & { amount: number; bestaetigung: { text: string } | null; automatisch: boolean };
+type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & {
+  amount: number;
+  bestaetigung: { text: string } | null;
+  automatisch: boolean;
+  /** Ziel eines Vorschlags ohne Beleg; bei einer eigenen Buchungsregel steht es unter „Regel“ (#4497) */
+  buchungsart?: string | null;
+  regel?: { id: string; beschreibung: string } | null;
+};
 
 /** Status einer Zeile: Ein Vorschlag nennt gleich, was gebucht wird („Rechnung 2026-003“), und am aufgeteilten Umsatz den Rest */
 export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
-  if (!tx.bestaetigung)
+  if (!tx.bestaetigung) {
+    // Eine eigene Buchungsregel, die sich nicht ohne Weiteres bestätigen lässt: „Regel“ mit dem Ziel darunter (#4497)
+    if (tx.regel)
+      return (
+        <Status tone="info" emphasis="notice" detail={tx.buchungsart}>
+          Regel
+        </Status>
+      );
     return (
       <>
         <TransactionStatus tx={tx} />
@@ -150,10 +164,20 @@ export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
         )}
       </>
     );
+  }
+  const detail = tx.open === tx.amount ? null : restOffen(tx.open);
   return (
-    <Status tone="info" emphasis="notice" detail={tx.open === tx.amount ? null : restOffen(tx.open)}>
-      <span className="visually-hidden">Vorschlag: </span>
+    <Status tone="info" emphasis="notice" detail={detail}>
+      <span className="visually-hidden">{tx.regel ? "Regel: " : "Vorschlag: "}</span>
       {tx.bestaetigung.text}
+      {tx.regel && (
+        <>
+          {" "}
+          <span className="trait" aria-hidden="true">
+            Regel
+          </span>
+        </>
+      )}
     </Status>
   );
 }

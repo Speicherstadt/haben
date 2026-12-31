@@ -1,7 +1,6 @@
 import { currentFilingPeriod, isEinzelunternehmen, legalInfo } from "@haben/core";
 import { tabTitel } from "../../lib/tab-titel.ts";
-import { Link, redirect, createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { Link, redirect, createFileRoute } from "@tanstack/react-router";
 import { BackupCard } from "../../components/BackupCard.tsx";
 import { BankverbindungenCard } from "../../components/BankverbindungenCard.tsx";
 import { BereicheCard } from "../../components/BereicheCard.tsx";
@@ -74,6 +73,8 @@ import { SettingsHead, SettingsNav } from "../../components/SettingsNav.tsx";
 import { StammdatenBereich } from "./-stammdaten-bereich.tsx";
 import { loadStammdaten } from "./-stammdaten-daten.ts";
 import { getBankverbindungen } from "../../server/functions/bankverbindungen.ts";
+import { getBuchungsregeln } from "../../server/functions/buchungsregeln.ts";
+import { BuchungsregelnCard } from "../../components/BuchungsregelnCard.tsx";
 import { TaxpayerForm } from "./-einstellungen-steuerpflichtige.tsx";
 import { CertificateForm, EricCard } from "./-einstellungen-elster.tsx";
 import { ElsterMeldungenCard } from "../../components/ElsterMeldungenCard.tsx";
@@ -81,6 +82,7 @@ import { VerbindungenBereich } from "./-verbindungen-bereich.tsx";
 import { ladeVerbindungen, verbindungenStyles, type VerbindungenSuche } from "./-verbindungen-daten.ts";
 import { loadGestaltung } from "./-einstellungen-gestaltung.ts";
 import { GestaltungBereich } from "./-einstellungen-gestaltung-bereich.tsx";
+import { useAlterFremdwaehrungsAnker } from "./-einstellungen-fremdwaehrung.ts";
 
 /** Bereich Bank: Zugang der Installation zu Enable Banking und FinTS, die Verbindungen der Konten (#2910) nur, wenn er offen ist */
 async function loadBankConnections(bank: boolean, filter: VerbindungenSuche) {
@@ -98,6 +100,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
   // Nur Bank und Import laden mehr; ein Wechsel zwischen anderen Bereichen ändert nur die Suche und fragt nichts neu ab (#2250)
   loaderDeps: ({ search }) => ({
     bank: search.bereich === "bank",
+    buchungsregeln: search.bereich === "buchungsregeln",
     anbieter: search.anbieter,
     ergebnis: search.ergebnis,
     von: search.von,
@@ -107,6 +110,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
     // Markenprofil der Beleggestaltung (#245)
     profil: search.bereich === "gestaltung" ? search.profil : undefined,
   }),
+  // biome-ignore lint/complexity/noExcessiveLinesPerFunction: Der Loader versammelt die Bereiche der Einstellungen; die Liste wächst mit jedem Bereich.
   loader: async ({ deps }) => {
     const [
       company,
@@ -124,6 +128,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       mcp,
       rates,
       bankConnections,
+      buchungsregeln,
       zugaenge,
       extraction,
       quoteDefaultAttachments,
@@ -150,6 +155,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       getMcpSettings(),
       getExchangeRates(),
       loadBankConnections(deps.bank, { anbieter: deps.anbieter, ergebnis: deps.ergebnis, von: deps.von, bis: deps.bis }),
+      deps.buchungsregeln ? getBuchungsregeln() : null,
       getZugaenge(),
       getExtractionSettings(),
       getQuoteDefaultAttachments(),
@@ -178,6 +184,7 @@ export const Route = createFileRoute("/_app/einstellungen")({
       mcp,
       rates,
       ...bankConnections,
+      buchungsregeln,
       zugaenge,
       extraction,
       quoteDefaultAttachments,
@@ -222,18 +229,6 @@ export const Route = createFileRoute("/_app/einstellungen")({
   component: SettingsPage,
 });
 
-/**
- * Der Abschnitt „Fremdwährung“ der Firmendaten (`#company-currency`) ist seit #2459 der Bereich Fremdwährung; ältere Links
- * und Lesezeichen führen dorthin. Im Browser, weil der Anker nie zum Server gelangt.
- */
-function useAlterFremdwaehrungsAnker() {
-  const hash = useLocation({ select: (location) => location.hash });
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (hash === "company-currency") void navigate({ to: "/einstellungen", search: { bereich: "waehrung" }, hash: undefined, replace: true });
-  }, [hash, navigate]);
-}
-
 function SettingsPage() {
   useAlterFremdwaehrungsAnker();
   const { oidc, ausgeblendet, eigeneSeiten } = Route.useRouteContext();
@@ -255,6 +250,7 @@ function SettingsPage() {
     rates,
     enableBanking,
     verbindungen,
+    buchungsregeln,
     zugaenge,
     extraction,
     quoteDefaultAttachments,
@@ -335,6 +331,7 @@ function SettingsPage() {
               <KontoabrufKarten data={enableBanking} />
             </>
           )}
+          {bereich === "buchungsregeln" && buchungsregeln && <BuchungsregelnCard data={buchungsregeln} />}
           {bereich === "zugaenge" && zugaenge.mode === "sso" && <SsoZugaengeCard accounts={zugaenge.ssoAccounts} providerName={oidc.name} />}
           {bereich === "sicherheit" && zugaenge.mode === "lokal" && (
             <>
