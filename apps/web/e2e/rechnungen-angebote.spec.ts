@@ -8,7 +8,7 @@ import { editorAbschnittKopf, editorAbschnittOeffnen, gesamtrabattEintragen, ref
 import { abzugEinspielen } from "./abzug.ts";
 import { pickAndClear } from "./pick-option.ts";
 import { alleBezeichnungsfelder, bezeichnungFeld } from "./positionen.ts";
-import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
+import { anhalten, gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
@@ -213,18 +213,12 @@ test("Auftrag direkt bestätigen und das gespeicherte PDF abrufen", async () => 
   await expect(page).toHaveURL(/status=offen/);
   await expect(filter.getByRole("status")).toHaveText("3 Auftragsbestätigungen");
   // Solange die Antwort aussteht, ist schon der neue Chip markiert und nur er
-  let weiter = () => {};
-  const angehalten = new Promise<void>((resolve) => (weiter = resolve));
-  await page.route("**/_serverFn/**", async (route) => {
-    await angehalten;
-    await route.continue();
-  });
+  const freigeben = await anhalten(page);
   const gewaehlt = filter.locator('.chip[aria-current="page"]');
   await filter.getByRole("link", { name: "Geliefert" }).click();
   await expect(gewaehlt).toHaveText(["Geliefert"]);
   await expect(filter.getByRole("status")).toHaveText("3 Auftragsbestätigungen");
-  weiter();
-  await page.unroute("**/_serverFn/**");
+  await freigeben();
   await expect(gewaehlt).toHaveText(["Geliefert"]);
   await expect(page.getByText("Keine Auftragsbestätigung in diesem Zeitraum unter „Geliefert“.")).toBeVisible();
   await expect(filter.getByRole("status")).toHaveText("0 von 3 Auftragsbestätigungen");
