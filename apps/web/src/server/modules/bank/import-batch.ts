@@ -219,6 +219,17 @@ async function vorErsterBindung(tx: Tx, accountId: string, { statement, binding,
   await lockImportObservations(tx, accountId, days, { alsoLock: paypal.flat() });
 }
 
+/** Die Lieferung nach dem Importvertrag, mit dem Stichtag der Quelle; beim Nachholen gilt er für Bankgutschriften nicht (#2504) */
+function gepruefteLieferung({ batch, binding, nachholen }: StoreBatchInput, cutoverDate: string | null) {
+  const validation = validateBatch(batch, {
+    ...binding,
+    ...(cutoverDate ? { cutoverDate } : {}),
+    ...(nachholen ? { vorStichtag: istBankgutschriftBewegung } : {}),
+  });
+  if (!validation.ok) throw new BankError(`Abruf nach dem Importvertrag abgelehnt: ${validation.problems.join(" ")}`);
+  return validation;
+}
+
 /**
  * Speichert eine Lieferung unter der Sperre des Kontos. Neue Bewegungen werden Umsätze, bekannte übersprungen, Umsätze
  * ohne stabile Kennung wie bisher über den Inhalt erkannt. Danach rückt der Abrufstand der Quelle vor.
@@ -235,12 +246,7 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
     () => cutoverFor(tx, account.id, windowFrom, input.fetchFrom, statement.format === "vivid" ? "vivid" : "enablebanking"),
     () => vorErsterBindung(tx, account.id, input),
   );
-  const validation = validateBatch(input.batch, {
-    ...binding,
-    ...(source.cutoverDate ? { cutoverDate: source.cutoverDate } : {}),
-    ...(input.nachholen ? { vorStichtag: istBankgutschriftBewegung } : {}),
-  });
-  if (!validation.ok) throw new BankError(`Abruf nach dem Importvertrag abgelehnt: ${validation.problems.join(" ")}`);
+  const validation = gepruefteLieferung(input, source.cutoverDate);
   const { batch } = validation;
 
   const [previous] = await tx

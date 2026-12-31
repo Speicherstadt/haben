@@ -32,14 +32,11 @@ export const lastschrift = (kennung: string, mehr: Partial<Umsatz> = {}): Umsatz
   ...mehr,
 });
 
-export type Umgebung = Awaited<ReturnType<typeof bankreferenzUmgebung>>;
+/** Was die nachgebaute API gerade liefert, ohne Rücksicht auf Zeitraum und Ereigniscode; `anfragen`: wonach sie gefragt wurde */
+type ApiStand = { zeilen: Zeile[]; abrufe: number; anfragen: URLSearchParams[] };
 
-/** Datenbank, Module und die Schritte, aus denen die Tests ihren Stand bauen; einmal je Testdatei in `beforeAll` */
-export async function bankreferenzUmgebung() {
-  const actor = "test-user";
-  /** Was die nachgebaute API gerade liefert, ohne Rücksicht auf Zeitraum und Ereigniscode; danach wurde sie gefragt */
-  const lieferung: { zeilen: Zeile[]; abrufe: number; anfragen: URLSearchParams[] } = { zeilen: [], abrufe: 0, anfragen: [] };
-  const api = (async (input: string | URL | Request) => {
+function nachgebauteApi(lieferung: ApiStand): typeof fetch {
+  return (async (input: string | URL | Request) => {
     const url = new URL(String(input));
     if (url.pathname === "/v1/oauth2/token") return Response.json({ access_token: "token", expires_in: 3600 });
     if (url.pathname === "/v1/reporting/balances") return Response.json({ account_id: "BEISPIELHAENDLER1" });
@@ -60,12 +57,45 @@ export async function bankreferenzUmgebung() {
       total_pages: 1,
     });
   }) as typeof fetch;
+}
 
+/** Kontoauszug des Girokontos als CSV der DKB */
+function dkbDatei(umsaetze: Umsatz[], iban: string) {
+  const kopf = `"Girokonto";"${iban}"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
+  const zeilen = umsaetze.map(({ tag = "12.11.26", name = "PayPal Europe S.a.r.l. et Cie S.C.A", zweck, betrag, kundenreferenz = "" }) => {
+    const aus = betrag.startsWith("-");
+    const felder = [
+      tag,
+      tag,
+      "Gebucht",
+      aus ? "Nordlicht" : name,
+      aus ? name : "Nordlicht",
+      zweck,
+      aus ? "Ausgang" : "Eingang",
+      "",
+      betrag,
+      "",
+      "",
+      kundenreferenz,
+    ];
+    return felder.map((f) => `"${f}"`).join(";");
+  });
+  return new TextEncoder().encode(`﻿${kopf}${zeilen.join("\n")}\n`);
+}
+
+export type Umgebung = Awaited<ReturnType<typeof bankreferenzUmgebung>>;
+
+/** Datenbank, Module und die Schritte, aus denen die Tests ihren Stand bauen; einmal je Testdatei in `beforeAll` */
+export async function bankreferenzUmgebung() {
+  const actor = "test-user";
+  const lieferung: ApiStand = { zeilen: [], abrufe: 0, anfragen: [] };
   const sql = await setupTestDb();
   const psp = await import("./index.ts");
   const paypal = alsPayPal(psp);
   const bank = await import("../bank/index.ts");
-  paypal.setPayPalClientFactory((options) => new PayPalClient({ ...options, fetch: api, now: () => JETZT.getTime(), sleep: async () => {} }));
+  paypal.setPayPalClientFactory(
+    (options) => new PayPalClient({ ...options, fetch: nachgebauteApi(lieferung), now: () => JETZT.getTime(), sleep: async () => {} }),
+  );
 
   /**
    * Firma, PayPal-Konto mit diesen Zeilen aus dem Abruf und ein Girokonto mit diesen Umsätzen; `vorher` füllt das PayPal-Konto, bevor
@@ -99,26 +129,7 @@ export async function bankreferenzUmgebung() {
   }
 
   async function auszug(umsaetze: Umsatz[], iban = "DE12120300001234567890") {
-    const kopf = `"Girokonto";"${iban}"\n""\n"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
-    const zeilen = umsaetze.map(({ tag = "12.11.26", name = "PayPal Europe S.a.r.l. et Cie S.C.A", zweck, betrag, kundenreferenz = "" }) => {
-      const aus = betrag.startsWith("-");
-      const felder = [
-        tag,
-        tag,
-        "Gebucht",
-        aus ? "Nordlicht" : name,
-        aus ? name : "Nordlicht",
-        zweck,
-        aus ? "Ausgang" : "Eingang",
-        "",
-        betrag,
-        "",
-        "",
-        kundenreferenz,
-      ];
-      return felder.map((f) => `"${f}"`).join(";");
-    });
-    await bank.importStatement(actor, { bytes: new TextEncoder().encode(`﻿${kopf}${zeilen.join("\n")}\n`), filename: "dkb.csv" }, null);
+    await bank.importStatement(actor, { bytes: dkbDatei(umsaetze, iban), filename: "dkb.csv" }, null);
   }
 
   const id = async (muster: string) => {
