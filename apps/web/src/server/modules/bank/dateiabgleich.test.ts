@@ -105,6 +105,24 @@ describe.skipIf(!testDatabaseUrl)("Abruf und Datei bei gleichem Tag und Betrag (
     expect(plan.insert.map((row) => row.counterpartyName)).toEqual(neue === 1 ? ["Bäcker"] : ["Bäcker", "Stromwerk"]);
   });
 
+  it.each([true, false])("verbindet bei gemischten Referenzen die passende Rechnung (feste zuerst: %s)", async (festeZuerst) => {
+    await datei("Stromwerk", "Rechnung 2", iban);
+    const fest = zahlung("ID-1", "Stromwerk", "Rechnung 1", iban);
+    const laufend = zahlung(`${tag}-0`, "Stromwerk", "Rechnung 2", iban);
+    const umsaetze = festeZuerst ? [fest, laufend] : [laufend, fest];
+    expect((await abruf(umsaetze)).added).toBe(1);
+    expect((await abruf(umsaetze)).added).toBe(0);
+    expect((await sql`select purpose from bank_transactions order by purpose`).map((row) => row.purpose)).toEqual(["Rechnung 1", "Rechnung 2"]);
+  });
+
+  it("bei gemischten Referenzen bekommt die Übereinstimmung im Namen Vorrang", async () => {
+    await datei("STROMWERK NORD GMBH", "Abschlag");
+    const karte = zahlung("FEST", "", "Kartenzahlung Bäcker");
+    const strom = zahlung(`${tag}-1`, "Stromwerk Nord", "Strom Oktober");
+    expect((await abruf([karte, strom])).added).toBe(1);
+    expect(await namen()).toEqual(["", "STROMWERK NORD GMBH"]);
+  });
+
   for (const art of ["feste", "laufende"]) {
     const ref = (nr: number) => (art === "feste" ? `ID-${nr}` : `${tag}-${nr}`);
     it.each([
@@ -122,6 +140,26 @@ describe.skipIf(!testDatabaseUrl)("Abruf und Datei bei gleichem Tag und Betrag (
       expect(await namen()).toEqual([name, "STROMWERK NORD GMBH"]);
       expect((await abruf([baecker, strom])).added).toBe(0);
       expect(await namen()).toEqual([name, "STROMWERK NORD GMBH"]);
+    });
+
+    it.each([
+      ["Abschlag", "Kartenzahlung Bäcker Nord"],
+      ["Abschlag Stromwerk Nord", "Kartenzahlung"],
+    ])(`${art} Referenz, gemeinsamer Namenszusatz im Zweck „%s“ bzw. „%s“ genügt nicht`, async (auszug, zweck) => {
+      await datei("Stromwerk Nord", auszug);
+      const baecker = zahlung(ref(0), "Bäcker Nord", zweck);
+      await abruf([baecker]);
+      await abruf([baecker]);
+      expect(await namen()).toEqual(["Bäcker Nord", "Stromwerk Nord"]);
+    });
+
+    it(`${art} Referenz, gleicher Name ohne Rechtsform und verschiedene Rechnungen`, async () => {
+      await datei("STROMWERK NORD GMBH", "Rechnung 2");
+      const erste = zahlung(ref(0), "Stromwerk Nord", "Rechnung 1");
+      const zweite = zahlung(ref(1), "Stromwerk Nord", "Rechnung 2");
+      expect((await abruf([erste, zweite])).added).toBe(1);
+      const zwecke = await sql`select purpose from bank_transactions order by purpose`;
+      expect(zwecke.map((row) => row.purpose)).toEqual(["Rechnung 1", "Rechnung 2"]);
     });
 
     it(`${art} Referenz, verschiedene Namen trotz leerer IBAN und leerem Zweck`, async () => {

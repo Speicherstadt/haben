@@ -34,6 +34,13 @@ describe("Umsätze aus Abruf und Datei verbinden", () => {
     expect([...mitDateienPaaren([dritte, erste, zweite], [auszug])]).toEqual([[zweite, "R2"]]);
   });
 
+  it("bevorzugt bei fehlendem Namen in der Datei die passende Rechnung", () => {
+    const erste = zeile("Stromwerk", "Rechnung 1");
+    const zweite = zeile("Stromwerk", "Rechnung 2");
+    const auszug = { ...zeile("", "RECHNUNG 2"), id: "R2" };
+    expect([...mitDateienPaaren([erste, zweite], [auszug])]).toEqual([[zweite, "R2"]]);
+  });
+
   it("beachtet Buchungstag, Betrag und Vorzeichen", () => {
     const andere = [
       { ...datei, amount: 1000 },
