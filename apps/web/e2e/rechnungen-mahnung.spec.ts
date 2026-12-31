@@ -118,7 +118,7 @@ test("Später senden: Termin planen, ändern und zurücknehmen; Nachfassen läss
   await expect(meldung).toBeInViewport();
   const label = (hour: number) => sendTimeLabel(berlinInstant(termin, hour)!, new Date());
   await expect(karte).toContainText(`Geplant für ${label(8)}`);
-  await expect(karte).toContainText("Angebot an einkauf@rheinpixel.example");
+  await expect(karte).toContainText("An einkauf@rheinpixel.example");
   await expect(hinweis).toBeVisible();
   await expect(karte.getByRole("button", { name: "Angebot senden" })).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);
