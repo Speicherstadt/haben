@@ -84,7 +84,7 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     await firma(kontenrahmen, versteuerung);
     await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
     for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: laden, kost2Id: umbau });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden · KOST2 P1 Umbau");
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 · KOST2 P1");
     expect((await bank.transactionDetail(await idVon("Dezember")))!.direct).toMatchObject({ kind: "kategorie", kosten: { kost1: [laden], kost2: [umbau] } });
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
     expect(await journal("Dezember")).toEqual([{ kost1: "100", kost2: "P1" }]);
@@ -95,7 +95,7 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     await telefon("November", { kost1Id: laden, kost2Id: messe });
     expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden");
     await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
-    expect(await kostenText("Dezember")).toBe("· KOST1 100 Laden · KOST2 P2 Messe");
+    expect(await kostenText("Dezember")).toBe("· KOST1 100 · KOST2 P2");
   });
 
   it("bleibt nach Buchungen ohne Kostenstelle bei der Vorgabe des Kontos", async () => {

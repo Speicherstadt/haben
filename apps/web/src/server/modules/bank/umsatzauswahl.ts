@@ -88,7 +88,8 @@ function kostenDesVorschlags({ kind, kosten }: DirectSuggestion, vorgabe: Kosten
   const kost1 = stelle("kost1");
   const kost2 = stelle("kost2");
   if (vorgabe.sphaeren && (!kost1?.sphaere || (kosten?.kost1?.length ?? 0) > 1)) return null;
-  const text = (name: string, k: Kostenstelle | undefined) => (k ? ` · ${name} ${k.code} ${k.name}` : "");
+  // Zu zweit ohne Namen, sonst schneidet die Liste die zweite ab
+  const text = (name: string, k: Kostenstelle | undefined) => (k ? ` · ${name} ${k.code}${kost1 && kost2 ? "" : ` ${k.name}`}` : "");
   return {
     ids: { ...(kost1 && { kost1Id: kost1.id }), ...(kost2 && { kost2Id: kost2.id }) },
     zusatz: text("KOST1", kost1) + text("KOST2", kost2),

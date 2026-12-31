@@ -243,7 +243,7 @@ export async function kostenstellenGelernt(page: Page, actor: string) {
 
   await gehe(page, "/bank?filter=alle&suche=Wartungsvertrag");
   const zeile = page.locator(".tx-wrap").filter({ hasText: "Wartungsvertrag drei" });
-  await expect(zeile).toContainText("Vorschlag: Erlöse 19 % · KOST1 LADEN Ladengeschäft · KOST2 P1 Umbau");
+  await expect(zeile).toContainText("Vorschlag: Erlöse 19 % · KOST1 LADEN · KOST2 P1");
   // Der längere Text lässt am Handy Platz für die Gegenpartei
   const breite = page.viewportSize();
   await page.setViewportSize({ width: 375, height: 812 });
