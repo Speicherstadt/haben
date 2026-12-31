@@ -33,6 +33,7 @@ Ein Hinweis oben nennt:
 
 - Konten ohne Saldo, etwa aus Dateien ohne Kontostand,
 - Stände, die älter als drei Tage sind,
+- Konten, deren letzter Import [keinen Kontostand nennt](bank-konten.md): von wann der Stand der Bank ist und bis wann Haben die Umsätze danach eingerechnet hat,
 - Zahlungsdienstleister ohne Anfangsbestand,
 - noch nicht zugeordnete Umsätze: Deren Rechnung oder Beleg steht sonst noch als offen in der Vorschau.
 

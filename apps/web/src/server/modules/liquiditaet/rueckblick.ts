@@ -110,7 +110,8 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
     .map((a): AufnahmeKonto => {
       const { stand, datum } = kontoStand(a);
       const bekannt = bekanntBis(datum, abgerufen.get(a.id));
-      const ausAuszug = a.purpose !== "zahlungsdienstleister" && a.lastImport?.closingBalance != null;
+      // Ein Endsaldo der Bank gilt bis zu seinem Tag; hat Haben die Umsätze danach eingerechnet (#4343), zählen sie alle
+      const ausAuszug = a.purpose !== "zahlungsdienstleister" && (a.lastImport?.closingBalance != null || a.letzterBankstand?.danach === "luecke");
       // Nach der Stilllegung kommt nichts mehr: Der letzte Stand gilt weiter
       const stillgelegt = a.closedOn !== null && a.closedOn < heute;
       // Ohne Anfangsbestand ist der Stand eines Dienstleisters nur die Summe seiner Umsätze

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { LetzterBankstand } from "./letzter-bankstand.ts";
 import { bankkontoStand, importWeg, type KontoEingabe, kontenkarten, kartenStatus, saldoSeitText, zeitText } from "./kontenkarten.ts";
 
 // 26.11.2026, 12:00 in Deutschland
@@ -219,6 +220,30 @@ describe("kontenkarten", () => {
     expect(karte({ providerBalance: 125_010 })).toMatchObject({ saldo: 1248000 });
     expect(bankkontoStand({ lastImport: ohneSalden, providerBalance: 125_010 })).toBe(125_010);
     expect(bankkontoStand({ lastImport: null, providerBalance: null })).toBeNull();
+  });
+
+  it("nennt der neueste Import keinen Kontostand, gilt der letzte bekannte der Bank mit seinem Tag (#4343)", () => {
+    const lastImport = { format: "fints", createdAt: "2026-11-26T05:00:00Z", closingBalance: null };
+    const karte = (danach: LetzterBankstand["danach"], teil: Partial<KontoEingabe> = {}) => {
+      const letzterBankstand = { stand: 500_000, vom: "2026-11-14", danach };
+      const { karten, alle } = kontenkarten({ accounts: [konto({ id: "giro", lastImport, letzterBankstand, ...teil })], zugaenge: [], konflikte: [], jetzt });
+      return { saldo: karten[0]!.saldo, vorbehalt: karten[0]!.vorbehalt, bankstand: karten[0]!.bankstand, alle: alle.saldo };
+    };
+    const stand = { saldo: 500_000, alle: 500_000 };
+    expect(karte("nichts")).toEqual({ ...stand, vorbehalt: "Stand vom 14.11.2026", bankstand: "Stand der Bank vom 14.11.2026" });
+    expect(karte("eingerechnet")).toEqual({
+      ...stand,
+      vorbehalt: "Gerechnet ab 14.11.2026",
+      bankstand: "Stand der Bank vom 14.11.2026 plus Umsätze danach",
+    });
+    expect(karte("luecke")).toEqual({
+      ...stand,
+      vorbehalt: "Stand vom 14.11.2026 · Lücke",
+      bankstand: "Stand der Bank vom 14.11.2026, danach fehlt ein Auszug",
+    });
+    // Nennt ein neuerer Import einen Stand, gilt der; stillgelegt bleibt der Tag der Stilllegung auf der Kachel
+    expect(karte("nichts", { lastImport: { ...lastImport, closingBalance: 12 }, letzterBankstand: null })).toMatchObject({ saldo: 12, vorbehalt: null });
+    expect(karte("nichts", { closedOn: "2026-11-20" })).toMatchObject({ saldo: 500_000, vorbehalt: "Stillgelegt seit 20.11.2026" });
   });
 
   it("ein stillgelegtes Konto steht zuletzt in seiner Gruppe, ohne Status und Verbindung, mit dem Tag (#2899)", () => {

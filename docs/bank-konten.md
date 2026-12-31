@@ -11,6 +11,14 @@ Oben stehen alle Konten als Kacheln mit Name, Zeitpunkt des letzten Stands, Sald
 
 **Ohne vollständigen Saldo:** Ein Zahlungsdienstleister ohne [Anfangsbestand](bank-auszahlungen.md#saldo-und-anfangsbestand) zeigt auf der Kachel „Summe seit …“. Ein Bankkonto ohne Salden im Auszug hat erst mit [Anfangsbestand](bank-von-hand.md#anfangsbestand) einen Saldo.
 
+**Kein Kontostand im letzten Abruf:** Nennt der letzte Abruf oder die letzte Datei keinen, gilt der letzte Kontostand, den die Bank genannt hat:
+
+| Auf der Kachel | Bedeutung |
+| --- | --- |
+| Stand vom 14.12.2026 | Seitdem kam kein Umsatz dazu. |
+| Gerechnet ab 14.12.2026 | Haben hat die Umsätze danach eingerechnet. |
+| Stand vom 14.12.2026 · Lücke | Danach fehlen Tage, die kein Import enthält, oder eine Datei war gefiltert. Haben rechnet nicht weiter, bis du den fehlenden Auszug importierst oder die Bank wieder einen Kontostand nennt. |
+
 ## Beim Öffnen und im Seitenkopf
 
 **Beim Öffnen:** Ab zwei Konten zeigt **Bank** alle. Soll stattdessen immer ein Konto ausgewählt sein, wähle unter **Einstellungen › Bank** an seiner Zeile **⋯ › Beim Öffnen von Bank zeigen**; derselbe Punkt nimmt die Wahl zurück. Die Wahl gilt für alle Benutzer.

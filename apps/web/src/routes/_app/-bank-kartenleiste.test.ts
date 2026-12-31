@@ -19,6 +19,7 @@ const karte = (k: Partial<Kontokarte> = {}): Kontokarte => ({
   gruppe: "banken",
   saldo: 1_234_56,
   saldoSeit: null,
+  bankstand: null,
   offen: 3,
   quelle: "FinTS · heute 06:00",
   aktualisiert: "06:00",
@@ -106,6 +107,11 @@ describe("Aktionen des gewählten Kontos im Seitenkopf", () => {
     expect(html).toContain("FinTS · heute 06:00");
     expect(html).toContain("Jetzt abrufen");
     expect(html).toContain('aria-label="Aktionen für Girokonto"');
+  });
+
+  it("nennt vor dem Weg, von wann der Stand der Bank ist, wenn der letzte Abruf keinen nannte (#4343)", () => {
+    const bankstand = "Stand der Bank vom 14.11.2026 plus Umsätze danach";
+    expect(kopf(karte({ bankstand, vorbehalt: "Gerechnet ab 14.11.2026" }))).toContain(`${bankstand} · FinTS · heute 06:00`);
   });
 
   it("„Alle Konten“: „Datei importieren …“ im Menü nach „Alle abrufen“, ohne Verbindung als Knopf (#3755)", () => {

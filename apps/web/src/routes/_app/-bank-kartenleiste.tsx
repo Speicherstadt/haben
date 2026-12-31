@@ -159,7 +159,8 @@ export function KontoAktionen({ karte, abruf, punkte }: { karte: Kontokarte | nu
   const z = karte ? abrufZugang(karte.zugang) : null;
   const grund = z ? abruf.abrufbar(z).grund : erste?.key === "abrufen" ? abruf.alleGrund : null;
   // Die Kachel nennt nur den Zeitpunkt, hier steht der Weg dazu; ohne Saldo steht beides schon in der Kachel
-  const stand = karte && (karte.saldo !== null || karte.status) ? [karte.saldoSeit && karte.vorbehalt, karte.quelle].filter(Boolean).join(" · ") : "";
+  const stand =
+    karte && (karte.saldo !== null || karte.status) ? [karte.bankstand ?? (karte.saldoSeit && karte.vorbehalt), karte.quelle].filter(Boolean).join(" · ") : "";
   return (
     <div className="actions konto-aktionen">
       {(stand || grund) && (

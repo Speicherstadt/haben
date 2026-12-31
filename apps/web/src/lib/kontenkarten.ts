@@ -1,4 +1,5 @@
 import { daysUntil, formatDate, formatDayMonth, formatTime } from "./format.ts";
+import { bankstandKurz, bankstandText, type LetzterBankstand } from "./letzter-bankstand.ts";
 import { istStore, ohneDateiImport } from "./psp-wege.ts";
 
 /*
@@ -59,6 +60,8 @@ export type KontoEingabe = {
   /** Dienstleister ohne Anfangsbestand: Tag des ersten Umsatzes, ab dem der Saldo zählt (#2503) */
   providerBalanceSince: string | null;
   lastImport: { format: string; createdAt: string | Date; closingBalance: number | null } | null;
+  /** Letzter Kontostand der Bank, wenn der neueste Import keinen nennt (#4343) */
+  letzterBankstand?: LetzterBankstand | null;
   /** Letzter Tag eines stillgelegten Kontos (#2899) */
   closedOn?: string | null;
 };
@@ -69,16 +72,18 @@ export type Kontokarte = {
   id: string;
   name: string;
   gruppe: "banken" | "zahlungsdienstleister";
-  /** Kontostand der letzten Datei; beim Dienstleister und ohne Salden im Auszug Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
+  /** `bankkontoStand`; beim Dienstleister Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
   saldo: number | null;
   /** Beim Dienstleister ohne Anfangsbestand: Der Saldo ist nur die Summe der Umsätze seit diesem Tag */
   saldoSeit: string | null;
+  /** Nennt der neueste Import keinen Kontostand: von wann der Stand der Bank ist und was seitdem kam, ausgeschrieben (#4343) */
+  bankstand: string | null;
   offen: number;
   /** Leise Zeile im Normalfall: Weg und Zeit, etwa „FinTS · heute 06:00“ */
   quelle: string;
   /** Zeitpunkt der letzten Aktualisierung, kurz: heute die Uhrzeit, sonst der Tag; null ohne Import und stillgelegt */
   aktualisiert: string | null;
-  /** Steht auf der Karte vor dem Zeitpunkt, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stillgelegt seit …“ */
+  /** Steht auf der Karte vor dem Zeitpunkt, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stand vom …“, „Stillgelegt seit …“ */
   vorbehalt: string | null;
   status: KartenStatus | null;
   /** Verbindung, die das Konto abruft; null bei einem Konto, das nur Dateien bekommt */
@@ -118,14 +123,22 @@ export function importWeg(format: string): string {
 }
 
 /**
- * Kontostand eines Bankkontos für Karte, Liquidität und Übersicht: der Endsaldo des letzten Imports, ohne Salden im Auszug
- * der Anfangsbestand plus die Umsätze danach (#2735); null, wenn keiner bekannt ist
+ * Kontostand eines Bankkontos für Karte, Liquidität und Übersicht: der Endsaldo des letzten Imports; nennt er keinen, der letzte
+ * bekannte der Bank (#4343); ohne Salden im Auszug der Anfangsbestand plus die Umsätze danach (#2735); null, wenn keiner bekannt ist
  */
-export const bankkontoStand = (konto: Pick<KontoEingabe, "providerBalance"> & { lastImport: { closingBalance: number | null } | null }): number | null =>
-  konto.lastImport?.closingBalance ?? konto.providerBalance;
+export const bankkontoStand = (
+  konto: Pick<KontoEingabe, "providerBalance" | "letzterBankstand"> & { lastImport: { closingBalance: number | null } | null },
+): number | null => konto.lastImport?.closingBalance ?? konto.letzterBankstand?.stand ?? konto.providerBalance;
 
 /** Was der Saldo eines Dienstleisters ohne Anfangsbestand ist, auf Karte, unter Verbindungen und in der Liquidität (#2503) */
 export const saldoSeitText = (seit: string) => `Summe seit ${formatDayMonth(seit)}`;
+
+/** Was auf der Karte vor dem Zeitpunkt steht; nur einer der Fälle trifft zu, stillgelegt geht vor */
+function vorbehaltText({ closedOn, letzterBankstand }: KontoEingabe, saldoSeit: string | null): string | null {
+  if (closedOn) return `Stillgelegt seit ${formatDate(closedOn)}`;
+  if (letzterBankstand) return bankstandKurz(letzterBankstand);
+  return saldoSeit && saldoSeitText(saldoSeit);
+}
 
 /** „heute 06:00“ am selben Tag, sonst „13.11.“ */
 export function zeitText(zeit: string | Date, jetzt: Date): string {
@@ -210,6 +223,7 @@ export function kontenkarten(input: {
     const anbieter = account.provider ?? null;
     // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
+    const bankstand = account.letzterBankstand;
     const testdaten = input.testkonten?.includes(account.id) ?? false;
     const externeQuelle = input.externe?.includes(account.id) ?? false;
     return {
@@ -218,6 +232,7 @@ export function kontenkarten(input: {
       gruppe: anbieter ? "zahlungsdienstleister" : "banken",
       saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
       saldoSeit,
+      bankstand: bankstand ? bankstandText(bankstand) : null,
       offen: account.openCount,
       quelle: account.closedOn
         ? `Stillgelegt seit ${formatDate(account.closedOn)}`
@@ -227,7 +242,7 @@ export function kontenkarten(input: {
             : weg
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
-      vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
+      vorbehalt: vorbehaltText(account, saldoSeit),
       // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
       status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId, versuchtWieder: zugang.versuchtWieder } : null,
