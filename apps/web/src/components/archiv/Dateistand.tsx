@@ -95,12 +95,17 @@ export function FileStateCard({ voucherId, fileState, product, facts }: { vouche
       <Status tone={look?.tone ?? "ok"} detail={fileState.label}>
         {fileState.canAttachOriginal && fileState.status === "anhang_fehlt" ? "Prüfen" : (look?.word ?? "Vollständig")}
       </Status>
-      {fileState.history.map((h, i) => (
-        <div key={i} className="small">
-          <span className="muted">{formatDateTime(h.createdAt)}</span> · {h.message}
-          {h.by ? ` (${h.by})` : ""}
+      {/* Eigenes Element: Wächst die Liste, baut TanStack Redact sonst die Formulare dahinter neu auf, und ihre Meldung geht verloren */}
+      {fileState.history.length > 0 && (
+        <div className="stack">
+          {fileState.history.map((h, i) => (
+            <div key={i} className="small">
+              <span className="muted">{formatDateTime(h.createdAt)}</span> · {h.message}
+              {h.by ? ` (${h.by})` : ""}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {fileState.canConfirmWithoutFile && (
         <ConfirmWithoutFile voucherId={voucherId} product={product} facts={facts} ohneBeleg={fileState.status === "ohne_beleg"} />
       )}
