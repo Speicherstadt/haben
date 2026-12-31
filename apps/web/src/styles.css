@@ -2453,6 +2453,10 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .btn:has(> .btn-tip) { position: relative; }
 .btn-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; pointer-events: none; }
 :root:not([data-nav-tip="aus"]) .btn:is(:hover, :focus-visible) > .btn-tip { top: calc(100% + 4px); right: 0; z-index: 20; width: max-content; height: auto; overflow: visible; clip: auto; padding: 4px 8px; border-radius: var(--control-radius); background: var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink-strong); font-size: 13px; font-weight: 500; line-height: 20px; }
+/* Entfernen am linken Rand: Der Tooltip zeigt nach rechts, sonst schneidet der Dialog ihn ab (#4497) */
+.buchungsregel-bedingung > .btn-icon:is(:hover, :focus-visible) > .btn-tip,
+.buchungsregel-konto > .btn-icon:is(:hover, :focus-visible) > .btn-tip { left: 0; right: auto; }
+
 /* Währung hinter dem Einzelpreis, im Feld rechts */
 .feld-waehrung { position: relative; display: block; }
 .feld-waehrung::after { content: attr(data-waehrung); position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
