@@ -58,6 +58,17 @@ function ManualEntryPage() {
   );
 }
 
+/** Die Zeilen, wie der Server sie annimmt: Kostenstellen mit ihrer id, er schreibt deren Kennung ins Journal */
+const eingabeZeilen = (lines: readonly ManualLine[], rows: Zeilen["rows"]) =>
+  lines.map(({ account, debit, credit, taxCode }, i) => ({
+    account,
+    debit,
+    credit,
+    taxCode: taxCode ?? null,
+    kost1Id: rows[i]!.kost1Id || null,
+    kost2Id: rows[i]!.kost2Id || null,
+  }));
+
 export type Data = Awaited<ReturnType<typeof getManualEntryForm>>;
 
 /** Bankbestände aus sevDesk ins Formular; gibt die Konten zurück, die schon von Hand dastehen (dann ohne Übernahme) */
@@ -186,6 +197,19 @@ function GebuchtWird({ zeilen, accounts }: { zeilen: ReturnType<typeof freieBuch
   );
 }
 
+/** Was noch fehlt. Die id steht an der Liste selbst: Ein aria-label daran ersetzte für aria-describedby ihren Text */
+function NochNichtBuchbar({ id, texte, fehler }: { id: string; texte: string[]; fehler: boolean }) {
+  return (
+    <div role="status" aria-label="Noch nicht buchbar">
+      <ul id={id} className={fehler ? "small field-error" : "small"} style={{ margin: 0 }}>
+        {texte.map((text) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ManualEntryForm({ data }: { data: Data }) {
   const navigate = useNavigate();
   const create = useServerFn(createManualEntryFn);
@@ -244,15 +268,7 @@ function ManualEntryForm({ data }: { data: Data }) {
     if (!check()) return;
     setVersucht(false);
     void run(async () => {
-      const buchungszeilen = lines.map(({ account, debit, credit, taxCode }, i) => ({
-        account,
-        debit,
-        credit,
-        taxCode: taxCode ?? null,
-        kost1Id: rows[i]!.kost1Id || null,
-        kost2Id: rows[i]!.kost2Id || null,
-      }));
-      await create({ data: { kind, date, description, lines: buchungszeilen, partnerNumber: gesellschafter.partnerNumber } });
+      await create({ data: { kind, date, description, lines: eingabeZeilen(lines, rows), partnerNumber: gesellschafter.partnerNumber } });
       await navigate({ to: "/buchungen", search: journalMonat(date) });
     });
   }
@@ -316,16 +332,7 @@ function ManualEntryForm({ data }: { data: Data }) {
           </button>
         </div>
         {gebucht && <GebuchtWird zeilen={gebucht} accounts={data.accounts} />}
-        {(touched || buchungFehlt) && liste.length > 0 && (
-          // Die id an der Liste selbst: Ein aria-label daran ersetzte für aria-describedby ihren Text
-          <div role="status" aria-label="Noch nicht buchbar">
-            <ul id={buchungsFehlerId} className={buchungFehlt ? "small field-error" : "small"} style={{ margin: 0 }}>
-              {liste.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {(touched || buchungFehlt) && liste.length > 0 && <NochNichtBuchbar id={buchungsFehlerId} texte={liste} fehler={buchungFehlt} />}
         <NoticeBanner notice={notice} />
       </form>
       {kind === "eroeffnung" && data.datevEroeffnung && <DatevEroeffnung data={data.datevEroeffnung} />}
