@@ -1,5 +1,5 @@
 import { bewirtungsbetraege, bewirtungsstand, hatBewirtung } from "@haben/core";
-import { type Bewirtungsbeleg, buildBewirtungsbelegPdf, companyFilename, createRenderClient, type Rechnungsbilder } from "@haben/dokumente";
+import { type Bewirtungsbeleg, buildBewirtungsbelegPdf, companyFilename, createRenderClient, mitMeldung, type Rechnungsbilder } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadFile } from "../../storage.ts";
@@ -97,7 +97,8 @@ export async function hospitalityVoucherFile(documentId: string): Promise<{ pdf:
     gebucht: doc.lockedAt,
     storniert,
   };
-  const { pdf, vollstaendig } = await setzen(beleg, await ladeRechnungsbilder(doc.sha256, doc.mimeType).catch(() => GESCHEITERT));
+  const abbildung = await ladeRechnungsbilder(doc.sha256, doc.mimeType).catch(() => GESCHEITERT);
+  const { pdf, vollstaendig } = await mitMeldung("Bewirtungsbeleg", () => setzen(beleg, abbildung));
   // Nur die Kennung: Eine Meldung des Setzers könnte Teilnehmer nennen
   if (!vollstaendig) console.warn("Bewirtungsbeleg ohne Abbildung der Rechnung", { documentId });
   const stem = ["Bewirtungsbeleg", jetzt.day ?? doc.documentDate, doc.supplierName].filter(Boolean).join("-");

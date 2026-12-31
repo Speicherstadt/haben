@@ -213,7 +213,7 @@ export {
   saveBackground,
 } from "./background.ts";
 export { mitBriefpapier } from "./briefpapier.ts";
-export { customLayoutJob, dataForVersion, layoutRenderer } from "./layout-renderer.ts";
+export { customLayoutJob, dataForVersion, layoutRenderer, vorschauGrund } from "./layout-renderer.ts";
 export { rendererFor } from "./layout-pakete.ts";
 export { typstMeldung } from "./layout-pruefung.ts";
 export {
