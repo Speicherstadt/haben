@@ -60,7 +60,23 @@ describe("Ablauf der Rückfrage zur abgegebenen Voranmeldung (#4413)", () => {
     // Ein neuer Dialog: Das „Ja“ der ersten Frage gilt nicht für die zweite
     expect((await antworte(true)).id).not.toBe(beantwortet.id);
     expect(await zweite).toEqual({ ok: true });
-    expect(voranmeldungStand()).toMatchObject({ art: "gebucht", zeitraeume: [NOVEMBER] });
+    // Beide sind gebucht, keine Voranmeldung fehlt in der Meldung
+    expect(voranmeldungStand()).toMatchObject({ art: "gebucht", zeitraeume: [OKTOBER, NOVEMBER] });
+  });
+
+  it("zeigt die Meldung zur ersten Buchung auch, wenn die Person die zweite abbricht", async () => {
+    const erste = mitVoranmeldungFrage<object, { ok: boolean }>(vi.fn().mockResolvedValueOnce(frage(OKTOBER)).mockResolvedValueOnce({ ok: true }))({
+      data: {},
+    });
+    await vi.waitFor(() => expect(voranmeldungStand()).toMatchObject({ art: "frage", betroffen: [OKTOBER] }));
+    const zweite = mitVoranmeldungFrage(vi.fn().mockResolvedValue(frage(NOVEMBER)))({ data: {} });
+    const abgebrochen = expect(zweite).rejects.toBe(BUCHUNG_ABGEBROCHEN);
+    await antworte(true);
+    await erste;
+    await vi.waitFor(() => expect(voranmeldungStand()).toMatchObject({ art: "frage", betroffen: [NOVEMBER] }));
+    await antworte(false);
+    await abgebrochen;
+    expect(voranmeldungStand()).toMatchObject({ art: "gebucht", zeitraeume: [OKTOBER] });
   });
 
   it("meldet nichts, solange das Ergebnis eine andere Rückfrage ist", async () => {

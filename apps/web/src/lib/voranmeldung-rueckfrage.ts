@@ -1,4 +1,4 @@
-import { periodKey, type VatPeriod } from "@haben/core";
+import { periodKey } from "@haben/core";
 import { type BetroffeneVoranmeldung, zusammenfassen } from "./voranmeldung-frage.ts";
 
 /*
@@ -22,12 +22,21 @@ export type VoranmeldungStand =
       ausloeser: Element | null;
       antwort: (ja: boolean) => void;
     }
-  | { art: "gebucht"; zeitraeume: readonly VatPeriod[]; aktion: Buchungsart };
+  | Gebucht;
+
+type Gebucht = { art: "gebucht"; zeitraeume: readonly BetroffeneVoranmeldung[]; aktion: Buchungsart };
 
 const RUHIG: VoranmeldungStand = { art: "ruhig" };
 const listeners = new Set<() => void>();
-/** `letzte` ist die zuletzt gestellte Rückfrage: Die nächste wartet auf ihre Antwort, sonst verdrängte sie den offenen Dialog */
-const jetzt: { stand: VoranmeldungStand; letzte: Promise<unknown> } = { stand: RUHIG, letzte: Promise.resolve() };
+/**
+ * `letzte` ist die zuletzt gestellte Rückfrage: Die nächste wartet auf ihre Antwort, sonst verdrängte sie den offenen Dialog.
+ * `meldung` bleibt, bis die Person sie schließt, und steht nach einer Rückfrage dazwischen wieder da.
+ */
+const jetzt: { stand: VoranmeldungStand; letzte: Promise<unknown>; meldung: Gebucht | null } = {
+  stand: RUHIG,
+  letzte: Promise.resolve(),
+  meldung: null,
+};
 
 function setStand(next: VoranmeldungStand) {
   jetzt.stand = next;
@@ -41,7 +50,10 @@ export function subscribeVoranmeldung(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export const schliesseVoranmeldungHinweis = () => setStand(RUHIG);
+export function schliesseVoranmeldungHinweis() {
+  jetzt.meldung = null;
+  setStand(RUHIG);
+}
 
 /** Geworfen, wenn die Person die Rückfrage abbricht: Der Ablauf danach entfällt, und useAction zeigt keine Meldung */
 export const BUCHUNG_ABGEBROCHEN = new Error("Abgebrochen.");
@@ -57,7 +69,7 @@ export async function frageVoranmeldung(
     const ja = await new Promise<boolean>((antworte) =>
       setStand({ art: "frage", id: crypto.randomUUID(), betroffen: zusammen, aktion, ausloeser, antwort: antworte }),
     );
-    setStand(RUHIG);
+    setStand(jetzt.meldung ?? RUHIG);
     return ja;
   });
   jetzt.letzte = antwort;
@@ -66,7 +78,8 @@ export async function frageVoranmeldung(
 
 /** Nach dem Buchen: welche Voranmeldungen sich geändert haben, mit dem Weg dorthin. Eine offene Rückfrage geht vor */
 export function meldeGebucht(betroffen: readonly BetroffeneVoranmeldung[], aktion: Buchungsart) {
-  if (jetzt.stand.art !== "frage") setStand({ art: "gebucht", zeitraeume: zusammenfassen(betroffen), aktion });
+  jetzt.meldung = { art: "gebucht", zeitraeume: zusammenfassen([...(jetzt.meldung?.zeitraeume ?? []), ...betroffen]), aktion };
+  if (jetzt.stand.art !== "frage") setStand(jetzt.meldung);
 }
 
 const istRueckfrage = (ergebnis: unknown): ergebnis is Rueckfrage =>
