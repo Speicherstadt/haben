@@ -239,10 +239,9 @@ export function kontenkarten(input: {
       testdaten,
     };
   });
-  const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));
   const gruppe = (g: Kontokarte["gruppe"]) => {
     const dieser = karten.filter((k) => k.gruppe === g);
-    return [...dieser.filter((k) => !stillgelegt.has(k.id)), ...dieser.filter((k) => stillgelegt.has(k.id))];
+    return [...dieser.filter((k) => !k.closedOn), ...dieser.filter((k) => k.closedOn)];
   };
   const sortiert = [...gruppe("banken"), ...gruppe("zahlungsdienstleister")];
   return {
