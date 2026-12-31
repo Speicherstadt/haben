@@ -1,6 +1,6 @@
-import { periodKey, periodLabel, periodsLabel } from "@haben/core";
+import { periodKey, periodLabel, periodsLabel, type VatPeriod } from "@haben/core";
 import { Link } from "@tanstack/react-router";
-import { useRef, useSyncExternalStore } from "react";
+import { Fragment, useRef, useSyncExternalStore } from "react";
 import { folgen, wirkungText } from "../lib/voranmeldung-frage.ts";
 import {
   schliesseVoranmeldungHinweis,
@@ -44,35 +44,33 @@ function Frage({ betroffen, aktion, ausloeser, antwort }: Extract<VoranmeldungSt
   );
 }
 
-/** Ab so vielen Zeiträumen führt ein Link zur Übersicht statt je einer zum Zeitraum */
+/** Mehr Zeiträume verlinkt ein einziger Link zur Seite Umsatzsteuer */
 const HOECHSTENS_LINKS = 3;
+
+function ZeitraumLinks({ zeitraeume }: { zeitraeume: readonly VatPeriod[] }) {
+  if (zeitraeume.length > HOECHSTENS_LINKS) return <Link to="/umsatzsteuer">{periodsLabel(zeitraeume)}</Link>;
+  return zeitraeume.map((zeitraum, index) => (
+    <Fragment key={periodKey(zeitraum)}>
+      {index > 0 && (index === zeitraeume.length - 1 ? " und " : ", ")}
+      <Link to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(zeitraum) }}>
+        {periodLabel(zeitraum)}
+      </Link>
+    </Fragment>
+  ));
+}
 
 function Gebucht({ zeitraeume, aktion }: Extract<VoranmeldungStand, { art: "gebucht" }>) {
   const ref = useRevealWhen<HTMLDivElement>(zeitraeume);
-  const viele = zeitraeume.length > HOECHSTENS_LINKS;
   return (
-    <div ref={ref} className="banner banner-info" role="status">
+    <div ref={ref} className="banner banner-info banner-aktion" role="status">
       <p>
         {aktion === "buchen" ? "Gebucht" : "Festgeschrieben"}. Damit weicht Haben von{" "}
-        {zeitraeume.length === 1 ? "der abgegebenen Voranmeldung" : "den abgegebenen Voranmeldungen"} {periodsLabel(zeitraeume)} ab. Brauchst du eine
-        berichtigte Anmeldung, legst du sie auf der Seite des Zeitraums an.
+        {zeitraeume.length === 1 ? "der abgegebenen Voranmeldung" : "den abgegebenen Voranmeldungen"} <ZeitraumLinks zeitraeume={zeitraeume} /> ab. Brauchst du
+        eine berichtigte Anmeldung, legst du sie auf der Seite des Zeitraums an.
       </p>
-      <div className="actions">
-        {viele ? (
-          <Link className="btn" to="/umsatzsteuer">
-            Zur Umsatzsteuer
-          </Link>
-        ) : (
-          zeitraeume.map((zeitraum) => (
-            <Link key={periodKey(zeitraum)} className="btn" to="/umsatzsteuer/$zeitraum" params={{ zeitraum: periodKey(zeitraum) }}>
-              Voranmeldung {periodLabel(zeitraum)}
-            </Link>
-          ))
-        )}
-        <button type="button" className="btn" onClick={schliesseVoranmeldungHinweis}>
-          Hinweis schließen
-        </button>
-      </div>
+      <button type="button" className="btn btn-sm" onClick={schliesseVoranmeldungHinweis}>
+        Hinweis schließen
+      </button>
     </div>
   );
 }

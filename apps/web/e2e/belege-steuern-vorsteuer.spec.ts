@@ -344,7 +344,7 @@ test("Buchen in eine abgegebene Voranmeldung: Haben fragt vorher, Abbrechen buch
   await frage.getByRole("button", { name: "Trotzdem buchen" }).click();
   await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
   const hinweis = page.getByRole("status").filter({ hasText: "Damit weicht Haben von der abgegebenen Voranmeldung" });
-  await hinweis.getByRole("link", { name: `Voranmeldung Oktober ${jahr}` }).click();
+  await hinweis.getByRole("link", { name: `Oktober ${jahr}` }).click();
   await page.waitForURL(new RegExp(`/umsatzsteuer/${zeitraum}$`));
   await expect(page.getByRole("button", { name: "Berichtigte Anmeldung anlegen" })).toBeVisible();
   await hinweis.getByRole("button", { name: "Hinweis schließen" }).click();
