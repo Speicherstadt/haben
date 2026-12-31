@@ -112,23 +112,27 @@ describe("lstbAusdruckPdfData", () => {
     expect(e.kopf.find((k) => k.label === "Transferticket:")?.value).toBe("");
   });
 
-  it("erzeugt ein PDF/A-3b, auch als Entwurf", () => {
-    expect(Buffer.from(buildLstbAusdruckPdf(doc)).toString("latin1").slice(0, 5)).toBe("%PDF-");
+  it("erzeugt ein PDF/A-3b, auch als Entwurf", async () => {
     expect(
-      Buffer.from(buildLstbAusdruckPdf({ ...doc, uebermittlung: null }))
+      Buffer.from(await buildLstbAusdruckPdf(doc))
+        .toString("latin1")
+        .slice(0, 5),
+    ).toBe("%PDF-");
+    expect(
+      Buffer.from(await buildLstbAusdruckPdf({ ...doc, uebermittlung: null }))
         .toString("latin1")
         .slice(0, 5),
     ).toBe("%PDF-");
   });
 
   it("der Entwurf trägt den Vermerk über dem Inhalt, der übermittelte Ausdruck keinen", async () => {
-    expect((await draftLayers(buildLstbAusdruckPdf({ ...doc, uebermittlung: null }))).every((l) => l.marked && l.overContent)).toBe(true);
-    expect((await draftLayers(buildLstbAusdruckPdf(doc))).some((l) => l.marked)).toBe(false);
+    expect((await draftLayers(await buildLstbAusdruckPdf({ ...doc, uebermittlung: null }))).every((l) => l.marked && l.overContent)).toBe(true);
+    expect((await draftLayers(await buildLstbAusdruckPdf(doc))).some((l) => l.marked)).toBe(false);
   });
 
   it("Titel mit Untertitel oder Entwurfsvermerk als Überschrift H1, der Titel im Fenster (#2399, #2497)", async () => {
     for (const d of [doc, { ...doc, uebermittlung: null }]) {
-      const { h1, fenstertitel } = await lesbar(buildLstbAusdruckPdf(d));
+      const { h1, fenstertitel } = await lesbar(await buildLstbAusdruckPdf(d));
       expect(fenstertitel).toBe(true);
       expect(h1).toHaveLength(1);
       expect(h1[0]).toContain(lstbAusdruckPdfData(d).title);

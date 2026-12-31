@@ -1,6 +1,9 @@
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
 import { pdfData, templateInputs } from "./pdf.ts";
 import { createRenderClient, renderWorkerEnv } from "./render-client.ts";
@@ -213,6 +216,19 @@ describe("Umgebung des Render-Prozesses", () => {
 });
 
 describe("Ende ohne Aufträge", () => {
+  it("hält den Prozess nicht auf, der ihn gestartet hat", async () => {
+    // Ein Befehl wie „haben export“ endet nach dem letzten PDF, statt auf das Ende im Leerlauf zu warten
+    const skript = join(workspace, "befehl.ts");
+    const quelle = pathToFileURL(join(PACKAGE_DIR, "src", "render-client.ts")).href;
+    const auftrag = JSON.stringify(vorlage("befehl.typ", "Hallo"));
+    writeFileSync(
+      skript,
+      `import { createRenderClient } from ${JSON.stringify(quelle)};\nconsole.log((await createRenderClient({ idleMs: 60_000 }).render(${auftrag})).pages);\n`,
+    );
+    const { stdout } = await promisify(execFile)(process.execPath, [skript], { timeout: 10_000 });
+    expect(stdout.trim()).toBe("1");
+  }, 15_000);
+
   it("startet nach der Leerlaufzeit bei Bedarf neu", async () => {
     const kurz = createRenderClient({ idleMs: 50 });
     await kurz.render(vorlage("eins.typ", "Eins"));

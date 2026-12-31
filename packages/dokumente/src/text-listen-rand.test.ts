@@ -51,14 +51,14 @@ const VORLAGEN: { name: string; layout?: Letterhead["layout"] }[] = [
 const ABSATZ = ["Punkteins\nPunktzwei", "Hinweiseins\nHinweiszwei"] as const;
 const LISTE = ["- Punkteins\n- Punktzwei", "1. Hinweiseins\n2. Hinweiszwei"] as const;
 
-const hatPdftotext = worte(renderInvoicePdf(sampleDocument())) !== null;
+const hatPdftotext = worte(await renderInvoicePdf(sampleDocument())) !== null;
 
 describe.skipIf(!hatPdftotext)("Liste als erstes und letztes Element eines Belegtexts (#1977)", () => {
-  it.each(VORLAGEN)("$name: Rechnung, Einleitung und Hinweis", ({ layout }) => {
-    const setzen = ([intro, note]: readonly [string, string]) =>
-      worte(renderInvoicePdf({ ...sampleDocument({ intro, note }), ...(layout ? { layout } : {}) }))!;
-    const absatz = setzen(ABSATZ);
-    const liste = setzen(LISTE);
+  it.each(VORLAGEN)("$name: Rechnung, Einleitung und Hinweis", async ({ layout }) => {
+    const setzen = async ([intro, note]: readonly [string, string]) =>
+      worte(await renderInvoicePdf({ ...sampleDocument({ intro, note }), ...(layout ? { layout } : {}) }))!;
+    const absatz = await setzen(ABSATZ);
+    const liste = await setzen(LISTE);
     const einleitung = abstaende(absatz, "Punkteins", "Punktzwei");
     const hinweis = abstaende(absatz, "Hinweiseins", "Hinweiszwei");
     expect(abstaende(liste, "Punkteins", "Punktzwei").davor, "Titel bis Einleitung").toBeCloseTo(einleitung.davor, 0);
@@ -66,10 +66,10 @@ describe.skipIf(!hatPdftotext)("Liste als erstes und letztes Element eines Beleg
     expect(abstaende(liste, "Hinweiseins", "Hinweiszwei").davor, "vor dem Hinweis").toBeCloseTo(hinweis.davor, 0);
   });
 
-  it.each(VORLAGEN)("$name: Mahnung, Einleitung und Schluss", ({ layout }) => {
-    const setzen = ([intro, closing]: readonly [string, string]) =>
+  it.each(VORLAGEN)("$name: Mahnung, Einleitung und Schluss", async ({ layout }) => {
+    const setzen = async ([intro, closing]: readonly [string, string]) =>
       worte(
-        buildDunningPdf({
+        await buildDunningPdf({
           level: 2,
           date: "2026-10-16",
           dueDate: "2026-10-26",
@@ -82,8 +82,8 @@ describe.skipIf(!hatPdftotext)("Liste als erstes und letztes Element eines Beleg
           ...(layout ? { layout } : {}),
         }),
       )!;
-    const absatz = setzen(ABSATZ);
-    const liste = setzen(LISTE);
+    const absatz = await setzen(ABSATZ);
+    const liste = await setzen(LISTE);
     for (const [von, bis] of [
       ["Punkteins", "Punktzwei"],
       ["Hinweiseins", "Hinweiszwei"],

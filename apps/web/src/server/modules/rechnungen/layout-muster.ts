@@ -28,6 +28,7 @@ import {
   mitEigenemLayout,
   rendererFor,
   typstMeldung,
+  vorschauGrund,
 } from "../stammdaten/index.ts";
 import { draftSeller } from "./invoice-document.ts";
 
@@ -134,9 +135,7 @@ async function eingebaut(
     // Fehlende Schriften zählen nur bei eigenen Layouts (#1376); die eingebauten bringen ihre Schriften mit
     return { ...(await (renderer ?? layoutRenderer).render(job)), missingFonts: [] };
   } catch (error) {
-    throw new LayoutRenderError(
-      `Die Musteransicht ließ sich nicht erzeugen. ${error instanceof Error && /Zeitlimit|Speicherlimit/.test(error.message) ? error.message : "Das PDF ist davon nicht betroffen."}`,
-    );
+    throw new LayoutRenderError(`Die Musteransicht ließ sich nicht erzeugen. ${vorschauGrund(error)}`);
   }
 }
 

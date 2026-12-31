@@ -47,27 +47,27 @@ describe("Mahnung als PDF", () => {
     expect(data.closingFormatted).toEqual(parseTextFormatting(closing.trim()));
   });
 
-  it.skipIf(!hasPoppler)("druckt nur die Anrede aus der Einleitung, keine eigene davor (#355)", () => {
-    const text = (intro: string) => {
+  it.skipIf(!hasPoppler)("druckt nur die Anrede aus der Einleitung, keine eigene davor (#355)", async () => {
+    const text = async (intro: string) => {
       const directory = mkdtempSync(join(tmpdir(), "haben-mahnung-"));
       try {
         const path = join(directory, "mahnung.pdf");
-        writeFileSync(path, buildDunningPdf({ ...doc, intro }));
+        writeFileSync(path, await buildDunningPdf({ ...doc, intro }));
         return spawnSync("pdftotext", [path, "-"], { encoding: "utf8" }).stdout;
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }
     };
-    expect(text("Guten Tag Frau Muster,\n\nbitte zahlen.")).toMatch(/Guten Tag Frau Muster,\s+bitte zahlen\./);
-    expect(text("Guten Tag Frau Muster,\n\nbitte zahlen.")).not.toContain("Sehr geehrte");
+    expect(await text("Guten Tag Frau Muster,\n\nbitte zahlen.")).toMatch(/Guten Tag Frau Muster,\s+bitte zahlen\./);
+    expect(await text("Guten Tag Frau Muster,\n\nbitte zahlen.")).not.toContain("Sehr geehrte");
   });
 
   it("lässt einen leeren Schluss leer", () => {
     expect(dunningPdfData({ ...doc, closing: "   " }).closingFormatted).toEqual([]);
   });
 
-  it.skipIf(!hasPoppler)("druckt Auszeichnungen in Einleitung und Schluss ohne die Zeichen", () => {
-    const pdf = buildDunningPdf({
+  it.skipIf(!hasPoppler)("druckt Auszeichnungen in Einleitung und Schluss ohne die Zeichen", async () => {
+    const pdf = await buildDunningPdf({
       ...doc,
       intro: "*Einleitungsfett* und _Einleitungskursiv_ und __Einleitungslinie__",
       closing: "*Schlussfett* und _Schlusskursiv_ und *_Schlussbeides_*",
@@ -106,8 +106,8 @@ describe("Mahnung als PDF", () => {
     expect(dunningPdfData(doc).payment).not.toContain("Skonto");
   });
 
-  it("erzeugt ein PDF", () => {
-    const pdf = buildDunningPdf(doc);
+  it("erzeugt ein PDF", async () => {
+    const pdf = await buildDunningPdf(doc);
     expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
   });
 });

@@ -58,6 +58,7 @@ import {
   loadLetterhead,
   rendererFor,
   typstMeldung,
+  vorschauGrund,
 } from "../stammdaten/index.ts";
 import { deductedRefs, waehlbareAbzuege } from "./advance-deductions.ts";
 import { withDeliveryNoteText } from "./delivery-note-text.ts";
@@ -339,8 +340,6 @@ export async function renderPreview(
     return { ...sheet, missingFonts: layout ? sheet.missingFonts : [], text: text() };
   } catch (error) {
     if (layout) throw new DocumentPreviewError(`Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}`);
-    throw new DocumentPreviewError(
-      `Die Vorschau ließ sich nicht erzeugen. ${error instanceof Error && /Zeitlimit|Speicherlimit/.test(error.message) ? error.message : "Das PDF ist davon nicht betroffen."}`,
-    );
+    throw new DocumentPreviewError(`Die Vorschau ließ sich nicht erzeugen. ${vorschauGrund(error)}`);
   }
 }

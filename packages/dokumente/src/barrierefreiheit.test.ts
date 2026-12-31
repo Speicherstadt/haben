@@ -9,7 +9,8 @@ import { BEISPIEL_PNG } from "./layout-beispiele.ts";
 import { renderInvoicePdf } from "./pdf.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { lesbar } from "./test-pdf.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
  * Getaggtes PDF (#2399): Der Titel des Belegs ist eine Überschrift H1, das Logo trägt den Firmennamen als Alternativtext,
@@ -32,12 +33,12 @@ const mahnung = {
 
 describe("Strukturbaum der Belege", () => {
   it("Rechnung: Titel als H1 und im Fenster, Logo mit Firmennamen, GiroCode benannt; das Briefpapier ist kein Bild im Baum", async () => {
-    const pdf = renderInvoicePdf({ ...sampleDocument(), logo, background: logo });
+    const pdf = await renderInvoicePdf({ ...sampleDocument(), logo, background: logo });
     expect(await lesbar(pdf)).toEqual({ h1: ["Rechnung"], bilder: [sampleSeller.name, "GiroCode"], fenstertitel: true });
   });
 
   it("Mahnung: Titel als H1 und im Fenster, Logo mit Firmennamen", async () => {
-    const { h1, bilder, fenstertitel } = await lesbar(buildDunningPdf({ ...mahnung, logo }));
+    const { h1, bilder, fenstertitel } = await lesbar(await buildDunningPdf({ ...mahnung, logo }));
     expect(h1).toEqual(["Zahlungserinnerung"]);
     expect(fenstertitel).toBe(true);
     expect(bilder[0]).toBe(sampleSeller.name);
@@ -51,8 +52,8 @@ describe("Strukturbaum der Belege", () => {
   // Elegant setzt die Nummer mit in den Betreff, der dann ganz die Überschrift ist
   it.each(faelle)("Layout %s: genau eine H1 mit dem Titel, Titel im Fenster, jedes Bild mit Alternativtext", async (_name, layout) => {
     for (const [pdf, titel] of [
-      [renderInvoicePdf({ ...sampleDocument(), logo, layout }), "Rechnung"],
-      [buildDunningPdf({ ...mahnung, logo, layout }), "Zahlungserinnerung"],
+      [await renderInvoicePdf({ ...sampleDocument(), logo, layout }), "Rechnung"],
+      [await buildDunningPdf({ ...mahnung, logo, layout }), "Zahlungserinnerung"],
     ] as const) {
       const { h1, bilder, fenstertitel } = await lesbar(pdf);
       expect(fenstertitel).toBe(true);

@@ -15,7 +15,7 @@ export async function* tripLogFiles(year: number, problems: string[], heute: str
     yield { path: `${path}.csv`, content: encoder.encode(csv), compress: true };
     // Ein PDF, das sich nicht setzen lässt, hält das Archiv nicht auf; die Zeilen stehen in der CSV
     try {
-      yield { path: `${path}.pdf`, content: pdf(), compress: false };
+      yield { path: `${path}.pdf`, content: await pdf(), compress: false };
     } catch (error) {
       problems.push(`Fahrtenbuch ${vehicle.licensePlate} ${year}: PDF nicht erstellt – ${error instanceof Error ? error.message : String(error)}`);
     }

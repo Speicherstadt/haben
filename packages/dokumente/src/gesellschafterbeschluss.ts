@@ -1,7 +1,6 @@
-import { join } from "node:path";
 import { formatEuro, type Gesellschafterbeschluss } from "@haben/core";
 import { formatDate } from "./format.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { setzeVorlage } from "./satz.ts";
 
 /** Feste Dokumentdaten; Nutzereingaben bleiben Text, niemals Typst-Quellcode. Keine automatisch erteilte Entlastung. */
 export function gesellschafterbeschlussPdfData(d: Gesellschafterbeschluss) {
@@ -24,12 +23,6 @@ export function gesellschafterbeschlussPdfData(d: Gesellschafterbeschluss) {
     referenz: `Abschlussbezug Haben ${d.year}: ${d.abschlussZahlenPruefwert ?? d.abschlussPruefwert}`,
   };
 }
-export function buildGesellschafterbeschlussPdf(d: Gesellschafterbeschluss): Uint8Array {
-  return compileWith(
-    getCompiler(),
-    join(PACKAGE_DIR, "templates", "gesellschafterbeschluss.typ"),
-    gesellschafterbeschlussPdfData(d),
-    d.datum,
-    "Das Gesellschafterprotokoll",
-  );
+export function buildGesellschafterbeschlussPdf(d: Gesellschafterbeschluss): Promise<Uint8Array> {
+  return setzeVorlage("gesellschafterbeschluss.typ", gesellschafterbeschlussPdfData(d), d.datum, "Das Gesellschafterprotokoll");
 }

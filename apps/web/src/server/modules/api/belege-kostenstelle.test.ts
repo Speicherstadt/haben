@@ -263,7 +263,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Kostenstelle beim Hochladen eines B
       await sql`update company set name = ${ownSeller.name}, ust_id = ${ownSeller.ustId}, steuernummer = ${ownSeller.steuernummer}, bundesland = 'BW', iban = ${ownSeller.iban}, plz = ${ownSeller.plz}`;
       const { renderInvoicePdf } = await import("@haben/dokumente");
       const t = await token(["belege:anlegen"]);
-      const beleg = await hochgeladen(t, new Uint8Array(renderInvoicePdf(invoiceDocument("eigene"))), beide);
+      const beleg = await hochgeladen(t, new Uint8Array(await renderInvoicePdf(invoiceDocument("eigene"))), beide);
       expect(beleg.extractionError).toMatch(/^Das ist eine eigene Ausgangsrechnung/);
       expect(beleg.lines).toMatchObject([{ category: null, costCenters: beide }]);
     });

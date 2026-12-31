@@ -61,7 +61,7 @@ for (const [name, doc] of Object.entries(BEISPIELRECHNUNGEN)) {
   writeFileSync(file, pdf);
   files.push({ name, file });
   if (files.length === 1) {
-    const briefpapier = renderInvoicePdf(sampleDocument());
+    const briefpapier = await renderInvoicePdf(sampleDocument());
     const pruefung = await pruefeBriefpapierPdf(briefpapier);
     if (!pruefung.geeignet) throw new Error(`Das Test-Briefpapier ist ungeeignet: ${pruefung.gruende.join(" ")}`);
     // Mit eigenem Rand neben dem Briefpapier (#665)

@@ -57,9 +57,9 @@ describe("Zählprotokoll der Kasse (#3364)", () => {
     const lang = { ...count, note: "🎄 Wechselgeld ".repeat(20) };
     const zwei = { ...report, counts: [{ ...count, countedAt: new Date("2026-01-05T09:00:00Z") }, lang] };
     expect(cashCountPdfData(zwei).docTitle).toBe("Zählprotokolle Kasse 05.01.2026–26.12.2026 Mustermann IT");
-    const pdf = buildCashCountPdf(zwei);
+    const pdf = await buildCashCountPdf(zwei);
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(2);
     expect(await lesbar(pdf)).toMatchObject({ h1: ["Zählprotokoll Kasse 05.01.2026", "Zählprotokoll Kasse 26.12.2026"], fenstertitel: true });
-    expect(await lesbar(buildCashCountPdf(report))).toMatchObject({ h1: ["Zählprotokoll Kasse 26.12.2026"] });
+    expect(await lesbar(await buildCashCountPdf(report))).toMatchObject({ h1: ["Zählprotokoll Kasse 26.12.2026"] });
   });
 });

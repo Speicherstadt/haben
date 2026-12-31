@@ -12,7 +12,6 @@ import {
 import { formatDate } from "./format.ts";
 import { renderBlattPdf } from "./pdf.ts";
 import { printableText } from "./printable-text.ts";
-import { getCompiler } from "./typst-compiler.ts";
 
 /*
  * Kostenstellenauswertung als PDF/A-3b (#3669), quer auf A4: derselbe Inhalt wie die CSV (@haben/core, kostenstellen-export.ts),
@@ -59,9 +58,6 @@ export function kostenstellenPdfData(e: KostenstellenExport, heute: string) {
   };
 }
 
-export function buildKostenstellenPdf(e: KostenstellenExport, heute: string): Uint8Array {
-  const pdf = renderBlattPdf("kostenstellen.typ", kostenstellenPdfData(e, heute), heute, "Kostenstellenauswertung", {});
-  // Typst behielte sonst die letzten zehn PDFs: bei je 2.000 Buchungen über 1 GB
-  getCompiler().evictCache(0);
-  return pdf;
+export function buildKostenstellenPdf(e: KostenstellenExport, heute: string): Promise<Uint8Array> {
+  return renderBlattPdf("kostenstellen.typ", kostenstellenPdfData(e, heute), heute, "Kostenstellenauswertung", {});
 }

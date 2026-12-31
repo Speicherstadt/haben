@@ -224,7 +224,7 @@ export async function arbeitszimmerAufstellungDatei(year: number, stand: string,
     ort: firma.ort ?? "",
   };
   return {
-    pdf: buildArbeitszimmerAufstellungPdf(aufstellung, ansprechpartner, stand),
+    pdf: await buildArbeitszimmerAufstellungPdf(aufstellung, ansprechpartner, stand),
     filename: companyFilename(`Jahresaufstellung-Arbeitszimmer-${year}`, firma.name, "pdf"),
   };
 }

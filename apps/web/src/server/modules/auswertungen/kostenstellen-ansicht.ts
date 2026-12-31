@@ -25,5 +25,5 @@ export async function kostenstellenDatei(suche: KostenstellenSuche, format: Kost
   const daten = { ...bericht, firma, zeitraum: zeitraumText, kost1: suche.kost1, kost2: suche.kost2 };
   const filename = companyFilename(`Kostenstellen-${stamm}`, firma, format);
   if (format === "csv") return { format, csv: kostenstellenToCsv(daten), filename };
-  return { format, pdf: buildKostenstellenPdf(daten, heute), filename };
+  return { format, pdf: await buildKostenstellenPdf(daten, heute), filename };
 }

@@ -19,7 +19,7 @@ export async function schreibenAblegen(tx: Tx, invoiceId: string, installments: 
   if (!invoice?.seller || !invoice.buyer || !invoice.number) throw new InvoiceError("Rechnung nicht gefunden.");
   const letterhead = await mitEingebautemLayout("rechnung", await loadLetterhead(tx, await profilDerRechnung(invoiceId, tx)), undefined, tx);
   const { number, issueDate, variant, documentType, language } = invoice;
-  const pdf = buildRatenzahlungPdf({
+  const pdf = await buildRatenzahlungPdf({
     ...letterhead,
     date: today,
     language,

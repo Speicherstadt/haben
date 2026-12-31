@@ -79,7 +79,7 @@ describe("PDF-Zeilen für die Erkennung eigener Rechnungen", () => {
 
 describe("eigene Rechnung an der Textebene erkennen", () => {
   it("die eigene Rechnung im Layout von Haben: sicher", async () => {
-    const lines = await pdfTextLines(renderInvoicePdf(invoiceDocument("eigene")));
+    const lines = await pdfTextLines(await renderInvoicePdf(invoiceDocument("eigene")));
     expect(lines).not.toBeNull();
     const verdict = detectOwnInvoice({ lines: lines! }, company);
     expect(verdict.level).toBe("sicher");
@@ -130,7 +130,7 @@ describe("eigene Rechnung an der Textebene erkennen", () => {
   });
 
   it("die Rechnung eines Lieferanten an uns: keine eigene", async () => {
-    const lines = await pdfTextLines(renderInvoicePdf(invoiceDocument("eingang")));
+    const lines = await pdfTextLines(await renderInvoicePdf(invoiceDocument("eingang")));
     const verdict = detectOwnInvoice({ lines: lines! }, company);
     expect(verdict.level).toBe("keine");
     expect(verdict.signals).toEqual(expect.arrayContaining([expect.objectContaining({ rule: "name-im-text", direction: "foreign" })]));

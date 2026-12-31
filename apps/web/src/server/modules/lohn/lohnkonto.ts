@@ -127,7 +127,7 @@ export async function lohnkontoDatei(
   const company = await loadCompany();
   const filename = companyFilename(`Lohnkonto-${year}-${personImDateinamen(r.employee)}`, company.name, format);
   if (format === "csv") return { format, csv: lohnkontoCsv(r.konto), filename };
-  const pdf = buildLohnkontoPdf({
+  const pdf = await buildLohnkontoPdf({
     lohnkonto: r.konto,
     arbeitgeber: { name: company.name, strasse: company.strasse, plz: company.plz, ort: company.ort },
     heute,

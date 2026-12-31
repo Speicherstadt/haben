@@ -143,12 +143,12 @@ function blattText(pdf: Uint8Array, art = "-layout"): string | null {
 }
 
 const PT_JE_MM = 72 / 25.4;
-const hasPdftotext = blattText(renderInvoicePdf(sampleDocument())) !== null;
+const hasPdftotext = blattText(await renderInvoicePdf(sampleDocument())) !== null;
 const anzahl = (pdf: Uint8Array, gesucht: string) => blattText(pdf)!.split(gesucht).length - 1;
 
 describe.skipIf(!hasPdftotext)("Namenszusatz im Briefkopf (#1361)", () => {
-  it.each(MIT_NAMEN)("%s: steht im Kopf unter dem Namen und im Fuß, auf Rechnung und Mahnung", (_name, briefkopf) => {
-    for (const pdf of [renderInvoicePdf({ ...rechnung(verkaeufer), ...briefkopf }), buildDunningPdf({ ...mahnung(verkaeufer), ...briefkopf })]) {
+  it.each(MIT_NAMEN)("%s: steht im Kopf unter dem Namen und im Fuß, auf Rechnung und Mahnung", async (_name, briefkopf) => {
+    for (const pdf of [await renderInvoicePdf({ ...rechnung(verkaeufer), ...briefkopf }), await buildDunningPdf({ ...mahnung(verkaeufer), ...briefkopf })]) {
       expect(anzahl(pdf, ZUSATZ)).toBe(2);
       // „Lindenwerk Design ·“ ist die Absenderzeile
       const kopf = blattText(pdf)!.match(/Lindenwerk Design(?! ·)|Inh\. Max Mustermann#1/g)!;
@@ -156,19 +156,19 @@ describe.skipIf(!hasPdftotext)("Namenszusatz im Briefkopf (#1361)", () => {
     }
   });
 
-  it("Klassisch ohne Namen im Kopf: nur im Fuß", () => {
-    expect(anzahl(renderInvoicePdf(rechnung(verkaeufer)), ZUSATZ)).toBe(1);
+  it("Klassisch ohne Namen im Kopf: nur im Fuß", async () => {
+    expect(anzahl(await renderInvoicePdf(rechnung(verkaeufer)), ZUSATZ)).toBe(1);
   });
 
   // Das größte Logo ist 80 mm breit und beginnt am linken Rand bei 25 mm
-  it.each(["unten", "rechts"])("Atelier mit breitem Logo links, Fuß %s: ein langer Zusatz bleibt rechts vom Logo", (fuss) => {
+  it.each(["unten", "rechts"])("Atelier mit breitem Logo links, Fuß %s: ein langer Zusatz bleibt rechts vom Logo", async (fuss) => {
     const seller = { ...verkaeufer, namenszusatz: "Kopfzusatz ".repeat(10).trim() };
     const briefkopf: Letterhead = {
       logo: { data: BEISPIEL_PNG, format: "png" },
       options: { ...DEFAULT_OPTIONS, logoPosition: "links", logoSize: "l" },
       layout: { id: "atelier", optionen: { fuss } },
     };
-    for (const pdf of [renderInvoicePdf({ ...rechnung(seller), ...briefkopf }), buildDunningPdf({ ...mahnung(seller), ...briefkopf })]) {
+    for (const pdf of [await renderInvoicePdf({ ...rechnung(seller), ...briefkopf }), await buildDunningPdf({ ...mahnung(seller), ...briefkopf })]) {
       const kopf = [...blattText(pdf, "-bbox")!.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)"[^>]*>Kopfzusatz</g)]
         .map((m) => ({ links: Number(m[1]) / PT_JE_MM, oben: Number(m[2]) / PT_JE_MM }))
         .filter(({ oben }) => oben < 45);

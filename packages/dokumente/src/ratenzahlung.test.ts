@@ -63,7 +63,7 @@ describe("Vereinbarung über Ratenzahlung (#4065)", () => {
       dueDate: `20${27 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`,
       amount: 1_000,
     }));
-    const lesen = await lesbar(buildRatenzahlungPdf(doc({ installments, options: DEFAULT_OPTIONS })));
+    const lesen = await lesbar(await buildRatenzahlungPdf(doc({ installments, options: DEFAULT_OPTIONS })));
     expect(lesen.h1).toEqual(["Vereinbarung über Ratenzahlung"]);
     expect(lesen.fenstertitel).toBe(true);
   });
