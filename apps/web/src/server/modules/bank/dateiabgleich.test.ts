@@ -105,6 +105,29 @@ describe.skipIf(!testDatabaseUrl)("Abruf und Datei bei gleichem Tag und Betrag (
     expect(plan.insert.map((row) => row.counterpartyName)).toEqual(neue === 1 ? ["Bäcker"] : ["Bäcker", "Stromwerk"]);
   });
 
+  it.each([true, false])("bei gleichem Inhalt bleibt die neue laufende Zahlung im Vergleich (neu zuerst: %s)", async (neuZuerst) => {
+    const karte = (nr: number, name: string) => zahlung(`${tag}-${nr}`, name, "Kartenzahlung");
+    expect((await abruf([karte(0, "Bäcker")])).added).toBe(1);
+    await datei("Stromwerk Nord", "Umsatz über Karte");
+    const fest = zahlung("FEST", "Stromwerk", "Rechnung 1");
+    const karten = (neuVorne: boolean) => (neuVorne ? [karte(0, "Stromwerk Nord"), karte(1, "Bäcker")] : [karte(0, "Bäcker"), karte(1, "Stromwerk Nord")]);
+    expect((await abruf([fest, ...karten(neuZuerst)])).added).toBe(1);
+    expect((await abruf([...karten(!neuZuerst), fest])).added).toBe(0);
+    expect(await namen()).toEqual(["Bäcker", "Stromwerk", "Stromwerk Nord"]);
+  });
+
+  it.each([true, false])("ein schon an fester Referenz erkanntes Vorkommen nimmt keine laufende aus dem Vergleich (%s)", async (festeZuerst) => {
+    const bekannt = zahlung("FESTALT", "Bäcker", "Kartenzahlung");
+    expect((await abruf([bekannt])).added).toBe(1);
+    await datei("Stromwerk Nord", "Umsatz über Karte");
+    const fest = zahlung("FEST", "Stromwerk", "Rechnung 1");
+    const neu = zahlung(`${tag}-0`, "Stromwerk Nord", "Kartenzahlung");
+    const umsaetze = festeZuerst ? [fest, bekannt, neu] : [neu, bekannt, fest];
+    expect((await abruf(umsaetze)).added).toBe(1);
+    expect((await abruf(umsaetze.toReversed())).added).toBe(0);
+    expect(await namen()).toEqual(["Bäcker", "Stromwerk", "Stromwerk Nord"]);
+  });
+
   it.each([true, false])("bekannte laufende Zahlung hält keine freie Dateizeile für eine neue feste Zahlung zurück (%s)", async (festeZuerst) => {
     const laufend = zahlung(`${tag}-0`, "Stromwerk Nord GmbH", "Rechnung 1", iban);
     expect((await abruf([laufend])).added).toBe(1);
