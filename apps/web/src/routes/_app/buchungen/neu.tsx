@@ -27,7 +27,7 @@ import { Field } from "../../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { buchungsdatumFehler, buchungsjahr, eroeffnungstag, journalMonat } from "./-buchungsdatum.ts";
 import { ArtDerBuchung, Buchungshinweise } from "./-buchungs-hinweise.tsx";
-import { gewaehlteKennungen, kostenstellenZurWahl } from "./-buchungs-kostenstellen.tsx";
+import { gewaehlteKennungen, offeneKostenstellen } from "./-buchungs-kostenstellen.tsx";
 import { BuchungsZeile, SCHLUESSEL_NAME, sevdeskEroeffnungZeilen, useZeilen, type Zeilen } from "./-buchungs-zeile.tsx";
 import { buchungsFehler, buchungsMeldungen, zellenSchluessel } from "./-buchungs-pruefung.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -114,7 +114,7 @@ function ZeilenTabelle({
   update: Zeilen["update"];
   entfernen: Zeilen["entfernen"];
 }) {
-  const kostenstellen = kostenstellenZurWahl(data.kostenstellen);
+  const kostenstellen = offeneKostenstellen(data.kostenstellen);
   // Am Handy steht jede Zeile als Karte (stack-table): In einer seitlich scrollenden Tabelle schnitte der Scrollbereich
   // die Trefferliste der Kontosuche ab. Relativ, damit die unsichtbaren Spaltennamen (visually-hidden, absolut) in der
   // Tabelle bleiben und die Seite nicht verbreitern

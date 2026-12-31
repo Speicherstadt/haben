@@ -105,6 +105,6 @@ Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit 
 - Hat die Rechnung davon zu wenig oder keinen, bleibt unter **Ohne Kostenstelle** ein Minus, in der EÜR je Betrieb beim [ersten Betrieb](buchhaltung-betriebe.md).
 - Bei Soll gilt diese Aufteilung spätestens, wenn die Rechnung erledigt ist. Kommt bei Ist keine Zahlung mehr, bleibt das Bezahlte verteilt wie vor der Verrechnung.
 
-Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort.
+Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen, manuellen Buchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort.
 
 Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR.

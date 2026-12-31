@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { gewaehlteKennungen, KostenstellenZelle, kostenstellenZurWahl } from "./-buchungs-kostenstellen.tsx";
+import { gewaehlteKennungen, KostenstellenZelle, offeneKostenstellen } from "./-buchungs-kostenstellen.tsx";
 
 const laden = { id: "a", dimension: "kost1" as const, code: "LADEN", name: "Laden", archivedAt: null };
 const projekt = { id: "b", dimension: "kost2" as const, code: "P1", name: "Projekt", archivedAt: null };
@@ -12,9 +12,9 @@ const zelle = (kostenstellen: Parameters<typeof KostenstellenZelle>[0]["kostenst
 
 describe("Kostenstellen je Zeile der manuellen Buchung (#4521)", () => {
   it("bietet die Spalte nur mit einer offenen Kostenstelle an", () => {
-    expect(kostenstellenZurWahl([])).toBeNull();
-    expect(kostenstellenZurWahl([alt])).toBeNull();
-    expect(kostenstellenZurWahl([alt, projekt])).toEqual([alt, projekt]);
+    expect(offeneKostenstellen([])).toBeNull();
+    expect(offeneKostenstellen([alt])).toBeNull();
+    expect(offeneKostenstellen([alt, projekt])).toEqual([alt, projekt]);
   });
 
   it("nennt der Prüfung die Kennungen der gewählten Kostenstellen", () => {

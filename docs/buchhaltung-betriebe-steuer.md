@@ -28,7 +28,7 @@ Alle Gruppen ergeben zusammen die Kennzahlen der Voranmeldung, wie gebucht. Daru
 
 Dort steht:
 
-- was keine KOST1 trägt: Rechnungspositionen ohne KOST1, Steuerzeilen und Umsätze zu 0 % aus älteren Buchungen, Bareinnahmen ohne gewählte KOST1, freie Buchungen samt Sachentnahme und Fremdrechnungen ohne KOST1;
+- was keine KOST1 trägt: Rechnungspositionen ohne KOST1, Steuerzeilen und Umsätze zu 0 % aus älteren Buchungen, Bareinnahmen ohne gewählte KOST1, freie Buchungen (samt Sachentnahme) und Fremdrechnungen ohne KOST1;
 - was die Voranmeldung nicht aus Buchungen nimmt: die private Nutzung von Fahrzeugen, entnommene Anlagen, Umsätze als Kleinunternehmer und Kz 43 und 48 nach dem Leistungstag von Rechnungen ohne KOST1.
 
 Die Bemessungsgrundlage von Skonto und Forderungsausfall trägt selbst keine KOST1. Sie steht bei den Betrieben ihrer Steuerzeilen, im Verhältnis der Steuerbeträge mit Vorzeichen; Gesamt und Kz 50 bleiben gleich.

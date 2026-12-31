@@ -8,7 +8,7 @@ import type { Row } from "./-buchungs-zeile.tsx";
 type Wahl = Pick<Row, "kost1Id" | "kost2Id">;
 
 /** Die Kostenstellen für die Spalte; null, wenn es keine offene gibt */
-export const kostenstellenZurWahl = <K extends KostenstellenWahlwert>(kostenstellen: K[]): K[] | null =>
+export const offeneKostenstellen = <K extends KostenstellenWahlwert>(kostenstellen: K[]): K[] | null =>
   kostenstellen.some((k) => !k.archivedAt) ? kostenstellen : null;
 
 /** Kennungen der gewählten Kostenstellen, wie sie im Journal stehen, für Prüfung und Vorschau */

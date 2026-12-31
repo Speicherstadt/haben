@@ -72,6 +72,13 @@ describe("manuelle Buchung", () => {
     expect(issues("LADEN", null)).toEqual([]);
     expect(issues("LADEN", "LADEN")).toEqual([ohneWirkung]);
   });
+  it("hängt einen Betrag auch bei EÜR auf eine andere Kostenstelle um (#4521)", () => {
+    const zeilen = [
+      { ...line("4920", 0, 100), kost1: "LADEN" },
+      { ...line("4920", 100, 0), kost1: "WERKSTATT" },
+    ];
+    expect(manualPostingIssues(zeilen, "SKR03", "einzelunternehmen")).toEqual([]);
+  });
   it("mehrere Zeilen auf einer Seite", () => {
     expect(manualPostingIssues([line("4900", 300, 0), line("4930", 200, 0), line("0730", 0, 500)], "SKR03", "gmbh")).toEqual([]);
   });

@@ -18,7 +18,7 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 2. Je Zeile ein Konto mit vier Ziffern und einen Betrag im Soll oder im Haben eintragen.
 3. Bis zu 20 Zeilen je Buchung; Soll und Haben müssen gleich sein.
 4. Bei Bedarf einen [Steuerschlüssel](#freie-buchung-mit-steuerschlüssel) wählen.
-5. Wenn du [Kostenstellen](buchhaltung-kostenstellen.md) angelegt hast: je Zeile KOST1 und KOST2 wählen. Beides ist freiwillig.
+5. Wenn du [Kostenstellen](buchhaltung-kostenstellen.md) angelegt hast: je Zeile KOST1 und KOST2 wählen. Beides ist freiwillig. Mit demselben Konto im Soll und im Haben hängst du einen Betrag auf eine andere Kostenstelle um.
 
 Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“. Das Datum darf nicht in der Zukunft und nicht vor dem 01.01.2000 liegen.
 
