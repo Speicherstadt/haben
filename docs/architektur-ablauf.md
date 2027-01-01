@@ -44,7 +44,8 @@ Hat die Firma die Vorgabe vor der Einrichtung nie genutzt, zählt eine unbestät
 
 Daneben:
 
-- **Eigenes Layout:** Der Render-Prozess (`withCustomLayout`) setzt es ebenfalls in der Transaktion, damit es keine festgeschriebene Rechnung ohne PDF gibt; sein Zeitlimit von 5 Sekunden und seine Speichergrenze von 1 GB gelten je Auftrag. Erreicht er die Speichergrenze in einem schon benutzten Prozess, läuft er einmal in einem neuen, mit neuem Zeitlimit.
+- **PDF in der Transaktion:** Die eingebauten Layouts setzt ein eigener Prozess (`satz.ts`), auf den das Festschreiben wartet, damit es keine festgeschriebene Rechnung ohne PDF gibt. Endet er vorzeitig, bleibt der Entwurf mit einer Meldung stehen.
+- **Eigenes Layout:** Der Render-Prozess der Vorschau (`withCustomLayout`) setzt es ebenfalls in der Transaktion; sein Zeitlimit von 5 Sekunden und seine Speichergrenze von 1 GB gelten je Auftrag. Erreicht er die Speichergrenze in einem schon benutzten Prozess, läuft er einmal in einem neuen, mit neuem Zeitlimit.
 - **Storno:** `cancelInvoice` legt den Storno-Entwurf in derselben Transaktion an und schreibt ihn fest: erst das Original sperren, dann den Nummernkreis; weil der Entwurf schon einen Audit-Eintrag schreibt, entsteht sein PDF bei gesperrter Kette.
 - **Angebote:** `finalizeQuote` nummeriert sie nach demselben Muster (eigener Kreis).
 - **Nummer nach einem Audit-Eintrag:** Wer schon etwas mit Audit-Eintrag geschrieben hat und danach eine Nummer braucht, sperrt den Kreis vorher (`lockNumbering`).

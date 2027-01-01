@@ -271,7 +271,7 @@ describe.skipIf(!testDatabaseUrl)("Briefkopf und Standardprofil (Postgres)", () 
     });
 
     it("speichert ein geeignetes PDF unverändert und gibt es als PDF-Briefpapier zurück", async () => {
-      const pdf = renderInvoicePdf(sampleDocument());
+      const pdf = await renderInvoicePdf(sampleDocument());
       await background.saveBackground(actor, pdf);
       const head = await letterhead.loadLetterhead();
       expect([...head.backgroundPdf!]).toEqual([...pdf]);

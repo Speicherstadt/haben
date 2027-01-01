@@ -1,10 +1,10 @@
 import { isC24Header, parseC24 } from "./c24.ts";
 import { isCamt053, parseCamt053 } from "./camt.ts";
-import { parseCsv } from "./csv.ts";
+import { parseCsv, splitCsv } from "./csv.ts";
 import { decodeText } from "./decode.ts";
 import { isCommerzbankHeader, parseCommerzbank } from "./commerzbank.ts";
 import { isConsorsbankHeader, parseConsorsbank } from "./consorsbank.ts";
-import { isDeutscheBankGroupAltHeader, isDeutscheBankGroupHeader, parseDeutscheBankGroup } from "./deutsche-bank-group.ts";
+import { isClosingBalanceRow, isDeutscheBankGroupAltHeader, isDeutscheBankGroupHeader, parseDeutscheBankGroup } from "./deutsche-bank-group.ts";
 import { isDkbAltHeader, isDkbHeader, parseDkb, parseDkbAlt } from "./dkb.ts";
 import { isAmazonSettlementHeader, type KursSuche, parseAmazonSettlement } from "./amazon.ts";
 import { isEbayHeader, parseEbay } from "./ebay.ts";
@@ -17,33 +17,97 @@ import { isN26Header, parseN26 } from "./n26.ts";
 import { isVolksbankHeader, parseVolksbank } from "./volksbank.ts";
 import { isSwanHeader, parseSwan } from "./swan.ts";
 import { isPayPalHeader, isShopifyHeader, isStripeHeader, parsePayPal, parseShopify, parseStripe } from "./psp.ts";
-import { findHeaderRow } from "./table.ts";
+import { type Columns, findHeaderRow } from "./table.ts";
+import { truncationOf } from "./truncation.ts";
+import { normalizeHeader } from "./text.ts";
 import type { ParsedStatement, StatementFormat } from "./types.ts";
+
+// accountable-xlsx steht nicht in der Liste: diese Umsaetze kommen mit dem Export, nie als Datei
+type CsvFormat = Exclude<
+  StatementFormat,
+  | "camt053"
+  // Excel statt Text, vor detect() erkannt
+  | "easybank-xlsx"
+  | "enablebanking"
+  | "fints"
+  | "vivid"
+  | "googleplay-earnings"
+  | "appstore-finance"
+  | "store-payout"
+  | "accountable-xlsx"
+  | "csv-zuordnung"
+  // Lieferungen über den REST-Import (importvertrag/auszug.ts), nie als Datei
+  | "importvertrag"
+  | "importvertrag-psp"
+>;
 
 type Detected =
   | { format: "camt053"; text: string }
   | {
-      // accountable-xlsx steht nicht in der Liste: diese Umsaetze kommen mit dem Export, nie als Datei
-      format: Exclude<
-        StatementFormat,
-        | "camt053"
-        // Excel statt Text, vor detect() erkannt
-        | "easybank-xlsx"
-        | "enablebanking"
-        | "fints"
-        | "vivid"
-        | "googleplay-earnings"
-        | "appstore-finance"
-        | "store-payout"
-        | "accountable-xlsx"
-        | "csv-zuordnung"
-        // Lieferungen über den REST-Import (importvertrag/auszug.ts), nie als Datei
-        | "importvertrag"
-        | "importvertrag-psp"
-      >;
+      format: CsvFormat;
       rows: string[][];
       headerRow: number;
+      /** Warum die letzte Zeile abgebrochen ist */
+      truncated: string | null;
     };
+
+interface CsvLayout {
+  format: CsvFormat;
+  isHeader: (columns: Columns) => boolean;
+  /** So viele Spalten haben die Umsätze weniger als die Kopfzeile */
+  missingColumns?: number;
+  /** Zeile unter den Umsätzen, die weniger Spalten haben darf */
+  isFooter?: (row: string[]) => boolean;
+}
+
+/** Bekannte Kopfzeilen je Trennzeichen; die Reihenfolge entscheidet, wenn mehrere passen. */
+const CSV_LAYOUTS: { delimiter: string; layouts: CsvLayout[] }[] = [
+  // Der Settlement-Report von Amazon ist Tab-getrennt; sein Betrag enthält bei deutscher Schreibweise ein Komma,
+  // deshalb vor der Komma-Zerlegung prüfen.
+  { delimiter: "\t", layouts: [{ format: "amazon-settlement", isHeader: isAmazonSettlementHeader }] },
+  {
+    delimiter: ";",
+    layouts: [
+      { format: "dkb-csv", isHeader: isDkbHeader },
+      { format: "dkb-csv-alt", isHeader: isDkbAltHeader },
+      { format: "commerzbank-csv", isHeader: isCommerzbankHeader },
+      { format: "bw-bank-csv", isHeader: isBwBankHeader },
+      { format: "ing-csv", isHeader: isIngHeader },
+      { format: "deutsche-bank-group-csv", isHeader: isDeutscheBankGroupHeader, isFooter: isClosingBalanceRow },
+      { format: "deutsche-bank-group-csv", isHeader: isDeutscheBankGroupAltHeader, isFooter: isClosingBalanceRow },
+      { format: "consorsbank-csv", isHeader: isConsorsbankHeader },
+      { format: "volksbank-csv", isHeader: isVolksbankHeader },
+      { format: "ebay-csv", isHeader: isEbayHeader },
+    ],
+  },
+  {
+    delimiter: ",",
+    layouts: [
+      { format: "c24-csv", isHeader: isC24Header, missingColumns: 1 },
+      // Swan vor N26: dessen Kopfblock traegt Datum/Name/Verwendungszweck, die N26-Erkennung
+      // wuerde an einer solchen Datei nicht greifen, aber die Reihenfolge soll eindeutig sein.
+      { format: "swan-csv", isHeader: isSwanHeader },
+      { format: "n26-csv", isHeader: isN26Header },
+      // Vor PayPal: dessen englische Kopfzeile (gross, fee, net, transactionid) passt dem Präfix nach auch auf eBay
+      { format: "ebay-csv", isHeader: isEbayHeader },
+      { format: "paypal-csv", isHeader: isPayPalHeader },
+      { format: "stripe-csv", isHeader: isStripeHeader },
+      { format: "shopify-payments-csv", isHeader: isShopifyHeader },
+      { format: "etsy-csv", isHeader: isEtsyHeader },
+    ],
+  },
+];
+
+function readCsv(text: string, delimiter: string, headerRow: number, layout: CsvLayout): Detected {
+  const { rows, end } = splitCsv(text, delimiter);
+  const header = rows[headerRow]!;
+  const width = header.length - (layout.missingColumns ?? 0);
+  const currencyColumn = /^(währung|currency)/.test(normalizeHeader(header[width - 1] ?? "")) ? width - 1 : undefined;
+  const truncation = layout.isFooter?.(rows.at(-1)!) ? null : truncationOf(rows.slice(headerRow + 1), { width, currencyColumn }, end);
+  // Unsicher ist hier nur eine leere Währung in der einzigen Zeile; diese Banken nennen immer eine
+  const truncated = truncation && ("cut" in truncation ? truncation.cut : "die Währung fehlt");
+  return { format: layout.format, rows, headerRow, truncated };
+}
 
 function detect(text: string, label: string): Detected {
   const trimmed = text.trimStart();
@@ -57,53 +121,13 @@ function detect(text: string, label: string): Detected {
 
   // Erkennung an den ersten 40 Zeilen (weiter sucht findHeaderRow nicht), dann einmal komplett parsen
   const head = text.split("\n", 40).join("\n");
-  // Der Settlement-Report von Amazon ist Tab-getrennt; sein Betrag enthält bei deutscher Schreibweise ein Komma,
-  // deshalb vor der Komma-Zerlegung prüfen.
-  const tab = parseCsv(head, "\t");
-  const amazon = findHeaderRow(tab, isAmazonSettlementHeader);
-  if (amazon >= 0) return { format: "amazon-settlement", rows: parseCsv(text, "\t"), headerRow: amazon };
-  const semicolon = parseCsv(head, ";");
-  const dkb = findHeaderRow(semicolon, isDkbHeader);
-  if (dkb >= 0) return { format: "dkb-csv", rows: parseCsv(text, ";"), headerRow: dkb };
-  const dkbAlt = findHeaderRow(semicolon, isDkbAltHeader);
-  if (dkbAlt >= 0) return { format: "dkb-csv-alt", rows: parseCsv(text, ";"), headerRow: dkbAlt };
-  const commerzbank = findHeaderRow(semicolon, isCommerzbankHeader);
-  if (commerzbank >= 0) return { format: "commerzbank-csv", rows: parseCsv(text, ";"), headerRow: commerzbank };
-  const bwBank = findHeaderRow(semicolon, isBwBankHeader);
-  if (bwBank >= 0) return { format: "bw-bank-csv", rows: parseCsv(text, ";"), headerRow: bwBank };
-  const ing = findHeaderRow(semicolon, isIngHeader);
-  if (ing >= 0) return { format: "ing-csv", rows: parseCsv(text, ";"), headerRow: ing };
-  const deutscheBank = findHeaderRow(semicolon, isDeutscheBankGroupHeader);
-  if (deutscheBank >= 0) return { format: "deutsche-bank-group-csv", rows: parseCsv(text, ";"), headerRow: deutscheBank };
-  const deutscheBankAlt = findHeaderRow(semicolon, isDeutscheBankGroupAltHeader);
-  if (deutscheBankAlt >= 0) return { format: "deutsche-bank-group-csv", rows: parseCsv(text, ";"), headerRow: deutscheBankAlt };
-  const consorsbank = findHeaderRow(semicolon, isConsorsbankHeader);
-  if (consorsbank >= 0) return { format: "consorsbank-csv", rows: parseCsv(text, ";"), headerRow: consorsbank };
-  const volksbank = findHeaderRow(semicolon, isVolksbankHeader);
-  if (volksbank >= 0) return { format: "volksbank-csv", rows: parseCsv(text, ";"), headerRow: volksbank };
-  const ebaySemicolon = findHeaderRow(semicolon, isEbayHeader);
-  if (ebaySemicolon >= 0) return { format: "ebay-csv", rows: parseCsv(text, ";"), headerRow: ebaySemicolon };
-
-  const comma = parseCsv(head, ",");
-  const c24 = findHeaderRow(comma, isC24Header);
-  if (c24 >= 0) return { format: "c24-csv", rows: parseCsv(text, ","), headerRow: c24 };
-  // Swan vor N26: dessen Kopfblock traegt Datum/Name/Verwendungszweck, die N26-Erkennung
-  // wuerde an einer solchen Datei nicht greifen, aber die Reihenfolge soll eindeutig sein.
-  const swan = findHeaderRow(comma, isSwanHeader);
-  if (swan >= 0) return { format: "swan-csv", rows: parseCsv(text, ","), headerRow: swan };
-  const n26 = findHeaderRow(comma, isN26Header);
-  if (n26 >= 0) return { format: "n26-csv", rows: parseCsv(text, ","), headerRow: n26 };
-  // Vor PayPal: dessen englische Kopfzeile (gross, fee, net, transactionid) passt dem Präfix nach auch auf eBay
-  const ebay = findHeaderRow(comma, isEbayHeader);
-  if (ebay >= 0) return { format: "ebay-csv", rows: parseCsv(text, ","), headerRow: ebay };
-  const paypal = findHeaderRow(comma, isPayPalHeader);
-  if (paypal >= 0) return { format: "paypal-csv", rows: parseCsv(text, ","), headerRow: paypal };
-  const stripe = findHeaderRow(comma, isStripeHeader);
-  if (stripe >= 0) return { format: "stripe-csv", rows: parseCsv(text, ","), headerRow: stripe };
-  const shopify = findHeaderRow(comma, isShopifyHeader);
-  if (shopify >= 0) return { format: "shopify-payments-csv", rows: parseCsv(text, ","), headerRow: shopify };
-  const etsy = findHeaderRow(comma, isEtsyHeader);
-  if (etsy >= 0) return { format: "etsy-csv", rows: parseCsv(text, ","), headerRow: etsy };
+  for (const { delimiter, layouts } of CSV_LAYOUTS) {
+    const headRows = parseCsv(head, delimiter);
+    for (const layout of layouts) {
+      const headerRow = findHeaderRow(headRows, layout.isHeader);
+      if (headerRow >= 0) return readCsv(text, delimiter, headerRow, layout);
+    }
+  }
 
   throw new StatementParseError(
     `${label} wurde nicht erkannt. Unterstützt werden CSV-Exporte von DKB, Commerzbank, BW-Bank, Deutscher Bank, Norisbank, Postbank, ING, C24, Consorsbank, Volks- und Raiffeisenbanken, N26 und Swan, CAMT.053 (XML), die Excel-Datei der easybank-Kreditkarte sowie die Exporte von PayPal, Stripe, Shopify Payments, der Transaktionsbericht von eBay, die Abrechnung von Amazon und die Monatsabrechnung von Etsy.`,
@@ -125,6 +149,11 @@ export function parseStatement(bytes: Uint8Array, filename?: string, options: { 
   if (text.includes("\u0000")) throw new StatementParseError(`${label} ist keine Text- oder XML-Datei.`);
 
   const detected = detect(text, label);
+  if (detected.format !== "camt053" && detected.truncated !== null) {
+    throw new StatementParseError(
+      `Die Datei bricht in Zeile ${detected.rows.length} ab (${detected.truncated}). Vermutlich wurde sie nicht vollständig heruntergeladen. Haben hat nichts übernommen; lade sie neu herunter und importiere sie dann.`,
+    );
+  }
   switch (detected.format) {
     case "camt053":
       return parseCamt053(detected.text);

@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { BEISPIEL_DATEIEN, BEISPIEL_PNG, layoutBeispiele } from "./layout-beispiele.ts";
 import { pdfData, templateInputs } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
-import { compileWith, createCompiler, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { createCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
  * Alte eigene Layouts dürfen nicht brechen (#113): Unter templates/kompatibel/v<n>/ liegen Vorlagen, wie sie zu einer

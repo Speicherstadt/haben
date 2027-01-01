@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { FREIGEBEN_JE_AUFRUF, PRUEFEN_JE_AUFRUF } from "../../lib/freigabe.ts";
+import { datumsfrage } from "../../lib/datumspruefung.ts";
+import { datumsstand } from "../modules/buchhaltung/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { deliverSoon } from "../modules/ablage/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
@@ -23,7 +25,7 @@ export const getFreigabe = createServerFn({ method: "GET" })
   .handler(async ({ data: { quelle, datum } }) => {
     const [laeufe, mail, company] = await Promise.all([freigabeLaeufe(), loadMailSettings(), loadCompany()]);
     const gewaehlt = quelle && datum ? { quelle, datum } : laeufe[0] && { quelle: laeufe[0].quelle, datum: laeufe[0].datum };
-    const lauf = gewaehlt ? { ...gewaehlt, ...(await freigabeLauf(gewaehlt)) } : null;
+    const lauf = gewaehlt ? { ...gewaehlt, ...(await freigabeLauf(gewaehlt)), datumsfrage: datumsfrage(gewaehlt.datum, await datumsstand()) } : null;
     return { laeufe, lauf, mailBereit: mail !== null, letterIssues: letterIssues(company) };
   });
 

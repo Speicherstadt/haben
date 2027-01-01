@@ -14,6 +14,7 @@ import { Belegdaten } from "./-beleg-belegdaten.tsx";
 const zeichne = (kleinunternehmerStand: KleinunternehmerStand, documentDate: string, gebucht: { vorsteuerAbzug: boolean } | null) =>
   renderToStaticMarkup(
     createElement(Belegdaten, {
+      datum: null,
       f: {
         fieldsDisabled: true,
         readOnly: true,

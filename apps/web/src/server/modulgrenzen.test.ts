@@ -189,6 +189,7 @@ describe("Struktur der Module", () => {
         "passwort-link.ts",
         "oidc.ts",
         "pdf-anhang.ts",
+        "pdf-fehler.ts",
         "pdf-leser.ts",
         "pdf-tabellen.ts",
         "crypto.ts",

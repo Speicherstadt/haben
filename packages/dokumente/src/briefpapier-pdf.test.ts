@@ -9,11 +9,11 @@ import { renderInvoicePdf } from "./pdf.ts";
 
 describe("PDF-Briefpapier", () => {
   it("akzeptiert ein PDF/A-Briefpapier aus Typst", async () => {
-    expect(await pruefeBriefpapierPdf(renderInvoicePdf(sampleDocument()))).toEqual({ geeignet: true, gruende: [] });
+    expect(await pruefeBriefpapierPdf(await renderInvoicePdf(sampleDocument()))).toEqual({ geeignet: true, gruende: [] });
   });
 
   it("akzeptiert druckbare Links mit hexadezimal gespeicherten URIs", async () => {
-    const pdf = await PDFDocument.load(renderInvoicePdf(sampleDocument()));
+    const pdf = await PDFDocument.load(await renderInvoicePdf(sampleDocument()));
     const annotation = pdf.context.obj({
       Type: "Annot",
       Subtype: "Link",
@@ -44,7 +44,7 @@ describe("PDF-Briefpapier", () => {
   });
 
   it("leitet Type-3-Schriften an den Bild-Fallback weiter", async () => {
-    const pdf = await PDFDocument.load(renderInvoicePdf(sampleDocument()));
+    const pdf = await PDFDocument.load(await renderInvoicePdf(sampleDocument()));
     const page = pdf.getPages()[0]!;
     const charProc = pdf.context.register(pdf.context.stream(new TextEncoder().encode("600 0 d0 0 0 600 700 re f")));
     const font = pdf.context.register(
@@ -79,7 +79,7 @@ describe("PDF-Briefpapier", () => {
   });
 
   it("lehnt nicht eingebettete Schriften in Form-XObjects ab", async () => {
-    const pdf = await PDFDocument.load(renderInvoicePdf(sampleDocument()));
+    const pdf = await PDFDocument.load(await renderInvoicePdf(sampleDocument()));
     const page = pdf.getPages()[0]!;
     const font = await pdf.embedFont(StandardFonts.Helvetica);
     const form = pdf.context.stream(new TextEncoder().encode("BT /F1 12 Tf (Nicht eingebettet) Tj ET"), {
@@ -151,7 +151,7 @@ describe("PDF-Briefpapier", () => {
   });
 
   it("lehnt JavaScript in der Aktionskette eines druckbaren Links ab", async () => {
-    const pdf = await PDFDocument.load(renderInvoicePdf(sampleDocument()));
+    const pdf = await PDFDocument.load(await renderInvoicePdf(sampleDocument()));
     const page = pdf.getPages()[0]!;
     const annotation = pdf.context.obj({
       Type: "Annot",
@@ -169,7 +169,7 @@ describe("PDF-Briefpapier", () => {
   });
 
   it("prüft gültige PDF-Farbraum-Einträge mit einer Softmask /None weiter", async () => {
-    const pdf = await PDFDocument.load(renderInvoicePdf(sampleDocument()));
+    const pdf = await PDFDocument.load(await renderInvoicePdf(sampleDocument()));
     const page = pdf.getPages()[0]!;
     const resources = page.node.Resources()!;
     const extGState = resources.lookupMaybe(PDFName.of("ExtGState"), PDFDict) ?? pdf.context.obj({});
@@ -198,7 +198,7 @@ describe("PDF-Briefpapier", () => {
     }
     quellseite.drawText("Briefpapier-Text", { x: 20, y: 30, font: await hintergrund.embedFont(StandardFonts.Helvetica) });
 
-    const result = await briefpapierUnterlegen(renderInvoicePdf(sampleDocument()), await hintergrund.save());
+    const result = await briefpapierUnterlegen(await renderInvoicePdf(sampleDocument()), await hintergrund.save());
     const pdf = await PDFDocument.load(result);
     const page = pdf.getPages()[0]!;
     const annots = page.node.Annots();

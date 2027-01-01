@@ -12,7 +12,7 @@ describe("Belege auf Englisch", () => {
     },
   );
 
-  it("übersetzt Titel, Felder, Beträge, Einheiten und Zahlungssatz", () => {
+  it("übersetzt Titel, Felder, Beträge, Einheiten und Zahlungssatz", async () => {
     const doc = { ...sampleDocument({ taxTreatment: "reverse_charge" }), language: "en" as const };
     doc.buyer = { ...doc.buyer, land: "GB", ustId: "GB123456789" };
     const data = pdfData(doc);
@@ -38,7 +38,7 @@ describe("Belege auf Englisch", () => {
     });
     expect(data.footer[0]).toContain("Phone +49 30 1234567");
     expect(data.footer[2]).toEqual(["Tax number 13/345/67890", "VAT ID DE123456789"]);
-    expect(renderInvoicePdf(doc).byteLength).toBeGreaterThan(5000);
+    expect((await renderInvoicePdf(doc)).byteLength).toBeGreaterThan(5000);
   });
 
   it("übersetzt Angebote und behält Deutsch als Vorgabe", () => {

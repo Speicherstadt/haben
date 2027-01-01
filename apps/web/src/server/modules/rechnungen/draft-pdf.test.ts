@@ -123,6 +123,18 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe als PDF (Postgres, Issue #342)", ()
   }, 30_000);
 
   describe("Rechnung", () => {
+    it("PDF-Vorschau zeigt Datum und Fälligkeit der Festschreibung, ohne den Entwurf umzudatieren", async () => {
+      const draft = await invoices.createDraft(actor, { ...invoiceDraft(), dateOnFinalize: true, paymentTermDays: 14 });
+      vi.setSystemTime(new Date("2026-09-07T10:00:00Z"));
+      try {
+        expect((await drafts.invoiceDraftPdf(draft.id))?.filename).toBe("Rechnung-Entwurf-2026-09-07.pdf");
+        expect(seen.invoice.at(-1)).toMatchObject({ issueDate: "2026-09-07", dueDate: "2026-09-21" });
+        expect((await invoices.getInvoice(draft.id))?.invoice.issueDate).toBe("2026-09-01");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("PDF aus dem gespeicherten Entwurf, ohne Nummer, Buchung, Versand oder Änderung am Entwurf", async () => {
       const draft = await invoices.createDraft(actor, invoiceDraft());
       const before = await untouched();

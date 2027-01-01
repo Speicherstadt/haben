@@ -199,13 +199,13 @@ const mitBildern = (doc: Omit<QuoteDocument, "number">): Letterhead => {
 };
 
 /** Angebot als PDF/A-3b mit derselben Vorlage wie die Rechnung */
-export function buildQuotePdf(doc: QuoteDocument): Uint8Array {
+export function buildQuotePdf(doc: QuoteDocument): Promise<Uint8Array> {
   return renderQuotePdfData(quotePdfData(doc), doc.issueDate, mitBildern(doc));
 }
 
 /** Angebotsentwurf als PDF mit dem Vermerk „ENTWURF“ über jeder Seite und statt der Nummer */
-export function buildQuoteDraftPdf(doc: Omit<QuoteDocument, "number">): DraftPdf {
+export async function buildQuoteDraftPdf(doc: Omit<QuoteDocument, "number">): Promise<DraftPdf> {
   const t = texts(doc.language);
   const data = quotePdfData({ ...doc, number: t.draft.mark });
-  return { pdf: renderQuotePdfData(asDraft(data, t), doc.issueDate, mitBildern(doc)), filename: draftFilename(data.title, doc.issueDate, t) };
+  return { pdf: await renderQuotePdfData(asDraft(data, t), doc.issueDate, mitBildern(doc)), filename: draftFilename(data.title, doc.issueDate, t) };
 }

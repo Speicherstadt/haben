@@ -120,7 +120,7 @@ export function dunningPdfData(doc: DunningDocument) {
   };
 }
 
-export function buildDunningPdf(doc: DunningDocument): Uint8Array {
+export function buildDunningPdf(doc: DunningDocument): Promise<Uint8Array> {
   return renderDunningPdf(dunningPdfData(doc), doc.date, doc);
 }
 
@@ -130,7 +130,7 @@ export function dunningDraftPdfData(doc: DunningDocument) {
 }
 
 /** Mahnung als Entwurf: „ENTWURF“ über jeder Seite, statt der QR-Codes Platzhalter; Mahnungen sind deutsch */
-export function buildDunningDraftPdf(doc: DunningDocument): DraftPdf {
+export async function buildDunningDraftPdf(doc: DunningDocument): Promise<DraftPdf> {
   const data = dunningDraftPdfData(doc);
-  return { pdf: renderDunningPdf(data, doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };
+  return { pdf: await renderDunningPdf(data, doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };
 }

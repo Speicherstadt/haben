@@ -17,9 +17,10 @@ import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { LEGACY_SOURCE } from "../../../lib/altbestand.ts";
 import { importLexofficeArticles } from "./lexoffice-artikel.ts";
 import { importLexofficeOrders } from "./lexoffice-auftraege.ts";
-import { importVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
+import { importVoucher, type ListedVoucher, nachladenDateien, offeneDateien, SALES_TYPES } from "./lexoffice-belege.ts";
 import { importLexofficeContacts } from "./lexoffice-kontakte.ts";
-import { LexofficeError, progressMessage } from "./umzug-gemeinsam.ts";
+import { abzufragendeDateien, belegeOhneDatei } from "./lexoffice-spaetere-dateien.ts";
+import { LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 import { finish, latestImportFor, importControllersFor, refreshImportRuns, progressSaver, type Save } from "./umzug-lauf.ts";
 
 export { LexofficeError } from "./umzug-gemeinsam.ts";
@@ -154,19 +155,15 @@ export function cancelImport(id: string): boolean {
  * verschwindet (#1504). Vorgänge ohne Belegart kommen über die API gar nicht erst in die Liste — die Sicherung aus der
  * Web-Oberfläche lässt sie schon beim Packen draußen (#183) und zählt sie dort; ihre Zahlen stehen in `webOmitted` (#1640).
  */
-async function sammleBelegliste(
-  client: LexofficeSource,
-  progress: LexofficeImportProgress,
-  save: Save,
-): Promise<{ id: string; type: string; number: string }[]> {
-  const listed: { id: string; type: string; number: string }[] = [];
+async function sammleBelegliste(client: LexofficeSource, progress: LexofficeImportProgress, save: Save): Promise<ListedVoucher[]> {
+  const listed: ListedVoucher[] = [];
   let drafts = 0;
   for await (const item of client.voucherList([...SALES_TYPES, ...BOOKKEEPING_TYPES])) {
     if (item.voucherStatus === "draft") {
       drafts += 1;
       continue;
     }
-    listed.push({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "" });
+    listed.push(storableText({ id: item.id, type: item.voucherType, number: item.voucherNumber ?? "", contactName: item.contactName ?? "" }));
     progress.listed = listed.length;
     await save();
   }
@@ -192,6 +189,7 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
   const done = new Set((await db.select({ id: schema.lexofficeVouchers.lexofficeId }).from(schema.lexofficeVouchers)).map((r) => r.id));
   // Belege mit fehlender Datei sind nicht abgeschlossen; eine spätere Sicherung kann die Datei enthalten (#1504)
   const nachzuladen = await offeneDateien();
+  const ohneDatei = await belegeOhneDatei();
 
   // 3. Je Beleg Details, Zahlungen und Dateien; Fehler einzelner Belege halten den Lauf nicht auf
   progress.phase = "belege";
@@ -199,17 +197,18 @@ async function runImport(actor: string, importId: string, client: LexofficeSourc
   for (const item of listed) {
     signal.throwIfAborted();
     if (done.has(item.id)) {
-      const offen = nachzuladen.get(item.id);
-      if (!offen) {
-        progress.skipped += 1;
-        continue;
-      }
       try {
+        const offen = await abzufragendeDateien(client, item, nachzuladen.get(item.id) ?? [], ohneDatei.get(item.id));
+        if (offen.length === 0) {
+          progress.skipped += 1;
+          continue;
+        }
         if (await nachladenDateien(actor, importId, client, item, offen, progress)) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
+        else progress.skipped += 1;
       } catch (error) {
         if (error instanceof LexofficeApiError && (error.status === 401 || error.status === 403)) throw error;
         if (signal.aborted || (error instanceof Error && error.name === "AbortError")) throw error;
-        progress.failed.push({ lexofficeId: item.id, number: offen[0]!.number, message: progressMessage(error) });
+        progress.failed.push({ lexofficeId: item.id, number: item.number, message: progressMessage(error) });
       }
       await save();
       continue;

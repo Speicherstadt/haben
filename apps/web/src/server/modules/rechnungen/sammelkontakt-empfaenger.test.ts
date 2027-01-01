@@ -105,9 +105,9 @@ describe.skipIf(!testDatabaseUrl)("Sammelkontakt mit Empfänger (Postgres)", () 
       const [posten] = await bank.openItems();
       expect(posten).toMatchObject({ partyName: "Webshop-Kunden", empfaenger: "Erika Muster" });
 
-      // Mahnung: Die Seite zeigt den Empfänger, bestätigt wird weiter der Kunde allein
+      // Bei der Mahnung zeigt und bestätigt man die Person, die das Schreiben bekommt
       const entwurf = (await invoices.dunningDraft(id, today))!;
-      expect(entwurf.invoice).toMatchObject({ customer: "Webshop-Kunden", customerLabel: "Webshop-Kunden (Erika Muster)" });
+      expect(entwurf.invoice).toMatchObject({ customer: erika.name, customerLabel: erika.name });
 
       // Bei Soll steht die Rechnung in den Quellen der Voranmeldung
       if (versteuerung === "soll") {

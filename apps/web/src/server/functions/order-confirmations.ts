@@ -84,6 +84,6 @@ export const invoiceFromConfirmation = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), scope: z.enum(["offen", "geliefert"]) }))
   .handler(async ({ data, context }) => {
-    const invoice = await confirmationToInvoice(context.user.id, data.id, today(), { scope: data.scope });
+    const invoice = await confirmationToInvoice(context.user.id, data.id, today(), { scope: data.scope, dateOnFinalize: true });
     return { id: invoice.id };
   });

@@ -1,5 +1,5 @@
 {
-  "id": "b38d8c89-6672-42b0-bcf2-7383384cb017",
+  "id": "cae58c2e-5542-43ae-800d-0468ffee6573",
   "prevId": "3a746ff1-87e7-4dd1-bf84-b97149958d9a",
   "version": "7",
   "dialect": "postgresql",
@@ -17044,6 +17044,12 @@
           "notNull": true,
           "default": "'draft'"
         },
+        "date_on_finalize": {
+          "name": "date_on_finalize",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "number": {
           "name": "number",
           "type": "text",
@@ -32043,47 +32049,6 @@
           "value": "\"ustid_bestaetigungen\".\"art\" = 'einfach' or (\"ustid_bestaetigungen\".\"firmenname\" is not null and \"ustid_bestaetigungen\".\"ort\" is not null)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.vat_extension_dismissals": {
-      "name": "vat_extension_dismissals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "frequency": {
-          "name": "frequency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "vat_extension_dismissals_frequency_unique": {
-          "name": "vat_extension_dismissals_frequency_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "frequency"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.vat_extension_submissions": {

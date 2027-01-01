@@ -22,24 +22,24 @@ function contentStreams(pdf: Uint8Array): string {
 }
 
 describe("renderInvoicePdf", () => {
-  it("erzeugt ein PDF/A-3b", () => {
-    const pdf = renderInvoicePdf(sampleDocument());
+  it("erzeugt ein PDF/A-3b", async () => {
+    const pdf = await renderInvoicePdf(sampleDocument());
     expect(pdf.byteLength).toBeGreaterThan(5000);
     expect(ascii(pdf.subarray(0, 5))).toBe("%PDF-");
     expect(ascii(pdf)).toContain("<pdfaid:part>3</pdfaid:part>");
   });
 
-  it("übernimmt Nutzertext unverändert, ohne Typst-Markup auszuwerten", () => {
+  it("übernimmt Nutzertext unverändert, ohne Typst-Markup auszuwerten", async () => {
     const doc = sampleDocument({ intro: '#panic("y") = Überschrift', note: '#panic("x") *fett* $x$ ]' });
     doc.lines[0]!.description = 'Beratung #read("/etc/passwd") _kursiv_ \\';
-    expect(() => renderInvoicePdf(doc)).not.toThrow();
+    await expect(renderInvoicePdf(doc)).resolves.toBeInstanceOf(Uint8Array);
   });
 });
 
 describe("Logo", () => {
-  it("bettet das Logo ins PDF ein", () => {
+  it("bettet das Logo ins PDF ein", async () => {
     const png = Uint8Array.from(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
-    const pdf = renderInvoicePdf({ ...sampleDocument(), logo: { data: png, format: "png" } });
+    const pdf = await renderInvoicePdf({ ...sampleDocument(), logo: { data: png, format: "png" } });
     expect(Buffer.from(pdf).toString("latin1")).toContain("/Subtype /Image");
   });
 });
@@ -55,35 +55,35 @@ describe("Akzentfarbe", () => {
     });
   });
 
-  it("zeichnet Überschriften und Linien in der eingestellten Farbe", () => {
+  it("zeichnet Überschriften und Linien in der eingestellten Farbe", async () => {
     // #0055AA = RGB 0, 85, 170 → 0 0,333 0,667
     const blau = /0 0\.3333\d* 0\.6666\d* (scn|SCN)/;
-    expect(contentStreams(renderInvoicePdf({ ...sampleDocument(), accent: "#0055AA" }))).toMatch(blau);
-    expect(contentStreams(renderInvoicePdf(sampleDocument()))).not.toMatch(blau);
+    expect(contentStreams(await renderInvoicePdf({ ...sampleDocument(), accent: "#0055AA" }))).toMatch(blau);
+    expect(contentStreams(await renderInvoicePdf(sampleDocument()))).not.toMatch(blau);
   });
 
-  it("färbt auch Text, Adressen, Positionen und Fußzeile passend statt grün (#222)", () => {
+  it("färbt auch Text, Adressen, Positionen und Fußzeile passend statt grün (#222)", async () => {
     // Fließtext #16211C ab Werk = 0,086 0,129 0,110; bei Blau der abgeleitete Grauton statt dieses Grüns
     const gruenerText = /0\.08627\d* 0\.12941\d* 0\.10980\d* (scn|SCN)/;
     const { ink } = accentPalette("#0055AA");
     const [r, g, b] = [1, 3, 5].map((i) => (parseInt(ink.slice(i, i + 2), 16) / 255).toFixed(3).slice(0, 4));
     const blauerText = new RegExp(`${r}\\d* ${g}\\d* ${b}\\d* (scn|SCN)`);
-    const blau = contentStreams(renderInvoicePdf({ ...sampleDocument(), accent: "#0055AA" }));
-    expect(contentStreams(renderInvoicePdf(sampleDocument()))).toMatch(gruenerText);
+    const blau = contentStreams(await renderInvoicePdf({ ...sampleDocument(), accent: "#0055AA" }));
+    expect(contentStreams(await renderInvoicePdf(sampleDocument()))).toMatch(gruenerText);
     expect(blau).not.toMatch(gruenerText);
     expect(blau).toMatch(blauerText);
   });
 });
 
 describe("pdfData", () => {
-  it("gibt die Beschreibung einer Position getrimmt mit, leer als null", () => {
+  it("gibt die Beschreibung einer Position getrimmt mit, leer als null", async () => {
     const doc = sampleDocument();
     doc.lines[0]!.detail = "  Konzeption und Umsetzung\nlaut Rahmenvertrag  ";
     doc.lines[1]!.detail = "   ";
     const data = pdfData(doc);
     expect(data.lines[0]).toMatchObject({ description: "Softwareentwicklung September", detail: "Konzeption und Umsetzung\nlaut Rahmenvertrag" });
     expect(data.lines[1]!.detail).toBeNull();
-    expect(() => renderInvoicePdf(doc)).not.toThrow();
+    await expect(renderInvoicePdf(doc)).resolves.toBeInstanceOf(Uint8Array);
   });
 
   it("übernimmt Einleitung und Hinweis getrimmt, leer als null", () => {
@@ -93,8 +93,8 @@ describe("pdfData", () => {
     expect(pdfData(sampleDocument({ intro: "   " })).intro).toBeNull();
   });
 
-  it("rendert ein PDF mit mehrzeiliger Einleitung", () => {
-    expect(() => renderInvoicePdf(sampleDocument({ intro: "Bestellnummer 4500123456\nProjekt Phoenix" }))).not.toThrow();
+  it("rendert ein PDF mit mehrzeiliger Einleitung", async () => {
+    await expect(renderInvoicePdf(sampleDocument({ intro: "Bestellnummer 4500123456\nProjekt Phoenix" }))).resolves.toBeInstanceOf(Uint8Array);
   });
 
   it("formatiert Rechnungsangaben deutsch", () => {
@@ -164,8 +164,8 @@ describe("pdfData", () => {
     expect(data.totals.included).toBeNull();
   });
 
-  it("erzeugt ein PDF mit Bruttopreisen", () => {
-    const pdf = renderInvoicePdf(sampleDocument({ lines: grossPriceLines, priceMode: "brutto" }));
+  it("erzeugt ein PDF mit Bruttopreisen", async () => {
+    const pdf = await renderInvoicePdf(sampleDocument({ lines: grossPriceLines, priceMode: "brutto" }));
     expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
   });
 

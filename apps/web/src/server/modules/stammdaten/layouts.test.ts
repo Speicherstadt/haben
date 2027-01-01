@@ -323,8 +323,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
       closing: "Danke.",
       amounts: dunningAmounts({ open: 100_000, dueDate: "2026-09-16", date: "2026-10-16", fee: 0, flatFee: false, interestRate: 0 }),
     };
-    const mahnPdf = await setzen.withCustomLayout("mahnung", {}, (lh) => {
-      const ergebnis = buildDunningPdf({ ...doc, ...lh } as Parameters<typeof buildDunningPdf>[0]);
+    const mahnPdf = await setzen.withCustomLayout("mahnung", {}, async (lh) => {
+      const ergebnis = await buildDunningPdf({ ...doc, ...lh } as Parameters<typeof buildDunningPdf>[0]);
       mahnungen++;
       return ergebnis;
     });

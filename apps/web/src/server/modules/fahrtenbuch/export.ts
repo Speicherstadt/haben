@@ -24,11 +24,11 @@ export async function tripLogFile(vehicleId: string, zeitraum: Zeitraum, format:
   if (!vehicle) return null;
   const report = await loadReport(vehicle, zeitraum, today);
   const filename = companyFilename(`Fahrtenbuch-${namePart(vehicle.licensePlate)}-${zeitraumImDateinamen(zeitraum)}`, report.firma, format);
-  return format === "csv" ? { format, csv: tripLogCsv(report), filename } : { format, pdf: buildTripLogPdf(report), filename };
+  return format === "csv" ? { format, csv: tripLogCsv(report), filename } : { format, pdf: await buildTripLogPdf(report), filename };
 }
 
 /** Fahrtenbücher eines Kalenderjahrs für das Jahresarchiv: je Fahrzeug mit Einträgen CSV und PDF aus demselben Stand */
-export async function* tripLogsOfYear(year: number, today: string): AsyncGenerator<{ vehicle: Vehicle; csv: string; pdf: () => Uint8Array }> {
+export async function* tripLogsOfYear(year: number, today: string): AsyncGenerator<{ vehicle: Vehicle; csv: string; pdf: () => Promise<Uint8Array> }> {
   const zeitraum = kalenderjahrZeitraum(year);
   const inYear = db
     .select({ one: sql`1` })

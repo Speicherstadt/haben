@@ -49,7 +49,7 @@ describe("Kostenstellen als PDF", () => {
   });
 
   it("setzt ein lesbares PDF quer auf A4", async () => {
-    const pdf = buildKostenstellenPdf(beispiel, "2026-12-26");
+    const pdf = await buildKostenstellenPdf(beispiel, "2026-12-26");
     const doc = await PDFDocument.load(pdf, { updateMetadata: false });
     const { width, height } = doc.getPage(0).getSize();
     expect(width).toBeGreaterThan(height);
@@ -61,7 +61,7 @@ describe("Kostenstellen als PDF", () => {
 
   it("bricht einen Buchungstext um, der nicht auf eine Seite passt, statt ihn abzuschneiden", async () => {
     const seiten = async (text: string) =>
-      (await PDFDocument.load(buildKostenstellenPdf({ ...beispiel, buchungen: [{ ...beispiel.buchungen[0]!, text }] }, "2026-12-26"))).getPageCount();
+      (await PDFDocument.load(await buildKostenstellenPdf({ ...beispiel, buchungen: [{ ...beispiel.buchungen[0]!, text }] }, "2026-12-26"))).getPageCount();
     expect(await seiten("Material")).toBe(1);
     expect(await seiten("Material ".repeat(2_000))).toBeGreaterThan(2);
   });
@@ -70,6 +70,6 @@ describe("Kostenstellen als PDF", () => {
     const leer = { ...beispiel, gruppen: [], buchungen: [] };
     expect(kostenstellenPdfData(leer, "2026-12-26").leer).toBe("Keine Beträge für diese Auswahl.");
     expect(kostenstellenPdfData({ ...leer, kost1: undefined }, "2026-12-26").leer).toBe("Keine Beträge in diesem Zeitraum.");
-    expect((await PDFDocument.load(buildKostenstellenPdf(leer, "2026-12-26"))).getPageCount()).toBe(1);
+    expect((await PDFDocument.load(await buildKostenstellenPdf(leer, "2026-12-26"))).getPageCount()).toBe(1);
   });
 });

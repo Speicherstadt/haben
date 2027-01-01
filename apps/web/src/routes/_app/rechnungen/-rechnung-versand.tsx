@@ -12,7 +12,7 @@ import { type Notice, useAction } from "../../../lib/use-action.ts";
 import { useFokusNachSperre } from "../../../lib/use-fokus-nach-sperre.ts";
 import { versandwegText } from "../../../lib/versandweg.ts";
 import { unmarkDispatchedFn } from "../../../server/functions/invoice-mail.ts";
-import { beimKunden, type Detail, titleOf, versendet } from "./-rechnung-daten.ts";
+import { type Detail, markierbar, titleOf, versendet } from "./-rechnung-daten.ts";
 
 /** Von Hand als versendet markiert (#4488), mit dem Weg zurück */
 function Markierung({ data, inhaber, onNotice }: { data: Detail; inhaber: boolean; onNotice: (notice: Notice) => void }) {
@@ -49,7 +49,7 @@ function Markierung({ data, inhaber, onNotice }: { data: Detail; inhaber: boolea
   );
 }
 
-/** „Rechnung senden“; solange die Rechnung noch nicht beim Kunden ist, hinter dem Pfeil „Als versendet markieren …“ (#4488) */
+/** „Rechnung senden“; wo sich die Rechnung markieren lässt (markierbar), hinter dem Pfeil „Als versendet markieren …“ (#4488) */
 function SendenKnopf({ data, primaer, onSend, onNotice }: { data: Detail; primaer: boolean; onSend: () => void; onNotice: (notice: Notice) => void }) {
   const { invoice } = data;
   const [markieren, setMarkieren] = useState(false);
@@ -59,7 +59,7 @@ function SendenKnopf({ data, primaer, onSend, onNotice }: { data: Detail; primae
       {versendet(data.mails) || data.manualDispatch ? "Erneut senden" : `${titel} senden`}
     </button>
   );
-  if (invoice.kind !== "rechnung" || beimKunden(data)) return <div className="actions">{senden}</div>;
+  if (!markierbar(data)) return <div className="actions">{senden}</div>;
   return (
     <div className="actions">
       <div className="split-btn">

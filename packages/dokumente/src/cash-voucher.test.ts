@@ -41,7 +41,7 @@ describe("Eigenbeleg zur Kassenzeile (#3377)", () => {
 
   it("ein Blatt mit Titel und Platz für die Unterschrift, auch mit langem Anlass, Emoji oder ohne Anlass", async () => {
     for (const reason of [voucher.reason, "", "🎄 Wechselgeld ".repeat(20)]) {
-      const pdf = buildCashVoucherPdf({ ...voucher, reason });
+      const pdf = await buildCashVoucherPdf({ ...voucher, reason });
       expect(await lesbar(pdf)).toMatchObject({ h1: ["Eigenbeleg"], fenstertitel: true });
       expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
     }

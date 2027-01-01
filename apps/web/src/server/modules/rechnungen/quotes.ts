@@ -245,6 +245,7 @@ export async function quoteToInvoice(
   today: string,
   variant: "abschlag" | "schluss" | null = null,
   options: {
+    dateOnFinalize?: boolean;
     choices?: number[] | null;
     planLines?: PlanLinesFor;
     extraLines?: DraftInput["lines"];
@@ -304,6 +305,7 @@ export async function quoteToInvoice(
         bankverbindungId: await uebernommeneBankverbindung(tx, locked),
         letterheadProfileId,
         issueDate: today,
+        dateOnFinalize: options.dateOnFinalize,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
         ...zahlungsVorgabe(company, contact),

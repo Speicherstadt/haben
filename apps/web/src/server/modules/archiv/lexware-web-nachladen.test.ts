@@ -104,4 +104,26 @@ describe.skipIf(!testDatabaseUrl)("Lexware-Sicherung mit fehlender Datei (Postgr
     expect(await lexoffice.latestImport()).toMatchObject({ status: "fertig", progress: { imported: 0, skipped: 1, files: 0, failed: [] } });
     expect(await detail()).toEqual(recovered);
   });
+
+  it("holt eine Datei, die erst eine spätere Sicherung nennt (#4520)", async () => {
+    const entityId = "10000000-0000-4000-8000-0000004520aa";
+    const later = `dateien/${entityId}/1-spaeter.pdf`;
+    const part = (withFile: boolean) => ({
+      name: "teil-01.zip",
+      bytes: zipSync({
+        "manifest.json": json({ format: "haben-lexware-web", version: 2, part: 1, createdAt: "2026-11-02T10:00:00.000Z" }),
+        "kontakte.json": json([]),
+        [`belege/${entityId}.json`]: json({
+          ...voucher,
+          list: { ...voucher.list, entityId },
+          files: withFile ? [{ path: later, role: "anhang", filename: "spaeter\u0000.pdf", mimeType: "application/pdf" }] : [],
+        }),
+        ...(withFile ? { [later]: encoder.encode("%PDF-1.4\n% später\n%%EOF\n") } : {}),
+      }),
+    });
+    await lexoffice.startWebImport("test-user", [part(false)], { wait: true });
+    expect((await lexoffice.latestImport())!.progress).toMatchObject({ imported: 1, files: 0 });
+    await lexoffice.startWebImport("test-user", [part(true)], { wait: true });
+    expect((await lexoffice.latestImport())!.progress).toMatchObject({ imported: 0, nachgeladen: 1, files: 1, failed: [] });
+  });
 });

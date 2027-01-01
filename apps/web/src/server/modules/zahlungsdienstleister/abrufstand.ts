@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, isNotNull, or } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import type { Fenster } from "./adapter.ts";
 import { minusDays, utcDay } from "./regeln.ts";
@@ -30,7 +30,14 @@ export async function standVorAbruf(row: Row): Promise<Stand> {
       .select({ checkpoint: b.checkpoint, blocking: b.blocking, openFrom: b.openFrom, von: b.coverageFrom, bis: b.coverageTo })
       .from(b)
       .innerJoin(schema.importSources, eq(schema.importSources.id, b.sourceId))
-      .where(and(eq(schema.importSources.provider, row.provider), eq(schema.importSources.externalAccountId, row.accountId)))
+      .where(
+        and(
+          eq(schema.importSources.provider, row.provider),
+          eq(schema.importSources.externalAccountId, row.accountId),
+          // Nachgeholte Bankgutschriften (#2504) decken keinen Tag ab: Nur sie haben weder einen Stand noch etwas Offenes
+          or(isNotNull(b.checkpoint), gt(b.blocking, 0)),
+        ),
+      )
   ).map((l) => ({ ...l, offenAb: l.blocking > 0 ? (l.openFrom ?? l.von) : null }));
   const von = lieferungen.map((l) => l.von).sort()[0] ?? row.abrufStart;
   const offen = lieferungen.flatMap(({ offenAb, bis }) => {

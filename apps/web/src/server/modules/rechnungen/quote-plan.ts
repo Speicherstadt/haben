@@ -99,8 +99,15 @@ function arbeitskostenImAuftrag(quote: Quote, lines: QuoteLine[], choices: numbe
 }
 
 /** Abschlagsrechnung zu einer Zeile des Zahlungsplans; mit `choices` hält sie vorher die Auswahl des Kunden fest */
-export async function abschlagFromPlan(actor: string, quoteId: string, today: string, row: number, choices: number[] | null): Promise<Invoice> {
-  return quoteToInvoice(actor, quoteId, today, "abschlag", { choices, planLines: planLinesFor(row) });
+export async function abschlagFromPlan(
+  actor: string,
+  quoteId: string,
+  today: string,
+  row: number,
+  choices: number[] | null,
+  dateOnFinalize = false,
+): Promise<Invoice> {
+  return quoteToInvoice(actor, quoteId, today, "abschlag", { choices, planLines: planLinesFor(row), dateOnFinalize });
 }
 
 export interface PlanRowOverview extends ScheduledRow {

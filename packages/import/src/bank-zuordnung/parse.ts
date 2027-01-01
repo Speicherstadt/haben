@@ -4,9 +4,10 @@ import { mappingProblem } from "../csv-import/mapping.ts";
 import type { CsvRow } from "../csv-import/read.ts";
 import { begrenzteHinweise, zitat } from "../hinweise.ts";
 import { normalizeText, parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
+import { truncationOf } from "../truncation.ts";
 import type { ParsedStatement } from "../types.ts";
 import { BANK_CSV_FIELDS, type BankCsvField, type BankCsvMapping } from "./felder.ts";
-import { headerOf, sameHeader } from "./lesen.ts";
+import { type BankCsvRow, headerOf, sameHeader } from "./lesen.ts";
 import { directionOf } from "./richtung.ts";
 
 export interface MappedRow {
@@ -20,6 +21,8 @@ export interface MappedStatement {
   /** Fehler in der Zuordnung selbst; dann gibt es keine Umsätze */
   problem: string | null;
   rows: MappedRow[];
+  /** Zur letzten Zeile, wenn ihr nicht anzusehen ist, ob die Datei dort abbricht (#4420) */
+  hinweis: string | null;
   statement: ParsedStatement | null;
 }
 
@@ -157,24 +160,52 @@ function readMappedRow(row: CsvRow, mapping: BankCsvMapping): MappedRow {
 }
 
 /**
+ * Bricht die Datei in der letzten Zeile ab, ergibt diese keinen Umsatz: Ihr Betrag kann falsch sein (#4420). Ist es ihr nicht
+ * sicher anzusehen, bleibt der Umsatz mit einem Hinweis. Mit einem Zeilenumbruch am Ende gilt jede Zeile als vollständig.
+ */
+function checkEnd(rows: MappedRow[], data: BankCsvRow[], { header, columns }: BankCsvMapping): Pick<MappedStatement, "rows" | "hinweis"> {
+  const last = rows.at(-1);
+  if (!last?.transaction) return { rows, hinweis: null };
+  const valueColumns = ["amount", "debit", "credit", "bookingDate", "valueDate"].flatMap((key) => columns[key] ?? []);
+  const cells = data.map((r) => r.cells);
+  const truncation = truncationOf(
+    cells,
+    { width: header.length, currencyColumn: columns.currency ?? undefined, valueColumns },
+    data.at(-1)!.end ?? "line-break",
+  );
+  if (truncation === null) return { rows, hinweis: null };
+  if ("unsure" in truncation) {
+    const hinweis = `Die Datei endet in Zeile ${last.line} hinter ${zitat(truncation.unsure)} ohne Zeilenumbruch. Vergleiche diesen Umsatz mit deiner Bank: Bricht die Datei dort ab, stimmt er nicht.`;
+    return { rows, hinweis };
+  }
+  const error = `Die Datei bricht hier ab (${truncation.cut}). Vermutlich wurde sie nicht vollständig heruntergeladen; ist sie vollständig, füge am Ende einen Zeilenumbruch an.`;
+  return { rows: [...rows.slice(0, -1), { line: last.line, errors: [error], transaction: null }], hinweis: null };
+}
+
+/**
  * Liest die Umsätze einer Bank-CSV nach einer Zuordnung von Hand (#1275). Zeilen mit Fehlern, etwa der Kontostand am
  * Ende der Datei, übernimmt Haben nicht; sie stehen in der Vorschau und als Hinweis am Import.
  */
-export function parseMappedStatement(records: CsvRow[], headerRow: number, mapping: BankCsvMapping): MappedStatement {
+export function parseMappedStatement(records: BankCsvRow[], headerRow: number, mapping: BankCsvMapping): MappedStatement {
   const header = headerOf(records[headerRow]?.cells ?? []);
   if (!sameHeader(header, mapping.header)) {
-    return { problem: "Die Zuordnung gilt für eine andere Kopfzeile.", rows: [], statement: null };
+    return { problem: "Die Zuordnung gilt für eine andere Kopfzeile.", rows: [], hinweis: null, statement: null };
   }
   const problem = bankMappingProblem(mapping);
-  if (problem) return { problem, rows: [], statement: null };
-  const rows = records.slice(headerRow + 1).map((row) => readMappedRow(row, mapping));
+  if (problem) return { problem, rows: [], hinweis: null, statement: null };
+  const data = records.slice(headerRow + 1);
+  const { rows, hinweis } = checkEnd(
+    data.map((row) => readMappedRow(row, mapping)),
+    data,
+    mapping,
+  );
   const transactions = rows.flatMap((r) => (r.transaction ? [r.transaction] : []));
-  if (transactions.length === 0) return { problem: "Keine Zeile ergibt einen Umsatz. Prüfe Kopfzeile und Zuordnung.", rows, statement: null };
+  if (transactions.length === 0) return { problem: "Keine Zeile ergibt einen Umsatz. Prüfe Kopfzeile und Zuordnung.", rows, hinweis, statement: null };
   const statement = finish({
     format: "csv-zuordnung",
     currency: "EUR",
     transactions: indexed(transactions),
-    warnings: hinweise(rows.filter((r) => !r.transaction)),
+    warnings: [...hinweise(rows.filter((r) => !r.transaction)), ...(hinweis ? [hinweis] : [])],
   });
-  return { problem: null, rows, statement };
+  return { problem: null, rows, hinweis, statement };
 }

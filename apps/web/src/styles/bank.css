@@ -24,7 +24,7 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 /* Der Saldo ist die Hauptsache */
 .konto-saldo { font-size: 18px; font-weight: 600; color: var(--ink); }
 .konto-saldo.betrag-negativ { color: var(--danger-ink); }
-.konto-aktionen > .small { text-align: right; }
+.konto-aktionen > .small { text-align: right; overflow-wrap: anywhere; }
 
 /* Hinweis zum gewählten Konto unter den Kacheln, nur bei einem Status */
 .konto-hinweis { margin: 0; }

@@ -89,14 +89,14 @@ describe("Pflichtangaben auf den Briefen", () => {
     expect(dunning.legal).toBe(FUSS);
   });
 
-  it("druckt sie in den Fuß des Rechnungs-PDFs", () => {
-    const text = pdfText(renderInvoicePdf({ ...sampleDocument(), seller: gmbhSeller }));
+  it("druckt sie in den Fuß des Rechnungs-PDFs", async () => {
+    const text = pdfText(await renderInvoicePdf({ ...sampleDocument(), seller: gmbhSeller }));
     // Ohne pdftotext (poppler-utils) bleibt es bei der Prüfung der Daten oben
     if (text === null) return;
     const flat = text.replace(/\s+/g, " ");
     expect(flat).toContain("Registergericht: Amtsgericht Charlottenburg, HRB 123456 B");
     expect(flat).toContain("Geschäftsführung: Erika Mustermann, Max Mustermann");
-    expect(pdfText(renderInvoicePdf(sampleDocument()))).not.toContain("Registergericht");
+    expect(pdfText(await renderInvoicePdf(sampleDocument()))).not.toContain("Registergericht");
   });
 });
 
@@ -141,8 +141,8 @@ describe("Fuß mit langen Pflichtangaben", () => {
     taxRate: 1900 as const,
   }));
 
-  it("bleibt mit Seitenzahl auf dem Blatt", () => {
-    const words = pdfWords(renderInvoicePdf({ ...sampleDocument({ lines }), seller }));
+  it("bleibt mit Seitenzahl auf dem Blatt", async () => {
+    const words = pdfWords(await renderInvoicePdf({ ...sampleDocument({ lines }), seller }));
     if (words === null) return;
     expect(words.some((w) => w.text === "Seite")).toBe(true);
     expect(words.some((w) => w.text === "Lüdenscheid")).toBe(true);
