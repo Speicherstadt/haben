@@ -214,7 +214,8 @@ describe.skipIf(!testDatabaseUrl)("Karten nach einem Abruf über FinTS und Vivid
     });
 
     async function verbinden(): Promise<string> {
-      expect(await bank.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_karten" })).toMatchObject({ ok: true, neu: 1 });
+      // Ohne Beginn ruft Haben ab Jahresanfang ab: Anfang Januar liegt der Umsatz von vorgestern davor
+      expect(await bank.vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_karten", fetchFrom: vorgestern })).toMatchObject({ ok: true, neu: 1 });
       return (await bank.listVividConnections())[0]!.id;
     }
 

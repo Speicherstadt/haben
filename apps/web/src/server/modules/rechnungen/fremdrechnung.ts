@@ -1,6 +1,6 @@
 import { sniff } from "../../storage.ts";
 import { addDays, belegartWorte, type EuConsumerDetails, leistungsdatum, SELF_BILLED_INVOICE, TAX_TREATMENT_KEYS, type TaxTreatment } from "@haben/core";
-import { parseEInvoiceXml, readEInvoice } from "@haben/dokumente";
+import { parseEInvoiceXml } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -23,8 +23,10 @@ import type { StartInHaben } from "./fremdkorrektur-vor-start.ts";
 import { isCancellation } from "./fremdstorno-pruefung.ts";
 import { foreignInvoiceAngabenSchema, mitAngaben, type FremderKunde } from "./fremdrechnung-angaben.ts";
 import { fremdReferenzFelder, KEINE_REFERENZEN, referenzenDerDatei, weitereReferenzenDerDatei, type FremdReferenzen } from "./fremdrechnung-referenzen.ts";
+import { buchungsName, empfaengerSchema } from "./sammelkontakt-empfaenger.ts";
 import { groupByRate, RATES, rebuild } from "./fremdrechnung-steuer.ts";
 import { xmlMismatch } from "./fremdrechnung-xml.ts";
+import { leseFremdeERechnung, sichtbareNummer, zeichenHinweise } from "./fremdrechnung-zeichen.ts";
 
 /*
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): Die Rechnung ist dort geschrieben und verschickt worden und
@@ -49,7 +51,6 @@ export const FOREIGN_ARTS = ["rechnung", "gutschrift"] as const;
 export type ForeignArt = (typeof FOREIGN_ARTS)[number];
 
 export const foreignInvoiceSchema = z.object({
-  /** Nummer aus dem Fremdsystem; sie bleibt unverändert */
   number: fremdNummerSchema,
   issueDate: z.iso.date(),
   /** Fälligkeit; eine Gutschrift nennt oft keine („Der Betrag wird überwiesen“), dann gilt der Tag der Gutschrift */
@@ -70,6 +71,8 @@ export const foreignInvoiceSchema = z.object({
     .max(20),
   /** Bestellnummer, Auftragsnummer und Verwendungszweck für den Bankabgleich (#2554) */
   ...fremdReferenzFelder,
+  /** Empfänger hinter einem Sammelkontakt, wenn die E-Rechnung keinen nennt (#4484) */
+  empfaenger: empfaengerSchema.optional(),
   /** Kostenstellen der ganzen Rechnung, auch bei mehreren Steuersätzen (#3806) */
   kost1Id: z.uuid().nullable().default(null),
   kost2Id: z.uuid().nullable().default(null),
@@ -138,6 +141,7 @@ export async function bereiteRechnungVor(
     original,
     xml,
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
+    empfaenger: input.empfaenger,
     referenzen: {
       ...(xml ? weitereReferenzenDerDatei(parseEInvoiceXml(xml)) : {}),
       buyerOrderReference: input.buyerOrderReference,
@@ -145,7 +149,7 @@ export async function bereiteRechnungVor(
       paymentReference: input.paymentReference,
     },
   };
-  const description = `${belegartWorte(input.art).wort} ${input.number} aus dem Fremdsystem · ${contact.name}`;
+  const description = `${belegartWorte(input.art).wort} ${input.number} aus dem Fremdsystem · ${buchungsName(beleg)}`;
   return { beleg, description };
 }
 
@@ -262,21 +266,25 @@ export async function foreignInvoiceProposal(
 }
 
 /** Die E-Rechnung in der Datei: null ohne, „unlesbar“, wenn sie sich nicht lesen lässt */
-export type ForeignRead = Awaited<ReturnType<typeof readEInvoice>> | "unlesbar";
+export type ForeignRead = Awaited<ReturnType<typeof leseFremdeERechnung>> | "unlesbar";
 
 export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<ForeignRead> =>
-  readEInvoice(file).catch(() => "unlesbar" as const);
+  leseFremdeERechnung(file).catch(() => "unlesbar" as const);
 
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
 export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
   const geparst = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben).data : undefined;
-  const { kost1, kost2, ...rest } = geparst ?? {};
-  const gueltig = geparst ? rest : null;
-  const invoice = read && read !== "unlesbar" ? read.invoice : null;
+  // sentOn und sentChannel füllen kein Feld vor (#4536): Allein dürfen sie den Hinweis „von Hand eintragen“ nicht ändern
+  const { kost1, kost2, number, sentOn: _sentOn, sentChannel: _sentChannel, ...rest } = geparst ?? {};
+  const nurVersand = Object.keys(geparst ?? {}).every((feld) => feld === "sentOn" || feld === "sentChannel");
+  const gueltig = nurVersand ? null : { ...rest, ...(number ? { number: sichtbareNummer(number) } : {}) };
+  const eRechnung = read && read !== "unlesbar" ? read : null;
+  const invoice = eRechnung?.invoice ?? null;
   const datei = await proposalOfFile(read, startInHaben, gueltig?.art);
   const taxTreatment = invoice ? await behandlungNachAngaben(invoice, datei, gueltig) : datei.taxTreatment;
   const vorschlag = mitAngaben({ ...datei, taxTreatment }, gueltig, { ohneFaelligkeit: invoice !== null && !invoice.dueDate });
-  return mitKostenstellen(vorschlag, { kost1, kost2 });
+  const warnings = [...vorschlag.warnings, ...(await zeichenHinweise(vorschlag, eRechnung?.gelieferteNummer ?? number ?? "", invoice))];
+  return mitKostenstellen({ ...vorschlag, warnings }, { kost1, kost2 });
 }
 
 async function proposalOfFile(read: ForeignRead, startInHaben?: StartInHaben, angegeben?: ForeignArt): Promise<ForeignInvoiceProposal> {
@@ -359,7 +367,7 @@ export async function eRechnungZurUebernahme(
   raw: ForeignInvoiceInput,
   file: { bytes: Uint8Array; filename: string; mimeType: string },
 ): Promise<string | null> {
-  const read = await readEInvoice(file).catch(() => null);
+  const read = await leseFremdeERechnung(file).catch(() => null);
   // Ohne PDF ist die E-Rechnung selbst das Original (#4203); dann muss sie sich lesen lassen
   if (!read && !looksLikePdf(file.bytes)) throw new InvoiceError("Die XML-Datei ist keine E-Rechnung, die Haben übernehmen kann.");
   if (!read) return null;

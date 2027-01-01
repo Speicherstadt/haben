@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
 import anlagen from "../../../packages/import/test-fixtures/sevdesk/buchhaltung-1.0/asset-mit-kontoart.json" with { type: "json" };
-import { USER } from "./daten.ts";
+import { currentYear, USER } from "./daten.ts";
 import { SEVDESK_PORT } from "./durchlaeufe.ts";
 import { bestaetigen, durchlaufSeite, einrichten, faktenZeigen, kontoVerbinden, umzugSchritt } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
@@ -122,7 +122,10 @@ test("sevDesk: Anlagen als Vorschlag abrufen, Art wählen und übernehmen", asyn
   await expect(karte.getByRole("button", { name: /Anlagen? übernehmen/ })).toHaveCount(0);
 
   await karte.getByRole("link", { name: "Zum Anlagenverzeichnis" }).click();
-  await expect(page.getByText("Laserdrucker")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Anlagen ${currentYear()}`);
+  // Das Verzeichnis öffnet im laufenden Jahr; abgeschriebene Anlagen fallen dort nach und nach heraus, 2026 stehen alle vier darin
+  await gehe(page, "/anlagen?jahr=2026");
+  for (const name of ["Motorrad", "Regalsystem Lager", "Anhänger", "Laserdrucker"]) await expect(page.getByText(name)).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

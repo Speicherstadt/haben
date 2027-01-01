@@ -11,7 +11,8 @@ import { type QuoteDocument, quotePdfData } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { type SheetData, sheetText } from "./sheet-text.ts";
 import type { InvoiceDocument, InvoiceFormat } from "./types.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { compileWith, getCompiler } from "./test-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 // Textzeile zwischen den Positionen (#1210): Text nach einer Position, ohne Nummer, Menge und Preis. Eine Position nach
@@ -140,8 +141,8 @@ describe("E-Rechnung", () => {
 });
 
 describe.skipIf(!hasPoppler)("Auf dem Blatt", () => {
-  it("steht der Text zwischen seiner Position und der nächsten, vor der Zwischensumme", () => {
-    const text = pdfText(renderInvoicePdf(mitText(rechnung(), [{}, { subtotalAfter: true }])));
+  it("steht der Text zwischen seiner Position und der nächsten, vor der Zwischensumme", async () => {
+    const text = pdfText(await renderInvoicePdf(mitText(rechnung(), [{}, { subtotalAfter: true }])));
     const stellen = ["Batterien", ohneAuszeichnung, "Zwischensumme", "Anfahrt"].map((wort) => text.indexOf(wort));
     expect(stellen).not.toContain(-1);
     expect(stellen).toEqual([...stellen].sort((a, b) => a - b));

@@ -29,6 +29,7 @@ vi.mock("./-bank-zuordnung-aufrufe.ts", () => ({ useZuordnungsAufrufe: () => auf
 import type { ReactElement } from "react";
 import { Aufteilen } from "./-bank-aufteilen.tsx";
 import { SplitTargetField, ZielFelder } from "./-bank-aufteilen-felder.tsx";
+import { BankKostenstellenWahl } from "./-bank-kostenstellen.tsx";
 import type { Detail } from "./-bank-daten.ts";
 import { type Optionen, useZuordnung, type Zuordnung } from "./-bank-zuordnung-zustand.ts";
 
@@ -67,6 +68,31 @@ const korrektur = { openCorrections: [{ id: "k", number: "2026-2", open: -2_380 
 beforeEach(() => {
   zustand.zellen.length = 0;
   for (const fn of Object.values(aufrufe)) fn.mockReset().mockResolvedValue({ ok: true });
+});
+
+describe("Gelernte Kostenstellen im Formular (#4522)", () => {
+  const stelle = (id: string, dimension: string) => ({ id, code: id, name: id, dimension, archivedAt: null });
+  const kostenstellen = [stelle("laden", "kost1"), stelle("werkstatt", "kost1"), stelle("umbau", "kost2")];
+  const angebot = { ...optionen, kostenstellen, kostenVorgabe: { kost1Id: "werkstatt", kost2Id: null } } as unknown as Optionen;
+
+  it("stehen statt der Vorgabe des Kontos da, und eine andere Wahl bleibt", () => {
+    const rendern = hook({ direct: { kind: "kategorie", kosten: { kost1: ["laden"], kost2: ["umbau"] } } }, transaction, angebot);
+    expect(rendern().wahl.kostenZumBuchen).toEqual({ kost1Id: "laden", kost2Id: "umbau" });
+    const { kosten } = rendern().wahl;
+    kosten.onChange({ ...kosten.wert, kost1Id: null });
+    expect(rendern().wahl.kostenZumBuchen).toEqual({ kost1Id: null, kost2Id: "umbau" });
+  });
+
+  it.each([
+    ["Gelernten", { kosten: { kost1: ["laden"], kost2: ["umbau"] } }, { kost1Id: "laden", kost2Id: "umbau" }],
+    ["einer Buchungsregel", { regel: { id: "regel", beschreibung: "Gegenpartei ist „Nordwerk“" } }, { kost1Id: "werkstatt", kost2Id: null }],
+  ])("bleiben leer, wer statt des %s Privat wählt (#4523), und stehen danach wieder da", (_, vorschlag, vorher) => {
+    const rendern = hook({ direct: { kind: "kategorie", ...vorschlag } }, transaction, angebot);
+    rendern().wahl.setDirectKind("privat");
+    expect(rendern().wahl.kostenZumBuchen).toEqual({ kost1Id: null, kost2Id: null });
+    rendern().wahl.setDirectKind("kategorie");
+    expect(rendern().wahl.kostenZumBuchen).toEqual(vorher);
+  });
 });
 
 describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeigt, und den Rest, den der Knopf nennt (haben#3790)", () => {
@@ -148,6 +174,23 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     expect(aufrufe.allocateFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ kind: "darlehen", ...erwartet }) });
   });
 
+  it.each<[string, Schritt[], object]>([
+    ["ohne Wahl keine, auch nicht die Vorgabe des Kontos", [], { kost1Id: null, kost2Id: null }],
+    ["die gewählten", [(w) => w.kosten.onChange({ kost1Id: "k3" })], { kost1Id: "k3", kost2Id: null }],
+    [
+      "nicht die Wahl für eine Gebühr",
+      [(w) => w.setDirectKind("gebuehren"), (w) => w.kosten.onChange({ kost1Id: "k3" }), (w) => w.setDirectKind("privat")],
+      { kost1Id: null, kost2Id: null },
+    ],
+  ])("Privat (#4523): %s", async (_, schritte, erwartet) => {
+    const rendern = hook({}, ausgang, mitDarlehen);
+    rendern().wahl.setMode("direct");
+    rendern().wahl.setDirectKind("privat");
+    for (const schritt of schritte) schritt(rendern().wahl);
+    await rendern().submitAllocation();
+    expect(aufrufe.allocateFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ kind: "privat", ...erwartet }) });
+  });
+
   type Element = ReactElement<Record<string, unknown>>;
   /** Alle Elemente unter `knoten`, ohne die Bauteile darin zu rendern */
   const elemente = (knoten: unknown): Element[] => {
@@ -157,7 +200,7 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     return [element, ...elemente(element.props.children)];
   };
 
-  it("Aufteilen: Jeder Teil schickt seine Wahl, ohne eigene die Vorgabe seines Darlehens, die Gebühr die des Kontos", () => {
+  it("Aufteilen: Jeder Teil schickt seine Wahl, ohne eigene die Vorgabe seines Darlehens, die Gebühr die des Kontos, Privates keine", () => {
     const parts: object[] = [];
     const z = {
       ...hook({ splitCandidates: [] }, ausgang, { ...mitDarlehen, directKinds: [{ value: "gebuehren", label: "Gebühren" }] })(),
@@ -177,18 +220,29 @@ describe("Kostenstellen beim Darlehen: Gebucht wird, was im Panel steht (#3672)"
     const hinzufuegen = () => (rendern().find((e) => e.props.children === "Teil hinzufügen")!.props.onClick as () => void)();
 
     hinzufuegen();
+    hinzufuegen();
     ziel(0, "darlehen");
-    aendern(0, { darlehen: rate("haus"), amount: "-7,00", kostenwahl: { kost1Id: "k3" } });
+    aendern(0, { darlehen: rate("haus"), amount: "-6,00", kostenwahl: { kost1Id: "k3" } });
     aendern(1, { amount: "-1,00" });
     ziel(2, "darlehen");
     aendern(2, { kostenwahl: { kost1Id: "k3" } });
     aendern(2, { darlehen: rate("auto"), amount: "-2,00" });
+    // Das Feld zeigt dieselbe Vorgabe, mit der gebucht wird
+    const angezeigt = (i: number) => {
+      const felder = elemente((ZielFelder as (props: object) => unknown)(zeile(ZielFelder, i))).find((e) => e.type === BankKostenstellenWahl)!.props;
+      return { vorgabe: felder.vorgabe, wert: felder.wert };
+    };
+    ziel(3, "privat");
+    expect(angezeigt(1)).toMatchObject({ vorgabe: { kost1Id: "konto" } });
+    expect(angezeigt(3)).toEqual({ vorgabe: {}, wert: {} });
+    aendern(3, { amount: "-1,00", kostenwahl: { kost2Id: "p1" } });
     (rendern()[0]!.props.onSubmit as (event: object) => void)({ preventDefault: () => {} });
 
     expect(parts).toEqual([
-      expect.objectContaining({ kind: "darlehen", amount: -700, kost1Id: "k3", kost2Id: "p1" }),
+      expect.objectContaining({ kind: "darlehen", amount: -600, kost1Id: "k3", kost2Id: "p1" }),
       expect.objectContaining({ kind: "gebuehren", amount: -100, kost1Id: "konto", kost2Id: null }),
       expect.objectContaining({ kind: "darlehen", amount: -200, kost1Id: "k2", kost2Id: null }),
+      expect.objectContaining({ kind: "privat", amount: -100, kost1Id: null, kost2Id: "p1" }),
     ]);
   });
 });

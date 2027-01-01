@@ -1,3 +1,4 @@
+import { vorschlagText } from "../../../lib/bestaetigen-grenze.ts";
 import { countOpenTransactions, listAccounts, offeneUmsaetze } from "../bank/index.ts";
 import { limitSchema, offsetSchema } from "./seite.ts";
 import { euro, link, tool } from "./werkzeug.ts";
@@ -15,7 +16,7 @@ const POSTEN = { invoice: "Rechnung", document: "Beleg", ustva: "Voranmeldung" }
 function vorschlag({ hint, bestaetigung, suggestion, buchungsart }: Zeile) {
   if (hint !== "vorschlag") return null;
   return {
-    text: bestaetigung?.text ?? (suggestion ? `${POSTEN[suggestion.type]} ${suggestion.number}`.trim() : buchungsart),
+    text: bestaetigung ? vorschlagText(bestaetigung) : suggestion ? `${POSTEN[suggestion.type]} ${suggestion.number}`.trim() : buchungsart,
     partei: suggestion?.partyName || null,
     bestaetigbar: bestaetigung !== null,
   };

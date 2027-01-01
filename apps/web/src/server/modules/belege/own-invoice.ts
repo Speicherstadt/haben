@@ -11,9 +11,9 @@ import {
   type StatedParties,
   type TextLine,
 } from "@haben/core";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { invoiceDocumentTotals } from "../rechnungen/index.ts";
+import { invoiceDocumentTotals, nummerGleich } from "../rechnungen/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { ownCompanyOf } from "./own-invoice-facts.ts";
 
@@ -33,7 +33,9 @@ export async function knownInvoiceNumber(invoiceNumber: string, gross: Cents, cu
   const [invoice] = await db
     .select({ id: schema.invoices.id, number: schema.invoices.number, currency: schema.invoices.currency })
     .from(schema.invoices)
-    .where(and(eq(schema.invoices.number, number), eq(schema.invoices.status, "final")));
+    .where(and(nummerGleich(schema.invoices.number, [number]), eq(schema.invoices.status, "final")))
+    .orderBy(desc(eq(schema.invoices.number, number)))
+    .limit(1);
   if (!invoice || invoice.currency !== currency.trim().toUpperCase()) return null;
   const totals = await invoiceDocumentTotals(invoice.id);
   return totals.gross === gross ? invoice.number : null;

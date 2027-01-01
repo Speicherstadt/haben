@@ -1,4 +1,5 @@
 import { filePickerPruefen } from "./dateiauswahl.ts";
+import { addDays, lstbFrist } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { alleFristenZeigen, bestaetigen, dkb, faktenZeigen, ueberSchnellsuche } from "./einrichtung.ts";
@@ -287,10 +288,10 @@ test("Lohn: Gesellschafter-Geschäftsführer anlegen, im laufenden Monat abrechn
   await expect(page.getByText(lohnText)).toBeVisible();
   await expect(page.getByText(/Erika Gesellschafter · Lohn\/Gehalt/)).toBeVisible();
 
-  // SEPA-Datei (#2889): nichts vorausgewählt; nach der Zahlung oben ist kein Lohn mehr offen, die Seite sagt das
+  // SEPA-Datei (#2889): nichts vorausgewählt; nach der Zahlung oben ist kein Lohn mehr offen
   await go(lohnSeite);
   const zahlungen = page.getByRole("form", { name: "Zahlungen vorbereiten" });
-  await expect(zahlungen.getByRole("note")).toContainText("nur noch 0,00 € Lohn offen");
+  await expect(zahlungen.getByRole("note")).toHaveText(`Laut Buchhaltung ist der Lohn für ${lohnMonatsname} ${lohnJahr} bereits bezahlt.`);
   await expect(zahlungen.getByRole("button", { name: "SEPA-Datei erzeugen" })).toBeDisabled();
   await zahlungen.getByRole("checkbox", { name: "Erika Gesellschafter überweisen" }).check();
   const download = page.waitForEvent("download");
@@ -414,7 +415,9 @@ test("Lohnsteuerbescheinigung: Austritt im Vormonat, Werte, Entwurf und Ausdruck
   // Frist bis Ende Februar des Folgejahres, offen wegen Erikas Entwurf
   await go("/fristen");
   await alleFristenZeigen(page);
-  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible();
+  // Die Liste reicht ein Jahr voraus: Im Februar liegt die Frist im nächsten Februar noch dahinter
+  const inDerListe = lstbFrist(lohnJahr, "HB") <= addDays(currentDay(), 365);
+  await expect(page.getByText(`Lohnsteuerbescheinigungen ${lohnJahr}`)).toBeVisible({ visible: inDerListe });
   expect(await axe(), "/fristen mit Lohnsteuerbescheinigung").toEqual([]);
 
   // Stornierung im Portal vermerken: danach wieder bereit für eine neue Bescheinigung

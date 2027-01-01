@@ -514,13 +514,15 @@ describe.skipIf(!testDatabaseUrl)("Steuer-Rücklage (Postgres)", () => {
     it("von der Voranmeldung befreit: sagt es dazu, ein einzelner Monat zählt nicht", async () => {
       // Seit über zwei Jahren: Dann ist kein Zeitraum mehr abgelaufen, und Haben zeigt in der Übersicht ersatzweise den Vormonat
       await sql`insert into vat_frequencies (year, from_month, frequency) values (2024, 1, 'keine')`;
-      // Als Kleinunternehmer fällt keine Umsatzsteuer an, der Hinweis entfällt
-      await sql`update company set kleinunternehmer = true`;
-      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 0, laufendAb: null, befreit: false });
-      await sql`update company set kleinunternehmer = false`;
       await rechnung(await kunde(stammdaten), 100_000, "2026-10-05", "2026-10-19");
       expect((await umsatzsteuer.ladeZahllast(HEUTE)).computedKz83).toBe(19_000);
       expect((await bericht(HEUTE))!.umsatzsteuer).toEqual({ betrag: 0, bis: null, ohneVoranmeldung: [], laufendAb: null, befreitBis: null, befreit: true });
+    });
+
+    it("befreit als Kleinunternehmer: Es fällt keine Umsatzsteuer an, der Hinweis entfällt", async () => {
+      await sql`insert into vat_frequencies (year, from_month, frequency) values (2024, 1, 'keine')`;
+      await sql`update company set kleinunternehmer = true`;
+      expect((await bericht(HEUTE))!.umsatzsteuer).toMatchObject({ betrag: 0, laufendAb: null, befreit: false });
     });
 
     it("ab diesem Jahr befreit: Der Dezember des Vorjahres zählt noch, ohne offenen Betrag nennt die Karte keinen Zeitraum", async () => {

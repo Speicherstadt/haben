@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ohneUnsichtbares } from "@haben/core";
+import { characterInPdf } from "./satz.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
 
 /*
@@ -52,15 +54,50 @@ const hasGlyphs = (segment: string) => {
   return [...segment].every((c) => codePoints.has(c.codePointAt(0)!));
 };
 
-const segments = (value: string) => [...segmenter.segment(value.normalize("NFC").replace(/\p{Cc}+/gu, " "))].map(({ segment }) => segment);
+const graphemes = (value: string) => [...segmenter.segment(value.normalize("NFC"))].map(({ segment }) => segment);
+const segments = (value: string) => graphemes(value.replace(/\p{Cc}+/gu, " "));
 
 /** Ob Typst jedes Zeichen setzen kann, für Text, den ein festgeschriebener Beleg später unverändert an einen neuen weitergibt */
 export const isPrintable = (value: string): boolean => segments(value).every(hasGlyphs);
 
+/** Ergebnis der Probe je Zeichen: Sie wartet auf den Render-Prozess, der auch die PDFs setzt */
+const probed = new Map<string, boolean>();
+
+async function printsElsewhere(character: string): Promise<boolean> {
+  const known = probed.get(character);
+  if (known !== undefined) return known;
+  const prints = await characterInPdf(character);
+  probed.set(character, prints);
+  return prints;
+}
+
+/**
+ * Das erste Zeichen, an dem ein PDF scheitert, sonst null; ein zusammengesetztes Emoji zählt als eines. Genauer als
+ * isPrintable: Typst setzt auch ★ oder Hebräisch, aus anderen Schriften. Welche, weiß nur Typst selbst (#4418). Akzente und
+ * Vokalzeichen (\p{M}) zählen nicht, denn ob sie gehen, hängt vom Buchstaben davor ab.
+ */
+export async function unprintableCharacter(value: string): Promise<string | null> {
+  const fails = async (character: string) => !/\p{M}/u.test(character) && !hasGlyphs(character) && !(await printsElsewhere(character));
+  // Nacheinander, damit nach dem ersten Treffer keine Probe mehr läuft
+  for (const segment of graphemes(value)) for (const character of segment) if (await fails(character)) return segment;
+  return null;
+}
+
+const replaceMissing = (segment: string) => (hasGlyphs(segment) ? segment : REPLACEMENT);
+
+/** Ersetzt Zeichen ohne Glyphe in mehrzeiligem Text; unsichtbare fallen weg, statt als Ersatzzeichen aufzutauchen */
+export const withReplacements = (value: string): string =>
+  value
+    .split("\n")
+    .map((line) =>
+      segments(line)
+        .map((segment) => (hasGlyphs(segment) ? segment : replaceMissing(ohneUnsichtbares(segment))))
+        .join(""),
+    )
+    .join("\n");
+
 /** Ersetzt Zeichen ohne Glyphe, etwa Emojis, und lässt sehr lange Wörter umbrechen */
 export function printableText(value: string): string {
-  const clean = segments(value)
-    .map((segment) => (hasGlyphs(segment) ? segment : REPLACEMENT))
-    .join("");
+  const clean = segments(value).map(replaceMissing).join("");
   return clean.replace(/\S{19,}/gu, (word) => word.match(new RegExp(`.{1,${WORD_LENGTH}}`, "gu"))!.join(ZERO_WIDTH_SPACE));
 }

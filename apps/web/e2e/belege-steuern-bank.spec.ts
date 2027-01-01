@@ -117,7 +117,7 @@ test("Steuerzahlung im Bankabgleich: Gewerbesteuerbescheid auf Steuer und Versp�
   await expect(panel.getByText("Notiz: Säumnis Vorjahr")).toBeVisible();
 
   // Keine Betriebsausgabe: die EÜR nennt die Gewerbesteuer nur nachrichtlich
-  await go("/auswertungen");
+  await go(`/auswertungen?jahr=${YEAR}`);
   const nachrichtlich = page.getByRole("row", { name: /Nachrichtlich: Gewerbesteuer/ });
   await expect(nachrichtlich).toContainText("543,00");
 });
@@ -236,11 +236,15 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
 
   // Die Liquiditätsvorschau schreibt die eine Rate monatlich fort, mit Link zu den Darlehen. Sie steht im nächsten Monat oder,
   // wenn der Termin auf ein Wochenende oder einen Feiertag fällt, im übernächsten (Rate am 31.12.2026, Termin 31.01.2027 ist
-  // ein Sonntag, abgebucht am 01.02.): deshalb die ersten drei Zeiträume
+  // ein Sonntag, abgebucht am 01.02.): deshalb die ersten drei Zeiträume. Bis zum 19. Februar liegt die Rate im
+  // Dezember (daten.ts), dann kann eine überfällige danebenstehen
   await go("/auswertungen/liquiditaet?horizont=12m");
   await expect(page.getByText(/noch keine Rate zugeordnet/)).toHaveCount(0);
   const tabelle = page.getByRole("table", { name: "Liquiditätsvorschau 12 Monate" });
-  const rate = page.locator(".liq-posten").getByRole("link", { name: "Hausbank Investitionskredit, Rate wie zuletzt gezahlt, monatlich angenommen" });
+  const rate = page
+    .locator(".liq-posten tbody tr")
+    .filter({ hasNotText: "Überfällig" })
+    .getByRole("link", { name: "Hausbank Investitionskredit, Rate wie zuletzt gezahlt, monatlich angenommen" });
   for (const umschalter of (await tabelle.locator("a[aria-expanded]").all()).slice(0, 3)) {
     await umschalter.click();
     if (await rate.isVisible()) break;
@@ -250,7 +254,7 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await expect(page).toHaveURL(/\/darlehen$/);
 });
 
-test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privatkonto beim Direktbuchen, alles in der Buchung (#3672, #3593)", async () => {
+test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privatkonto und Kostenstelle bei Privat, alles in der Buchung (#3672, #3593, #4523)", async () => {
   await go("/einstellungen?bereich=konten");
   const karte = page.getByRole("region", { name: "Kostenstellen", exact: true });
   const neu = karte.getByRole("form", { name: "Neue Kostenstelle" });
@@ -334,14 +338,19 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(panel.getByLabel("Eigenes Konto")).toHaveCount(0);
   await panel.getByLabel("Buchen als").selectOption("privat");
   await panel.getByLabel("Eigenes Konto").selectOption({ label: "1801 Haushalt" });
+  // Die Kostenstelle ist bei Privatem freiwillig und nicht vorbelegt (#4523)
+  await expect(panel.getByRole("combobox", { name: "KOST1" })).toHaveText("Ohne Kostenstelle");
+  await pickOption(panel.getByRole("combobox", { name: "KOST1" }), "KREDIT Finanzierung");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen", exact: true }).click());
   await expect(panel.getByText("Privat: Haushalt (1801)")).toBeVisible();
   await erwarteOffen(page, 0);
 
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    expect(await sql`select account, debit from journal_lines where kost1 = 'KREDIT'`).toEqual([{ account: "2121", debit: 12_00 }]);
-    expect(await sql`select debit from journal_lines where account = '1801'`).toEqual([{ debit: 30_00 }]);
+    expect(await sql`select account, debit from journal_lines where kost1 = 'KREDIT' order by account`).toEqual([
+      { account: "1801", debit: 30_00 },
+      { account: "2121", debit: 12_00 },
+    ]);
   } finally {
     await sql.end();
   }

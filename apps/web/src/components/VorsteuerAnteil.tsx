@@ -9,6 +9,7 @@ import {
   gemischterAbzug,
   gespeicherterAnteil,
   parsePercent,
+  prozentText,
   type BasisPoints,
   type Prozent,
   type SelfAssessedTax,
@@ -247,7 +248,7 @@ export function VorsteuerAnteil(props: Props) {
             Nicht abziehbare Steuer <span className="amount">{formatEuro(totals.excluded)}</span>
             {" · "}
             {asset ? "Anschaffungskosten" : "Aufwand"} <span className="amount">{formatEuro(totals.cost)}</span>
-            {(privat > 0 || ohneEntnahmen) && " (nach Privatanteil)"}.
+            {privat > 0 ? ` (nach ${prozentText(privat)}\u00a0% Privatanteil)` : ohneEntnahmen && " (nach Privatanteil)"}.
           </>
         ) : importVat && preview ? (
           "Einfuhrumsatzsteuer wird nur als reiner Steuerbetrag zu 0 % mit vollständigem Vorsteuerabzug und ohne Privatanteil unterstützt."

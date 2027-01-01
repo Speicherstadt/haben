@@ -32,12 +32,10 @@ export const textBlockInputSchema = z.object({
 
 export type TextBlockInput = z.input<typeof textBlockInputSchema>;
 
-/** Was gegen den Standard spricht: Ein Standard gilt für alle Kunden, und der Lieferschein hat nur einen Hinweis (Fußtext) */
+/** Was gegen den Standard spricht: Er gilt für alle Kunden, und ein Markenprofil gibt es nur an ihm */
 function standardProblem(values: z.output<typeof textBlockInputSchema>): string | null {
   if (!values.standardFuer) return values.letterheadProfileId ? "Ein Markenprofil passt nur zu einem Standard; wähle zuerst, wofür er gilt." : null;
   if (values.contactId) return "Ein Standard gilt für alle Kunden; ein Baustein für einen Kunden kann kein Standard sein.";
-  if (values.standardFuer === "lieferschein" && values.kind === "kopf")
-    return "Der Lieferschein hat nur einen Hinweis; als Standard geht dort nur ein Fußtext.";
   return null;
 }
 

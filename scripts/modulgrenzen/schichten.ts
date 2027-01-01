@@ -38,6 +38,7 @@ export const SCHICHTEN = [
   "jahreserklaerung",
   "umstellung",
   "finanzamt",
+  "instanzstatus",
   "liquiditaet",
   "verfahrensdoku",
   "archiv",

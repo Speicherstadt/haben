@@ -13,6 +13,8 @@ services:
       - ./logos:/logos:ro
       # Firmenliste aus einer Datei statt aus PORTAL_FIRMEN (#1284), dazu PORTAL_FIRMEN_FILE in der .env
       # - ./firmen:/firmen:ro
+      # Überfällige Rechnungen und nächste Frist je Firma (#4220), dazu PORTAL_ANSTEHEND_FILE in der .env
+      # - ./anstehend:/anstehend:ro
     # Gehärtet wie die App: schreibgeschützt, keine Capabilities, keine neuen Rechte. Das Firmenportal schreibt nichts
     read_only: true
     cap_drop: [ALL]

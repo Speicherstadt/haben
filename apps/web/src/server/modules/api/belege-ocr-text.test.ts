@@ -171,8 +171,11 @@ describe.skipIf(!testDatabaseUrl)("OCR-Text beim Beleg-Upload über die API (Pos
     expect(await sql`select 1 from documents`).toHaveLength(0);
     expect((await upload(foto(3), "scan.jpg", { ocrText: lang })).status).toBe(201);
     expect((await texte())[0]!.text).toBe(lang);
-    // An den Dienst geht nur der Anfang, wie beim Text eines PDFs
-    expect(gesendet().length).toBeLessThan(60_000);
+    // An den Dienst geht nur der Anfang (MAX_TEXT_CHARS), wie beim Text eines PDFs; die Anweisung zählt nicht mit, sie wächst
+    const messages = service.requests.at(-1)!.body.messages as { role: string; content: unknown }[];
+    const nutzernachricht = JSON.stringify(messages.filter((m) => m.role !== "system"));
+    expect(nutzernachricht).toContain(lang.slice(0, 1000));
+    expect(nutzernachricht.length).toBeLessThan(41_000);
   });
 
   it("eine Anweisung im Text bucht nichts und bleibt Inhalt der Nutzernachricht", async () => {

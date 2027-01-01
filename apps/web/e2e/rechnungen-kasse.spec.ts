@@ -1,8 +1,9 @@
+import { addDays } from "@haben/core";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { protokollEintragen } from "../src/server/db/test-protokoll.ts";
-import { day } from "./daten.ts";
+import { currentDay, day } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { LAPTOP, sichtbar, zumEnde } from "./kopfzeile.ts";
 import {
@@ -237,7 +238,8 @@ test("Kassenbuch je Monat: Auswahl, Blättern, Datum im Formular, Download als P
 test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung aus, Storno der Bareinnahme", async ({ browser }) => {
   await go("/rechnungen/neu");
   await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
-  await page.getByLabel("Rechnungsdatum").fill(day(-3));
+  // Von heute aus: day() läge bis zum 19. Februar so weit zurück, dass die Rechnung überfällig wäre
+  await page.getByLabel("Rechnungsdatum").fill(addDays(currentDay(), -3));
   await bezeichnungFeld(page, 1).fill("Flyer gedruckt, bar bezahlt");
   await page.getByLabel("Menge Position 1").fill("1");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("100,00");
@@ -253,7 +255,8 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   const zahlungen = page.getByRole("region", { name: "Zahlungen" });
   await expect(zahlungen).toContainText("Noch keine Zahlung");
   // Offen und nicht versendet: genau eine Hauptaktion, der Versand (#2113)
-  const hauptaktionen = page.locator("main .btn-primary").filter({ visible: true });
+  // Der Pfeil neben „Rechnung senden“ gehört zur selben Hauptaktion (DESIGN.md, Knöpfe)
+  const hauptaktionen = page.locator("main .btn-primary:not([aria-haspopup])").filter({ visible: true });
   await expect(hauptaktionen).toHaveCount(1);
   await expect(hauptaktionen).toHaveText("Rechnung senden");
 
@@ -334,7 +337,7 @@ test("Kasse: Rechnung bar bezahlt, erst ein Teil, dann der Rest von der Rechnung
   await expect(page.getByText("Bezahlt").first()).toBeVisible();
   await expect(zahlungen.getByRole("link", { name: "Barzahlung in der Kasse erfassen" })).toBeHidden();
   // Bezahlt: kein nächster Schritt, also keine Hauptaktion; der Versand bleibt als normaler Knopf
-  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Versand" }).getByRole("button", { name: "Rechnung senden" })).toBeVisible();
   await expect(hauptaktionen).toHaveCount(0);
 
   // Storno der Restzahlung als Gegenzeile: Die Rechnung ist wieder teilweise offen

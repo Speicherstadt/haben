@@ -69,7 +69,6 @@ describe("lohnsteuer, nicht unterstützte Fälle", () => {
     ["SONSTB", { SONSTB: 1000_00 }, "sonstige Bezüge (SONSTB)"],
     ["MBV", { MBV: 1 }, "Vermögensbeteiligungen (MBV)"],
     ["VBEZ", { VBEZ: 500_00 }, "Versorgungsbezüge (VBEZ)"],
-    ["ALTER1", { ALTER1: 1 }, "Altersentlastungsbetrag (ALTER1)"],
     ["LZZFREIB", { LZZFREIB: 100_00 }, "Freibetrag aus den ELStAM (LZZFREIB)"],
     ["LZZHINZU", { LZZHINZU: 100_00 }, "Hinzurechnungsbetrag aus den ELStAM (LZZHINZU)"],
     ["f", { STKL: 4, f: 950 }, "Faktorverfahren (f)"],
@@ -84,7 +83,7 @@ describe("lohnsteuer, nicht unterstützte Fälle", () => {
   it("nennt alle gesetzten Fälle und rechnet mit Nullwerten wie ohne sie", () => {
     const r = lohnsteuer(2026, { ...MONAT, SONSTB: 1, VBEZ: 1 });
     expect(r.ok === false && r.meldung).toBe("Lohnsteuer mit sonstige Bezüge (SONSTB), Versorgungsbezüge (VBEZ) ist nicht unterstützt.");
-    expect(lohnsteuer(2026, { ...MONAT, SONSTB: 0, MBV: 0, VBEZ: 0, ALTER1: 0, LZZFREIB: 0, LZZHINZU: 0, f: 1000 })).toEqual(lohnsteuer(2026, MONAT));
+    expect(lohnsteuer(2026, { ...MONAT, SONSTB: 0, MBV: 0, VBEZ: 0, LZZFREIB: 0, LZZHINZU: 0, f: 1000 })).toEqual(lohnsteuer(2026, MONAT));
   });
 
   it("rechnet Steuerklasse VI wie der BMF (Antwort der Schnittstelle, siehe pap.test.ts)", () => {
@@ -102,6 +101,9 @@ describe("lohnsteuer, ungültige Eingaben", () => {
     ["KRV = 2", { KRV: 2 }, "KRV, ALV und PKV müssen 0 oder 1 sein."],
     ["PVA = 5", { PVA: 5 }, "PVS und PVZ müssen 0 oder 1, PVA 0 bis 4 sein."],
     ["KVZ in Prozent", { KVZ: 2.9 }, "KVZ muss ein ganzer, nicht negativer Satz in Basispunkten sein."],
+    ["ALTER1 = 2", { ALTER1: 2 }, "ALTER1 muss 0 oder 1 sein."],
+    ["ALTER1 ohne AJAHR", { ALTER1: 1 }, "AJAHR muss mit ALTER1 = 1 ein Kalenderjahr bis zum Jahr des Lohns sein."],
+    ["AJAHR nach dem Jahr des Lohns", { ALTER1: 1, AJAHR: 2027 }, "AJAHR muss mit ALTER1 = 1 ein Kalenderjahr bis zum Jahr des Lohns sein."],
   ])("lehnt %s ab", (_, zusatz, meldung) => {
     expect(lohnsteuer(2026, { ...MONAT, ...(zusatz as Partial<LohnsteuerEingabe>) })).toEqual({ ok: false, grund: "ungueltig", meldung });
   });
@@ -109,7 +111,6 @@ describe("lohnsteuer, ungültige Eingaben", () => {
   it.each([
     ["negative sonstige Bezüge", { SONSTB: -1 }],
     ["Cent-Bruchteile bei Versorgungsbezügen", { VBEZ: 0.5 }],
-    ["ALTER1 = 2", { ALTER1: 2 }],
     ["negativer Faktor", { f: -1000 }],
     ["Freibetrag NaN", { LZZFREIB: Number.NaN }],
     ["negativer Lohn neben sonstigen Bezügen", { RE4: -1, SONSTB: 1 }],

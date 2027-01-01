@@ -219,7 +219,7 @@ Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht da
 
 Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann gibt es nichts umzustellen. Sonst wird bei angehaltener App umgestellt:
 
-1. Haben und das Backup anhalten, nicht während eines laufenden Backups: `docker compose stop app backup` bzw. `systemctl --user stop haben-app haben-backup.timer`. Sonst kann ein Snapshot den Bestand halb umgestellt festhalten.
+1. Haben und das Backup anhalten, nicht während eines laufenden Backups: `docker compose stop app backup` bzw. `systemctl --user stop haben-app haben-backup.timer`, mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) auch `podman-auto-update.timer`. Sonst kann ein Snapshot den Bestand halb umgestellt festhalten.
 2. Den Schlüssel setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten); den bisherigen brauchst du im nächsten Schritt.
     - Compose: `STORAGE_ENCRYPTION_KEY` in der `.env`.
     - Quadlets: über das Secret `haben-storage-key` und die beiden `Secret=`-Zeilen dafür in `haben-app.container` und `haben-backup.container`, danach `systemctl --user daemon-reload`.
@@ -251,6 +251,6 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
 
     Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen: Ersetze sie aus dem Backup und rufe den Befehl noch einmal auf, vorher startet Haben nicht.
 
-4. Haben und das Backup starten: `docker compose up -d` bzw. `systemctl --user start haben-app haben-backup.timer`. Das Backup läuft danach mit dem neuen Schlüssel.
+4. Haben und das Backup starten: `docker compose up -d` bzw. `systemctl --user start haben-app haben-backup.timer`, dazu `podman-auto-update.timer`, falls angehalten. Das Backup läuft danach mit dem neuen Schlüssel.
 
 Alte Fassungen bleiben in den Backups, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.

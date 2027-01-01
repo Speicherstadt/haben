@@ -44,6 +44,7 @@ export const TOKEN_SCOPES = [
   "rechnungen:festschreiben",
   "rechnungen:mahnen",
   "rechnungen:extern",
+  "rechnungen:versand-melden",
   "rechnungen:vorlagen-anlegen",
   "rechnungen:vorlagen-bearbeiten",
   "angebote:lesen",
@@ -66,6 +67,7 @@ export const TOKEN_SCOPES = [
   "leistungen:schreiben",
   "bank:lesen",
   "bank:importieren",
+  "kontoauszuege:anlegen",
   "uebersicht:lesen",
   "webhooks:verwalten",
   "adressbuch:lesen",
@@ -88,7 +90,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
     "API: Entwürfe einer externen Quelle festschreiben und auf Wunsch per E-Mail versenden; Abschlags- und Schlussrechnung, Storno und Korrektur bleiben in Haben",
   "rechnungen:mahnen": "API: Überfällige Rechnungen einer externen Quelle mahnen und die Mahnung auf Wunsch per E-Mail versenden; bucht nichts",
   "rechnungen:extern":
-    "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern und den Nummernkreis der Rechnungen lesen; übernommen und gebucht wird in Haben",
+    "API: Ausgangsrechnungen und Stornos aus einem Fremdsystem einliefern und melden, wann sie versendet wurden, alle Einträge zum Übernehmen mit Stand und den Nummernkreis der Rechnungen lesen; übernommen und gebucht wird in Haben",
+  "rechnungen:versand-melden": "API: Rechnungen lesen und festgeschriebene als versendet markieren; sendet und bucht nichts",
   "rechnungen:vorlagen-anlegen": "API: Vorlagen für wiederkehrende Rechnungen anlegen",
   "rechnungen:vorlagen-bearbeiten": "API: Pausierte Vorlagen ändern und Vorlagen ohne erzeugte Rechnungen löschen",
   "angebote:lesen": "API: Angebote und Entwürfe lesen",
@@ -113,6 +116,8 @@ export const TOKEN_SCOPE_LABELS: Record<TokenScope, string> = {
   "leistungen:schreiben": "API: Leistungseinträge lesen, anlegen und löschen (Zeiterfassung)",
   "bank:lesen": "API: Bankumsätze aller Konten, auch privater, mit Gegenpartei, Verwendungszweck und Zuordnungen lesen; ordnet nichts zu und bucht nichts",
   "bank:importieren": "API: Bankumsätze in freigegebene Quellen liefern; liest keine Umsätze und bucht nichts",
+  "kontoauszuege:anlegen":
+    "API: Kontoauszüge als Datei hochladen (landen als Entwurf ohne Umsätze); liest keine Umsätze; Ändern, Löschen, Festschreiben und Stornieren bleiben in Haben",
   "uebersicht:lesen":
     "API: Stand auf einen Blick und offene Posten lesen: Summen, Fristen und einzelne offene Rechnungen und Belege mit Kunde oder Lieferant; keine einzelnen Bankumsätze",
   "webhooks:verwalten": "API: Eigene Webhooks anlegen, lesen, testen und löschen, nur für Ereignisse zu Daten, die das Token lesen darf",
@@ -128,6 +133,7 @@ const IMPLIED: Partial<Record<TokenScope, TokenScope>> = {
   "rechnungen:entwuerfe": "rechnungen:lesen",
   "rechnungen:festschreiben": "rechnungen:lesen",
   "rechnungen:mahnen": "rechnungen:lesen",
+  "rechnungen:versand-melden": "rechnungen:lesen",
   "angebote:entwuerfe": "angebote:lesen",
   "auftragsbestaetigungen:anlegen": "auftragsbestaetigungen:lesen",
   "lieferscheine:entwuerfe": "lieferscheine:lesen",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ANONYMOUS, SESSION } from "./daten.ts";
+import { ANONYMOUS, currentYear, SESSION } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, kundeWaehlen } from "./einrichtung.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { bezeichnungFeld } from "./positionen.ts";
@@ -86,6 +86,6 @@ test("Einladung als „Angebote und Rechnungen“: Verkauf ja, Buchhaltung nein"
     await expect(page).toHaveURL(/\/angebote$/);
   }
   expect(abgelehnt).toEqual([]);
-  expect((await page.request.get(`/api/export/${new Date().getFullYear()}`)).status()).toBe(403);
+  expect((await page.request.get(`/api/export/${currentYear()}`)).status()).toBe(403);
   await context.close();
 });

@@ -1,8 +1,8 @@
 ---
 title: "Firmenportal: alle Firmen auf einer Seite"
 description: >-
-  Das Firmenportal zeigt alle Instanzen auf einer Seite: einrichten, Anmeldung, Kennzahlen und die Firmenliste
-  aus einer Datei.
+  Das Firmenportal zeigt alle Instanzen auf einer Seite: einrichten, Anmeldung, die Firmenliste aus einer Datei und
+  auf Wunsch überfällige Rechnungen und die nächste Frist je Firma.
 ---
 
 # Firmenportal
@@ -11,7 +11,7 @@ Mit [SSO](installation-sso.md) braucht der Wechsel zwischen den Firmen keine [Li
 
 In Haben steht dann in der Navigation die Zeile **Zum Firmenportal**. Nennt `HABEN_FIRMEN` andere Firmen, die die Person sehen darf, ist sie stattdessen der letzte Eintrag im [Dropdown](installation-instanzen-von-hand.md#firma-wechseln). Ob jemand eine Firma sieht, entscheiden die Gruppen beim Anmeldedienst, ohne Neustart der Instanzen.
 
-Das Firmenportal hat keine Datenbank und hält keine Buchhaltungsdaten. Es kennt nur Namen, Adressen, Gruppen, Farbe und Logo der Firmen und für 15 Minuten die Sitzung der angemeldeten Person; danach fragt es den Anmeldedienst erneut.
+Das Firmenportal hat keine Datenbank und fragt keine Instanz ab. Es kennt Namen, Adressen, Gruppen, Farbe und Logo der Firmen, aber keine Beträge, Kundennamen oder Rechnungsnummern, nur auf Wunsch die [Anzahl überfälliger Rechnungen und die nächste Frist](#überfällige-rechnungen-und-nächste-frist). Die Sitzung der angemeldeten Person gilt 15 Minuten; danach fragt es den Anmeldedienst erneut.
 
 **Abmelden** meldet auch beim Anmeldedienst ab, wenn er das anbietet (Keycloak ja, Authelia nicht). Die Grenze für Anmeldeversuche zählt wie in Haben je Client-Adresse aus `X-Forwarded-For` ([Eigener Reverse Proxy](installation-reverse-proxy.md#eigener-reverse-proxy)).
 
@@ -59,3 +59,46 @@ Kommen oft Firmen dazu, legst du die Liste in eine Datei. Änderungen daran gelt
 - **Angemeldete Personen** meldet das Firmenportal beim nächsten Aufruf neu an, meist ohne Rückfrage, wenn sich Namen, Adressen, Gruppen oder die Reihenfolge ändern.
 - **Logos** neuer Firmen lädt es mit der Liste; lege das Bild deshalb vor dem Eintrag in `logos/` ab. Tauschst du nur ein Bild aus, genügt `docker compose restart`.
 - **Mit dem Werkzeug** bleibst du bei `PORTAL_FIRMEN`: `portal` schreibt die Variable selbst und bricht ab, wenn die `.env` eine Datei nennt.
+
+## Überfällige Rechnungen und nächste Frist
+
+Auf Wunsch steht unter jeder Firma, wie viele Rechnungen überfällig sind, welche Frist als nächste ansteht und von wann der Stand ist. Das sieht nur, wer die Firma im Firmenportal sieht.
+
+Die Angaben liest das Firmenportal aus einer Datei neben `compose.yml`. Aktualisiere zuerst die Instanzen, mit dem Werkzeug vorher auch [das Werkzeug](installation-instanzen-uebergabe.md#werkzeug-aktualisieren); ältere liefern keine Angaben.
+
+1. Ergänze in `compose.yml` unter `volumes` die Zeile `- ./anstehend:/anstehend:ro`; in neuen Vorlagen steht sie schon auskommentiert da.
+2. Trage in die `.env` des Firmenportals `PORTAL_ANSTEHEND_FILE=/anstehend/firmen.json` ein.
+3. Lass die Datei schreiben, mit dem [Werkzeug](installation-instanzen-werkzeug.md#mit-dem-werkzeug) durch `portal`, sonst durch ein [eigenes Skript](#datei-ohne-werkzeug-schreiben).
+4. Starte das Firmenportal mit `docker compose pull && docker compose up -d`, erst jetzt: Fehlt das Verzeichnis `anstehend/`, legt Docker es als root an.
+
+Danach lässt du `portal` oder dein Skript [etwa stündlich laufen](installation-instanzen-uebergabe.md#firmenportal-regelmäßig-abgleichen). Neue Angaben gelten nach wenigen Sekunden, ohne Neustart.
+
+- **Alte Angaben:** Sind sie älter als 24 Stunden, blendet das Firmenportal sie aus. Antwortet eine Instanz nicht, behält `portal` ihren letzten Stand.
+- **Welche Frist:** die früheste offene unter [Fristen](fristen.md), auch eine überfällige. Es fehlen Vorauszahlungen zur Einkommen-, Körperschaft- und Gewerbesteuer, weil Haben nicht weiß, ob sie festgesetzt oder schon bezahlt sind, und Kündigungstage von Verträgen, weil deren Name den Vertragspartner nennen kann.
+- **Datei fehlt oder ist fehlerhaft:** Die Firmen stehen ohne Angaben da, bei einem einzelnen fehlerhaften Eintrag nur diese eine. Der Grund steht im Log (`docker compose logs firmenportal`).
+- **Abschalten:** Halte ein eigenes Skript an, lösche `PORTAL_ANSTEHEND_FILE` aus der `.env` und die Zeile `- ./anstehend:/anstehend:ro` aus `compose.yml`, starte mit `docker compose up -d` und lösche das Verzeichnis `anstehend/`.
+
+### Datei ohne Werkzeug schreiben
+
+In der Datei steht je Adresse der Firma, wie sie in `PORTAL_FIRMEN` steht, was `haben status --json` in ihrer Instanz unter `anstehend` nennt:
+
+```json
+{
+  "https://nord.example.de": {
+    "stand": "2027-01-05T13:00:00.000Z",
+    "ueberfaelligeRechnungen": 3,
+    "naechsteFrist": { "name": "Umsatzsteuer-Voranmeldung Dezember 2026", "tag": "2027-01-11" }
+  }
+}
+```
+
+`naechsteFrist` ist `null`, wenn keine Frist offen ist. Für Instanzen in den Verzeichnissen `nord` und `werkstatt` neben dem des Firmenportals genügt dieses Skript, aufgerufen im Verzeichnis des Firmenportals, auch von cron (es braucht `jq`). Eine Instanz, die nicht antwortet, steht bis zum nächsten Lauf ohne Angaben da. Bekommt eine Firma die Adresse einer anderen, rufst du das Skript gleich auf, sonst stehen dort noch deren Angaben:
+
+```sh
+mkdir -p anstehend
+for firma in nord werkstatt; do
+  (cd "../$firma" && timeout -k 5 60 docker compose exec -T app haben status --json) |
+    jq --arg adresse "https://$firma.example.de" '{($adresse): .anstehend}'
+done | jq -s 'add // {}' > anstehend/firmen.neu
+chmod 755 anstehend && chmod 644 anstehend/firmen.neu && mv anstehend/firmen.neu anstehend/firmen.json
+```

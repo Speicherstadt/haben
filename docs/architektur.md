@@ -122,7 +122,7 @@ Die Browser-Erweiterung „Haben für Mein ELSTER“ (Manifest V3): Sie trägt W
 
 ### apps/firmenportal
 
-Das Firmenportal über den Instanzen der eigenen Firmen (#504), ein eigener Container ohne Datenbank. Es meldet über OpenID Connect an (`openid-client`, Authorization Code mit PKCE), zeigt die Firmen aus `PORTAL_FIRMEN` oder `PORTAL_FIRMEN_FILE`, in deren Inhaber-Gruppe die Person ist, und leitet zur Anmeldung der Instanz weiter.
+Das Firmenportal über den Instanzen der eigenen Firmen (#504), ein eigener Container ohne Datenbank. Es meldet über OpenID Connect an (`openid-client`, Authorization Code mit PKCE), zeigt die Firmen aus `PORTAL_FIRMEN` oder `PORTAL_FIRMEN_FILE`, in deren Inhaber-Gruppe die Person ist, und leitet zur Anmeldung der Instanz weiter. Es fragt keine Instanz: Überfällige Rechnungen und nächste Frist (#4220) liest es aus `PORTAL_ANSTEHEND_FILE`, die `portal` aus `haben status --json` schreibt.
 
 Die Regeln für Firmen und Gruppen teilt es mit Haben über `packages/core/src/firmen.ts`. Sitzung, Abmelden, CSP und Begrenzung stehen in den Kommentaren unter `apps/firmenportal/src/`; die Einrichtung unter [Firmenportal](installation-firmenportal.md#firmenportal).
 

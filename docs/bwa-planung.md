@@ -37,7 +37,7 @@ Unter **Nicht eingeplant** steht mit Grund, was nicht zählt:
 - Hast du einen Vertrag bisher direkt vom Bankkonto ohne Beleg gebucht, erkennt Haben ihn am Namen im Kontoauszug oder an der IBAN des Kontakts.
 
     Weicht beides vom Dauerbeleg ab, ist die Kostenart eine andere oder der Betrag um mehr als ein Viertel anders, zählt der Vertrag doppelt.
-- Ein stornierter Beleg eines Dauerbelegs und eine stornierte wiederkehrende Rechnung zählen ohne Ersatz weiter mit.
+- Ein stornierter Beleg eines Dauerbelegs und eine stornierte wiederkehrende Rechnung zählen ohne Ersatz weiter mit. Gibt es eine Neuerfassung, zählt der Termin einmal, mit dem Betrag und Datum des Belegs, der in die Periode eintritt; das gilt auch für eine ältere Neuerfassung, die die Vorlage nicht trägt.
 - Kommen für ein Darlehen keine Raten mehr, obwohl noch etwas offen ist, bleibt es bei den Zinsen des Vorjahres.
 - Bei mehreren [Betrieben](buchhaltung-betriebe.md#vorsteuerabzug-je-betrieb) mit unterschiedlichem Vorsteuerabzug gilt für künftige Belege der Abzug aus den Firmendaten.
 - Nach einer Umstellung des Wirtschaftsjahres passen die Monate nicht mehr. Haben weist darauf hin; lösche den Plan und leg ihn neu an, solange sich das Jahr noch planen lässt. Danach ist ein gelöschter Plan endgültig weg.

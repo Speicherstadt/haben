@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { wechseltageSetzen } from "../../db/test-protokoll.ts";
+import { kleinunternehmerGespeichertAm } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { today as heute } from "../../today.ts";
 
@@ -73,10 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Übernahme offener Belege: Kleinunternehmer a
    */
   async function kleinunternehmerAb2026(kontenrahmen: string, versteuerung: string) {
     await firma(kontenrahmen, versteuerung, false);
-    await sql`update company set kleinunternehmer = true`;
-    const [wechsel] = await sql<{ id: number }[]>`select id::int from kleinunternehmer_changes where kleinunternehmer order by id desc limit 1`;
-    if (!wechsel) throw new Error("Der Wechsel zum Kleinunternehmer fehlt.");
-    await wechseltageSetzen(sql, { [wechsel.id]: "2026-01-10" });
+    await kleinunternehmerGespeichertAm(sql, "2026-01-10");
   }
 
   async function beleg(values: {

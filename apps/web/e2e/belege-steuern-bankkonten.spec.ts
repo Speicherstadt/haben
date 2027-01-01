@@ -4,7 +4,7 @@ import { testClient } from "../src/server/test-db-client.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { pruefeDateiZumAbrufstichtag } from "./bank-datei-abruf.ts";
 import { direktBuchen, wegWaehlen } from "./bank-panel.ts";
-import { day } from "./daten.ts";
+import { day, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, dkb, durchlaufSeite, kontoVerbinden, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { waehleKategorie } from "./kategorie.ts";
@@ -379,7 +379,7 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await expect(panel.getByText(/Direkt: Telefon \([0-9]{4}\)/)).toBeVisible();
 
   // Gebucht auf das Sachkonto des Kontos, nicht auf die Bank
-  await go(`/konten/${sachkonto}`);
+  await go(`/konten/${sachkonto}?jahr=${YEAR}`);
   await expect(page.getByRole("main")).toContainText("Kontoführung Rücklage");
   await expect(page.getByRole("main")).toContainText("4,50");
 
@@ -403,13 +403,16 @@ test("Eigenes Sachkonto je Bankkonto: anlegen auf 1201 bzw. 1801, die Zahlung st
   await kontonamePruefen(sachkonto, `Bank (${name})`);
 });
 
+/** Der Monat, in dem oben gebucht wird: bis zum 19. Februar ist es nicht der laufende */
+const BUCHUNGEN = `/buchungen?jahr=${YEAR}&monat=${Number(day(0).slice(5, 7))}`;
+
 /** Kontenblatt, Saldenliste, Journal, manuelle Buchung und Schnellsuche, dazu am Handy ohne seitliches Scrollen (#3761) */
 async function kontonamePruefen(sachkonto: string, bezeichnung: string) {
-  await go(`/konten/${sachkonto}`);
+  await go(`/konten/${sachkonto}?jahr=${YEAR}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${sachkonto} ${bezeichnung}`);
-  await go("/konten");
+  await go(`/konten?jahr=${YEAR}`);
   await expect(page.getByRole("row").filter({ hasText: sachkonto })).toContainText(bezeichnung);
-  await go("/buchungen");
+  await go(BUCHUNGEN);
   const buchung = page.getByRole("row").filter({ hasText: "Telefon" }).filter({ hasText: sachkonto });
   await expect(buchung.first()).toContainText(bezeichnung);
   await buchung.first().getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
@@ -417,7 +420,7 @@ async function kontonamePruefen(sachkonto: string, bezeichnung: string) {
 
   const groesse = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const pfad of ["/buchungen", "/konten", `/konten/${sachkonto}`]) {
+  for (const pfad of [BUCHUNGEN, `/konten?jahr=${YEAR}`, `/konten/${sachkonto}?jahr=${YEAR}`]) {
     await go(pfad);
     await expect(page.getByRole("main")).toContainText(sachkonto);
     expect(await page.evaluate(() => document.documentElement.scrollWidth), pfad).toBeLessThanOrEqual(375);

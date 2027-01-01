@@ -26,6 +26,8 @@ Mit der Dauerfristverlängerung gibst du jede Voranmeldung einen Monat später a
 
 Auf der Seite **Umsatzsteuer** steht dafür in **Fristen und Zeitraum ändern** der Bereich **Dauerfristverlängerung &lt;Jahr&gt;**.
 
+Ist in Haben noch nie eine Verlängerung eingetragen, schlägt die Seite sie vor, solange ein Antrag für das Jahr möglich ist, bei monatlicher Abgabe mit der Sondervorauszahlung dafür. **Zum Antrag** öffnet den Bereich; hast du sie schon, trägst du sie dort ein. **Nicht mehr vorschlagen** stellt den Hinweis endgültig ab; wechselst du später zwischen monatlicher und vierteljährlicher Abgabe, kommt er für die neue Abgabeart noch einmal. Kleinunternehmer sehen ihn nicht, ebenso wenig, wer [die Meldungen der Steuerberatung überlässt](einrichtung-elster.md#wenn-die-steuerberatung-die-meldungen-abgibt).
+
 Eine Verlängerung, deren Sondervorauszahlung schon übermittelt oder gezahlt ist, beendest du erst zum Folgejahr: Die Sondervorauszahlung wird in der letzten Voranmeldung angerechnet, für die die Verlängerung gilt (§ 48 Abs. 4 UStDV).
 
 Endet sie doch im Lauf des Jahres, klärst du die Anrechnung mit dem Finanzamt.

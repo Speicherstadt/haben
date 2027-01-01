@@ -1,10 +1,11 @@
 import { parseArgs } from "node:util";
+import { datenbankFehler } from "./datenbank-fehler.ts";
 
 /**
  * Befehl `haben` im Image (Wrapper /usr/local/bin/haben, gebaut mit `bun build` im Containerfile):
  *
- *   haben status                Version, ERiC, letzte Sicherung und Speicher
- *   haben status --json         dasselbe als JSON mit dem Zeichen der Firma, für deploy/instanzen/haben-instanzen.ts
+ *   haben status                Version, ERiC, letzte Sicherung und Speicher, mit --json für Skripte; hier nur in der Hilfe,
+ *                               deploy/haben.sh startet dafür instanzstatus/status-cli.ts
  *   haben kennzeichen           das Logo der Firma als Bytes nach stdout (#1036)
  *   haben dateien-aufraeumen    verwaiste Dateien anzeigen oder löschen (#2834)
  *   haben dateien-umstellen     Belegdateien nach STORAGE_ENCRYPTION_KEY ver- oder entschlüsseln, Schlüssel wechseln (#3434)
@@ -21,7 +22,6 @@ const HILFE = `Aufruf: haben status [--json]
 
 /** Befehle aus einem oder mehr Wörtern; ob sie --json kennen */
 const BEFEHLE: Record<string, { json: boolean }> = {
-  status: { json: true },
   kennzeichen: { json: false },
   "dateien-aufraeumen": { json: false },
   "dateien-umstellen": { json: false },
@@ -48,30 +48,11 @@ function argumente(): { befehl: string | undefined; json: boolean; loeschen: boo
   }
 }
 
-/** Nur der Fehlercode, auch aus dem Fehler, den Drizzle um den von postgres legt: die Meldungen enthalten Verbindungsangaben */
-function datenbankFehler(text: string, error: unknown): void {
-  const e = error as { code?: unknown; cause?: { code?: unknown } } | null;
-  const code = e?.code ?? e?.cause?.code;
-  console.error(`${text}; ist die Datenbank erreichbar?${typeof code === "string" ? ` (${code})` : ""}`);
-  process.exitCode = 1;
-}
-
 const args = argumente();
 if (args?.hilfe) {
   console.log(HILFE);
-} else if (args?.befehl === "status") {
-  // Erst hier: Die Datenbank prüft beim Laden die Umgebung, Hilfe und Aufruffehler gehen auch ohne
-  const { closeDatabase } = await import("../../db/index.ts");
-  const { betriebsStatus, statusAlsText } = await import("./status.ts");
-  try {
-    const status = await betriebsStatus();
-    console.log(args.json ? JSON.stringify(status) : statusAlsText(status));
-  } catch (error) {
-    datenbankFehler("Der Stand konnte nicht gelesen werden", error);
-  } finally {
-    await closeDatabase();
-  }
 } else if (args?.befehl === "kennzeichen") {
+  // Erst hier: Die Datenbank prüft beim Laden die Umgebung, Hilfe und Aufruffehler gehen auch ohne
   const { closeDatabase } = await import("../../db/index.ts");
   const { kennzeichenAusgeben } = await import("./kennzeichen.ts");
   try {

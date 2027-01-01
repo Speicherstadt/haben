@@ -1,4 +1,4 @@
-import { type FintsTestbank, startFintsTestbank } from "@haben/import/fints-testbank";
+import { camtBericht, type FintsTestbank, startFintsTestbank } from "@haben/import/fints-testbank";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fetchFromFields, storedFetchFrom } from "../../../lib/bank-connect.ts";
@@ -170,6 +170,17 @@ describe.skipIf(!testDatabaseUrl)("„Zugang ändern“ mit gewähltem Abruftag 
       await abgebrochen([STEUER, RUECKLAGE]);
       expect(await imFormular()).toBe("2026-09-01");
       expect(await abrufTage(() => absenden([STEUER, RUECKLAGE]))).toMatchObject({ [RUECKLAGE]: begann });
+    });
+
+    it.each(["2026-06-30", "2026-10-21"])("behält beim Wiederanhaken trotz einzelnem FinTS-Kontostand vom %s den gewählten Abruftag", async (tag) => {
+      bank.zustand.camt = true;
+      bank.zustand.camtXml[RUECKLAGE] = [camtBericht(RUECKLAGE, { saldo: "500,00", tag }).replace(/<Bal>.*?<\/Bal>/, "")];
+      expect(await absenden([RUECKLAGE], UMZUG)).toMatchObject({ art: "fertig", ok: true, neu: 0 });
+      bank.zustand.camtXml[STEUER] = [camtBericht(STEUER, { saldo: true, tag: HEUTE })];
+      expect(await absenden([STEUER], "2026-09-01")).toMatchObject({ art: "fertig", ok: true });
+      expect(await absenden([STEUER, RUECKLAGE])).toMatchObject({ art: "fertig", ok: true });
+      const tage = bank.zustand.anfragen.filter((a) => a.segmente.includes("HKCAZ") && a.iban === RUECKLAGE).map((a) => a.von);
+      expect(tage).toEqual([UMZUG, UMZUG]);
     });
 
     it("nimmt den neu gewählten Jahresbeginn auch für ein wieder angehaktes Konto, auch nach einem Abbruch", async () => {

@@ -10,7 +10,8 @@ import { abrechnungLesen, abrechnungsRichtung, abrechnungSchema, mitMinusGedruck
 import { betraegeLesen, mitVorzeichen, vorzeichenJeSatz } from "./extraction-betraege.ts";
 import { belegzeilen } from "./extraction-positionen.ts";
 import { steuerbehandlungVorschlag } from "./extraction-steuerbehandlung.ts";
-import { belegbetrag, eigenerSatzHinweis, satzFehltHinweis } from "./steuersatz-lesen.ts";
+import { BEITRAGSRECHNUNG_ANWEISUNG, VERSICHERUNGSTEUER_ANWEISUNG, versicherungsteuerHinweis } from "./extraction-versicherungsteuer.ts";
+import { belegbetrag, satzFehltHinweis, satzHinweise } from "./steuersatz-lesen.ts";
 
 /*
  * Gemeinsamer Teil der KI-Auslesung für alle Anbieter: Schema der Antwort, Anweisung und die Umwandlung in Belegfelder
@@ -25,7 +26,7 @@ import { belegbetrag, eigenerSatzHinweis, satzFehltHinweis } from "./steuersatz-
 const steuersatzSchema = z
   .string()
   .describe(
-    "Ausgewiesener Umsatzsteuersatz in Prozent als Dezimaltext ohne Prozentzeichen, z. B. 19, 7.8 oder 20; immer 0, wenn der Beleg keine Umsatzsteuer ausweist; leerer Text nur, wenn er Umsatzsteuer ausweist, ihr Satz aber fehlt oder nicht lesbar ist",
+    "Ausgewiesener Umsatzsteuersatz in Prozent als Dezimaltext ohne Prozentzeichen, z. B. 19, 7.8 oder 20; immer 0, wenn der Beleg keine Umsatzsteuer ausweist; leerer Text nur, wenn er Umsatzsteuer ausweist, ihr Satz aber fehlt oder nicht lesbar ist; Versicherungsteuer ist keine Umsatzsteuer",
   );
 
 /** Festes Schema für die KI-Auslesung; Beträge als Dezimaltext, gerundet wird erst in toFields. */
@@ -33,7 +34,7 @@ export const extractionSchema = z.object({
   lieferant: z.string().nullable().describe("Name des Rechnungsstellers"),
   lieferantUstId: z.string().nullable().describe("USt-IdNr. des Rechnungsstellers, z. B. DE123456789"),
   // Nur als Vorschlag für den neuen Kontakt (#329, #330), die IBAN auch für den Hinweis auf eine Abweichung (#487), nie in
-  // einer Überweisung; ältere Antworten ohne die Felder gelten
+  // einer Überweisung, das Land auch für den auf ausländische Steuer (#4480); ältere Antworten ohne die Felder gelten
   lieferantIban: z.string().nullable().default(null).describe("IBAN des Rechnungsstellers für die Zahlung, genau wie auf dem Beleg, sonst null"),
   lieferantIbanFundstelle: z
     .string()
@@ -173,6 +174,7 @@ Beträge gibst du mit zwei Nachkommastellen an, so wie sie auf dem Beleg stehen;
 Die IBAN des Rechnungsstellers nur, wenn sie als dessen Bankverbindung auf dem Beleg steht, nicht die des Empfängers oder aus einem Lastschrifttext; dazu den Textausschnitt, in dem sie steht.
 Die Anschrift des Rechnungsstellers (Straße mit Hausnummer, Postleitzahl, Ort, Ländercode nach ISO 3166-1) und seine E-Mail-Adresse nur, wenn sie als dessen Angaben auf dem Beleg stehen, nicht die des Empfängers; fehlt eine Angabe, setze null.
 Weise die Beträge je Umsatzsteuersatz aus. steuersatz ist der Satz, den der Beleg nennt, als Zahl ohne Prozentzeichen, etwa 19, 7, 7.8 oder 20. Übernimm ihn, wie er dasteht, auch einen früheren, einen ermäßigten oder einen ausländischen; ersetze ihn nie durch einen anderen Satz und beurteile nicht, ob er zulässig ist. Weist der Beleg für einen Betrag keine Umsatzsteuer aus, ist steuersatz 0. Weist er Umsatzsteuer aus, nennt aber ihren Satz nicht oder ist er nicht lesbar, setze steuersatz auf einen leeren Text, nicht auf 0, und rate ihn nicht. Das gilt für betraege und positionen. Wenn der Beleg nur einen Bruttobetrag und den Steuersatz nennt, rechne als Ausnahme Netto und Steuer daraus, auf zwei Nachkommastellen gerundet.
+${VERSICHERUNGSTEUER_ANWEISUNG}
 Jede Betragszeile trägt ihr eigenes Vorzeichen: eine Gutschrift, eine Erstattung oder ein Abzug mindert den Betrag und bekommt vorzeichen: minus, alle anderen plus. Sind alle Zeilen des Belegs Gutschriften, sind alle Zeilen minus, auch wenn der Beleg sie positiv druckt; steht eine Gutschrift neben einer Leistung, trägt die Leistung plus und die Gutschrift minus. Das gilt je Steuersatz: stehen eine Leistung und eine Gutschrift mit demselben Steuersatz auf dem Beleg, führe sie in einer Zeile, zieh die Gutschrift vom Netto ab und lass die Zeile das Vorzeichen des Ergebnisses tragen. Steht auf einer Rechnung eine Position ohne ausgewiesene Umsatzsteuer (Gutschrift, Leistung Dritter) neben Zeilen mit Steuer, führe sie als eigene Zeile zu 0 % auf: eine Gutschrift mit vorzeichen: minus, eine Leistung mit plus; stehen beide ohne Umsatzsteuer da, saldiere sie in der einen Zeile zu 0 % mit dem Vorzeichen des Ergebnisses. Sie mindert oder erhöht den Aufwand, berührt die Vorsteuer aber nicht.
 Trage außerdem die Zeilen des Belegs in positionen ein, so wie sie dastehen: je Zeile eine kurze Beschreibung (Produkt- oder Leistungsname), den Steuersatz und den Nettobetrag dieser Zeile. Die Zeilen eines Steuersatzes müssen zusammen genau den Nettobetrag ergeben, den du für diesen Satz in betraege nennst; weicht es ab, prüfe die Zeilen noch einmal. Stehen in einem Satz eine Leistung und eine Gutschrift mit demselben Steuersatz, trage sie hier als eine Zeile mit dem saldierten Betrag ein; eine Position ohne ausgewiesene Umsatzsteuer gehört nicht dazu, führe sie als eigene Zeile zu 0 % auf, auch wenn sie zwischen den Zeilen einer Leistung mit Steuer steht. Ordne also erst jede Zeile nach dem Beleg ihrem Satz zu und saldiere dann je Satz, auch zu 0 %: eine Leistung Dritter und eine Gutschrift, beide ohne Umsatzsteuer, ergeben eine Zeile zu 0 %. Lässt der Beleg keine Zeilen erkennen (etwa nur eine Summe), setze positionen auf null und fülle nur betraege. Steht auf dem Beleg ein Abschlagsplan mit gleich hohen Raten (etwa „12 Abschläge“, „monatlich“, „Menge × Betrag“), trage jede Rate als eigene Zeile in positionen ein, mit dem Netto dieser einen Rate und demselben Steuersatz; die Zeilen ergeben zusammen die Jahressumme. Nenne in betraege das Netto der Jahressumme und in brutto die Summe aller Raten, nicht die einzelne Rate. Erfinde keine Zeilen, um eine Summe zu treffen.
 Bei einer Abrechnung über einen Zeitraum (Jahresabrechnung, Betriebskosten-, Nebenkosten- oder Abschlagsabrechnung) trage die Zeilen in abrechnung ein: die Kosten des Zeitraums als aufwand, die geleisteten Vorauszahlungen und Abschläge je Zeile in zahlungen und den Saldo, den der Beleg selbst nennt (Guthaben, Nachzahlung, Restbetrag), ohne Minus; nur bei einem Storno nimmst du das gedruckte Minus auch an aufwand, zahlungen und saldo mit. Sonst setze abrechnung auf null. Als betraege und als brutto nimm bei einer solchen Abrechnung den Saldo, nicht die Kosten, sonst zählen die Abschläge doppelt. Die Kostenzeilen trägst du trotzdem in positionen ein, je Kostenart eine Zeile mit Beschreibung, Steuersatz und Nettobetrag, so wie der Beleg sie druckt; für sie gilt die Summenregel aus positionen nicht, denn sie ergeben zusammen den Aufwand des Zeitraums und nicht den Saldo — Netto plus Steuer der Zeilen muss den Aufwand ergeben. Nennt der Beleg nur eine Kostensumme ohne einzelne Kostenarten, setze positionen auf null. Bei einer Abrechnung lass istGutschrift false und setze das Vorzeichen nicht am Belegkopf: der Rechenweg aus Aufwand und Zahlungen entscheidet, ob der Saldo ein Guthaben (minus) oder eine Nachzahlung (plus) ist. Ein Storno druckt die Beträge mit Minus — nimm es dann an aufwand, zahlungen und saldo mit, und die Richtung kehrt sich um.
@@ -180,7 +182,7 @@ Wähle die passende Ausgabenkategorie:
 ${CATEGORY_LIST}
 Steht ein Reverse-Charge-Hinweis auf dem Beleg (Steuerschuldnerschaft des Leistungsempfängers, Art. 196 MwStSystRL, „0 % USt. ausgewiesen“, „reverse charge“), dann setze reverseCharge: eu bei einem Rechnungssteller im EU-Ausland, drittland bei einem Dritten Land, ig_erwerb bei Ware aus der EU, bau bei einem Rechnungssteller in Deutschland, der eine Bauleistung abrechnet (Hinweis auf § 13b UStG, etwa Montage, Einbau, Abbruch oder Reparatur an einem Gebäude). Die Beträge bleiben wie auf dem Beleg, also mit 0 % USt.; Haben rechnet die Steuer aus dem Netto. Wähle für sonstige Leistungen in diesem Fall fremdleistung statt sonstiges.
 Beschreibe Unklarheiten kurz im Feld hinweis.
-Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Kündigt ein Anschreiben nur eine künftige Zahlung an (Abschlag, Rate, Vorschreibung) und rechnet keine Leistung ab, etwa eine Vertragsbestätigung, ein Willkommensschreiben oder ein Abschlagsplan ohne Entgelt und ohne ausgewiesene Steuer, dann setze kuenftigeForderung auf true; nennt ein Abschlagsplan dagegen ein Entgelt und die darauf entfallende Steuer, setze kuenftigeForderung auf false: Er ist die Rechnung über die Abschläge (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV) und bleibt ein Beleg, auch ohne eigene Rechnungsnummer; nennt er ein Entgelt, aber keine Steuer (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer false, ohne sie true; Setze abschlagszahlung auf true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt, auch ein Abschlagsplan mit Entgelt und ausgewiesener Steuer oder ein Anschreiben zum ersten Abschlag, und auf false, wenn es eine erbrachte Leistung abrechnet (Jahres- oder Schlussrechnung, Lieferung, Arbeitszeit) oder eine Ratenzahlung über eine erbrachte Lieferung ist; abschlagszahlung trägt nur den Hinweis am Beleg und ändert die Einordnung nicht; ausgenommen ist nur der Hinweis: Bei einer Zeitraum-Abrechnung (abrechnung) trägt der Beleg den Hinweis nicht; eine Abschlagsrechnung ist ebenso ein Beleg: Sie rechnet eine Leistung ab und trägt ein Rechnungsdatum, auch wenn sie die Vertrags- oder Kundennummer zusätzlich druckt. Eine Vertrags-, Kunden-, Zähler- oder Geschäftsnummer ist keine Rechnungsnummer: Setze rechnungsnummer nur, wenn der Beleg sie als Rechnungsnummer druckt, sonst null und die Nummer in die Liste vertragsnummer; trage dort alle Vertrags-, Kunden-, Zähler- und Geschäftsnummern ein, die das Dokument nennt, jede so, wie sie gedruckt steht; druckt ein Anschreiben eine Nummer nur als Referenz, obwohl es keine Leistung abrechnet und kein Rechnungsdatum trägt, ist das keine Rechnungsnummer; das Datum eines Anschreibens ist kein Belegdatum. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat.`;
+Ist das Dokument gar keine Rechnung und kein Beleg, etwa Allgemeine Geschäftsbedingungen, eine Widerrufsbelehrung, ein Angebot, ein Katalog oder Werbung, ein Lieferschein oder eine Zustellbestätigung ohne Beträge oder das Prüfprotokoll zu einer E-Rechnung, dann setze keinBeleg auf true und nenne in hinweis in einem Satz, was es ist. Kündigt ein Anschreiben nur eine künftige Zahlung an (Abschlag, Rate, Vorschreibung) und rechnet keine Leistung ab, etwa eine Vertragsbestätigung, ein Willkommensschreiben oder ein Abschlagsplan ohne Entgelt und ohne ausgewiesene Steuer, dann setze kuenftigeForderung auf true; nennt ein Abschlagsplan dagegen ein Entgelt und die darauf entfallende Steuer, setze kuenftigeForderung auf false: Er ist die Rechnung über die Abschläge (§ 14 Abs. 4 UStG mit § 31 Abs. 1 UStDV) und bleibt ein Beleg, auch ohne eigene Rechnungsnummer; nennt er ein Entgelt, aber keine Steuer (etwa als Kleinunternehmer), entscheidet die eigene Rechnungsnummer: mit eigener Nummer false, ohne sie true; Setze abschlagszahlung auf true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt, auch ein Abschlagsplan mit Entgelt und ausgewiesener Steuer oder ein Anschreiben zum ersten Abschlag, und auf false, wenn es eine erbrachte Leistung abrechnet (Jahres- oder Schlussrechnung, Lieferung, Arbeitszeit) oder eine Ratenzahlung über eine erbrachte Lieferung ist; abschlagszahlung trägt nur den Hinweis am Beleg und ändert die Einordnung nicht; ausgenommen ist nur der Hinweis: Bei einer Zeitraum-Abrechnung (abrechnung) trägt der Beleg den Hinweis nicht; eine Abschlagsrechnung ist ebenso ein Beleg: Sie rechnet eine Leistung ab und trägt ein Rechnungsdatum, auch wenn sie die Vertrags- oder Kundennummer zusätzlich druckt. Eine Vertrags-, Kunden-, Zähler- oder Geschäftsnummer ist keine Rechnungsnummer: Setze rechnungsnummer nur, wenn der Beleg sie als Rechnungsnummer druckt, sonst null und die Nummer in die Liste vertragsnummer; trage dort alle Vertrags-, Kunden-, Zähler- und Geschäftsnummern ein, die das Dokument nennt, jede so, wie sie gedruckt steht; druckt ein Anschreiben eine Nummer nur als Referenz, obwohl es keine Leistung abrechnet und kein Rechnungsdatum trägt, ist das keine Rechnungsnummer; das Datum eines Anschreibens ist kein Belegdatum. Jede Rechnung, Quittung, Gutschrift und jeder Kassenbon ist ein Beleg, auch eine Rechnung, die der Empfänger selbst ausgestellt hat. ${BEITRAGSRECHNUNG_ANWEISUNG}`;
 
 /** Anfang des Hinweises am Beleg, wenn die KI ein Dokument nicht für einen Beleg hält (#2353) */
 export const KEIN_BELEG_HINWEIS = "Laut KI kein Beleg";
@@ -230,6 +232,18 @@ function rueckfallHinweis(belegSign: 1 | -1, gross: Cents | null, sum: Cents, an
 export function ausgeleseneWaehrung(waehrung: string) {
   const code = waehrung.trim().toUpperCase();
   return code === "€" || code === "EURO" ? "EUR" : code.slice(0, 10);
+}
+
+/**
+ * Was der Beleg sich merkt (#3005): die drei Zeilen und die Summe der Kostenpositionen. Ohne gelesene Zeilen bleibt die
+ * Kostensumme der Aufwand — dann gibt es keine Aufstellung, gegen die die Maske sie halten könnte. Die Steuer je Satz
+ * kommt aus der Summe des Satzes, nicht aus je Zeile gerundeter Steuer (`betraegeAusPositionen`, dieselbe Rechnung wie
+ * beim Buchen und in der Maske): Vier Zeilen zu 19 % mit 266,83 € Netto ergeben 317,53 €, nicht 317,54 €, und die
+ * angezeigte Kostensumme bleibt die Zahl, die der Beleg nennt.
+ */
+function mitKostensumme(merker: AbrechnungMerker, zeilen: ReturnType<typeof belegzeilen>, netto: boolean): AbrechnungMerker {
+  if (zeilen === null) return { ...merker, kostensumme: merker.aufwand };
+  return { ...merker, kostensumme: Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + (netto ? 0 : satz.tax), 0)) };
 }
 
 /** Wandelt die Modellantwort in Belegfelder um und prüft die Summen. */
@@ -293,13 +307,8 @@ export function toFields(extraction: Extraction): ExtractedFields {
     serviceFrom: isoDate(extraction.leistungVon ?? null),
     serviceTo: isoDate(extraction.leistungBis ?? null),
   };
-  const eigenerSatz = eigenerSatzHinweis(
-    amounts.map((a) => a.taxRate),
-    taxRateDate(daten, today()),
-    currency,
-  );
   // Bei § 13b und Erwerb gibt es keine Bestätigung nach § 24 UStG und am Beleg keine 0 %
-  if (eigenerSatz && !netto) warnings.push(eigenerSatz);
+  if (!netto) warnings.push(...satzHinweise(amounts, taxRateDate(daten, today()), currency, { ustId: supplierUstId, land: extraction.lieferantLand }));
   if (currency !== "EUR") warnings.push(`Währung ${currency}: bitte den Umrechnungskurs eintragen`);
   const hinweis = extraction.hinweis?.trim().slice(0, 500) ?? "";
   if (!keinBeleg && hinweis) warnings.push(hinweis);
@@ -312,20 +321,9 @@ export function toFields(extraction: Extraction): ExtractedFields {
     abrechnung: merker ? { aufwand: merker.aufwand, kostenSign: mitMinusGedruckt(extraction.abrechnung?.aufwand) ? -1 : 1, netto } : null,
     warnings,
   });
-  // Was der Beleg sich merkt (#3005): die drei Zeilen und die Summe der Kostenpositionen. Ohne gelesene Zeilen bleibt die
-  // Kostensumme der Aufwand — dann gibt es keine Aufstellung, gegen die die Maske sie halten könnte. Die Steuer je Satz
-  // kommt aus der Summe des Satzes, nicht aus je Zeile gerundeter Steuer (`betraegeAusPositionen`, dieselbe Rechnung wie
-  // beim Buchen und in der Maske): Vier Zeilen zu 19 % mit 266,83 € Netto ergeben 317,53 €, nicht 317,54 €, und die
-  // angezeigte Kostensumme bleibt die Zahl, die der Beleg nennt.
-  const gemerkt: AbrechnungMerker | null = merker
-    ? {
-        ...merker,
-        kostensumme:
-          zeilen === null
-            ? merker.aufwand
-            : Math.abs(betraegeAusPositionen(zeilen).reduce<Cents>((total, satz) => total + satz.net + (netto ? 0 : satz.tax), 0)),
-      }
-    : null;
+  // Wer 0 % nicht buchen kann (§ 13b, Erwerb), dem rät der Hinweis nicht dazu; bei einer Abrechnung zählen auch die Kostenzeilen
+  const versicherungsteuer = netto ? null : versicherungsteuerHinweis(extraction.kategorie, gelesen, zeilen);
+  if (versicherungsteuer) warnings.push(versicherungsteuer);
   // Summieren sich die Betragszeilen zu null, trägt keine von ihnen eine Richtung: dann entscheidet der Rechenweg der
   // Abrechnung, nicht das Kennzeichen „Gutschrift zu unseren Gunsten“ (#3062). Ohne Abrechnung bleibt es beim Belegkopf.
   const kopfRichtung = summeAllerZeilen === 0 ? (abrechnungsRichtung(extraction.abrechnung) ?? belegSign) : Math.sign(summeAllerZeilen);
@@ -341,7 +339,7 @@ export function toFields(extraction: Extraction): ExtractedFields {
     reverseCharge,
     amounts,
     ...(zeilen === null ? {} : { positionen: zeilen }),
-    abrechnung: gemerkt,
+    abrechnung: merker && mitKostensumme(merker, zeilen, netto),
     // Mit dem Vorzeichen aus `kopfRichtung` (#2485; bei Nullsumme der Rechenweg, #3062); `mitVorzeichen`, damit ein
     // Gesamtbetrag von 0 nicht als −0 herauskommt.
     statedGross: gross === null ? gerechnet : mitVorzeichen(gross, kopfRichtung),

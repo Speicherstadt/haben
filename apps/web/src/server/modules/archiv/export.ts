@@ -10,6 +10,7 @@ import { procedureMarkdown } from "../verfahrensdoku/index.ts";
 import { mitIndexXml } from "./beschreibung.ts";
 import { csv } from "./csv.ts";
 import { auditCsv, pruefwertText } from "./export-audit.ts";
+import { benutzerCsv } from "./export-benutzer.ts";
 import { bankFiles } from "./export-bank.ts";
 import { bookingFiles } from "./export-bookings.ts";
 import { tripLogFiles, tripLogPostingsFile } from "./export-fahrtenbuch.ts";
@@ -75,7 +76,7 @@ export function exportFilename(year: number, now = new Date()): string {
 
 /**
  * Kalenderjahre mit Belegen, Buchungen, Umsätzen oder Meldungen (jahr.ts), absteigend; das laufende und das vorige Jahr sind
- * immer dabei. Für den DATEV-Export; jedes Jahr mit Inhalt im Archiv nennt archivJahre (vollexport-jahre.ts).
+ * immer dabei. Die Auswahl für Jahresarchiv und DATEV-Export stellen archivJahre und datevJahre zusammen (vollexport-jahre.ts).
  */
 export async function exportYears(now = new Date()): Promise<number[]> {
   // Kalenderjahr: das Archiv ist nach Kalenderjahren geordnet (jahr.ts)
@@ -152,7 +153,9 @@ async function* yearFiles(year: number, now: Date, problems: string[], leser: Ar
   yield* masterDataFiles(year, company, accounts);
 
   // Änderungsprotokoll, seitenweise gelesen ----------------------------------
-  yield { path: "protokoll/audit.csv", content: auditCsv(year, leser), compress: true };
+  const kennungen = new Set<string>();
+  yield { path: "protokoll/audit.csv", content: auditCsv(year, leser, kennungen), compress: true };
+  yield { path: "protokoll/benutzer.csv", content: await benutzerCsv(year, kennungen), compress: true };
   yield { path: "protokoll/pruefwert.txt", content: encoder.encode(await pruefwertText(year, now, leser)), compress: true };
   yield { path: "protokoll/versionen.csv", content: csv(VERSIONEN_HEADER, await versionenFuerArchiv(year)), compress: true };
 

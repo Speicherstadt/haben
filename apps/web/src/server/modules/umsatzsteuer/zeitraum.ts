@@ -38,7 +38,7 @@ import { gemeldeteZmZeitraeume } from "./zm-gemeldet.ts";
 import { zmJahrGrenzen } from "./zm-jahr.ts";
 
 /*
- * Voranmeldungszeitraum je Jahr (§ 18 Abs. 2 UStG). Das Finanzamt legt ihn fest; Haben speichert, was der Nutzer einträgt,
+ * Voranmeldungszeitraum je Jahr (§ 18 Abs. 2 UStG). Haben speichert, was der Nutzer einträgt,
  * und schlägt aus der Steuer des Vorjahres einen Zeitraum vor. Gesendete Voranmeldungen bleiben, wie sie sind: Eine
  * Einstellung, zu der eine gesendete nicht mehr passt, lehnt Haben ab, ebenso solange eine solche unterwegs oder ungeklärt ist
  * (#4294): Sonst gingen dieselben Umsätze für Monat und Quartal hinaus.
@@ -227,7 +227,7 @@ export interface FrequencyOverview {
 }
 
 /**
- * Einstellung und Vorschlag für ein Jahr, für die Seite der Voranmeldung. Beginn der Tätigkeit ist das Gründungsdatum der
+ * Einstellung und Vorschlag für ein Jahr, für Voranmeldung, Übersicht und Fristen-Mail. Beginn der Tätigkeit ist das Gründungsdatum der
  * Firmendaten, Buchungen davor ändern ihn nicht (#3879); sonst die erste Buchung. Beginnen die Bücher mit einer Eröffnung,
  * ist er unbekannt.
  */

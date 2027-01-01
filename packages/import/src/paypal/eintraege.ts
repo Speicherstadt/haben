@@ -28,6 +28,12 @@ const PAYPAL_NICHT_UNTERSTUETZT = "Ereignis nicht unterstützt";
 const EINBEHALTUNGEN = new Set(["T1500", "T1501", "T1105"]);
 const BANKGUTSCHRIFT: [MovementKind, string] = ["adjustment", "Bank Deposit to PP Account"];
 
+/** Ereigniscode, unter dem PayPal Geld vom Bankkonto gutschreibt, etwa aus der Lastschrift zu einem Einkauf */
+export const BANKGUTSCHRIFT_CODE = "T0300";
+
+/** Gutschrift vom Bankkonto auf dem PayPal-Konto; mit negativem Betrag ist der Code keine */
+export const istBankgutschrift = ({ eventCode, amount }: { eventCode?: string | undefined; amount: number }) => eventCode === BANKGUTSCHRIFT_CODE && amount > 0;
+
 /** T-Code → Art und Beschreibung wie in der [T-Code-Tabelle](https://developer.paypal.com/reports/reference/t-codes); die Beschreibung ist die Spalte „Type“ des Exports (auf Englisch) */
 const CODES: Record<string, [MovementKind, string]> = {
   T0000: ["payment", "General payment"],
@@ -138,8 +144,8 @@ export function classify(transactions: PayPalTransaction[], window: PayPalWindow
     const first = codeOf.get(tx.id);
     if (first === undefined) codeOf.set(tx.id, tx.eventCode);
     const eventId = first === undefined || first === tx.eventCode ? tx.id : `${tx.id}/${tx.eventCode || "ohne-code"}`;
-    // T0300 ist eine Gutschrift auf dem PayPal-Konto. Wie in der CSV zählt sie bei Guthabenwirkung auch ausstehend.
-    const bankgutschrift = tx.eventCode === "T0300" && tx.amount > 0;
+    // Wie in der CSV zählt eine Bankgutschrift bei Guthabenwirkung auch ausstehend
+    const bankgutschrift = istBankgutschrift(tx);
     // T0400 mit negativem Betrag ist die Rücküberweisung einer Erstattung aufs Bankkonto (#2509), in der CSV „Allgemeine Abbuchung“
     const ausstehendeAuszahlung = tx.eventCode === "T0400" && tx.amount < 0;
     // T0403 mit negativem Betrag und Status R ist die Sofortabbuchung vom PayPal-Guthaben aufs Bankkonto (#3489), in der CSV

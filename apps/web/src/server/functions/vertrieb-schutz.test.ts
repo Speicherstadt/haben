@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-start", async (orig) => {
 type Fn = (a: { data: unknown; context: unknown }) => Promise<any>;
 const context = { user: { id: "vertrieb-user", role: "vertrieb", name: "V" } };
 
-describe.skipIf(!testDatabaseUrl)("„vertrieb“ sieht keine IBAN des Kunden (#607)", () => {
+describe.skipIf(!testDatabaseUrl)("Was „vertrieb“ in den Detailansichten nicht sieht (#607)", () => {
   let sql: postgres.Sql;
   let invoices: typeof import("../modules/rechnungen/index.ts");
   let contactId: string;
@@ -77,5 +77,32 @@ describe.skipIf(!testDatabaseUrl)("„vertrieb“ sieht keine IBAN des Kunden (#
     });
     const detail = await (quotes.getQuoteDetail as unknown as Fn)({ data: saved.id, context });
     expect(detail.contact.iban).toBeNull();
+  }, 60_000);
+
+  it("die Detailansicht eines Angebots nennt „vertrieb“ keine Mail zur Auftragsbestätigung auf Abruf (#4386)", async () => {
+    const { id: entwurfId } = await invoices.createQuoteDraft("test-user", {
+      contactId,
+      issueDate: "2026-09-01",
+      validUntil: "2026-09-30",
+      serviceFrom: null,
+      serviceTo: null,
+      note: "",
+      lines: [{ description: "Beratung", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }],
+    });
+    const { id } = await invoices.finalizeQuote("test-user", entwurfId);
+    await invoices.setQuoteDecision("test-user", id, "angenommen");
+    for (const kind of ["angebot", "auftragsbestaetigung"]) {
+      const [mail] =
+        await sql`insert into mail_log (kind, recipient, quote_id, subject, ok) values (${kind}, 'a@nordwerk.example', ${id}, 'Betreff', true) returning id`;
+      await sql`insert into mail_bounces (mail_log_id, recipient, reported_at) values (${mail!.id}, 'a@nordwerk.example', now())`;
+    }
+    const { getQuoteDetail } = await import("./quotes.ts");
+    const mailarten = async (role: string) => {
+      const detail = await (getQuoteDetail as unknown as Fn)({ data: id, context: { user: { ...context.user, role } } });
+      const arten = (mails: { kind: string }[]) => mails.map((mail) => mail.kind).sort();
+      return { verlauf: arten(detail.mails), unzustellbar: arten(detail.undelivered) };
+    };
+    expect(await mailarten("inhaber")).toEqual({ verlauf: ["angebot", "auftragsbestaetigung"], unzustellbar: ["auftragsbestaetigung"] });
+    expect(await mailarten("vertrieb")).toEqual({ verlauf: ["angebot"], unzustellbar: [] });
   }, 60_000);
 });

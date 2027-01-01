@@ -1,5 +1,5 @@
 # Firmenportal (#504, Stufe 2): Anmeldung per SSO und Links auf die Instanzen der eigenen Firmen. Keine Datenbank,
-# keine Buchhaltungsdaten. Kontext ist das Wurzelverzeichnis des Repositorys (wegen bun.lock und packages/core):
+# keine Beträge, Kundennamen oder Rechnungsnummern. Kontext ist das Wurzelverzeichnis des Repositorys (wegen bun.lock und packages/core):
 #   docker build -f apps/firmenportal/Containerfile -t haben-firmenportal .
 FROM docker.io/oven/bun:1.5.0-slim AS build
 WORKDIR /app

@@ -1,5 +1,6 @@
+import { addDays } from "@haben/core";
 import { expect, type Locator, test } from "@playwright/test";
-import { day, SESSION } from "./daten.ts";
+import { currentDay, SESSION } from "./daten.ts";
 import { editorAbschnittOeffnen } from "./editor-abschnitte.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { HANDY } from "./kopfzeile.ts";
@@ -25,6 +26,8 @@ const abstandTerminEnde = (zeile: Locator) =>
   });
 
 const datum = (iso: string) => iso.split("-").reverse().join(".");
+/** Von heute aus, nicht mit day(): Termine und Fristen rechnet Haben ab heute, day(60) wäre Mitte Februar schon vorbei */
+const inTagen = (tage: number) => addDays(currentDay(), tage);
 
 test("Verträge: über die Auswertungen öffnen, Fixkosten bis zum Dauerbeleg", async ({ page }) => {
   await gehe(page, "/auswertungen");
@@ -46,7 +49,7 @@ test("Verträge: über die Auswertungen öffnen, Fixkosten bis zum Dauerbeleg", 
 
 test("Verträge: eine jährliche Rechnung zählt mit einem Zwölftel, steht vor dem Ende oben und inaktiv nicht mehr da", async ({ page }) => {
   const name = "Hosting mit Ende";
-  const url = await vorlageAnlegen(page, { name, preis: "240,00", intervall: "jährlich", naechste: day(20), letzte: day(60) });
+  const url = await vorlageAnlegen(page, { name, preis: "240,00", intervall: "jährlich", naechste: inTagen(20), letzte: inTagen(60) });
   try {
     await gehe(page, "/auswertungen/vertraege");
     const einnahmen = page.getByRole("region", { name: "Feste Einnahmen" });
@@ -56,7 +59,7 @@ test("Verträge: eine jährliche Rechnung zählt mit einem Zwölftel, steht vor 
     await expect(zeile.getByRole("cell", { name: "240,00 €", exact: true })).toBeVisible();
     await expect(zeile.getByRole("cell", { name: "20,00 €", exact: true })).toBeVisible();
     await expect(zeile.locator(".status-label")).toHaveText("Endet bald");
-    await expect(zeile.locator(".status-detail")).toHaveText(`am ${datum(day(60))}`);
+    await expect(zeile.locator(".status-detail")).toHaveText(`am ${datum(inTagen(60))}`);
 
     await page.setViewportSize(HANDY);
     await expect(zeile.locator(".vertrag-monat")).toBeInViewport({ ratio: 1 });
@@ -81,11 +84,11 @@ test("Verträge: eine jährliche Rechnung zählt mit einem Zwölftel, steht vor 
 
 test("Laufzeit und Kündigung (#4050): an der Vorlage eintragen, unter Fristen getrennt sehen, abhaken und das Ende eintragen", async ({ page }) => {
   const name = "Wartung mit Laufzeit";
-  const [ende, kuendigenBis] = [datum(day(60)), datum(day(46))];
-  const url = await vorlageAnlegen(page, { name, preis: "89,00", naechste: day(20) });
+  const [ende, kuendigenBis] = [datum(inTagen(60)), datum(inTagen(46))];
+  const url = await vorlageAnlegen(page, { name, preis: "89,00", naechste: inTagen(20) });
   try {
     const laufzeit = await editorAbschnittOeffnen(page, "Laufzeit und Kündigung");
-    await laufzeit.getByLabel("Mindestlaufzeit bis (optional)", { exact: true }).fill(day(60));
+    await laufzeit.getByLabel("Mindestlaufzeit bis (optional)", { exact: true }).fill(inTagen(60));
     // Ohne Kündigungsfrist speichert die Vorlage nicht, der Fehler steht am Feld
     await page.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(laufzeit.getByLabel("Kündigungsfrist (optional)", { exact: true })).toHaveAccessibleDescription(/Kündigungsfrist fehlt/);

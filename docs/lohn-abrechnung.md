@@ -35,7 +35,7 @@ Der Entwurf zeigt Brutto, Steuern, den Anteil zur Sozialversicherung, Netto, Aus
 
 - solange Anschrift oder Steuer-ID fehlen, im Minijob zusätzlich Versicherungsnummer, Personengruppe oder Beitragsgruppen,
 - wenn die Stammdaten seit dem Entwurf geändert sind;
-- wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen).
+- wenn die Rechnung jetzt ein anderes Ergebnis ergäbe, etwa weil sich das Bundesland in den Firmendaten geändert hat (Kirchensteuersatz, Pflegeversicherung in Sachsen) oder Haben nach einem Update anders rechnet.
 
 Im letzten Fall rechnest du den Entwurf neu.
 

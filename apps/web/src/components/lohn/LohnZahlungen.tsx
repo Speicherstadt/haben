@@ -159,12 +159,18 @@ export function LohnZahlungen({ name, data }: { name: string; data: Data }) {
         </p>
       ) : (
         <>
-          {data.nurNochOffen !== null && (
+          {data.nurNochOffen !== null && data.nurNochOffen > 0 && (
             <div className="banner" role="note">
               <Icon name="alert" />
               <span>
                 Für {name} sind laut Buchhaltung nur noch {formatEuro(data.nurNochOffen)} Lohn offen. Prüfe vor dem Überweisen, was schon bezahlt ist.
               </span>
+            </div>
+          )}
+          {data.nurNochOffen === 0 && (
+            <div className="banner banner-info" role="note">
+              <Icon name="info" />
+              <span>Laut Buchhaltung ist der Lohn für {name} bereits bezahlt.</span>
             </div>
           )}
           <KontoUndDatum accounts={data.accounts} today={data.today} executionDate={executionDate} onExecutionDate={setDatum} />

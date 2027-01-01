@@ -10,7 +10,7 @@ import {
   ustIdProblem,
 } from "@haben/core";
 import { ustIdImportProblem } from "./csv-import/contacts.ts";
-import { type CsvEncoding, type CsvEncodingChoice, decodeCsvBytes, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from "./csv-import/read.ts";
+import { type CsvEncoding, type CsvEncodingChoice, decodeCsvBytes, decodeWholeCsv, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS } from "./csv-import/read.ts";
 import { formulaProblem, parseImportCountry, parseImportTelefon } from "./csv-import/values.ts";
 import { isDatevFile, normalizeName, splitLines } from "./datev.ts";
 
@@ -182,7 +182,7 @@ export function parseDatevStammdaten(bytes: Uint8Array, encoding: CsvEncodingCho
   if (bytes.length === 0) return { ok: false, error: "Die Datei ist leer." };
   if (bytes.length > MAX_IMPORT_BYTES) return { ok: false, error: "Die Datei ist größer als 5 MB." };
   if (!isDatevFile(bytes)) return { ok: false, error: "Keine DATEV-Datei: Kopfzeile beginnt nicht mit EXTF." };
-  const decoded = decodeCsvBytes(bytes, encoding);
+  const decoded = decodeWholeCsv(bytes, encoding);
   if ("error" in decoded) return { ok: false, error: decoded.error };
   const [head, columns, ...data] = splitLines(decoded.text);
   const problem = headerProblem((head?.fields ?? []).map((f) => f.trim()));

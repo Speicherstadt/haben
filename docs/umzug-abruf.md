@@ -23,9 +23,9 @@ Entferne den Zugang nach dem Umzug in Haben. Das löscht ihn nur in Haben; wider
 
 Es läuft immer nur ein Abruf, gleich aus welcher Quelle. Der Abruf hält die Grenzen der API ein und dauert bei einigen hundert Belegen eine Weile.
 
-- **Kontakte:** Gibt es in Haben schon einen Kontakt mit demselben Namen (Groß- und Kleinschreibung egal), der nicht aus derselben Quelle stammt, verknüpft Haben ihn, statt einen zweiten anzulegen; er behält seine Angaben. Der Fortschritt zählt das unter „verknüpft“.
+- **Kontakte:** Gibt es in Haben schon einen Kontakt mit demselben Namen (Groß- und Kleinschreibung egal), der nicht aus derselben Quelle stammt, verknüpft Haben ihn, statt einen zweiten anzulegen; er behält seine Angaben, je nach Programm kommen fehlende dazu. Der Fortschritt zählt das unter „verknüpft“.
 - **Belege:** Beträge rechnet Haben in Cent um; maßgeblich sind Brutto und Steuer des Belegs, Netto ergibt sich daraus. Entwürfe bleiben draußen.
-- **Fortsetzen:** Ein neuer Abruf überspringt alles, was schon im Archiv liegt, und holt fehlende Belege und Dateien nach. Bei sevDesk trägt er auch den [Zahlungsstand](sevdesk-zahlungen.md#zahlungen) nach.
+- **Fortsetzen:** Ein neuer Abruf überspringt alles, was schon im Archiv liegt, und holt fehlende Belege und Dateien nach. Bei sevDesk trägt er auch den [Zahlungsstand](sevdesk-zahlungen.md#zahlungen) nach, bei Lexware Office dazu [inzwischen gebuchte Belege](lexoffice.md#weiterer-abruf).
 
 Der Schritt ist erledigt, wenn ein Lauf fertig und die Liste der fehlgeschlagenen Belege leer ist.
 
@@ -45,7 +45,7 @@ Fehlt einem Beleg eine Datei, hält Haben fest, warum. Belegansicht, Abgleich un
 | Stand | Wann | Was du tust |
 | --- | --- | --- |
 | Abruf fehlgeschlagen | Das alte Programm nennt eine Datei, gibt sie aber nicht heraus | **Erneut abrufen** |
-| Anhang fehlt | Das PDF ist da, das XML der E-Rechnung kam mit Fehler | **Erneut abrufen** |
+| Anhang fehlt | Das PDF ist da, das XML der E-Rechnung fehlt | **Erneut abrufen**. Bei Lexware Office kannst du das XML auch [nachreichen](lexoffice.md#xml-von-xrechnungen); bei eigenen XRechnungen aus einer Sicherung geht nur das |
 | Ohne Datei | Der Beleg kam ohne Datei | Datei im alten Programm anhängen und **Erneut abrufen**, bei einem Export neu hochladen; bestätigen lässt sich das nicht |
 | Ohne Datei, zu prüfen | sevDesk nennt am Beleg keine Datei | In sevDesk nachsehen; gibt es wirklich keine, in der Belegansicht bestätigen |
 | Ohne Datei, bestätigt | Du hast es bestätigt | Nichts; zählt im Abgleich getrennt |

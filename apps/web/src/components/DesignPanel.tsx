@@ -102,6 +102,8 @@ const SWITCHES = [
   { key: "customerNumber", label: "Kundennummer" },
   { key: "itemNumber", label: "Artikelnummer", positions: true },
   { key: "vatColumn", label: "Spalte USt je Position", positions: true },
+  // Nur in den Einstellungen: Neben dem Blatt einer Rechnung änderte der Schalter nichts, der Lieferschein hat keine Gestaltung daneben
+  { key: "receiptConfirmation", label: "Empfangsbestätigung auf Lieferscheinen", positions: true, settingsOnly: true },
 ] as const;
 
 /** Ziffern und Eurozeichen, wie sie auf dem Beleg stehen; nur zum Ansehen, kein Teil des Namens */
@@ -221,7 +223,7 @@ export function DesignOptionFields({
       <section>
         <h3>Auf dem Blatt</h3>
         <div>
-          {SWITCHES.filter((entry) => positions || !("positions" in entry)).map(({ key, label }) => {
+          {SWITCHES.filter((entry) => (positions || !("positions" in entry)) && !(onPreview && "settingsOnly" in entry)).map(({ key, label }) => {
             const entry = hint(key);
             const box = (
               <label key={key} className="checkbox">

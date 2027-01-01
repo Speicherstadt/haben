@@ -24,7 +24,7 @@ Bei Zahlungsziel 0 ist die Rechnung am Rechnungsdatum fällig, auch an einem Woc
 Unter der Summe steht ein Satz zur Zahlung:
 
 - **Standard:** „Bitte überweisen Sie den Betrag bis zum … unter Angabe der Rechnungsnummer.“ [Skonto](#skonto) folgt dahinter.
-- **Eigene Sätze:** Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten auf Deutsch und Englisch anpassen.
+- **Eigene Sätze:** Unter **Einstellungen › Belegtexte** kannst du die Sätze für Überweisung, Lastschrift, bereits bezahlte Rechnungen, Storno, Korrektur und Skonto sowie den Schlusssatz von Angeboten und Auftragsbestätigungen auf Deutsch und Englisch anpassen.
 
     Speichern geht erst, wenn alle Pflichtplatzhalter mindestens einmal vorkommen. Zum Standardtext kehrst du zurück, indem du den eigenen Text leerst und speicherst.
 

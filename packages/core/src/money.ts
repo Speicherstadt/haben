@@ -34,6 +34,11 @@ export function formatEuro(cents: Cents): string {
   return `${formatDecimal(cents)}\u00a0€`;
 }
 
+/** Für Hinweise im Fließtext, bei vollen Euro ohne Nachkommastellen. */
+export function formatEuroKurz(cents: Cents): string {
+  return formatEuro(cents).replace(",00", "");
+}
+
 /**
  * 123456 in der Währung eines Belegs → „1.234,56 €“ oder „1.234,56 CHF“, mit geschütztem Leerzeichen.
  * Für Beträge, die in einer Fremdwährung stehen können (Rechnung und Angebot, #355, #2063); Euro-Beträge nimmt formatEuro.

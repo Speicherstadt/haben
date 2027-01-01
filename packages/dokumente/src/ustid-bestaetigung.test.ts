@@ -90,15 +90,15 @@ describe("Antwort des BZSt als PDF", () => {
     expect(data.anfrage.at(-1)).toEqual({ label: "ID der Antwort", value: "–" });
   });
 
-  it("erzeugt ein PDF, qualifiziert und einfach", () => {
+  it("erzeugt ein PDF, qualifiziert und einfach", async () => {
     for (const doc of [qualifiziert, { ...qualifiziert, art: "einfach" as const }]) {
-      const pdf = buildUstidBestaetigungPdf(doc);
+      const pdf = await buildUstidBestaetigungPdf(doc);
       expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
     }
   });
 
   it("Titel als Überschrift H1 und im Fenster (#2399, #2497)", async () => {
-    expect(await lesbar(buildUstidBestaetigungPdf(qualifiziert))).toEqual({
+    expect(await lesbar(await buildUstidBestaetigungPdf(qualifiziert))).toEqual({
       h1: [ustidBestaetigungPdfData(qualifiziert).title],
       bilder: [],
       fenstertitel: true,

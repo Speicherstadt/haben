@@ -92,6 +92,10 @@ Ist ein abgeschlossenes Jahr erst [im offenen berichtigt](rechnungen-verrechnen.
 
 Je Bankkonto rechnet Haben vom Anfangssaldo des ersten Kontoauszugs mit Salden. Dazu kommen die im Journal gebuchten Zahlungen und der noch offene Teil der Umsätze bis zum Ende des letzten Auszugs mit Salden. Das Ergebnis vergleicht Haben mit dessen Endsaldo.
 
+Bei [FinTS](bank-abruf.md#ab-welchem-tag) zählt für den Beginn der erste Buchungstag des Abrufs. Bei übersprungenen Dubletten kennt Haben nur die Anzahl. Es berücksichtigt entsprechend viele der jüngsten damals schon bekannten Umsätze im Zeitraum. Ein reiner Endsaldo ohne Buchungen dient erst ab dem Folgetag als Anfangssaldo.
+
+Ältere Umsätze, die du per CSV nachholst, stecken schon im Anfangssaldo. Hat die Datei eigene Salden, kann der Abgleich mit ihr beginnen. Auch bei früheren Abrufen bleiben Zuordnungen und Buchungen unverändert.
+
 Umsätze von Hand in diesem Zeitraum zählen mit. Ein als Umsatz eingetragener Kontostand zählt deshalb doppelt ([Anfangsbestand](bank-von-hand.md#anfangsbestand)).
 
 ## EÜR, je Jahr

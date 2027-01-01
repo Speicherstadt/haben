@@ -72,7 +72,7 @@ docker compose cp backup:/backups "$kopie"
 ls "$kopie/snapshots"
 ```
 
-Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an:
+Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an. Mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) hältst du vorher genauso `podman-auto-update.timer` an, denn er startet das Backup mit.
 
 ```sh
 systemctl --user disable --now haben-backup.timer
@@ -98,7 +98,7 @@ Bring die Kopie auf einen anderen Rechner oder Datenträger, an den der Server n
 Starte das Backup erst wieder, wenn die Kopie vollständig ist, denn der nächste Lauf räumt im Repository auf:
 
 - **Compose:** `docker compose start backup`
-- **Quadlets:** `systemctl --user enable --now haben-backup.timer`
+- **Quadlets:** `systemctl --user enable --now haben-backup.timer`, mit automatischen Updates auch `podman-auto-update.timer`
 - **Kubernetes:** `helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml`
 
 ## Wiederherstellen

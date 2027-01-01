@@ -58,6 +58,7 @@ const EMPTY = {
   kz89: 0,
   kz93: 0,
   kz61: 0,
+  kz62: 0,
   otherPurchases: 0,
 };
 

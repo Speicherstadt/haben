@@ -24,8 +24,8 @@ const GIRO = "DE12500105170648489890";
 const ZWEITKONTO = "DE02120300000000202051";
 /** Tag relativ zu heute in Deutschland; darf auch im Vorjahr liegen, weil der erste Abruf ab AB fragt und nicht ab Jahresbeginn */
 const tag = (offset: number) => addDays(currentDay(), offset);
-/** „Umsätze abrufen ab“ bei der Testbank */
-const AB = tag(-40);
+/** „Umsätze abrufen ab“ bei der Testbank, nie der Jahresbeginn: Den schickt das Formular als Vorgabe nicht mit (lib/bank-connect.ts) */
+const AB = tag(-40).endsWith("-01-01") ? tag(-41) : tag(-40);
 
 /** Folgeabrufe beginnen sieben Tage vor dem letzten Abruf: Bis auf die Miete liefert die Bank jeden Umsatz jedes Mal wieder */
 const MIETE: EbUmsatz = { tag: tag(-20), betrag: "-595.00", name: "Hausverwaltung Nord", zweck: "Miete Büro", ref: "G1" };
@@ -40,7 +40,7 @@ const testbank = {
       key: "giro",
       iban: GIRO,
       produkt: "Girokonto",
-      umsaetze: [{ tag: tag(-41), betrag: "-1.00", name: "Vor dem Abruf", zweck: "nicht holen", ref: "G0" }, MIETE, RECHNUNG, OHNE_REFERENZ, VORGEMERKT],
+      umsaetze: [{ tag: addDays(AB, -1), betrag: "-1.00", name: "Vor dem Abruf", zweck: "nicht holen", ref: "G0" }, MIETE, RECHNUNG, OHNE_REFERENZ, VORGEMERKT],
     },
   ],
 };

@@ -15,16 +15,18 @@ import {
   undeliveredMails,
   undeliveredMailsOf,
   mailsForInvoice,
+  manualDispatchesFor,
   ratenHindernis,
   ratenzahlungenZu,
   scheduledMailOf,
+  empfaengerFehlt,
 } from "../modules/rechnungen/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { bankkontoStand } from "../../lib/kontenkarten.ts";
 import { ausbuchbarerRest, invoicePaymentList, listAccounts, listWriteOffs, zahlungVonHandMoeglich } from "../modules/bank/index.ts";
-import { buchungenZu } from "../modules/buchhaltung/index.ts";
+import { datumsstand, buchungenZu } from "../modules/buchhaltung/index.ts";
 import { openPositions, umsatzImMonat } from "../modules/auswertungen/index.ts";
 import { deliverSoon, deliveryForInvoice } from "../modules/ablage/index.ts";
 import { serviceEntriesOfInvoice } from "../modules/leistungen/index.ts";
@@ -128,7 +130,9 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
         // Ein Zahlungsdienstleister steht hier weiter ohne Stand; ein Bankkonto wie auf seiner Karte (#2735)
         balance: a.purpose === "zahlungsdienstleister" ? (a.lastImport?.closingBalance ?? null) : bankkontoStand(a),
         balanceDate: a.lastImport?.periodTo ?? null,
-        /** Der Stand ist kein Endsaldo eines Imports, sondern Anfangsbestand plus Umsätze (#2735) */
+        /** Nennt der neueste Import keinen Kontostand: woher der Stand kommt (#4343) */
+        bankstand: a.letzterBankstand,
+        /** Der Stand ist kein Endsaldo der Bank, sondern Anfangsbestand plus Umsätze (#2735) */
         balanceFromOpening: a.lastImport?.closingBalance == null && a.providerOpening !== null,
       })),
     };
@@ -146,6 +150,7 @@ async function invoiceEditorContext(role: string, status: "draft" | "final") {
   ]);
   return {
     ...context,
+    datumsstand: role === "inhaber" && status === "draft" ? await datumsstand() : null,
     kostenstellen,
     // Aufwandskonten gehören zur Buchhaltung, die „vertrieb“ nicht sieht
     erloeskonten: eigeneKonten.accounts.filter((konto) => istErtragEltern(konto.parentCategory)),
@@ -192,6 +197,8 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
     const { found: result, attachments, version } = await invoiceWithVersion(data);
     if (!result || !siehtRechnung(context.user.role, result.invoice.status)) throw notFound();
     const issues = result.invoice.status === "draft" && siehtPruefhinweise(context.user.role, result.invoice) ? await finalizeIssues(data) : [];
+    // Vor dem Festschreiben bzw. Stornieren: Nennt der Beleg statt des Empfängers den Sammelkontakt (#4486)?
+    const ohneEmpfaenger = context.user.role === "inhaber" && (await empfaengerFehlt(result.invoice));
     // Hinweis statt Sperre (#694): Der Leistungsmonat kann in einer schon übermittelten Voranmeldung liegen.
     const leistungsmonat = await leistungsmonatHinweisFuer(result.invoice);
     // Mahnungen und ob die Rechnung gerade überfällig ist (offen und Fälligkeit vorbei)
@@ -205,6 +212,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
       ...(await replacementReferences(result)),
       assistant: await assistantName(result.invoice),
       issues,
+      empfaengerFehlt: ohneEmpfaenger,
       abzugVeraltet: await abzugVeraltet(result.invoice, result.lines),
       ...(context.user.role === "inhaber" ? await correctionDetails(result.invoice) : { correctionBasis: null, correctionRemainder: null }),
       leistungsmonat,
@@ -218,6 +226,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
           ? await listDeliveryNotes({ invoiceId: data })
           : [],
       mails: result.invoice.status === "final" ? await mailsForInvoice(data) : [],
+      manualDispatch: (await manualDispatchesFor([data])).get(data) ?? null,
       scheduledMail: result.invoice.status === "final" ? await scheduledMailOf({ kind: "rechnung", id: data }) : null,
       undelivered: result.invoice.status === "final" ? await undeliveredMailsOf({ kind: "rechnung", id: data }) : [],
       /** Weitergabe an das Dokumentenarchiv (Einstellungen › Export) */
@@ -328,7 +337,7 @@ export const copyInvoiceAsDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
-    const draft = await copyInvoice(context.user.id, data, today());
+    const draft = await copyInvoice(context.user.id, data, today(), { dateOnFinalize: true });
     return { id: draft.id };
   });
 
@@ -336,7 +345,7 @@ export const copyInvoiceAsReplacementDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
-    const draft = await copyInvoice(context.user.id, data, today(), { replacement: true });
+    const draft = await copyInvoice(context.user.id, data, today(), { replacement: true, dateOnFinalize: true });
     return { id: draft.id };
   });
 

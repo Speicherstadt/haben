@@ -12,7 +12,7 @@ import { takeOver } from "./legacy-open-uebernahme.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { db, schema } from "../../db/index.ts";
 import { latestFileStates } from "./dateistand.ts";
-import { effectivePayDate, effectivePayment, effectivePositions, effectiveStatus } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectivePositions, effectiveStatus, gueltigeFassung } from "../auswertungen/index.ts";
 import { importedTaxTreatment } from "./legacy-import-tax.ts";
 import { accountingTypeUnclear, effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 
@@ -54,7 +54,8 @@ async function shownCutoff(requested?: string | null): Promise<TakeoverCutoff> {
 
 /**
  * Rechnungen, Eingangsbelege und Gutschriften aus Lexoffice oder sevDesk, die am Stichtag offen waren und in Haben bezahlt
- * werden, dazu heute offene nach dem Stichtag, Einnahmebelege (je mit Grund, nicht übernehmbar) und schon übernommene.
+ * werden, dazu heute offene nach dem Stichtag, Einnahmebelege und Abschlagsrechnungen (je mit Grund, nicht übernehmbar) und
+ * schon übernommene.
  */
 export async function openLegacyItems(requestedCutoff?: string | null): Promise<OpenLegacyItem[]> {
   return itemsAt((await legacyTakeoverCutoff(requestedCutoff)).date);
@@ -100,6 +101,7 @@ async function openItemVouchers() {
       .where(
         and(
           ne(schema.lexofficeVouchers.source, "sevdesk-export"),
+          gueltigeFassung("lexoffice_vouchers"),
           or(inArray(effectiveType("lexoffice_vouchers"), [...LISTED_TYPES]), inArray(schema.lexofficeVouchers.type, [...LISTED_TYPES])),
         ),
       )

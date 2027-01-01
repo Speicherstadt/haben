@@ -12,12 +12,13 @@ const steuerung = (weiter: () => boolean = () => true): Steuerung & { stand: num
   return { stand, weiter, fortschritt: (n) => void stand.push(n) };
 };
 type Paket = Parameters<Parameters<typeof freigeben>[0]["aufruf"]>[0];
+const frage = async () => null;
 
 describe("Festschreiben in Paketen", () => {
   it("schickt höchstens fünf Rechnungen je Aufruf, mit Lauf, geprüftem Stand und der Wahl zum Versand", async () => {
     const aufruf = vi.fn(async ({ entwuerfe }: Paket) => entwuerfe.map((e) => fertig(e.id)));
     const s = steuerung();
-    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(12), senden: false, aufruf, steuerung: s });
+    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(12), senden: false, aufruf, frage, steuerung: s });
     expect(aufruf.mock.calls.map(([paket]) => paket.entwuerfe.length)).toEqual([5, 5, 2]);
     expect(aufruf.mock.calls[0]![0]).toMatchObject({ ...LAUF, senden: false });
     expect(aufruf.mock.calls[0]![0].entwuerfe[1]).toEqual({ id: "r1", version: "v1" });
@@ -32,7 +33,7 @@ describe("Festschreiben in Paketen", () => {
         fertig(e.id, { versand: i === 0 ? { status: "gesendet" } : { status: "fehlgeschlagen", fehler: "Postfach voll" } } as Partial<Freigabe>),
       ),
     );
-    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(2), senden: true, aufruf, steuerung: steuerung() });
+    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(2), senden: true, aufruf, frage, steuerung: steuerung() });
     expect(aufruf.mock.calls[0]![0].senden).toBe(true);
     expect([...ergebnis.mailFehler]).toEqual([["r1", "Postfach voll"]]);
     expect(ergebnis).toMatchObject({ meldung: "2 Rechnungen festgeschrieben. 1 per E-Mail gesendet, 1 E-Mail gescheitert.", gelungen: false });
@@ -40,7 +41,7 @@ describe("Festschreiben in Paketen", () => {
 
   it("hält nach dem laufenden Paket an", async () => {
     const aufruf = vi.fn(async ({ entwuerfe }: Paket) => entwuerfe.map((e) => fertig(e.id)));
-    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(12), senden: false, aufruf, steuerung: steuerung(() => false) });
+    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(12), senden: false, aufruf, frage, steuerung: steuerung(() => false) });
     expect(aufruf).toHaveBeenCalledTimes(1);
     expect(ergebnis).toMatchObject({ meldung: "5 Rechnungen festgeschrieben. Angehalten.", gelungen: true });
   });
@@ -51,17 +52,50 @@ describe("Festschreiben in Paketen", () => {
         if (entwuerfe[0]!.id === `r${nach}`) throw new Error("Failed to fetch");
         return entwuerfe.map((e) => fertig(e.id));
       });
-    const sofort = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf: reisst(0), steuerung: steuerung() });
+    const sofort = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf: reisst(0), frage, steuerung: steuerung() });
     expect(sofort).toMatchObject({ ergebnis: [], gelungen: false });
     expect(sofort.meldung).toMatch(/^Abgebrochen: Failed to fetch\. Bestätigt .*können trotzdem fertig sein/);
-    const spaeter = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf: reisst(5), steuerung: steuerung() });
+    const spaeter = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf: reisst(5), frage, steuerung: steuerung() });
     expect(spaeter.ergebnis).toHaveLength(5);
     expect(spaeter.meldung).toContain("Bestätigt ist bis dahin: 5 Rechnungen festgeschrieben.");
   });
 
   it("ein Entwurf, der liegen bleibt, ist kein voller Erfolg", async () => {
     const aufruf = async () => [fertig("r0", { nummer: null, fehler: "Grund" })];
-    expect((await freigeben({ lauf: LAUF, auswahl: auswahl(1), senden: false, aufruf, steuerung: steuerung() })).gelungen).toBe(false);
+    expect((await freigeben({ lauf: LAUF, auswahl: auswahl(1), senden: false, aufruf, frage, steuerung: steuerung() })).gelungen).toBe(false);
+  });
+});
+
+describe("Entwürfe in einer abgegebenen Voranmeldung (#4413)", () => {
+  const OKTOBER = { year: 2026, month: 10, umsatzsteuer: 1_900, vorsteuer: 0 };
+  /** Jeder zweite Entwurf fragt, bis sein Zeitraum bestätigt ist */
+  const fragend = () =>
+    vi.fn(async ({ entwuerfe, voranmeldungen }: Paket) =>
+      entwuerfe.map(({ id }) =>
+        Number(id.slice(1)) % 2 === 0 && !voranmeldungen?.includes("2026-10")
+          ? fertig(id, { nummer: null, fehler: "Wartet", voranmeldungen: [OKTOBER] })
+          : fertig(id),
+      ),
+    );
+
+  it("fragt einmal für alle und schreibt danach nur die wartenden fest", async () => {
+    const aufruf = fragend();
+    const einmal = vi.fn(async () => ["2026-10"]);
+    const s = steuerung();
+    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(7), senden: false, aufruf, frage: einmal, steuerung: s });
+    expect(einmal.mock.calls).toEqual([[[OKTOBER, OKTOBER, OKTOBER, OKTOBER]]]);
+    expect(aufruf.mock.calls.slice(2).map(([paket]) => paket.entwuerfe.map((e) => e.id))).toEqual([["r0", "r2", "r4", "r6"]]);
+    expect(s.stand).toEqual([5, 7, 7]);
+    expect(ergebnis).toMatchObject({ meldung: "7 Rechnungen festgeschrieben.", gelungen: true });
+    expect(ergebnis.geaendert).toHaveLength(4);
+  });
+
+  it("lässt sie nach dem Abbrechen mit ihrem Grund liegen", async () => {
+    const aufruf = fragend();
+    const ergebnis = await freigeben({ lauf: LAUF, auswahl: auswahl(3), senden: false, aufruf, frage, steuerung: steuerung() });
+    expect(aufruf).toHaveBeenCalledTimes(1);
+    expect(ergebnis).toMatchObject({ meldung: "Eine Rechnung festgeschrieben. 2 Rechnungen nicht freigegeben.", gelungen: false, geaendert: [] });
+    expect(ergebnis.ergebnis[0]).toMatchObject({ id: "r0", fehler: "Wartet" });
   });
 });
 

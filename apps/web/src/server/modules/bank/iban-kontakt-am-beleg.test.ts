@@ -343,10 +343,9 @@ describe.skipIf(!testDatabaseUrl)("Bankverbindungen des Kontakts am Beleg (Postg
           () => "erzeugt",
           (e: Error) => e.message,
         );
-        await vi.waitFor(async () => {
-          const [warten] = await sql`select count(*)::int as n from pg_locks where not granted`;
-          expect(warten!.n).toBeGreaterThan(0);
-        }, 10_000);
+        // Nur wer auf diese Transaktion wartet, zählt: pg_locks zeigt auch die Sperren anderer Testdatenbanken
+        const wartet = () => andere`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+        await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), 10_000);
         await andere`commit`;
         expect(await ergebnis).toContain("Netzwerk Hosting GmbH: Die Bankverbindung hat sich gerade geändert");
       } finally {

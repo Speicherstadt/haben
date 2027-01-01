@@ -103,6 +103,7 @@ export const lexContactSchema = z.looseObject({
             salutation: str,
             firstName: str,
             lastName: str,
+            /** Steht laut Doku auf den Belegen ("Primary contact persons are shown on vouchers") */
             primary: bool,
             emailAddress: str,
             phoneNumber: str,
@@ -124,8 +125,12 @@ export const lexContactSchema = z.looseObject({
       other: stringList,
     })
     .nullish(),
+  /** Leitweg-ID des Kunden und unsere Lieferantennummer bei ihm (developers.lexware.io, Contacts, XRechnung) */
+  xRechnung: z.looseObject({ buyerReference: str, vendorNumberAtCustomer: str }).nullish(),
   note: str,
   archived: bool,
+  /** Nicht von der API: Angaben, die nur in der Sicherung aus der Web-Oberfläche stehen und die Haben dort nicht liest */
+  unreadInBackup: z.array(z.enum(["personen", "bankverbindung"])).nullish(),
 });
 export type LexContact = z.infer<typeof lexContactSchema>;
 
@@ -167,6 +172,10 @@ export type LexSalesDocumentType = (typeof LEX_SALES_DOCUMENT_TYPES)[number];
 /** Buchhaltungsbelege: Detail per /vouchers/{id}. */
 export const LEX_BOOKKEEPING_VOUCHER_TYPES = ["salesinvoice", "salescreditnote", "purchaseinvoice", "purchasecreditnote"] as const;
 export type LexBookkeepingVoucherType = (typeof LEX_BOOKKEEPING_VOUCHER_TYPES)[number];
+
+/** Auftragsdokumente ohne Buchung: Detail per /quotations, /order-confirmations, /delivery-notes. */
+export const LEX_ORDER_DOCUMENT_TYPES = ["quotation", "orderconfirmation", "deliverynote"] as const;
+export type LexOrderDocumentType = (typeof LEX_ORDER_DOCUMENT_TYPES)[number];
 
 export const lexVoucherListItemSchema = z.looseObject({
   id: z.string(),
@@ -273,6 +282,42 @@ export const lexSalesDocumentSchema = z.looseObject({
   relatedVouchers: z.array(z.looseObject({ id: str, voucherNumber: str, voucherType: str })).nullish(),
 });
 export type LexSalesDocument = z.infer<typeof lexSalesDocumentSchema>;
+
+/** Termine und Ausführung einer Serienvorlage; Felder und Werte: developers.lexware.io, Recurring Templates Endpoint */
+const recurringSettingsSchema = z.looseObject({
+  startDate: str,
+  endDate: str,
+  /** true: Lexware Office schreibt die Rechnung fest und verschickt sie per E-Mail */
+  finalize: bool,
+  shippingType: str,
+  /** Leistungszeitraum vor statt ab dem Rechnungsdatum */
+  retroactiveInvoice: bool,
+  /** WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, BIANNUALLY, ANNUALLY */
+  executionInterval: str,
+  nextExecutionDate: str,
+  lastExecutionDate: str,
+  lastExecutionFailed: bool,
+  /** ACTIVE, PAUSED, ENDED */
+  executionStatus: str,
+});
+
+/** Eintrag der Liste: ohne Positionen und Steuerart */
+export const lexRecurringListItemSchema = z.looseObject({
+  id: z.string(),
+  title: str,
+  address: z.looseObject({ name: str }).nullish(),
+  recurringTemplateSettings: recurringSettingsSchema.nullish(),
+});
+export type LexRecurringListItem = z.infer<typeof lexRecurringListItemSchema>;
+
+/** Serienvorlage: eine Rechnung ohne Nummer und Belegdatum, dazu Skonto und Termine */
+export const lexRecurringTemplateSchema = lexSalesDocumentSchema.omit({ voucherDate: true, paymentConditions: true }).extend({
+  paymentConditions: z
+    .looseObject({ paymentTermDuration: num, paymentDiscountConditions: z.looseObject({ discountPercentage: num, discountRange: num }).nullish() })
+    .nullish(),
+  recurringTemplateSettings: recurringSettingsSchema.nullish(),
+});
+export type LexRecurringTemplate = z.infer<typeof lexRecurringTemplateSchema>;
 
 export const lexDocumentFileSchema = z.looseObject({ documentFileId: z.string() });
 

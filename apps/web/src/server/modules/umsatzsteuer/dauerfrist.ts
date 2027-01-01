@@ -30,6 +30,7 @@ import { today } from "../../today.ts";
 import { VatError } from "./vat.ts";
 import { ladeSelbstGeschuldet } from "./selbst-geschuldet.ts";
 import { abgegebeneZeitraeume, kleinunternehmerAmMonatsende, loadFrequencies } from "./zeitraum.ts";
+import { dauerfristAnbieten } from "./dauerfrist-anbieten.ts";
 import { beginnNachAntrag, beginnVonHand, KEINE_BEI_VIERTELJAEHRLICH, type Firma } from "./dauerfrist-beginn.ts";
 import { dauerfristEuerHinweis } from "./dauerfrist-euer-hinweis.ts";
 import { ladeGezahlteSondervorauszahlungen } from "./sondervorauszahlung-gezahlt.ts";
@@ -216,6 +217,8 @@ export interface DauerfristOverview {
   /** Echt übermittelt in Haben */
   sent: boolean;
   vorschlag: SondervorauszahlungVorschlag | null;
+  /** Weist die Seite auf die Verlängerung hin (#4345)? */
+  anbieten: boolean;
   submissions: Awaited<ReturnType<typeof dauerfristSubmissions>>;
 }
 
@@ -230,9 +233,10 @@ export async function dauerfristOverview(year: number, frequencies: VatFrequency
   const beginn = await beginnNachAntrag(settings, frequencies, year, firma, heute);
   const fromMonth = beginn && fromMonthOfPeriod(frequencies, foundedOn, beginn);
   const termin = (ab: number | null) => sondervorauszahlungTermin(frequencies, year, bundesland, foundedOn, ab);
+  const frequency = dauerfristFrequency(frequencies, year, foundedOn, fromMonth);
   return {
     year,
-    frequency: dauerfristFrequency(frequencies, year, foundedOn, fromMonth),
+    frequency,
     termin: termin(fromMonth),
     active: dauerfristActive(settings, year),
     beginn,
@@ -243,6 +247,7 @@ export async function dauerfristOverview(year: number, frequencies: VatFrequency
     own: settings.find((s) => s.year === year) ?? null,
     sent: submissions.some((s) => s.kind === "send" && s.ok),
     vorschlag,
+    anbieten: await dauerfristAnbieten(settings, beginn, frequency),
     submissions,
   };
 }

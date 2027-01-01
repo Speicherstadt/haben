@@ -121,11 +121,11 @@ describe("Schalter der Gestaltung im PDF", () => {
     expect(labels(off)).not.toContain("Kundennummer");
   });
 
-  it("die Vorlage übersetzt jede Kombination zu einem PDF", () => {
+  it("die Vorlage übersetzt jede Kombination zu einem PDF", async () => {
     const pdf = (changes: Partial<LetterheadOptions>) => renderInvoicePdf(withOptions(changes));
-    const standard = pdf({});
-    const ohneMarken = pdf({ foldMarks: false });
-    const ohneSpalte = pdf({ vatColumn: false });
+    const standard = await pdf({});
+    const ohneMarken = await pdf({ foldMarks: false });
+    const ohneSpalte = await pdf({ vatColumn: false });
     expect(Buffer.from(standard.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
     expect(Buffer.compare(Buffer.from(standard), Buffer.from(ohneMarken))).not.toBe(0);
     expect(Buffer.compare(Buffer.from(standard), Buffer.from(ohneSpalte))).not.toBe(0);
@@ -145,7 +145,7 @@ function poppler(tool: string, args: string[], pdf: Uint8Array, after: string[] 
   }
 }
 
-const hasPoppler = poppler("pdffonts", [], renderInvoicePdf(sampleDocument())) !== null;
+const hasPoppler = poppler("pdffonts", [], await renderInvoicePdf(sampleDocument())) !== null;
 
 describe("Schrift der Belege", () => {
   it.each(Object.keys(LETTERHEAD_FONTS) as LetterheadFont[])("gibt der Vorlage die Familien von %s", (font) => {
@@ -165,8 +165,8 @@ describe("Schrift der Belege", () => {
     ["literata", "Literata"],
     ["lora", "Lora"],
     ["nunito-sans", "NunitoSans"],
-  ] as const)("bettet %s vollständig ein", (font, postscript) => {
-    const fonts = poppler("pdffonts", [], renderInvoicePdf(withOptions({ font })))!;
+  ] as const)("bettet %s vollständig ein", async (font, postscript) => {
+    const fonts = poppler("pdffonts", [], await renderInvoicePdf(withOptions({ font })))!;
     const lines = fonts.split("\n").slice(2).filter(Boolean);
     const mine = lines.filter((line) => line.includes(postscript));
     expect(mine.length).toBeGreaterThanOrEqual(2);
@@ -188,9 +188,9 @@ const langeZeilen = Array.from({ length: 34 }, (_, i) => ({
 }));
 
 describe("Briefpapier", () => {
-  const seitenMitBild = (backgroundPages: "erste" | "alle", mitBild = true) => {
+  const seitenMitBild = async (backgroundPages: "erste" | "alle", mitBild = true) => {
     const doc = { ...withOptions({ backgroundPages }, { lines: langeZeilen }), ...(mitBild ? { background: { data: PIXEL, format: "png" as const } } : {}) };
-    const list = poppler("pdfimages", ["-list"], renderInvoicePdf(doc))!;
+    const list = poppler("pdfimages", ["-list"], await renderInvoicePdf(doc))!;
     return (
       list
         .split("\n")
@@ -215,18 +215,18 @@ describe("Briefpapier", () => {
     expect(templateInputs({}, {})).not.toHaveProperty("background");
   });
 
-  it.skipIf(!hasPoppler)("liegt ab Werk nur auf der ersten Seite", () => {
-    expect(seitenMitBild("erste")).toEqual([1]);
+  it.skipIf(!hasPoppler)("liegt ab Werk nur auf der ersten Seite", async () => {
+    expect(await seitenMitBild("erste")).toEqual([1]);
   });
 
-  it.skipIf(!hasPoppler)("liegt auf Wunsch auf allen Seiten", () => {
-    const seiten = seitenMitBild("alle");
+  it.skipIf(!hasPoppler)("liegt auf Wunsch auf allen Seiten", async () => {
+    const seiten = await seitenMitBild("alle");
     expect(seiten.length).toBeGreaterThan(1);
     expect(seiten).toEqual([...new Set(seiten)].sort((a, b) => a - b));
   });
 
-  it.skipIf(!hasPoppler)("fehlt ohne Bild ganz", () => {
-    expect(seitenMitBild("alle", false)).toEqual([]);
+  it.skipIf(!hasPoppler)("fehlt ohne Bild ganz", async () => {
+    expect(await seitenMitBild("alle", false)).toEqual([]);
   });
 });
 
@@ -245,8 +245,8 @@ describe("Fußzeile auf dem Briefpapier", () => {
     expect(data.footer.flat().join(" ")).toContain(sampleSeller.steuernummer!);
   });
 
-  it("lässt sich als PDF erzeugen", () => {
-    expect(renderInvoicePdf({ ...ohneFuss(), ...bild }).length).toBeGreaterThan(1000);
+  it("lässt sich als PDF erzeugen", async () => {
+    expect((await renderInvoicePdf({ ...ohneFuss(), ...bild })).length).toBeGreaterThan(1000);
   });
 });
 
@@ -262,8 +262,8 @@ describe("Kursiv in jeder Schrift", () => {
     ["literata", "Literata-Italic"],
     ["lora", "Lora-Italic"],
     ["nunito-sans", "NunitoSans-Italic"],
-  ] as const)("%s bettet echte Kursivschnitte ein", (font, postscript) => {
-    const fonts = poppler("pdffonts", [], renderInvoicePdf({ ...withOptions({ font }), intro: "Text mit _kursiv_" }))!;
+  ] as const)("%s bettet echte Kursivschnitte ein", async (font, postscript) => {
+    const fonts = poppler("pdffonts", [], await renderInvoicePdf({ ...withOptions({ font }), intro: "Text mit _kursiv_" }))!;
     expect(fonts).toContain(postscript);
   });
 });
@@ -281,8 +281,8 @@ describe("Auszeichnungen in der eigenen Fußzeile", () => {
     expect(pdfData(sampleDocument()).footerFormatted).toBeNull();
   });
 
-  it.skipIf(!hasPoppler)("druckt fett und kursiv mit echten Schnitten und ohne die Zeichen", () => {
-    const pdf = renderInvoicePdf(eigene);
+  it.skipIf(!hasPoppler)("druckt fett und kursiv mit echten Schnitten und ohne die Zeichen", async () => {
+    const pdf = await renderInvoicePdf(eigene);
     const text = poppler("pdftotext", ["-layout"], pdf, ["-"])!;
     expect(text).toContain("Fettzeile");
     expect(text).not.toContain("*Fettzeile*");
@@ -292,23 +292,26 @@ describe("Auszeichnungen in der eigenen Fußzeile", () => {
 });
 
 describe("Summenblock in breiten Schriften", () => {
-  const steuerzeilen = (font: LetterheadFont, faktor = 1) => {
+  const steuerzeilen = async (font: LetterheadFont, faktor = 1) => {
     const lines = mixedRateLines.map((line) => ({ ...line, unitPrice: line.unitPrice * faktor }));
-    const text = poppler("pdftotext", ["-layout"], renderInvoicePdf({ ...sampleDocument({ lines }), options: { ...DEFAULT_OPTIONS, font } }), ["-"])!;
+    const text = poppler("pdftotext", ["-layout"], await renderInvoicePdf({ ...sampleDocument({ lines }), options: { ...DEFAULT_OPTIONS, font } }), ["-"])!;
     return text.split("\n").filter((line) => line.includes("Umsatzsteuer 19 %"));
   };
 
-  it.skipIf(!hasPoppler).each(Object.keys(LETTERHEAD_FONTS) as LetterheadFont[])("%s bricht die Steuerzeile nicht um, auch bei großen Beträgen", (font) => {
-    for (const faktor of [1, 400]) expect(steuerzeilen(font, faktor).join()).toMatch(/Umsatzsteuer 19 % auf [\d.]+,\d\d/);
-  });
+  it.skipIf(!hasPoppler).each(Object.keys(LETTERHEAD_FONTS) as LetterheadFont[])(
+    "%s bricht die Steuerzeile nicht um, auch bei großen Beträgen",
+    async (font) => {
+      for (const faktor of [1, 400]) expect((await steuerzeilen(font, faktor)).join()).toMatch(/Umsatzsteuer 19 % auf [\d.]+,\d\d/);
+    },
+  );
 });
 
 describe("Zeichen der Fußzeile", () => {
-  it("setzt jedes Zeichen, das footerIssues zulässt", () => {
+  it("setzt jedes Zeichen, das footerIssues zulässt", async () => {
     const erlaubt = Array.from({ length: 0xffff - 0x21 }, (_, i) => String.fromCodePoint(i + 0x21)).filter(
       (zeichen) => !/[\ud800-\udfff]/.test(zeichen) && footerIssues([`x${zeichen}`, "{steuernummer}"]).length === 0,
     );
     expect(erlaubt.length).toBeGreaterThan(500);
-    expect(() => renderInvoicePdf({ ...sampleDocument(), note: erlaubt.join(" ") })).not.toThrow();
+    await expect(renderInvoicePdf({ ...sampleDocument(), note: erlaubt.join(" ") })).resolves.toBeInstanceOf(Uint8Array);
   });
 });

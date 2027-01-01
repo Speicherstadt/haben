@@ -41,7 +41,8 @@ function LegacyVoucherPage() {
   const file = files.find((f) => f.id === selection) ?? files.find((f) => f.role === "pdf") ?? files.find((f) => f.role === "anhang") ?? files[0] ?? null;
   const src = file ? `/api/altbeleg/${file.id}` : null;
   const source = legacySource(voucher.source, voucher.sourceName);
-  const reloadIssue = fileState.status === "anhang_fehlt" || !file ? fileState.reloadIssue : null;
+  // Einer abgelösten Fassung bringt ein weiterer Abruf keine Datei mehr
+  const reloadIssue = !voucher.replacedBy && (fileState.status === "anhang_fehlt" || !file) ? fileState.reloadIssue : null;
   return (
     <>
       <div className="page-head">
@@ -75,6 +76,22 @@ function LegacyVoucherPage() {
               value={file.id}
               onChange={setSelected}
             />
+          )}
+          {voucher.replacedBy && (
+            <p className="banner banner-info" role="status">
+              Frühere, ungeprüfte Fassung: Der Beleg ist in {source.name} inzwischen gebucht.{" "}
+              <Link to="/archiv/beleg/$id" params={{ id: voucher.replacedBy }}>
+                Gebuchte Fassung ansehen
+              </Link>
+            </p>
+          )}
+          {voucher.replacesId && (
+            <p className="small muted" style={{ margin: 0 }}>
+              Löst eine ungeprüfte Fassung ab.{" "}
+              <Link to="/archiv/beleg/$id" params={{ id: voucher.replacesId }}>
+                Ungeprüfte Fassung ansehen
+              </Link>
+            </p>
           )}
           {reloadIssue && <div className={`banner ${fileState.status === "abruf_fehlgeschlagen" ? "banner-danger" : "banner-info"}`}>{reloadIssue}</div>}
           {file?.role === "vorlage" && (

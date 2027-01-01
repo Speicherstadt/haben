@@ -23,7 +23,7 @@ import { gehe, warteAufSeite } from "./warten.ts";
 
 /**
  * Abschnitt von rechnungen (#1742) mit eigenem Server und eigener Datenbank, aus rechnungen-abrechnung geteilt,
- * damit beide unter 240 s bleiben (e2e/dauern.ts): Später senden, Angebot nachfassen, Standardanhänge,
+ * damit beide unter 240 s bleiben (e2e/dauern.ts): Später senden, Angebot nachfassen, Auftragsbestätigung senden, Standardanhänge,
  * wiederkehrende Rechnung mit Anhängen, „Bereits bezahlt“, Ratenzahlung, vorbereitete Zahlungserinnerung, unzustellbare E-Mail.
  * Beginnt mit dem Abzug nach der Einrichtung mit drei Kunden und einer festgeschriebenen Rechnung in rechnungen.spec.ts
  * (e2e/abzug.ts).
@@ -273,6 +273,73 @@ test("Angebot nachfassen: Hinweis in „Zu erledigen“, eigene Vorlage, Tage ei
   await expect(karte.getByRole("button", { name: "Nachfassen" })).toHaveCount(0);
 });
 
+test("Auftragsbestätigung senden: am angenommenen Angebot und an der festgeschriebenen, mit eigener Vorlage (#4386)", async () => {
+  // Eigene Vorlage neben der von Rechnung und Angebot
+  await go("/einstellungen?bereich=email");
+  const vorlagen = page.getByRole("form", { name: "E-Mail-Vorlagen" });
+  await pickOption(vorlagen.getByLabel("Vorlage für", { exact: true }), "Auftragsbestätigung");
+  await vorlagen.getByLabel("Betreff", { exact: true }).fill("Ihr Auftrag {nummer} zu {angebotsnummer}");
+  await vorlagen.getByRole("button", { name: "Speichern" }).click();
+  await expect(vorlagen.getByRole("status")).toHaveText("Vorlagen gespeichert.");
+
+  await go("/angebote/neu");
+  await kundeWaehlen(page, "Rheinpixel GmbH · Köln");
+  await bezeichnungFeld(page, 1).fill("Einrichtung des Shops");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("600,00");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const karte = page.getByRole("region", { name: "Per E-Mail" });
+  const senden = karte.getByRole("button", { name: "Auftragsbestätigung senden" });
+  await expect(karte.getByRole("button", { name: "Angebot senden" })).toBeVisible({ timeout: 30_000 });
+  // Ohne Zusage des Kunden gibt es nichts zu bestätigen
+  await expect(senden).toHaveCount(0);
+  const angebot = new URL(page.url()).pathname;
+  const nummer = (await page.getByRole("heading", { level: 1 }).textContent())!.replace("Angebot ", "").trim();
+  await page.getByRole("button", { name: "Angenommen", exact: true }).click();
+
+  // Auf Abruf trägt die Bestätigung die Nummer des Angebots
+  await senden.click();
+  const formular = karte.getByRole("form", { name: "Auftragsbestätigung per E-Mail senden" });
+  await expect(formular.getByLabel("Betreff")).toHaveValue(`Ihr Auftrag ${nummer} zu ${nummer}`);
+  await expect(formular.getByRole("button", { name: "Später senden …" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await formular.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(senden).toBeFocused();
+  // Kein Mailserver: Der Versuch steht trotzdem im Protokoll. Den gelungenen Versand prüft order-confirmation-mail.test.ts
+  await senden.click();
+  await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await formular.getByRole("button", { name: "Jetzt senden" }).click();
+  await expect(formular.getByRole("alert")).toContainText("Nicht gesendet");
+  await expect(karte).toContainText("Auftragsbestätigung an einkauf@rheinpixel.example");
+
+  // Festgeschrieben hat sie eine eigene Nummer und geht von ihrer Seite hinaus, nicht mehr vom Angebot
+  await karte.getByRole("link", { name: "Bestätigung festschreiben" }).click();
+  await page.waitForURL(/auftragsbestaetigungen\/neu/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
+  await page.locator(".doc-wrap > a.table-row").first().click();
+  await page.waitForURL(/\/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await senden.click();
+  await expect(formular.getByLabel("Betreff")).toHaveValue(new RegExp(`^Ihr Auftrag AB-.+ zu ${nummer}$`));
+  await formular.getByLabel("An", { exact: true }).fill("einkauf@rheinpixel.example");
+  await formular.getByLabel("Text", { exact: true }).fill("Los geht es am Montag.");
+  for (const versuche of [1, 2]) {
+    await formular.getByRole("button", { name: "Jetzt senden" }).click();
+    await expect(karte.getByText("Fehlgeschlagen", { exact: true })).toHaveCount(versuche);
+    await expect(formular.getByLabel("Text", { exact: true })).toHaveValue("Los geht es am Montag.");
+  }
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await go(angebot);
+  await expect(karte.getByRole("button", { name: "Angebot senden" })).toBeVisible();
+  await expect(senden).toHaveCount(0);
+});
+
 test("Standardanhänge: AGB in den Einstellungen, jedes neue Angebot hat sie, im Entwurf abwählbar (#415)", async () => {
   await go("/einstellungen?bereich=rechnungen");
   const standard = page.getByRole("region", { name: "Standardanhänge für Angebote" });
@@ -315,7 +382,8 @@ test("Wiederkehrende Rechnung: Anhänge für jede und für die nächste Rechnung
   await go("/rechnungen/wiederkehrend/neu");
   await page.getByLabel("Name der Vorlage", { exact: true }).fill("Wartung mit Anhängen");
   await kundeWaehlen(page, "Alpenblick Media AG · München");
-  await page.getByLabel("Nächste Rechnung am").fill(day(0));
+  // Von heute aus: Haben holt versäumte Termine nach, ab day(0) wären es im Februar zwei
+  await page.getByLabel("Nächste Rechnung am").fill(currentDay());
   await bezeichnungFeld(page, 1).fill("Wartung {monat}");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("80,00");
   // Erst an der gespeicherten Vorlage, wie am Entwurf
@@ -496,7 +564,7 @@ test("Zahlungserinnerung vorbereiten lassen: am Kunden einschalten, freigeben, g
     await sql`insert into mail_log (kind, recipient, invoice_id, subject, ok) values ('rechnung', 'buchhaltung@kaiwerk.example', ${adresse.split("/").pop()!}, 'Rechnung', true)`;
     await sql`with konto as (insert into bank_accounts (name, iban) values ('Geschäftskonto', 'DE89370400440532013000') returning id)
       insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
-      select id, 'Abruf', ${"0".repeat(64)}, 'camt053', ${day(-30)}, ${day(0)}, 0, 1 from konto`;
+      select id, 'Abruf', ${"0".repeat(64)}, 'camt053', ${day(-30)}, ${currentDay()}, 0, 1 from konto`;
   } finally {
     await sql.end();
   }
@@ -519,7 +587,7 @@ test("Zahlungserinnerung vorbereiten lassen: am Kunden einschalten, freigeben, g
   await go(adresse);
   // Eine Mahnung, beide Versuche im Protokoll
   await expect(page.getByRole("region", { name: "Mahnungen" }).getByText("von Haben vorbereitet")).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Per E-Mail" }).getByText("von Haben vorbereitet")).toHaveCount(2);
+  await expect(page.getByRole("region", { name: "Versand" }).getByText("von Haben vorbereitet")).toHaveCount(2);
 });
 
 test("Unzustellbare E-Mail: in den Einstellungen einschalten, Hinweis in „Zu erledigen“ und an der Rechnung abhaken (#4222)", async () => {
@@ -548,7 +616,7 @@ test("Unzustellbare E-Mail: in den Einstellungen einschalten, Hinweis in „Zu e
   await aufgabe.click();
   await page.waitForURL((url) => url.pathname === `/rechnungen/${invoice!.id}` && url.hash === "#mail-heading");
   await warteAufSeite(page);
-  const karte = page.getByRole("region", { name: "Per E-Mail" });
+  const karte = page.getByRole("region", { name: "Versand" });
   const hinweis = karte.getByText(/Rechnung nicht zugestellt an chef@kaiwerk\.example \(Zustellbericht vom /);
   await expect(hinweis).toBeVisible();
   expect(await axeVerstoesse(page)).toEqual([]);

@@ -1,13 +1,11 @@
-import { arbeitskostenFelder, discountFromColumns, invoiceDueDate, mitFestemSatz, naechsteRate, zahlungsVorgabe } from "@haben/core";
+import { invoiceDueDate, mitFestemSatz, zahlungsVorgabe } from "@haben/core";
 import type { z } from "zod";
 import { ohneEuKunde } from "../../../lib/eu-kunde.ts";
-import { referenzWerte } from "../../../lib/referenzen.ts";
 import {
   activeInvoiceByReference,
   createDraftForReference,
   latestInvoiceIds,
   createDraft,
-  deductionIds,
   deleteDraft,
   draftChangedSince,
   draftInputOf,
@@ -15,23 +13,20 @@ import {
   getInvoice,
   invoiceIdsMergedFrom,
   listInvoices,
+  manualDispatchesFor,
   newDraftDefaults,
-  rechnungZahlungen,
   updateDraft,
   withDraftVersion,
-  type Invoice,
-  type InvoiceLine,
-  type RatenStand,
-  type Zahlungszeile,
 } from "../rechnungen/index.ts";
 import { getContact, listMandates, loadCompany } from "../stammdaten/index.ts";
 import { repeatWhenDraftChanged } from "./draft-changed.ts";
+import { invoiceBody, summaryOut } from "./invoice-out.ts";
 import { fail, issuesOnlyAt, noContent, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { deductsWithoutSchluss, missingDeducts, replacedWithReference, returnedDeduction, withFieldIssues, withLowerCaseIds } from "./invoice-variant.ts";
 import { kundenSteuer } from "./kontakt-steuer.ts";
 import { contactDefaults, vorgabenNachKundenwechsel } from "./kontakt-vorgaben.ts";
 import { repeatWhenCancelled } from "./reference-answer.ts";
-import { deliveryAddressOf, draftCreateSchema, draftPatchSchema, invoiceQuerySchema, type invoiceSchema, type invoiceSummarySchema } from "./schemas.ts";
+import { draftCreateSchema, draftPatchSchema, invoiceQuerySchema } from "./schemas.ts";
 
 /*
  * Rechnungen über die REST-API: alle lesen, Entwürfe anlegen, ändern und löschen. Festschreiben und Versenden nur für
@@ -39,135 +34,8 @@ import { deliveryAddressOf, draftCreateSchema, draftPatchSchema, invoiceQuerySch
  * wegen GoBD ein Klick in Haben, auf den `url` in jeder Antwort zeigt.
  */
 
-type Summary = z.output<typeof invoiceSummarySchema>;
-type ListRow = Awaited<ReturnType<typeof listInvoices>>[number];
-
 export const INVOICE_NOT_FOUND = "Rechnung nicht gefunden.";
 export const LOCKED = "Die Rechnung ist festgeschrieben und kann über die API nicht geändert oder gelöscht werden. Korrekturen gehen in Haben per Storno.";
-
-function installmentsOut({ agreedOn, faelligLautRechnung, stand }: RatenStand): Summary["installments"] {
-  const next = naechsteRate(stand);
-  return {
-    agreedOn,
-    invoiceDueDate: faelligLautRechnung,
-    count: stand.length,
-    next: next ? { number: next.nr, dueDate: next.dueDate, open: next.open } : null,
-  };
-}
-
-function summaryOut(row: ListRow, baseUrl: string): Summary {
-  return {
-    id: row.id,
-    kind: row.kind,
-    documentType: row.documentType,
-    status: row.status,
-    listStatus: row.listStatus,
-    number: row.number,
-    contactId: row.contactId,
-    customer: row.customer,
-    issueDate: row.issueDate,
-    dueDate: row.dueDate,
-    installments: row.raten && installmentsOut(row.raten),
-    net: row.net,
-    gross: row.gross,
-    paid: row.paid,
-    open: row.open,
-    externalSource: row.externalSource,
-    externalId: row.externalId,
-    paymentReference: row.paymentReference,
-    recurringId: row.recurringId,
-    recurringDate: row.recurringDate,
-    url: `${baseUrl}/rechnungen/${row.id}`,
-  };
-}
-
-function invoiceOut(row: ListRow, invoice: Invoice, lines: InvoiceLine[], payments: Zahlungszeile[], baseUrl: string): z.output<typeof invoiceSchema> {
-  return {
-    ...summaryOut(row, baseUrl),
-    correctsId: invoice.correctsId,
-    replacesInvoiceId: invoice.replacesInvoiceId,
-    quoteId: invoice.quoteId,
-    serviceFrom: invoice.serviceFrom,
-    serviceTo: invoice.serviceTo,
-    paymentTermDays: invoice.paymentTermDays,
-    paymentMethod: invoice.paymentMethod,
-    sepaMandateId: invoice.sepaMandateId,
-    paidVia: invoice.paidVia,
-    paidOn: invoice.paidOn,
-    skonto: invoice.skonto,
-    format: invoice.format,
-    intro: invoice.intro,
-    note: invoice.note,
-    propertyRetention: invoice.propertyRetention,
-    attachmentsInEInvoice: invoice.attachmentsInEInvoice,
-    ...referenzWerte(invoice),
-    deliveryAddress: deliveryAddressOf(invoice),
-    language: invoice.language,
-    taxTreatment: invoice.taxTreatment,
-    exemptionReason: invoice.exemptionReason,
-    taxDetails: invoice.taxDetails,
-    priceMode: invoice.priceMode,
-    currency: invoice.currency,
-    exchangeRate: invoice.exchangeRate,
-    tax: invoice.tax,
-    variant: invoice.variant,
-    deducts: invoice.variant === "schluss" ? deductionIds(lines) : [],
-    discount: discountFromColumns(invoice.discountPercent, invoice.discountAmount),
-    lines: lines.map(
-      ({
-        position,
-        description,
-        detail,
-        itemNumber,
-        quantity,
-        unit,
-        unitPrice,
-        taxRate,
-        net,
-        heading,
-        textAfter,
-        subtotalAfter,
-        hidePrice,
-        deductionOf,
-        kaution,
-        ...kosten
-      }) => ({
-        position,
-        description,
-        detail,
-        itemNumber,
-        quantity,
-        unit,
-        unitPrice,
-        taxRate,
-        net,
-        ...arbeitskostenFelder(kosten),
-        heading,
-        textAfter: textAfter ?? "",
-        subtotalAfter,
-        hidePrice,
-        deductionOf,
-        kaution: kaution ?? false,
-      }),
-    ),
-    createdAt: invoice.createdAt.toISOString(),
-    updatedAt: invoice.updatedAt.toISOString(),
-    lockedAt: invoice.lockedAt?.toISOString() ?? null,
-    payments,
-  };
-}
-
-/** Rechnung mit Positionen und Stand aus der Rechnungsliste, oder null */
-async function loadInvoice(id: string, today: string) {
-  const [detail, [row], payments] = await Promise.all([getInvoice(id), listInvoices(today, id), rechnungZahlungen(id)]);
-  return detail && row ? { ...detail, row, payments } : null;
-}
-
-/** Die Rechnung, wie GET /rechnungen/{id} sie liefert, oder null */
-export async function invoiceBody(id: string, request: Pick<ApiRequest, "today" | "baseUrl">): Promise<z.output<typeof invoiceSchema> | null> {
-  const loaded = await loadInvoice(id, request.today);
-  return loaded ? invoiceOut(loaded.row, loaded.invoice, loaded.lines, loaded.payments, request.baseUrl) : null;
-}
 
 async function respondWith(id: string, request: ApiRequest, status = 200, headers: Record<string, string> = {}): Promise<ApiResult> {
   const body = await invoiceBody(id, request);
@@ -263,7 +131,9 @@ export async function listInvoicesHandler(request: ApiRequest): Promise<ApiResul
       (!latest || latest.has(row.id)) &&
       (!recurringId || row.recurringId === recurringId || zusammengefasst.has(row.id)),
   );
-  return ok({ data: rows.slice(offset, offset + limit).map((row) => summaryOut(row, request.baseUrl)), total: rows.length, limit, offset });
+  const seite = rows.slice(offset, offset + limit);
+  const markiert = await manualDispatchesFor(seite.map((row) => row.id));
+  return ok({ data: seite.map((row) => summaryOut(row, request.baseUrl, markiert.get(row.id))), total: rows.length, limit, offset });
 }
 
 export async function getInvoiceHandler(request: ApiRequest): Promise<ApiResult> {

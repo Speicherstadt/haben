@@ -14,17 +14,24 @@ type PaymentSource = {
 };
 
 /**
- * Jüngster Zahlungsstand, den ein späterer sevDesk-Abruf zum Beleg `voucherId` nachgetragen hat (#2645); keiner, solange die
+ * Jüngster Zahlungsstand, den ein späterer Abruf aus sevDesk oder Lexware Office zum Beleg `voucherId` nachgetragen hat (#2645, #4516); keiner, solange die
  * Archivkopie gilt. Abrufe laufen nacheinander und eine ältere Sicherung trägt nichts nach: Der zuletzt angelegte gilt.
  */
 const fromLatestState = (voucherId: string) =>
   `from legacy_payment_states state where state.voucher_id = ${voucherId} order by state.created_at desc, state.id desc limit 1`;
 const latestState = (voucherId: string, column: "status" | "payment_ids" | "raw" | "as_of") => `(select state.${column} ${fromLatestState(voucherId)})`;
 
+/**
+ * Nur die gültige Fassung eines Belegs: Ein späterer Lauf hat eine ungeprüfte Fassung aus Lexware Office durch die gebuchte
+ * abgelöst (#4516). Die abgelöste bleibt im Archiv und zählt nirgends mit.
+ */
+export const gueltigeFassung = (alias: string) =>
+  sql<boolean>`not exists (select 1 from lexoffice_vouchers neuer where neuer.replaces_id = ${sql.raw(alias)}.id)`;
+
 /** Status in der Quelle nach dem jüngsten Stand */
 export const effectiveStatus = (alias: string) => sql<string>`coalesce(${sql.raw(latestState(`${alias}.id`, "status"))}, ${sql.raw(alias)}.status)`;
 
-/** Antwort von sevDesk zum jüngsten Stand */
+/** Antwort der Quelle zum jüngsten Stand */
 const effectiveRaw = (alias: string) => `coalesce(${latestState(`${alias}.id`, "raw")}, ${alias}.raw)`;
 
 /** Was sevDesk nach dem jüngsten Stand zur Zahlung nennt, zum Vergleich mit einer neuen Belegliste (`sameSevPaymentState`) */
@@ -127,8 +134,9 @@ export function effectivePayment(alias: string): SQL<LegacyPayment | null> {
   const payment = sql`coalesce((
     select ${v}.payment || jsonb_build_object('status', 'cancelled', 'openAmount', 0, 'paidDate', null, 'items', '[]'::jsonb, 'history', 'storno', 'cancelledOn', pair.cancelled_on)
     from (select ${STORNO_PAIRS}->>(${v}.id::text) as cancelled_on) pair where pair.cancelled_on is not null and ${v}.payment is not null), (
-    select state.payment || (select jsonb_build_object('history', ${SEVDESK_HISTORY}, 'items', coalesce(${paymentItems}, '[]'::jsonb))
-      from legacy_voucher_payments p where p.voucher_id = ${v}.id and p.external_id = any(state.payment_ids))
+    -- Lexware Office nennt die Einzelzahlungen ohne Kennung; sie stehen im Nachtrag selbst (#4516)
+    select case when ${v}.source = 'lexoffice' then state.payment else state.payment || (select jsonb_build_object('history', ${SEVDESK_HISTORY}, 'items', coalesce(${paymentItems}, '[]'::jsonb))
+      from legacy_voucher_payments p where p.voucher_id = ${v}.id and p.external_id = any(state.payment_ids)) end
     ${sql.raw(fromLatestState(`${alias}.id`))}), (
     select case
       when ${v}.source = 'papierkram-export' then

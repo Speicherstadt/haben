@@ -50,6 +50,6 @@ export function cashVoucherPdfData(v: CashVoucher) {
   };
 }
 
-export function buildCashVoucherPdf(voucher: CashVoucher): Uint8Array {
+export function buildCashVoucherPdf(voucher: CashVoucher): Promise<Uint8Array> {
   return renderBlattPdf("eigenbeleg-kasse.typ", cashVoucherPdfData(voucher), voucher.stand, "Eigenbeleg", {});
 }

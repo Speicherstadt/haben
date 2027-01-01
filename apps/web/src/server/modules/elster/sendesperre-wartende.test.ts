@@ -48,7 +48,12 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
     vi.restoreAllMocks();
   });
 
-  const wartende = async () => (await sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`)[0]!.n as number;
+  // pg_locks gilt für den ganzen Server; parallele Testdateien warten in ihren eigenen Datenbanken
+  const wartende = async () =>
+    (
+      await sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted
+        and database = (select oid from pg_database where datname = current_database())`
+    )[0]!.n as number;
 
   /** ERiC antwortet auf die erste Sendung erst, wenn jemand an der Sendesperre wartet, und zwar mit `erste`; ein Fehler kommt sofort */
   function eric(erste: Partial<ElsterResult> | Error) {

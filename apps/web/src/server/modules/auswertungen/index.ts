@@ -56,6 +56,7 @@ export {
   effectivePaymentFields,
   effectivePaymentIds,
   effectiveStatus,
+  gueltigeFassung,
   paymentHistoryIssue,
   paymentStateAt,
   settledOn,

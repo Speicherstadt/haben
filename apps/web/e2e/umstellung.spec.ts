@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
+import { currentYear } from "./daten.ts";
 import { einrichten } from "./einrichtung.ts";
 import { gehe } from "./warten.ts";
 
@@ -67,4 +68,31 @@ test("Berichtigung in einem übernommenen Jahr beginnt mit den gesendeten Werten
       }
     await page.setViewportSize({ width: 1440, height: 900 });
   }
+});
+
+test("Von der Übersicht zum übernommenen Voranmeldungszeitraum und nach dem Speichern ohne Aufgabe zurück (#4344)", async () => {
+  const jahr = currentYear();
+  await sql`delete from vat_frequencies where year = ${jahr}`;
+  await sql`insert into vat_frequencies (year, from_month, frequency) values (${jahr - 1}, 10, 'vierteljaehrlich')`;
+  await sql.begin(async (tx) => {
+    const [buchung] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+      values (${`${jahr - 1}-01-02`}, 'Barverkauf', 'manuell', gen_random_uuid(), 'SKR03') returning id`;
+    await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code) values
+      (${buchung!.id}, '1200', 5950000, 0, null), (${buchung!.id}, '8400', 0, 5000000, 'USt19'), (${buchung!.id}, '1776', 0, 950000, 'USt19')`;
+    await tx`update journal_entries set locked_at = now() where id = ${buchung!.id}`;
+  });
+  await gehe(page, "/");
+  const aufgabe = page.getByRole("link", { name: /Umsatzsteuer .* monatlich/ });
+  await expect(aufgabe).toContainText(/9\.500,00\s€/);
+  await aufgabe.click();
+  await expect(page).toHaveURL(new RegExp(`/umsatzsteuer/${jahr}-01#ust-fristen$`));
+  const karte = page.getByRole("form", { name: `Voranmeldungszeitraum ${jahr}` });
+  const zeitraum = karte.getByLabel("Zeitraum", { exact: true });
+  await expect(zeitraum).toBeVisible();
+  await expect(zeitraum).toHaveValue("vierteljaehrlich");
+  await zeitraum.selectOption("monatlich");
+  await karte.getByRole("button", { name: "Zeitraum speichern" }).click();
+  await expect(karte.getByRole("status")).toContainText("gespeichert");
+  await gehe(page, "/");
+  await expect(aufgabe).toHaveCount(0);
 });

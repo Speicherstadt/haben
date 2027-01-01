@@ -13,7 +13,7 @@ Unter **Einstellungen › Beleggestaltung › Layouts**:
 
 - **Hochladen:** Name, Art (Belege oder Mahnung) und die `.typ`-Datei, bis 256 KB. Haben prüft dann:
     - ob der Quelltext jedes Pflichtfeld nennt (Spalte „Pflicht im Layout“ in den [Feldern](belegvorlagen-felder.md#felder)), etwa `taxNote` für den Hinweis bei Reverse Charge,
-    - ob jedes Beispiel seiner Art (darunter Entwurf, 40 Positionen, Fremdwährung, Kleinunternehmer, Storno, Lieferschein) ein PDF in höchstens 5 Sekunden ergibt,
+    - ob jedes Beispiel seiner Art (darunter Entwurf, 40 Positionen, Fremdwährung, Kleinunternehmer, Storno, Lieferschein) ein PDF in höchstens 5 Sekunden und mit höchstens 1 GB Arbeitsspeicher ergibt,
     - ob das PDF die Pflichtangaben zeigt: Absender mit Anschrift, Empfänger, Bezeichnung, Nummer und Daten, Positionen, Summen mit Umsatzsteuer und Steuersatz, Hinweis ohne Steuerausweis, Skonto, auf Rechnungen Steuernummer oder USt-IdNr., bei Storno den Bezug auf die Rechnung, bei GmbH und UG die Angaben nach § 35a GmbHG, im Entwurf auf jeder Seite „ENTWURF“,
     - ob die Angabe des Layouts über [Optionen und Stellen des Logos](#optionen-und-stellen-des-logos) stimmt, falls es eine hat.
 
@@ -22,7 +22,7 @@ Unter **Einstellungen › Beleggestaltung › Layouts**:
 - **Zuordnen:** wie unter [Layouts](beleggestaltung-layouts.md#layouts). Storno und Korrektur folgen der Rechnung, Mahnungen brauchen ein Layout der Art Mahnung. Das gilt für alles, was ab dann erzeugt wird, auch für Entwürfe und die Vorschau; festgeschriebene Belege behalten ihr PDF.
 - **Einstellungen, die das Layout nicht verwendet:** Unter Logo und Blatt, Briefpapier, Akzentfarbe und Fußzeile ist eine Einstellung aus, wenn kein zugeordnetes Layout ihr Feld nennt, etwa der GiroCode ohne `qr`; der Hinweis darunter nennt Layout und Feld ([Einstellungen der Gestaltung](belegvorlagen-felder.md#einstellungen-der-gestaltung)).
 - **Ersetzen, umbenennen, löschen:** Ersetzen prüft wie das Hochladen. Nach dem Löschen gilt dort, wo das Layout zugeordnet war, das eingebaute Layout Klar; machte das die [Pflichtangaben einer GmbH](beleggestaltung-fusszeile.md#pflichtangaben-einer-gmbh-oder-ug) zur fünften Spalte, lehnt Haben das Löschen ab.
-- **Fehler beim Erzeugen:** Lässt sich ein zugeordnetes Layout nicht setzen, etwa nach einem Update von Typst, meldet Haben das mit dem Namen des Layouts und fällt nicht still auf ein eingebautes zurück; wähle dann ein anderes Layout.
+- **Fehler beim Erzeugen:** Lässt sich ein zugeordnetes Layout nicht setzen, etwa nach einem Update von Typst, meldet Haben das mit dem Namen des Layouts und fällt nicht still auf ein eingebautes zurück; wähle dann ein anderes Layout. Fehlt nur ein [Zeichen](rechnungen-festschreiben.md#zeichen-die-haben-nicht-drucken-kann), nennt Haben dieses statt des Layouts; ändere dann den Text, oder das Layout, wenn es das Zeichen selbst druckt.
 
 ## Optionen und Stellen des Logos
 

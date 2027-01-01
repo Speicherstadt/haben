@@ -50,6 +50,8 @@ Ein neuer Test gehört in den Durchlauf seines Themas; zu `mit-daten` nur, wenn 
 
 Soll etwas nicht passieren, erst das auslösende Ereignis abwarten, dann prüfen.
 
+Was ein Test bucht, datiert er mit `day()` und `YEAR` aus `e2e/daten.ts`. Bis zum 19. Februar ist `day(0)` der 20. Dezember und `YEAR` das Vorjahr, Seiten öffnen aber im laufenden Jahr: Die Adresse bekommt deshalb `?jahr=${YEAR}`. Was Haben ab heute rechnet, etwa Fälligkeit, Kündigungsfristen und wiederkehrende Termine (versäumte holt es nach), datiert auch der Test mit `currentDay()`.
+
 Startet ein Test selbst einen Server (wie `beenden.spec.ts`), nimmt er `starteEigenenServer` und `warteAufServer` aus `e2e/eigener-server.ts`: Endet der Server vorzeitig, scheitert das Warten sofort mit Exit-Code und Ausgabe.
 
 Den Service Worker der App blockieren `playwright.config.ts` und `playwright.sso-only.config.ts`, weil `page.route` Anfragen nicht sieht, die er abfängt; eine Spec, die ihn selbst prüft, erlaubt ihn mit `test.use({ serviceWorkers: "allow" })` wie `bb-import.spec.ts`.

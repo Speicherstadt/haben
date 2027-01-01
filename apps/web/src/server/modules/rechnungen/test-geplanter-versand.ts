@@ -72,7 +72,9 @@ export function versandUmgebung({ mailTransport, umsatzStand }: Fremdes) {
   beforeEach(async () => {
     u.sent.length = 0;
     u.beimSenden = async () => {};
-    await leeren(u.sql)`truncate scheduled_mails, mail_log, mail_settings, order_confirmations, quote_lines, quotes, quote_number_counters, journal_lines,
+    await leeren(
+      u.sql,
+    )`truncate scheduled_mails, manual_dispatches, mail_log, mail_settings, order_confirmations, quote_lines, quotes, quote_number_counters, journal_lines,
       journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
     await u.sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, bic, bank)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456',

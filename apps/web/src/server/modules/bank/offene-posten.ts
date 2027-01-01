@@ -1,4 +1,5 @@
-import { bekannteIbans, compactIban, documentOpen, invoiceOpen, mehrfacheNummern, skontoZahlfristen, type OpenItem } from "@haben/core";
+import { abweichenderEmpfaenger, bekannteIbans, compactIban, documentOpen, invoiceOpen, mehrfacheNummern, skontoZahlfristen, type OpenItem } from "@haben/core";
+import type { Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
@@ -34,6 +35,13 @@ function attachSharedOrderReferences(
     const shared = item.orderReferences?.filter((nummer) => mehrfach.has(nummer)) ?? [];
     if (shared.length > 0) item.sharedOrderReferences = shared;
   }
+}
+
+/** Kunde der Rechnung, auf einem Sammelkontakt mit dem abweichenden Empfänger (#4484) */
+function partei(buyer: Buyer | null): Pick<OpenItem, "partyName" | "empfaenger"> {
+  const partyName = buyer?.name ?? "";
+  const empfaenger = abweichenderEmpfaenger(partyName, buyer?.empfaenger?.name);
+  return { partyName, ...(empfaenger ? { empfaenger } : {}) };
 }
 
 /** Festgeschriebene Rechnungen und Korrekturen, dazu die Stornos, mit Kontakt und Bestellnummern */
@@ -218,7 +226,7 @@ export async function openItems(q: Db | Tx = db): Promise<OpenItem[]> {
       date: inv.issueDate,
       dueDate: inv.dueDate,
       open,
-      partyName: inv.buyer?.name ?? "",
+      ...partei(inv.buyer),
       partyIbans: bekannteIbans({ iban: inv.contactIban, bankverbindungen: inv.contactBank }),
       ...(directDebitRefs.has(inv.id) ? { references: directDebitRefs.get(inv.id) } : {}),
       ...orderReferencesOf(inv, externalIds.get(inv.id)),
@@ -252,7 +260,7 @@ export async function openItems(q: Db | Tx = db): Promise<OpenItem[]> {
       date: storno.issueDate,
       dueDate: storno.issueDate,
       open,
-      partyName: storno.buyer?.name ?? "",
+      ...partei(storno.buyer),
       partyIbans: bekannteIbans({ iban: storno.contactIban, bankverbindungen: storno.contactBank }),
       // Storno erbt die Bestellnummer der Rechnung (#389): die Erstattung beim Dienstleister findet es darüber
       ...orderReferencesOf(storno, externalIds.get(storno.correctsId!)),

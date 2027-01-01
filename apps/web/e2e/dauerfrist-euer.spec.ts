@@ -6,6 +6,7 @@ import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten, fristenOeffnen, kontrasteInThemes, ohneAxeVerstoesse } from "./einrichtung.ts";
 import { pickOption } from "./pick-option.ts";
 import { gehe } from "./warten.ts";
+import { currentYear } from "./daten.ts";
 
 /** #652: Hinweis nach dem Speichern; echte Bankzuordnung und übermittelte Jahreserklärung in eigener Datenbank. */
 test.describe.configure({ mode: "serial" });
@@ -283,7 +284,7 @@ test("Dauerfristverlängerung mit Enter im Betragsfeld gespeichert: Das Feld wec
 
 test("Voranmeldungszeitraum von vierteljährlich auf monatlich gestellt: Die Karte daneben belegt die Sondervorauszahlung vor (#2788)", async () => {
   // Nächstes Jahr: Ein Antrag ist noch möglich, und kein anderer Test stellt dort etwas ein
-  const jahr = new Date().getFullYear() + 1;
+  const jahr = currentYear() + 1;
   await sql`insert into vat_frequencies (year, from_month, frequency) values (${jahr}, 1, 'vierteljaehrlich')`;
   try {
     await page.setViewportSize({ width: 1440, height: 900 });

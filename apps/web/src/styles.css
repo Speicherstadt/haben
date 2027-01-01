@@ -48,7 +48,6 @@
     /* Papier liegt wie eine Karte auf dem Grund: Haarlinie, Kante, Körper und ein weiter, weicher Schatten nach unten */
     --paper-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 4px -1px rgb(0 0 0 / 0.08), 0 12px 24px -6px rgb(0 0 0 / 0.16), 0 32px 64px -16px rgb(0 0 0 / 0.22);
     --ink: #16211c;
-    --ink-2: #3f4a44;
     --muted: #56625c;
     --ground: #f4f5f2;
     --surface: #ffffff;
@@ -157,21 +156,21 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
     --accent: #1d5fa8; --accent-hover: #164a84; --accent-ink: #174d8a; --accent-soft: #e4eefa; --accent-tint: #eef4fb;
     --finding: #1d5fa8; --finding-ink: #174d8a; --finding-soft: #e4eefa;
     --brand: #4a90d9; --nav: #131c2b; --nav-active: #24324a; --nav-ink: #b6c2d4;
-    --ink: #152030; --ink-2: #3c4859; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
+    --ink: #152030; --muted: #546173; --ground: #f3f5f8; --line: #dbe1e8; --line-soft: #edf0f4; --line-strong: #c6cfda;
     --control-border: #858f9c; --nav-control-border: #5a687d;
   }
   [data-theme="pflaume"] {
     --accent: #7a3e8f; --accent-hover: #5f2f70; --accent-ink: #6a347d; --accent-soft: #f3e8f6; --accent-tint: #f8f1fa;
     --finding: #7a3e8f; --finding-ink: #6a347d; --finding-soft: #f3e8f6;
     --brand: #b073c4; --nav: #1f1624; --nav-active: #362840; --nav-ink: #c8bccd;
-    --ink: #21182a; --ink-2: #4a3f52; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
+    --ink: #21182a; --muted: #64596b; --ground: #f6f4f7; --line: #e2dce5; --line-soft: #f0ecf1; --line-strong: #d0c7d4;
     --control-border: #938a99; --nav-control-border: #6e6076;
   }
   [data-theme="graphit"] {
     --accent: #2f3a45; --accent-hover: #1c242c; --accent-ink: #2f3a45; --accent-soft: #e9ecef; --accent-tint: #f2f4f6;
     --finding: #2f3a45; --finding-ink: #2f3a45; --finding-soft: #e9ecef;
     --brand: #8a98a6; --nav: #15191d; --nav-active: #2a3037; --nav-ink: #b8bfc6;
-    --ink: #181c20; --ink-2: #40474e; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
+    --ink: #181c20; --muted: #5c646c; --ground: #f4f5f6; --line: #dee1e4; --line-soft: #eef0f1; --line-strong: #c9cdd2;
     --control-border: #8a8e93; --nav-control-border: #5f666d;
   }
   /* Dunkler Modus (data-mode, lib/theme.ts) für jede Farbe: neutrale Flächen ohne Farbstich, Farbe nur im Akzent.
@@ -180,7 +179,7 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
     color-scheme: dark;
     /* Auf Dunkel trägt der Schatten kaum, die helle Haarlinie hält die Kante des Papiers */
     --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 32px -8px rgb(0 0 0 / 0.6), 0 32px 64px -16px rgb(0 0 0 / 0.5);
-    --ink: #f4f4f5; --ink-2: #d4d4d8; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d;
+    --ink: #f4f4f5; --muted: #a1a1aa; --ground: #111113; --surface: #1a1a1d;
     --line: #2c2c31; --line-soft: #232327; --line-strong: #3f3f46; --control-border: #66666b;
     /* Die Navigation hat den Ton des Grunds und trennt sich mit einer Linie ab (.nav unten), statt als eigener Block */
     /* --nav-ink heller als --muted: Gruppennamen, Rolle und Version tragen opacity 0.7 und brauchen trotzdem 4,5 : 1 */
@@ -941,6 +940,15 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row { display: grid; gap: 16px; align-items: start; }
 .form-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Buchungsregeln: Bedingungs- und Kontenzeile; am Handy untereinander statt drei schmale Auswahlen (#4497) */
+.buchungsregel-bedingung, .buchungsregel-konto { display: grid; gap: 16px; align-items: end; }
+.buchungsregel-bedingung { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.buchungsregel-konto { grid-template-columns: auto minmax(0, 1fr); }
+@media (max-width: 640px) {
+  .buchungsregel-bedingung, .buchungsregel-konto { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .buchungsregel-bedingung > .btn-icon, .buchungsregel-konto > .btn-icon { justify-self: end; }
+}
+
 .form-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-row.cols-address { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 15rem); }
 /* Die Lieferanschrift bricht nach der Breite ihres Formulars um, nicht des Fensters: neben dem PDF des Lieferscheins ist
@@ -1131,12 +1139,12 @@ section.elster-zu { gap: 4px; }
 /* Status (components/Status.tsx, DESIGN.md › Status): Punkt, Wort und Auskunft darunter. Der Punkt nimmt die Tonfarbe,
    ab „notice“ auch das Wort, „urgent“ bekommt eine Fläche. Der negative Rand hält den Punkt in derselben Spalte wie
    bei den ruhigen Zeilen darüber und darunter. */
-.status { --status-dot: var(--muted); --status-ink: var(--ink-2); --status-soft: var(--line-soft); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; vertical-align: middle; }
+.status { --status-dot: var(--muted); --status-ink: var(--ink); --status-soft: var(--line-soft); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; vertical-align: middle; }
 .status-ok { --status-dot: var(--accent); --status-ink: var(--accent-ink); --status-soft: var(--accent-soft); }
 .status-info { --status-dot: var(--info-ink); --status-ink: var(--info-ink); --status-soft: var(--info-soft); }
 .status-warn { --status-dot: var(--warn-dot); --status-ink: var(--warn-ink); --status-soft: var(--warn-soft); }
 .status-danger { --status-dot: var(--danger-ink); --status-ink: var(--danger-ink); --status-soft: var(--danger-soft); }
-.status-label { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; line-height: 20px; color: var(--ink-2); }
+.status-label { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; line-height: 20px; color: var(--ink); }
 .status-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--status-dot); flex: none; }
 .status-draft .status-label::before { background: transparent; box-shadow: inset 0 0 0 1.5px var(--status-dot); }
 /* Gerade läuft etwas („Wird ausgelesen“): Ein Ring wächst aus dem Punkt und verblasst. Mit „Bewegung reduzieren“ steht er
@@ -1355,6 +1363,15 @@ section.elster-zu { gap: 4px; }
 
 .history-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .history-row:first-of-type { border-top: 0; }
+/* Buchungsregeln: Lange Ziele und Bedingungen brechen im Text um, die Knöpfe bleiben in derselben Zeile (#4497) */
+.buchungsregel-zeile { flex-wrap: nowrap; }
+.buchungsregel-zeile > :first-child { flex: 1 1 auto; min-width: 0; }
+.buchungsregel-zeile > .actions { flex: none; }
+@media (max-width: 640px) {
+  .buchungsregel-zeile { flex-wrap: wrap; }
+  .buchungsregel-zeile > :first-child { flex-basis: 100%; }
+}
+
 /* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
 .trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
 /* Verlauf (HistoryList, DESIGN.md › Verlauf): Art oder Betreff auf der Grundlinie des Statusworts, Angaben, Protokoll und
@@ -1434,6 +1451,8 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
 }
 .own-account-rename input { flex: 1 1 140px; min-width: 0; }
 .contact-cols { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) minmax(0, 1fr) 200px; }
+/* Brechen Rolle, „archiviert“ und Tags um, bleibt Abstand zur Trennlinie */
+.contact-cols:not(.head) { padding-block: 8px; }
 .table-row .row-title { font-weight: 500; color: var(--accent-ink); }
 /* Rahmen von ScrollBox (components/ScrollTable.tsx); die Tabelle darin scrollt nie selbst, siehe unten bei 720 px */
 .table-scroll { overflow-x: auto; max-width: 100%; }
@@ -1552,7 +1571,7 @@ a.table-row:hover { background: var(--ground); color: var(--ink); }
   .billing-overview-cols > :nth-child(1) { grid-row: 1 / span 2; align-self: start; padding-top: 4px; }
   .billing-overview-cols > :nth-child(2) { grid-column: 2 / -1; }
   .table-row.head.billing-overview-cols { display: none; }
-  .contact-cols { grid-template-columns: minmax(0, 1fr) auto; padding-top: 8px; padding-bottom: 8px; }
+  .contact-cols { grid-template-columns: minmax(0, 1fr) auto; }
   .contact-cols > :nth-child(2), .contact-cols > :nth-child(4) { display: none; }
   .table-row.head.contact-cols { display: none; }
   /* Anlagen: Name und Art links über zwei Zeilen, rechts die AfA und darunter nur das Statuswort (DESIGN.md › Status) */
@@ -2123,9 +2142,9 @@ textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid
 
 /* Belege */
 .file-picker.dragging { border-color: var(--accent); background: var(--accent-tint); }
-.dropzone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--line-strong); border-radius: var(--card-radius); color: var(--ink-2); background: var(--ground); }
+.dropzone { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; border: 2px dashed var(--line-strong); border-radius: var(--card-radius); color: var(--muted); background: var(--ground); }
 .dropzone.dragging { border-color: var(--accent); background: var(--accent-tint); }
-.dropzone-titel { font-weight: 500; }
+.dropzone-titel { font-weight: 500; color: var(--ink); }
 .dropzone-hinweis { margin: 0; text-align: center; }
 .dropzone > .actions { justify-content: center; }
 .upload-zeile { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); align-items: first baseline; padding-block: 8px; }
@@ -2433,6 +2452,10 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .btn:has(> .btn-tip) { position: relative; }
 .btn-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; pointer-events: none; }
 :root:not([data-nav-tip="aus"]) .btn:is(:hover, :focus-visible) > .btn-tip { top: calc(100% + 4px); right: 0; z-index: 20; width: max-content; height: auto; overflow: visible; clip: auto; padding: 4px 8px; border-radius: var(--control-radius); background: var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink-strong); font-size: 13px; font-weight: 500; line-height: 20px; }
+/* Entfernen am linken Rand: Der Tooltip zeigt nach rechts, sonst schneidet der Dialog ihn ab (#4497) */
+.buchungsregel-bedingung > .btn-icon:is(:hover, :focus-visible) > .btn-tip,
+.buchungsregel-konto > .btn-icon:is(:hover, :focus-visible) > .btn-tip { left: 0; right: auto; }
+
 /* Währung hinter dem Einzelpreis, im Feld rechts */
 .feld-waehrung { position: relative; display: block; }
 .feld-waehrung::after { content: attr(data-waehrung); position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
@@ -2573,8 +2596,9 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 
 /* Bank */
 /* Chips gibt es als Link und als Knopf; der Knopf nähme ohne font: inherit die Systemschrift */
-.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
-.chip:hover { color: var(--ink); }
+.chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
+.chip:hover:not(:disabled, .active) { color: var(--ink); }
+@media (hover: hover) { .chip:hover:not(:disabled, .active) { background: var(--hover); } }
 .chip:disabled { cursor: default; }
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Ältere Filterzeile über Listen, gilt auf allen Seiten; neue Listen nehmen `.filter-leiste` (DESIGN.md › Bekannte Abweichungen) */
@@ -2644,6 +2668,8 @@ p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
 .tx-row.selected { background: var(--accent-tint); outline: 1px solid var(--accent); outline-offset: -1px; }
 .tx-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .section-label { font-size: 13px; color: var(--muted); }
+/* Überschrift eines Abschnitts im Buchungsregel-Formular (#4497): links, die Felder darunter rücken ein */
+.buchungsregel-abschnitt { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
 .match-card { border: 1px solid var(--accent); background: var(--accent-tint); border-radius: calc(var(--card-radius) * 5 / 6); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--accent-ink); }
 .reasons li { display: flex; align-items: center; gap: 8px; }
@@ -2685,6 +2711,8 @@ fieldset.card > legend + * { clear: both; }
      zu schrumpfen; :where hält die Ausnahme dafür ohne Spezifität. In einer Zeile mit Verlauf nimmt die Knopfzeile die
      ganze Breite statt nur die ihrer Knöpfe */
   .actions > .btn:not(:where(table, .table, .banner) .btn-sm) { flex: 1 1 auto; }
+  .actions > .split-btn { display: flex; flex: 1 1 auto; }
+  .actions > .split-btn > .btn:first-child { flex: 1 1 auto; }
   .history-row > .actions { width: 100%; }
   /* Kopf-Aktionen brechen am Handy um, statt seitlich aus dem Bild zu laufen (#1790);
      Knöpfe füllen die Zeile, die Hauptaktion bleibt rechts (DESIGN.md, Reihenfolge der Knöpfe) */
@@ -3014,7 +3042,9 @@ summary { cursor: pointer; min-height: 24px; }
 .confirm-dialog[open] { display: flex; flex-direction: column; }
 .confirm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .confirm-dialog > h2 { flex: none; margin: 0; padding: 24px 24px 8px; font-size: 18px; }
-.confirm-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; padding: 0 24px 24px; font-size: 14px; }
+.confirm-dialog-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 24px 24px; font-size: 14px; }
+.confirm-dialog-body:focus-visible { outline-offset: -2px; }
+.confirm-dialog-content { display: flex; flex-direction: column; gap: 8px; }
 /* Griff eines Blatts von unten (SheetGrip), sichtbar nur in Handybreite */
 .sheet-grip { display: none; flex: none; justify-content: center; padding: 8px 0; touch-action: none; cursor: grab; }
 .sheet-grip::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong); }
@@ -3343,7 +3373,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .cmd-empty { margin: 0; padding: 20px 12px; text-align: center; font-size: 14px; color: var(--muted); }
 .cmd-foot { flex: none; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
 .cmd-foot > :first-child { margin-inline-end: auto; }
-.cmd-foot .kuerzel { color: var(--ink-2); }
+.cmd-foot .kuerzel { color: var(--ink); }
 @media (max-width: 600px) {
   .cmd-dialog { width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
   .cmd-head { padding: 12px 8px 12px 16px; }
@@ -3456,7 +3486,7 @@ fieldset.optionsfelder > legend { margin-bottom: 4px; }
 .hilfe-tipp > .btn { color: var(--muted); }
 .hilfe-tipp-blase {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; width: min(420px, calc(100vw - 48px)); padding: 12px 16px;
-  background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); border-radius: calc(var(--control-radius) * 1.25); box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: calc(var(--control-radius) * 1.25); box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
   font-weight: 400; overflow-wrap: anywhere;
 }
 .hilfe-tipp-blase[hidden] { display: none; }

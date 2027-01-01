@@ -17,7 +17,7 @@ import { FormUnavailable } from "./SendMailUnavailable.tsx";
 import { ZusatzAnhaenge, uploadPendingAttachments } from "./SendMailAttachments.tsx";
 import { TemplateChoice } from "./SendMailTemplate.tsx";
 
-/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052), „uebersicht“ sind die offenen Rechnungen eines Kunden, „ratenzahlung“ die Vereinbarung über Raten (#4065) */
+/** Was sich per E-Mail senden lässt; „nachfassen“ ist das Angebot mit eigener Vorlage (#4052), „abrufbestaetigung“ die Auftragsbestätigung auf Abruf zu einem Angebot (#4386), „uebersicht“ sind die offenen Rechnungen eines Kunden, „ratenzahlung“ die Vereinbarung über Raten (#4065) */
 type MailKind = Parameters<typeof getMailDraft>[0]["data"]["kind"];
 type Draft = Awaited<ReturnType<typeof getMailDraft>>;
 
@@ -122,12 +122,14 @@ function useMailFormState(kind: MailKind, id: string) {
   };
 }
 
-/** Mahnung und Ratenzahlung haben keine Anhänge zur Auswahl; die Übersicht nennt den angezeigten Stand, damit nur geht, was man gesehen hat */
+/** Auftragsbestätigung, Mahnung und Ratenzahlung haben keine Anhänge zur Auswahl; Auftragsbestätigung und Übersicht nennen den angezeigten Stand, damit nur geht, was man gesehen hat */
 function versandDaten(kind: MailKind, id: string, state: ReturnType<typeof useMailFormState>, attachmentIds: string[], seen: SeenMail) {
   const { to, subject, body, copyToMe, ansprechpartnerCopy, draft } = state;
   const mail = { to, subject, body, copyToMe, ansprechpartnerCopy };
+  const stand = draft && "stand" in draft ? draft.stand : "";
   if (kind === "mahnung" || kind === "ratenzahlung") return { kind, id, mail };
-  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand: draft && "stand" in draft ? draft.stand : "" } };
+  if (kind === "auftragsbestaetigung" || kind === "abrufbestaetigung") return { kind, id, mail: { ...mail, stand } };
+  if (kind === "uebersicht") return { kind, id, mail: { ...mail, attachmentIds, stand } };
   return { kind, id, mail: { ...mail, attachmentIds }, seen };
 }
 
@@ -201,11 +203,20 @@ export function useMailSubmit(kind: MailKind, id: string, state: ReturnType<type
 /** Name des Formulars für Screenreader */
 function formName(kind: MailKind, art?: Belegart): string {
   if (kind === "nachfassen") return "Zum Angebot nachfassen";
-  return `${{ rechnung: belegartWorte(art).wort, mahnung: "Mahnung", angebot: "Angebot", uebersicht: "Offene Rechnungen", ratenzahlung: "Ratenzahlung" }[kind]} per E-Mail senden`;
+  const name = {
+    rechnung: belegartWorte(art).wort,
+    mahnung: "Mahnung",
+    angebot: "Angebot",
+    auftragsbestaetigung: "Auftragsbestätigung",
+    abrufbestaetigung: "Auftragsbestätigung",
+    uebersicht: "Offene Rechnungen",
+    ratenzahlung: "Ratenzahlung",
+  }[kind];
+  return `${name} per E-Mail senden`;
 }
 
 /**
- * Formular zum Versand einer Rechnung, Mahnung, eines Angebots, der Übersicht offener Rechnungen oder der Vereinbarung über Raten per
+ * Formular zum Versand einer Rechnung, Mahnung, Auftragsbestätigung, eines Angebots, der Übersicht offener Rechnungen oder der Vereinbarung über Raten per
  * E-Mail. Empfänger, Betreff und Text kommen aus der Vorlage und lassen sich vor dem Senden ändern. Gibt es mehrere Vorlagen für
  * Art und Sprache (#2501), wählt man darunter.
  */
@@ -335,7 +346,7 @@ function SendActions({ state, busy, onCancel }: { state: ReturnType<typeof useMa
 
 /**
  * Die beiden Kopien unter dem Empfänger (#912, #272): an den Ansprechpartner am Beleg, wenn er eine Adresse hat, und
- * blind an sich selbst, wenn es dafür eine Adresse gibt. Beim Angebot ist der Ansprechpartner schon der Empfänger, dort entfällt die erste Kopie.
+ * blind an sich selbst, wenn es dafür eine Adresse gibt. Bei Angebot und Auftragsbestätigung ist der Ansprechpartner schon der Empfänger, dort entfällt die erste Kopie.
  */
 export function KopieWahl({
   ansprechpartnerEmail,

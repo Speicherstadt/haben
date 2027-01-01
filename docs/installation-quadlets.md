@@ -22,7 +22,9 @@ for f in haben.network haben-db.volume haben-belege.volume haben-eric-log.volume
          haben-backups.volume haben-db.container haben-app.container haben-caddy.container haben-backup.container; do
   curl -fLo ~/.config/containers/systemd/$f "$RAW/quadlet/$f"
 done
-curl -fLo ~/.config/systemd/user/haben-backup.timer "$RAW/quadlet/haben-backup.timer"
+for f in haben-backup.timer haben-caddy.socket; do
+  curl -fLo ~/.config/systemd/user/$f "$RAW/quadlet/$f"
+done
 curl -fLo ~/.config/haben/Caddyfile "$RAW/Caddyfile"
 curl -fLo ~/.config/haben/haben.env "$RAW/haben.env.example"
 touch ~/.config/haben/backup.env   # optional RESTIC_REPOSITORY, siehe Backup und Wiederherstellen
@@ -30,7 +32,7 @@ touch ~/.config/haben/backup.env   # optional RESTIC_REPOSITORY, siehe Backup un
 
 Zu `RESTIC_REPOSITORY` siehe [Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system). Läuft bei dir schon ein Reverse Proxy, lies [Eigener Reverse Proxy](installation-reverse-proxy.md#eigener-reverse-proxy).
 
-Die `.container`-, `.volume`- und `.network`-Dateien verarbeitet der Quadlet-Generator von Podman. `haben-backup.timer` ist eine gewöhnliche systemd-Unit und gehört deshalb nach `~/.config/systemd/user/`; er startet `haben-backup.service`, den der Generator aus `haben-backup.container` erzeugt.
+Die `.container`-, `.volume`- und `.network`-Dateien verarbeitet der Quadlet-Generator von Podman. `haben-backup.timer` und `haben-caddy.socket` sind gewöhnliche systemd-Units und gehören deshalb nach `~/.config/systemd/user/`. Der Timer startet `haben-backup.service`, den der Generator aus `haben-backup.container` erzeugt. Der Socket öffnet Port 80 und 443 für Caddy, damit Haben die Adressen der Besucher sieht. Er startet mit `haben-caddy` von selbst.
 
 ## Secrets anlegen
 
@@ -95,5 +97,7 @@ systemctl --user enable --now haben-backup.timer
 ```
 
 Die Container-Units starten über `[Install] WantedBy=default.target` beim nächsten Boot von selbst, sobald `daemon-reload` gelaufen ist. Logs liest du mit `journalctl --user -u haben-app` (bzw. `haben-db`, `haben-caddy`).
+
+Caddy hältst du mit `systemctl --user stop haben-caddy.socket haben-caddy` an. Ohne den Socket im Befehl startet ihn der nächste Besucher wieder. Meldet der nächste Start „Address already in use“, zeigt `ss -ltnp`, wer Port 443 hält. Ist es `aardvark-dns`, der DNS-Dienst von Podman: `pkill aardvark-dns`, dann `systemctl --user start haben-caddy`. Das startet auch den DNS-Dienst wieder, bis dahin finden sich die Container nicht über ihre Namen.
 
 Danach rufst du die Domain im Browser auf und legst das Konto an, siehe [Erste Schritte](einrichtung.md). Den Einrichtungscode dafür zeigt `journalctl --user -u haben-app`.

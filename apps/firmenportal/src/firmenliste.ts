@@ -23,7 +23,7 @@ const nichtLesbar = (fehler: unknown): Gelesen => ({
   fehler: `nicht lesbar (${(fehler as NodeJS.ErrnoException).code ?? "unbekannter Fehler"})`,
 });
 
-/** Beim Start; danach liest `pruefen`, ohne das Firmenportal anzuhalten, wenn etwa ein Netzlaufwerk hängt */
+/** Beim Start; danach liest `dateiNeuLesen`, ohne das Firmenportal anzuhalten, wenn etwa ein Netzlaufwerk hängt */
 export function dateiLesen(pfad: string): Gelesen {
   try {
     return { text: readFileSync(pfad, "utf8") };
@@ -31,6 +31,9 @@ export function dateiLesen(pfad: string): Gelesen {
     return nichtLesbar(fehler);
   }
 }
+
+/** Im laufenden Betrieb, siehe `dateiLesen` */
+export const dateiNeuLesen = (pfad: string): Promise<Gelesen> => readFile(pfad, "utf8").then((text): Gelesen => ({ text }), nichtLesbar);
 
 /** Eine leere Datei ist ein Fehler: So sieht sie auch aus, während jemand sie gerade neu schreibt */
 export function dateiPruefen({ text, fehler }: Gelesen, logos: string | undefined): Geprueft {
@@ -63,7 +66,7 @@ export async function firmenliste({ firmen, logos: verzeichnis, firmenDatei }: P
   const pruefen = async () => {
     if (!firmenDatei) return;
     const { pfad } = firmenDatei;
-    const gelesen = await readFile(pfad, "utf8").then((text): Gelesen => ({ text }), nichtLesbar);
+    const gelesen = await dateiNeuLesen(pfad);
     if (gelesen.text === zuletzt?.text && gelesen.fehler === zuletzt.fehler) return;
     zuletzt = gelesen;
     const ergebnis = dateiPruefen(gelesen, verzeichnis);

@@ -5,6 +5,7 @@ import {
   formatEuro,
   kleinunternehmerNachWechsel,
   kleinunternehmerRegelnGelten,
+  kontaktMitEmpfaenger,
   type OutgoingTaxDetails,
   parseEuro,
   type TaxTreatment,
@@ -15,6 +16,7 @@ import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { euFrage } from "../lib/eu-kunde.ts";
 import { fehlerFelder } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { datumsfrage } from "../lib/datumspruefung.ts";
 import { adoptForeignInvoiceFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
@@ -23,6 +25,7 @@ import { Field } from "./Field.tsx";
 import { ForeignBookingPreview } from "./ForeignBookingPreview.tsx";
 import { ForeignInvoiceCostCenters, type ForeignCostCenters, kostenstellenText } from "./ForeignInvoiceCostCenters.tsx";
 import { CustomerSection, FormMessages, KUNDE_FEHLT, UebernahmeRueckfrage, FormFooter } from "./ForeignInvoiceParts.tsx";
+import { EmpfaengerFeld, useEmpfaenger } from "./ForeignInvoiceRecipient.tsx";
 import { ForeignInvoiceReferences, type ForeignReferences } from "./ForeignInvoiceReferences.tsx";
 import { FOREIGN, nurNetto, startZeilen, TaxSection, type TaxRow } from "./ForeignInvoiceTax.tsx";
 import { NewContactDialog } from "./NewContactDialog.tsx";
@@ -229,12 +232,15 @@ export function ForeignInvoiceForm({
   /** Änderungen an Kunden über den Stift, damit „So wird gebucht“ neu rechnet */
   const [kontaktStand, setKontaktStand] = useState(0);
   /** Was „Übernehmen“ schickt und woraus „So wird gebucht“ rechnet */
-  const angaben = (taxes: Taxes) => rechnungsPayload(basics, contactId, steuer, { ...referenzen, ...kosten }, taxes);
+  const angaben = (taxes: Taxes) =>
+    rechnungsPayload(basics, contactId, steuer, { ...referenzen, ...kosten, empfaenger: empfaenger.angabe(sammelkontakt) }, taxes);
 
   const pruefung = useSubmitCheck({ kunde: contactId ? null : KUNDE_FEHLT }, { feldregeln: true });
   /** Die geprüften Angaben, solange die Rückfrage offen ist */
   const [frage, setFrage] = useState<{ payload: object; gross: number } | null>(null);
   const kunde = customers.find((c) => c.id === contactId);
+  const empfaenger = useEmpfaenger(p);
+  const sammelkontakt = kunde?.isSammelkontakt === true;
 
   /** Aus der Liste oder dem Dialog „Neuer Kunde“: Die Meldung des Servers gilt dem alten */
   function waehleKunde(id: string) {
@@ -247,7 +253,6 @@ export function ForeignInvoiceForm({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!pruefung.check()) return;
-    const taxes = centZeilen(steuer.rows);
     if (!taxes) {
       setError(amountError("Netto und Steuer als Betrag ab 0", 100_000));
       return;
@@ -277,7 +282,9 @@ export function ForeignInvoiceForm({
             setCustomers((list) => replaceContactChoice(list, saved, "kunde"));
             setKontaktStand((n) => n + 1);
           }}
-        />
+        >
+          {sammelkontakt && <EmpfaengerFeld empfaenger={empfaenger} />}
+        </CustomerSection>
         <Umsatzsteuer read={read} basics={basics} steuer={steuer} kunde={kunde} />
         <ForeignInvoiceCostCenters art={art} kostenstellen={read.kostenstellen} value={kosten} onChange={setKosten} />
         <ForeignInvoiceReferences value={referenzen} onChange={setReferenzen} />
@@ -305,10 +312,11 @@ export function ForeignInvoiceForm({
       <UebernahmeRueckfrage
         open={frage !== null}
         title={`${wort} ${basics.number} übernehmen?`}
+        datumsfrage={datumsfrage(basics.issueDate, read.datumsstand)}
         confirmLabel="Übernehmen"
         facts={[
           { label: "Nummer", value: basics.number },
-          { label: "Kunde", value: kunde?.name ?? "" },
+          { label: "Kunde", value: kontaktMitEmpfaenger(kunde?.name ?? "", sammelkontakt ? empfaenger.anzeige : null) },
           ...(zuordnung ? [{ label: "Kostenstellen", value: zuordnung }] : []),
           { label: "Betrag", value: formatEuro(frage?.gross ?? 0), strong: true },
         ]}

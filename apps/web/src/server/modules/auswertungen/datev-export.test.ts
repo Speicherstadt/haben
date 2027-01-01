@@ -2,6 +2,7 @@ import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
@@ -89,6 +90,8 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
 
     // Nach einem Wechsel des Kontenrahmens bleibt das Jahr im Rahmen seiner Buchungen exportierbar. Mitten im Jahr
     // lehnt die Datenbank den Wechsel ab (0065); gemischte Rahmen gibt es nur in Daten von vorher oder an Haben vorbei.
+    // Sie prüft das laufende Jahr, darum hier eine Buchung von heute.
+    await bucheFuer(contact.id, today(), 10_000);
     await expect(sql`update company set kontenrahmen = 'SKR04'`).rejects.toThrow(/schon Buchungen/);
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;

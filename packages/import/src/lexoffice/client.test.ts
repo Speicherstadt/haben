@@ -190,6 +190,19 @@ describe("Fehlerbehandlung", () => {
     await expect(client.profile()).resolves.toMatchObject({ companyName: "Testfirma Teufel" });
   });
 
+  it("wiederholt, wenn die Verbindung mitten in der Antwort abbricht (#4520)", async () => {
+    let n = 0;
+    const cut = () => new Response(new ReadableStream({ pull: (c) => c.error(new TypeError("terminated")) }), { status: 200 });
+    const { client, sleeps } = setup(() => (n++ === 0 ? cut() : json(fixture("profile.json"))));
+    await expect(client.profile()).resolves.toBeDefined();
+    expect(sleeps).toEqual([1000]);
+    await expect(setup(cut, { maxRetries: 0 }).client.profile()).rejects.toMatchObject({
+      message: "Verbindung bei GET /profile mitten in der Antwort abgebrochen: terminated",
+      // Nicht 0: Beim Umzug gälte das als Abbruch des Laufs, und der Beleg käme wegen einer Datei nicht ins Archiv
+      status: 200,
+    });
+  });
+
   it("401 → deutsche Meldung zum API-Schlüssel", async () => {
     const { client, calls } = setup(() => json({ message: "Unauthorized" }, 401));
     await expect(client.profile()).rejects.toThrow("API-Schlüssel ungültig oder abgelaufen");
@@ -276,6 +289,34 @@ describe("Dateien", () => {
     expect(calls.map((c) => c.url.pathname)).toEqual(["/v1/invoices/inv1/file", "/v1/invoices/inv1/document", "/v1/files/doc-1"]);
   });
 
+  it("Auftragsdokumente: Detail und PDF je Art unter ihrem eigenen Pfad (#1911)", async () => {
+    const { client, calls } = setup((url) =>
+      url.pathname.endsWith("/file") ? new Response(pdf, { headers: { "content-type": "application/pdf" } }) : json(fixture("quotation.json")),
+    );
+    expect((await client.orderDocument("quotation", "q1")).voucherNumber).toBe("AG0001");
+    await client.orderDocument("orderconfirmation", "o1");
+    await client.orderDocument("deliverynote", "d1");
+    expect(await client.orderDocumentPdf("deliverynote", "d1")).toEqual({ bytes: pdf, mimeType: "application/pdf", filename: null });
+    expect(calls.map((c) => c.url.pathname)).toEqual([
+      "/v1/quotations/q1",
+      "/v1/order-confirmations/o1",
+      "/v1/delivery-notes/d1",
+      "/v1/delivery-notes/d1/file",
+    ]);
+  });
+
+  it("Auftragsdokument: /file 404 → /document + /files/{id}, ohne beides null", async () => {
+    const rendered = setup((url) => {
+      if (url.pathname.endsWith("/file")) return json({ message: "Not Found" }, 404);
+      if (url.pathname.endsWith("/document")) return json({ documentFileId: "doc-9" });
+      return new Response(pdf, { headers: { "content-type": "application/pdf" } });
+    });
+    expect(await rendered.client.orderDocumentPdf("quotation", "q1")).toMatchObject({ bytes: pdf });
+    expect(rendered.calls.map((c) => c.url.pathname)).toEqual(["/v1/quotations/q1/file", "/v1/quotations/q1/document", "/v1/files/doc-9"]);
+    const missing = setup(() => json({ message: "Not Found" }, 404));
+    await expect(missing.client.orderDocumentPdf("orderconfirmation", "o1")).resolves.toBeNull();
+  });
+
   it("kein PDF vorhanden → null", async () => {
     const { client } = setup(() => json({ message: "Not Found" }, 404));
     await expect(client.salesDocumentPdf("downpaymentinvoice", "d1")).resolves.toBeNull();
@@ -292,18 +333,51 @@ describe("Dateien", () => {
     expect(new TextDecoder().decode(f!.bytes)).toBe("<Invoice/>");
   });
 
-  it("Datei-Download: 406 → erneut mit */*, Dateiname aus filename*", async () => {
-    const { client, calls } = setup((_url, headers) => {
-      if (headers.accept !== "*/*") return json({ message: "Not Acceptable" }, 406);
-      return new Response(new Uint8Array([1, 2, 3]), {
-        headers: {
-          "content-type": "image/heic",
-          "content-disposition": `attachment; filename="Beleg.heic"; filename*=UTF-8''Quittung%20B%C3%BCro%E2%82%AC.heic`,
-        },
-      });
-    });
+  it("Datei-Download fragt */* ab, Dateiname aus filename*", async () => {
+    const { client, calls } = setup(
+      () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: {
+            "content-type": "image/heic",
+            "content-disposition": `attachment; filename="Beleg.heic"; filename*=UTF-8''Quittung%20B%C3%BCro%E2%82%AC.heic`,
+          },
+        }),
+    );
     const f = await client.file("f1");
     expect(f).toEqual({ bytes: new Uint8Array([1, 2, 3]), mimeType: "image/heic", filename: "Quittung Büro€.heic" });
-    expect(calls.map((c) => c.headers.accept)).toEqual(["application/pdf, image/*, application/xml, */*", "*/*"]);
+    expect(calls.map((c) => c.headers.accept)).toEqual(["*/*"]);
+  });
+
+  it("E-Rechnung eines Lieferanten: das Original ist das XML, die Vorschau das PDF (#4515)", async () => {
+    // Tabelle „bookkeeping vouchers“, Zeile XML: */* → .xml, application/pdf → .pdf
+    const { client } = setup((_url, headers) =>
+      headers.accept === "application/pdf"
+        ? new Response(pdf, { headers: { "content-type": "application/pdf" } })
+        : new Response("<Invoice/>", { headers: { "content-type": "application/xml" } }),
+    );
+    expect((await client.file("f1")).mimeType).toBe("application/xml");
+    expect((await client.filePreview("f1"))!.mimeType).toBe("application/pdf");
+    expect((await client.fileXml("f1"))!.mimeType).toBe("application/xml");
+  });
+});
+
+describe("Serienvorlagen", () => {
+  it("liest alle Seiten der Liste und die Vorlage einzeln; die Einstellungen aus der Liste füllen eine Lücke", async () => {
+    const template = fixture("recurring-template.json") as Record<string, unknown>;
+    const { recurringTemplateSettings, ...detail } = template;
+    const entry = (id: string) => ({ id, title: "Wartungsvertrag", recurringTemplateSettings });
+    const { client, calls } = setup((url) => {
+      if (url.pathname === "/v1/recurring-templates") {
+        const page = Number(url.searchParams.get("page"));
+        return json({ content: page === 0 ? [entry("a"), entry("b")] : [entry("b"), entry("c")], last: page === 1, totalPages: 2 });
+      }
+      return json(detail);
+    });
+    const listed = await collect(client.recurringTemplates());
+    expect(listed.map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect(calls[0]!.url.searchParams.get("size")).toBe("250");
+    const full = await client.recurringTemplate(listed[0]!);
+    expect(calls.at(-1)!.url.pathname).toBe("/v1/recurring-templates/a");
+    expect(full).toMatchObject({ title: "Wartungsvertrag", recurringTemplateSettings: { executionInterval: "MONTHLY" } });
   });
 });

@@ -82,6 +82,7 @@ import {
   type SkontoStufe,
   type TaxShare,
   type DirektKategorie,
+  type BuchungsregelBedingung,
   BESCHAEFTIGUNGSARTEN,
   KONFESSIONEN,
   type Beschaeftigungsart,
@@ -602,6 +603,18 @@ export const vatExtensions = pgTable(
   },
   (t) => [check("vat_extensions_from_month", sql`${t.fromMonth} between 1 and 12`)],
 );
+
+/**
+ * „Nicht mehr vorschlagen“ am Hinweis auf die Dauerfristverlängerung (#4345), je Abgabeart: Monatlich kostet sie eine
+ * Sondervorauszahlung, vierteljährlich nichts. Nach einem Wechsel fragt Haben deshalb einmal neu.
+ */
+export const vatExtensionDismissals = pgTable("vat_extension_dismissals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  frequency: text("frequency", { enum: ["monatlich", "vierteljaehrlich"] })
+    .notNull()
+    .unique(),
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** Prüfungen und Übermittlungen des Antrags auf Dauerfristverlängerung bzw. der Sondervorauszahlung (USt 1 H), nur anhängen */
 export const vatExtensionSubmissions = pgTable(
@@ -1303,7 +1316,9 @@ export const inboxOutgoing = pgTable("inbox_outgoing", {
 /** Gesendete E-Mails; Fristen-Erinnerungen merken sich, welche Frist zu welcher Stufe schon erinnert wurde */
 export const mailLog = pgTable("mail_log", {
   id: uuid("id").primaryKey().defaultRandom(),
-  kind: text("kind", { enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "pruefwert", "uebersicht", "ratenzahlung"] }).notNull(),
+  kind: text("kind", {
+    enum: ["test", "fristen", "rechnung", "mahnung", "angebot", "nachfassen", "auftragsbestaetigung", "pruefwert", "uebersicht", "ratenzahlung"],
+  }).notNull(),
   /** Versandweg dieses Versuchs; ältere Zeilen sind SMTP */
   transport: text("transport", { enum: ["smtp", "graph"] })
     .notNull()
@@ -1316,7 +1331,10 @@ export const mailLog = pgTable("mail_log", {
   cc: text("cc"),
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   dunningId: uuid("dunning_id").references(() => dunnings.id),
+  /** Das Angebot, auch bei seiner Auftragsbestätigung auf Abruf (#4386) */
   quoteId: uuid("quote_id").references(() => quotes.id),
+  /** Festgeschriebene Auftragsbestätigung (#4386) */
+  orderConfirmationId: uuid("order_confirmation_id").references(() => orderConfirmations.id),
   /** Nur an der Übersicht offener Rechnungen (#4060): Sie gehört zu einem Kunden, nicht zu einem Beleg */
   contactId: uuid("contact_id").references(() => contacts.id),
   /** Dateinamen der Anhänge */
@@ -2352,6 +2370,7 @@ export const invoices = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     kind: invoiceKindEnum("kind").notNull().default("rechnung"),
     status: invoiceStatusEnum("status").notNull().default("draft"),
+    dateOnFinalize: boolean("date_on_finalize"),
     /** Erst beim Festschreiben vergeben */
     number: text("number").unique(),
     /** Vorbelegung neuer Rechnungspositionen. Die Buchung liest die tatsächliche Zuordnung an der Position. */
@@ -2581,6 +2600,7 @@ export const invoices = pgTable(
     index("invoices_buyer_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.buyerOrderReference}) gin_trgm_ops`),
     index("invoices_seller_order_reference_trgm_idx").using("gin", sql`haben_unaccent(${t.sellerOrderReference}) gin_trgm_ops`),
     index("invoices_buyer_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} ->> 'name') gin_trgm_ops`),
+    index("invoices_empfaenger_name_trgm_idx").using("gin", sql`haben_unaccent(${t.buyer} -> 'empfaenger' ->> 'name') gin_trgm_ops`),
     // Einleitung, Hinweis und Lieferscheinnummer für die Suche (#2075), Ausdruck aus volltext.ts
     index("invoices_texte_trgm_idx").using("gin", sql`haben_unaccent(${freitexte(t.intro, t.note, t.despatchAdviceReference)}) gin_trgm_ops`),
     index("invoices_gross_search_idx").on(t.gross),
@@ -2973,6 +2993,8 @@ export const deliveryNoteDrafts = pgTable(
     replacesId: uuid("replaces_id").references((): AnyPgColumn => deliveryNotes.id),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
+    /** Kopftext über den Positionen, etwa der Bezug auf einen Abruf */
+    intro: text("intro").notNull().default(""),
     note: text("note").notNull().default(""),
     lines: jsonb("lines").$type<DeliveryNoteLineRef[]>().notNull(),
     /** Lieferanschrift dieses Lieferscheins (#2433), beim Anlegen die der Bestätigung; null = die des Kunden */
@@ -3416,11 +3438,8 @@ export const textBlocks = pgTable(
       "text_blocks_standard_fuer",
       sql`${t.standardFuer} is null or ${t.standardFuer} in ('rechnung', 'angebot', 'auftragsbestaetigung', 'lieferschein', 'mahnstufe_1', 'mahnstufe_2', 'mahnstufe_3')`,
     ),
-    // Der Lieferschein hat nur einen Hinweis; ein Standard gilt für alle Kunden
-    check(
-      "text_blocks_standard_passt",
-      sql`${t.standardFuer} is null or (${t.contactId} is null and not (${t.standardFuer} = 'lieferschein' and ${t.kind} = 'kopf'))`,
-    ),
+    // Ein Standard gilt für alle Kunden
+    check("text_blocks_standard_passt", sql`${t.standardFuer} is null or ${t.contactId} is null`),
     check("text_blocks_markenprofil", sql`${t.letterheadProfileId} is null or ${t.standardFuer} is not null`),
     uniqueIndex("text_blocks_standard")
       .on(t.standardFuer, t.kind)
@@ -4034,7 +4053,8 @@ export const documents = pgTable(
     replacesDocumentId: uuid("replaces_document_id"),
     /**
      * Aus einem Dauerbeleg angelegt: die Vorlage und die Periode (Monatserster des Termins, bei Wochen der Termin). Je Vorlage und Periode
-     * höchstens ein Beleg, auch bei gleichzeitigen Läufen. Die Datei ist der Vertrag der Vorlage, also dieselbe für
+     * höchstens ein Terminbeleg, auch bei gleichzeitigen Läufen; eine Neuerfassung trägt Vorlage und Periode des stornierten
+     * Belegs weiter (#4525). Die Datei ist der Vertrag der Vorlage, also dieselbe für
      * alle Belege der Vorlage. Nur beim Anlegen gesetzt, ab dem Buchen mit dem Beleg gesperrt und versiegelt.
      */
     recurringDocumentId: uuid("recurring_document_id").references(() => recurringDocuments.id),
@@ -4082,7 +4102,9 @@ export const documents = pgTable(
     // Dauerbelege nutzen alle die Datei ihrer Vorlage
     uniqueIndex("documents_sha256").on(t.sha256).where(sql`${t.replacesDocumentId} is null and ${t.recurringDocumentId} is null`),
     check("documents_recurring_pair", sql`(${t.recurringDocumentId} is null) = (${t.recurringPeriod} is null)`),
-    uniqueIndex("documents_recurring_period").on(t.recurringDocumentId, t.recurringPeriod),
+    // Eine Neuerfassung tritt in die Periode des stornierten Belegs ein (#4525) und trägt denselben Slot; eindeutig ist er
+    // unter den Terminbelegen, also ohne `replaces_document_id`
+    uniqueIndex("documents_recurring_period").on(t.recurringDocumentId, t.recurringPeriod).where(sql`${t.replacesDocumentId} is null`),
     uniqueIndex("documents_replaces").on(t.replacesDocumentId),
     foreignKey({ name: "documents_replaces_fk", columns: [t.replacesDocumentId], foreignColumns: [t.id] }),
   ],
@@ -4712,6 +4734,54 @@ export const bankTransactions = pgTable(
     index("bank_transactions_amount_search_idx").on(t.amount),
     index("bank_transactions_booking_date_search_idx").on(t.bookingDate),
   ],
+);
+
+/**
+ * Eigene Buchungsregeln für Zahlungen (#4497): Bedingungen auf Gegenpartei, Betrag und Verwendungszweck, Aktion ein
+ * Buchungsvorschlag auf Kategorie und Steuersatz. Regeln schlagen nur vor; gebucht wird erst nach dem Bestätigen.
+ * `position` ist die Priorität, die erste passende Regel gewinnt. `all_accounts` gilt für alle Konten, sonst stehen die
+ * Konten in `bank_booking_rule_accounts`. Die Bedingungen liegen als JSONB-Liste vor: Sie werden nie einzeln abgefragt,
+ * sondern mit der Regel geladen.
+ */
+export const bookingRules = pgTable(
+  "bank_booking_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    position: integer("position").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    /** Alle Bedingungen müssen zutreffen; false: eine genügt */
+    matchAll: boolean("match_all").notNull().default(true),
+    /** Gilt für alle Konten; false: nur für die in bank_booking_rule_accounts */
+    allAccounts: boolean("all_accounts").notNull().default(true),
+    category: text("category").$type<DirektKategorie>().notNull(),
+    /** Basispunkte wie KategorieAngabe.steuersatz: 0, 700 oder 1900 */
+    taxRate: integer("tax_rate").$type<BasisPoints>().notNull(),
+    /** Eigenes Aufwands- oder Erlöskonto; das Löschen blockiert, solange eine Regel darauf zeigt */
+    ownAccountId: uuid("own_account_id").references(() => ownAccounts.id, { onDelete: "restrict" }),
+    conditions: jsonb("conditions").$type<BuchungsregelBedingung[]>().notNull(),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("bank_booking_rules_position", sql`${t.position} >= 0`),
+    check("bank_booking_rules_tax_rate", sql`${t.taxRate} in (0, 700, 1900)`),
+    check("bank_booking_rules_conditions", sql`jsonb_typeof(${t.conditions}) = 'array' and jsonb_array_length(${t.conditions}) >= 1`),
+  ],
+);
+
+/** Konten, für die eine Buchungsregel gilt; nur bei `all_accounts = false` */
+export const bookingRuleAccounts = pgTable(
+  "bank_booking_rule_accounts",
+  {
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => bookingRules.id, { onDelete: "cascade" }),
+    bankAccountId: uuid("bank_account_id")
+      .notNull()
+      .references(() => bankAccounts.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.bankAccountId] })],
 );
 
 /**
@@ -6230,6 +6300,12 @@ export type LexofficeImportProgress = {
   webOmitted?: WebOmittedCounts;
   /** Belege aus früheren Läufen, deren fehlende Datei in diesem Lauf doch noch ankam (#1504) */
   nachgeladen?: number;
+  /** Belege aus früheren Läufen, die einen neuen Zahlungsstand oder als bisher ungeprüfte ihre Beträge bekamen (#4516) */
+  nachgezogen?: number;
+  /** In Lexware Office geändert, in Haben schon gebucht oder mit anderem Betrag: nur genannt, nicht geändert (#4516) */
+  nurGenannt?: { lexofficeId: string; number: string; message: string }[];
+  /** Lexware Office, Public API: Dieser Lauf hat zu jeder früher übernommenen PDF-Datei einmal nach dem XML gefragt (#4515) */
+  xmlGefragt?: boolean;
   /** sevDesk: Vorlagen wiederkehrender Belege, in diesem Lauf als Dauerbelege übernommen */
   recurring?: number;
   /** sevDesk: Lauf aus einer Sicherung aus der Web-Oberfläche (#3629), mit dem Zeitpunkt der Sicherung */
@@ -6264,6 +6340,10 @@ export type LexofficeImportProgress = {
   papierkramEstimates?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** sevDesk: Artikel aus GET /Part, in diesem Lauf neu angelegt, mit vorhandenen verknüpft und schon früher übernommen */
   sevdeskArticles?: { imported: number; linked: number; known: number };
+  /** Lexware Office: übernommene, schon bekannte und beendete Serienvorlagen; unavailable: Die Quelle liefert keine (#4518) */
+  lexofficeRecurring?: { imported: number; known: number; ended: number; unavailable?: true };
+  /** Lexware Office: archivierte, schon vorhandene und Auftragsdokumente ohne PDF (#1911) */
+  lexofficeOrders?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** Lexware Office: Artikel dieses Laufs im Artikelkatalog (#1910) */
   lexofficeArticles?: { imported: number; linked: number; known: number };
   /** sevDesk: Dateistand der Belege dieses Laufs nach den Zuständen in legacy_file_states (#345) */
@@ -6391,7 +6471,7 @@ export const legacyOrderFiles = pgTable(
     mimeType: text("mime_type").notNull(),
     sha256: text("sha256").notNull(),
     size: integer("size").notNull(),
-    origin: text("origin", { enum: ["sevdesk", "fastbill", "moco", "papierkram", "manuell", "import"] }).notNull(),
+    origin: text("origin", { enum: ["sevdesk", "fastbill", "moco", "papierkram", "lexoffice", "manuell", "import"] }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("legacy_order_files_unique").on(t.orderId, t.sha256)],
@@ -6539,11 +6619,13 @@ export const lexofficeVouchers = pgTable(
   "lexoffice_vouchers",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    lexofficeId: text("lexoffice_id").notNull().unique(),
+    lexofficeId: text("lexoffice_id").notNull(),
     source: text("source", { enum: LEGACY_SOURCES }).notNull().default("lexoffice"),
     importId: uuid("import_id")
       .notNull()
       .references(() => lexofficeImports.id),
+    /** Bisher ungeprüfte Fassung desselben Belegs, die diese ablöst (#4516); sie bleibt stehen und zählt nicht mehr */
+    replacesId: uuid("replaces_id").references((): AnyPgColumn => lexofficeVouchers.id),
     type: text("type").notNull(),
     direction: text("direction", { enum: ["einnahme", "ausgabe"] }).notNull(),
     number: text("number").notNull().default(""),
@@ -6567,6 +6649,9 @@ export const lexofficeVouchers = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Je Beleg der Quelle eine erste Fassung, je Fassung höchstens eine Ablösung
+    unique("lexoffice_vouchers_lexoffice_id_replaces_id_unique").on(t.lexofficeId, t.replacesId).nullsNotDistinct(),
+    uniqueIndex("lexoffice_vouchers_replaces").on(t.replacesId),
     index("lexoffice_vouchers_date").on(t.date),
     index("lexoffice_vouchers_number").on(t.number),
     // Belegnummer der DATEV-Buchung ohne Leerzeichen und führende Nullen (datevNormalisierteNummer in datev-belegnummer.ts),
@@ -6609,7 +6694,7 @@ export const legacyVoucherPayments = pgTable(
 );
 
 /**
- * Zahlungsstand eines archivierten sevDesk-Belegs aus einem späteren Abruf (#2645). Nur anhängen; es gilt der jüngste je Beleg,
+ * Zahlungsstand eines archivierten Belegs aus sevDesk oder Lexware Office aus einem späteren Abruf (#2645, #4516). Nur anhängen; es gilt der jüngste je Beleg,
  * ohne Nachtrag die Archivkopie in lexoffice_vouchers. Die Kopie bleibt unverändert.
  */
 export const legacyPaymentStates = pgTable(
@@ -6625,7 +6710,7 @@ export const legacyPaymentStates = pgTable(
     /** Zeitpunkt des Stands in der Quelle: Abruf der Belegliste, bei einer Sicherung aus der Web-Oberfläche ihr Beginn */
     asOf: timestamp("as_of", { withTimezone: true }).notNull(),
     status: text("status").notNull(),
-    /** Wie lexoffice_vouchers.payment ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
+    /** Wie lexoffice_vouchers.payment, bei sevDesk ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
     payment: jsonb("payment").$type<LegacyPayment>().notNull(),
     /** external_id der Zeilen in legacy_voucher_payments, die laut Quelle zu diesem Stand gehören; aufgehobene fehlen */
     paymentIds: text("payment_ids").array().notNull(),
@@ -7474,6 +7559,23 @@ export const mocoRecurringTemplates = pgTable("moco_recurring_templates", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Aus Lexware Office übernommene Serienvorlagen (GET /recurring-templates, #4518) mit der Antwort der API und den
+ * Hinweisen. Ein neuer Abruf überspringt sie; wird die Vorlage in Haben gelöscht, bleibt der Nachweis ohne Verweis.
+ */
+export const lexofficeRecurringTemplates = pgTable("lexoffice_recurring_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** id der Serienvorlage in Lexware Office */
+  lexofficeId: text("lexoffice_id").notNull().unique(),
+  importId: uuid("import_id")
+    .notNull()
+    .references(() => lexofficeImports.id),
+  recurringId: uuid("recurring_id").references(() => recurringInvoices.id, { onDelete: "set null" }),
+  hints: jsonb("hints").$type<string[]>().notNull(),
+  raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Mahnungen und Zahlungserinnerungen mit PDF; wie ein verschicktes Schreiben unveränderlich */
 export const dunnings = pgTable(
   "dunnings",
@@ -7528,6 +7630,29 @@ export const dunningHolds = pgTable(
     reason: text("reason").notNull(),
   },
   (t) => [check("dunning_holds_reason", sql`length(btrim(${t.reason})) > 0`)],
+);
+
+/**
+ * Von Hand als versendet markiert (#4488): Die Rechnung ging nicht per E-Mail aus Haben zum Kunden, sondern auf dem Weg
+ * `channel`. Je Rechnung höchstens eine Zeile, löschbar, Setzen und Aufheben stehen im Audit-Log. Außerhalb jedes Siegels, ohne
+ * Wirkung auf Buchung und Steuer. Die Notiz ist intern.
+ */
+export const manualDispatches = pgTable(
+  "manual_dispatches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .unique()
+      .references(() => invoices.id),
+    sentOn: date("sent_on", { mode: "string" }).notNull(),
+    channel: text("channel", { enum: ["email", "post", "personal", "other"] }).notNull(),
+    note: text("note"),
+  },
+  (t) => [
+    check("manual_dispatches_channel", sql`${t.channel} in ('email', 'post', 'personal', 'other')`),
+    check("manual_dispatches_note", sql`length(btrim(${t.note})) > 0`),
+  ],
 );
 
 /**

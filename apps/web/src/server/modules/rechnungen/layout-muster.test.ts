@@ -1,4 +1,4 @@
-import { type RenderedSheet, type RenderJob, startvorlage } from "@haben/dokumente";
+import { type RenderedSheet, type RenderJob, RenderLimitError, RenderProcessError, startvorlage } from "@haben/dokumente";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -141,6 +141,13 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
 
   it("meldet ein gelöschtes Layout", async () => {
     await expect(layoutMuster({ kind: "eigen", id: "00000000-0000-0000-0000-000000000000" }, undefined, stub().renderer)).rejects.toThrow(/gibt es nicht mehr/);
+  });
+
+  it("nennt beim eingebauten Layout die überschrittene Grenze, sonst nur, dass das PDF nicht betroffen ist", async () => {
+    const scheitert = (fehler: Error) => layoutMuster({ kind: "eingebaut", id: "standard" }, { logoSize: "l" }, { render: vi.fn().mockRejectedValue(fehler) });
+    await expect(scheitert(new RenderLimitError("Das Rendern hat das Speicherlimit von 1024 MB überschritten."))).rejects.toThrow(/Speicherlimit von 1024 MB/);
+    await expect(scheitert(new RenderLimitError("Das Rendern hat das Zeitlimit von 5 Sekunden überschritten."))).rejects.toThrow(/Zeitlimit von 5 Sekunden/);
+    await expect(scheitert(new RenderProcessError("Der Render-Prozess wurde unerwartet beendet."))).rejects.toThrow(/Das PDF ist davon nicht betroffen/);
   });
 
   it("setzt das echte Blatt des eingebauten Layouts mit Typst", async () => {

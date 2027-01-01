@@ -63,7 +63,7 @@ Den Entwurf änderst du in Haben. Festgeschrieben und versendet wird er wie jede
 
 Für einen Auftrag ohne Angebot sende die ID eines vorhandenen Kunden als `contactId` und die Positionen als `lines`. Rabatte gehen als `lines[].discount` und `discount`, je `{ "kind": "prozent", "value": 1000 }` (Basispunkte) oder `{ "kind": "betrag", "value": 5000 }` (Cent), gerechnet wie im [Editor](rechnungen-gliederung.md#rabatte). Mit `buyerOrderReference` kannst du die Bestellnummer zusätzlich auf das PDF setzen.
 
-Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId`; Lieferanschrift und Rabatte kommen dann aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum. Für [einzelne Positionen oder Teilmengen](auftragsbestaetigungen.md#positionen-und-teilmengen-bestätigen) sende dazu:
+Wenn Haben die bestätigte Auswahl eines angenommenen Angebots übernehmen soll, sende `quoteId` statt `contactId`; Lieferanschrift und Rabatte kommen dann aus dem Angebot, Kopf- und Fußtext aus dem [Standard für Auftragsbestätigungen](rechnungen-texte.md#standard-je-belegart), ohne ihn aus dem Angebot. Das optionale `issueDate` ist ohne Angabe das heutige Datum. Für [einzelne Positionen oder Teilmengen](auftragsbestaetigungen.md#positionen-und-teilmengen-bestätigen) sende dazu:
 
 - `lines`: je Position `{ "position": 1, "quantity": 5000 }`, `position` wie bei `GET /angebote/{id}`, `quantity` in Tausendsteln. Fehlende Positionen kommen nicht auf die Bestätigung; ohne `lines` alle gewählten in voller Menge.
 - `buyerOrderReference`: die Bestellnummer dieser Bestätigung; ohne Angabe die des Angebots. Die übrigen Referenznummern kommen aus dem Angebot.
@@ -75,7 +75,7 @@ Beim ersten Aufruf kommt `201 Created`, bei späteren und parallelen Aufrufen f�
 Mit `GET /auftragsbestaetigungen?externalSource=testshop&externalId=TEST-001` findest du die Bestätigung zur Bestellung. `net` und `gross` stehen in der Währung der Bestätigung, `currency` nennt sie (Vorgabe `EUR`). `GET /auftragsbestaetigungen/{id}` liest ihre Angaben mit Einleitung (`intro`), Schlusstext (`note`), Bestellnummer des Kunden (`buyerOrderReference`) und Leistungszeitraum, dazu:
 
 - je Position unter `lines` die Position im Angebot (`quotePosition`, `null` ohne Angebot und bei älteren Bestätigungen), Artikelnummer (`itemNumber`), Netto (`net`) und die Mengen: bestätigt (`confirmed`), geliefert (`delivered`), in Lieferschein-Entwürfen (`inDrafts`), offen (`open`), berechnet (`invoiced`, festgeschriebene, nicht stornierte Rechnungen zur Bestätigung oder aus ihren Lieferscheinen, abzüglich der [zurückgenommenen Mengen](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung)) und in Rechnungsentwürfen (`invoicedInDrafts`);
-- unter `references` das Angebot, alle nicht stornierten Rechnungen zur Bestätigung, aus ihren Lieferscheinen und zum Angebot (`invoices`, auch Abschläge und Entwürfe) und die Lieferscheine.
+- unter `references` das Angebot, alle nicht stornierten Rechnungen zur Bestätigung, aus ihren Lieferscheinen und zum Angebot (`invoices`, auch Abschläge und Entwürfe) und alle Lieferscheine, auch stornierte und ersetzte; welcher noch gilt, steht [am Lieferschein selbst](api-lieferscheine.md#storno-und-korrektur-erkennen).
 
 Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert noch ersetzt sind; ein Korrekturentwurf zählt nicht zusätzlich als Entwurf. Rufe das gespeicherte PDF unter `pdfUrl` mit demselben oder einem Token mit Leserecht ab. Der Download hat den Medientyp `application/pdf`.
 
@@ -87,7 +87,7 @@ Als geliefert zählen nur festgeschriebene Lieferscheine, die weder storniert no
 - `lineDetails`: Text je Position dieser Rechnung, etwa Seriennummern, wie bei der [Rechnung aus einem Angebot](#rechnung-aus-einem-angebot).
 - `deliveryAddress`: die [Lieferanschrift](rechnungen-angaben.md#lieferanschrift) dieser Rechnung; fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
 - `paymentMethod`: `ueberweisung` (Vorgabe) oder `bereits_bezahlt`, dann mit `paidVia` und `paidOn` wie bei [bereits bezahlten Rechnungen](api-rechnungen.md#bereits-bezahlte-rechnungen); fehlt eins davon oder liegt `paidOn` in der Zukunft, kommt `400`. Eine Lastschrift wählst du in Haben.
-- `note`: der Fußtext unter den Summen; fehlt das Feld, verweist er auf die Auftragsbestätigung.
+- `note`: der Fußtext unter den Summen; fehlt das Feld, verweist er auf die Auftragsbestätigung, darunter steht der [Standard-Fußtext für Rechnungen](rechnungen-texte.md#standard-je-belegart).
 - `externalSource` und `externalId`: je Rechnung eine eigene Referenz. Gibt es sie schon, kommt diese Rechnung mit `200` unverändert zurück; ist sie [storniert](api-rechnungen.md#externe-referenz-eine-rechnung-je-bestellung), entsteht eine neue.
 
 Ist nichts mehr zu berechnen, wird das Angebot der Bestätigung schon am Angebot oder über eine [sich überschneidende Auftragsbestätigung](auftragsbestaetigungen.md#rechnungen-zur-auftragsbestätigung) abgerechnet oder passt ein fester Rabatt nicht zur Teilmenge, antwortet Haben mit `409`.

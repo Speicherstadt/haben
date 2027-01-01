@@ -27,8 +27,8 @@ Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein
 | --- | --- |
 | Kontakte | auflisten und suchen, auch über eine [externe Referenz](api-kontakte.md#externe-referenz-am-kontakt), lesen, anlegen, ändern ([löschen](kontakte.md#archivieren-und-löschen) nur in Haben), mit [Tags](api-kontakte.md#tags-am-kontakt); [Kundennummernkreis](api-weitere-rechnungen.md#nummernkreise) lesen |
 | Lastschriftmandate | [je Kunde lesen, mit Status am Stichtag, anlegen und widerrufen](api-kontakte.md#lastschriftmandate); nicht ändern oder löschen |
-| Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](api-festschreiben.md#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, auch als [Abschlags- und Schlussrechnung](api-abschlaege.md#abschlags--und-schlussrechnung) (festschreiben nur in Haben), und ihnen [PDFs anhängen](api-abschlaege.md#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](api-festschreiben.md#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte; ihren [Mahnstand](api-mahnen.md#mahnstand-lesen) lesen und sie [mahnen](api-mahnen.md); den [Nummernkreis](api-weitere-rechnungen.md#nummernkreise) lesen |
-| Ausgangsrechnungen aus einem Fremdsystem | [PDF einliefern](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur als E-Rechnung; übernommen und gebucht wird in Haben |
+| Rechnungen | alle lesen, auch festgeschriebene, mit [PDF](api-festschreiben.md#pdf-festgeschriebener-rechnungen-und-angebote); Entwürfe anlegen, ändern und löschen, solange sie Entwurf sind, auch als [Abschlags- und Schlussrechnung](api-abschlaege.md#abschlags--und-schlussrechnung) (festschreiben nur in Haben), und ihnen [PDFs anhängen](api-abschlaege.md#anhänge-an-rechnungsentwürfen); Entwürfe einer freigegebenen Quelle [festschreiben und versenden](api-festschreiben.md#festschreiben-und-versenden), bereits bezahlte und mit dem Haken am Token auch unbezahlte; [melden, wann sie verschickt wurden](api-festschreiben.md#versand-melden); ihren [Mahnstand](api-mahnen.md#mahnstand-lesen) lesen und sie [mahnen](api-mahnen.md); den [Nummernkreis](api-weitere-rechnungen.md#nummernkreise) lesen |
+| Ausgangsrechnungen aus einem Fremdsystem | [PDF oder E-Rechnung in XML einliefern](api-weitere-rechnungen.md#ausgangsrechnungen-aus-einem-fremdsystem), auch ein Storno oder eine Rechnungskorrektur (nur als E-Rechnung), und den Stand lesen; übernommen und gebucht wird in Haben |
 | Wiederkehrende Rechnungen | [Vorlagen lesen, anlegen, ändern und löschen](api-weitere-rechnungen.md#wiederkehrende-rechnungen); an jeder Rechnung steht, aus welcher Vorlage sie entstand |
 | Angebote | alle lesen, auch festgeschriebene, mit [PDF](api-festschreiben.md#pdf-festgeschriebener-rechnungen-und-angebote), der Antwort des Kunden und der Rechnung daraus; [Entwürfe](api-angebote.md#angebotsentwürfe) anlegen, ändern und löschen, solange sie Entwurf sind; aus einem festgeschriebenen Angebot einen [Rechnungsentwurf](api-angebote.md#rechnung-aus-einem-angebot) anlegen |
 | Auftragsbestätigungen | [festschreiben, suchen, lesen und PDF herunterladen](api-angebote.md#auftragsbestätigungen); [Rechnungsentwürfe](api-angebote.md#rechnung-zur-auftragsbestätigung) dazu anlegen |
@@ -37,6 +37,7 @@ Storno, Korrektur und alles, was an ELSTER geht, bleiben ein Klick in Haben. Ein
 | Artikel | Katalogartikel auflisten, suchen, lesen, anlegen und ändern |
 | Leistungen | Zeiteinträge je Kunde auflisten, lesen, anlegen (mit Kennung wiederholbar) und löschen, etwa aus Kimai |
 | Bank | [Umsätze mit ihrem Zuordnungsstand lesen](api-bankumsaetze.md); [Umsätze liefern](api-bankimporte.md#bankumsätze), in eine am Konto freigegebene Quelle, und die Quellen mit ihrem Stand lesen; nichts zuordnen |
+| Kontoauszüge | [als Datei hochladen](api-kontoauszuege.md); sie landen als Entwurf, festgeschrieben wird in Haben |
 | Übersicht | [Stand auf einen Blick und offene Posten](api-uebersicht.md) lesen, für die Anzeige in eigenen Programmen |
 | Webhooks | [Ereignisse melden](webhooks.md), etwa „Rechnung bezahlt“ an n8n; eigene Webhooks anlegen, lesen und löschen |
 
@@ -114,6 +115,10 @@ Die vollständige Beschreibung als OpenAPI 3.1 liefert Haben selbst unter `https
 
     Umsätze an Haben liefern.
 
+- :material-bank-outline: **[Kontoauszüge](api-kontoauszuege.md)**
+
+    Auszüge als Datei hochladen.
+
 </div>
 
 ## Einrichten
@@ -136,7 +141,8 @@ Jedes Werkzeug sollte sein eigenes Token bekommen. **Widerrufen** sperrt es sofo
 | `rechnungen:entwuerfe` | dazu `POST /rechnungen`, `PATCH /rechnungen/{id}`, `DELETE /rechnungen/{id}`, `POST /rechnungen/{id}/anhaenge`, `DELETE /rechnungen/{id}/anhaenge/{anhangId}`, `POST /angebote/{id}/rechnung`, `POST /auftragsbestaetigungen/{id}/rechnung` |
 | `rechnungen:festschreiben` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/festschreiben` (nur Entwürfe der gewählten Quelle, keine Abschlags- und Schlussrechnungen; unbezahlte nur mit **Auch unbezahlte Entwürfe festschreiben**) |
 | `rechnungen:mahnen` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/mahnungen` (nur Rechnungen der gewählten Quelle, [Mahnen](api-mahnen.md)) |
-| `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern/{id}`, `GET /rechnungen/nummernkreis` |
+| `rechnungen:extern` | `POST /rechnungen/extern`, `GET /rechnungen/extern`, `GET /rechnungen/extern/{id}`, `POST /rechnungen/extern/{id}/versendet`, `GET /rechnungen/nummernkreis` |
+| `rechnungen:versand-melden` | alles von `rechnungen:lesen`, dazu `POST /rechnungen/{id}/versendet` ([Versand melden](api-festschreiben.md#versand-melden)) |
 | `rechnungen:vorlagen-anlegen` | `POST /rechnungen/wiederkehrend` |
 | `rechnungen:vorlagen-bearbeiten` | `PATCH /rechnungen/wiederkehrend/{id}`, `DELETE /rechnungen/wiederkehrend/{id}` |
 | `angebote:lesen` | `GET /angebote`, `GET /angebote/{id}`, `GET /angebote/{id}/pdf` |
@@ -159,6 +165,7 @@ Jedes Werkzeug sollte sein eigenes Token bekommen. **Widerrufen** sperrt es sofo
 | `leistungen:schreiben` | dazu `POST /leistungen`, `DELETE /leistungen/{id}` |
 | `bank:lesen` | `GET /bankumsaetze`, `GET /bankumsaetze/{id}` |
 | `bank:importieren` | `GET /bankquellen`, `POST /bankimporte` |
+| `kontoauszuege:anlegen` | `POST /kontoauszuege` ([Kontoauszüge](api-kontoauszuege.md)) |
 | `uebersicht:lesen` | `GET /uebersicht`, `GET /offene-posten` |
 | `webhooks:verwalten` | eigene [Webhooks](webhooks.md) anlegen, lesen, testen und löschen; jedes Ereignis braucht dazu sein Leserecht |
 | `haben:lesen`, `haben:entwuerfe`, `haben:bankabruf` | nur die Werkzeuge über [MCP](ki-assistenten.md), nicht die REST-API |

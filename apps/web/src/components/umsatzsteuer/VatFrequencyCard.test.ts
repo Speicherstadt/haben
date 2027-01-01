@@ -29,6 +29,15 @@ const karte = (stand: Partial<Overview>) =>
   ).replaceAll("\u00a0", " ");
 
 describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
+  it.each([
+    [2024, "7.500"],
+    [2027, "9.000"],
+  ] as const)("nennt für %s die gesetzliche Grenze und wer befreien kann", (year, grenze) => {
+    const text = karte({ year });
+    expect(text).toContain(`Bei mehr als ${grenze} € Steuer im Vorjahr gilt die monatliche Abgabe auch ohne Schreiben des Finanzamts.`);
+    expect(text).toContain("Über eine Befreiung entscheidet das Finanzamt.");
+  });
+
   // Jede Zeile ein Stand, mit dem Vorschlag aus dem Kern: So stehen hier nur Fälle, die vorkommen
   const ohneVorjahr = "Ohne Buchungen im Vorjahr kein Vorschlag; maßgeblich ist die Steuer";
   const satz4 = "im Gründungsjahr und im Folgejahr monatlich (§ 18 Abs. 2 Satz 4 UStG).";
@@ -49,7 +58,7 @@ describe("Voranmeldungszeitraum: Text zum Vorschlag (#3892)", () => {
       2026,
       2025,
       19_000,
-      "Vorschlag: vierteljährlich. Steuer 2025 auf ein Jahr hochgerechnet (11 Monate): 207 €, höchstens 2.000 €: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).",
+      "Vorschlag: vierteljährlich. Steuer 2025 auf ein Jahr hochgerechnet (11 Monate): 207,27 €, höchstens 2.000 €: vierteljährlich, denn im Jahr nach der Aufnahme der Tätigkeit gibt es keine Befreiung (Abschn. 18.7 Abs. 5 UStAE).",
     ],
     [2027, 2026, null, `Vorschlag: monatlich. Tätigkeit 2026 aufgenommen: ${satz4}`],
     // Gründung im Jahr selbst, auch mit Kosten aus dem Vorjahr

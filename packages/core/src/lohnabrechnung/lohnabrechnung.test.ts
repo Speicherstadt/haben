@@ -50,6 +50,7 @@ const eingabe = (stammdaten: LohnStammdaten, mehr: Partial<LohnabrechnungEingabe
   jahr: 2026,
   monat: 10,
   stammdaten,
+  geburtsdatum: "1980-04-12",
   bundesland: "HB",
   ...mehr,
 });
@@ -143,6 +144,53 @@ describe("Lohnsteuer 2027 vorläufig nach dem PAP 2026 (#2327)", () => {
 
   it("nicht beim Minijob: Die Pauschsteuer kommt nicht aus dem PAP", () => {
     expect(rechne(eingabe(MINIJOB, { jahr: 2027, monat: 1 })).hinweise).toEqual([]);
+  });
+});
+
+describe("Altersentlastungsbetrag (§ 24a, § 39b Abs. 2 Satz 3 EStG)", () => {
+  // BMF-Steuerrechner, bmf-altersentlastung.json: 6.000 €, StKl I, KRV 1, ALV 1, KVZ 2,9 %, PVZ 1; ohne den Betrag 1.289,33 €
+  const OHNE = 1289_33;
+  it.each([
+    ["geboren 1960: seit 2025, nach der Zeile 2025 der Tabelle", "1960-05-17", 1268_58],
+    ["64 Jahre am 31.12.2025: ab 2026", "1961-12-31", 1269_25],
+    ["geboren am 1.1.1962, 64. Lebensjahr mit Ablauf des 31.12.2025 vollendet: ab 2026", "1962-01-01", 1269_25],
+    ["geboren am 2.1.1962: 2026 noch nicht", "1962-01-02", OHNE],
+    ["geboren am 1.1.1961: schon seit 2025", "1961-01-01", 1268_58],
+    ["geboren vor 1941: höchste Zeile der Tabelle", "1939-06-01", 1227_00],
+  ])("2026, %s", (_, geburtsdatum, erwartet) => {
+    expect(rechne(eingabe(GGF, { geburtsdatum })).lohnsteuer).toBe(erwartet);
+  });
+
+  it("2025, geboren 1960: BMF 1.297,66 €, ein Jahr jünger ohne den Betrag 1.318,66 €", () => {
+    expect(rechne(eingabe(GGF, { jahr: 2025, geburtsdatum: "1960-05-17" })).lohnsteuer).toBe(1297_66);
+    expect(rechne(eingabe(GGF, { jahr: 2025, geburtsdatum: "1961-05-17" })).lohnsteuer).toBe(1318_66);
+  });
+
+  // 2027 gilt vorläufig der PAP 2026; seine Tabelle reicht bis 2058. BMF-Steuerrechner 2026 mit AJAHR 2027, Abruf vom 30.12.2026
+  it.each([
+    ["geboren am 2.1.1962: ab 2027, nach der Zeile 2027 der Tabelle (12,4 %, höchstens 589 €)", "1962-01-02", 1269_83],
+    ["geboren am 1.1.1963: ab 2027", "1963-01-01", 1269_83],
+    ["geboren am 2.1.1963: 2027 noch nicht", "1963-01-02", OHNE],
+    ["geboren 1960: weiter nach der Zeile 2025", "1960-05-17", 1268_58],
+  ])("2027 vorläufig nach dem PAP 2026, %s", (_, geburtsdatum, erwartet) => {
+    const r = rechne(eingabe(GGF, { jahr: 2027, monat: 1, geburtsdatum }));
+    expect(r.lohnsteuer).toBe(erwartet);
+    expect(r.hinweise).toEqual([expect.stringMatching(/^Lohnsteuer vorläufig:/)]);
+  });
+
+  it("mindert nur die Steuern, nicht den bescheinigten Arbeitslohn (LStH 2026, Anhang 23 I: Bruttoarbeitslohn nicht um § 24a kürzen)", () => {
+    const r = rechne(eingabe(GGF, { geburtsdatum: "1960-05-17" }));
+    expect(r).toMatchObject({ brutto: 6000_00, steuerBrutto: 6000_00, kirchensteuer: 114_17 }); // 9 % von 1.268,58 € = 114,1722 €
+    expect(r.netto).toBe(6000_00 - 1268_58 - 114_17);
+  });
+
+  it("gilt auch für den Sachbezug Dienstwagen: 5.500 € und 500 € rechnen wie 6.000 €", () => {
+    const wagen = { ...GGF, monatsgehalt: 5500_00, dienstwagen: WAGEN };
+    expect(rechne(eingabe(wagen, { geburtsdatum: "1960-05-17" })).lohnsteuer).toBe(1268_58);
+  });
+
+  it("nicht beim Minijob mit Pauschsteuer (R 39b.4 Abs. 2 Satz 4 LStR)", () => {
+    expect(rechne(eingabe(MINIJOB, { geburtsdatum: "1960-05-17" }))).toEqual(rechne(eingabe(MINIJOB)));
   });
 });
 

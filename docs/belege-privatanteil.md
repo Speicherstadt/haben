@@ -43,6 +43,8 @@ Für eine ganz private Position wählst du **Privatentnahme**. Beim gemischt gen
 
 Bei Anlagegütern gibt es keinen Privatanteil; für Firmenwagen mit mehr als 50 % betrieblicher Nutzung, auch [gemietete und geleaste](anlagen-leasing.md#gemietete-und-geleaste-fahrzeuge), gilt die [Listenpreismethode](anlagen-firmenwagen.md#private-nutzung-von-firmenwagen).
 
+**Ältere gebuchte Belege** haben einen Privatanteil für den ganzen Beleg statt je Position. Haben zeigt ihn mit dem gebuchten Satz unter jeder Position als **davon privat**. Netto und Steuer sind dort je für sich gerundet, der Betrag kann deshalb um einen Cent abweichen.
+
 ## Mindestnutzung für den Vorsteuerabzug
 
 Nutzt du einen einzelnen Gegenstand zu weniger als 10 % betrieblich, entfällt der gesamte Vorsteuerabzug ([§ 15 Abs. 1 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html)). Bei genau 90 % privat bleibt der anteilige Abzug möglich.

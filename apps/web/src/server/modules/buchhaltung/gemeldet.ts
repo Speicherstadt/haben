@@ -1,6 +1,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
-import { kalenderjahr } from "@haben/core";
+import { kalenderjahr, periodsLabel } from "@haben/core";
+import type { BetroffeneVoranmeldung } from "../../../lib/voranmeldung-frage.ts";
+import { UserError } from "../../errors.ts";
 
 /*
  * Gemeldete Zeiträume: Was in einer gesendeten Voranmeldung, einer gesendeten Jahreserklärung oder einem abgeschlossenen
@@ -39,4 +41,15 @@ export async function periodReported(q: Db | Tx, date: string): Promise<boolean>
   if (annual) return true;
   const [closed] = await q.select({ year: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, year));
   return Boolean(closed);
+}
+
+/**
+ * Rückfrage vor dem Buchen (#4413): Die Buchung ändert Kennzahlen abgegebener Voranmeldungen, die noch niemand bestätigt hat
+ * (umsatzsteuer/voranmeldung-frage.ts). Gebucht ist dann nichts.
+ */
+export class VoranmeldungFrage extends UserError {
+  constructor(readonly betroffen: BetroffeneVoranmeldung[]) {
+    super(`Ändert die schon abgegebene Voranmeldung ${periodsLabel(betroffen)}.`);
+    this.name = "VoranmeldungFrage";
+  }
 }

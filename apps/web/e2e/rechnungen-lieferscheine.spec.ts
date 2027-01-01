@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { currentDay, day, YEAR } from "./daten.ts";
+import { currentDay, currentYear, day } from "./daten.ts";
 import type { Durchlauf } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, kundeWaehlen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
 import { editorAbschnittKopf, editorAbschnittOeffnen, editorAbschnittOffen, referenzFeld } from "./editor-abschnitte.ts";
@@ -290,7 +290,7 @@ test("Verrechnung: Korrektur gegen die Rechnung ausgleichen, Rest sinkt, Aufhebe
   expect(journalziele).toEqual([new URL(rechnungUrl).pathname, new URL(korrekturUrl).pathname].sort());
 
   // Dieselbe Herkunft führt auch auf dem Kontenblatt der Forderungen auf Rechnung und Korrektur (#877)
-  await go(`/konten/1400?jahr=${YEAR}&zeitraum=jahr`);
+  await go(`/konten/1400?jahr=${currentYear()}&zeitraum=jahr`);
   const kontenlinks = page.locator("tr").filter({ hasText: "Verrechnung" }).getByRole("link", { name: "Verrechnung" });
   await expect(kontenlinks).toHaveCount(2);
   const kontenziele = (await kontenlinks.evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""))).sort();

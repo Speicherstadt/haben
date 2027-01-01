@@ -36,7 +36,7 @@ function worteJeSeite(pdf: Uint8Array): Wort[][] | null {
 
 const A4_HOEHE_PT = 841.89;
 const mmVomBlattrand = (wort: Wort) => (A4_HOEHE_PT - wort.yMax) / (72 / 25.4);
-const hatPdftotext = worteJeSeite(renderInvoicePdf(sampleDocument())) !== null;
+const hatPdftotext = worteJeSeite(await renderInvoicePdf(sampleDocument())) !== null;
 
 const positionen = Array.from({ length: 34 }, (_, i) => ({
   description: `Position ${i + 1}`,
@@ -51,11 +51,11 @@ const hoheSpalte = Array.from({ length: 5 }, () => zeile).join("\n");
 const seitenzahl = (seiten: Wort[][]) => seiten[0]!.find((wort) => wort.text === "Seite")!;
 
 describe.skipIf(!hatPdftotext)("Eigene Fußzeile: Abstand zur Blattkante", () => {
-  it("hält die Seitenzahl bei einem hohen Fuß so weit von der Blattkante wie bei der automatischen Fußzeile", () => {
-    const automatisch = seitenzahl(worteJeSeite(renderInvoicePdf(zweiSeiten))!);
+  it("hält die Seitenzahl bei einem hohen Fuß so weit von der Blattkante wie bei der automatischen Fußzeile", async () => {
+    const automatisch = seitenzahl(worteJeSeite(await renderInvoicePdf(zweiSeiten))!);
     const hoch = seitenzahl(
       worteJeSeite(
-        renderInvoicePdf({ ...zweiSeiten, options: { ...DEFAULT_OPTIONS, footerColumns: [hoheSpalte, hoheSpalte, hoheSpalte, "{steuernummer}"] } }),
+        await renderInvoicePdf({ ...zweiSeiten, options: { ...DEFAULT_OPTIONS, footerColumns: [hoheSpalte, hoheSpalte, hoheSpalte, "{steuernummer}"] } }),
       )!,
     );
     expect(mmVomBlattrand(hoch)).toBeGreaterThanOrEqual(mmVomBlattrand(automatisch));

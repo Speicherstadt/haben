@@ -9,6 +9,7 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { bezahlungWaehlen, nettoEintragen } from "./beleg-positionen.ts";
+import { monatWaehlen } from "./monat-waehlen.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
 
 /**
@@ -44,11 +45,7 @@ test("Fremdwährung: Kurs von Hand mit der Monatsauswahl, fehlende Angaben stehe
   await expect(waehrung).toHaveAccessibleDescription("Trag die Währung ein.");
   await expect(monat).toHaveAccessibleDescription("Wähle den Monat.");
   await waehrung.fill("ISK");
-  await monat.click();
-  await page
-    .getByRole("dialog", { name: "Monat wählen" })
-    .getByRole("button", { name: `Januar ${YEAR}` })
-    .click();
+  await monatWaehlen(monat, `${YEAR}-01`);
   await expect(monat).not.toHaveAttribute("aria-invalid");
   await form.getByLabel("1 EUR = …", { exact: true }).fill("152,3");
   await form.getByRole("button", { name: "Kurs speichern" }).click();
@@ -96,6 +93,12 @@ test("Fremdwährung: Freigabe wartet auf den Kurs und wird nach Übernahme gebuc
     await expect(page.getByRole("dialog", { name: "Beleg buchen?" })).toContainText("Der Beleg wartet");
     await bestaetigen(page, "Buchen");
     await expect(page.getByText(/Haben bucht ihn dann so, wie du ihn freigegeben hast/)).toBeVisible();
+    // Ein wartender Beleg lässt sich noch ändern und erneut freigeben (#4416).
+    const datum = page.getByLabel("Belegdatum");
+    await datum.fill("2006-05-01");
+    await expect(page.getByText(/Stimmt das Datum.*1. Mai 2006/)).toBeVisible();
+    await datum.fill(`${YEAR}-01-15`);
+    await expect(page.getByText(/Stimmt das Datum.*1. Mai 2006/)).toHaveCount(0);
     await go("/belege");
     await expect(page.getByRole("link", { name: /Kurs Wartend GmbH/ })).toContainText("Wartend");
     expect(await sql`select id from journal_entries where source_type = 'document' and source_id = ${id}`).toHaveLength(0);
@@ -112,11 +115,7 @@ test("Fremdwährung: Freigabe wartet auf den Kurs und wird nach Übernahme gebuc
     await expect(page.getByText(`USD 01/${YEAR} (1 Beleg)`, { exact: false })).toBeVisible();
     const form = page.getByRole("form", { name: "Kurs von Hand" });
     await form.getByLabel("Währung", { exact: true }).fill("USD");
-    await form.getByLabel("Monat", { exact: true }).click();
-    await page
-      .getByRole("dialog", { name: "Monat wählen" })
-      .getByRole("button", { name: `Januar ${YEAR}` })
-      .click();
+    await monatWaehlen(form.getByLabel("Monat", { exact: true }), `${YEAR}-01`);
     await form.getByLabel("1 EUR = …", { exact: true }).fill("1,08");
     await form.getByRole("button", { name: "Kurs speichern" }).click();
     await expect(page.getByText(/Kurs gespeichert\. 1 Beleg oder Entwurf in Euro umgerechnet\./)).toBeVisible();

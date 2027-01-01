@@ -42,6 +42,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
     unaccentIlike(invoices.buyerOrderReference, pattern),
     unaccentIlike(invoices.sellerOrderReference, pattern),
     unaccentIlike(sql`${invoices.buyer} ->> 'name'`, pattern),
+    unaccentIlike(sql`${invoices.buyer} -> 'empfaenger' ->> 'name'`, pattern),
     range !== null ? rechnungGrossPasst(range) : undefined,
     queryDate !== null ? eq(invoices.issueDate, queryDate) : undefined,
   );
@@ -74,7 +75,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
           ({
             id,
             number,
-            customer,
+            customerLabel,
             gross,
             issueDate,
             status,
@@ -96,7 +97,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
             return {
               id,
               number,
-              customer,
+              customer: customerLabel,
               gross,
               issueDate,
               status,

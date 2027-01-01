@@ -7,8 +7,6 @@ After=haben-db.service
 ContainerName=haben-app
 # Fertiges Image von Docker Hub (amd64 und arm64); selbst gebaut: Image=localhost/haben:latest
 Image=docker.io/tristanteu/haben:latest
-# `podman auto-update` zieht neue Images und startet den Dienst neu
-AutoUpdate=registry
 Network=haben.network
 # Gehärtet: Dateisystem schreibgeschützt bis auf die Volumes unten (/tmp legt Podman bei ReadOnly selbst als tmpfs an),
 # keine Capabilities, keine neuen Rechte

@@ -10,7 +10,7 @@ Platzhalter setzt du in [Textbausteine](rechnungen-texte.md), E-Mails und Mahnun
 
 ## Wo Platzhalter gelten
 
-Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung und Angebot ein (in Vorschau, Entwurfs-PDF und beim Festschreiben; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen-versenden.md#vorlagen).
+Haben setzt diese Platzhalter in Kopf- und Fußtext von Rechnung, Angebot und Auftragsbestätigung ein (bei Rechnung und Angebot in Vorschau, Entwurfs-PDF und beim Festschreiben, bei der Auftragsbestätigung beim Festschreiben und beim Abruf; im Entwurf bleiben sie stehen) und in den [E-Mail-Vorlagen](rechnungen-versenden.md#vorlagen).
 
 In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundennummer}`. Nach dem Ersetzen muss die Einleitung noch Text enthalten. Lieferscheine haben keine Platzhalter.
 
@@ -28,15 +28,16 @@ In Einleitung und Schluss einer Mahnung gelten `{ansprechpartner}` und `{kundenn
 
 | Platzhalter | Wert | gilt in |
 | --- | --- | --- |
-| `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur, Gutschrift (eine [erhaltene](rechnungen-fremdsystem-kunden.md#erhaltene-gutschrift)) bzw. Angebot | Textbaustein, E-Mail |
-| `{nummer}` | Nummer des Belegs; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
-| `{datum}` | Rechnungs- bzw. Angebotsdatum, bei der [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) der Tag des Versands | Textbaustein, E-Mail |
+| `{art}` | Rechnung, Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur, Gutschrift (eine [erhaltene](rechnungen-fremdsystem-kunden.md#erhaltene-gutschrift)), Angebot bzw. Auftragsbestätigung | Textbaustein, E-Mail (Rechnung, Mahnung, Ratenzahlung) |
+| `{nummer}` | Nummer des Belegs, bei der Auftragsbestätigung auf Abruf die des Angebots; im Entwurf die voraussichtliche bzw. „ENTWURF“ | Textbaustein, E-Mail |
+| `{datum}` | Rechnungs-, Angebots- bzw. Bestätigungsdatum (Auftragsbestätigung auf Abruf: Tag der Annahme), bei der [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) der Tag des Versands | Textbaustein, E-Mail |
 | `{betrag}` | Gesamtbetrag brutto; bei der Schlussrechnung nach Abzug der Abschläge, bei Mahnungen der offene Betrag mit Gebühren und Zinsen, bei der Übersicht die Summe je Währung, bei der Ratenzahlung die Summe der Raten; beim Angebot zählen laufende Positionen nicht, hat es nur solche, steht statt des Betrags „Laufende Leistungen, monatlich“ (je Intervall) | Textbaustein, E-Mail |
 | `{faellig}` | Fälligkeit (nur Rechnung) | Textbaustein, E-Mail |
 | `{gueltig}` | gültig bis (nur Angebot) | Textbaustein, E-Mail |
+| `{angebotsnummer}`, `{angebotsdatum}` | Nummer und Datum des Angebots zur Auftragsbestätigung, ohne Angebot leer | E-Mail (Auftragsbestätigung) |
 | `{kunde}`, `{firma}` | Name des Kunden, dein Firmenname | Textbaustein, E-Mail |
 | `{marke}` | Marke aus dem [Markenprofil](beleggestaltung-marken.md#markenprofile) des Belegs, ohne Marke dein Firmenname | E-Mail |
-| `{kundennummer}` | Kundennummer aus dem Beleg bzw. der Rechnung, [siehe unten](#kundennummer-und-ansprechpartner). | Textbaustein, Mahnung, E-Mail, **Einstellungen › Belegtexte › Zahlung per Überweisung** |
+| `{kundennummer}` | Kundennummer aus dem Beleg bzw. der Rechnung, [siehe unten](#kundennummer-und-ansprechpartner). | Textbaustein, Mahnung, E-Mail, **Einstellungen › Belegtexte › Zahlung per Überweisung** und **Schlusssatz der Auftragsbestätigung** |
 | `{ansprechpartner}` | Name des am Beleg gewählten Ansprechpartners, [siehe unten](#kundennummer-und-ansprechpartner). | Textbaustein, Mahnung, E-Mail |
 | `{anrede}` | Persönliche [Anrede](#anrede) der gewählten Person oder des Kontakts. | Textbaustein |
 | `{leistungszeitraum}` | Leistungszeitraum oder Leistungsdatum | Textbaustein |

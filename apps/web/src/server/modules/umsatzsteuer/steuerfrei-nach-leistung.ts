@@ -1,4 +1,13 @@
-import { nachKost1, periodRange, STEUERFREI_NACH_LEISTUNG, type Cents, type TaxTreatment, type VatPeriod, type Versteuerung } from "@haben/core";
+import {
+  nachKost1,
+  periodRange,
+  STEUERFREI_NACH_LEISTUNG,
+  type Cents,
+  type TaxTreatment,
+  type VatPeriod,
+  type Versteuerung,
+  kaeuferAnzeige,
+} from "@haben/core";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import {
@@ -56,6 +65,12 @@ const beiIstZaehlt: Zaehlt = async (r, taxes) => {
   const anfang = await neueLeistung(r, taxes);
   return anfang !== null && (await taxes.companyMode(anfang)) === "ist" && (await taxes.invoicePostingAllowed(r));
 };
+
+/** Rechnungen, Stornos und Korrekturen im Zeitraum ihrer Leistung und Ausbuchungen, wenn ihre Kette in einem Jahr nach Ist beginnt */
+export const steuerfreieNachLeistung = async (period: VatPeriod, q: Db | Tx): Promise<RevenueSource[]> => [
+  ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+  ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+];
 
 /**
  * Gehaltene Minderungen: bei Ist alle. Bei Soll die Voranmeldung nur die der abgezogenen Anzahlungen, den Rest bucht das
@@ -116,7 +131,7 @@ async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | T
       date,
       invoiceId: r.id,
       number: r.number ?? "",
-      customer: r.buyer?.name ?? "",
+      customer: kaeuferAnzeige(r.buyer),
       treatment: r.taxTreatment,
       exemptionReason: r.exemptionReason,
       rate: 0,
@@ -149,8 +164,7 @@ async function kettenNachLeistung(revenue: readonly RevenueSource[], q: Db | Tx)
  */
 async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx, jeKost1 = false): Promise<RevenueSource[]> {
   return [
-    ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
-    ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+    ...(await steuerfreieNachLeistung(period, q)),
     ...(await gehalten(period, q, jeKost1)),
     ...(ist ? [] : await anzahlungenDerSchlussrechnungBeiSoll(period, q, jeKost1)),
   ];

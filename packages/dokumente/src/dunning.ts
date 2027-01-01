@@ -11,7 +11,8 @@ import {
   type InvoiceDocumentType,
   type Zahlungslink,
 } from "@haben/core";
-import { dunningLayoutData, dunningRate } from "./dunning-layout-data.ts";
+import { dunningLayoutData, dunningRate, dunningReference } from "./dunning-layout-data.ts";
+import { briefMitErsatzzeichen } from "./ersatzzeichen.ts";
 import { accountHolder, formatDate, formatIban } from "./format.ts";
 import { TEXTS } from "./i18n.ts";
 import { authorData, recipientLines, senderData, senderLine } from "./anschrift.ts";
@@ -45,7 +46,9 @@ export interface DunningDocument extends Letterhead {
 }
 
 /** Druckfertige Texte für templates/mahnung.typ */
-export function dunningPdfData(doc: DunningDocument) {
+export function dunningPdfData(brief: DunningDocument) {
+  // GiroCode und Zahlungslink bekommen die genauen Angaben: Sie stehen als Bild und kodiert auf dem Blatt
+  const doc = briefMitErsatzzeichen(brief, ["invoice", "payments"]);
   const { seller, buyer, amounts } = doc;
   const details = dunningLayoutData(doc);
   const { salutation, intro } = splitDunningSalutation(doc.intro.trim());
@@ -75,11 +78,11 @@ export function dunningPdfData(doc: DunningDocument) {
   const girocode =
     seller.iban && doc.options?.giroCode !== false
       ? girocodeSvg({
-          name: accountHolder(seller),
+          name: accountHolder(brief.seller),
           iban: seller.iban,
           ...(seller.bic ? { bic: seller.bic } : {}),
           amount: amounts.total,
-          text: details.paymentDetails.reference,
+          text: dunningReference(brief.invoice),
         })
       : null;
   return {
@@ -110,7 +113,7 @@ export function dunningPdfData(doc: DunningDocument) {
       ...(doc.invoice.skontoExpired ? [`Das Skonto aus der ${worte.wort} ist mit Ablauf der Skontofrist entfallen.`] : []),
     ].join(" "),
     qr: girocode,
-    ...paymentLinkData(doc.paymentLink, { betrag: amounts.total, nummer: doc.invoice.number, waehrung: "EUR" }, TEXTS.de, doc, girocode),
+    ...paymentLinkData(doc.paymentLink, { betrag: amounts.total, nummer: brief.invoice.number, waehrung: "EUR" }, TEXTS.de, doc, girocode),
     totalAmount: amounts.total,
     closing: doc.closing.trim(),
     closingFormatted: parseTextFormatting(doc.closing.trim()),
@@ -120,7 +123,7 @@ export function dunningPdfData(doc: DunningDocument) {
   };
 }
 
-export function buildDunningPdf(doc: DunningDocument): Uint8Array {
+export function buildDunningPdf(doc: DunningDocument): Promise<Uint8Array> {
   return renderDunningPdf(dunningPdfData(doc), doc.date, doc);
 }
 
@@ -130,7 +133,7 @@ export function dunningDraftPdfData(doc: DunningDocument) {
 }
 
 /** Mahnung als Entwurf: „ENTWURF“ über jeder Seite, statt der QR-Codes Platzhalter; Mahnungen sind deutsch */
-export function buildDunningDraftPdf(doc: DunningDocument): DraftPdf {
+export async function buildDunningDraftPdf(doc: DunningDocument): Promise<DraftPdf> {
   const data = dunningDraftPdfData(doc);
-  return { pdf: renderDunningPdf(data, doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };
+  return { pdf: await renderDunningPdf(data, doc.date, doc), filename: draftFilename(data.title, doc.date, TEXTS.de) };
 }

@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, kontaktMitEmpfaenger } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { Field } from "../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../components/GbrPartnerSelect.tsx";
@@ -52,7 +52,7 @@ export function KandidatWahl({
           <option value="">Rechnung oder Beleg wählen</option>
           {candidates.map((c) => (
             <option key={`${c.type}:${c.id}`} value={`${c.type}:${c.id}`}>
-              {itemLabel(c)} · {c.partyName} · offen {formatEuro(Math.abs(c.open))}
+              {itemLabel(c)} · {kontaktMitEmpfaenger(c.partyName, c.empfaenger)} · offen {formatEuro(Math.abs(c.open))}
             </option>
           ))}
         </select>

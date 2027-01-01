@@ -4,6 +4,7 @@ import {
   isSevMainContact,
   mapSevContact,
   mapSevContactDetails,
+  mapSevContactWays,
   type SevCommunicationWay,
   type SevContactAddress,
   type SevContactDetails,
@@ -14,12 +15,13 @@ import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { bankfelder } from "../stammdaten/index.ts";
-import { addSevdeskContactWays, contactHistory, loadSevdeskContactWays } from "./sevdesk-kontaktwege.ts";
+import { loadSevdeskContactWays } from "./sevdesk-kontaktwege.ts";
+import { addContactWays, contactHistory } from "./umzug-kontaktwege.ts";
 import type { Save } from "./umzug-lauf.ts";
 
 /*
  * Kontakte aus sevDesk beim Abruf (sevdesk.ts): neu anlegen, über den Namen verknüpfen oder Rollen ergänzen. Leitweg-ID,
- * Skonto und IBAN füllen nur ein leeres Feld (#3629, #3773), Kontaktwege kommen dazu (#916, sevdesk-kontaktwege.ts). Was
+ * Skonto und IBAN füllen nur ein leeres Feld (#3629, #3773), Kontaktwege kommen dazu (#916, umzug-kontaktwege.ts). Was
  * Haben nicht übernimmt, nennt der Abruf in der Liste der fehlgeschlagenen Belege, solange das Feld in Haben leer ist;
  * angelegt ist der Kontakt trotzdem.
  */
@@ -96,7 +98,7 @@ async function supplement(tx: Tx, contactId: string, details: SevContactDetails,
   // Gesperrt bis zum Ende der Transaktion: Eine Änderung in Haben, die gleichzeitig läuft, überschreibt der Abruf nicht
   await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, contactId)).for("update");
   const history = await contactHistory(tx, contactId);
-  const { problems, hint } = await addSevdeskContactWays(tx, contactId, ways, history);
+  const { problems, hint } = await addContactWays(tx, contactId, mapSevContactWays(ways), history);
   return { problems: [...(await fillEmpty(tx, contactId, details, history)), ...problems], hint };
 }
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { amountError, formatCurrency, formatDeduction, formatEuro, formatHundredths, parseEuro, prozentText, taxOf } from "./money.ts";
+import { amountError, formatCurrency, formatDeduction, formatEuro, formatEuroKurz, formatHundredths, parseEuro, prozentText, taxOf } from "./money.ts";
+
+it("kürzt in Hinweisen nur volle Eurobeträge, ein Cent über der Grenze bleibt sichtbar", () => {
+  expect(formatEuroKurz(900_000)).toBe("9.000\u00a0€");
+  expect(formatEuroKurz(900_001)).toBe("9.000,01\u00a0€");
+});
 
 describe("Hundertstel ohne Einheit", () => {
   it("schreibt Prozent wie Euro mit zwei Nachkommastellen", () => {

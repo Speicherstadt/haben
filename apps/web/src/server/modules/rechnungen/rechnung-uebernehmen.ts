@@ -1,5 +1,6 @@
 import { belegartWorte, type InvoiceDocumentType, type InvoiceTotals, type OutgoingTaxDetails, type TaxTreatment } from "@haben/core";
 import { randomUUID } from "node:crypto";
+import type { Buyer, Empfaenger } from "@haben/dokumente";
 import { eq, getTableColumns, SQL, type Table } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { lockOpenDocumentsOfFile } from "../../db/document-file-lock.ts";
@@ -21,10 +22,12 @@ import { withAdvanceVatChange } from "./advance-vat.ts";
 import { sha256 } from "./invoice-finalize.ts";
 import type { Invoice, InvoiceLine } from "./invoices.ts";
 import type { ReferenceColumns } from "./order-references.ts";
+import { empfaengerDerUebernahme } from "./sammelkontakt-empfaenger.ts";
 import type { RebuiltInvoice } from "./positionen-nachbilden.ts";
 import { storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 import { looksLikePdf } from "./fremdsystem.ts";
 import { xmlOriginalFormat } from "./fremdrechnung-original.ts";
+import { nummerVergeben } from "./fremdrechnung-zeichen.ts";
 
 /** Eine Rechnung, die woanders geschrieben wurde und in Haben festgeschrieben vorliegen soll (Fremdsystem, Umzug) */
 export interface TakenOverInvoice extends RebuiltInvoice {
@@ -32,7 +35,7 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   contact: Contact;
   /** Gutschrift des Kunden im Gutschriftverfahren: bestimmt nur, wie der Beleg heißt (#3744); ohne Angabe eine Rechnung */
   documentType?: InvoiceDocumentType | null;
-  /** Nummer des Quellsystems; sie bleibt unverändert und darf in Haben noch nicht vergeben sein */
+  /** Nummer des Quellsystems; sie darf in Haben noch nicht vergeben sein */
   number: string;
   issueDate: string;
   dueDate: string;
@@ -46,6 +49,8 @@ export interface TakenOverInvoice extends RebuiltInvoice {
   /** Befreiungsvorschrift und tatsächlicher Leistungsort; ohne Angabe ungeklärt */
   taxDetails?: OutgoingTaxDetails | null;
   note: string;
+  /** Empfänger aus Formular oder REST-API für einen Sammelkontakt, wenn die E-Rechnung keinen nennt (#4484) */
+  empfaenger?: Empfaenger | undefined;
   /** Das Original, PDF oder XML-Datei: wird nicht neu erzeugt */
   original: Uint8Array;
   /** Eingebettete oder mitgelieferte E-Rechnung des Originals */
@@ -109,6 +114,11 @@ function entwurfsWerte(p: TakenOverInvoice) {
   } satisfies typeof schema.invoices.$inferInsert;
 }
 
+function kaeuferStand(p: TakenOverInvoice, buyer: Buyer): Buyer {
+  const empfaenger = empfaengerDerUebernahme(p);
+  return empfaenger ? { ...buyer, empfaenger } : buyer;
+}
+
 /** Die Spalten, die das Festschreiben des Entwurfs `entwurf` setzt, samt Verfahren und Erlösen je Kostenstelle */
 async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dateiSha256: string) {
   const istPdf = looksLikePdf(p.original);
@@ -127,7 +137,7 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dat
     ...p.origin,
     contactVersion: p.contact.version,
     seller: sellerFrom(p.company),
-    buyer: original?.buyer ?? buyerFrom(p.contact),
+    buyer: kaeuferStand(p, original?.buyer ?? buyerFrom(p.contact)),
     ...(p.serviceDate ? { serviceDate: p.serviceDate } : {}),
     igDeliveryReportDate: "externalSource" in p.origin ? igDeliveryReportDate({ ...p, kind: pending.kind }, original) : null,
     ...datei,
@@ -140,14 +150,13 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dat
   return { werte, erloese };
 }
 
-async function pruefeNummerFrei(tx: Tx, { number, documentType }: TakenOverInvoice, numberTaken: NummerVergeben) {
-  const [clash] = await tx.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.number, number));
-  if (clash) throw numberTaken(number, documentType);
+async function pruefeNummerFrei(tx: Tx, { number, documentType }: TakenOverInvoice, numberTaken: FehlerNummerVergeben) {
+  if (await nummerVergeben(tx, number)) throw numberTaken(number, documentType);
 }
 
-type NummerVergeben = (number: string, documentType?: InvoiceDocumentType | null) => Error;
+type FehlerNummerVergeben = (number: string, documentType?: InvoiceDocumentType | null) => Error;
 
-const nummerVergeben: NummerVergeben = (number, documentType) =>
+const fehlerNummerVergeben: FehlerNummerVergeben = (number, documentType) =>
   new InvoiceError(`Die ${belegartWorte(documentType).nummer} ${number} gibt es in Haben schon.`);
 
 /** Die Vorgaben der Tabelle, wie die Datenbank sie beim Anlegen setzte; Spalten ohne Vorgabe leer */
@@ -164,7 +173,7 @@ const leereSpalten = <T extends Table>(table: T) =>
  * `entwurf` steht für den Stand davor, `id` gibt es in der Datenbank nicht.
  */
 export async function gedachterBeleg(tx: Tx, p: TakenOverInvoice) {
-  await pruefeNummerFrei(tx, p, nummerVergeben);
+  await pruefeNummerFrei(tx, p, fehlerNummerVergeben);
   const id = randomUUID();
   const entwurf = { ...leereSpalten(schema.invoices), ...entwurfsWerte(p), id, status: "draft" } as Invoice;
   const { werte, erloese } = await festschreibung(tx, p, entwurf, sha256(p.original));
@@ -178,7 +187,7 @@ export async function gedachterBeleg(tx: Tx, p: TakenOverInvoice) {
  * Festschreiben, Umzug mit Eröffnungsbuchung) und bleibt beim Aufrufer.
  * `numberTaken` liefert den Fehler, wenn die Nummer schon vergeben ist; ohne Angabe ein `InvoiceError`.
  */
-export async function createTakenOverInvoice(tx: Tx, p: TakenOverInvoice, numberTaken: NummerVergeben = nummerVergeben): Promise<Invoice> {
+export async function createTakenOverInvoice(tx: Tx, p: TakenOverInvoice, numberTaken: FehlerNummerVergeben = fehlerNummerVergeben): Promise<Invoice> {
   await pruefeNummerFrei(tx, p, numberTaken);
   // Das Original liegt im Dokumentenspeicher (beim Umzug schon als Archivdatei), bevor etwas geschrieben wird; die Zeile
   // trägt nur seinen SHA-256 (#2835)

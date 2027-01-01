@@ -1,7 +1,7 @@
 import { gekuerzterDateiname } from "@haben/core";
 import { lockFileUse } from "./db/file-in-use.ts";
 import type { Tx } from "./db/index.ts";
-import { MAX_DOCUMENT_SIZE } from "./grenzen.ts";
+import { type FileProblem, MAX_DOCUMENT_SIZE } from "./grenzen.ts";
 import { type DocumentKind, sha256Of, sniff, storeFile } from "./storage.ts";
 
 export type HochgeladeneDatei = { bytes: Uint8Array; filename: string };
@@ -9,6 +9,17 @@ export type GepruefteDatei = { sha256: string; mimeType: string; filename: strin
 
 const NAMEN = { pdf: "PDF", jpeg: "JPEG", png: "PNG", webp: "WebP", heic: "HEIC" } satisfies Partial<Record<DocumentKind, string>>;
 const UND = new Intl.ListFormat("de", { type: "conjunction" });
+
+/** Was gegen die Datei spricht, am Inhalt geprüft; null, wenn Größe und Typ passen */
+export function pdfOderBildProblem(file: HochgeladeneDatei, { art, typen }: { art: string; typen: readonly (keyof typeof NAMEN)[] }): FileProblem | null {
+  if (file.bytes.byteLength === 0) return { kind: "leer", message: `${file.filename}: Die Datei ist leer.` };
+  if (file.bytes.byteLength > MAX_DOCUMENT_SIZE) return { kind: "zu_gross", message: `${file.filename}: größer als 20 MB.` };
+  const typ = sniff(file.bytes);
+  if (!typ || !typen.some((erlaubt) => erlaubt === typ.kind)) {
+    return { kind: "format", message: `${file.filename}: Als ${art} sind ${UND.format(typen.map((erlaubt) => NAMEN[erlaubt]))} erlaubt.` };
+  }
+  return null;
+}
 
 /**
  * Hochgeladenes PDF oder Bild, am Inhalt erkannt; der Name ohne Pfad, Steuer- und Richtungszeichen. `art` steht in der Meldung und ist
@@ -18,12 +29,9 @@ export function pdfOderBildPruefen(
   file: HochgeladeneDatei,
   { art, typen, fehler }: { art: string; typen: readonly (keyof typeof NAMEN)[]; fehler: (meldung: string) => Error },
 ): GepruefteDatei {
-  if (file.bytes.byteLength === 0) throw fehler(`${file.filename}: Die Datei ist leer.`);
-  if (file.bytes.byteLength > MAX_DOCUMENT_SIZE) throw fehler(`${file.filename}: größer als 20 MB.`);
-  const typ = sniff(file.bytes);
-  if (!typ || !typen.some((erlaubt) => erlaubt === typ.kind)) {
-    throw fehler(`${file.filename}: Als ${art} sind ${UND.format(typen.map((erlaubt) => NAMEN[erlaubt]))} erlaubt.`);
-  }
+  const problem = pdfOderBildProblem(file, { art, typen });
+  if (problem) throw fehler(problem.message);
+  const typ = sniff(file.bytes)!;
   const name = gekuerzterDateiname(file.filename.split(/[\\/]/).pop() ?? "", 200, "ende");
   return { sha256: sha256Of(file.bytes), mimeType: typ.mimeType, filename: name || art };
 }

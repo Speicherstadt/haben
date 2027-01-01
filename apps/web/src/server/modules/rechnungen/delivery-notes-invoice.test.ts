@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { kleinunternehmerGespeichertAm } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -102,6 +103,13 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
     contactId = await kunde("Nordwerk Software GmbH");
+  });
+
+  it("hängt den Fußtext aus dem Standard für Rechnungen an den Bezug auf die Lieferscheine (#4387)", async () => {
+    await sql`insert into text_blocks (id, name, kind, text, standard_fuer) values (gen_random_uuid(), 'Gruß', 'fuss', 'Viele Grüße', 'rechnung')`;
+    const note = await frei();
+    const invoice = await abrechnen(note.id);
+    expect(invoice.note).toBe(`Gemäß unserem Lieferschein ${note.number}.\n\nViele Grüße`);
   });
 
   it("fasst Lieferscheine zu zwei Bestätigungen zusammen; jede Position behält ihren Lieferschein", async () => {
@@ -1014,7 +1022,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       const lines = [{ description: "Beratung", quantity: 1_000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }];
       const beleg = r.draftSchema.parse({ ...vorgaben, contactId, issueDate: "2025-11-05", serviceFrom: "2025-11-05", lines });
       await fest((await r.createDraft(actor, beleg)).id);
-      await sql`update company set kleinunternehmer = true`;
+      await kleinunternehmerGespeichertAm(sql, "2026-01-10");
       await expect(abrechnen(november.id, dezember.id)).rejects.toThrow("November 2025 und Dezember 2025");
       // Eine Rechnung hat eine Umsatzsteuer, auch bei Ist
       const januar = await am("2026-01-15");

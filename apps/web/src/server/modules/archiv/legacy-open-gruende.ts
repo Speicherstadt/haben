@@ -29,8 +29,8 @@ export function sourceLabel(source: LegacyVoucher["source"]): string {
 export const SALES = new Set(["invoice"]);
 const PURCHASES = new Set(["purchaseinvoice"]);
 const CREDIT_NOTES = new Set(["creditnote", "salescreditnote", "purchasecreditnote"]);
-/** In der Liste, auch wenn nicht übernehmbar: Am Stichtag offene Gutschriften und Einnahmebelege fehlten sonst ohne Grund */
-export const LISTED_TYPES = new Set([...SALES, ...PURCHASES, ...CREDIT_NOTES, "salesinvoice"]);
+/** In der Liste, auch wenn nicht übernehmbar: Am Stichtag offene Gutschriften, Einnahmebelege und Abschlagsrechnungen fehlten sonst ohne Grund */
+export const LISTED_TYPES = new Set([...SALES, ...PURCHASES, ...CREDIT_NOTES, "salesinvoice", "downpaymentinvoice"]);
 
 /**
  * Was weder Einnahme noch Ausgabe ist, ist kein offener Posten: Als Beleg übernommen, zählte etwa eine Privatentnahme bei der
@@ -127,6 +127,9 @@ function typeBlocker(type: string, accountingTypeUnclear: boolean): string | nul
   if (CREDIT_NOTES.has(type) && accountingTypeUnclear)
     return "Gutschrift auf ein Buchungskonto, das Haben nicht erkennt – in der Belegansicht einordnen, dann übernehmen";
   if (type === "salesinvoice") return "Einnahmebeleg – Haben übernimmt nur Rechnungen aus dem Rechnungsmodul; den Zahlungseingang in Haben direkt buchen";
+  // Übernommen wäre sie eine gewöhnliche Rechnung; eine Schlussrechnung in Haben zöge sie nicht ab (§ 14 Abs. 5 Satz 2 UStG)
+  if (type === "downpaymentinvoice")
+    return "Abschlagsrechnung – Haben übernimmt sie nicht, weil eine Schlussrechnung in Haben sie nicht abziehen könnte; den Zahlungseingang in Haben direkt buchen";
   return null;
 }
 

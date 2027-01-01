@@ -80,9 +80,13 @@ Zu jedem Termin entsteht:
 
 - **Ein Beleg „Zu prüfen“** mit Lieferant, Vertragsnummer, Termin als Belegdatum, Fälligkeit, Bezahlung und den Positionen der Vorlage. In der Liste steht er mit „Dauerbeleg“. Du buchst ihn wie jeden Beleg, auch im Bankabgleich mit **Buchen und zuordnen**.
 - **Der Vertrag als Datei des Belegs.** Die GoBD verlangen zu jeder Buchung einen Beleg; bei Miete ersetzt der Mietvertrag die monatliche Rechnung. Im [Jahresarchiv](exporte-jahresarchiv.md) liegt er bei jedem Beleg.
-- **Höchstens ein Beleg je Termin**, bei Monaten je Monat, auch nach einem Neustart.
+- **Höchstens ein Terminbeleg je Termin**, bei Monaten je Monat, auch nach einem Neustart.
 
 Einen ungebuchten Beleg aus einem Dauerbeleg kannst du [löschen](belege-stornieren.md#löschen), etwa für einen mietfreien Monat; Haben legt ihn nicht neu an.
+
+Einen gebuchten Termin hebst du über [Stornieren und neu erfassen](belege-stornieren.md#stornieren-und-neu-erfassen) auf. Die Neuerfassung gehört weiter zur Vorlage und tritt in ihre Periode ein; der stornierte Beleg bleibt mit seinem Verweis stehen.
+
+Eine ältere Neuerfassung ohne Vorlagenverweis erbt Vorlage und Periode erst mit der nächsten Neuerfassung über die Kette; bis dahin zählt die [Planung](bwa-planung.md#grenzen) sie ebenfalls einmal, mit ihrem eigenen Betrag und Datum. In der Liste stehen der stornierte Terminbeleg und seine Neuerfassung getrennt als zwei Belege; das ist die gewollte Historie.
 
 ## Vorsteuer nur mit Steuerausweis oder als Kleinbetragsrechnung
 

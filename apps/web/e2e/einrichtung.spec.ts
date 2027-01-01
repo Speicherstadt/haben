@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 import { strToU8, zipSync } from "fflate";
 import { testClient } from "../src/server/test-db-client.ts";
-import { day, USER } from "./daten.ts";
+import { currentYear, day, USER } from "./daten.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { durchlaufSeite, SETUP_CODE } from "./einrichtung.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
@@ -542,7 +542,7 @@ test("Meldungen gibt die Steuerberatung ab: Übersicht ohne ELSTER-Hinweise, die
 });
 
 test("Regelbesteuerung ab: in den Firmendaten beim Ausschalten vorgeschlagen, in den Fragen verschiebbar (#2772)", async () => {
-  const jahr = new Date().getFullYear();
+  const jahr = currentYear();
   const firma = page.getByRole("form", { name: "Firmendaten" });
   const kleinunternehmer = firma.getByLabel("Kleinunternehmer nach § 19 UStG");
   const ab = firma.getByLabel("Regelbesteuerung ab");

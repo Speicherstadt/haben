@@ -47,6 +47,7 @@ export function legacyVatMonth(m: LegacyVatMonth) {
     kz89: m.kz89,
     kz93: m.kz93,
     kz61: m.kz61,
+    kz62: m.kz62,
     andereBezuege: m.otherPurchases,
   };
   return {

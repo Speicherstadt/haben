@@ -1,4 +1,5 @@
 import { AssetError } from "@haben/core";
+import { ZeichenFehler } from "@haben/dokumente";
 import { StatementParseError } from "@haben/import";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -20,6 +21,7 @@ describe("userMessage", () => {
     expect(userMessage(new BankError("Konto fehlt"))).toBe("Konto fehlt");
     expect(userMessage(new AssetError("Nutzungsdauer fehlt"))).toBe("Nutzungsdauer fehlt");
     expect(userMessage(new StatementParseError("Kein Kontoauszug"))).toBe("Kein Kontoauszug");
+    expect(userMessage(new ZeichenFehler("Zeichen fehlt"))).toBe("Zeichen fehlt");
   });
 
   it("macht aus Zod-Fehlern lesbaren Text, auch aus dem Validator von TanStack Start", async () => {

@@ -1,10 +1,10 @@
 import type { InvoiceDocumentType } from "@haben/core";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
-import { ausgangsDateiProblem } from "../rechnungen/index.ts";
+import { ausgangsDateiProblem, type VersandMeldung } from "../rechnungen/index.ts";
 import { DocumentError } from "./document-error.ts";
 import { belegDateiname, documentFileProblem } from "./belegdatei.ts";
 
@@ -102,6 +102,24 @@ export function einliefernAusBeleg(
   return ablegen(actor, file, { herkunft: "beleg", sender: beleg.sender, subject: "", receivedAt: null, angaben: beleg.angaben });
 }
 
+/**
+ * Die gemeldete E-Mail oder Übergabe an einem wartenden Eintrag (#4536), bis beim Übernehmen die Markierung daraus wird.
+ * false, wenn er nicht mehr wartet.
+ */
+export async function meldeVersandAusgang(actor: string, id: string, meldung: VersandMeldung): Promise<boolean> {
+  const { angaben } = schema.inboxOutgoing;
+  return withActor(actor, async (tx) => {
+    // Erst die Kette im Audit-Log, dann die Zeile, wie discardOutgoing: sonst Deadlock mit einer laufenden Übernahme
+    await tx.execute(sql`select haben_lock_audit_chain()`);
+    const done = await tx
+      .update(schema.inboxOutgoing)
+      .set({ angaben: sql`coalesce(${angaben}, '{}'::jsonb) || ${JSON.stringify(meldung)}::text::jsonb` })
+      .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")))
+      .returning({ id: schema.inboxOutgoing.id });
+    return done.length > 0;
+  });
+}
+
 /** Eine verworfene Datei wieder anbieten: Der Beleg ist derselbe, und der Nutzer will ihn jetzt übernehmen */
 export async function wiederOeffnen(actor: string, id: string): Promise<boolean> {
   const done = await withActor(actor, (tx) =>
@@ -131,6 +149,29 @@ export async function aktualisiereAusBeleg(actor: string, id: string, beleg: { s
 export async function outgoingEntry(id: string): Promise<OutgoingRow | null> {
   const [row] = await db.select().from(schema.inboxOutgoing).where(eq(schema.inboxOutgoing.id, id));
   return row ?? null;
+}
+
+/** Eine Seite aller Einträge in jedem Stand, die neuesten zuerst, mit der Anzahl aller Treffer (#4253) */
+export async function outgoingPage(filter: {
+  status?: OutgoingRow["status"];
+  herkunft?: OutgoingRow["herkunft"];
+  limit: number;
+  offset: number;
+}): Promise<{ rows: OutgoingRow[]; total: number }> {
+  const { inboxOutgoing } = schema;
+  const where = and(
+    filter.status ? eq(inboxOutgoing.status, filter.status) : undefined,
+    filter.herkunft ? eq(inboxOutgoing.herkunft, filter.herkunft) : undefined,
+  );
+  const rows = await db
+    .select()
+    .from(inboxOutgoing)
+    .where(where)
+    // Zuletzt die ID: So bleiben die Seiten auch bei gleichem Zeitpunkt fest
+    .orderBy(desc(inboxOutgoing.createdAt), desc(inboxOutgoing.id))
+    .limit(filter.limit)
+    .offset(filter.offset);
+  return { rows, total: await db.$count(inboxOutgoing, where) };
 }
 
 /** Wartende Ausgangsrechnungen, die älteste zuerst */

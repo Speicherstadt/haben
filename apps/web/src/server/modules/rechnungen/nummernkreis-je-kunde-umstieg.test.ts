@@ -174,7 +174,9 @@ describe.skipIf(!testDatabaseUrl)("Nummernkreis je Kunde, Einschalten bei parall
       // Das Angebot wartet auf die Kette oder auf den Kreis 0, den das Einschalten schon hält
       const deadline = Date.now() + 5_000;
       for (;;) {
-        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted`;
+        // pg_locks gilt für den ganzen Server; parallele Testdateien warten in ihren eigenen Datenbanken
+        const [row] = await blocker`select count(*)::int as count from pg_locks where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())`;
         if (row!.count >= 2) break;
         if (Date.now() > deadline) throw new Error("Das Angebot wartet nicht");
         await pause(20);

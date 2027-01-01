@@ -251,7 +251,7 @@ describe.skipIf(!testDatabaseUrl)("Abruf, dessen Abfrage die Datenbank ablehnt (
     const { runDueVividSyncs, setVividClientFactory } = await import("../bank/vivid-abruf.ts");
     setVividClientFactory(() => vividClient);
 
-    const s = await spuren("vivid_connections", () => vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_testschluessel" }));
+    const s = await spuren("vivid_connections", () => vividVerbinden(ACTOR, { apiKey: "vivid_sk_v1_testschluessel", fetchFrom: TAG }));
     ohneParameter(s);
     await zeitplanOhneParameter("vivid_connections", runDueVividSyncs);
   });

@@ -5,14 +5,19 @@ import { describe, expect, it, vi } from "vitest";
 /* Angaben einer Abschlagsrechnung (#3861): Ist sie ganz zurückgenommen, gibt es nichts abzurechnen */
 
 const leer = vi.hoisted(() => () => null);
-vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: string }) => createElement("a", null, children) }));
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: leer,
+  Link: ({ children, to }: { children: string; to: string }) => createElement("a", { href: to }, children),
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: leer }));
+vi.mock("../../../server/functions/quotes.ts", () => ({ invoiceFromQuote: leer }));
 vi.mock("../../../lib/use-bereich.ts", () => ({ useBereichAktiv: () => true }));
 vi.mock("../../../components/ArchiveStatus.tsx", () => ({ LockedAndArchived: leer }));
 vi.mock("../../../components/Ledger.tsx", () => ({ BuchungLinks: leer }));
 
 const { RechnungAngaben } = await import("./-rechnung-angaben.tsx");
 
-function angaben(abziehbar: boolean, lines: object[] = []) {
+function angaben(abziehbar: boolean, lines: object[] = [], fromQuote: object | null = null) {
   const invoice = {
     id: "a1",
     kind: "rechnung",
@@ -28,13 +33,21 @@ function angaben(abziehbar: boolean, lines: object[] = []) {
     format: "zugferd",
     taxTreatment: "regulaer",
   };
-  const data = { invoice, lines, corrects: null, correctedBy: [], buchungen: [], deducts: [], deductedIn: [], abziehbar };
-  return renderToStaticMarkup(createElement(RechnungAngaben, { data, cancelled: undefined } as unknown as Parameters<typeof RechnungAngaben>[0]));
+  const data = { invoice, lines, corrects: null, correctedBy: [], buchungen: [], deducts: [], deductedIn: [], abziehbar, fromQuote };
+  return renderToStaticMarkup(createElement(RechnungAngaben, { data, cancelled: undefined, action: {} } as unknown as Parameters<typeof RechnungAngaben>[0]));
 }
 
 describe("Schlussrechnung an der Abschlagsrechnung", () => {
   it("lässt sich erstellen, solange etwas abzuziehen bleibt", () => {
     expect(angaben(true)).toContain("Schlussrechnung erstellen");
+  });
+  it("führt mit Angebot über das Angebot, nicht zum leeren Entwurf (#4495)", () => {
+    const html = angaben(true, [], { id: "q1", number: "AN-1" });
+    expect(html).toContain('<button type="button" class="link-button">Schlussrechnung erstellen</button>');
+    expect(html).not.toContain('href="/rechnungen/neu"');
+  });
+  it("öffnet ohne Angebot den Entwurf mit den offenen Abschlägen", () => {
+    expect(angaben(true)).toContain('<a href="/rechnungen/neu">Schlussrechnung erstellen</a>');
   });
   it("wird nach voller Rücknahme nicht mehr angeboten", () => {
     expect(angaben(false)).not.toContain("Schlussrechnung erstellen");

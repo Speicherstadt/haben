@@ -20,6 +20,7 @@ const PLACEHOLDERS = {
   rechnung: placeholderGroups(MAIL_PLACEHOLDERS.rechnung),
   angebot: placeholderGroups(MAIL_PLACEHOLDERS.angebot),
   nachfassen: placeholderGroups(MAIL_PLACEHOLDERS.nachfassen),
+  auftragsbestaetigung: placeholderGroups(MAIL_PLACEHOLDERS.auftragsbestaetigung),
   mahnung: placeholderGroups(MAIL_PLACEHOLDERS.mahnung),
   uebersicht: placeholderGroups(MAIL_PLACEHOLDERS.uebersicht),
   ratenzahlung: placeholderGroups(MAIL_PLACEHOLDERS.ratenzahlung),

@@ -49,7 +49,7 @@ export async function verjaehrendeForderungen(liste: Liste, today: string): Prom
     jahr: kalenderjahr(today),
     count: treffer.length,
     open: treffer.reduce((sum, i) => sum + i.open, 0),
-    erste: { id: erste.id, number: erste.number ?? "", customer: erste.customer },
+    erste: { id: erste.id, number: erste.number ?? "", customer: erste.customerLabel },
     bis: treffer.at(-1)!.issueDate,
   };
 }

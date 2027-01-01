@@ -89,6 +89,12 @@ export interface DeliveryAddress extends Address {
   name: string;
 }
 
+/** Empfänger der Rechnung hinter einem Sammelkontakt, wie E-Rechnung oder Angaben ihn nennen (#4484) */
+export interface Empfaenger extends Partial<Address> {
+  name: string;
+  email?: string;
+}
+
 export interface Buyer extends Address {
   name: string;
   /** Bestätigtes Umsatzsteuer-Sondergebiet im Käuferstand, nur für interne Steuerprüfungen. */
@@ -105,6 +111,11 @@ export interface Buyer extends Address {
   unsereLieferantennummer?: string;
   /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
   anrede?: string;
+  /**
+   * Nur im Käuferstand von Belegen auf einem Sammelkontakt (#4484), mitversiegelt; der Kontakt daneben bleibt unverändert.
+   * Belege, die Haben ausstellt, nennen ihn als Käufer (kaeuferAusEmpfaenger, #4486)
+   */
+  empfaenger?: Empfaenger;
   /** Kundenart des Kontakts beim Festschreiben (#781), nur im Käuferstand von Angeboten ab dann; steht weder im PDF noch in der E-Rechnung */
   kundenart?: Kundenart;
 }
@@ -226,6 +237,8 @@ export interface Letterhead {
    * der Belegart aus demselben Profil (withCustomLayout in apps/web).
    */
   profil?: string;
+  /** Zweiter Versuch, wenn eine Glyphe fehlt: Texte, die niemand mehr ändern kann, mit □ statt des Zeichens (ersatzzeichen.ts) */
+  ersatzzeichen?: boolean;
 }
 
 /** Was eine Vorlage zum Setzen bekommt; data ist schon mit dem Briefkopf ergänzt (templateInputs) */

@@ -13,6 +13,8 @@ Ein gebuchter Beleg lässt sich nicht mehr ändern oder löschen (GoBD). Hast du
 2. Im Dialog **Stornieren** klicken. Der Beleg zeigt danach „Storniert mit einer Gegenbuchung zum …“, in der Liste steht er als **Storniert**.
 3. **Neu erfassen** legt einen neuen Entwurf mit derselben Datei und den Feldern des stornierten Belegs an.
     - Bei einer E-Rechnung auch mit IBAN, Skonto, Bestell- und Lieferscheinnummer.
+    - Bei einem [Dauerbeleg](belege-dauerbelege.md) auch mit Vorlage und Periode, damit der Termin in der Auswertung beim Namen der Vorlage bleibt.
+    - **⋯ › Ablegen — kein Buchungsbeleg** geht bei ihr nicht: eine Neuerfassung eines Terminbelegs bleibt Buchungskandidat, wie der stornierte Beleg.
     - Du korrigierst ihn und buchst ihn wie jeden anderen. Gibt es den Entwurf schon, führt **Zur Neuerfassung** dorthin.
     - Bei einer [Gutschrift an einen Lieferanten](rechnungen-gutschrift.md#gutschrift-an-lieferanten) gibt es stattdessen **Neue Gutschrift**; dort steht auch, welches Datum ein Widerspruch setzt.
 

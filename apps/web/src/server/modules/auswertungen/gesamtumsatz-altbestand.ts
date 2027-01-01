@@ -1,16 +1,16 @@
 import {
   LEGACY_DISCOUNT_TYPES,
   LEGACY_PAYMENT_ADJUSTMENTS,
-  LEGACY_PAYMENT_TYPES,
+  LEGACY_RECEIPT_TYPES,
   legacySettlement,
   settlementTaxShares,
   type TaxShare,
   type TurnoverClassification,
 } from "@haben/core";
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { effectiveAmount, effectiveDirection, effectiveTaxes } from "./sevdesk-richtung.ts";
-import { effectivePayDate, effectivePayment, effectiveStatus, paymentHistoryIssue, unclearFrom } from "./payment-history.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus, gueltigeFassung, paymentHistoryIssue, unclearFrom } from "./payment-history.ts";
 import { legacyTakeoverCutoff } from "./altbestand-stichtag.ts";
 import { taxTypeOf } from "./altbestand-steuerart.ts";
 import { turnoverRange, unknownTurnover, type GesamtumsatzItem } from "./gesamtumsatz-quellen.ts";
@@ -56,7 +56,7 @@ async function archiveRows(q: Db | Tx) {
       payDate: effectivePayDate("lexoffice_vouchers"),
     })
     .from(v)
-    .where(eq(effectiveDirection("lexoffice_vouchers"), "einnahme"));
+    .where(and(eq(effectiveDirection("lexoffice_vouchers"), "einnahme"), gueltigeFassung("lexoffice_vouchers")));
 }
 
 type Voucher = Awaited<ReturnType<typeof archiveRows>>[number];
@@ -99,7 +99,7 @@ function legacyItems(v: Voucher, year: number, cutoff: string | undefined): Gesa
   return (v.payment?.items ?? []).flatMap((payment, index) => {
     if (payment.amount === 0) return [];
     // Mahngebühr und Kursschwankung (sevDesk, #3629) berichtigen die Zahlung auf das Entgelt, mit Vorzeichen gegen sie
-    const monetary = (LEGACY_PAYMENT_TYPES.has(payment.type) && payment.type !== "partPaymentCreditNote") || LEGACY_PAYMENT_ADJUSTMENTS.has(payment.type);
+    const monetary = LEGACY_RECEIPT_TYPES.has(payment.type) || LEGACY_PAYMENT_ADJUSTMENTS.has(payment.type);
     const shares = monetary && totals.gross !== 0 && totals.taxes.length ? settlementTaxShares(totals, settled, recorded, payment.amount) : null;
     if (shares) {
       settled += payment.amount;

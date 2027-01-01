@@ -15,6 +15,7 @@ vi.mock("../middleware.ts", () => ({ authMiddleware: {} }));
 vi.mock("../today.ts", () => ({ today: () => "2026-12-23" }));
 vi.mock("../modules/archiv/index.ts", () => ({
   fastbillRecurringOrigin: async () => null,
+  lexofficeRecurringOrigin: async () => null,
   mocoRecurringOrigin: async () => null,
   sevdeskRecurringOrigin: async () => null,
 }));

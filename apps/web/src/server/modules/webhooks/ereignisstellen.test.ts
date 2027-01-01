@@ -13,7 +13,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
   let stammdaten: typeof import("../stammdaten/index.ts");
   let belege: typeof import("../belege/index.ts");
   let bank: typeof import("../bank/index.ts");
-  let apiRechnungen: typeof import("../api/invoices.ts");
+  let apiRechnungen: typeof import("../api/invoice-out.ts");
   let mail: typeof import("../mail/index.ts");
   let mailVersand: typeof import("../mail/mail.ts");
   let sql: postgres.Sql;
@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
     stammdaten = await import("../stammdaten/index.ts");
     belege = await import("../belege/index.ts");
     bank = await import("../bank/index.ts");
-    apiRechnungen = await import("../api/invoices.ts");
+    apiRechnungen = await import("../api/invoice-out.ts");
     mail = await import("../mail/index.ts");
     mailVersand = await import("../mail/mail.ts");
     mailVersand.setMailTransportForTests(() => nodemailer.createTransport({ jsonTransport: true }));
@@ -42,7 +42,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
       sql,
     )`truncate webhook_deliveries, webhooks, webhook_bezahlt, webhook_beleg_bezahlt, webhook_rechnung_zahlung, invoice_settlements, mcp_tokens, mail_log, mail_settings,
       write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries, journal_lines, journal_entries, document_amounts,
-      documents, quote_lines, quotes, quote_number_counters, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
+      documents, delivery_note_cancellations, delivery_notes, delivery_note_drafts, order_confirmations, quote_lines, quotes, quote_number_counters, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
       company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'DE123456789', 'BY',
@@ -324,6 +324,31 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
       ["angebot.abgelehnt", b.id],
     ]);
   }, 30_000);
+
+  it("meldet Festschreiben einer Auftragsbestätigung, Festschreiben, Korrektur und Storno eines Lieferscheins", async () => {
+    const { id: contactId } = await kunde();
+    const eingabe = rechnungen.orderConfirmationInputSchema.parse({
+      contactId,
+      lines: [{ description: "Notebook", quantity: 2000, unit: "Stk.", unitPrice: 90_000, taxRate: 1900 }],
+    });
+    const reference = { externalSource: "shop", externalId: "auftrag-1" };
+    const { confirmation } = await rechnungen.createOrderConfirmation(actor, eingabe, "2026-10-01", { reference });
+    // Derselbe Vorgang noch einmal legt nichts an und meldet nichts
+    expect(await rechnungen.createOrderConfirmation(actor, eingabe, "2026-10-01", { reference })).toMatchObject({ created: false });
+    const { id: alt } = await rechnungen.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-02");
+    await rechnungen.finalizeDeliveryNote(actor, alt);
+    const { id: korrektur } = await rechnungen.correctDeliveryNote(actor, alt, "2026-10-03");
+    await rechnungen.finalizeDeliveryNote(actor, korrektur);
+    await rechnungen.cancelDeliveryNote(actor, korrektur, "2026-10-04");
+    // Scheitert die Aktion, bleibt auch das Ereignis aus
+    await expect(rechnungen.cancelDeliveryNote(actor, korrektur, "2026-10-04")).rejects.toThrow("schon storniert");
+    expect((await gemeldet()).filter(([type]) => !type.startsWith("kontakt."))).toEqual([
+      ["auftragsbestaetigung.festgeschrieben", confirmation.id],
+      ["lieferschein.festgeschrieben", alt],
+      ["lieferschein.festgeschrieben", korrektur],
+      ["lieferschein.storniert", korrektur],
+    ]);
+  }, 60_000);
 
   it("meldet Hochladen und Buchen eines Belegs, eine doppelte Datei nicht", async () => {
     const fields = mitKontierung({

@@ -1,7 +1,6 @@
-import { join } from "node:path";
 import { type ArbeitszimmerAufstellung, type AufstellungKostenzeile, aufwendungenKennzahl, formatHundredths, TRENNSATZ, zeitraumText } from "@haben/core";
 import { formatDate } from "./format.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { setzeVorlage } from "./satz.ts";
 
 /*
  * Jahresaufstellung des häuslichen Arbeitszimmers als PDF/A-3b (#2934, #3538). Die Zahlen und Texte kommen fertig aus
@@ -216,12 +215,6 @@ export function arbeitszimmerAufstellungPdfData(a: ArbeitszimmerAufstellung, fir
 }
 
 /** Die Aufstellung als PDF/A-3b; `stand` ist das Datum, das die Fußzeile und der Zeitstempel tragen */
-export function buildArbeitszimmerAufstellungPdf(a: ArbeitszimmerAufstellung, firma: AufstellungFirma, stand: string): Uint8Array {
-  return compileWith(
-    getCompiler(),
-    join(PACKAGE_DIR, "templates", "arbeitszimmer-aufstellung.typ"),
-    arbeitszimmerAufstellungPdfData(a, firma, stand),
-    stand,
-    "Die Jahresaufstellung",
-  );
+export function buildArbeitszimmerAufstellungPdf(a: ArbeitszimmerAufstellung, firma: AufstellungFirma, stand: string): Promise<Uint8Array> {
+  return setzeVorlage("arbeitszimmer-aufstellung.typ", arbeitszimmerAufstellungPdfData(a, firma, stand), stand, "Die Jahresaufstellung");
 }

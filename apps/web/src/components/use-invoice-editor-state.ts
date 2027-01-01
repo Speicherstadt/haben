@@ -1,4 +1,4 @@
-import { type Cents, discountInput, type InvoicePaymentMethod, type OutgoingTaxDetails, type PriceMode, type TaxTreatment } from "@haben/core";
+import { type Cents, discountInput, germanDay, type InvoicePaymentMethod, type OutgoingTaxDetails, type PriceMode, type TaxTreatment } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAction } from "../lib/use-action.ts";
@@ -177,6 +177,7 @@ function editorProps({ kind, initial, kontext, entwurf, rateInfo = null, attachm
     companySkonto: kind === "angebot" ? [] : companySkonto,
     tageskurs: kind !== "angebot" && !!entwurf && tageskurs,
     issues: entwurf?.issues ?? [],
+    empfaengerFehlt: entwurf?.empfaengerFehlt ?? false,
     assistant: entwurf?.assistant ?? null,
     corrects: entwurf?.corrects ?? null,
     replaces: entwurf?.replaces ?? null,
@@ -231,7 +232,13 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
   const [newContactName, setNewContactName] = useState<string | null>(null);
   /** Offener Dialog „Neuer Artikel“ und die Position, die ihn danach übernimmt */
   const [newArticle, setNewArticle] = useState<{ lineKey: number; prefill: ArticlePrefill } | null>(null);
-  const [issueDate, setIssueDate] = useState(initial.issueDate);
+  const [dateOnFinalize, setDateOnFinalize] = useState(initial.dateOnFinalize === true);
+  const [manualIssueDate, setManualIssueDate] = useState(initial.issueDate);
+  const issueDate = dateOnFinalize ? germanDay(new Date()) : manualIssueDate;
+  const setIssueDate = (date: string) => {
+    setDateOnFinalize(false);
+    setManualIssueDate(date);
+  };
   const [dateInvalid, setDateInvalid] = useState(false);
   const [serviceFrom, setServiceFrom] = useState(initial.serviceFrom ?? "");
   const [serviceTo, setServiceTo] = useState(initial.serviceTo ?? "");
@@ -269,6 +276,7 @@ function useKopfFelder(initial: InvoiceEditorProps["initial"], contacts: Contact
     setNewArticle,
     issueDate,
     setIssueDate,
+    dateOnFinalize,
     hasIssueDate: Boolean(issueDate) && !dateInvalid,
     setDateInvalid,
     serviceFrom,

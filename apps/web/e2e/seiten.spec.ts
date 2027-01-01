@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { BELEG_GRUNDBESTAND, day, fakeEigeneSeite, firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, YEAR } from "./daten.ts";
+import { BELEG_GRUNDBESTAND, currentYear, day, fakeEigeneSeite, firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, YEAR } from "./daten.ts";
 import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
@@ -246,7 +246,7 @@ test("Buchungen öffnen auch in einem vertippten Jahr, damit sich eine solche Bu
 
 test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Folgejahr per Pfeil", async ({ page }) => {
   // Das Vorjahr von heute: Das laufende Jahr steht immer in der Liste und ist zugleich das Folgejahr
-  const jahr = new Date().getFullYear() - 1;
+  const jahr = currentYear() - 1;
   await page.goto(`/auswertungen?jahr=${jahr}`);
   const nav = page.getByRole("navigation", { name: "Jahr wählen" });
   await expect(nav.getByLabel("Jahr", { exact: true })).toHaveValue(String(jahr));
@@ -261,20 +261,22 @@ test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Fo
 test("Jahr im Seitenkopf: Auswahl und Pfeile wechseln das Jahr, Neu laden und Zurück behalten es (#2112)", async ({ page }) => {
   const kopf = page.locator(".page-head");
   const auswahl = kopf.getByRole("navigation", { name: "Zeitraum wählen" }).getByLabel("Jahr", { exact: true });
+  // Ohne Angabe das laufende Jahr, bis zum 19. Februar also nicht das des Grundbestands (YEAR)
+  const jahr = currentYear();
   await gehe(page, "/kasse");
-  await expect(auswahl).toHaveValue(String(YEAR));
-  await auswahl.selectOption(String(YEAR - 1));
-  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 1}`);
-  await expect(page).toHaveURL(new RegExp(`jahr=${YEAR - 1}(&|$)`));
+  await expect(auswahl).toHaveValue(String(jahr));
+  await auswahl.selectOption(String(jahr - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${jahr - 1}`);
+  await expect(page).toHaveURL(new RegExp(`jahr=${jahr - 1}(&|$)`));
   await page.reload();
-  await expect(auswahl).toHaveValue(String(YEAR - 1));
+  await expect(auswahl).toHaveValue(String(jahr - 1));
   // Der Pfeil geht über die Auswahl hinaus, das gezeigte Jahr kommt in die Liste
-  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 2}` }).click();
-  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 3}` }).click();
-  await expect(auswahl).toHaveValue(String(YEAR - 3));
+  await kopf.getByRole("link", { name: `Vorjahr ${jahr - 2}` }).click();
+  await kopf.getByRole("link", { name: `Vorjahr ${jahr - 3}` }).click();
+  await expect(auswahl).toHaveValue(String(jahr - 3));
   await page.goBack();
-  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 2}`);
-  await expect(auswahl).toHaveValue(String(YEAR - 2));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${jahr - 2}`);
+  await expect(auswahl).toHaveValue(String(jahr - 2));
 });
 
 test("Monat im Journal: Monat und Jahr zur Auswahl, Filter bleiben stehen (#2112)", async ({ page }) => {
@@ -549,9 +551,13 @@ test("Übersicht: Rechnungsnummern und Status in „Letzte Rechnungen“ bleiben
         const probleme: string[] = [];
         for (const row of rows) {
           const zellen = [...row.children] as HTMLElement[];
-          for (const z of zellen)
-            if (z.scrollWidth > z.clientWidth + 1 && getComputedStyle(z).overflowX === "visible")
+          for (const z of zellen) {
+            // In der schmalen Liste ragt die Fläche von „Überfällig“ absichtlich 8 px in den Rand (margin-right in styles.css)
+            const wort = z.querySelector(".status-label");
+            const ueberstand = wort ? Math.min(8, Math.max(0, -Number.parseFloat(getComputedStyle(wort).marginRight))) : 0;
+            if (z.scrollWidth > z.clientWidth + ueberstand + 1 && getComputedStyle(z).overflowX === "visible")
               probleme.push(`läuft über (${z.scrollWidth} > ${z.clientWidth}): ${z.textContent?.trim().slice(0, 40)}`);
+          }
           const boxen = zellen.map((z) => z.getBoundingClientRect());
           for (let i = 0; i < boxen.length; i++)
             for (let j = i + 1; j < boxen.length; j++) {

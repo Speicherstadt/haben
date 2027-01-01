@@ -49,7 +49,7 @@ Danach liegt unter `~/haben` (anders mit `--basis` oder `HABEN_INSTANZEN`):
 | `entfernen <name>` | Räumt nach dem Löschen einer Instanz den gemeinsamen Caddy auf, siehe [Instanz löschen](installation-instanzen-uebergabe.md#instanz-löschen) |
 | `firmen [<name> …]` | Schreibt die Liste für [Firma wechseln](installation-instanzen-von-hand.md#firma-wechseln) in die `.env` der Instanzen und startet laufende Apps neu |
 | `backup-zeit <name> HH:MM` | Ändert die Uhrzeit des täglichen Backups einer Instanz (`BACKUP_TIME` in der `.env`) und startet nur den Dienst `backup` neu; App und Datenbank laufen weiter. Läuft die Instanz nicht, ändert er nur die `.env`. Warum man die Zeiten verteilt, steht unter [Uhrzeit des Backups ändern](installation-backup.md#uhrzeit-des-backups-ändern) |
-| `portal [<domain> --oidc-…]` | Richtet beim ersten Aufruf das [Firmenportal](installation-firmenportal.md#firmenportal) ein und gleicht es danach mit den Instanzen mit SSO ab |
+| `portal [<domain> --oidc-…]` | Richtet beim ersten Aufruf das [Firmenportal](installation-firmenportal.md#firmenportal) ein und gleicht es danach mit den Instanzen mit SSO ab, auf Wunsch samt [überfälligen Rechnungen und nächster Frist](installation-firmenportal.md#überfällige-rechnungen-und-nächste-frist) |
 
 Bei `update` folgen auf das Backup die neue Version in `compose.override.yml`, das Laden der Images und `up -d`. Das Werkzeug wartet auf eine gesunde App. Gestoppte Instanzen überspringt es. Lässt sich die Version nicht laden, steht wieder die alte in der Datei. Beim ersten Fehler hält es an ([Update zurücknehmen](installation-updates.md#update-zurücknehmen)).
 
@@ -96,6 +96,7 @@ Es braucht Podman 5.0 oder neuer und die Ports 80 und 443 für einen normalen Nu
 | Units | `haben-firma1-*` in `~/.config/containers/systemd`, der Timer des Backups in `~/.config/systemd/user` |
 | Schlüssel | Podman-Secrets `haben-firma1-*`, nicht in Dateien. Anzeigen: `podman secret inspect --showsecret haben-firma1-encryption-key` |
 | Protokoll | `journalctl --user -u haben-firma1-app` |
+| Ports 80 und 443 | `haben-proxy-caddy.socket` in `~/.config/systemd/user` |
 
 Die Befehle sind dieselben, mit diesen Unterschieden:
 
@@ -105,7 +106,8 @@ Die Befehle sind dieselben, mit diesen Unterschieden:
 - `loeschen` lässt neben dem Backup auch das Secret `haben-<name>-restic-password` stehen, alle anderen Secrets der Instanz löscht es, auch selbst angelegte wie `haben-<name>-storage-key`. Das Backup nützt dir nur zusammen mit deiner Kopie der Schlüssel.
 - `backup-zeit` und `--backup-zeit` ändern den Timer, nicht `BACKUP_TIME`.
 - `update` ändert in den Units nur die Version. Neues aus den Vorlagen in `deploy/quadlet` überträgst du selbst.
-- In den übrigen Anleitungen für Quadlets, etwa zum [Zurücknehmen eines Updates](installation-updates.md#update-zurücknehmen), heißt `haben-…` hier `haben-<name>-…` und `~/.config/haben` hier `~/haben/<name>`. Statt `:latest` nimmst du in den Befehlen die Version aus `Image=` der Unit, statt `podman auto-update` den Befehl `update`.
+- In den übrigen Anleitungen für Quadlets, etwa zum [Zurücknehmen eines Updates](installation-updates.md#update-zurücknehmen), heißt `haben-…` hier `haben-<name>-…` und `~/.config/haben` hier `~/haben/<name>`. Der gemeinsame Caddy heißt `haben-proxy-caddy`, sein Caddyfile liegt in `~/haben/proxy`. Statt `:latest` nimmst du in den Befehlen die Version aus `Image=` der Unit. Zum Aktualisieren nimmst du den Befehl `update`.
+- Einen gemeinsamen Caddy aus 0.20.0 lässt das Werkzeug, wie er ist. Er zeigt Haben [für alle Besucher dieselbe Adresse](installation-probleme.md#netz-und-reverse-proxy), bis du ihn umstellst.
 - [Von Hand](installation-instanzen-von-hand.md#von-hand) angelegte Quadlets erfasst das Werkzeug nicht.
 
 ## Ausgabe für Programme

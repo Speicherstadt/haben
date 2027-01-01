@@ -9,9 +9,9 @@ import { sampleDocument } from "./samples.ts";
  * eingebautes Layout (withCustomLayout).
  */
 describe("look.options für ein eigenes Layout", () => {
-  it("ist leer, auch wenn das Standardlayout Klar in der Fassung „Klassisch“ ist", () => {
+  it("ist leer, auch wenn das Standardlayout Klar in der Fassung „Klassisch“ ist", async () => {
     let daten: { look: { options: unknown } } | undefined;
-    renderInvoicePdf({
+    await renderInvoicePdf({
       ...sampleDocument(),
       pdfFrom: (request) => {
         daten = request.data as typeof daten;

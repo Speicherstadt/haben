@@ -13,6 +13,7 @@ import {
   kalenderjahrZeitraum,
   kleinunternehmerRegelnGelten,
   leistungsdatum,
+  kaeuferAnzeige,
 } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { EuSchwelleBestaetigung } from "../../../lib/festschreib-bestaetigung.ts";
@@ -85,7 +86,7 @@ export async function euSchwellenStand(jahr: number, q: Db | Tx = db): Promise<E
         {
           id: z.id,
           nummer: z.nummer ?? "",
-          kunde: z.buyer?.name ?? "",
+          kunde: kaeuferAnzeige(z.buyer),
           land: zielland,
           leistungstag: z.leistungstag,
           netto: z.netto,

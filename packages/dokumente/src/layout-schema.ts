@@ -203,11 +203,11 @@ export const belegDatenSchema = z
     taxNote: text(
       "Feste Hinweise unter den Summen: ohne Steuerausweis (etwa Kleinunternehmer, Reverse Charge), zur Aufbewahrung privater Grundstücksleistungen und zum Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); null ohne",
     ).nullable(),
-    intro: text("Einleitung über den Positionen ohne Auszeichnungszeichen; null ohne, fehlt auf dem Lieferschein").nullable().optional(),
-    introFormatted: runs.nullable().optional().describe("Einleitung mit Auszeichnungen; null ohne, fehlt auf dem Lieferschein"),
+    intro: text("Einleitung über den Positionen ohne Auszeichnungszeichen; null ohne").nullable().optional(),
+    introFormatted: runs.nullable().optional().describe("Einleitung mit Auszeichnungen; null ohne"),
     note: text("Hinweis unter den Summen ohne Auszeichnungszeichen; null ohne").nullable(),
     noteFormatted: runs.nullable().describe("Hinweis mit Auszeichnungen; null ohne"),
-    introBlocks: blocks.nullable().optional().describe("Einleitung in Absätzen und Listen; null ohne, fehlt auf dem Lieferschein"),
+    introBlocks: blocks.nullable().optional().describe("Einleitung in Absätzen und Listen; null ohne"),
     noteBlocks: blocks.nullable().describe("Hinweis in Absätzen und Listen; null ohne"),
     plan: z
       .strictObject({
@@ -231,7 +231,7 @@ export const belegDatenSchema = z
     signature: z
       .strictObject({ text: text("Satz zur Empfangsbestätigung"), label: text("Beschriftung unter der Unterschriftslinie") })
       .optional()
-      .describe("Lieferschein: Feld für die Unterschrift"),
+      .describe("Lieferschein: Feld für die Unterschrift; fehlt, wenn die Gestaltung es abschaltet"),
   })
   .describe(`Daten für Belege (Feldvertrag v${LAYOUT_SCHEMA_VERSION})`);
 
@@ -256,7 +256,7 @@ export const mahnungDatenSchema = z
       .strictObject({
         amount: text("Zahlbetrag einschließlich angesetzter Kosten, wie total.value"),
         dueDate: text("Neue Zahlungsfrist der Mahnung"),
-        reference: text("Verwendungszweck, wie im GiroCode"),
+        reference: text("Verwendungszweck wie im GiroCode; ein nicht druckbares Zeichen bleibt nur dort genau, hier steht □"),
         accountHolder: text("Kontoinhaber, ersatzweise Firmenname"),
         bank: text("Name der Bank, leer ohne Angabe"),
         iban: text("IBAN in Vierergruppen, leer ohne Angabe"),
@@ -373,6 +373,7 @@ export const LAYOUT_GESTALTUNG = {
   paymentLink: { label: "Zahlungslink", felder: "paymentLink|paymentLinkQr", belege: ["rechnung", "mahnung"] },
   itemNumber: { label: "Artikelnummer", felder: "itemNumbers", belege: ["rechnung", "angebot", "auftragsbestaetigung", "lieferschein"] },
   vatColumn: { label: "Spalte USt je Position", felder: "hideVatColumn", belege: ["rechnung", "angebot", "auftragsbestaetigung"] },
+  receiptConfirmation: { label: "Empfangsbestätigung auf Lieferscheinen", felder: "signature", belege: ["lieferschein"] },
   background: { label: "Briefpapier", felder: "background", belege: ALLE_BELEGE },
   backgroundPages: { label: "Seiten mit Briefpapier", felder: "look.backgroundPages", belege: ALLE_BELEGE },
   backgroundMargins: { label: "Rand links und rechts", felder: "look.marginLeft|look.marginRight", belege: ALLE_BELEGE },

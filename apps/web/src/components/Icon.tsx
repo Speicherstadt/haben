@@ -134,6 +134,11 @@ const PATHS = {
     </>
   ),
   check: <path d="M5 12l5 5L20 7" />,
+  /** Regel aussetzen: zwei Balken */
+  pause: <path d="M9 5v14M15 5v14" />,
+  /** Ausgesetzte Regel wieder anwenden: Dreieck */
+  play: <path d="M8 5l11 7-11 7z" />,
+
   close: <path d="M6 6l12 12M18 6L6 18" />,
   /** Entfernen einer Zeile: Mülleimer */
   trash: <path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,

@@ -37,6 +37,7 @@ Eine Teilzahlung mindert den offenen Posten um den gezahlten Betrag. Eine Gegenb
 ### Weitere Stellen
 
 - **[Direktbuchungen im Bankabgleich](bank-direkt-buchen.md)** und **[Bareinnahmen ohne Rechnung](kasse-bareinnahme.md#bareinnahme-ohne-rechnung):** KOST1 und KOST2.
+- **[Manuelle Buchung](buchhaltung-manuell.md):** KOST1 und KOST2 je Zeile, ohne Vorauswahl.
 - **[Pauschalen](pauschalen.md#buchung-und-storno):** nur KOST1.
 - **[Rechnungen aus einem Fremdsystem](rechnungen-fremdsystem.md#kostenstellen):** KOST1 und KOST2 wählst du beim Übernehmen einmal für die ganze Rechnung.
 
@@ -104,6 +105,6 @@ Nimmt die Korrektur eine Position ganz oder zum Teil zurück, verteilt sich mit 
 - Hat die Rechnung davon zu wenig oder keinen, bleibt unter **Ohne Kostenstelle** ein Minus, in der EÜR je Betrieb beim [ersten Betrieb](buchhaltung-betriebe.md).
 - Bei Soll gilt diese Aufteilung spätestens, wenn die Rechnung erledigt ist. Kommt bei Ist keine Zahlung mehr, bleibt das Bezahlte verteilt wie vor der Verrechnung.
 
-Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort.
+Umsatz- und Vorsteuer aus Rechnungen, Belegen, Direktbuchungen, manuellen Buchungen und Bareinnahmen erscheinen dabei unter KOST1 bei ihrer Kostenstelle statt unter **Ohne Kostenstelle**, unter KOST2 weiter dort.
 
 Jahreswerte ohne Zahlungsdatum erscheinen nur, soweit der Zeitraum ganze Jahre enthält. Ohne Filter entspricht die Summe im ganzen Jahr der EÜR.

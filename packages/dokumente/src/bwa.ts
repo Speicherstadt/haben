@@ -104,6 +104,6 @@ export function bwaPdfData(e: BwaExport) {
   };
 }
 
-export function buildBwaPdf(e: BwaExport): Uint8Array {
+export function buildBwaPdf(e: BwaExport): Promise<Uint8Array> {
   return renderBlattPdf("bwa.typ", bwaPdfData(e), e.stand, "BWA", {});
 }

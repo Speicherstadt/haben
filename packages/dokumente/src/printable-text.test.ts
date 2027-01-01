@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isPrintable, printableText } from "./printable-text.ts";
+import { isPrintable, printableText, unprintableCharacter, withReplacements } from "./printable-text.ts";
+import { characterInPdf } from "./satz.ts";
+
+const SYSTEMSCHRIFT_SETZT_ES = await characterInPdf("東");
 
 describe("Text für PDF/A (#3363)", () => {
   it("lässt übliche Zeichen stehen, auch mit Akzent, kyrillisch und griechisch", () => {
@@ -17,6 +20,19 @@ describe("Text für PDF/A (#3363)", () => {
   it("erkennt Text, den PDF/A nicht setzen kann, auch wenn er nur zu lang oder mit Steuerzeichen ist", () => {
     expect(["RV-2026/17 „Büro“", "RE".repeat(50), "a\u0007b", ""].map(isPrintable)).toEqual([true, true, true, true]);
     expect(["RV-7 ✅", "東京"].map(isPrintable)).toEqual([false, false]);
+  });
+
+  it("nennt das erste Zeichen, an dem ein PDF scheitert, und lässt durch, was Typst aus anderen Schriften setzt (#4418)", async () => {
+    expect(await unprintableCharacter("RV-2026/17 „Büro“\n★ ☎ ש")).toBeNull();
+    expect(await unprintableCharacter("RE\u0007 1")).toBe("\u0007");
+  });
+
+  it("ersetzt mit □, was die Hausschrift nicht hat, und lässt Unsichtbares weg", () => {
+    expect(withReplacements("RE-東\u200e7\u2060\n★ a")).toBe("RE-□7\n□ a");
+  });
+
+  it.skipIf(SYSTEMSCHRIFT_SETZT_ES)("ebenso ein chinesisches Zeichen, wo keine Systemschrift es setzt", async () => {
+    expect(await unprintableCharacter("★ PO-東京")).toBe("東");
   });
 
   it("lässt lange Wörter umbrechen, ohne Zeichen zu verlieren", () => {

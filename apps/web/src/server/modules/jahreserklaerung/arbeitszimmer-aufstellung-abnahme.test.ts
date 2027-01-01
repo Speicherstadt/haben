@@ -261,7 +261,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Abnahme und 
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
     expect(a.belege.map((b) => b.id)).toEqual(["A", "B", "C"]);
 
-    const pdf = buildArbeitszimmerAufstellungPdf(a, firma, "2025-12-31");
+    const pdf = await buildArbeitszimmerAufstellungPdf(a, firma, "2025-12-31");
     expect(new TextDecoder().decode(pdf.slice(0, 5))).toBe("%PDF-");
     const text = pdfText(pdf);
     const flach = text.replace(/\s+/g, " ");
@@ -350,7 +350,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer: Abnahme und 
     expect(a.zusammenfassung).toEqual({ netto: 0, steuer: 0, brutto: 0, privat: 0, gesamt: 0, vorsteuerAbziehbar: 0 });
     expect(a.hinweise.filter((h) => h.startsWith("Abgleich mit der Anlage EÜR"))).toEqual([]);
 
-    const pdf = buildArbeitszimmerAufstellungPdf(a, firma, "2025-12-31");
+    const pdf = await buildArbeitszimmerAufstellungPdf(a, firma, "2025-12-31");
     const text = pdfText(pdf);
     const flach = text.replace(/\s+/g, " ");
     expect(text.split("\f").filter((s) => s.trim() !== "")).toHaveLength(3);

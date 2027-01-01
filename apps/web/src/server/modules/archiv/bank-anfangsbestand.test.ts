@@ -57,6 +57,10 @@ describe.skipIf(!testDatabaseUrl)("Anfangsbestand der Bankkonten aus sevDesk (Po
     );
     await sevdesk.saveSevdeskKey("test-user", TOKEN);
     await sevdesk.startSevdeskImport("test-user", { wait: true });
+    // Der letzte Beleg in sevDesk ist von 2025: So schlägt Haben STICHTAG vor, gleich in welchem Jahr der Test läuft
+    await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      values ('sevdesk', 'invoice/1', (select id from lexoffice_imports limit 1), 'invoice', 'einnahme', 'RE-1', '2025-12-01', 'paid', 100, 19, 119,
+        '[]'::jsonb, '[]'::jsonb, '{}'::jsonb)`;
   }, 60_000);
 
   afterAll(async () => {

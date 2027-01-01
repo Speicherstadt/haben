@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -254,6 +254,15 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
   });
 
   describe("zum Entwurf ansehen (#2397)", () => {
+    const festschreibetag = "2026-04-08";
+
+    beforeEach(() => {
+      vi.setSystemTime(new Date(`${festschreibetag}T10:00:00Z`));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     const get = async (id: string, query = "") => {
       const { Route } = await import("../../../routes/api/entwurf/stundennachweis.$id.ts");
       const handlers = (Route.options.server as { handlers: { GET: (ctx: { request: Request; params: { id: string } }) => Promise<Response> } }).handlers;
@@ -272,7 +281,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       const id = await entwurfAusLeistungen();
       const before = await untouched(id);
       const file = await drafts.timesheetDraftPdf(id);
-      expect(file?.filename).toBe(`Stundennachweis-Entwurf-${heute}.pdf`);
+      expect(file?.filename).toBe(`Stundennachweis-Entwurf-${festschreibetag}.pdf`);
       expect(Buffer.from(file!.pdf).subarray(0, 5).toString("latin1")).toBe("%PDF-");
       const doc = seen.draft.at(-1) as { entries: { minutes: number; description: string }[]; buyer: { name: string } };
       expect(doc).not.toHaveProperty("number");
@@ -289,12 +298,12 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
     it("Inhalt wie beim Festschreiben: Einträge, Absender, Sprache, Datum und Gestaltung", async () => {
       await sql`update contacts set language = 'en' where id = ${kunde}`;
       const id = await entwurfAusLeistungen();
-      expect((await drafts.timesheetDraftPdf(id))?.filename).toBe(`Timesheet-Draft-${heute}.pdf`);
+      expect((await drafts.timesheetDraftPdf(id))?.filename).toBe(`Timesheet-Draft-${festschreibetag}.pdf`);
       await invoices.finalizeInvoice(actor, id, kleinunternehmerStand);
       const { buyer: draftBuyer, ...draft } = seen.draft.at(-1) as { buyer: { name: string } };
       const { buyer: finalBuyer, number: _nummer, ...final } = seen.final.at(-1) as { buyer: { name: string }; number: string };
       expect(draft).toEqual(final);
-      expect(draft).toMatchObject({ language: "en" });
+      expect(draft).toMatchObject({ language: "en", issueDate: festschreibetag });
       // Beim Festschreiben bekommt der Empfänger noch die Kundennummer, der Name bleibt
       expect(draftBuyer.name).toBe(finalBuyer.name);
     });
@@ -342,7 +351,7 @@ describe.skipIf(!testDatabaseUrl)("Stundennachweis als Anhang (Postgres, #417)",
       const id = await entwurfAusLeistungen();
       const datei = await get(id, "?download");
       expect(datei.status).toBe(200);
-      expect(datei.headers.get("Content-Disposition")).toBe(`attachment; filename*=UTF-8''Stundennachweis-Entwurf-${heute}.pdf`);
+      expect(datei.headers.get("Content-Disposition")).toBe(`attachment; filename*=UTF-8''Stundennachweis-Entwurf-${festschreibetag}.pdf`);
       // Einen Kundenwechsel lehnt updateDraft ab (leistungen-kunde.ts); ohne Kunde gibt es nur Entwürfe von vorher
       await sql`update invoices set contact_id = null where id = ${id}`;
       const ohneKunde = await get(id);

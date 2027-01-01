@@ -23,12 +23,15 @@ In den Einstellungen legst du einen Webhook nur in den ersten fünf Minuten nach
 | `rechnung.zahlung` | eine Zahlung ist der Rechnung zugeordnet oder aufgehoben: Bank, Kasse, Verrechnung, Ausbuchung oder Rücklastschrift (auch [automatisch zugeordnet](bank-lastschriften.md#rücklastschrift-automatisch-zuordnen)); mehrere in etwa 15 Sekunden ergeben ein Ereignis. Gemeldet wird jede Rechnung, die die Zahlung unter [`payments`](api-abschlaege.md#zahlungen-einer-rechnung) nennt, bei einer Verrechnung also auch die Korrektur | `rechnungen:lesen` |
 | `rechnung.storniert` | eine Rechnung ist storniert; `id` ist die stornierte Rechnung | `rechnungen:lesen` |
 | `angebot.festgeschrieben`, `angebot.angenommen`, `angebot.abgelehnt` | ein Angebot ist festgeschrieben oder hat eine neue Antwort des Kunden; eine Rechnung oder wiederkehrende Rechnung aus dem Angebot zählt als angenommen | `angebote:lesen` |
+| `auftragsbestaetigung.festgeschrieben` | eine [Auftragsbestätigung](auftragsbestaetigungen.md) ist festgeschrieben, in Haben oder über die API, auch zu einem [importierten Angebot](angebote-abrechnen.md#importierte-angebote) | `auftragsbestaetigungen:lesen` |
+| `lieferschein.festgeschrieben` | ein [Lieferschein](lieferscheine.md) ist festgeschrieben, auch eine Korrektur; `id` ist dann der neue, für den ersetzten kommt kein eigenes Ereignis (welcher es ist, nennt [`replacesId`](api-lieferscheine.md#storno-und-korrektur-erkennen)) | `lieferscheine:lesen` |
+| `lieferschein.storniert` | ein Lieferschein ist storniert | `lieferscheine:lesen` |
 | `beleg.hochgeladen` | ein Beleg ist hochgeladen, per E-Mail-Postfach oder über die API angekommen oder dupliziert; eine doppelte Datei und ein Beleg aus einem Dauerbeleg nicht | `belege:lesen` |
 | `beleg.gebucht` | ein Beleg ist gebucht, auch ein Beleg aus einem Dauerbeleg | `belege:lesen` |
 | `beleg.bezahlt` | ein gebuchter Beleg ist ganz bezahlt: über das Geschäftskonto, sobald nichts mehr offen ist, bar oder privat mit dem Buchen; einmal je Beleg, bis zu etwa 15 Sekunden später; es geht an die Webhooks, die dann aktiv sind | `belege:lesen` |
 | `kontakt.angelegt`, `kontakt.geaendert` | ein Kontakt ist in Haben oder über die API angelegt oder geändert, auch archiviert, mit geänderter Lieferanschrift oder Bankverbindung oder mit der IBAN aus der ersten Zahlung | `kontakte:lesen` |
 
-Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Kontakte aus einem CSV-Import oder Umzug und Rechnungen und Belege, die schon bezahlt waren, und Zahlungen, die schon zugeordnet waren, bevor es einen Webhook gab.
+Keine Ereignisse melden: Rechnungen und Belege aus einem Import oder Umzug, übernommene Ausgangsrechnungen aus einem Fremdsystem, Auftragsbestätigungen und Lieferscheine aus einem Umzug, Kontakte aus einem CSV-Import oder Umzug und Rechnungen und Belege, die schon bezahlt waren, und Zahlungen, die schon zugeordnet waren, bevor es einen Webhook gab.
 
 Wird eine übernommene Rechnung später in Haben bezahlt, meldet Haben `rechnung.zahlung` und `rechnung.bezahlt`, bei einem übernommenen offenen Beleg `beleg.bezahlt`.
 

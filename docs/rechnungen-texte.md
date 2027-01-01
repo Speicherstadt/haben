@@ -41,14 +41,14 @@ Den Menüpunkt **Textbausteine** blendest du unter [Einstellungen › Bereiche](
 
 Unter **Standard für** machst du einen Baustein zum Standard einer Belegart. Er füllt neue Belege dieser Art vor, auch Entwürfe aus der [REST-API](api.md) und aus **Leistungen abrechnen**.
 
-Rechnungen aus einem Angebot, aus einer wiederkehrenden Rechnung und Abrechnungen eines Shops behalten ihre eigenen Texte. Bestehende Belege ändern sich nicht.
+Rechnungen und Auftragsbestätigungen aus einem Angebot, einer Bestätigung oder Lieferscheinen nehmen den Standard ihrer Belegart. Ohne ihn bleibt bei der Rechnung der Kopftext des Angebots, bei der Auftragsbestätigung Kopf- und Fußtext des Angebots. In der Rechnung steht der Bezug auf das Angebot, die Bestätigung oder die Lieferscheine vor dem Fußtext. Rechnungen aus einer wiederkehrenden Rechnung und Abrechnungen eines Shops behalten ihre eigenen Texte. Bestehende Belege ändern sich nicht.
 
 | Belegart | Kopftext | Fußtext |
 | --- | --- | --- |
 | Rechnung, Angebot | Kopftext des neuen Entwurfs | Fußtext des neuen Entwurfs |
 | Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe, mit Anrede | Schluss der Stufe |
-| Auftragsbestätigung | Kopftext im Formular; aus einem Angebot, wenn es keinen hat | Fußtext im Formular; aus einem Angebot, wenn es keinen hat |
-| Lieferschein | – | Fußtext des neuen Entwurfs |
+| Auftragsbestätigung | Kopftext im Formular und aus einem Angebot | Fußtext im Formular und aus einem Angebot |
+| Lieferschein | Kopftext des neuen Entwurfs | Fußtext des neuen Entwurfs |
 
 - Je Belegart und Art gibt es einen Standard, bei der Mahnung je Stufe. Ein neuer Standard löst den bisherigen ab; ein archivierter Baustein ist keiner mehr.
 - Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) wählst du unter **Markenprofil**, ob der Standard für alle Marken oder nur für ein Profil gilt.

@@ -993,6 +993,38 @@ describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)"
     expect((await dauerzeile())!.betraege).toEqual(MONATE.map((_, i) => (i < 1 ? 82_050 : 90_000)));
   }, 60_000);
 
+  it("Altfall: Neuerfassung ohne Vorlage zählt mit ihrem eigenen Betrag und Datum, nicht mit dem der Vorlage (#4525)", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    const { id } = await vertrag({ nextDate: "2027-01-04" });
+    await laufUndBuchen();
+    const [d] = await sql`select id from documents where recurring_document_id is not null`;
+    const c = await import("../belege/cancellation.ts");
+    await c.cancelDocument(actor, d!.id as string, { reason: "falsche Nummer", allocationIds: [] } as never, "2027-01-20");
+    const neu = await c.reenterDocument(actor, d!.id as string);
+    // Eine Neuerfassung aus der Zeit vor dem Fix trägt kein Paar; geändert wird nur vor dem Buchen (danach sperrt die GoBD)
+    await sql`update documents set recurring_document_id = null, recurring_period = null where id = ${neu}`;
+    await documents.bookDocument(actor, neu);
+    await teurerAb(id, "2027-02-04");
+    expect((await dauerzeile())!.betraege).toEqual(MONATE.map((_, i) => (i < 1 ? 82_050 : 90_000)));
+  }, 60_000);
+
+  it("Neuerfassung mit geändertem Belegdatum zählt in dessen Monat, nicht im Monat des stornierten (#4525)", async () => {
+    await reset();
+    await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
+    await vertrag({ nextDate: "2027-01-04" });
+    await laufUndBuchen();
+    const [d] = await sql`select id from documents where recurring_document_id is not null`;
+    const c = await import("../belege/cancellation.ts");
+    await c.cancelDocument(actor, d!.id as string, { reason: "falsche Nummer", allocationIds: [] } as never, "2027-01-20");
+    const neu = await c.reenterDocument(actor, d!.id as string);
+    await sql`update documents set document_date = '2027-03-15' where id = ${neu}`;
+    await documents.bookDocument(actor, neu);
+    // März zählt zweimal: die verschobene Neuerfassung und der reguläre Termin, den die Vorlage im März anlegt (wie bei
+    // einem von Hand verschobenen Beleg, #1611); im Januar bleibt dafür keine Zeile
+    expect((await dauerzeile())!.betraege).toEqual(MONATE.map((_, i) => (i === 0 ? 0 : i === 2 ? 2 * 82_050 : 82_050)));
+  }, 60_000);
+
   async function serie() {
     await reset({ rechtsform: "gmbh", versteuerung: "soll" });
     await beleg("2026-01-05", 1_000, "Lagerbox", "werbung");
