@@ -6,9 +6,11 @@ import {
   eindeutigeGegenbuchung,
   ganzOffen,
   kategorieAnzeige,
+  kalenderjahr,
   mitEigenemKonto,
   mitGebuehrPartnern,
   type AccountPurpose,
+  type Buchungsregel,
   type DirectSuggestion,
   type Suggestion,
   sphaerenAktiv,
@@ -21,7 +23,7 @@ import { paypalKundenzahlungsart } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { kleinunternehmerHistory, lastDayOfMonth, loadCompany } from "../stammdaten/index.ts";
 import type { ownAccounts } from "./accounts.ts";
 import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts";
 import type { AllocationInput, SplitInput } from "./allocation.ts";
@@ -39,6 +41,19 @@ import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
 type Konto = { id: string; purpose: AccountPurpose; provider?: string | null; defaultKost1Id?: string | null };
+
+/** Eigene Buchungsregel für einen Umsatz; private Konten bleiben außen vor, der Kleinunternehmer-Stand gilt am Buchungstag */
+function regelVorschlagFuer(
+  row: Umsatz,
+  current: { purpose: string } | undefined,
+  regeln: readonly Buchungsregel[],
+  kleinunternehmerAm: (date: string) => boolean,
+  mitSphaeren: boolean,
+): DirectSuggestion | null {
+  if (!current || current.purpose === "privat") return null;
+  const amBuchungstag = kleinunternehmerAm(lastDayOfMonth(kalenderjahr(row.bookingDate), Number(row.bookingDate.slice(5, 7))));
+  return buchungsregelVorschlag(row, row.bankAccountId, regeln, amBuchungstag, mitSphaeren);
+}
 
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
 const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
@@ -199,12 +214,13 @@ export async function mitHinweisen(
   verteilung = vorschlagsverteilung(items, own),
 ) {
   const stand = await regelStand();
-  const [learned, posten, regeln, company] = await Promise.all([
+  const [learned, posten, regeln, company, kleinunternehmerAm] = await Promise.all([
     learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount)),
     // Dieselben Umsätze, die unten einen Vorschlag bekommen können
     verteilung(umsatze.filter((row) => !row.duplicateConfirmed && !row.duplicatePending && !row.neutralized && !row.privat && row.open !== 0)),
     ladeBuchungsregeln(),
     loadCompany(),
+    kleinunternehmerHistory(),
   ]);
   // Nur mit Gelerntem kommt es darauf an, ob es die Gegenbuchung gibt
   const gelerntStattAusgleich = await ohneKartenausgleich(
@@ -246,8 +262,7 @@ export async function mitHinweisen(
     if (!match && !direct && row.open === row.amount) {
       direct = regelVorschlag(row, current, stand);
       // Eigene Buchungsregeln stehen nach den festen Regeln der Kontozwecke und vor dem Gelernten (#4497)
-      if (!direct && current && current.purpose !== "privat")
-        direct = buchungsregelVorschlag(row, row.bankAccountId, regeln, company.kleinunternehmer, mitSphaeren);
+      if (!direct) direct = regelVorschlagFuer(row, current, regeln, kleinunternehmerAm, mitSphaeren);
     }
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).
     const previous = learned.get(row.id);

@@ -268,7 +268,10 @@ async function ladeRegeln(
       );
     for (const geltung of geltungen) kontoIds.set(geltung.ruleId, [...(kontoIds.get(geltung.ruleId) ?? []), geltung.bankAccountId]);
   }
-  const eigene = new Map((await listOwnAccounts()).filter((konto) => !konto.archivedAt).map((konto) => [konto.id, konto]));
+  const kontenrahmen = (await loadCompany()).kontenrahmen;
+  const eigene = new Map(
+    (await listOwnAccounts()).filter((konto) => !konto.archivedAt && konto.kontenrahmen === kontenrahmen).map((konto) => [konto.id, konto]),
+  );
   const regeln: Buchungsregel[] = [];
   for (const row of rows) {
     const ownAccount = row.ownAccountId ? eigene.get(row.ownAccountId) : undefined;

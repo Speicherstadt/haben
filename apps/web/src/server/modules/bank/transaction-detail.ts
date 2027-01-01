@@ -1,6 +1,6 @@
 // Ein Umsatz mit Zuordnungen und Vorschlägen für den offenen Teil
 
-import { aufKontoAngeboten, sphaerenAktiv } from "@haben/core";
+import { aufKontoAngeboten, kalenderjahr, sphaerenAktiv } from "@haben/core";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
@@ -21,7 +21,7 @@ import { duplicateReviewsForTransaction } from "./duplicate-review.ts";
 import { transactionAllocations } from "./transaction-allocations.ts";
 import { reassignmentSources } from "./allocation-reassignment.ts";
 import { zahlerIban } from "./zahler-iban.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { kleinunternehmerHistory, lastDayOfMonth, loadCompany } from "../stammdaten/index.ts";
 
 export async function transactionDetail(id: string, jeAufruf = postenJeAufruf()) {
   const [tx] = await db
@@ -70,7 +70,8 @@ export async function transactionDetail(id: string, jeAufruf = postenJeAufruf())
     const regeln = await ladeBuchungsregeln();
     if (regeln.length > 0) {
       const company = await loadCompany();
-      direct = buchungsregelVorschlag(tx, tx.bankAccountId, regeln, company.kleinunternehmer, sphaerenAktiv(company));
+      const kleinunternehmer = (await kleinunternehmerHistory())(lastDayOfMonth(kalenderjahr(tx.bookingDate), Number(tx.bookingDate.slice(5, 7))));
+      direct = buchungsregelVorschlag(tx, tx.bankAccountId, regeln, kleinunternehmer, sphaerenAktiv(company));
     }
   }
   // Sonst aus früheren Buchungen derselben Gegenpartei (Gebühren, Privat …), schwächer als die Regeln der Kontozwecke
