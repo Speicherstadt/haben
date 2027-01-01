@@ -47,15 +47,22 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Abschlagsrechnungen in der Um
     // Ohne Zahlung mit einer Gutschrift verrechnet
     beleg(6, "downpaymentinvoice", "paid", "2024-09-10", 700, paid(833, "2025-04-02", "partPaymentCreditNote"));
     beleg(7, "creditnote", "paidoff", "2025-04-02", 700, null, bezug(6));
-    // Bezahlt, danach eine Gutschrift, die nicht verrechnet ist
+    // Bezahlt, danach eine Gutschrift, die nicht verrechnet ist: Die Steuer mindert sich erst mit der Rückzahlung (§ 17 Abs. 2 Nr. 2
+    // UStG), aber zu dieser Gutschrift liefert die API keine Zahlungen. Näherung nach Belegdatum
     beleg(8, "downpaymentinvoice", "paid", "2024-08-10", 400, paid(476, "2024-08-20"));
     beleg(9, "creditnote", "open", "2025-05-05", 400, null, bezug(8));
     // Bezahlt, aber die API liefert keine Zahlungen dazu
     beleg(10, "downpaymentinvoice", "paid", "2024-06-10", 300, null);
+    // Mit einer Gutschrift verrechnet, deren Bezug fehlt (etwa aus der Sicherung)
+    beleg(11, "downpaymentinvoice", "paid", "2024-07-10", 600, paid(714, "2025-06-02", "partPaymentCreditNote"));
+    beleg(12, "creditnote", "paidoff", "2025-06-02", 600, null);
+    // Die Gutschrift ist höher als die Verrechnung
+    beleg(13, "downpaymentinvoice", "paid", "2024-04-10", 800, paid(476, "2025-07-01", "partPaymentCreditNote"));
+    beleg(14, "creditnote", "open", "2025-07-01", 800, null, bezug(13));
 
     await lex.saveApiKey("test-user", KEY);
     await lex.startImport("test-user", { wait: true });
-    expect((await lex.latestImport())!.progress).toMatchObject({ imported: 10, failed: [] });
+    expect((await lex.latestImport())!.progress).toMatchObject({ imported: 14, failed: [] });
   }, 60_000);
   afterAll(async () => {
     await sql?.end();
@@ -68,7 +75,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Abschlagsrechnungen in der Um
   };
 
   it("Soll: Abschläge zählen mit der Zahlung, die Schlussrechnung nur mit dem Rest", async () => {
-    expect(await vat("soll", "SKR03")).toEqual({
+    expect(await vat("soll", "SKR03")).toMatchObject({
       "2024-06": [30_000, 5_700],
       "2024-08": [40_000, 7_600],
       "2024-12": [100_000, 19_000],
@@ -77,6 +84,22 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Abschlagsrechnungen in der Um
       "2025-03": [200_000, 38_000],
       "2025-05": [-40_000, -7_600],
     });
+  });
+
+  it("Soll: mit einer Gutschrift ohne Geld verrechnet zählen beide nicht; passt sie nicht dazu, beide nach Belegdatum", async () => {
+    const months = await vat("soll", "SKR04");
+    expect(Object.keys(months).filter((m) => m === "2024-09" || m === "2025-04")).toEqual([]);
+    expect(months).toMatchObject({
+      "2024-07": [60_000, 11_400],
+      "2025-06": [-60_000, -11_400],
+      "2024-04": [80_000, 15_200],
+      "2025-07": [-80_000, -15_200],
+    });
+  });
+
+  it("Soll: kein weiterer Monat", async () => {
+    const months = ["2024-04", "2024-06", "2024-07", "2024-08", "2024-12", "2025-01", "2025-02", "2025-03", "2025-05", "2025-06", "2025-07"];
+    expect(Object.keys(await vat("soll", "SKR03"))).toEqual(months);
   });
 
   it("Ist: wie bisher nur die Zahlungen", async () => {
