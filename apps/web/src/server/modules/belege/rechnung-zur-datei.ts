@@ -25,7 +25,7 @@ export async function rechnungZurDatei(sha256: string, q: Db | Tx = db): Promise
     .select({ rechnungId: schema.invoices.id, rechnungStorniert, rechnungZurueckgenommen, rechnungDocumentType: schema.invoices.documentType })
     .from(schema.invoices)
     .where(and(eq(originalSha256, sha256), eq(schema.invoices.status, "final")))
-    .orderBy(rechnungStorniert)
+    .orderBy(rechnungStorniert, rechnungZurueckgenommen)
     .limit(1);
   return rechnung ?? { rechnungId: null, rechnungStorniert: false, rechnungZurueckgenommen: false, rechnungDocumentType: null };
 }

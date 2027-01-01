@@ -13,7 +13,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: leer }));
 vi.mock("../../../server/functions/fremdrechnung-ruecknahme.ts", () => ({ getRuecknahmeFolgen: leer, withdrawForeignInvoiceFn: leer }));
 
-const { ruecknahmeHinweise, UebernahmeZuruecknehmen, UebernahmeZurueckgenommen } = await import("./-uebernahme-zuruecknehmen.tsx");
+const { ruecknahmeHinweise, wirkungAlsFakten, UebernahmeZuruecknehmen, UebernahmeZurueckgenommen } = await import("./-uebernahme-zuruecknehmen.tsx");
 
 const juni = { year: 2026, month: 6, umsatzsteuer: -1_900, vorsteuer: 0 };
 const quartal3 = { year: 2026, month: 43 };
@@ -30,6 +30,12 @@ describe("Hinweise vor der Rücknahme", () => {
     expect(text).toContain("Juni 2026");
     expect(text).toContain("War nur der Kunde falsch");
     expect(text).toContain("§ 153 Abs. 1 AO");
+  });
+  it("zeigt je abgegebener Voranmeldung, wie sich die Steuer ändert", () => {
+    const zeilen = wirkungAlsFakten([juni, { ...juni, month: 7, umsatzsteuer: 0 }]);
+    expect(zeilen.map((z) => z.label)).toEqual(["Voranmeldung Juni 2026", "Voranmeldung Juli 2026"]);
+    expect(zeilen[0]!.value).toMatch(/19,00.*Umsatzsteuer/);
+    expect(zeilen[1]!.value).toBe("Steuer unverändert");
   });
   it("spricht bei mehreren Zeiträumen in der Mehrzahl", () => {
     const texte = ruecknahmeHinweise({ voranmeldungen: [juni, { ...juni, month: 7 }], zm: [quartal3, { year: 2026, month: 44 }] }, false);

@@ -89,6 +89,10 @@ describe.skipIf(!testDatabaseUrl)("Rücknahme: übrige Stellen (Postgres)", { ti
     expect(await geltende(sha)).toBeNull();
     expect(await rechnungZurDatei(sha)).toMatchObject({ rechnungId: a.id, rechnungStorniert: true, rechnungZurueckgenommen: true });
     expect(await knownInvoiceNumber("EX-17", 11_900 as never, "EUR")).toBeNull();
+    // Neu übernommen und dann storniert: Es zählt der Storno, nicht die frühere Rücknahme
+    const b = await mit("EX-17", pdf);
+    await r.cancelInvoice(actor, b.id, "2026-10-01");
+    expect(await rechnungZurDatei(sha)).toMatchObject({ rechnungId: b.id, rechnungStorniert: true, rechnungZurueckgenommen: false });
   });
 
   it("Korrektur zu einer Rechnung vor dem Start: kein Konflikt mit der zurückgenommenen", async () => {

@@ -38,6 +38,10 @@ export function ruecknahmeHinweise({ voranmeldungen, zm }: Folgen, gemahnt: bool
   ];
 }
 
+/** Je abgegebener Voranmeldung die Änderung der Steuer, als Zeile im Dialog (DESIGN.md, Rückfrage vor dem Buchen) */
+export const wirkungAlsFakten = (voranmeldungen: Folgen["voranmeldungen"]) =>
+  voranmeldungen.map((v) => ({ label: `Voranmeldung ${periodLabel(v)}`, value: wirkungText(v) }));
+
 /** Dritter Weg unter „Korrigieren“ (#3969): eine falsch erfasste Übernahme zurücknehmen, ohne Stornorechnung und ohne neue Nummer */
 export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice"> }) {
   const { invoice, uebernahme } = data;
@@ -90,7 +94,7 @@ export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action
           { label: "Nummer", value: invoice.number ?? "–" },
           ...(buyer ? [{ label: "Kunde", value: kaeuferAnzeige(buyer) }] : []),
           { label: "Betrag", value: formatEuro(invoice.gross), strong: true },
-          ...(folgen?.voranmeldungen ?? []).map((v) => ({ label: `Voranmeldung ${periodLabel(v)}`, value: wirkungText(v) })),
+          ...wirkungAlsFakten(folgen?.voranmeldungen ?? []),
         ]}
         confirmLabel="Zurücknehmen"
         danger

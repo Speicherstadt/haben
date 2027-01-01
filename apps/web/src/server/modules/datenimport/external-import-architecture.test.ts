@@ -16,7 +16,7 @@ describe.skipIf(!testDatabaseUrl)("Gemeinsamer Import: globale Belegregeln (Post
       where indexname in ('invoices_number_unique','quotes_number_unique') order by indexname`;
     expect(rows.map((r) => r.indexname)).toEqual(["invoices_number_unique", "quotes_number_unique"]);
     for (const { indexdef } of rows) {
-      expect(indexdef).toContain("CREATE UNIQUE INDEX");
+      expect(indexdef).toMatch(/^CREATE UNIQUE INDEX .* USING btree \(number[,)]/);
       // Ohne Bedingung: Der Index gilt für jede Zeile, nicht nur für einen Importweg
       expect(indexdef).not.toContain(" WHERE ");
     }
