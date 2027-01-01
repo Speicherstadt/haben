@@ -553,6 +553,19 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     );
   });
 
+  it("IAB nach der Frist: Die Meldung nennt die Anlagen im Bau nach ihren Namen, unabhängig von der Reihenfolge der Zuordnung", async () => {
+    await reset();
+    const anlage = async (name: string, asset: Partial<Angaben>) => {
+      const beleg = await gebucht("2022-03-05", 1_000_000, { ...ANHAENGER, name, ...asset });
+      return (await sql<{ id: string }[]>`select id from assets where document_id = ${beleg}`)[0]!.id;
+    };
+    const abzug = await iab.iabErfassen(actor, { jahr: 2020, betrag: 300_000, art: "altbestand", bestandVollstaendig: true, geprueft: true } as never);
+    const teil = (hinzurechnung: number) => ({ iabId: abzug.id, hinzurechnung, herabsetzung: 0, nutzungBestaetigt: true }) as const;
+    for (const name of ["Pritschenanhänger", "Kofferanhänger"]) await iab.iabZuordnen(actor, await anlage(name, {}), teil(100_000));
+    const gekauft = await anlage("Gekaufter Anhänger", { underConstruction: false });
+    await expect(iab.iabZuordnen(actor, gekauft, teil(300_000))).rejects.toThrow("den Anlagen im Bau „Kofferanhänger“ und „Pritschenanhänger“ zugeordnet");
+  });
+
   it("Fertigstellung: Je IAB rechnen alle Zuordnungen zusammen nicht mehr hinzu als abgezogen", async () => {
     await reset();
     const { id } = await imBau();
