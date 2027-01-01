@@ -91,9 +91,14 @@ async function assetCosts(q: Db | Tx, vehicle: Vehicle, input: PrivateUseInput, 
   }
   const months = monthsOfPeriod(input).map((m) => m.month);
   const deductible = await additionsWithInputVat(q, asset);
+  // Aus dem Bau: Alle Kosten bis zur Fertigstellung sind Herstellungskosten und laufen ab ihr, weil der Berichtigungszeitraum
+  // mit der ersten Verwendung beginnt (§ 10 Abs. 4 Satz 1 Nr. 2 Satz 3, § 15a Abs. 1 Satz 1 UStG); erst spätere ab ihrem Tag
+  const herstellung = asset.completionDate ? deductible.filter((a) => a.date <= asset.completionDate!) : [];
+  const spaeter = deductible.filter((a) => !herstellung.includes(a));
+  const kauf = (input.inputVat ? asset.cost : 0) + herstellung.reduce((s, a) => s + a.amount, 0);
   return {
     depreciation: depreciationInMonths(asset, input.year, asset.year?.depreciation ?? 0, months),
-    acquisition: (input.inputVat ? acquisitionInMonths(asset, input.year, regular) : 0) + additionsInMonths(asset, deductible, input.year, regular),
+    acquisition: acquisitionInMonths({ ...asset, cost: kauf }, input.year, regular) + additionsInMonths(asset, spaeter, input.year, regular),
   };
 }
 

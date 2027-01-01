@@ -90,7 +90,7 @@ Haben rechnet mit den privaten Kilometern geteilt durch alle Kilometer des Zeitr
 | --- | --- | --- |
 | Laufende Kosten | alle | nur mit Vorsteuer |
 | Leasingraten | alle, bei Elektro- und bestimmten Hybridautos zur Hälfte oder zu einem Viertel | nur mit Vorsteuer, ungekürzt |
-| Kauf | AfA der verknüpften Anlage ohne Sonder-AfA, gekürzt wie die Leasingraten | Anschaffungskosten, verteilt auf fünf Jahre oder die kürzere Nutzungsdauer, wenn du beim Kauf Vorsteuer gezogen hast; [nachträgliche Kosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) mit Vorsteuer je ab ihrem Tag über fünf Jahre |
+| Kauf | AfA der verknüpften Anlage ohne Sonder-AfA, gekürzt wie die Leasingraten | Anschaffungskosten, verteilt auf fünf Jahre oder die kürzere Nutzungsdauer, wenn du beim Kauf Vorsteuer gezogen hast; [nachträgliche Kosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) mit Vorsteuer je ab ihrem Tag über fünf Jahre. Bei einer Anlage aus dem [Bau](anlagen.md#anlage-im-bau) laufen alle Herstellungskosten mit Vorsteuer ab der Fertigstellung, erst Kosten danach ab ihrem Tag |
 
 Quellen: BMF-Schreiben vom 18.11.2009, Rn. 32, [§ 10 Abs. 4 Satz 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html) und Abschnitt 15.23 Abs. 5 [UStAE](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html).
 
