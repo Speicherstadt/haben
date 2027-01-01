@@ -43,6 +43,7 @@ describe("Befehlspalette-Ergebnisse (#617)", () => {
           cancelledBy: null,
           withdrawn: false,
           correctsNumber: null,
+          aufgehobenDurch: null,
           raten: null,
           fundstelle: null,
         },

@@ -4621,6 +4621,8 @@ export type BankConnectionAccount = {
   bankAccountId: string;
   /** Abgerufen bis einschließlich dieses Tages */
   syncedTo: string | null;
+  /** Nur FinTS: Beginn des ersten Abrufs; ohne fetchFrom der erste Tag des Kontos (abruf-beginn.ts, ersterTag, #4626) */
+  syncedFrom?: string;
   /** Erster Abruf eines Kontos ohne Umsätze in Haben ab diesem Tag statt ab Jahresbeginn (Umzug unter dem Jahr) */
   fetchFrom?: string;
   /** fetchFrom ist nicht der Tag aus dem Formular, sondern folgt aus vorhandenen Umsätzen oder einem früheren Abruf (FinTS, #4211) */
@@ -5469,6 +5471,11 @@ export const allocations = pgTable(
      * Eingang). Die Gegenzeile beim Aufheben trägt denselben Bezug; die Überzahlung selbst trägt keinen.
      */
     overpaymentId: uuid("overpayment_id").references((): AnyPgColumn => allocations.id),
+    /**
+     * Aus dem Vorschlag einer eigenen Buchungsregel gebucht (#4497): Solche Zuordnungen zählen nicht als Lernhistorie,
+     * sonst lehrte eine schmale Regel alle Umsätze derselben Gegenpartei. Bestandszeilen bleiben leer.
+     */
+    fromRule: boolean("from_rule"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

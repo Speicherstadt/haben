@@ -106,6 +106,7 @@ export async function contactHistory(
         settledOn: i.settledOn,
         cancelledBy: i.cancelledBy,
         withdrawn: i.withdrawn,
+        aufgehobenDurch: i.aufgehobenDurch,
         correctsNumber: i.correctsNumber,
         raten: i.raten && { stand: i.raten.stand },
       },

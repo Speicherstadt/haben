@@ -1,5 +1,5 @@
 {
-  "id": "1281480b-97ce-4621-b888-f9faf3ce2ae1",
+  "id": "35514e84-afe3-4ef6-971d-fabc4854e0f9",
   "prevId": "5b67a844-b1f0-48ab-b472-b6ce574664ec",
   "version": "7",
   "dialect": "postgresql",
@@ -854,6 +854,12 @@
         "overpayment_id": {
           "name": "overpayment_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_rule": {
+          "name": "from_rule",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },
@@ -17202,68 +17208,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.invoice_withdrawals": {
-      "name": "invoice_withdrawals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "invoice_id": {
-          "name": "invoice_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "invoice_withdrawals_invoice_id_invoices_id_fk": {
-          "name": "invoice_withdrawals_invoice_id_invoices_id_fk",
-          "tableFrom": "invoice_withdrawals",
-          "tableTo": "invoices",
-          "columnsFrom": [
-            "invoice_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "invoice_withdrawals_invoice_id_unique": {
-          "name": "invoice_withdrawals_invoice_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "invoice_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.invoices": {
       "name": "invoices",
       "schema": "",
@@ -17869,27 +17813,6 @@
           "method": "btree",
           "with": {}
         },
-        "invoices_number_unique": {
-          "name": "invoices_number_unique",
-          "columns": [
-            {
-              "expression": "number",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(case when \"external_source\" = 'fremdsystem' then \"external_sequence\" else 0 end)",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "invoices_number_counter": {
           "name": "invoices_number_counter",
           "columns": [
@@ -18338,6 +18261,13 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "invoices_number_unique": {
+          "name": "invoices_number_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "number"
+          ]
+        },
         "invoices_lexoffice_voucher_id_unique": {
           "name": "invoices_lexoffice_voucher_id_unique",
           "nullsNotDistinct": false,
