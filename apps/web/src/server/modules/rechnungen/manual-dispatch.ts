@@ -56,7 +56,11 @@ export async function markDispatched(actor: string, input: ManualDispatchInput, 
     // Sie ging vor dem Umzug aus dem alten Programm hinaus (#4555)
     if (invoice.umzug) throw new MarkierungError("unprocessable", "Beim Umzug übernommene Rechnungen lassen sich nicht als versendet markieren.");
     // Sonst ginge die geplante E-Mail (#4062) trotzdem hinaus, und der Kunde bekäme die Rechnung doppelt
-    if (await lockOpen(tx, { kind: "rechnung", id: invoiceId })) {
+    // lockOpen wirft, solange gesendet wird oder der Versand ungeklärt ist: für die REST-API auch ein Konflikt
+    const geplant = await lockOpen(tx, { kind: "rechnung", id: invoiceId }).catch((error) => {
+      throw error instanceof MailError ? new MarkierungError("conflict", error.message) : error;
+    });
+    if (geplant) {
       throw new MarkierungError("conflict", "Für diese Rechnung steht noch eine geplante E-Mail aus. Nimm sie zuerst zurück.");
     }
     const values = { sentOn, channel, note: note || null };
