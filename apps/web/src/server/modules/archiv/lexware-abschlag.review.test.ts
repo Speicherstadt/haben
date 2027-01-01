@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { LegacyPayment } from "../../db/schema.ts";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { advanceVouchers } from "./lexware-abschlag.ts";
+import { creditedInvoices } from "./lexware-verrechnung.ts";
 import { fetchFn, id, KEY, listItem, type Obj, paid, sales, state } from "./test-lexware-konto.ts";
 
 /* Befunde aus dem Review zu Abschlagsrechnungen aus Lexware Office (#4638). Alle Daten erfunden, Beträge von Hand gerechnet. */
@@ -49,9 +50,16 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Abschlagsrechnungen bei Soll,
     beleg(3, "creditnote", "paidoff", "2024-04-02", nur7(2, "downpaymentinvoice"), null);
     beleg(4, "downpaymentinvoice", "paid", "2024-06-10", gemischt, verrechnet("2024-07-02", "2024-08-06"));
     beleg(5, "creditnote", "paidoff", "2024-07-02", nur7(4, "invoice"), null);
+    // Bauleistung nach § 13b, erst 2026 bezahlt: zählt im Monat der Rechnung
+    const bauleistung = {
+      totalPrice: { currency: "EUR", totalNetAmount: 1000, totalGrossAmount: 1000, totalTaxAmount: 0 },
+      taxAmounts: [{ taxRatePercentage: 0, taxAmount: 0, netAmount: 1000 }],
+      taxConditions: { taxType: "constructionService13b" },
+    };
+    beleg(6, "downpaymentinvoice", "paid", "2024-11-10", bauleistung, paid(1000, "2026-01-15"));
     await lex.saveApiKey("test-user", KEY);
     await lex.startImport("test-user", { wait: true });
-    expect((await lex.latestImport())!.progress).toMatchObject({ imported: 5, failed: [] });
+    expect((await lex.latestImport())!.progress).toMatchObject({ imported: 6, failed: [] });
   }, 60_000);
   afterAll(async () => {
     await sql?.end();
@@ -61,6 +69,9 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Abschlagsrechnungen bei Soll,
 
   it("zeigt das Jahr einer Zahlung auch ohne Belege darin", async () => {
     expect((await monate())["2025-01"]).toEqual([100_000, 19_000, 0, 0]);
+  });
+  it("zeigt kein Jahr, in dem nur ein Abschlag aus Kz 60 bezahlt wurde", async () => {
+    expect((await lex.reconciliation()).years.map((y) => y.year)).toEqual([2025, 2024]);
   });
   it.each([
     ["downpaymentinvoice", "2024-05"],
@@ -94,5 +105,26 @@ describe("advanceVouchers", () => {
     } as LegacyPayment;
     const credit = { ...row, lexofficeId: "GS-1", type: "creditnote", gross: -83_300, relatedVouchers: [{ id: "RE-9", voucherType: "invoice" }] };
     expect([...advanceVouchers([{ ...row, payment }, credit])]).toEqual([]);
+  });
+  const stand = (...items: LegacyPayment["items"]) => ({ status: "balanced", openAmount: 0, paidDate: null, items }) as LegacyPayment;
+
+  it("hält eine Verrechnung über 0 € für keine", () => {
+    const payment = stand({ type: "partPaymentCreditNote", date: "2025-02-03", amount: 0 }, { type: "manualPayment", date: "2025-02-03", amount: 83_300 });
+    expect([...advanceVouchers([{ ...row, payment }])]).toEqual(["AR-1"]);
+  });
+  it("nimmt bei zwei Bezügen die Rechnung, an der die Verrechnung steht", () => {
+    const advance = { ...row, payment: stand({ type: "manualPayment", date: "2025-02-03", amount: 83_300 }) };
+    const invoice = { ...row, lexofficeId: "RE-1", type: "invoice", payment: stand({ type: "partPaymentCreditNote", date: "2025-04-02", amount: 59_500 }) };
+    const credit = {
+      ...row,
+      net: -50_000,
+      tax: -9_500,
+      gross: -59_500,
+      taxes: [{ rate: 1900, net: -50_000, tax: -9_500 }],
+      lexofficeId: "GS-1",
+      type: "creditnote",
+      relatedVouchers: [{ id: "AR-1" }, { id: "RE-1" }],
+    };
+    expect(creditedInvoices([advance, invoice, credit]).get("RE-1")).toEqual({ date: "2025-04-02", shares: [{ rate: 1900, base: 50_000, tax: 9_500 }] });
   });
 });
