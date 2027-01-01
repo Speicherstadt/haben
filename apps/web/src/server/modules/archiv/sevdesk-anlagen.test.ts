@@ -219,7 +219,7 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     await expect(anlagen.previewSevdeskAssets(STICHTAG)).rejects.toThrow("nicht fertig geworden");
   });
 
-  it("ordnet einer Liste das Datum ihres eigenen Laufs zu und lehnt eine Bestätigung zu einem älteren Stand ab", async () => {
+  it("ordnet einer Liste das Datum ihres eigenen Laufs zu und lehnt eine Bestätigung zu einer anderen Liste ab", async () => {
     await sevdesk.removeSevdeskKey(actor);
     await leeren(sql)`truncate sevdesk_list_snapshots, lexoffice_imports cascade`;
     const lauf = async (erstellt: string, gestartet: string, fertig: boolean, liste: unknown[]) => {
@@ -234,7 +234,15 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     await lauf("2026-12-02T00:00:00.000Z", "2026-12-02T01:00:00Z", false, mitKontoart.objects.slice(0, 1));
     const neu = await anlagen.previewSevdeskAssets(STICHTAG);
     expect(neu).toMatchObject({ stand: "2026-12-02T00:00:00.000Z", rows: [{ sevId: "ID_1" }] });
-    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.stand)).rejects.toThrow("neuen Stand aus sevDesk");
-    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.stand)).toEqual({ created: 1 });
+    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.standId)).rejects.toThrow("neuen Stand aus sevDesk");
+    // Andere Liste zum selben Zeitpunkt: Auch für sie gilt die Bestätigung nicht
+    await lauf("2026-12-02T00:00:00.000Z", "2026-12-02T02:00:00Z", true, mitKontoart.objects.slice(0, 2));
+    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.standId)).rejects.toThrow("neuen Stand aus sevDesk");
+    // Ein späterer Lauf bestätigt die Liste, ohne sie noch einmal zu speichern: neues Datum, dieselbe Liste, die Bestätigung gilt weiter
+    const vorher = await anlagen.previewSevdeskAssets(STICHTAG);
+    const bestaetigt = JSON.stringify({ failed: [], sevdeskWeb: { erstellt: "2026-12-03T00:00:00.000Z" }, sevdeskLists: { Asset: 2 } });
+    await sql`insert into lexoffice_imports (status, source, started_at, progress) values ('fertig', 'sevdesk', '2026-12-03T01:00:00Z', ${bestaetigt}::text::jsonb)`;
+    expect(await anlagen.previewSevdeskAssets(STICHTAG)).toEqual({ ...vorher, stand: "2026-12-03T00:00:00.000Z" });
+    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorher.standId)).toEqual({ created: 1 });
   });
 });

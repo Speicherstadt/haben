@@ -39,6 +39,8 @@ export interface SevdeskAssetPreview {
   stichtag: string;
   /** Zeitpunkt des gespeicherten Anlagenverzeichnisses; null = frisch aus sevDesk */
   stand: string | null;
+  /** Kennung der gespeicherten Liste, für die eine Bestätigung gilt; null = frisch aus sevDesk */
+  standId: string | null;
   /** Sperrt die ganze Übernahme, etwa ein Stichtag in einem gebuchten Jahr */
   problem: string | null;
   rows: SevdeskAssetPreviewRow[];
@@ -111,17 +113,17 @@ async function plan(q: Db | Tx, assets: readonly SevAnlage[], kinds: ReadonlyMap
 /** `opStichtag`: der Stichtag der offenen Posten, wie gewählt; null = der vorgeschlagene */
 export async function previewSevdeskAssets(stichtag: string, opStichtag: string | null = null): Promise<SevdeskAssetPreview> {
   checkStichtag(stichtag);
-  const { list, stand } = await loadAssets();
+  const { list, stand, standId } = await loadAssets();
   const firstDay = await firstDayInHaben(db, opStichtag);
   const assets = list.map((a) => mapSevAsset(a, stichtag, firstDay));
   const rows = (await plan(db, assets, new Map())).map(({ value: _, ...row }) => row);
-  return { stichtag, stand, problem: await assetImportStichtagProblem(db, stichtag), rows };
+  return { stichtag, stand, standId, problem: await assetImportStichtagProblem(db, stichtag), rows };
 }
 
 /** Anlagenverzeichnis nach Nummer: mit Token frisch aus sevDesk, sonst der gespeicherte Stand */
-async function loadAssets(): Promise<{ list: SevAsset[]; stand: string | null }> {
-  const { list, stand } = (await hasSevdeskKey()) ? { list: await fetchAll(), stand: null } : await storedSevdeskAssets();
-  return { list: list.sort((a, b) => Number(a.assetNumber ?? 0) - Number(b.assetNumber ?? 0)), stand };
+async function loadAssets(): Promise<{ list: SevAsset[]; stand: string | null; standId: string | null }> {
+  const { list, ...stand } = (await hasSevdeskKey()) ? { list: await fetchAll(), stand: null, standId: null } : await storedSevdeskAssets();
+  return { list: list.sort((a, b) => Number(a.assetNumber ?? 0) - Number(b.assetNumber ?? 0)), ...stand };
 }
 
 async function fetchAll(): Promise<SevAsset[]> {
@@ -140,20 +142,21 @@ export interface SevdeskAssetPick {
 /**
  * Übernimmt die bestätigten Anlagen in einer Transaktion. Liest das Anlagenverzeichnis neu und plant in der Transaktion neu,
  * damit nichts doppelt angelegt wird; eine bestätigte Anlage, die nicht mehr neu ist oder keine Art hat, bricht alles ab.
- * `previewStand` ist der `stand` der Vorschau: Kam seither eine neue Sicherung dazu, gilt die Bestätigung nicht für sie.
+ * `previewStandId` ist die `standId` der Vorschau: Kam seither eine andere Liste dazu, gilt die Bestätigung nicht für sie.
+ * Ohne Angabe entfällt diese Prüfung, die Server Function gibt sie immer mit.
  */
 export async function takeOverSevdeskAssets(
   actor: string,
   stichtag: string,
   picks: readonly SevdeskAssetPick[],
   opStichtag: string | null = null,
-  previewStand?: string | null,
+  previewStandId?: string | null,
 ): Promise<{ created: number }> {
   checkStichtag(stichtag);
   if (picks.length === 0) throw new SevdeskError("Keine Anlage ausgewählt.");
   if (new Set(picks.map((p) => p.sevId)).size < picks.length) throw new SevdeskError("Eine Anlage ist zweimal ausgewählt.");
-  const { list, stand } = await loadAssets();
-  if (previewStand !== undefined && previewStand !== stand)
+  const { list, standId } = await loadAssets();
+  if (previewStandId !== undefined && previewStandId !== standId)
     throw new SevdeskError("Seit dem Abruf der Anlagen gibt es einen neuen Stand aus sevDesk. Ruf sie noch einmal ab und prüfe die Werte.");
   const kinds = new Map(picks.flatMap((p) => (p.kind ? [[p.sevId, p.kind] as const] : [])));
   return withActor(actor, async (tx) => {

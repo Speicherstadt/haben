@@ -123,14 +123,24 @@ async function anordnungPruefen(page: Page) {
   await page.keyboard.press("Tab");
   await expect(weiter).toBeFocused();
 
+  // Ein Knopf, der zu einem Feld gehört, steht direkt daneben, der Hinweis darunter
+  const knopfNebenFeld = async (feld: Locator, knopf: Locator, hinweis: Locator) => {
+    const [f, k] = [await kante(feld), await kante(knopf)];
+    expect(Math.abs(k.links - f.rechts - 12)).toBeLessThan(1);
+    expect(Math.abs(k.oben - f.oben)).toBeLessThan(1);
+    expect(Math.abs(k.unten - f.unten)).toBeLessThan(1);
+    expect((await kante(hinweis)).oben).toBeGreaterThan(f.unten);
+  };
+  await umzugSchritt(page, "DATEV-Export übernehmen");
+  await knopfNebenFeld(
+    page.getByLabel("Geschäftsjahr"),
+    page.getByRole("button", { name: "Aus sevDesk holen und prüfen" }),
+    page.getByText("Über die API erst mit dem API-Token aus Schritt 1."),
+  );
   await umzugSchritt(page, "Anlagen übernehmen");
   const eingabe = page.getByLabel("Erster Tag in Haben");
   const abrufen = page.getByRole("button", { name: "Anlagen abrufen" });
-  const [feld, knopf] = [await kante(eingabe), await kante(abrufen)];
-  expect(Math.abs(knopf.links - feld.rechts - 12)).toBeLessThan(1);
-  expect(Math.abs(knopf.oben - feld.oben)).toBeLessThan(1);
-  expect(Math.abs(knopf.unten - feld.unten)).toBeLessThan(1);
-  expect((await kante(page.getByText("Ein 1. Januar; der Restbuchwert gilt zum Vortag"))).oben).toBeGreaterThan(feld.unten);
+  await knopfNebenFeld(eingabe, abrufen, page.getByText("Ein 1. Januar; der Restbuchwert gilt zum Vortag"));
 
   const vorher = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 812 });

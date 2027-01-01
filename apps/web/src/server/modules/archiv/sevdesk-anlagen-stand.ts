@@ -14,18 +14,18 @@ import { SevdeskError } from "./sevdesk-zugang.ts";
  * einmal, deshalb zählt der letzte Lauf, der sie bestätigt hat. Der Lauf der Liste selbst zählt immer mit: Sein Fortschritt
  * nennt sie erst kurz nach dem Speichern. Eine Abfrage, damit Liste und Zeitpunkt zusammengehören.
  */
-export async function storedSevdeskAssets(): Promise<{ list: SevAsset[]; stand: string }> {
-  const [row] = await db.execute<{ raw: SevAsset[] | null; stand: string }>(sql`
+export async function storedSevdeskAssets(): Promise<{ list: SevAsset[]; stand: string; standId: string | null }> {
+  const [row] = await db.execute<{ raw: SevAsset[] | null; stand_id: string | null; stand: string }>(sql`
     with liste as (
-      select raw, import_id from sevdesk_list_snapshots where endpoint = 'Asset' order by created_at desc, id desc limit 1
+      select id, raw, import_id from sevdesk_list_snapshots where endpoint = 'Asset' order by created_at desc, id desc limit 1
     )
-    select (select raw from liste) as raw,
+    select (select raw from liste) as raw, (select id::text from liste) as stand_id,
       coalesce(progress->'sevdeskWeb'->>'erstellt', to_char(started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) as stand
     from lexoffice_imports
     where source = 'sevdesk' and (progress->'sevdeskLists' ? 'Asset' or id = (select import_id from liste))
     order by started_at desc limit 1`);
   if (!row) throw new SevdeskError(await missingReason());
-  return { list: row.raw ?? [], stand: row.stand };
+  return { list: row.raw ?? [], stand: row.stand, standId: row.stand_id };
 }
 
 /** Warum es kein Verzeichnis gibt, nach dem letzten Lauf: noch nicht fertig, abgebrochen, von sevDesk abgelehnt oder nicht gesichert */

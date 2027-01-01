@@ -19,12 +19,12 @@ export const takeOverSevdeskAssetList = createServerFn({ method: "POST" })
       stichtag: stichtagSchema,
       /** Stichtag der offenen Posten; er sagt, was im Jahr des Wechsels noch in sevDesk angeschafft wurde */
       opStichtag: stichtagSchema.nullable().default(null),
-      /** `stand` der Vorschau, die bestätigt wird */
-      stand: z.string().nullable(),
+      /** `standId` der Vorschau, die bestätigt wird */
+      standId: z.uuid().nullable(),
       picks: z
         .array(z.object({ sevId: z.string().min(1).max(40), kind: z.enum(ASSET_KIND_KEYS).nullable() }))
         .min(1)
         .max(2000),
     }),
   )
-  .handler(async ({ data, context }) => takeOverSevdeskAssets(context.user.id, data.stichtag, data.picks, data.opStichtag, data.stand));
+  .handler(async ({ data, context }) => takeOverSevdeskAssets(context.user.id, data.stichtag, data.picks, data.opStichtag, data.standId));
