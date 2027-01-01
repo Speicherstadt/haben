@@ -165,6 +165,23 @@ test("Archiv: die ungeprüfte Fassung eines Belegs aus Lexware Office führt zur
   }
 });
 
+test("Archiv: Belegstatus und Zahlungsstand aus dem alten Programm stehen auf Deutsch da (#4656)", async ({ page }) => {
+  const sql = testClient(databaseUrlFuer());
+  const [lauf, beleg] = [randomUUID(), randomUUID()];
+  try {
+    await sql`insert into lexoffice_imports (id, status, progress) values (${lauf}, 'fertig', '{}')`;
+    await sql`insert into lexoffice_vouchers (id, lexoffice_id, import_id, source, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw)
+      values (${beleg}, ${beleg}, ${lauf}, 'wiso', 'salesinvoice', 'einnahme', 'AR-4656', '2025-11-03', 'paid', 100, 19, 119, '[]', '[]',
+        ${sql.json({ status: "paid", openAmount: 0, paidDate: "2025-11-03", items: [] })}, '{}')`;
+    await gehe(page, `/archiv/beleg/${beleg}`);
+    await expect(page.locator("dt:has-text('Status in WISO') + dd")).toHaveText("Bezahlt");
+    await expect(page.getByRole("region", { name: "Zahlungen" })).toContainText("bezahlt");
+    await expect(page.getByRole("region", { name: "Zahlungen" })).not.toContainText("paid");
+  } finally {
+    await altbelegEntfernen(sql, lauf, beleg);
+  }
+});
+
 test("Archiv: ein Altbeleg als XML zeigt die E-Rechnung statt des Quelltexts (#3902)", async ({ page }) => {
   const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
   const sha256 = await inBelegablage(xml);

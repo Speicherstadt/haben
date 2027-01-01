@@ -10,6 +10,7 @@ import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { legacySource } from "../../../lib/altbestand.ts";
+import { belegStatus } from "../../../lib/belegstatus.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { getLegacyVoucher } from "../../../server/functions/archiv-beleg.ts";
 import styles from "../../../styles/archiv.css?url";
@@ -32,6 +33,8 @@ const PAYMENT_STATUS: Record<string, string> = {
   // aus sevDesk
   open: "offen",
   partlyPaid: "teilweise bezahlt",
+  // aus WISO und Accountable
+  paid: "bezahlt",
 };
 
 function LegacyVoucherPage() {
@@ -157,7 +160,7 @@ function LegacyVoucherPage() {
                 </>
               )}
               <dt>Status in {source.name}</dt>
-              <dd>{voucher.status}</dd>
+              <dd>{belegStatus(voucher.status)}</dd>
               {voucher.taxes.map((t) => (
                 <TaxRow key={t.rate} rate={t.rate} net={t.net} tax={t.tax} />
               ))}
