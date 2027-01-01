@@ -89,6 +89,14 @@ async function writeNotes(tx: Tx, actor: string, notes: readonly ContactNote[]):
 }
 
 /**
+ * Sperrt wie beim Anlegen die Vergabe der Kundennummern, damit Haben die Nummer aus Lexware Office nicht gleichzeitig an einen
+ * neuen Kunden gibt. Reihenfolge der Sperren (docs/architektur-ablauf.md): Kontaktzeile, Firmenzeile, erstes Schreiben.
+ */
+async function sperreNummernvergabe(tx: Tx, { kundennummer }: ImportedContact): Promise<void> {
+  if (kundennummer) await takeCustomerNumber(tx, kundennummer);
+}
+
+/**
  * Kontakt aus einem früheren Lauf, sonst ein gleichnamiger ohne ID aus Lexware Office, sonst ein neuer. Ein vorhandener ist bis
  * zum Ende der Transaktion gesperrt, damit der Abruf keine gleichzeitige Änderung überschreibt; wird er gerade gelöscht,
  * wartet die Abfrage und findet ihn nicht mehr. `no key update` wie lockContacts.
@@ -96,13 +104,17 @@ async function writeNotes(tx: Tx, actor: string, notes: readonly ContactNote[]):
 async function findOrCreate(tx: Tx, contact: ImportedContact, progress: LexofficeImportProgress): Promise<string> {
   const c = schema.contacts;
   const [known] = await tx.select({ id: c.id }).from(c).where(eq(c.lexofficeId, contact.lexofficeId)).for("no key update");
-  if (known) return known.id;
+  if (known) {
+    await sperreNummernvergabe(tx, contact);
+    return known.id;
+  }
   const [sameName] = await tx
     .select({ id: c.id })
     .from(c)
     .where(and(isNull(c.lexofficeId), sql`lower(${c.name}) = lower(${contact.name})`))
     .limit(1)
     .for("no key update");
+  await sperreNummernvergabe(tx, contact);
   if (sameName) {
     // Rollen nur ergänzen: Lieferant in Lexoffice wird auch hier Lieferant, die Kundenrolle bleibt
     await tx
@@ -186,8 +198,6 @@ async function fillCustomerNumber(tx: Tx, contactId: string, number: string | nu
   const c = schema.contacts;
   const note = `Kundennummer in Lexware Office: ${number}`;
   if (history.some((version) => version.kundennummer)) return { ...result, other: note };
-  // Sperrt wie beim Anlegen die Vergabe, damit Haben dieselbe Nummer nicht gleichzeitig an einen neuen Kunden gibt
-  await takeCustomerNumber(tx, number);
   const [owner] = await tx.select({ name: c.name }).from(c).where(eq(c.kundennummer, number)).limit(1);
   if (owner) return { problems: [`Kundennummer „${number}“: hat schon „${owner.name}“`], other: note };
   await tx.update(c).set({ kundennummer: number }).where(eq(c.id, contactId));
