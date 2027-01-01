@@ -16,7 +16,8 @@ import { legacyTaxSetFields } from "./sevdesk-steuerarten.ts";
 import { latestImportFor } from "./umzug-lauf.ts";
 import { legacyProfitAndLoss, legacySettingsChanges, sevdeskYears } from "./sevdesk-einstellungen.ts";
 import { versteuerungAbweichung, versteuerungHinweis } from "./sevdesk-versteuerung.ts";
-import { neutralKindOf } from "./umzug-umsatzsteuer.ts";
+import { advanceVouchers } from "./lexware-abschlag.ts";
+import { legacyPayments, neutralKindOf } from "./umzug-umsatzsteuer.ts";
 import { reconciliationVoucherRows, reconciliationDatevRows, reconciliationSourceFiles, reconciliationVatTaxations } from "./umzug-abgleich-daten.ts";
 import { gewinnermittlungImJahr, kalenderjahr } from "@haben/core";
 
@@ -91,6 +92,9 @@ async function reconciliationData() {
   const years = new Set<number>(fastbillWaiting.keys());
   // Kalenderjahr: Jahre im fremden System
   for (const v of voucherRows) years.add(kalenderjahr(v.date));
+  // Bei Soll zählen Abschläge aus Lexware Office nach der Zahlung, auch in einem Jahr ohne Belege (#4638)
+  const advances = versteuerung === "soll" ? advanceVouchers(businessRows) : new Set<string>();
+  for (const v of businessRows) if (advances.has(v.lexofficeId)) for (const p of legacyPayments(v)) years.add(kalenderjahr(p.date));
   for (const year of bookingRows.keys()) years.add(year);
   // Ein Papierkram-Jahr kann auch nur Bankumsätze enthalten.
   for (const r of papierkramBank) years.add(r.year);
