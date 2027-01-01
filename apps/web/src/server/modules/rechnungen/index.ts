@@ -77,7 +77,17 @@ export {
 export { loadRatenzahlungPdf, ratenzahlungenZu } from "./ratenzahlung-schreiben.ts";
 export { ratenzahlungMailDraft, sendRatenzahlungMail } from "./ratenzahlung-mail.ts";
 export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
-export { type ManualDispatch, manualDispatchesFor, manualDispatchSchema, markDispatched, unmarkDispatched } from "./manual-dispatch.ts";
+export {
+  type ManualDispatch,
+  manualDispatchesFor,
+  manualDispatchSchema,
+  markDispatched,
+  MarkierungError,
+  meldungMarkieren,
+  unmarkDispatched,
+  type VersandMeldung,
+  versandMeldungSchema,
+} from "./manual-dispatch.ts";
 export {
   dunningMailDraft,
   invoiceMailDraft,

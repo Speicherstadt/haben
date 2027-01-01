@@ -7,15 +7,17 @@ import {
   foreignDeliveryCheck,
   foreignInvoiceAngabenSchema,
   getInvoice,
+  manualDispatchesFor,
+  versandMeldungSchema,
   type ForeignInvoiceAngaben,
   zeichenProblem,
   zeichenVerhindern,
 } from "../rechnungen/index.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
-import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
+import { fail, fileProblemFailure, issuesOnlyAt, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
 import type { ApiRoute } from "./routes.ts";
-import { page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
+import { page, pageQuery, requestSchemas, responseSchemas, timestamp, versandAusgabe } from "./schemas.ts";
 
 /*
  * Ausgangsrechnungen, Stornos und Korrekturen aus einem Fremdsystem einliefern (#297, #104, #3108): Ein Shop oder Backoffice schickt das PDF,
@@ -23,7 +25,7 @@ import { page, pageQuery, requestSchemas, responseSchemas, timestamp } from "./s
  * unter „Zu übernehmen“; übernommen und gebucht wird in Haben mit demselben Formular (#660, #1900). Die API bucht nichts.
  */
 
-const ENTRY_NOT_FOUND = "Eingelieferte Rechnung nicht gefunden.";
+export const ENTRY_NOT_FOUND = "Eingelieferte Rechnung nicht gefunden.";
 const location = (id: string) => `/api/v1/rechnungen/extern/${id}`;
 
 const uploadSchema = z
@@ -78,6 +80,7 @@ export const externalInvoiceSchema = z
       .nullable()
       .describe("Bei einer Korrektur die übernommene Rechnung, die sie mindert; null, solange Haben sie nicht kennt"),
     hinweise: z.array(z.string()).describe("Was der Nutzer beim Übernehmen prüfen muss, wie im Formular"),
+    ...versandAusgabe,
     createdAt: timestamp,
     url: z.url().describe("Seite in Haben: die Liste zum Übernehmen oder die übernommene Rechnung"),
   })
@@ -115,9 +118,21 @@ function entrySummary(row: OutgoingRow, baseUrl: string): z.output<typeof extern
   };
 }
 
+type Versand = Pick<Out, "sentOn" | "sentChannel">;
+
+/** Wartend steht die gemeldete E-Mail in den Angaben, nach dem Übernehmen zählt die Markierung der Rechnung */
+async function versandOf(row: OutgoingRow): Promise<Versand> {
+  if (row.invoiceId) {
+    const markiert = (await manualDispatchesFor([row.invoiceId])).get(row.invoiceId);
+    return { sentOn: markiert?.sentOn ?? null, sentChannel: markiert?.channel ?? null };
+  }
+  const meldung = versandMeldungSchema.safeParse(row.angaben ?? {});
+  return meldung.success ? meldung.data : { sentOn: null, sentChannel: null };
+}
+
 /** Stand eines Eintrags: nach dem Übernehmen aus der Rechnung, sonst aus der Datei wie im Formular (`check`: schon gelesen) */
-async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promise<Out> {
-  const base = entrySummary(row, baseUrl);
+export async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promise<Out> {
+  const base = { ...entrySummary(row, baseUrl), ...(await versandOf(row)) };
   const adopted = row.invoiceId ? await getInvoice(row.invoiceId) : null;
   if (adopted) {
     const original = adopted.invoice.correctsId ? await getInvoice(adopted.invoice.correctsId) : null;
@@ -162,8 +177,16 @@ async function nichtGedruckt(angaben: ForeignInvoiceAngaben): Promise<ApiResult 
   return fail("validation_failed", `Ungültige Eingabe. ${issues.map(({ path, message }) => `${path}: ${message}`).join("; ")}`, { issues });
 }
 
+/** Ein Datum, das nicht stimmt, ist wie bei POST …/versendet 422 statt 400 (#4536) */
+function versandFehler({ sentOn, sentChannel }: ForeignInvoiceAngaben, today: string): ApiResult | null {
+  const problem = (path: string, message: string) => fail("unprocessable", message, { issues: [{ path, message }] });
+  if (sentOn && sentOn > today) return problem("angaben.sentOn", "Das Datum darf nicht in der Zukunft liegen.");
+  if (sentChannel && !sentOn) return problem("angaben.sentChannel", "Den Weg nur zusammen mit sentOn nennen.");
+  return null;
+}
+
 /** angaben kommt als Text im Formular: erst JSON, dann dieselben Prüfungen wie im Formular */
-function parseAngaben(raw: string | undefined): { data: ForeignInvoiceAngaben | null } | { failure: ApiResult } {
+function parseAngaben(raw: string | undefined, today: string): { data: ForeignInvoiceAngaben | null } | { failure: ApiResult } {
   if (raw === undefined || raw.trim() === "") return { data: null };
   let json: unknown;
   try {
@@ -173,7 +196,12 @@ function parseAngaben(raw: string | undefined): { data: ForeignInvoiceAngaben | 
     return { failure: fail("validation_failed", `Ungültige Eingabe. angaben: ${message}`, { issues: [{ path: "angaben", message }] }) };
   }
   const parsed = validate(angabenField, { angaben: json });
-  return "failure" in parsed ? parsed : { data: parsed.data.angaben };
+  if ("failure" in parsed) {
+    const issues = issuesOnlyAt(parsed.failure, ["angaben.sentOn"]);
+    return issues ? { failure: fail("unprocessable", issues.map((issue) => issue.message).join(" "), { issues }) } : parsed;
+  }
+  const failure = versandFehler(parsed.data.angaben, today);
+  return failure ? { failure } : { data: parsed.data.angaben };
 }
 
 async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
@@ -187,7 +215,7 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   if (problem) return fileProblemFailure(problem, field);
   const unpassend = await ausgangsDateiProblem(file);
   if (unpassend) return fail("unsupported_media_type", `${file.filename}: ${unpassend}`);
-  const angaben = parseAngaben(input.data.angaben);
+  const angaben = parseAngaben(input.data.angaben, request.today);
   if ("failure" in angaben) return angaben.failure;
   const ungedruckt = angaben.data && (await nichtGedruckt(angaben.data));
   if (ungedruckt) return ungedruckt;

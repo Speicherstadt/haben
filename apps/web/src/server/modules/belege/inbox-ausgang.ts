@@ -4,7 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadFile, sha256Of, sniff, storeFile } from "../../storage.ts";
-import { ausgangsDateiProblem } from "../rechnungen/index.ts";
+import { ausgangsDateiProblem, type VersandMeldung } from "../rechnungen/index.ts";
 import { DocumentError } from "./document-error.ts";
 import { belegDateiname, documentFileProblem } from "./belegdatei.ts";
 
@@ -102,6 +102,22 @@ export function einliefernAusBeleg(
   return ablegen(actor, file, { herkunft: "beleg", sender: beleg.sender, subject: "", receivedAt: null, angaben: beleg.angaben });
 }
 
+/**
+ * Die gemeldete E-Mail oder Übergabe an einem wartenden Eintrag (#4536), bis beim Übernehmen die Markierung daraus wird.
+ * false, wenn er nicht mehr wartet.
+ */
+export async function meldeVersandAusgang(actor: string, id: string, meldung: VersandMeldung): Promise<boolean> {
+  const { angaben } = schema.inboxOutgoing;
+  const done = await withActor(actor, (tx) =>
+    tx
+      .update(schema.inboxOutgoing)
+      .set({ angaben: sql`coalesce(${angaben}, '{}'::jsonb) || ${JSON.stringify(meldung)}::text::jsonb` })
+      .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen")))
+      .returning({ id: schema.inboxOutgoing.id }),
+  );
+  return done.length > 0;
+}
+
 /** Eine verworfene Datei wieder anbieten: Der Beleg ist derselbe, und der Nutzer will ihn jetzt übernehmen */
 export async function wiederOeffnen(actor: string, id: string): Promise<boolean> {
   const done = await withActor(actor, (tx) =>
@@ -122,7 +138,12 @@ export async function aktualisiereAusBeleg(actor: string, id: string, beleg: { s
   await withActor(actor, (tx) =>
     tx
       .update(schema.inboxOutgoing)
-      .set({ sender: beleg.sender.slice(0, 500), angaben: beleg.angaben })
+      .set({
+        sender: beleg.sender.slice(0, 500),
+        // Eine über die REST-API gemeldete E-Mail (#4536) steht nicht im Beleg und bleibt
+        angaben: sql`${JSON.stringify(beleg.angaben)}::text::jsonb || jsonb_strip_nulls(jsonb_build_object(
+          'sentOn', ${schema.inboxOutgoing.angaben} -> 'sentOn', 'sentChannel', ${schema.inboxOutgoing.angaben} -> 'sentChannel'))`,
+      })
       .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen"), eq(schema.inboxOutgoing.herkunft, "beleg"))),
   );
 }

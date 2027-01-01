@@ -114,6 +114,7 @@ export {
   discardOutgoing,
   documentTypeOf,
   einliefernAusBeleg,
+  meldeVersandAusgang,
   einliefernAusgang,
   listOutgoing,
   markOutgoingAdopted,

@@ -3,7 +3,7 @@ import { deliverSoon } from "../ablage/index.ts";
 import { kleinunternehmerStand } from "../auswertungen/index.ts";
 import { finalizeExternalDraft } from "../rechnungen/index.ts";
 import { fail, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
-import { invoiceBody } from "./invoices.ts";
+import { invoiceBody } from "./invoice-out.ts";
 import type { ApiRoute } from "./routes.ts";
 import { invoiceSchema, requestSchemas, responseSchemas } from "./schemas.ts";
 

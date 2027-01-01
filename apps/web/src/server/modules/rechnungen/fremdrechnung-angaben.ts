@@ -36,6 +36,11 @@ const kostenstelle = (dimension: "KOST1" | "KOST2") =>
 
 /** Dieselben Felder wie im Formular zum Übernehmen, alle optional; Befreiungsvorschrift und Leistungsort wählt der Nutzer */
 export const foreignInvoiceAngabenSchema = z.strictObject({
+  sentOn: z.iso
+    .date()
+    .optional()
+    .describe("Nur über die REST-API: Tag, an dem die Rechnung schon beim Kunden war; nach dem Übernehmen steht sie als versendet da"),
+  sentChannel: z.enum(["email", "post", "personal", "other"]).optional().describe("Nur zusammen mit sentOn: Weg dorthin, Vorgabe email"),
   number: gelieferteNummerSchema.optional().describe("Rechnungsnummer im Fremdsystem; sie bleibt bis auf unsichtbare Zeichen unverändert"),
   issueDate: z.iso.date().optional().describe("Rechnungsdatum"),
   dueDate: z.iso.date().optional().describe("Fällig am"),
