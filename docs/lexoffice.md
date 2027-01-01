@@ -9,7 +9,7 @@ description: >-
 
 Haben übernimmt deinen Bestand aus Lexware Office, je nach Tarif auf einem von [drei Wegen](#drei-wege).
 
-Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Lexware Office anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Lexware Office“ und klickst **Import starten**.
+Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Lexware Office anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Lexware Office (vormals Lexoffice)“ und klickst **Import starten**.
 
 > [!WARNING]
 > Der Abruf über die API ist gegen die öffentliche Dokumentation von Lexware Office gebaut und mit nachgestellten Antworten getestet; ein Lauf gegen ein echtes Konto steht noch aus. Rechne beim ersten echten Abruf mit Fehlern und kündige erst, wenn der Abgleich für jedes Jahr aufgeht.

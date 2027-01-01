@@ -53,7 +53,7 @@ Der Ordner `lexoffice/` enthält, falls du aus Lexware Office umgezogen bist (si
 | `lexoffice/zahlungsstand.csv` | Zahlungsstände zu Belegen des Jahres aus sevDesk und Lexware Office, die ein späterer Abruf nachgetragen hat ([sevDesk](sevdesk-zahlungen.md#zahlungen), [Lexware Office](lexoffice.md#weiterer-abruf)): Zeitpunkt, Status, offener Betrag, Zahldatum und bei sevDesk die Zuordnungs-IDs der Zahlungen, die dazu gehören. `belege.csv` nennt den jüngsten Stand |
 | `lexoffice/bankumsaetze.csv` | Bankumsätze aus sevDesk nach Konto und Buchungstag, auch ohne Zuordnung, mit Wertstellung, Gebühr, Status und Umbuchung; ohne die Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in Haben für dasselbe Konto abdeckt |
 | `lexoffice/datev-buchungen.csv` | Die Zeilen des DATEV-Buchungsstapels mit Datei und Zeilennummer im Original |
-| `lexoffice/auftraege/`, `lexoffice/auftraege.csv` | [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) aus Lexware Office: die PDFs und je Dokument Datum, Art, Nummer, Kontakt, Status, Beträge, ID in Lexware Office und Dateien mit SHA-256 |
+| `lexoffice/auftraege/`, `lexoffice/auftraege.csv` | [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) aus Lexware Office: die PDFs und je Dokument Datum, Art, Nummer, Kontakt, Status, Beträge, Quell-ID und Dateien mit SHA-256 |
 | `lexoffice/originale/<Art>/` | Die unveränderten Originalexporte des Jahres: `datev`, `idea`, `elster`, `kontoauszug`, `storebericht` (Finanzberichte von Google Play und App Store), `sonstiges` |
 
 ## Zusätzlich aus sevDesk
