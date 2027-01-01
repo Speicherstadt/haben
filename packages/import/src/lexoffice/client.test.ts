@@ -333,19 +333,31 @@ describe("Dateien", () => {
     expect(new TextDecoder().decode(f!.bytes)).toBe("<Invoice/>");
   });
 
-  it("Datei-Download: 406 → erneut mit */*, Dateiname aus filename*", async () => {
-    const { client, calls } = setup((_url, headers) => {
-      if (headers.accept !== "*/*") return json({ message: "Not Acceptable" }, 406);
-      return new Response(new Uint8Array([1, 2, 3]), {
-        headers: {
-          "content-type": "image/heic",
-          "content-disposition": `attachment; filename="Beleg.heic"; filename*=UTF-8''Quittung%20B%C3%BCro%E2%82%AC.heic`,
-        },
-      });
-    });
+  it("Datei-Download fragt */* ab, Dateiname aus filename*", async () => {
+    const { client, calls } = setup(
+      () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: {
+            "content-type": "image/heic",
+            "content-disposition": `attachment; filename="Beleg.heic"; filename*=UTF-8''Quittung%20B%C3%BCro%E2%82%AC.heic`,
+          },
+        }),
+    );
     const f = await client.file("f1");
     expect(f).toEqual({ bytes: new Uint8Array([1, 2, 3]), mimeType: "image/heic", filename: "Quittung Büro€.heic" });
-    expect(calls.map((c) => c.headers.accept)).toEqual(["application/pdf, image/*, application/xml, */*", "*/*"]);
+    expect(calls.map((c) => c.headers.accept)).toEqual(["*/*"]);
+  });
+
+  it("E-Rechnung eines Lieferanten: das Original ist das XML, die Vorschau das PDF (#4515)", async () => {
+    // Tabelle „bookkeeping vouchers“, Zeile XML: */* → .xml, application/pdf → .pdf
+    const { client } = setup((_url, headers) =>
+      headers.accept === "application/pdf"
+        ? new Response(pdf, { headers: { "content-type": "application/pdf" } })
+        : new Response("<Invoice/>", { headers: { "content-type": "application/xml" } }),
+    );
+    expect((await client.file("f1")).mimeType).toBe("application/xml");
+    expect((await client.filePreview("f1"))!.mimeType).toBe("application/pdf");
+    expect((await client.fileXml("f1"))!.mimeType).toBe("application/xml");
   });
 });
 

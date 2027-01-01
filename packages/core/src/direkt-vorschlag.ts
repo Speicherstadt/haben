@@ -38,6 +38,8 @@ export interface DirectSuggestion {
   ownAccount?: EigenesKonto;
   /** Kostenstellen der früheren Buchungen (#4522) */
   kosten?: GelernteKostenstellen;
+  /** Eigene Buchungsregel, die diesen Vorschlag erzeugt hat (#4497) */
+  regel?: { id: string; beschreibung: string };
   /**
    * Nur mit Gegenbuchung vorschlagen: Gegenpartei „PayPal“ auf der Bank kann auch ein mit PayPal bezahlter Einkauf sein;
    * Geldtransit ist es erst, wenn im Konto des Dienstleisters die passende Auszahlung steht.

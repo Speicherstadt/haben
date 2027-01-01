@@ -3,12 +3,14 @@ import {
   BEISPIEL_DATEIEN,
   BEISPIEL_PNG,
   fehlendeAngaben,
+  fehlendesZeichen,
   layoutBeispiele,
   type Letterhead,
   type RenderClient,
   type RenderedSheet,
   type RenderFont,
   ungenutztePflichtfelder,
+  zeichenName,
 } from "@haben/dokumente";
 import { isPdfError } from "@speicherstadt/pdf";
 import { UserError } from "../../errors.ts";
@@ -81,6 +83,8 @@ export function packagesIn(source: string): { name: string; version: string }[] 
 export function typstMeldung(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   if (text.includes("Zeitlimit")) return text;
+  const zeichen = fehlendesZeichen(error);
+  if (zeichen !== undefined) return `Haben kann das Zeichen ${zeichenName(zeichen)} nicht drucken`;
   const paket = new RegExp(`failed to download package[^"]*?${PAKET_ADRESSE.source}`, "i").exec(text);
   if (paket) return `Das Paket @${paket[1]}/${paket[2]}:${paket[3]} ist nicht freigegeben oder fehlt im Cache.`;
   try {

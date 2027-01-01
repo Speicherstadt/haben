@@ -2,14 +2,14 @@ import {
   AUFLADUNG,
   aufKontoAngeboten,
   directBookingLabel,
-  direktMitKostenstelle,
   eindeutigeGegenbuchung,
-  eindeutigeKostenstelle,
   ganzOffen,
   kategorieAnzeige,
+  kalenderjahr,
   mitEigenemKonto,
   mitGebuehrPartnern,
   type AccountPurpose,
+  type Buchungsregel,
   type DirectSuggestion,
   type Suggestion,
   sphaerenAktiv,
@@ -22,11 +22,13 @@ import { paypalKundenzahlungsart } from "@haben/import";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { listCostCenters } from "../kostenstellen/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { kleinunternehmerHistory, lastDayOfMonth, loadCompany } from "../stammdaten/index.ts";
 import type { ownAccounts } from "./accounts.ts";
 import { reassignmentSourcesForTransactions } from "./allocation-reassignment.ts";
 import type { AllocationInput, SplitInput } from "./allocation.ts";
 import { learnedDirectSuggestions } from "./learned-suggestions.ts";
+import { buchungsregelVorschlag, ladeBuchungsregeln } from "./buchungsregeln.ts";
+import { type KostenVorgabe, kostenDesVorschlags } from "./kosten-vorschlag.ts";
 import type { openItems } from "./offene-posten.ts";
 import { postenJeAufruf } from "./posten-je-aufruf.ts";
 import { regelStand, regelVorschlag } from "./regel-vorschlag.ts";
@@ -39,6 +41,19 @@ import { vorschlagsverteilung } from "./vorschlaege-verteilen.ts";
 type Umsatz = Awaited<ReturnType<typeof listTransactions>>[number];
 
 type Konto = { id: string; purpose: AccountPurpose; provider?: string | null; defaultKost1Id?: string | null; defaultKost2Id?: string | null };
+
+/** Eigene Buchungsregel für einen Umsatz; private Konten bleiben außen vor, der Kleinunternehmer-Stand gilt am Buchungstag */
+function regelVorschlagFuer(
+  row: Umsatz,
+  current: { purpose: string } | undefined,
+  regeln: readonly Buchungsregel[],
+  kleinunternehmerAm: (date: string) => boolean,
+  mitSphaeren: boolean,
+): DirectSuggestion | null {
+  if (!current || current.purpose === "privat") return null;
+  const amBuchungstag = kleinunternehmerAm(lastDayOfMonth(kalenderjahr(row.bookingDate), Number(row.bookingDate.slice(5, 7))));
+  return buchungsregelVorschlag(row, row.bankAccountId, regeln, amBuchungstag, mitSphaeren);
+}
 
 /** Buchungsarten, die sich ohne weitere Angaben bestätigen lassen; Geldtransit braucht die Gegenbuchung, Aufladung eine Kategorie, Steuerzahlungen den Zeitraum der Anmeldung */
 const EINFACHE_ARTEN = ["privat", "spende", "gebuehren", "mahnerloes", "mahngebuehrGezahlt", "verzugszinsGezahlt", "zinsertrag"] as const;
@@ -68,35 +83,6 @@ const geldtransitBestaetigung = (transactionId: string, counterpartId: string, g
   transfer: { transactionId, counterpartId },
   text: `Geldtransit mit ${gegenkonto.name}`,
 });
-
-type Kostenstelle = { id: string; code: string; name: string; sphaere?: string | null };
-
-/** Aktive Kostenstellen und die Vorgaben des Kontos */
-export type KostenVorgabe = {
-  stellen: ReadonlyMap<string, Kostenstelle>;
-  standard: { kost1?: string | null; kost2?: string | null };
-  /** Mit eingeschalteten Sphären (#3325) braucht die Buchung eine KOST1 mit Sphäre */
-  sphaeren: boolean;
-};
-
-/**
- * Die früher immer gewählten Kostenstellen, sonst die Vorgaben des Kontos (#4522), und der Text dazu: Die Zeile nennt sie, denn
- * bestätigt wird genau das, was dasteht. Null, wenn sie mit Sphären keine eindeutige KOST1 mit Sphäre hat.
- */
-function kostenDesVorschlags({ kind, kosten }: DirectSuggestion, vorgabe: KostenVorgabe | undefined) {
-  if (!vorgabe || !direktMitKostenstelle(kind)) return { ids: {}, anzeige: {} };
-  const stelle = (dimension: "kost1" | "kost2") => vorgabe.stellen.get(eindeutigeKostenstelle(kosten?.[dimension]) ?? vorgabe.standard[dimension] ?? "");
-  const kost1 = stelle("kost1");
-  const kost2 = stelle("kost2");
-  if (vorgabe.sphaeren && (!kost1?.sphaere || (kosten?.kost1?.length ?? 0) > 1)) return null;
-  // Zu zweit ohne Namen, damit beide in eine Zeile passen
-  const text = (name: string, k: Kostenstelle | undefined) => (k ? [`${name} ${k.code}${kost1 && kost2 ? "" : ` ${k.name}`}`] : []);
-  const texte = [...text("KOST1", kost1), ...text("KOST2", kost2)];
-  return {
-    ids: { ...(kost1 && { kost1Id: kost1.id }), ...(kost2 && { kost2Id: kost2.id }) },
-    anzeige: texte.length > 0 ? { kosten: texte.join(" · ") } : {},
-  };
-}
 
 export function bestaetigungFuer(
   row: Pick<Umsatz, "id" | "open" | "amount" | "type" | "bankReference" | "purpose">,
@@ -217,29 +203,32 @@ export async function mitHinweisen(
   verteilung = vorschlagsverteilung(items, own),
 ) {
   const stand = await regelStand();
-  const [learned, posten] = await Promise.all([
+  const [learned, posten, regeln, company, kleinunternehmerAm] = await Promise.all([
     learnedDirectSuggestions(umsatze.filter((row) => !row.duplicatePending && row.open !== 0 && row.open === row.amount)),
     // Dieselben Umsätze, die unten einen Vorschlag bekommen können
     verteilung(umsatze.filter((row) => !row.duplicateConfirmed && !row.duplicatePending && !row.neutralized && !row.privat && row.open !== 0)),
+    ladeBuchungsregeln(),
+    loadCompany(),
+    kleinunternehmerHistory(),
   ]);
   // Nur mit Gelerntem kommt es darauf an, ob es die Gegenbuchung gibt
   const gelerntStattAusgleich = await ohneKartenausgleich(
     umsatze.filter((row) => learned.has(row.id)),
     own,
   );
-  const company = await loadCompany();
   const { rechtsform, kontenrahmen } = company;
+  const mitSphaeren = sphaerenAktiv(company);
   const stellen = new Map((await listCostCenters()).filter((k) => !k.archivedAt).map((k) => [k.id, k]));
   const beimDienstleister = new Set(konten.filter((konto) => konto.provider).map((konto) => konto.id));
   const ueberReferenz = await referenzGegenbuchungen(umsatze, own);
   const uebertraege = new Set<string>();
   const mitVorschlaegen = umsatze.map((row) => {
-    if (row.duplicateConfirmed) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "bestaetigteDublette" as const };
-    if (row.duplicatePending) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "dublette" as const };
-    if (row.neutralized) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "verrechnet" as const };
+    if (row.duplicateConfirmed) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, regel: null, hint: "bestaetigteDublette" as const };
+    if (row.duplicatePending) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, regel: null, hint: "dublette" as const };
+    if (row.neutralized) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, regel: null, hint: "verrechnet" as const };
     // Gekennzeichnete Umsätze auf privaten Konten sind erledigt, ohne gebucht zu sein (#1088): nicht „Offen"
-    if (row.privat) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "privat" as const };
-    if (row.open === 0) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, hint: "zugeordnet" as const };
+    if (row.privat) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, regel: null, hint: "privat" as const };
+    if (row.open === 0) return { ...row, suggestion: null, buchungsart: null, bestaetigung: null, regel: null, hint: "zugeordnet" as const };
     // Dieselbe Referenz auf der Bank und beim Dienstleister (#1949): Ein Beleg oder eine gelernte Kategorie gehört zur Zahlung im
     // Konto des Dienstleisters und buchte den Aufwand hier ein zweites Mal. Ein Privatkonto gegenüber bleibt in der Detailansicht
     const gegen = ueberReferenz.get(row.id);
@@ -249,6 +238,7 @@ export async function mitHinweisen(
         suggestion: null,
         buchungsart: null,
         bestaetigung: geldtransitBestaetigung(row.id, gegen.gegenbuchung.id, gegen.konto),
+        regel: null,
         hint: "vorschlag" as const,
       };
     const current = own.find((account) => account.id === row.bankAccountId);
@@ -258,14 +248,18 @@ export async function mitHinweisen(
     // PayPal auf dem Bankkonto braucht die Gegenbuchung, die erst die Detailansicht sucht.
     let direct = !match && row.open === row.amount && current ? suggestDirectBooking(row, current, own) : null;
     if (gelerntStattAusgleich.has(row.id)) direct = null;
-    if (!match && !direct && row.open === row.amount) direct = regelVorschlag(row, current, stand);
+    if (!match && !direct && row.open === row.amount) {
+      direct = regelVorschlag(row, current, stand);
+      // Eigene Buchungsregeln stehen nach den festen Regeln der Kontozwecke und vor dem Gelernten (#4497)
+      if (!direct) direct = regelVorschlagFuer(row, current, regeln, kleinunternehmerAm, mitSphaeren);
+    }
     // Gelernte Buchungsarten müssen auf diesem Konto zulässig sein (#873).
     const previous = learned.get(row.id);
     const hasSuggestion = !!match || (direct !== null && !direct.requiresCounterpart) || (previous !== undefined && aufKontoAngeboten(previous.kind, purpose));
     const gelerntErlaubt = previous !== undefined && aufKontoAngeboten(previous.kind, purpose) ? previous : undefined;
     // Geldtransit zwischen zwei Bankkonten: bestätigbar, wenn die Gegenbuchung eindeutig ist (uebertraegeErgaenzen)
     if (direct?.kind === "geldtransit" && !direct.requiresCounterpart && !konto?.provider && aufKontoAngeboten("geldtransit", purpose)) uebertraege.add(row.id);
-    const kostenVorgabe = { stellen, standard: { kost1: konto?.defaultKost1Id, kost2: konto?.defaultKost2Id }, sphaeren: sphaerenAktiv(company) };
+    const kostenVorgabe = { stellen, standard: { kost1: konto?.defaultKost1Id, kost2: konto?.defaultKost2Id }, sphaeren: mitSphaeren };
     const bestaetigung = hasSuggestion
       ? bestaetigungFuer(row, match, direct, gelerntErlaubt, rechtsform, kontenrahmen, { purpose, provider: konto?.provider }, kostenVorgabe)
       : null;
@@ -275,6 +269,8 @@ export async function mitHinweisen(
       suggestion: match ? { type: match.item.type, number: match.item.number, partyName: match.item.partyName } : null,
       /** Worum es im Vorschlag ohne Rechnung und Beleg geht, auch wenn er sich nicht ohne Weiteres bestätigen lässt */
       buchungsart: hasSuggestion && !match ? buchungsartText(direct ?? gelerntErlaubt, rechtsform, kontenrahmen) : null,
+      /** Eigene Buchungsregel, die den Vorschlag erzeugt hat (#4497) */
+      regel: !match && direct?.regel ? direct.regel : null,
       hint: hasSuggestion
         ? ("vorschlag" as const)
         : row.open !== row.amount

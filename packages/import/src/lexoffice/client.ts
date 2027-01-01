@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { parseContentDispositionFilename } from "../dateiname.ts";
 import { narrowByCreation, SearchWindowError, VOUCHERLIST_LIMIT } from "./belegliste.ts";
 import { abortableSleep, backoff, isAbortError, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
-import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
+import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError, nullOn } from "./fehler.ts";
 import {
   lexArticleSchema,
   lexContactSchema,
@@ -43,7 +43,6 @@ const ARTICLES_PAGE_SIZE = 100;
 const RECURRING_PAGE_SIZE = 250;
 /** Schutz gegen eine Endlosschleife, falls die API nie `last: true` meldet. */
 const MAX_PAGES = 10_000;
-const FILE_ACCEPT = "application/pdf, image/*, application/xml, */*";
 
 export interface LexofficeClientOptions {
   apiKey: string;
@@ -224,44 +223,45 @@ export class LexofficeClient {
       if (isStatus(e, 404, 406)) return null;
       throw e;
     }
-    return this.file(documentFileId);
+    return this.#binary(`/files/${enc(documentFileId)}`, "application/pdf");
   }
 
   /** E-Rechnungs-XML (XRechnung/ZUGFeRD), falls vorhanden; sonst null. */
   async salesDocumentXml(type: LexSalesDocumentType, id: string): Promise<LexFile | null> {
-    try {
-      const f = await this.#binary(`/${SALES_PATHS[type]}/${enc(id)}/file`, "application/xml");
-      // Falls die API das Accept ignoriert und doch ein PDF schickt: kein XML.
-      return f.mimeType.includes("xml") ? f : null;
-    } catch (e) {
-      if (isStatus(e, 404, 406)) return null;
-      throw e;
-    }
+    return this.#xml(`/${SALES_PATHS[type]}/${enc(id)}/file`, 404, 406);
   }
 
   async voucher(id: string): Promise<LexVoucher> {
     return this.#json(`/vouchers/${enc(id)}`, lexVoucherSchema);
   }
 
-  /** Datei herunterladen (Beleg-Anhänge, Rechnungs-PDFs). */
+  /**
+   * Original eines Beleg-Anhangs. Ohne Vorgabe im Accept kommt bei einer XRechnung das XML, mit application/pdf nur ihre
+   * PDF-Ansicht (developers.lexware.io, Files Endpoint, Download a file, Tabelle „bookkeeping vouchers“).
+   */
   async file(id: string): Promise<LexFile> {
-    const path = `/files/${enc(id)}`;
-    try {
-      return await this.#binary(path, FILE_ACCEPT);
-    } catch (e) {
-      if (!isStatus(e, 406)) throw e;
-      return this.#binary(path, "*/*");
-    }
+    return this.#binary(`/files/${enc(id)}`, "*/*");
+  }
+
+  /** PDF-Ansicht zu einem Anhang, dessen Original ein XML ist; null, wenn es keine gibt */
+  async filePreview(id: string): Promise<LexFile | null> {
+    return nullOn(this.#binary(`/files/${enc(id)}`, "application/pdf"), 404, 406);
+  }
+
+  /** XML zu einem Anhang; null, wenn sein Original keins ist (404, dieselbe Tabelle), auch bei ZUGFeRD */
+  async fileXml(id: string): Promise<LexFile | null> {
+    return this.#xml(`/files/${enc(id)}`, 404);
+  }
+
+  async #xml(path: string, ...missing: number[]): Promise<LexFile | null> {
+    const f = await nullOn(this.#binary(path, "application/xml"), ...missing);
+    // Falls die API das Accept ignoriert und doch ein PDF schickt: kein XML.
+    return f?.mimeType.includes("xml") ? f : null;
   }
 
   /** Zahlungsinformationen zu einem Beleg; null, wenn die API dafür keine liefert (404). */
   async payments(voucherId: string): Promise<LexPayments | null> {
-    try {
-      return await this.#json(`/payments/${enc(voucherId)}`, lexPaymentsSchema);
-    } catch (e) {
-      if (isStatus(e, 404)) return null;
-      throw e;
-    }
+    return nullOn(this.#json(`/payments/${enc(voucherId)}`, lexPaymentsSchema), 404);
   }
 
   // ------------------------------------------------------------ Interna

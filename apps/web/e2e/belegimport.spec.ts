@@ -578,9 +578,9 @@ test("Beleg aus sevDesk ohne Datei: in der Belegansicht prüfen und bestätigen 
 test("Beleg aus sevDesk: später hochgeladene Datei zeigt die Belegansicht als nachgeladen (#472)", async () => {
   const { db, schema } = await import("../src/server/db/index.ts");
   const { withActor } = await import("../src/server/db/actor.ts");
-  const { storeLegacyVoucher } = await import("../src/server/modules/archiv/index.ts");
+  const { attachVoucherFiles, storeLegacyVoucher } = await import("../src/server/modules/archiv/legacy-store.ts");
   const [run] = await db.select({ id: schema.lexofficeImports.id }).from(schema.lexofficeImports).limit(1);
-  // Aufbau wie nach einem späteren Abruf, der die eigene Datei nachgeladen hat (sevdesk-dateien.ts); die Archivkopie nennt keine
+  // Zwei Schritte wie im Betrieb (sevdesk-dateien.ts): Der erste Abruf nennt keine Datei, ein späterer lädt sie nach
   const voucher = await withActor("e2e-import", async (tx) => {
     const stored = await storeLegacyVoucher(
       tx,
@@ -601,21 +601,26 @@ test("Beleg aus sevDesk: später hochgeladene Datei zeigt die Belegansicht als n
         categories: [],
         raw: { voucherType: "VOU", document: null },
       },
-      [{ role: "anhang", sourceFileId: "9602", filename: "rechnung-januar.pdf", mimeType: "application/pdf", bytes: pdf }],
+      [],
     );
-    await tx.insert(schema.legacyFileStates).values([
-      { voucherId: stored!.id, importId: run!.id, state: "ohne_datei", message: "sevDesk nennt keine Datei.", createdBy: "e2e-import" },
-      {
-        voucherId: stored!.id,
-        importId: run!.id,
-        state: "nachgeladen",
-        role: "anhang",
-        sourceFileId: "9602",
-        message: "sevDesk nennt die Datei erst nach dem ersten Abruf; ein späterer Abruf hat sie angehängt.",
-        createdBy: "e2e-import",
-      },
-    ]);
+    await tx
+      .insert(schema.legacyFileStates)
+      .values({ voucherId: stored!.id, importId: run!.id, state: "ohne_datei", message: "sevDesk nennt keine Datei.", createdBy: "e2e-import" });
     return stored!;
+  });
+  await withActor("e2e-import", async (tx) => {
+    await attachVoucherFiles(tx, voucher.id, [
+      { role: "anhang", sourceFileId: "9602", filename: "rechnung-januar.pdf", mimeType: "application/pdf", bytes: pdf },
+    ]);
+    await tx.insert(schema.legacyFileStates).values({
+      voucherId: voucher.id,
+      importId: run!.id,
+      state: "nachgeladen",
+      role: "anhang",
+      sourceFileId: "9602",
+      message: "sevDesk nennt die Datei erst nach dem ersten Abruf; ein späterer Abruf hat sie angehängt.",
+      createdBy: "e2e-import",
+    });
   });
 
   await gehe(page, `/archiv/beleg/${voucher.id}`);

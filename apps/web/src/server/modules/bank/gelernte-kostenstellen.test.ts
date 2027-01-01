@@ -29,7 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
   async function firma(kontenrahmen: string, versteuerung: string) {
     await leeren(
       sql,
-    )`truncate allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
+    )`truncate bank_booking_rules, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung)
       values (1, 'Nordlicht Software', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen}, ${versteuerung})`;
     await bank.importStatement(
@@ -67,10 +67,13 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     const [konto] = await sql<{ id: string; name: string }[]>`select id, name from bank_accounts`;
     await bank.updateAccount(actor, { ...konto!, ...standard } as never);
   }
+  async function zeileZu(zweck: string) {
+    const zeilen = await bank.umsatzauswahl(await bank.listAccounts(), "offen", "", { feld: "datum", richtung: "ab" } as never);
+    return zeilen.find((zeile) => zeile.purpose === zweck)!;
+  }
   /** Die Kostenstellen, die die Zeile zum Bestätigen zeigt */
   async function kostenText(zweck: string) {
-    const zeilen = await bank.umsatzauswahl(await bank.listAccounts(), "offen", "", { feld: "datum", richtung: "ab" } as never);
-    const { kosten = null } = zeilen.find((zeile) => zeile.purpose === zweck)!.bestaetigung as { kosten?: string };
+    const { kosten = null } = (await zeileZu(zweck)).bestaetigung as { kosten?: string };
     return kosten;
   }
   const journal = async (zweck: string) =>
@@ -167,6 +170,46 @@ describe.skipIf(!testDatabaseUrl)("Gelernte Kostenstellen im Bankabgleich (Postg
     expect(await kostenText("Dezember")).toBe("KOST1 200 Werkstatt");
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
     expect(await journal("Dezember")).toEqual([{ kost1: "200", kost2: null }]);
+  });
+
+  describe("mit einer Buchungsregel für denselben Umsatz (#4497)", () => {
+    const regel = (kategorie: string) =>
+      bank.speichereBuchungsregel(actor, {
+        aktiv: true,
+        alleBedingungen: true,
+        alleKonten: true,
+        kontoIds: [],
+        bedingungen: [{ feld: "gegenpartei", operator: "ist", text: "Funknetz AG" }],
+        kategorie,
+        steuersatz: 0,
+      } as never);
+
+    it.each(["telefon", "software"])("nimmt zur Kategorie der Regel (%s) die Vorgabe des Kontos, nicht das Gelernte", async (kategorie) => {
+      for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: laden, kost2Id: umbau });
+      await vorgabe({ defaultKost1Id: werkstatt, defaultKost2Id: messe });
+      await regel(kategorie);
+      const dezember = await idVon("Dezember");
+      expect(await zeileZu("Dezember")).toMatchObject({
+        regel: { beschreibung: expect.stringContaining("Funknetz AG") },
+        bestaetigung: { kosten: "KOST1 200 · KOST2 P2", input: { kategorie: { kategorie }, kost1Id: werkstatt, kost2Id: messe } },
+      });
+      // Ohne Gelerntes wählt auch das Formular die Vorgabe des Kontos vor
+      const { direct } = (await bank.transactionDetail(dezember))!;
+      expect(direct).toMatchObject({ regel: {}, kategorie: { kategorie } });
+      expect(direct).not.toHaveProperty("kosten");
+      await bestaetigen.bestaetigeVorschlaege(actor, [dezember]);
+      expect(await journal("Dezember")).toEqual([{ kost1: "200", kost2: "P2" }]);
+    });
+
+    it("bucht ohne Vorgabe des Kontos keine Kostenstelle; ohne die Regel gilt wieder das Gelernte", async () => {
+      for (const zweck of ["Oktober", "November"]) await telefon(zweck, { kost1Id: laden, kost2Id: umbau });
+      const id = await regel("software");
+      expect(await kostenText("Dezember")).toBe(null);
+      await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Dezember")]);
+      expect(await journal("Dezember")).toEqual([]);
+      await bank.setzeBuchungsregelAktiv(actor, id, false);
+      expect(await kostenText("Zusatzkarte")).toBe("KOST1 100 · KOST2 P1");
+    });
   });
 
   it("zählt eine aufgehobene Buchung nicht", async () => {

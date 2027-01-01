@@ -95,6 +95,10 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
    36 Zeichen ohne Leerzeichen und brechen um (#4522) */
 .card.tx-karte .tx-row :is(.status, .status-label) { max-width: 100%; min-width: 0; }
 .card.tx-karte .status-detail { overflow-wrap: anywhere; }
+/* Bei einer Buchungsregel (#4497) endet nur das Ziel mit „…“, das Merkmal „Regel“ dahinter bleibt stehen */
+.tx-row .status-text:has(> .regel-ziel) { display: flex; align-items: center; gap: 4px; }
+.regel-ziel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.regel-ziel + .trait { flex: none; }
 .card.tx-karte:has(.tx-check) .tx-kopf > :last-child { grid-column: 2; }
 .card.tx-karte:has(.tx-check) .tx-kopf > .tx-confirm-bar { grid-column: 2 / -1; }
 .tx-bestaetigen { grid-column: 3; grid-row: 1; align-self: center; }

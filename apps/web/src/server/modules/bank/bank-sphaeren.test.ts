@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Sphäre im Bankabgleich (Postgres, #3325)", (
   async function firma(kontenrahmen: string, versteuerung: string) {
     await leeren(
       sql,
-    )`truncate allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
+    )`truncate bank_booking_rules, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, sphaeren)
       values (1, 'Nordlicht gGmbH', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen}, ${versteuerung}, 'gmbh', true)`;
     await bank.importStatement(
@@ -91,6 +91,24 @@ describe.skipIf(!testDatabaseUrl)("Sphäre im Bankabgleich (Postgres, #3325)", (
     expect(await vorschlag("Platz 3")).toBeNull();
     await sql`update company set sphaeren = false`;
     expect(await vorschlag("Platz 3")).not.toBeNull();
+  });
+
+  it("verlangt auch bei einer Buchungsregel (#4497) eine Vorgabe des Kontos mit Sphäre, das Gelernte ersetzt sie nicht", async () => {
+    const vermoegen = await stelle("2", "vermoegensverwaltung");
+    for (const zweck of ["Platz 1", "Platz 2"]) await erloes(zweck, vermoegen);
+    await bank.speichereBuchungsregel(actor, {
+      aktiv: true,
+      alleBedingungen: true,
+      alleKonten: true,
+      kontoIds: [],
+      bedingungen: [{ feld: "verwendungszweck", operator: "enthaelt", text: "Platz" }],
+      kategorie: "erloese",
+      steuersatz: 1900,
+    } as never);
+    expect(await vorschlag("Platz 3")).toBeNull();
+    const kost1Id = await stelle("4", "wirtschaftlich");
+    await vorgabe(kost1Id);
+    expect(await vorschlag("Platz 3")).toMatchObject({ kosten: "KOST1 4 Platz", input: { kost1Id } });
   });
 
   it("zählt eine Buchung ohne KOST1 nicht, sie stammt aus der Zeit ohne Sphären", async () => {

@@ -10,6 +10,7 @@ import {
   LAYOUT_PFLICHTFELDER,
   RenderProcessError,
   startvorlage,
+  ZeichenFehler,
 } from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -151,6 +152,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
 
   it("meldet Fehler von Typst mit Zeile", async () => {
     await expect(anlegen({ name: "Kaputt", art: "beleg", source: `#let d = 1\n#nichtda${FELDER}` })).rejects.toThrow(/Zeile 2: unknown variable: nichtda/);
+  }, 60_000);
+
+  it("nennt ein Zeichen, das keine Schrift setzt (#4573); U+50000 ist nicht vergeben", async () => {
+    await expect(anlegen({ name: "Zeichen", art: "beleg", source: `#"\\u{50000}"\n${eigene("beleg")}` })).rejects.toThrow(
+      /: Haben kann das Zeichen U\+50000 nicht drucken/,
+    );
   }, 60_000);
 
   it("bricht eine zu lange Vorlage nach dem Zeitlimit ab", async () => {
@@ -303,12 +310,12 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     expect(xml).toContain("2026-034");
   }, 60_000);
 
-  it("fehlt eine Glyphe, gilt nach dem zweiten Versuch der erste Fehler, außer der Render-Prozess endete (#4418)", async () => {
+  it("fehlt eine Glyphe, gilt nach dem zweiten Versuch dessen Fehler (#4418, #4573)", async () => {
     const setze = (zweiter: Error) => {
-      const fehler = [new Error("text could not be displayed with any font"), zweiter];
+      const fehler = [new ZeichenFehler("Haben kann das Zeichen „東“ (U+6771) nicht drucken."), zweiter];
       return setzen.withCustomLayout("rechnung", {}, () => Promise.reject(fehler.shift()));
     };
-    await expect(setze(new Error("etwas anderes"))).rejects.toThrow("could not be displayed");
+    await expect(setze(new Error("etwas anderes"))).rejects.toThrow("etwas anderes");
     await expect(setze(new RenderProcessError("Der Arbeitsspeicher reichte nicht."))).rejects.toThrow("Arbeitsspeicher");
   });
 
