@@ -137,8 +137,16 @@ async function haltOffen(tx: Tx, voucherId: string, offen: VermerkteDatei[], by:
 /**
  * Frühere Abrufe haben von empfangenen XRechnungen nur die PDF-Ansicht geholt. Fragt zu jeder dieser PDF-Dateien einmal nach
  * dem XML; die Quelle nennt eins nur, wenn es das Original ist. Kam überall eine Antwort, fragen weitere Läufe nicht mehr.
+ * `vorhandene` sind die in diesem Lauf als schon vorhanden gezählten Belege; mit XML zählen sie stattdessen als nachgeladen.
  */
-export async function ladeFruehereXml(actor: string, importId: string, client: LexofficeSource, progress: LexofficeImportProgress, signal: AbortSignal) {
+export async function ladeFruehereXml(
+  actor: string,
+  importId: string,
+  client: LexofficeSource,
+  progress: LexofficeImportProgress,
+  signal: AbortSignal,
+  vorhandene: Set<string>,
+) {
   if (!client.fileXml) return;
   const { lexofficeImports: lauf, lexofficeVouchers: v, lexofficeVoucherFiles: f } = schema;
   const gefragt = sql`${lauf.progress}->>'xmlGefragt' = 'true'`;
@@ -173,7 +181,10 @@ export async function ladeFruehereXml(actor: string, importId: string, client: L
         progress.files += await attachVoucherFiles(tx, voucherId, [
           { role: "anhang", sourceFileId: fileId, filename, mimeType: storableText(xml.mimeType), bytes: xml.bytes },
         ]);
-        if (!(await schonNachgeladen(tx, voucherId, importId))) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
+        if (!(await schonNachgeladen(tx, voucherId, importId))) {
+          progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
+          if (vorhandene.delete(lexofficeId)) progress.skipped -= 1;
+        }
         const offen = ((await offeneDateien(tx)).get(lexofficeId) ?? []).filter(await nochOffen(tx, voucherId));
         const message = "XML der E-Rechnung bei einem späteren Import nachgeladen.";
         await recordFileState(tx, voucherId, { state: "nachgeladen", role: "anhang", sourceFileId: fileId, message }, { actor, importId });
