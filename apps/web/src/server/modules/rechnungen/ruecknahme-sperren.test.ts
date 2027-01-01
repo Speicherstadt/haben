@@ -81,10 +81,8 @@ describe.skipIf(!testDatabaseUrl)("Rücknahme: Sperren, Umzug, Versand (Postgres
     expect(sales.years.map(({ year, net, gross }) => ({ year, net, gross }))).toEqual([{ year: 2026, net: 0, gross: 0 }]);
   });
 
-  it("Umzug mit der Nummer einer zurückgenommenen Übernahme: verständlicher Fachfehler", async () => {
-    const k = await kunde("Nordwerk GmbH");
-    const { id } = await adopt(k);
-    await r.withdrawForeignInvoice(actor, id);
+  /** Offener Posten aus dem Umzug, Nummer EX-17, mit PDF */
+  const umzugsposten = async (k: string): Promise<string> => {
     await sql`insert into lexoffice_imports (status, progress) values ('fertig', ${JSON.stringify({ phase: "fertig" })}::jsonb)`;
     const [row] = await sql`insert into lexoffice_vouchers (source, lexoffice_id, import_id, type, direction, number, date, due_date, status,
         contact_id, contact_name, net, tax, gross, taxes, categories, payment, raw)
@@ -96,11 +94,32 @@ describe.skipIf(!testDatabaseUrl)("Rücknahme: Sperren, Umzug, Versand (Postgres
     const sha = await storage.storeFile(pdf);
     await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
       values (${row!.id}, 'pdf', 'EX-17.pdf', 'application/pdf', ${sha}, ${pdf.byteLength})`;
-    const ergebnis = await legacy.takeOverLegacyItem(actor, row!.id).then(
+    return row!.id;
+  };
+
+  it("Umzug mit der Nummer einer zurückgenommenen Übernahme: verständlicher Fachfehler", async () => {
+    const k = await kunde("Nordwerk GmbH");
+    const { id } = await adopt(k);
+    await r.withdrawForeignInvoice(actor, id);
+    const posten = await umzugsposten(k);
+    const ergebnis = await legacy.takeOverLegacyItem(actor, posten).then(
       () => "übernommen",
       (e: Error) => e.message,
     );
     expect(ergebnis).toContain("EX-17 gibt es in Haben schon");
+  });
+
+  it("Umzug, eigene Rechnung und fremdes Storno sind ausgenommen, mit dem richtigen Weg in der Meldung", async () => {
+    await legacy.takeOverLegacyItem(actor, await umzugsposten(await kunde("Nordwerk GmbH")));
+    const [{ id }] = (await sql`select id from invoices where number = 'EX-17'`) as unknown as [{ id: string }];
+    await expect(r.withdrawForeignInvoice(actor, id)).rejects.toThrow("beim Umzug als offener Posten übernommen");
+    expect(await sql`select 1 from invoice_withdrawals`).toHaveLength(0);
+
+    const { invoice } = (await r.getInvoice(id))!;
+    expect(await r.ruecknahmeProblem({ ...invoice, lexofficeVoucherId: null, externalSource: null })).toContain("in Haben geschrieben");
+    expect(await r.ruecknahmeProblem({ ...invoice, lexofficeVoucherId: null, externalSource: "fremdsystem", kind: "storno" })).toContain(
+      "nicht die eines Stornos",
+    );
   });
 
   it("Zahlung, Ausbuchung und Ratenzahlung sperren, aufgehoben nicht mehr", async () => {
