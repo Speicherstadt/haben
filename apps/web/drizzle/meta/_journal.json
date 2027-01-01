@@ -4964,6 +4964,69 @@
       "when": 1798665754336,
       "tag": "0708_dauerbeleg_neuerfassung",
       "breakpoints": true
+    },
+    {
+      "idx": 709,
+      "version": "7",
+      "when": 1798701746878,
+      "tag": "0709_rechnungsdatum_festschreiben",
+      "breakpoints": true
+    },
+    {
+      "idx": 710,
+      "version": "7",
+      "when": 1798761835418,
+      "tag": "0710_lexware_beleg_abloesung",
+      "breakpoints": true
+    },
+    {
+      "idx": 711,
+      "version": "7",
+      "when": 1798792460880,
+      "tag": "0711_lexware_serienvorlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 712,
+      "version": "7",
+      "when": 1798792468470,
+      "tag": "0712_lexware_serienvorlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1798798373878,
+      "tag": "0713_buchungsregeln",
+      "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1798798391655,
+      "tag": "0714_buchungsregeln_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 715,
+      "version": "7",
+      "when": 1798809213386,
+      "tag": "0715_lieferschein_einleitung",
+      "breakpoints": true
+    },
+    {
+      "idx": 716,
+      "version": "7",
+      "when": 1798810374773,
+      "tag": "0716_dauerfrist_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 717,
+      "version": "7",
+      "when": 1798810382309,
+      "tag": "0717_dauerfrist_vorschlag_trigger",
+      "breakpoints": true
     }
   ]
 }

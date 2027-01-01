@@ -13,7 +13,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
   let stammdaten: typeof import("../stammdaten/index.ts");
   let belege: typeof import("../belege/index.ts");
   let bank: typeof import("../bank/index.ts");
-  let apiRechnungen: typeof import("../api/invoices.ts");
+  let apiRechnungen: typeof import("../api/invoice-out.ts");
   let mail: typeof import("../mail/index.ts");
   let mailVersand: typeof import("../mail/mail.ts");
   let sql: postgres.Sql;
@@ -31,7 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Webhooks: Ereignisse aus den Aktionen (Postgr
     stammdaten = await import("../stammdaten/index.ts");
     belege = await import("../belege/index.ts");
     bank = await import("../bank/index.ts");
-    apiRechnungen = await import("../api/invoices.ts");
+    apiRechnungen = await import("../api/invoice-out.ts");
     mail = await import("../mail/index.ts");
     mailVersand = await import("../mail/mail.ts");
     mailVersand.setMailTransportForTests(() => nodemailer.createTransport({ jsonTransport: true }));

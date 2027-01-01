@@ -135,7 +135,9 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
   if (frequency === "keine") {
     return (
       <section className="card" aria-labelledby="dauerfrist-heading">
-        <h2 id="dauerfrist-heading">Dauerfristverlängerung {year}</h2>
+        <h2 id="dauerfrist-heading" tabIndex={-1}>
+          Dauerfristverlängerung {year}
+        </h2>
         <p className="small muted" style={{ margin: 0 }}>
           Für {year} ist keine Voranmeldung eingestellt; eine Dauerfristverlängerung braucht es dann nicht.
         </p>
@@ -144,7 +146,9 @@ export function DauerfristCard({ overview, setup }: { overview: Overview; setup:
   }
   return (
     <section className="card" aria-labelledby="dauerfrist-heading">
-      <h2 id="dauerfrist-heading">Dauerfristverlängerung {year}</h2>
+      <h2 id="dauerfrist-heading" tabIndex={-1}>
+        Dauerfristverlängerung {year}
+      </h2>
       <p className="small" style={{ margin: 0 }}>
         {standText(overview)}
       </p>

@@ -1,5 +1,6 @@
 import { inPaketen } from "../components/in-paketen.ts";
 import { errorMessage } from "./format.ts";
+import type { BetroffeneVoranmeldung } from "./voranmeldung-frage.ts";
 import { abschlussText, type Entwurf, ergebnisText, type Freigabe, FREIGEBEN_JE_AUFRUF, type LaufDaten } from "./freigabe.ts";
 
 /* Ablauf der gemeinsamen Freigabe (#2638) ohne React: was in welchen Paketen an den Server geht und was danach dasteht */
@@ -40,30 +41,63 @@ const gruende = (ergebnis: readonly Freigabe[], grund: (e: Freigabe) => string |
 
 const versandFehler = (e: Freigabe) => (e.versand?.status === "fehlgeschlagen" ? e.versand.fehler : null);
 
+type Stand = { id: string; version: string };
+type Runde = Awaited<ReturnType<typeof arbeiteInPaketen<Stand, Freigabe>>>;
+
+/**
+ * Was eine abgegebene Voranmeldung ändert, wartet nach der ersten Runde (#4413): einmal für alle fragen, dann nur diese Entwürfe
+ * noch einmal. Nach einem Fehler, beim Anhalten und bei „Abbrechen“ bleiben sie ungebucht.
+ */
+async function wartendeFreigeben(
+  erste: Runde,
+  frage: (betroffen: BetroffeneVoranmeldung[]) => Promise<string[] | null>,
+  runde: (wartet: ReadonlySet<string>, voranmeldungen: string[], schonFertig: number) => Promise<Runde>,
+): Promise<Runde & { geaendert: BetroffeneVoranmeldung[] }> {
+  const wartend = erste.fertig.filter((e) => e.voranmeldungen);
+  const voranmeldungen = wartend.length > 0 && erste.vollstaendig ? await frage(wartend.flatMap((e) => e.voranmeldungen ?? [])) : null;
+  if (!voranmeldungen) return { ...erste, geaendert: [] };
+  const zweite = await runde(new Set(wartend.map((e) => e.id)), voranmeldungen, erste.fertig.length - wartend.length);
+  const neu = new Map(zweite.fertig.map((e) => [e.id, e]));
+  return {
+    ...zweite,
+    fertig: erste.fertig.map((e) => neu.get(e.id) ?? e),
+    geaendert: wartend.filter((e) => neu.get(e.id)?.fehler === null).flatMap((e) => e.voranmeldungen ?? []),
+  };
+}
+
 /** Schreibt die Auswahl mit dem geprüften Stand fest und sendet sie auf Wunsch */
 export async function freigeben({
   lauf: { quelle, datum },
   auswahl,
   senden,
   aufruf,
+  frage,
   steuerung,
 }: {
   lauf: Lauf;
   auswahl: readonly (Pick<Entwurf, "id" | "kunde" | "kennung"> & { version: string })[];
   senden: boolean;
-  aufruf: (paket: Lauf & { senden: boolean; entwuerfe: { id: string; version: string }[] }) => Promise<Freigabe[]>;
+  aufruf: (paket: Lauf & { senden: boolean; entwuerfe: { id: string; version: string }[]; voranmeldungen?: string[] }) => Promise<Freigabe[]>;
+  /** Rückfrage zu abgegebenen Voranmeldungen, einmal für alle Entwürfe; liefert die bestätigten Zeiträume oder null */
+  frage: (betroffen: BetroffeneVoranmeldung[]) => Promise<string[] | null>;
   steuerung: Steuerung;
 }) {
   const namen = new Map(auswahl.map((e) => [e.id, e]));
-  const { fertig, ...ende } = await arbeiteInPaketen(
-    auswahl.map(({ id, version }) => ({ id, version })),
-    (entwuerfe) => aufruf({ quelle, datum, senden, entwuerfe }),
-    FREIGEBEN_JE_AUFRUF,
-    steuerung,
+  const staende = auswahl.map(({ id, version }) => ({ id, version }));
+  const erste = await arbeiteInPaketen(staende, (entwuerfe) => aufruf({ quelle, datum, senden, entwuerfe }), FREIGEBEN_JE_AUFRUF, steuerung);
+  const { fertig, geaendert, ...ende } = await wartendeFreigeben(erste, frage, (wartet, voranmeldungen, schonFertig) =>
+    arbeiteInPaketen(
+      staende.filter(({ id }) => wartet.has(id)),
+      (entwuerfe) => aufruf({ quelle, datum, senden, entwuerfe, voranmeldungen }),
+      FREIGEBEN_JE_AUFRUF,
+      { ...steuerung, fortschritt: (n) => steuerung.fortschritt(schonFertig + n) },
+    ),
   );
   return {
     ergebnis: fertig.map((e) => ({ ...e, kunde: namen.get(e.id)?.kunde ?? "", kennung: namen.get(e.id)?.kennung ?? "" })),
     mailFehler: gruende(fertig, versandFehler),
+    /** Abgegebene Voranmeldungen, die sich mit dem Festgeschriebenen geändert haben */
+    geaendert,
     meldung: abschlussText(ergebnisText(fertig), ende),
     gelungen: !ende.fehler && fertig.every((e) => e.fehler === null && !mailGescheitert(e)),
   };

@@ -249,14 +249,14 @@ describe.skipIf(!testDatabaseUrl)("Übersicht offener Rechnungen (Postgres, #406
     expect(await offene.offeneRechnungen("00000000-0000-4000-8000-000000000000", HEUTE)).toBeNull();
     expect(await offene.offeneRechnungenPdf("00000000-0000-4000-8000-000000000000", HEUTE)).toBeNull();
     expect((await offene.offeneRechnungen(kunde, HEUTE))!.rechnungen).toEqual([]);
-    expect(await offene.hatOffeneRechnungen(kunde, HEUTE)).toBe(false);
+    expect((await offene.uebersichtAmKontakt(kunde, HEUTE))?.offeneRechnungen).toBe(false);
     await expect(offene.offeneRechnungenPdf(kunde, HEUTE)).rejects.toThrow(/keine Rechnung offen/);
 
     const bezahlt = await rechnung(20_000);
-    expect(await offene.hatOffeneRechnungen(kunde, HEUTE)).toBe(true);
+    expect((await offene.uebersichtAmKontakt(kunde, HEUTE))?.offeneRechnungen).toBe(true);
     await zahlung(bezahlt.id, 23_800);
     await invoices.cancelInvoice(actor, bezahlt.id, "2026-10-06");
-    expect(await offene.hatOffeneRechnungen(kunde, HEUTE)).toBe(false);
+    expect((await offene.uebersichtAmKontakt(kunde, HEUTE))?.offeneRechnungen).toBe(false);
     await expect(versand.sendOffeneRechnungenMail(actor, kunde, { to: "a@example.com", subject: "x", body: "y", stand: "" }, HEUTE)).rejects.toThrow(
       /keine Rechnung offen/,
     );

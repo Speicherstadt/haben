@@ -26,8 +26,10 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 | [Kontakte](#kontakte) | ✓ | ✓, ohne Ansprechpartner und Leitweg-ID | per [CSV-Import](csv-import-kontakte.md#kontakte) |
 | Artikel | ✓ | ✓ | per [CSV-Import](csv-import-artikel.md#artikel) |
 | Rechnungen und Belege mit Positionen, Zahlungen und Steuerart | ✓ | ✓, Steuer je Position nachgerechnet | – |
-| Original-PDF und E-Rechnungs-XML je Beleg | ✓ | ✓ | nur als ZIP im Archiv, ohne Suche nach Nummer |
+| Original-PDF je Beleg | ✓ | ✓ | nur als ZIP im Archiv, ohne Suche nach Nummer |
+| [XML von XRechnungen](#xml-von-xrechnungen) | ✓ | nur bei empfangenen | nur als ZIP im Archiv, ohne Suche nach Nummer |
 | [Angebote, Auftragsbestätigungen und Lieferscheine](#angebote-auftragsbestätigungen-und-lieferscheine) | ✓ | ✓ | – |
+| [Serienvorlagen](#serienvorlagen) | ✓, pausiert | – | – |
 | [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg) | – | ✓ | nur im DATEV-Stapel |
 | Offene Posten übernehmen | ✓ | ✓ | von Hand anlegen |
 | Umsatzsteuer je Monat im Abgleich | ✓ | ✓ | – (Summen je Jahr näherungsweise aus dem DATEV-Stapel) |
@@ -36,7 +38,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 
 Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schritte dieses Wegs; „Nein oder weiß ich nicht“ führt zur Sicherung aus der Web-Oberfläche.
 
-Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
+Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der bis auf die Serienvorlagen und das [XML deiner eigenen XRechnungen](#xml-von-xrechnungen) dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
 Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import-anlagen.md#anlagen)). Mahnungen übernimmt Haben nicht.
 
@@ -72,6 +74,39 @@ Ein neuer Abruf oder eine neue Sicherung legt nichts doppelt an und versucht ein
 
 Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen-angaben.md#referenznummern)).
 
+### Serienvorlagen
+
+Über die Public API kommt jede Serienvorlage als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht Lexware Office und Haben dieselbe Rechnung schicken. Beende die Serienvorlage in Lexware Office, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast. Was du danach in Lexware Office an ihr änderst, kommt nicht nach.
+
+- **Nächste Rechnung am** ist der nächste Termin aus Lexware Office, liegt er in der Vergangenheit, der erste ab heute. Eine in Lexware Office pausierte Vorlage hat dort keinen Termin; Haben rechnet ab der letzten Ausführung oder dem Startdatum weiter, ohne beides steht das heutige Datum da. Prüfe ihn vor dem Aktivieren gegen die letzte Rechnung aus Lexware Office, sonst rechnest du doppelt ab.
+- **Textpositionen** werden Textzeilen nach der Position davor, vor der ersten Position Teil des Kopftexts.
+- **Zu prüfen** ist, was auf der Seite der Vorlage unter „Aus Lexware Office übernommen“ steht, etwa Enddatum, Leistungszeitraum, Skonto, gerundete Preise und Mengen, Positionen zu 0 % oder eine andere Steuerart als regulär.
+- **Nicht übernommen:** beendete Vorlagen und etwa solche mit Rabatt, in anderer Währung, mit anderem Steuersatz, für Photovoltaik oder OSS, ohne Positionen oder ohne übernommenen Kunden. Der Abruf nennt sie mit Grund, beendete nur als Anzahl.
+
+Ohne Public API kommen sie nicht mit: [Serienvorlagen neu anlegen](lexoffice-sicherung.md#serienvorlagen-neu-anlegen).
+
+### Weiterer Abruf
+
+Ein neuer Abruf oder eine neuere Sicherung ergänzt neue Belege und zieht bei den archivierten nach, was sich in Lexware Office geändert hat:
+
+- **Zahlungen:** Status, offener Betrag und Zahlungen kommen auf den neuen Stand. Bei Ist-Versteuerung ändert das die Umsatzsteuer je Monat im Abgleich.
+- **Ungeprüfte Belege:** Sobald du sie in Lexware Office gebucht hast, kommen Beträge, Steuer und Kategorie. Die ungeprüfte Fassung zählt nicht mehr; du öffnest sie aus der Belegansicht der gebuchten.
+
+Das gilt, solange aus dem Beleg in Haben noch nichts gebucht ist. Hast du ihn schon als [offenen Posten](umzug-offene-posten.md) übernommen oder hat sich der Betrag eines gebuchten Belegs geändert, bleibt er unverändert. Der Lauf nennt ihn dann unter „in Lexware Office geändert, in Haben unverändert“.
+
+Eine Sicherung, die älter ist als der Stand in Haben, ändert an vorhandenen Belegen nichts; fehlende Belege und Dateien ergänzt sie trotzdem.
+
+### XML von XRechnungen
+
+Bei einer XRechnung ist das XML das Original; das PDF dazu erzeugt Lexware Office nur als [Ansicht](https://developers.lexware.io/docs/#invoices-endpoint-download-an-invoice-file). Bewahre deshalb das XML auf ([§ 14b Abs. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)). Bei ZUGFeRD steckt es im PDF.
+
+- **Public API:** Das XML kommt mit, dazu die PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, lädt der nächste Abruf das XML nach.
+- **Sicherung aus der Web-Oberfläche:** Bei empfangenen E-Rechnungen kommt das XML mit, wenn Lexware Office es herausgibt, bei deinen eigenen XRechnungen nicht. Erkennt Haben, dass es fehlt, steht am Beleg „Anhang fehlt“, der Abgleich zählt ihn mit, und als offener Posten lässt er sich erst mit dem XML übernehmen.
+
+Fehlt ein XML, lade es in Lexware Office herunter und reiche es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Die Rechnungsnummer muss übereinstimmen. Hast du das bei einem ungeprüften Beleg getan, gilt das XML nach dem Buchen in Lexware Office weiter, solange die Nummer dieselbe ist.
+
+Woran die Web-Oberfläche eine XRechnung kennzeichnet, ist nicht dokumentiert und an keinem echten Konto geprüft. Sieh deshalb vor der Kündigung selbst nach, ob zu jeder XRechnung das XML im Archiv liegt.
+
 ## Voraussetzungen
 
 - Für die Public API brauchst du den **Tarif XL**. Den API-Schlüssel erzeugst du in Lexware Office unter **Erweiterungen › Public API** (`app.lexware.de/addons/public-api`).
@@ -92,7 +127,7 @@ Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als
 
 - :material-chart-box-outline: **[Abgleich](lexoffice-abgleich.md)**
 
-    Steuerarten, GmbH und UG, §13b.
+    Steuerarten, GmbH und UG, §13b, Einfuhrumsatzsteuer.
 
 </div>
 
@@ -111,4 +146,6 @@ Zur [gemeinsamen Checkliste](umzug.md#vor-der-kündigung):
 
 - [ ] Bei Umzug per API: Buchungen ohne Beleg mit dem Skript nachgeholt
 - [ ] Angebote, Auftragsbestätigungen und Lieferscheine im Archiv, fehlende PDFs nachgereicht
+- [ ] Serienvorlagen in Lexware Office beendet, in Haben geprüft und aktiviert, ohne Public API neu angelegt
+- [ ] XML aller XRechnungen im Archiv, fehlende nachgereicht
 - [ ] API-Schlüssel in Haben entfernt und in Lexware Office widerrufen

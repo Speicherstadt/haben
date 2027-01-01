@@ -317,6 +317,7 @@ export function Vorschau({ result, ok }: { result: ReturnType<typeof parseMapped
           vorhandene Umsätze überspringt der Import.
         </p>
       )}
+      {result.hinweis && <div className="banner banner-warn">{result.hinweis}</div>}
       {shown.length > 0 && (
         <ul className="csv-vorschau">
           {shown.map(({ line, errors, transaction }) => (

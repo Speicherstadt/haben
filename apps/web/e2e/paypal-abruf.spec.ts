@@ -14,7 +14,8 @@ import { gehe } from "./warten.ts";
  * entfernen. Nur der Server dieses Durchlaufs fragt die nachgebaute API unten (PAYPAL_API_URL in playwright.config.ts). Sie
  * kennt nur die Client-ID unten und liefert eine Zahlung mit Gebühr und eine Abbuchung per Hand (T0403), später eine zweite
  * Zahlung: Am Konto eingeschaltet, bucht Haben dann die Gebühren ohne Klick (#3607). Zuletzt drei gleich hohe Einkäufe,
- * gedeckt per Lastschrift vom Girokonto: Die Bankreferenz führt zu jeder Lastschrift ihre Bankgutschrift (#1949).
+ * gedeckt per Lastschrift vom Girokonto: Die Bankreferenz führt zu jeder Lastschrift ihre Bankgutschrift (#1949). Eine ältere
+ * Bankgutschrift vor dem ersten Abruf kommt erst mit „Bankgutschriften nachholen …“ dazu (#2504).
  */
 
 test.describe.configure({ mode: "serial" });
@@ -34,6 +35,9 @@ let zweiteZahlung = false;
 /** Die API liefert zusätzlich drei Einkäufe über 6,99 € mit ihrer Bankgutschrift; die nennt die Kennung vom Kontoauszug */
 let einkaeufe = false;
 const BANKREFERENZEN = ["1234567890121", "1234567890122", "1234567890123"] as const;
+
+/** Der Tag vor so vielen Tagen, JJJJ-MM-TT */
+const tagVor = (tage: number) => new Date(Date.now() - tage * 86_400_000).toISOString().slice(0, 10);
 
 /** Zeitstempel wie in der API, zwei Tage vor jetzt, damit der Tag sicher im Fenster liegt */
 const vorZweiTagen = () => `${new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 19)}+0000`;
@@ -61,7 +65,24 @@ const einkauf = (bankreferenz: string, zeit: string) => {
   ];
 };
 
-function transaktionen() {
+/** Bankgutschrift lange vor „Abruf ab“ (#2504): Der normale Abruf fragt nicht so weit zurück */
+const alteBankgutschrift = {
+  transaction_info: {
+    transaction_id: "DECKUNGALT0000001",
+    transaction_event_code: "T0300",
+    transaction_initiation_date: `${tagVor(60)}T10:00:00+0000`,
+    transaction_amount: { currency_code: "EUR", value: "19.99" },
+    transaction_status: "S",
+  },
+};
+
+/** Alle Zeilen; mit `transaction_type` wie bei PayPal nur dieser Code, hier dazu die alte Bankgutschrift */
+function transaktionen(code: string | null) {
+  if (code) return [...alleTransaktionen(), alteBankgutschrift].filter((t) => t.transaction_info.transaction_event_code === code);
+  return alleTransaktionen();
+}
+
+function alleTransaktionen() {
   const zeit = vorZweiTagen();
   const zweite = {
     transaction_info: {
@@ -119,7 +140,8 @@ async function paypalAttrappe(): Promise<Server> {
       }
       if (request.headers.authorization !== "Bearer e2e-zugang") return json(401, { name: "AUTHENTICATION_FAILURE" });
       if (url.pathname === "/v1/reporting/balances") return json(200, { account_id: KONTO, balances: [] });
-      if (url.pathname === "/v1/reporting/transactions") return json(200, { transaction_details: transaktionen(), page: 1, total_pages: 1 });
+      if (url.pathname === "/v1/reporting/transactions")
+        return json(200, { transaction_details: transaktionen(url.searchParams.get("transaction_type")), page: 1, total_pages: 1 });
       json(404, { name: "RESOURCE_NOT_FOUND" });
     });
   });
@@ -412,6 +434,33 @@ test("Gleich hohe Lastschriften bekommen über die Bankreferenz je ihre eigene B
   await gehe(page, "/einstellungen?bereich=bank");
 });
 
+test("Bankgutschriften nachholen: Die Gutschrift vor dem ersten Abruf kommt dazu, die vorhandenen bleiben einmal stehen (#2504)", async () => {
+  const dialog = page.getByRole("dialog", { name: "PayPal: Bankgutschriften nachholen" });
+  const oeffnen = async () => {
+    await verbindung().getByRole("button", { name: "Weitere Aktionen für PayPal" }).click();
+    await page.getByRole("menuitem", { name: "Bankgutschriften nachholen …" }).click();
+  };
+  await oeffnen();
+  await dialog.getByRole("button", { name: "Nachholen" }).click();
+  await expect(dialog.getByLabel("Von")).toBeFocused();
+  await expect(dialog.getByLabel("Von")).toHaveAccessibleDescription(/Wähle das Datum\./);
+  await dialog.getByLabel("Von").fill(tagVor(90));
+  await dialog.getByRole("button", { name: "Nachholen" }).click();
+  await expect(abrufBereich().getByText("PayPal: 1 Bankgutschrift übernommen. 3 standen schon im Konto.")).toBeVisible();
+  await expect(dialog).toBeHidden();
+  const gutschriften = () =>
+    mitDatenbank((sql) => sql`select booking_date::text as tag, amount from bank_transactions where amount in (699, 1999) order by booking_date, amount`);
+  const nachher = await gutschriften();
+  expect(nachher).toHaveLength(4);
+  expect(nachher[0]).toEqual({ tag: tagVor(60), amount: 1_999 });
+
+  await oeffnen();
+  await dialog.getByLabel("Von").fill(tagVor(90));
+  await dialog.getByRole("button", { name: "Nachholen" }).click();
+  await expect(abrufBereich().getByText("PayPal: Keine neuen Bankgutschriften gefunden. 4 standen schon im Konto.")).toBeVisible();
+  expect(await gutschriften()).toEqual(nachher);
+});
+
 test("Verbindung entfernen löscht Client-ID und Secret, die Umsätze bleiben", async () => {
   await verbindung().getByRole("button", { name: "Weitere Aktionen für PayPal" }).click();
   await page.getByRole("menuitem", { name: "Verbindung entfernen" }).click();
@@ -420,5 +469,5 @@ test("Verbindung entfernen löscht Client-ID und Secret, die Umsätze bleiben", 
   await expect(abrufBereich().getByText("Verbindung entfernt. Übernommene Umsätze bleiben im Konto stehen.")).toBeVisible();
   await expect(verbindung().getByRole("button", { name: "PayPal jetzt abrufen" })).toHaveCount(0);
   expect(await mitDatenbank((sql) => sql`select count(*)::int as n from psp_connections`)).toEqual([{ n: 0 }]);
-  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 14 }]);
+  expect(await mitDatenbank((sql) => sql`select count(*)::int as n from bank_transactions`)).toEqual([{ n: 15 }]);
 });

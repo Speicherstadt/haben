@@ -58,6 +58,7 @@ vi.stubGlobal("window", {
 });
 
 const { useBestaetigen, useEnterBestaetigt, UmsatzStatus, ZeileBestaetigen } = await import("./BankBestaetigen.tsx");
+const { vorschlagText } = await import("../lib/bestaetigen-grenze.ts");
 const { useEnterOrdnetZu } = await import("../routes/_app/-bank-zuordnung-zustand.ts");
 type Bestaetigen = ReturnType<typeof useBestaetigen>;
 const mit = (markierbar: string[], bestaetige = vi.fn(), busy = false) => ({ markierbar, bestaetige, busy }) as unknown as Bestaetigen;
@@ -202,10 +203,8 @@ describe("Dieselbe Zeile noch einmal (#1631)", () => {
 });
 
 describe("Vorschlag an einem aufgeteilten Umsatz (#1631)", () => {
-  const status = (amount: number, open: number) =>
-    renderToStaticMarkup(
-      createElement(UmsatzStatus, { tx: { amount, open, hint: "vorschlag", suggestion: null, automatisch: false, bestaetigung: { text: "Beleg ER-7" } } }),
-    );
+  const status = (amount: number, open: number, bestaetigung: { text: string; kosten?: string } = { text: "Beleg ER-7" }) =>
+    renderToStaticMarkup(createElement(UmsatzStatus, { tx: { amount, open, hint: "vorschlag", suggestion: null, automatisch: false, bestaetigung } }));
 
   it("nennt den Rest, den das Bestätigen bucht, wenn ein Teil schon zugeordnet ist", () => {
     expect(status(-100_00, -40_00).replace(/\s/g, " ")).toContain("noch 40,00 € offen");
@@ -213,5 +212,12 @@ describe("Vorschlag an einem aufgeteilten Umsatz (#1631)", () => {
 
   it("sagt an einem ganz offenen Umsatz nichts dazu", () => {
     expect(status(-100_00, -100_00)).not.toContain("offen");
+  });
+
+  it("nennt die Kostenstellen in einer eigenen Zeile, damit lange Buchungsarten sie nicht verdrängen (#4522)", () => {
+    const mitKosten = { text: "Erlöse 19 %", kosten: "KOST1 100 · KOST2 P1" };
+    expect(status(100_00, 40_00, mitKosten).replace(/\s/g, " ")).toContain('<span class="status-detail">KOST1 100 · KOST2 P1 · noch 40,00 € offen</span>');
+    expect(vorschlagText(mitKosten)).toBe("Erlöse 19 % · KOST1 100 · KOST2 P1");
+    expect(vorschlagText({ text: "Privat" })).toBe("Privat");
   });
 });

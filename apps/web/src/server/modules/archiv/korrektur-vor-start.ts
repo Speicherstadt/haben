@@ -1,5 +1,4 @@
 import { kalenderjahr } from "@haben/core";
-import { readEInvoice } from "@haben/dokumente";
 import { withActor } from "../../db/actor.ts";
 import { storeFile } from "../../storage.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -13,6 +12,7 @@ import {
   InvoiceError,
   korrekturVorStartKonflikt,
   korrekturVorStartProblem,
+  leseFremdeERechnung,
   rechnungDerKorrektur,
   versteuerungDerRechnung,
 } from "../rechnungen/index.ts";
@@ -32,7 +32,7 @@ export async function archiveKorrekturVorStart(
   file: { bytes: Uint8Array; filename: string; mimeType: string },
   postfach: string | null,
 ): Promise<{ archiveFileId: string }> {
-  const read = !(await ausgangsDateiProblem(file)) ? await readEInvoice(file).catch(() => null) : null;
+  const read = !(await ausgangsDateiProblem(file)) ? await leseFremdeERechnung(file).catch(() => null) : null;
   if (!read)
     throw new InvoiceError(
       "Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start legt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei) ab.",

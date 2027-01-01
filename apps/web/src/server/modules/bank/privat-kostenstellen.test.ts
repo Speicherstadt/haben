@@ -16,7 +16,7 @@ describe.skipIf(!testDatabaseUrl)("Privateinlage und Privatentnahme mit Kostenst
   const u = umgebung();
   beforeEach(async () => {
     // Leert über die Vorgabe am Konto auch die Bankkonten mit
-    await leeren(u.sql)`truncate cost_centers, betriebe cascade`;
+    await leeren(u.sql)`truncate bank_booking_rules, cost_centers, betriebe cascade`;
     await grundstand(u);
   });
 
@@ -166,5 +166,69 @@ describe.skipIf(!testDatabaseUrl)("Privateinlage und Privatentnahme mit Kostenst
     expect(vorschlag?.kind).toBe("privat");
     // Unter keinem Feldnamen, auch wenn Vorschläge die Kostenstellen je Bankkonto lernen (#4522)
     expect(JSON.stringify(vorschlag)).not.toContain(kost1Id);
+  });
+
+  describe("als Vorschlag nach früheren Privatbuchungen mit KOST1 und KOST2 (#4522, #4497)", () => {
+    /** Zwei Privatbuchungen mit Kennungen, andere als Vorgabe am Konto und ein offener Umsatz derselben Gegenpartei */
+    async function gelernt(amount: number) {
+      const { k1, k2 } = await stellen();
+      const { createCostCenter } = await import("../kostenstellen/index.ts");
+      const vorgabe = await createCostCenter(actor, { dimension: "kost1", code: "200", name: "200" });
+      await u.sql`update bank_accounts set default_kost1_id = ${vorgabe}`;
+      for (let i = 0; i < 2; i++) await privat(amount, { kost1Id: k1, kost2Id: k2 });
+      return { offen: await umsatz(u, amount), vorgabe };
+    }
+    const zeile = async (id: string) =>
+      (await u.bank.umsatzauswahl(await u.bank.listAccounts(), "offen", "", { feld: "datum", richtung: "ab" } as never)).find((z) => z.id === id)!;
+    /** Bestätigt den Vorschlag der Liste und liest die Kennungen seiner Buchung ohne die Zeile des Geldkontos */
+    async function bestaetigt(id: string) {
+      const { bestaetigeVorschlaege } = await import("./bestaetigen.ts");
+      await bestaetigeVorschlaege(actor, [id]);
+      const gebucht = await u.sql<{ account: string; kost1: string | null; kost2: string | null }[]>`
+        select l.account, l.kost1, l.kost2 from journal_lines l join journal_entries e on e.id = l.entry_id join allocations a on a.id = e.source_id
+         where a.transaction_id = ${id} and l.account <> ${KONTEN[u.kr].bank}`;
+      return gebucht.map((z) => ({ ...z }));
+    }
+
+    it.each([
+      [SKR03, -50_00, "entnahme"],
+      [SKR04, 30_00, "einlage"],
+    ] as const)("%j, %i: nennt und bucht Liste wie Formular keine Kennung, auch nicht die Vorgabe des Kontos", async (v, amount, konto) => {
+      await firma(u, v);
+      const { offen } = await gelernt(amount);
+      const { bestaetigung } = await zeile(offen);
+      expect(bestaetigung).toMatchObject({ input: { kind: "privat" } });
+      expect(bestaetigung).not.toHaveProperty("kosten");
+      const { direct } = (await u.bank.transactionDetail(offen))!;
+      expect(direct?.kind).toBe("privat");
+      expect(direct?.kosten).toBeUndefined();
+      expect(await bestaetigt(offen)).toEqual([{ account: KONTEN[v.kontenrahmen][konto], kost1: null, kost2: null }]);
+    });
+
+    it.each([SKR03, SKR04])("$kontenrahmen, $versteuerung: eine Buchungsregel geht vor und nimmt die Vorgabe des Kontos", async (v) => {
+      await firma(u, v);
+      const { offen, vorgabe } = await gelernt(-50_00);
+      const regel = await u.bank.speichereBuchungsregel(actor, {
+        aktiv: true,
+        alleBedingungen: true,
+        alleKonten: true,
+        kontoIds: [],
+        bedingungen: [{ feld: "gegenpartei", operator: "ist", text: "Nordwerk Software GmbH" }],
+        kategorie: "software",
+        steuersatz: 0,
+      } as never);
+      expect(await zeile(offen)).toMatchObject({
+        regel: {},
+        bestaetigung: { kosten: "KOST1 200 200", input: { kind: "kategorie", kategorie: { kategorie: "software" }, kost1Id: vorgabe } },
+      });
+      const { direct } = (await u.bank.transactionDetail(offen))!;
+      expect(direct).toMatchObject({ kind: "kategorie", regel: {} });
+      expect(direct?.kosten).toBeUndefined();
+      // Ohne die Regel gilt wieder das Gelernte: privat und ohne Kennung
+      await u.bank.setzeBuchungsregelAktiv(actor, regel, false);
+      expect((await zeile(offen)).bestaetigung).toMatchObject({ input: { kind: "privat" } });
+      await u.bank.setzeBuchungsregelAktiv(actor, regel, true);
+      expect(await bestaetigt(offen)).toEqual([expect.objectContaining({ kost1: "200", kost2: null })]);
+    });
   });
 });

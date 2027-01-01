@@ -6,6 +6,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
 import { referenzWerte } from "../../../lib/referenzen.ts";
 
+vi.mock("../../today.ts", () => ({ today: () => "2026-12-01" }));
+
 describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben und versenden (#1918)", () => {
   let rechnungen: typeof import("./index.ts");
   let external: typeof import("./external-finalize.ts");

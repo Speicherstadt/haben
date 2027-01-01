@@ -7,7 +7,7 @@ description: >-
 
 # Umzug ohne Public API (Tarife S, M und L)
 
-Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel, Rechnungen, Gutschriften und Belege mit Zahlungen, Original-PDF und E-Rechnungs-XML, die [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) sowie die [Buchungen ohne Beleg](#buchungen-ohne-beleg) und lädt sie als ZIP-Dateien herunter.
+Ein Skript läuft in deinem angemeldeten Lexware Office, liest Kontakte, Artikel, Rechnungen, Gutschriften und Belege mit Zahlungen und Original-PDF, bei empfangenen XRechnungen das [XML](lexoffice.md#xml-von-xrechnungen), die [Angebote, Auftragsbestätigungen und Lieferscheine](lexoffice.md#angebote-auftragsbestätigungen-und-lieferscheine) sowie die [Buchungen ohne Beleg](#buchungen-ohne-beleg) und lädt sie als ZIP-Dateien herunter.
 
 Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 laufen danach unverändert. Was für Skripte im Browser gilt und warum wir sie für zulässig halten, steht unter [Skripte im Browser](umzug-skripte.md#skripte-im-browser).
 
@@ -21,9 +21,9 @@ Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
-Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe und sonstige Vorgänge das Skript ausgelassen hat. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf.
+Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe und sonstige Vorgänge das Skript ausgelassen hat; Buchungen ohne Beleg, deren Art Haben nicht kennt, zählen zu den sonstigen Vorgängen. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf.
 
-Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, überspringt Haben, was schon da ist, und holt fehlende Belege und Dateien nach.
+Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, holt Haben fehlende Belege und Dateien nach und [zieht neue Zahlungen und inzwischen gebuchte Belege nach](lexoffice.md#weiterer-abruf).
 
 Die Adressen der Web-Oberfläche sind nicht dokumentiert. Sie nennen je Position nur Betrag und Steuersatz; Haben rechnet die Steuer daraus, bei mehreren Positionen kann sie im Cent von Lexware Office abweichen, maßgeblich bleibt der Bruttobetrag des Belegs.
 
@@ -44,7 +44,11 @@ Fehlen sie, weicht die Umsatzsteuer je Monat in Haben von der übermittelten Vor
 
 Hast du per API umgezogen, fehlen diese Buchungen.
 
-Entferne dann den API-Schlüssel mit **Schlüssel entfernen**, damit Haben den Kasten für die Sicherung zeigt, lass das Skript laufen und lade die Sicherung hoch: Haben überspringt, was schon da ist, und übernimmt, was fehlt, etwa die Buchungen ohne Beleg.
+Entferne dann den API-Schlüssel mit **Schlüssel entfernen**, damit Haben den Kasten für die Sicherung zeigt, lass das Skript laufen und lade die Sicherung hoch: Haben übernimmt, was fehlt, etwa die Buchungen ohne Beleg.
+
+## Serienvorlagen neu anlegen
+
+Die Sicherung und die Exporte enthalten keine Serienvorlagen. Hast du sie nicht schon über die [Public API](lexoffice.md#serienvorlagen) übernommen, lege sie vor der Kündigung unter **Rechnungen › Wiederkehrend › Neue Vorlage** an ([Vorlage anlegen](rechnungen-wiederkehrend.md#vorlage-anlegen)) und beende sie in Lexware Office, sonst wird die nächste Rechnung nicht oder doppelt gestellt.
 
 ## Nur über die Exporte
 

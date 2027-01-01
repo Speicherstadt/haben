@@ -72,7 +72,7 @@ function useWahl(
       : kategorieWahlFuer(kategorieOptionen, tx.amount);
   });
   const [amount, setAmount] = useState(formatDecimal(Math.abs(best?.amount ?? tx.open)));
-  const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>(() => gelernteKostenwahl(direct?.kost1Ids, kostenstellen));
+  const [kostenwahl, setKostenwahl] = useState<BankKostenwahl>(() => gelernteKostenwahl(direct?.kosten, kostenstellen));
   // Eigene Wahl ohne Vorgabe (#4523): KOST1 und KOST2 an Privatem sind freiwillig
   const [privatKosten, setPrivatKosten] = useState<BankKostenwahl>({});
   /** Notiz zur Direktbuchung (#2438) */

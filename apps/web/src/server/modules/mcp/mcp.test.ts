@@ -253,6 +253,9 @@ describe.skipIf(!testDatabaseUrl)("MCP-Zugang für KI-Assistenten (Postgres)", (
         ${JSON.stringify([{ rate: 0, net: 100000, tax: 0 }])}::jsonb, '[]'::jsonb,
         ${JSON.stringify({ status: "balanced", openAmount: 0, paidDate: "2025-05-02", items: [{ type: "manualPayment", date: "2025-05-02", amount: 100000 }] })}::jsonb,
         ${JSON.stringify(raw)}::jsonb)`;
+    await sql`insert into lexoffice_vouchers (lexoffice_id, import_id, type, direction, number, date, status, contact_name, net, tax, gross, taxes, categories, raw)
+      values ('lx-zoll', ${run!.id}, 'purchaseinvoice', 'ausgabe', 'ZOLL1', '2025-04-12', 'paid', 'Muster Spedition', 19000, 0, 19000,
+        ${JSON.stringify([{ rate: 0, net: 19000, tax: 0 }])}::jsonb, ${JSON.stringify([{ name: "Einfuhrumsatzsteuer", rate: 0, net: 19000, tax: 0 }])}::jsonb, '{}'::jsonb)`;
     const run_ = (name: string, args = {}) => tools.MCP_TOOLS.find((t) => t.name === name)!.run(args, tools.todayContext()) as Promise<Record<string, unknown>>;
 
     const abgleich = (await run_("lexoffice_abgleich", { jahr: 2025 })) as {
@@ -265,7 +268,7 @@ describe.skipIf(!testDatabaseUrl)("MCP-Zugang für KI-Assistenten (Postgres)", (
     expect(abgleich.jahre[0]!.steuerartenDerEinnahmen).toEqual([{ steuerart: "intraCommunitySupply", anzahl: 1 }]);
     // Innergemeinschaftliche Lieferung: auch bei Ist im Monat des Belegs, nicht der Zahlung
     expect(abgleich.jahre[0]!.umsatzsteuerJeMonat).toEqual([
-      { monat: "2025-04", kz81Bemessungsgrundlage19: 0, steuer19: 0, kz86Bemessungsgrundlage7: 0, steuer7: 0, kz66Vorsteuer: 0, kz41: 1000 },
+      { monat: "2025-04", kz81Bemessungsgrundlage19: 0, steuer19: 0, kz86Bemessungsgrundlage7: 0, steuer7: 0, kz66Vorsteuer: 0, kz41: 1000, kz62: 190 },
     ]);
 
     const belege = (await run_("lexoffice_belege", { zeitraum: "2025-05", richtung: "alle", suche: "", limit: 50, offset: 0 })) as {

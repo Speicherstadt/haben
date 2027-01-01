@@ -1,13 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { FREIGEBEN_JE_AUFRUF, PRUEFEN_JE_AUFRUF } from "../../lib/freigabe.ts";
+import { datumsfrage } from "../../lib/datumspruefung.ts";
+import { datumsstand } from "../modules/buchhaltung/index.ts";
 import { authMiddleware } from "../middleware.ts";
 import { deliverSoon } from "../modules/ablage/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { loadMailSettings } from "../modules/mail/index.ts";
 import { freigabeLaeufe, freigabeLauf, gibEntwuerfeFrei, pruefeFreigabe, sendeFreigegebene } from "../modules/rechnungen/index.ts";
 import { letterIssues, loadCompany } from "../modules/stammdaten/index.ts";
-import { draftVersionSchema } from "./schemas.ts";
+import { mitVoranmeldungPruefung } from "../modules/umsatzsteuer/index.ts";
+import { draftVersionSchema, voranmeldungenSchema } from "./schemas.ts";
 
 /*
  * Entwürfe einer Quelle gemeinsam freigeben (#2638), nur für den Inhaber. Der Browser schickt einen Lauf in kleinen
@@ -23,7 +26,7 @@ export const getFreigabe = createServerFn({ method: "GET" })
   .handler(async ({ data: { quelle, datum } }) => {
     const [laeufe, mail, company] = await Promise.all([freigabeLaeufe(), loadMailSettings(), loadCompany()]);
     const gewaehlt = quelle && datum ? { quelle, datum } : laeufe[0] && { quelle: laeufe[0].quelle, datum: laeufe[0].datum };
-    const lauf = gewaehlt ? { ...gewaehlt, ...(await freigabeLauf(gewaehlt)) } : null;
+    const lauf = gewaehlt ? { ...gewaehlt, ...(await freigabeLauf(gewaehlt)), datumsfrage: datumsfrage(gewaehlt.datum, await datumsstand()) } : null;
     return { laeufe, lauf, mailBereit: mail !== null, letterIssues: letterIssues(company) };
   });
 
@@ -43,10 +46,13 @@ export const runFreigabe = createServerFn({ method: "POST" })
         .min(1)
         .max(FREIGEBEN_JE_AUFRUF),
       senden: z.boolean(),
+      ...voranmeldungenSchema.shape,
     }),
   )
-  .handler(async ({ data: { entwuerfe, ...optionen }, context }) => {
-    const ergebnis = await gibEntwuerfeFrei(context.user.id, entwuerfe, { ...optionen, umsatzStand: kleinunternehmerStand });
+  .handler(async ({ data: { entwuerfe, voranmeldungen, ...optionen }, context }) => {
+    const ergebnis = await mitVoranmeldungPruefung(voranmeldungen, () =>
+      gibEntwuerfeFrei(context.user.id, entwuerfe, { ...optionen, umsatzStand: kleinunternehmerStand }),
+    );
     if (ergebnis.some((e) => e.nummer !== null)) deliverSoon();
     return ergebnis;
   });

@@ -3,6 +3,7 @@ import { createRenderClient, RenderLimitError, RenderProcessError } from "./rend
 import type { RenderJob } from "./render-protocol.ts";
 import type { Logo } from "./types.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
+import { zeichenFehler } from "./zeichen-fehler.ts";
 
 /*
  * Setzt die eingebauten Vorlagen, immer im Render-Prozess: Endet Typst unerwartet, scheitert nur dieser eine Auftrag. Ein
@@ -41,23 +42,48 @@ export async function mitMeldung<T>(label: string, setzen: () => Promise<T>): Pr
 const setze = (template: string, data: unknown, date: string, files: RenderJob["files"]): Promise<Uint8Array> =>
   renderer.renderPdf({ workspace: TEMPLATES, main: join(TEMPLATES, template), data, files }, date);
 
-/** Eine Vorlage aus templates/ als PDF/A-3b; label steht vorn in der Meldung, files liegen nur für diesen Lauf neben der Vorlage */
-export function setzeVorlage(template: string, data: unknown, date: string, label: string, files: RenderJob["files"] = []): Promise<Uint8Array> {
-  return mitMeldung(label, () => setze(template, data, date, files));
+/**
+ * Eine Vorlage aus templates/ als PDF/A-3b; label steht vorn in der Meldung, files liegen nur für diesen Lauf neben der Vorlage.
+ * Fehlt eine Glyphe, nennt der Fehler das Zeichen und wo es in data steht (ZeichenFehler)
+ */
+export async function setzeVorlage(template: string, data: unknown, date: string, label: string, files: RenderJob["files"] = []): Promise<Uint8Array> {
+  try {
+    return await mitMeldung(label, () => setze(template, data, date, files));
+  } catch (error) {
+    throw zeichenFehler(error, data) ?? error;
+  }
+}
+
+/** Ob Typst eine Vorlage zur Probe setzt. Endete der Prozess, etwa aus Speichermangel, sagt das nichts über den Inhalt */
+async function setztProbe(label: string, setzen: () => Promise<unknown>, meldung: (ursache: string) => string): Promise<boolean> {
+  try {
+    await setzen();
+    return true;
+  } catch (error) {
+    if (!(error instanceof RenderProcessError)) return false;
+    warne(label, error);
+    throw new RenderProcessError(meldung(error.message), { cause: error });
+  }
 }
 
 /** Ob Typst das Bild in ein PDF/A einbetten kann; CMYK und beschädigte Dateien scheitern erst dabei und verhinderten sonst jedes spätere PDF */
-export async function embedsInPdf({ data, format }: Logo): Promise<boolean> {
+export function embedsInPdf({ data, format }: Logo): Promise<boolean> {
   const file = `bildprobe.${format}`;
-  try {
-    await setze("bildprobe.typ", { file }, "2026-01-01", [{ name: file, base64: Buffer.from(data).toString("base64") }]);
-    return true;
-  } catch (error) {
-    // Endete der Prozess, etwa aus Speichermangel, sagt das nichts über die Datei
-    if (!(error instanceof RenderProcessError)) return false;
-    warne("Die Bildprobe", error);
-    throw new RenderProcessError(`Das Bild ließ sich nicht prüfen: ${error.message} Bitte noch einmal versuchen oder ein kleineres Bild nehmen.`, {
-      cause: error,
-    });
-  }
+  return setztProbe(
+    "Die Bildprobe",
+    () => setze("bildprobe.typ", { file }, "2026-01-01", [{ name: file, base64: Buffer.from(data).toString("base64") }]),
+    (ursache) => `Das Bild ließ sich nicht prüfen: ${ursache} Bitte noch einmal versuchen oder ein kleineres Bild nehmen.`,
+  );
+}
+
+/**
+ * Ob Typst dieses eine Zeichen setzt, wenn nötig aus einer anderen Schrift; eine fehlende Glyphe fällt ihm erst beim Schreiben
+ * des PDF/A auf. Nur für einzelne Zeichen: Fremden Text setzt erst der Beleg, nicht schon eine Prüfung davor.
+ */
+export function characterInPdf(character: string): Promise<boolean> {
+  return setztProbe(
+    "Die Zeichenprobe",
+    () => setze("zeichenprobe.typ", { character }, "2026-01-01", []),
+    (ursache) => `Ob Haben alle Zeichen drucken kann, ließ sich nicht prüfen: ${ursache} Bitte noch einmal versuchen.`,
+  );
 }

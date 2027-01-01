@@ -2,7 +2,7 @@
 title: "Lexware Office: Steuerarten im Abgleich"
 description: >-
   Wie Haben bei Lexware Office einordnet: Privates und Gesellschafter bei GmbH und UG, Steuerarten,
-  Eingangsbelege nach § 13b und EU-Erwerbe.
+  Eingangsbelege nach § 13b, EU-Erwerbe und Einfuhrumsatzsteuer.
 ---
 
 # Abgleich bei Lexware Office
@@ -43,7 +43,7 @@ Die Steuerart einer Rechnung kommt aus Lexware Office, auch für schon abgerufen
 
 Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab.
 
-Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weichen die Kennzahlen der Ausgaben ab, etwa Kz 66. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
 
 ## Eingangsbelege nach § 13b und EU-Erwerbe
 
@@ -66,3 +66,7 @@ Dasselbe gilt für Kategorien, die nicht in der Tabelle stehen, die eine Sicheru
 Haben ordnet beim Anzeigen ein; schon hochgeladene oder abgerufene Belege brauchst du nicht neu zu holen.
 
 Hast du einen solchen Beleg bis Version 0.19.1 als [offenen Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen) übernommen, bleibt er in Haben falsch in Netto und Vorsteuer aufgeteilt; der Zahlbetrag stimmt.
+
+## Einfuhrumsatzsteuer
+
+Positionen mit der Kategorie „Einfuhrumsatzsteuer“ zählen mit ihrem Betrag in [Kz 62](https://help.lexware.de/de-form/articles/548036), auch auf einem Beleg mit anderen Positionen. Maßgeblich ist das Belegdatum, auch bei Ist-Versteuerung; Gutschriften mindern Kz 62. In den Summen des Jahres steht der Betrag bei „Ausgaben netto“, nicht bei „Vorsteuer“.

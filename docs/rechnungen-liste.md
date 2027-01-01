@@ -10,7 +10,7 @@ Unter **Rechnungen** findest du alle Rechnungen mit ihrem Status, vom Entwurf bi
 
 ## Die Liste
 
-Sie zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete, ein Papierflieger [von Hand als versendet markierte](rechnungen-versenden.md#anders-versendet).
+Sie zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete, ein Papierflieger [als versendet markierte](rechnungen-versenden.md#anders-versendet).
 
 - **Suchfeld:** filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet).
 - **Viele Rechnungen:** Die Liste zeigt höchstens 500 Rechnungen; Suche, Filter und die Zahlen darüber gelten trotzdem für alle.

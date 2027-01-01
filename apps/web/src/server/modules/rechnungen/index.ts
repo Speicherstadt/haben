@@ -77,7 +77,17 @@ export {
 export { loadRatenzahlungPdf, ratenzahlungenZu } from "./ratenzahlung-schreiben.ts";
 export { ratenzahlungMailDraft, sendRatenzahlungMail } from "./ratenzahlung-mail.ts";
 export { dunningHoldSchema, liftDunningHold, setDunningHold } from "./dunning-hold-change.ts";
-export { type ManualDispatch, manualDispatchesFor, manualDispatchSchema, markDispatched, unmarkDispatched } from "./manual-dispatch.ts";
+export {
+  type ManualDispatch,
+  manualDispatchesFor,
+  manualDispatchSchema,
+  markDispatched,
+  MarkierungError,
+  meldungMarkieren,
+  unmarkDispatched,
+  type VersandMeldung,
+  versandMeldungSchema,
+} from "./manual-dispatch.ts";
 export {
   dunningMailDraft,
   invoiceMailDraft,
@@ -93,7 +103,7 @@ export {
   sendQuoteMail,
   sendQuoteReminderMail,
 } from "./invoice-mail.ts";
-export { hatOffeneRechnungen, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
+export { uebersichtAmKontakt, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
 export { dismissUndelivered, type UndeliveredMail, undeliveredMails, undeliveredMailsOf } from "./undelivered-mail.ts";
 export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtGesendet, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
 export {
@@ -327,6 +337,7 @@ export {
 } from "./fremdkorrektur-vor-start.ts";
 export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
 export { looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+export { leseFremdeERechnung, nummerGleich, nummerVergeben, zeichenProblem, zeichenVerhindern } from "./fremdrechnung-zeichen.ts";
 export { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";

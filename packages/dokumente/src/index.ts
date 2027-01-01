@@ -21,7 +21,8 @@ export {
 export { companyFilename, invoiceFilename, namePart, type InvoiceFileFacts } from "./dateiname.ts";
 export { xmlBytes } from "./xml-bytes.ts";
 export { embedsInPdf, mitMeldung } from "./satz.ts";
-export { isPrintable } from "./printable-text.ts";
+export { codepunkte, fehlendesZeichen, ZeichenFehler, zeichenFehler, zeichenName } from "./zeichen-fehler.ts";
+export { isPrintable, unprintableCharacter } from "./printable-text.ts";
 export { briefpapierUnterlegen, pruefeBriefpapierPdf, type BriefpapierPruefung } from "./briefpapier-pdf.ts";
 export {
   asDraft,

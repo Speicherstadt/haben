@@ -1,6 +1,8 @@
 import { bewirtungsbetraege, formatDecimal, formatEuro, formatTaxRate, restLautBeleg, restNachTrinkgeld, type Cents } from "@haben/core";
 import { and, eq, gt, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { datumsfrage } from "../../../lib/datumspruefung.ts";
+import { datumsstand } from "../buchhaltung/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -86,7 +88,7 @@ async function gesellschafterFehlt(tx: Tx, doc: Document, gewaehlt: number | und
 const nochNichtBereit = (hinweise: readonly FreigabeHinweis[]) => `Noch nicht bereit: ${hinweise.map((h) => h.message).join(" ")}`;
 
 export type BuchenErgebnis = { ok: true; gebucht: boolean } | FreigabeAblehnung;
-type BuchenOptionen = { gbrPartnerNumber?: number; dubletteBestaetigt?: boolean };
+type BuchenOptionen = { gbrPartnerNumber?: number; dubletteBestaetigt?: boolean; bestaetigtesDatum?: string };
 
 /**
  * Ob der gebuchte oder wartende Stand aus der Freigabe genau dieser Version stammt: Die Zeile im Änderungsprotokoll, die
@@ -161,7 +163,7 @@ async function dublettenProblem(tx: Tx, doc: Document): Promise<FreigabeAblehnun
  * ein zweites Mal und antwortet mit gebucht: false; zwei gleichzeitige Aufrufe warten aufeinander an der Zeilensperre.
  */
 export async function belegMitVersionBuchen(actor: string, id: string, version: string, optionen: BuchenOptionen): Promise<BuchenErgebnis> {
-  const { dubletteBestaetigt, ...buchen } = optionen;
+  const { dubletteBestaetigt, bestaetigtesDatum, ...buchen } = optionen;
   try {
     return await withActor(actor, async (tx): Promise<BuchenErgebnis> => {
       const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
@@ -179,6 +181,11 @@ export async function belegMitVersionBuchen(actor: string, id: string, version: 
       if (ohneGesellschafter) return ohneGesellschafter;
       const dublette = dubletteBestaetigt ? null : await dublettenProblem(tx, doc);
       if (dublette) return dublette;
+      if (doc.documentDate && bestaetigtesDatum !== doc.documentDate) {
+        const frage = datumsfrage(doc.documentDate, await datumsstand(tx));
+        if (frage)
+          return abgelehnt("conflict", `${frage} Bestätige das Belegdatum mit confirmedDate oder ändere es.`, [{ path: "confirmedDate", message: frage }]);
+      }
       await bookDocumentIn(tx, id, buchen);
       return { ok: true, gebucht: true };
     });
@@ -191,6 +198,7 @@ export async function belegMitVersionBuchen(actor: string, id: string, version: 
 interface VorschauStand {
   version: string;
   gleicheNummer: GleicheNummer[];
+  datumsfrage: string | null;
   /** Was an den Angaben zur Bewirtung fehlt (#4055), ein Hinweis ohne Namen; null, wenn nichts fehlt */
   bewirtung: string | null;
 }
@@ -201,10 +209,11 @@ export async function belegBuchungsvorschau(id: string): Promise<(VorschauStand 
   if (!geladen) return null;
   const { document: doc, amounts, positionen } = geladen;
   const version = belegVersion(doc);
-  if (doc.lockedAt) return { version, gleicheNummer: [], bewirtung: null, problem: "Der Beleg ist schon gebucht." };
+  if (doc.lockedAt) return { version, gleicheNummer: [], datumsfrage: null, bewirtung: null, problem: "Der Beleg ist schon gebucht." };
   const stand: VorschauStand = {
     version,
     gleicheNummer: await belegeMitGleicherNummer(doc),
+    datumsfrage: doc.status === "wartend" ? null : datumsfrage(doc.documentDate, await datumsstand()),
     bewirtung: hospitalityNotice(await hospitalityVersions(id), positionen, { ...doc, amounts }),
   };
   const grund = nurImFormular(doc);

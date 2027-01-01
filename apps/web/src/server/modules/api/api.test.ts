@@ -1167,6 +1167,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen",
         "/rechnungen/extern",
         "/rechnungen/extern/{id}",
+        "/rechnungen/extern/{id}/versendet",
         "/rechnungen/nummernkreis",
         "/rechnungen/wiederkehrend",
         "/rechnungen/wiederkehrend/{id}",
@@ -1177,6 +1178,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen/{id}/mahnungen",
         "/rechnungen/{id}/mahnungen/{mahnungId}/pdf",
         "/rechnungen/{id}/pdf",
+        "/rechnungen/{id}/versendet",
         "/tags",
         "/uebersicht",
         "/webhooks",
@@ -1194,6 +1196,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(doc.paths["/kontoauszuege"]!.post!.security).toEqual([{ token: ["kontoauszuege:anlegen"] }]);
       expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
       expect(doc.paths["/rechnungen/extern"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
+      expect(doc.paths["/rechnungen/{id}/versendet"]!.post!.security).toEqual([{ token: ["rechnungen:versand-melden"] }]);
+      expect(doc.paths["/rechnungen/extern/{id}/versendet"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
       expect(doc.paths["/uebersicht"]!.get!.security).toEqual([{ token: ["uebersicht:lesen"] }]);
       expect(doc.paths["/anlagen/{id}"]!.get!.security).toEqual([{ token: ["anlagen:lesen"] }]);
       expect(doc.paths["/ist-kosten"]!.get!.security).toEqual([{ token: ["ist-kosten:lesen"] }]);

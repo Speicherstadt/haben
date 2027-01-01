@@ -324,7 +324,7 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
     const [datei] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
       values (${konto.id}, 'alte.csv', 'dkb-csv', 'alte', 1000, 0) returning id`;
     await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
-      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Alt', 'Zeile ' || n, 'alte-' || n from generate_series(1, 1000) n`;
+      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Domains GmbH', 'Zeile ' || n, 'alte-' || n from generate_series(1, 1000) n`;
     const viele = (anzahl: number) =>
       Array.from({ length: anzahl }, (_, n) => zahlung(n, "89.00", "Domains GmbH", { remittance_information: [`Rechnung ${n}`] }));
     await speichere(konto, abrufFrueher(konto, viele(1000)));
@@ -341,7 +341,7 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
     const [datei] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
       values (${konto.id}, 'viele.csv', 'dkb-csv', 'viele', 500, 0) returning id`;
     await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
-      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Domains GmbH', 'Zeile ' || n, 'viele-' || n from generate_series(1, 500) n`;
+      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Kunde ' || (n - 1), 'Zeile ' || n, 'viele-' || n from generate_series(1, 500) n`;
     const viele = Array.from({ length: 1000 }, (_, n) => zahlung(n, "89.00", `Kunde ${n}`, { remittance_information: ["Rechnung"] }));
     expect((await speichere(konto, abruf(konto, viele).input)).added).toBe(500);
     const start = performance.now();

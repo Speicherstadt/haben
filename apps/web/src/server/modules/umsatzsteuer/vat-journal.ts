@@ -60,14 +60,16 @@ interface Buchung {
  * Dazu zwei Teile von Kz 43 und 48, die die Voranmeldung im Zeitraum der Leistung anders zählt (#1312,
  * steuerfrei-nach-leistung.ts), nur aus Ketten mit dem Kennzeichen exempt_rule: `zahlungsanteil` trägt die
  * Bemessungsgrundlage an Zahlungen (bemessungAnZahlungen), `anzahlungsanteil` die Buchungen steuerfreier Anzahlungen samt
- * ihrem Steuerplan. Vorher festgeschriebene Ketten zählen wie gebucht.
+ * ihrem Steuerplan. Vorher festgeschriebene Ketten zählen wie gebucht. `nur` rechnet allein mit diesen Buchungen, etwa den
+ * neuen einer Transaktion (voranmeldung-frage.ts).
  */
 export async function kennzahlenAusDemJournal(
   period: VatPeriod,
   versteuerung: Versteuerung,
   q: Db | Tx,
+  nur?: SQL,
 ): Promise<{ kennzahlen: JournalKennzahlen; zahlungsanteil: SteuerfreiTeil; anzahlungsanteil: SteuerfreiTeil; nullsatzOhneKennzahl: Set<string> }> {
-  const buchungen = await buchungenVonBis(periodRange(period), versteuerung, q);
+  const buchungen = await buchungenVonBis(periodRange(period), versteuerung, q, nur);
   const { kennzahlenJeGruppe, zahlungsanteil, anzahlungsanteil } = summeDerBuchungen(buchungen, () => 0);
   return {
     kennzahlen: kennzahlenJeGruppe.get(0) ?? leereJournalKennzahlen(),

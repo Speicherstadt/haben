@@ -1,8 +1,8 @@
 ---
 title: "REST-API: Rechnungen festschreiben und versenden"
 description: >-
-  Entwürfe einer freigegebenen Quelle über die REST-API festschreiben und versenden, unbezahlte Entwürfe und
-  das PDF herunterladen.
+  Entwürfe einer freigegebenen Quelle über die REST-API festschreiben und versenden, unbezahlte Entwürfe,
+  den Versand durch ein anderes Programm melden und das PDF herunterladen.
 ---
 
 # Festschreiben und PDF
@@ -20,9 +20,9 @@ Festgeschrieben wird nur ein Entwurf, der
 - die Zahlungsart `bereits_bezahlt` hat ([Bereits bezahlte Rechnungen](api-rechnungen.md#bereits-bezahlte-rechnungen)), sonst `422`; das gilt auch für eine schon in Haben festgeschriebene Rechnung, die versendet werden soll. Andere Zahlungsarten nur mit dem Haken am Token ([Unbezahlte Entwürfe](#unbezahlte-entwürfe)),
 - keinen Hinweis hat, der im Editor das Festschreiben verhindert. Sonst kommt `422` mit den Hinweisen in `issues`.
 
-  Als `422` kommen auch die [Rückfragen](rechnungen-festschreiben.md#wann-haben-nachfragt) zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
+  Als `422` kommen auch die [Rückfragen](rechnungen-festschreiben.md#wann-haben-nachfragt) zum Rechnungsdatum, zur Kleinunternehmergrenze, zu 0 % auf „Regulär“ und zur Schwelle für Privatkunden in anderen EU-Ländern, die ein Token nicht bestätigen kann. `issues` gibt es nur bei den Hinweisen, jeder andere Grund für `422` steht nur in `message`.
 
-Mit `senden` braucht Haben einen [E-Mail-Zugang](einrichtung-email.md) und am Kontakt eine E-Mail-Adresse. Fehlt eins davon, kommt `422`, und nichts wird festgeschrieben. Bei `422` bleibt der Entwurf unverändert. Eine stornierte Rechnung versendet die API nicht (`422`); das geht nur in Haben.
+Mit `senden` braucht Haben einen [E-Mail-Zugang](einrichtung-email.md) und am Kontakt eine E-Mail-Adresse. Fehlt eins davon, kommt `422`, und nichts wird festgeschrieben. Bei `422` bleibt der Entwurf unverändert. Stimmt das auffällige Rechnungsdatum, schreibst du den Entwurf in Haben fest. Eine stornierte Rechnung versendet die API nicht (`422`); das geht nur in Haben.
 
 Wird die Rechnung storniert, während der Aufruf wartet und noch keine Mail gegangen ist, meldet er `fehlgeschlagen`. Ändert jemand den Entwurf zwischen Prüfung und Festschreiben, prüft Haben ihn neu; nach drei Änderungen in Folge kommt `422`.
 
@@ -40,7 +40,7 @@ Die Antwort `200` ist die Rechnung wie bei `GET /rechnungen/{id}`, dazu `festges
 | --- | --- |
 | `nicht_verlangt` | ohne `senden` |
 | `gesendet` | jetzt per E-Mail gegangen |
-| `schon_gesendet` | ist schon erfolgreich gegangen oder von Hand [als versendet markiert](rechnungen-versenden.md#anders-versendet), keine Mail |
+| `schon_gesendet` | ist schon erfolgreich gegangen oder [als versendet markiert](rechnungen-versenden.md#anders-versendet), keine Mail |
 | `fehlgeschlagen` | festgeschrieben, die Mail nicht; `versand.fehler` nennt den Grund |
 
 Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bekommt keine zweite Nummer, und eine Mail geht nur, solange noch keine erfolgreich gegangen und die Rechnung nicht als versendet markiert ist. Das gilt auch für gleichzeitige Aufrufe: Der zweite wartet, bis der Versand des ersten fertig ist.
@@ -54,6 +54,26 @@ Rechnet ein eigener Dienst im Voraus ab, etwa eine Abo-Plattform, soll die Rechn
 - Mit dem Haken schreibt das Token auch Entwürfe seiner Quelle mit `ueberweisung` oder `lastschrift` fest und versendet sie. Alle anderen Bedingungen oben gelten weiter.
 - Die Rechnung ist danach offen wie nach dem Festschreiben von Hand; bezahlt ist sie erst, wenn der [Bankabgleich](bank.md) die Zahlung zuordnet. Den Stand liest `GET /rechnungen/{id}`, das Ereignis `rechnung.bezahlt` meldet ihn ([Webhooks](webhooks.md)).
 - Der Haken gehört zum Token und lässt sich nachträglich nicht ändern: Zum Ausschalten widerrufst du das Token und legst ein neues an. Im Änderungsprotokoll stehen mit Zeitpunkt und Konto das Anlegen, die Freigabe unbezahlter Entwürfe als eigenes Ereignis (`unbezahlt-freigegeben`) und der Widerruf; die [Verfahrensdokumentation](verfahrensdokumentation.md) nennt beim Token, ob es auch unbezahlte Entwürfe festschreibt.
+
+## Versand melden
+
+Verschickt ein anderes Programm die Rechnung, erfährt Haben davon über die API und [markiert sie als versendet](rechnungen-versenden.md#anders-versendet). Haben sendet und bucht dabei nichts.
+
+```sh
+curl -s -X POST "$HABEN/rechnungen/5f3e…/versendet" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"sentOn":"2026-12-03"}'
+```
+
+| Rechnung | Aufruf | Recht |
+| --- | --- | --- |
+| festgeschrieben, eigene oder übernommene | `POST /rechnungen/{id}/versendet` | `rechnungen:versand-melden` |
+| über `POST /rechnungen/extern` eingeliefert, `{id}` wie dort | `POST /rechnungen/extern/{id}/versendet` | `rechnungen:extern` |
+
+- **Body:** `sentOn`, das Datum (nicht in der Zukunft), und optional `sentChannel`: `email` (Vorgabe), `post`, `personal` oder `other`.
+- **Wartender Eintrag:** Unter **Zu übernehmen** merkt Haben sich die Meldung und markiert die Rechnung beim Übernehmen. Stand die Mail schon beim Einliefern fest, genügt `sentOn` (und `sentChannel`) in `angaben`, auch bei einer E-Rechnung.
+- **Zweiter Aufruf:** ersetzt die Markierung, auch eine in Haben gesetzte samt Notiz. Nur wenn dieselbe Datei direkt in Haben hochgeladen und dort mit Notiz markiert wurde, bleibt sie (`409`). Steht noch eine geplante E-Mail aus, wird nicht markiert: Der Aufruf antwortet `409`, beim Einliefern mit `angaben.sentOn` bleibt `sentOn` in der Antwort `null`.
+- **Antwort:** `200`, die Rechnung oder der Eintrag mit `sentOn` und `sentChannel`. Beide stehen auch in `GET /rechnungen`, `GET /rechnungen/{id}` und `GET /rechnungen/extern/{id}`; E-Mails, die Haben selbst verschickt, nennen sie nicht.
+- **Fehler:** `404` unbekannt; `409` Entwurf, nicht über die API eingelieferter oder verworfener Eintrag oder [geplante E-Mail](rechnungen-versenden.md#später-senden); `422` fehlendes oder ungültiges Datum, Storno, Korrektur und [beim Umzug übernommene](rechnungen-fremdsystem.md#übernommene-rechnungen-aus-dem-umzug) Rechnungen.
 
 ## PDF festgeschriebener Rechnungen und Angebote
 

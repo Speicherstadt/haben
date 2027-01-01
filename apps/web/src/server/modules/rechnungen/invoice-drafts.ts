@@ -128,6 +128,7 @@ function draftValues(
     defaultKost2Id: input.defaultKost2Id ?? null,
     contactPersonId: input.contactPersonId ?? null,
     issueDate: input.issueDate,
+    dateOnFinalize: kind === "rechnung" && input.dateOnFinalize ? true : null,
     serviceFrom: input.serviceFrom,
     serviceTo: input.serviceTo,
     paymentTermDays: input.paymentTermDays,
@@ -277,6 +278,7 @@ export async function updateDraft(actor: string, id: string, proposed: DraftInpu
     const letterheadProfileId = await rechnungsentwurfMarkenprofil(tx, proposed, proposed.letterheadProfileId, draft);
     const eingabe = {
       ...proposed,
+      dateOnFinalize: proposed.dateOnFinalize ?? (draft.dateOnFinalize === true && draft.issueDate === proposed.issueDate),
       quoteId,
       replacesInvoiceId,
       // REST kann keine Kostenvorgaben setzen. Dort zählt der unter Sperre gelesene Entwurf.

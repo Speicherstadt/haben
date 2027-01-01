@@ -11,6 +11,7 @@ import { foreignInvoiceAngabenSchema } from "./fremdrechnung-angaben.ts";
 import { eindeutigeAngaben, type Eindeutig, steuerText } from "./fremdrechnung-eindeutig.ts";
 import { sphaereFehlt } from "./fremdrechnung-kostenstellen.ts";
 import { foreignInvoiceSchema, proposalOfRead, readForeignFile } from "./fremdrechnung.ts";
+import { nummerVergeben } from "./fremdrechnung-zeichen.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { passtZumKaeufer, zuordnungErlaubt } from "./passt-zum-kaeufer.ts";
 
@@ -50,8 +51,8 @@ export async function eindeutigeFremdrechnung(
     throw error;
   }
   // Dieselbe Prüfung wie beim Buchen (createTakenOverInvoice), schon für die Rückfrage; das Buchen prüft sie erneut
-  const [vergeben] = await db.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.number, ergebnis.angaben.number));
-  if (vergeben) return { eindeutig: false, nummer, grund: `Die Rechnungsnummer ${ergebnis.angaben.number} gibt es in Haben schon.` };
+  if (await nummerVergeben(db, ergebnis.angaben.number))
+    return { eindeutig: false, nummer, grund: `Die Rechnungsnummer ${ergebnis.angaben.number} gibt es in Haben schon.` };
   const [kontakt] = await db
     .select({
       name: schema.contacts.name,

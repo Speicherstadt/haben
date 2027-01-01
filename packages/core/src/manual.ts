@@ -28,6 +28,9 @@ export interface ManualLine {
    * brutto, freieBuchungPosting teilt in Netto und Steuer
    */
   taxCode?: FreierSteuerschluessel | null;
+  /** Kennungen der Kostenstellen (#4521), je Zeile eigene */
+  kost1?: string | null;
+  kost2?: string | null;
 }
 
 /** Steuerschlüssel freier Buchungen und ihr Steuersatz in Basispunkten (docs/adr/journal-als-quelle.md, Entscheidung 4) */
@@ -253,8 +256,9 @@ export function manualPostingFindings(
   const credit = lines.reduce((sum, l) => sum + l.credit, 0);
   if (debit !== credit) findings.push({ text: "Soll und Haben sind nicht gleich", folge: true });
   if (lines.length >= 2 && (!lines.some((l) => l.debit > 0) || !lines.some((l) => l.credit > 0))) findings.push({ text: "Es fehlt eine Seite", folge: true });
-  const accounts = new Set(lines.map((l) => l.account));
-  if (lines.length >= 2 && accounts.size === 1) findings.push({ text: "Soll und Haben auf demselben Konto ändern nichts", folge: true });
+  // Mit verschiedenen Kostenstellen ordnet die Buchung einen Betrag auf demselben Konto um (#4521)
+  const ziele = new Set(lines.map((l) => JSON.stringify([l.account, l.kost1 ?? null, l.kost2 ?? null])));
+  if (lines.length >= 2 && ziele.size === 1) findings.push({ text: "Soll und Haben auf demselben Konto ändern nichts", folge: true });
   if (
     // Einzelunternehmen und GbR (#639) ermitteln den Gewinn mit EÜR
     gewinnermittlung === "euer" &&
@@ -281,9 +285,21 @@ export function manualPostingIssues(
   return manualFindingTexts(manualPostingFindings(lines, kontenrahmen, rechtsform, kind, gewinnermittlung, karteAufAbrechnung, eigene));
 }
 
+/** Die gewählten Kostenstellen einer Zeile; ohne Wahl fehlen die Felder, wie bei Buchungen ohne Kostenstellen */
+const gewaehlteKost = ({ kost1, kost2 }: ManualLine) => ({ ...(kost1 ? { kost1 } : {}), ...(kost2 ? { kost2 } : {}) });
+
+/** Buchungszeile einer Zeile ohne Steuerschlüssel */
+export const manualPostingLine = (l: ManualLine): PostingLine => ({
+  account: l.account,
+  debit: l.debit,
+  credit: l.credit,
+  taxCode: null,
+  ...gewaehlteKost(l),
+});
+
 /** Buchungszeilen einer geprüften manuellen Buchung ohne Steuerschlüssel; mit Steuerschlüssel siehe freieBuchungPosting */
 export function manualPosting(lines: readonly ManualLine[]): PostingLine[] {
-  return lines.map((l) => ({ account: l.account, debit: l.debit, credit: l.credit, taxCode: null }));
+  return lines.map(manualPostingLine);
 }
 
 /** Gegenbuchung: Soll und Haben getauscht, Steuerschlüssel bleibt, die Bemessungsgrundlage dreht ihr Vorzeichen (#542) */

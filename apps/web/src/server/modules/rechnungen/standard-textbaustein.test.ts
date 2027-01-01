@@ -126,11 +126,10 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     expect((await standard())[alt.id]).toBeNull();
   });
 
-  it("lehnt einen Standard für einen Kunden und einen Kopftext für den Lieferschein ab", async () => {
+  it("lehnt einen Standard für einen Kunden ab", async () => {
     await expect(stammdaten.createTextBlock(actor, { name: "Kunde", kind: "kopf", text: "x", contactId, standardFuer: "rechnung" })).rejects.toThrow(
       /für alle Kunden/,
     );
-    await expect(baustein("kopf", "Lieferschein-Kopf", "lieferschein")).rejects.toThrow(/nur ein Fußtext/);
     expect(await sql`select id from text_blocks`).toHaveLength(0);
   });
 
@@ -207,6 +206,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     const mitText = await angenommen("Einleitung des Angebots");
     const ohneText = await angenommen("");
     await baustein("kopf", "Vielen Dank für Ihren Auftrag {nummer}.", "auftragsbestaetigung");
+    await baustein("kopf", "Wie besprochen liefern wir:", "lieferschein");
     await baustein("fuss", "Ware vollständig erhalten:", "lieferschein");
     const eigene = pdfText((await docs.confirmationPdf(mitText.id)).pdf);
     const standard = pdfText((await docs.confirmationPdf(ohneText.id)).pdf);
@@ -216,6 +216,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     expect(eigene).toContain(`Vielen Dank für Ihren Auftrag ${mitText.number}.`);
     expect(eigene).not.toContain("Einleitung des Angebots");
     expect(standard).toContain(`Vielen Dank für Ihren Auftrag ${ohneText.number}.`);
+    expect(lieferschein).toContain("Wie besprochen liefern wir:");
     expect(lieferschein).toContain("Ware vollständig erhalten:");
   }, 60_000);
 

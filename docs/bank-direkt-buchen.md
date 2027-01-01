@@ -63,6 +63,6 @@ Auch beim [Darlehen](bank-darlehen.md) wählst du KOST1 und KOST2, vorbelegt aus
 
 ### Privateinlage und Privatentnahme
 
-Auch bei **Privat** kannst du KOST1 und KOST2 wählen, in GmbH und UG bei **Gesellschafter (Verrechnungskonto)**. Beides ist freiwillig: Nichts ist vorbelegt, auch nicht aus dem Konto, und eine Sphäre braucht es nicht.
+Auch bei **Privat** kannst du KOST1 und KOST2 wählen, in GmbH und UG bei **Gesellschafter (Verrechnungskonto)**. Beides ist freiwillig: Nichts ist vorbelegt, weder aus dem Konto noch aus früheren Buchungen, und eine Sphäre braucht es nicht.
 
 Die Kennungen stehen im Journal und im DATEV-Export. Erträge und Aufwendungen [je Kostenstelle](buchhaltung-kostenstellen.md#kostenstellen-auswerten) ändern sie nicht. Mit mehreren [Betrieben](buchhaltung-betriebe-steuer.md#welche-zeile-zu-welchem-betrieb-gehört) zählt der Betrag bei den Entnahmen und Einlagen zum Betrieb der KOST1.
