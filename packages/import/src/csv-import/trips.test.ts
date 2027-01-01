@@ -150,6 +150,8 @@ describe("der eigene Export", () => {
       endKm: 180,
       destination: "Köln; Messe",
       purpose: "Termin",
+      // Der Export setzt davor einen Apostroph, damit Excel keine Formel liest
+      partner: "+Partner GmbH",
     },
     { ...none, id: "3", kind: "privat", startDate: "2027-01-06", endDate: "2027-01-06", startKm: 180, endKm: 190, reversedOn: "2027-01-08" },
     { ...none, id: "4", kind: "betriebsstaette", startDate: "2027-01-07", endDate: "2027-01-07", startKm: 200, endKm: 212, destination: "Büro" },

@@ -39,7 +39,7 @@ Auch den [CSV-Export](fahrtenbuch.md#export) von Haben liest der Import wieder e
 
 Diese Zeilen überspringt Haben, die Vorschau nennt den Grund:
 
-- **Fahrten mit 0 km**, wie sie Apps bei kurzen Strecken runden: Am Kilometerstand ändert sich nichts.
+- **Fahrten mit 0 km**, wie sie Apps bei kurzen Strecken runden, auch betriebliche: Wie von Hand braucht eine Fahrt mindestens einen Kilometer. An Kilometern und Anteil ändert sich nichts, die Fahrt selbst steht aber nur in deiner App.
 - **Stornierte Einträge und Lücken** aus dem Export von Haben.
 
 Diese lehnt es als Fehler ab, vorhandene Einträge bleiben, wie sie sind:

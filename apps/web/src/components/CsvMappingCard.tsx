@@ -1,5 +1,6 @@
 import { Field } from "./Field.tsx";
 import type { Preview } from "./CsvPreviewCard.tsx";
+import { Select } from "./Select.tsx";
 
 /* Zuordnung der Spalten beim CSV-Import (docs/csv-import.md); nach jeder Änderung rechnet die Vorschau neu */
 
@@ -10,14 +11,14 @@ function VehicleField({ vehicle, busy, onChange }: { vehicle: NonNullable<Previe
   return (
     <Field label="Fahrzeug" hint="Gilt für alle Fahrten der Datei">
       {(control) => (
-        <select {...control} value={vehicle.selected ?? ""} disabled={busy} onChange={(e) => onChange({ vehicleId: e.target.value || null })}>
-          {vehicle.selected === null && <option value="">– wählen –</option>}
-          {vehicle.options.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Select
+          {...control}
+          value={vehicle.selected}
+          placeholder="Fahrzeug wählen"
+          disabled={busy}
+          onChange={(vehicleId) => onChange({ vehicleId })}
+          options={vehicle.options.map(({ id, label }) => ({ value: id, label }))}
+        />
       )}
     </Field>
   );

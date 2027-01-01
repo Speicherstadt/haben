@@ -4,29 +4,19 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod/mini";
-import { FilePicker } from "../../components/FilePicker.tsx";
 import { csvImportNotice } from "../../components/CsvImportNotice.ts";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { useAction } from "../../lib/use-action.ts";
 import { previewCsvImportFn, runCsvImportFn } from "../../server/functions/csv-import.ts";
 import { getFastbillArticlesCsv } from "../../server/functions/fastbill.ts";
 import styles from "../../styles/auswertungen.css?url";
-import { Field } from "../../components/Field.tsx";
-import { CsvExistingArticleMode, type ExistingArticleMode } from "../../components/CsvExistingArticleMode.tsx";
+import { CsvFileCard, type CsvSettings } from "../../components/CsvFileCard.tsx";
 import type { Choices } from "../../components/CsvNameChoice.tsx";
 import { CsvMappingCard } from "../../components/CsvMappingCard.tsx";
 import { type Preview, PreviewCard } from "../../components/CsvPreviewCard.tsx";
-import { AnlageDatumFeld } from "../../components/AnlageDatumFeld.tsx";
-import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
-type Kind = "kontakte" | "artikel" | "anlagen" | "fahrten";
+type Kind = Preview["kind"];
 type ImportResult = Awaited<ReturnType<typeof runCsvImportFn>>;
-type Settings = {
-  encoding: "auto" | "utf-8" | "windows-1252";
-  delimiter: "auto" | ";" | "," | "\t";
-  stichtag: string;
-  existingArticles: ExistingArticleMode;
-};
 /** Spalten je Feld und, ohne Spalte für das Kennzeichen, das Fahrzeug der ganzen Datei */
 type Assignment = { mapping: Record<string, number | null> | null; vehicleId: string | null };
 
@@ -123,7 +113,7 @@ function CsvImport({
   const fastbillFn = useServerFn(getFastbillArticlesCsv);
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [settings, setSettings] = useState<Settings>({
+  const [settings, setSettings] = useState<CsvSettings>({
     encoding: "auto",
     delimiter: "auto",
     // Vorgabe: Beginn des laufenden Wirtschaftsjahres (#2880)
@@ -139,7 +129,7 @@ function CsvImport({
   /** Was die Vorschau zeigt; damit rechnet die nächste weiter, und damit läuft der Import */
   const current: Assignment = { mapping: preview?.mapping ?? null, vehicleId: preview?.vehicle?.selected ?? initialVehicle };
   // Die Vorschau gilt nur für die Einstellungen, mit denen sie gerechnet ist; der Import schickt die aktuellen
-  const changeSettings = (patch: Partial<Settings>) => {
+  const changeSettings = (patch: Partial<CsvSettings>) => {
     setSettings({ ...settings, ...patch });
     setPreview(null);
   };
@@ -204,56 +194,16 @@ function CsvImport({
 
   return (
     <div className="stack">
-      <form noValidate className="card stack" onSubmit={nachPruefung(onSubmit)} aria-labelledby="csv-file-heading">
-        <h2 id="csv-file-heading">Datei</h2>
-        <div className="form-grid">
-          <Field label="CSV-Datei" hint="Bis 5 MB und 5.000 Zeilen, erste Zeile mit den Spaltennamen." style={{ gridColumn: "1 / -1" }}>
-            {(control) => <FilePicker {...control} inputRef={fileRef} name="file" accept=".csv,.txt,text/csv" required />}
-          </Field>
-          <Field label="Trennzeichen">
-            {(control) => (
-              <select {...control} value={settings.delimiter} onChange={(e) => changeSettings({ delimiter: e.target.value as Settings["delimiter"] })}>
-                <option value="auto">Automatisch erkennen</option>
-                <option value=";">Semikolon</option>
-                <option value=",">Komma</option>
-                <option value={"\t"}>Tabulator</option>
-              </select>
-            )}
-          </Field>
-          <Field label="Kodierung">
-            {(control) => (
-              <select {...control} value={settings.encoding} onChange={(e) => changeSettings({ encoding: e.target.value as Settings["encoding"] })}>
-                <option value="auto">Automatisch erkennen</option>
-                <option value="utf-8">UTF-8</option>
-                <option value="windows-1252">Windows-1252 (Excel unter Windows)</option>
-              </select>
-            )}
-          </Field>
-          {kind === "anlagen" && (
-            <Field label="Erster Tag in Haben" hint="Ein Monatserster, in der Regel der 01.01. des ersten Jahres in Haben; Restbuchwert zum Vortag.">
-              {(control) => <AnlageDatumFeld {...control} value={settings.stichtag} required onChange={(wert) => changeSettings({ stichtag: wert })} />}
-            </Field>
-          )}
-          {kind === "artikel" && (
-            <CsvExistingArticleMode value={settings.existingArticles} onChange={(existingArticles) => changeSettings({ existingArticles })} />
-          )}
-        </div>
-        {fastbill && (
-          <p className="muted small" style={{ margin: 0 }}>
-            Statt einer Datei: „Aus FastBill holen“ ruft den Artikelkatalog mit dem API-Schlüssel aus dem Umzug ab, je 100 Artikel eine Anfrage.
-          </p>
-        )}
-        <div className="actions">
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            Vorschau
-          </button>
-          {fastbill && (
-            <button type="button" className="btn" disabled={busy} onClick={onFastbill}>
-              Aus FastBill holen
-            </button>
-          )}
-        </div>
-      </form>
+      <CsvFileCard
+        kind={kind}
+        fastbill={fastbill}
+        busy={busy}
+        inputRef={fileRef}
+        settings={settings}
+        onChange={changeSettings}
+        onSubmit={onSubmit}
+        onFastbill={onFastbill}
+      />
       <NoticeBanner notice={notice} />
       {preview && file && (
         <>

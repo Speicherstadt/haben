@@ -242,7 +242,7 @@ test("Fahrtenbuch: Fahrten aus CSV übernehmen, beim zweiten Mal nur die neuen",
 
   // Ohne Kennzeichen in der Datei gilt das Fahrzeug, von dem aus der Import geöffnet ist
   await hochladen(...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;`);
-  await expect(page.getByRole("combobox", { name: "Fahrzeug", exact: true })).toHaveValue(fahrzeug!);
+  await expect(page.getByRole("combobox", { name: "Fahrzeug", exact: true })).toContainText(`${name} (XX-HB 123)`);
   await expect(vorschau.getByRole("status")).toContainText("2 neu, 0 Dubletten, 1 ohne Fahrt, 1 mit Fehlern.");
   await expect(vorschau.getByRole("row").filter({ hasText: "Zweck fehlt" })).toContainText("Fehler");
   expect(await axeVerstoesse(page)).toEqual([]);

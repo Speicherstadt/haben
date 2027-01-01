@@ -1,6 +1,6 @@
 import { formatKm, GAP_LABEL, TRIP_KIND_LABEL, TRIP_KINDS, type TripKind, type TripSpan } from "@haben/core";
 import { normalizeText } from "../text.ts";
-import { type ColumnMapping, type ImportField, normalizeColumnName, rowReader } from "./mapping.ts";
+import { type ColumnMapping, type ImportField, normalizeColumnName, rowReader, withoutFormulaGuard } from "./mapping.ts";
 import type { RowCandidate } from "./plan.ts";
 import type { CsvTable } from "./read.ts";
 import { type Parsed, parseImportDate } from "./values.ts";
@@ -98,7 +98,7 @@ function skipReason(read: Reader, kind: Parsed<TripKind>, startKm: Parsed<number
 
 /** Die Angaben, die Haben zur Art speichert, wie im Formular (trip-schema.ts); alles andere aus der Datei bleibt draußen */
 function textsFor(kind: TripKind, read: Reader): Pick<TripRow, "destination" | "detour" | "purpose" | "partner"> {
-  const text = (key: string) => normalizeText(read.text(key));
+  const text = (key: string) => normalizeText(withoutFormulaGuard(read.text(key)));
   const none = { destination: "", detour: "", purpose: "", partner: "" };
   if (kind === "privat" || kind === "stand") return none;
   if (kind === "betriebsstaette") return { ...none, destination: text("destination") };
