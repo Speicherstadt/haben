@@ -201,7 +201,8 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
       ...(invoice ? { number: invoice.number, issueDate: invoice.issueDate } : {}),
       date: draft.issueDate,
       deliveryDate: draft.deliveryDate,
-      serviceFrom: invoice?.serviceFrom ?? null,
+      // wie bei der Bestätigung (delivery-notes.ts): ein eigenes Lieferdatum steht ohne Leistungszeitraum
+      serviceFrom: invoice && draft.deliveryDate === invoice.serviceTo ? invoice.serviceFrom : null,
       // Aus der Rechnung wie auf ihr, nur Name und Anschrift von heute (deliveryNoteContent)
       // Ohne Rechnung mit Gestaltung und Zahlungskonto des Standardprofils (#245)
       seller: invoice?.seller ?? (await draftSeller(q, await loadCompany(q), { bankverbindungId: null })),
