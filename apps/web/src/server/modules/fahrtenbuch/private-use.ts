@@ -134,7 +134,8 @@ export async function privateUsePlan(q: Db | Tx, vehicle: Vehicle, input: Privat
   if (summary.total === 0) throw new TripLogError(`Im Fahrtenbuch stehen für ${periodLabel(input)} keine Kilometer.`);
   const { business, total, unrecorded } = summary;
 
-  const firstTrip = entries.flatMap((e) => (e.reversedOn === null ? [e.startDate] : [])).sort()[0] ?? lastDay;
+  // Ein Kilometerstand ohne Fahrt zählt nicht; eine Lücke danach rechnet Haben wie bei jedem Fahrzeug
+  const firstTrip = entries.flatMap((e) => (e.reversedOn === null && e.kind !== "stand" ? [e.startDate] : [])).sort()[0] ?? lastDay;
   const { depreciation, acquisition } = await assetCosts(q, vehicle, input, regular, firstTrip);
   const use = tripLogPrivateUse({ costs: input.costs, depreciation, acquisition, costShare: input.costShare, km: { business, total } });
   const alreadyBooked = sumOf(booked);

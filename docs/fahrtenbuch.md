@@ -108,7 +108,7 @@ Haben bucht zum 31. Dezember nur den Unterschied, der auch negativ sein kann. In
 ### Eine Methode je Fahrzeug und Jahr
 
 - Ist die Anlage oder das gemietete Fahrzeug verknüpft und gilt dort die 1-%-Regel, lehnt Haben den Privatanteil ab. Umgekehrt lässt sich die 1-%-Regel dort nicht einschalten, solange ein Privatanteil gebucht ist.
-- Ist die verknüpfte Anlage im Jahr noch [im Bau](anlagen.md#anlage-im-bau), lehnt Haben den Privatanteil ebenfalls ab; er zählt erst ab dem Jahr der Fertigstellung. Stehen im Zeitraum Fahrten vor dem Tag der Fertigstellung, lehnt Haben ihn auch danach ab: Prüf dann das Datum der Fertigstellung oder die Fahrten. Beginnt der Zeitraum vor der Fertigstellung, trägst du nur die Kosten ab ihrem Tag ein; Haben sucht sie nicht selbst zusammen.
+- Ist die verknüpfte Anlage im Jahr noch [im Bau](anlagen.md#anlage-im-bau), lehnt Haben den Privatanteil ebenfalls ab; er zählt erst ab dem Jahr der Fertigstellung. Stehen im Zeitraum Fahrten vor dem Tag der Fertigstellung, lehnt Haben ihn auch danach ab: Prüf dann das Datum der Fertigstellung oder die Fahrten. Eine Fahrt am Tag der Fertigstellung zählt schon mit, ein Kilometerstand ohne Fahrt davor nicht; eine Lücke zwischen ihm und der ersten Fahrt zählt wie sonst als privat. Beginnt der Zeitraum vor der Fertigstellung, trägst du nur die Kosten ab ihrem Tag ein; Haben sucht sie nicht selbst zusammen.
 - Ohne Verknüpfung kann Haben das nicht prüfen, und die AfA fehlt in der Rechnung.
 - Ein geleastes Fahrzeug, für das du das Fahrtenbuch nutzt, trägst du nicht unter [Gemietete und geleaste Fahrzeuge](anlagen-leasing.md#gemietete-und-geleaste-fahrzeuge) ein: Dort rechnet Haben immer nach der 1-%-Regel.
 
