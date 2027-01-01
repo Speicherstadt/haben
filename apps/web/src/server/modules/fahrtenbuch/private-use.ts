@@ -76,14 +76,23 @@ async function additionsWithInputVat(q: Db | Tx, { additions }: Pick<Asset, "add
   return additions.filter((_, i) => flags[i]);
 }
 
-/** AfA und Anschaffungskosten der verknüpften Anlage im Zeitraum; ohne Anlage beides 0 */
-async function assetCosts(q: Db | Tx, vehicle: Vehicle, input: PrivateUseInput, regular: readonly number[]) {
+/**
+ * AfA und Anschaffungskosten der verknüpften Anlage im Zeitraum; ohne Anlage beides 0. `firstTrip` ist der Tag der ersten
+ * Fahrt im Zeitraum.
+ */
+async function assetCosts(q: Db | Tx, vehicle: Vehicle, input: PrivateUseInput, regular: readonly number[], firstTrip: string) {
   if (!vehicle.assetId) return { depreciation: 0, acquisition: 0 };
   await assertOnlyVehicleOfAsset(q, vehicle.id, vehicle.assetId, input.year);
   const asset = (await listAssets(input.year, q)).find((a) => a.id === vehicle.assetId)!;
   // Eine Anlage im Bau hat bis zur Fertigstellung weder AfA noch Privatnutzung (updateAsset); das Jahr davor bleibt ohne (#3466)
   if (asset.construction) {
     throw new TripLogError(`„${asset.name}“ ist ${input.year} noch im Bau. Einen Privatanteil mit der Anlage gibt es erst ab dem Jahr der Fertigstellung.`);
+  }
+  // Vor der Fertigstellung ließ sich das Fahrzeug nicht nutzen; Fahrten davor zählten sonst im Anteil mit (#3466)
+  if (asset.completionDate && firstTrip < asset.completionDate) {
+    throw new TripLogError(
+      `„${asset.name}“ ist erst am ${formatDate(asset.completionDate)} fertiggestellt. Fahrten davor passen nicht zu einem Fahrzeug im Bau; prüfe das Datum der Fertigstellung oder die Fahrten.`,
+    );
   }
   if (asset.afaPlanFehler) throw new TripLogError(`Die AfA von „${asset.name}“ lässt sich nicht rechnen: ${asset.afaPlanFehler}`);
   if (input.costShare !== 10_000 && !reducedCostsPossible(asset.acquisitionDate)) {
@@ -121,11 +130,12 @@ export async function privateUsePlan(q: Db | Tx, vehicle: Vehicle, input: Privat
   }
 
   const lastDay = lastDayOfPeriod(input);
-  const { summary } = await tripLog(vehicle.id, daysOfPeriod(input), q);
+  const { entries, summary } = await tripLog(vehicle.id, daysOfPeriod(input), q);
   if (summary.total === 0) throw new TripLogError(`Im Fahrtenbuch stehen für ${periodLabel(input)} keine Kilometer.`);
   const { business, total, unrecorded } = summary;
 
-  const { depreciation, acquisition } = await assetCosts(q, vehicle, input, regular);
+  const firstTrip = entries.flatMap((e) => (e.reversedOn === null ? [e.startDate] : [])).sort()[0] ?? lastDay;
+  const { depreciation, acquisition } = await assetCosts(q, vehicle, input, regular, firstTrip);
   const use = tripLogPrivateUse({ costs: input.costs, depreciation, acquisition, costShare: input.costShare, km: { business, total } });
   const alreadyBooked = sumOf(booked);
   const lines: PostingLine[] = tripLogPrivateUsePosting(use, isZmJahr(input) ? booked : [], company.kontenrahmen);
