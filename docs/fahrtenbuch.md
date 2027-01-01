@@ -1,8 +1,8 @@
 ---
 title: "Fahrtenbuch: Kilometer und betrieblicher Anteil"
 description: >-
-  Fahrten je Fahrzeug mit Kilometerstand festhalten, betrieblichen Anteil ausrechnen, den Privatanteil
-  mit den tatsächlichen Kosten buchen, als CSV und PDF ausgeben.
+  Fahrten je Fahrzeug mit Kilometerstand festhalten oder importieren, betrieblichen Anteil ausrechnen, den
+  Privatanteil mit den tatsächlichen Kosten buchen, als CSV und PDF ausgeben.
 ---
 
 # Fahrtenbuch
@@ -44,6 +44,10 @@ An deren Buchungen ändert das nichts, beim [Privatanteil](#privatanteil-buchen)
 - **Geschäftspartner:** Haben schlägt deine [Kontakte](kontakte.md) vor, ein freier Text geht auch. Gespeichert wird nur der Text, ohne Verbindung zum Kontakt.
 
 Überschneiden sich die Kilometerstände mit einem anderen Eintrag oder passen die Tage nicht zur Reihenfolge, lehnt Haben den Eintrag ab und nennt den anderen.
+
+### Fahrten aus einer App oder Tabelle
+
+Führst du dein Fahrtenbuch in einer App oder Tabelle, übernimmst du die Fahrten mit **⋯ › CSV importieren** ([Fahrten importieren](csv-import-fahrten.md)). Du kannst denselben Zeitraum mehrmals hochladen: Was schon im Fahrtenbuch steht, überspringt Haben.
 
 ## Korrigieren
 
@@ -129,4 +133,3 @@ Haben bucht zum 31. Dezember nur den Unterschied, der auch negativ sein kann. In
 - Die 1-%-Regel gilt an einer Anlage für alle Jahre. Ist dort schon AfA oder ein Privatanteil gebucht, lässt sie sich weder ein- noch ausschalten. Ein Wechsel der Methode geht dann auch zum nächsten Jahr nicht.
 - In der GbR trifft eine Buchung einen Gesellschafter. Nutzen mehrere dasselbe Fahrzeug privat, teilt Haben den Privatanteil nicht zwischen ihnen auf.
 - Nach einem Tausch des Tachos legst du das Fahrzeug neu an: Einen niedrigeren Kilometerstand an einem späteren Tag lehnt Haben ab.
-- Fahrten aus einer App oder Tabelle kannst du nicht importieren.

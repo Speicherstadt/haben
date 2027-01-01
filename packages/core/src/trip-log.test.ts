@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 import type { Rechtsform } from "./rechtsform.ts";
-import { formatKm, isLateTrip, tripConflict, tripGaps, tripLogLines, tripLogSummary, type TripSpan, type TripKind } from "./trip-log.ts";
+import { formatKm, isLateTrip, tripConflict, tripConflictFinder, tripGaps, tripLogLines, tripLogSummary, type TripSpan, type TripKind } from "./trip-log.ts";
 
 /* Fahrtenbuch (#1092): Kilometerstände, Lücken und Anteile. Alle Fahrten sind erfunden. */
 
@@ -56,6 +56,57 @@ describe("tripConflict: Kilometerstände und Tage folgen aufeinander", () => {
 
   it("prüft auch gegen Einträge in beliebiger Reihenfolge", () => {
     expect(tripConflict([...entries].reverse(), trip(10_070, 10_090, "2026-01-06"))).toEqual({ reason: "km", entry: entries[1] });
+  });
+});
+
+describe("tripConflictFinder: viele Fahrten gegen dieselben Einträge", () => {
+  // Die Regel in Worten: Kilometer überschneiden sich nicht, und ein höherer Stand liegt nicht an einem früheren Tag
+  const fits = (a: TripSpan, b: TripSpan): boolean => {
+    const first = a.endKm <= b.startKm;
+    const second = b.endKm <= a.startKm;
+    return (first && second) || (first && a.endDate <= b.startDate) || (second && b.endDate <= a.startDate);
+  };
+  /** Zufallszahlen mit festem Startwert (mulberry32), damit ein Fehler sich wiederholen lässt */
+  const random = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    const a = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    const b = (a + Math.imul(a ^ (a >>> 7), 61 | a)) ^ a;
+    return ((b ^ (b >>> 14)) >>> 0) / 2 ** 32;
+  };
+  const randomTrip = (next: () => number) => {
+    const pick = (size: number) => Math.floor(next() * size);
+    const km = pick(12);
+    const day = 1 + pick(7);
+    const date = (d: number) => `2026-01-0${d}`;
+    return pick(3) === 0 ? reading(km, date(day)) : trip(km, km + 1 + pick(4), date(day), date(day + pick(2)));
+  };
+
+  it("findet genau dann einen Widerspruch, wenn es einen gibt, auch wenn die Einträge einander widersprechen", () => {
+    const next = random(4635);
+    const found = Array.from({ length: 5_000 }, () => {
+      const entries = Array.from({ length: Math.floor(next() * 7) }, () => randomTrip(next));
+      const added = randomTrip(next);
+      const conflict = tripConflictFinder(entries)(added);
+      expect(conflict !== null, JSON.stringify({ entries, added })).toBe(entries.some((entry) => !fits(entry, added)));
+      if (conflict) expect(fits(conflict.entry, added)).toBe(false);
+      return conflict;
+    });
+    expect(found.filter((conflict) => conflict === null).length).toBeGreaterThan(500);
+    expect(new Set(found.map((conflict) => conflict?.reason))).toEqual(new Set([undefined, "km", "date"]));
+  });
+
+  it("vergleicht einen Eintrag nicht mit sich selbst, aber mit einem gleichen", () => {
+    const next = random(1092);
+    for (const _ of Array.from({ length: 2_000 })) {
+      const entries = Array.from({ length: 1 + Math.floor(next() * 7) }, () => randomTrip(next));
+      const find = tripConflictFinder(entries);
+      for (const added of entries) {
+        const expected = entries.some((entry) => entry !== added && !fits(entry, added));
+        const conflict = find(added);
+        expect(conflict !== null, JSON.stringify({ entries, added })).toBe(expected);
+        expect(conflict?.entry).not.toBe(added);
+      }
+    }
   });
 });
 

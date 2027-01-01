@@ -14,11 +14,12 @@ import styles from "../../styles/auswertungen.css?url";
 import { Field } from "../../components/Field.tsx";
 import { CsvExistingArticleMode, type ExistingArticleMode } from "../../components/CsvExistingArticleMode.tsx";
 import type { Choices } from "../../components/CsvNameChoice.tsx";
+import { CsvMappingCard } from "../../components/CsvMappingCard.tsx";
 import { type Preview, PreviewCard } from "../../components/CsvPreviewCard.tsx";
 import { AnlageDatumFeld } from "../../components/AnlageDatumFeld.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
-type Kind = "kontakte" | "artikel" | "anlagen";
+type Kind = "kontakte" | "artikel" | "anlagen" | "fahrten";
 type ImportResult = Awaited<ReturnType<typeof runCsvImportFn>>;
 type Settings = {
   encoding: "auto" | "utf-8" | "windows-1252";
@@ -26,22 +27,27 @@ type Settings = {
   stichtag: string;
   existingArticles: ExistingArticleMode;
 };
+/** Spalten je Feld und, ohne Spalte für das Kennzeichen, das Fahrzeug der ganzen Datei */
+type Assignment = { mapping: Record<string, number | null> | null; vehicleId: string | null };
 
 export const Route = createFileRoute("/_app/csv-import")({
   // quelle=fastbill: Artikel aus dem Umzug aus FastBill statt aus einer Datei (docs/fastbill.md#artikel)
   validateSearch: z.object({
-    art: z.optional(z.enum(["kontakte", "artikel", "anlagen"])),
+    art: z.optional(z.enum(["kontakte", "artikel", "anlagen", "fahrten"])),
     quelle: z.optional(z.enum(["fastbill"])),
     stichtag: z.optional(z.iso.date()),
+    // Vorschlag für Fahrten ohne Kennzeichen in der Datei, vom Fahrtenbuch aus das gezeigte Fahrzeug
+    fahrzeug: z.optional(z.uuid()),
   }),
   head: () => ({ meta: [{ title: tabTitel("CSV-Import") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: CsvImportPage,
 });
 
-const KINDS: { kind: Kind; label: string; list: "/kontakte" | "/artikel" | "/anlagen"; back: string; singular: string; plural: string }[] = [
+const KINDS: { kind: Kind; label: string; list: "/kontakte" | "/artikel" | "/anlagen" | "/fahrtenbuch"; back: string; singular: string; plural: string }[] = [
   { kind: "kontakte", label: "Kontakte", list: "/kontakte", back: "Zu den Kontakten", singular: "Kontakt", plural: "Kontakte" },
   { kind: "artikel", label: "Artikel", list: "/artikel", back: "Zum Artikelkatalog", singular: "Artikel", plural: "Artikel" },
   { kind: "anlagen", label: "Anlagen", list: "/anlagen", back: "Zum Anlagenverzeichnis", singular: "Anlage", plural: "Anlagen" },
+  { kind: "fahrten", label: "Fahrten", list: "/fahrtenbuch", back: "Zum Fahrtenbuch", singular: "Fahrt", plural: "Fahrten" },
 ];
 
 const INTRO: Record<Kind, string> = {
@@ -50,10 +56,12 @@ const INTRO: Record<Kind, string> = {
   artikel: "Artikel und Leistungen mit Preis, Einheit und Steuersatz übernehmen, etwa aus „Produkte und Services“ von Lexware Office.",
   anlagen:
     "Anlagen aus der bisherigen Buchhaltung mit dem Restbuchwert zum Vortag übernehmen, wie unter „Anlage übernehmen“. Der Import bucht nichts; die Eröffnung bucht Haben mit der ersten AfA.",
+  fahrten:
+    "Fahrten mit Kilometerstand zu Beginn und am Ende übernehmen, etwa aus einer Fahrtenbuch-App oder einer Tabelle. Was schon im Fahrtenbuch steht, überspringt Haben: Erst ein Quartal und später das ganze Jahr hochzuladen ergibt keine doppelten Fahrten.",
 };
 
 function CsvImportPage() {
-  const { art, quelle, stichtag } = Route.useSearch();
+  const { art, quelle, stichtag, fahrzeug } = Route.useSearch();
   const kind: Kind = art ?? "kontakte";
   const meta = KINDS.find((k) => k.kind === kind)!;
   const initialCutoff = kind === "anlagen" ? stichtag : undefined;
@@ -62,7 +70,7 @@ function CsvImportPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <Link to={meta.list}>{meta.label}</Link> › Import
+            <Link to={meta.list}>{kind === "fahrten" ? "Fahrtenbuch" : meta.label}</Link> › Import
           </div>
           <h1>CSV-Import</h1>
         </div>
@@ -86,12 +94,28 @@ function CsvImportPage() {
         {INTRO[kind]}
       </p>
       {/* Neu aufbauen beim Wechsel der Art: Zuordnung und Vorschau gehören zur Art */}
-      <CsvImport key={`${kind}:${initialCutoff ?? ""}`} kind={kind} fastbill={kind === "artikel" && quelle === "fastbill"} initialCutoff={initialCutoff} />
+      <CsvImport
+        key={`${kind}:${initialCutoff ?? ""}`}
+        kind={kind}
+        fastbill={kind === "artikel" && quelle === "fastbill"}
+        initialCutoff={initialCutoff}
+        initialVehicle={fahrzeug ?? null}
+      />
     </>
   );
 }
 
-function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: boolean; initialCutoff: string | undefined }) {
+function CsvImport({
+  kind,
+  fastbill,
+  initialCutoff,
+  initialVehicle,
+}: {
+  kind: Kind;
+  fastbill: boolean;
+  initialCutoff: string | undefined;
+  initialVehicle: string | null;
+}) {
   const meta = KINDS.find((k) => k.kind === kind)!;
   const { wirtschaftsjahrBeginn } = Route.useRouteContext();
   const previewFn = useServerFn(previewCsvImportFn);
@@ -110,13 +134,17 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
   // Je Vorschlag aus DATEV-Stammdaten (erste Zeile) und je Kontakt mit gleicher E-Mail-Adresse die Wahl; fehlt die Zeile, wird sie übersprungen
   const [choices, setChoices] = useState<Choices>(new Map());
   const { busy, notice, setNotice, run } = useAction();
+  /** Ohne Zuordnung schlägt Haben die Spalten vor */
+  const suggested: Assignment = { mapping: null, vehicleId: initialVehicle };
+  /** Was die Vorschau zeigt; damit rechnet die nächste weiter, und damit läuft der Import */
+  const current: Assignment = { mapping: preview?.mapping ?? null, vehicleId: preview?.vehicle?.selected ?? initialVehicle };
   // Die Vorschau gilt nur für die Einstellungen, mit denen sie gerechnet ist; der Import schickt die aktuellen
   const changeSettings = (patch: Partial<Settings>) => {
     setSettings({ ...settings, ...patch });
     setPreview(null);
   };
 
-  const send = (fn: typeof previewFn | typeof importFn, chosen: File, mapping: Record<string, number | null> | null) => {
+  const send = (fn: typeof previewFn | typeof importFn, chosen: File, { mapping, vehicleId }: Assignment) => {
     const form = new FormData();
     form.set("file", chosen);
     const options = {
@@ -125,6 +153,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
       delimiter: settings.delimiter,
       mapping,
       stichtag: kind === "anlagen" ? settings.stichtag : null,
+      vehicleId,
       confirm: [...choices].flatMap(([line, choice]) => (choice === "zuordnen" ? [line] : [])),
       createNew: [...choices].flatMap(([line, choice]) => (choice === "neu" ? [line] : [])),
       existingArticles: settings.existingArticles,
@@ -133,9 +162,9 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
     return fn({ data: form });
   };
 
-  const showPreview = (chosen: File, mapping: Record<string, number | null> | null) =>
+  const showPreview = (chosen: File, assignment: Assignment) =>
     void run(async () => {
-      setPreview((await send(previewFn, chosen, mapping)) as Preview);
+      setPreview((await send(previewFn, chosen, assignment)) as Preview);
       setChoices(new Map());
     });
 
@@ -147,7 +176,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
       return;
     }
     setFile(chosen);
-    showPreview(chosen, null);
+    showPreview(chosen, suggested);
   };
 
   // Die CSV aus FastBill geht wie eine gewählte Datei durch Vorschau und Import
@@ -156,7 +185,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
       const { csv, filename, count } = await fastbillFn();
       const chosen = new File([csv], filename, { type: "text/csv" });
       setFile(chosen);
-      setPreview((await send(previewFn, chosen, null)) as Preview);
+      setPreview((await send(previewFn, chosen, suggested)) as Preview);
       setChoices(new Map());
       setNotice({ tone: "info", text: `${count} Artikel aus FastBill geholt. Prüf die Vorschau; übernommen wird erst mit dem Knopf darunter.` });
     });
@@ -164,7 +193,7 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
   const onImport = () => {
     if (!file || !preview) return;
     void run(async () => {
-      const result = (await send(importFn, file, preview.mapping)) as ImportResult;
+      const result = (await send(importFn, file, current)) as ImportResult;
       setPreview(null);
       setNotice({
         tone: "ok",
@@ -228,43 +257,10 @@ function CsvImport({ kind, fastbill, initialCutoff }: { kind: Kind; fastbill: bo
       <NoticeBanner notice={notice} />
       {preview && file && (
         <>
-          {preview.source === "csv" && <MappingCard preview={preview} busy={busy} onChange={(mapping) => showPreview(file, mapping)} />}
+          {preview.source === "csv" && <CsvMappingCard preview={preview} busy={busy} onChange={(change) => showPreview(file, { ...current, ...change })} />}
           <PreviewCard preview={preview} busy={busy} meta={meta} onImport={onImport} choices={choices} onChoose={setChoices} />
         </>
       )}
     </div>
-  );
-}
-
-function MappingCard({ preview, busy, onChange }: { preview: Preview; busy: boolean; onChange: (mapping: Record<string, number | null>) => void }) {
-  return (
-    <section className="card stack" aria-labelledby="csv-mapping-heading">
-      <h2 id="csv-mapping-heading">Spalten zuordnen</h2>
-      <p className="small muted" style={{ margin: 0 }}>
-        Erkannt: {preview.encoding}, {preview.delimiter}, {preview.header.length} Spalten. Haben schlägt die Zuordnung nach den Spaltennamen vor; ändere sie
-        hier, die Vorschau rechnet neu.
-      </p>
-      <div className="form-grid">
-        {preview.fields.map((field) => (
-          <Field label={field.label} hint={field.hint && field.hint} key={field.key}>
-            {(control) => (
-              <select
-                {...control}
-                value={preview.mapping[field.key] ?? ""}
-                disabled={busy}
-                onChange={(e) => onChange({ ...preview.mapping, [field.key]: e.target.value === "" ? null : Number(e.target.value) })}
-              >
-                <option value="">– nicht übernehmen –</option>
-                {preview.header.map((name, index) => (
-                  <option key={index} value={index}>
-                    {name || `Spalte ${index + 1}`}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        ))}
-      </div>
-    </section>
   );
 }

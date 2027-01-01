@@ -9,8 +9,8 @@ import { fokusAuf, gehe } from "./warten.ts";
 
 /*
  * Fahrtenbuch (#1092): Fahrzeug anlegen, Kilometerstand und Fahrten eintragen, Lücke füllen, stornieren, als CSV laden, den
- * Privatanteil buchen. Nur diese Datei legt Fahrzeuge an; löschen lassen sie sich nicht, eine Wiederholung nimmt deshalb ein
- * weiteres. Alle Angaben sind erfunden.
+ * Privatanteil buchen, Fahrten aus CSV übernehmen (#4635). Nur diese Datei legt Fahrzeuge an; löschen lassen sie sich
+ * nicht, eine Wiederholung nimmt deshalb ein weiteres. Alle Angaben sind erfunden.
  */
 
 test.use({ storageState: SESSION });
@@ -217,4 +217,45 @@ test("Fahrtenbuch: Privatanteil berechnen, buchen und stornieren", async ({ page
   await bestaetigen(page, "Stornieren");
   await expect(zeileGebucht.getByText("Storniert", { exact: true })).toBeVisible();
   await fokusAuf(page, page.getByRole("status").filter({ hasText: /^Privatanteil für .* storniert\.$/ }));
+});
+
+test("Fahrtenbuch: Fahrten aus CSV übernehmen, beim zweiten Mal nur die neuen", async ({ page }, testInfo) => {
+  const name = `E2E Import ${testInfo.retry + 1}`;
+  await gehe(page, SEITE);
+  await fahrzeugAnlegen(page, name);
+  await page.getByRole("button", { name: "Aktionen für das Fahrtenbuch" }).click();
+  await page.getByRole("menuitem", { name: "CSV importieren", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "Was importieren" }).getByRole("link", { name: "Fahrten", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const fahrzeug = new URL(page.url()).searchParams.get("fahrzeug");
+
+  const tag = formatDate(HEUTE);
+  const fahrten = [`${tag};20000;20040;Geschäftlich;Musterstadt;Workshop`, `${tag};20040;20060;Privat;;`, `${tag};20060;20060;Privat;;`];
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const hochladen = async (...zeilen: string[]) => {
+    const buffer = Buffer.from(["Datum;km von;km bis;Fahrtart;Ziel;Zweck", ...zeilen].join("\r\n"));
+    await page.getByLabel("CSV-Datei").setInputFiles({ name: "fahrten.csv", mimeType: "text/csv", buffer });
+    await page.getByRole("button", { name: "Vorschau", exact: true }).click();
+  };
+
+  // Ohne Kennzeichen in der Datei gilt das Fahrzeug, von dem aus der Import geöffnet ist
+  await hochladen(...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;`);
+  await expect(page.getByRole("combobox", { name: "Fahrzeug", exact: true })).toHaveValue(fahrzeug!);
+  await expect(vorschau.getByRole("status")).toContainText("2 neu, 0 Dubletten, 1 ohne Fahrt, 1 mit Fehlern.");
+  await expect(vorschau.getByRole("row").filter({ hasText: "Zweck fehlt" })).toContainText("Fehler");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await vorschau.getByRole("button", { name: "2 Fahrten übernehmen" }).click();
+  await expect(page.getByText("2 Fahrten übernommen, 1 Zeile ohne Fahrt und 1 fehlerhafte Zeile übersprungen.")).toBeVisible();
+
+  await hochladen(...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;Abnahme`);
+  await expect(vorschau.getByRole("row").filter({ hasText: `Gibt es schon (Fahrzeug ${name})` })).toHaveCount(2);
+  await vorschau.getByRole("button", { name: "1 Fahrt übernehmen" }).click();
+  await expect(page.getByText("1 Fahrt übernommen, 2 Dubletten und 1 Zeile ohne Fahrt übersprungen.")).toBeVisible();
+
+  await gehe(page, `${SEITE}&fahrzeug=${fahrzeug}`);
+  await expect(eintraege(page).getByRole("row").filter({ hasText: "Musterstadt" })).toHaveCount(2);
+  await expect(zeile(page, "Privatfahrt")).toHaveCount(1);
+  await expect(anteil(page)).toHaveText("80\u00a0%");
 });
