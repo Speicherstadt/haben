@@ -3,10 +3,11 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { DocumentKind } from "../../storage.ts";
 import { ANTHROPIC_FORMAT } from "./extraction-anthropic-format.ts";
 import { extractWithAnthropic } from "./extraction-anthropic.ts";
+import { CLAUDE_PDF, estimateTokens, limitGate, NO_LIMITS } from "./extraction-limits.ts";
 import { extractWithOpenAiCompatible } from "./extraction-openai.ts";
 import { EXTRACTION_INSTRUCTIONS } from "./extraction-schema.ts";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
-import { completion } from "./test-ki-dienst.ts";
+import { completion, startTestService } from "./test-ki-dienst.ts";
 import { textPdf } from "./test-text-pdf.ts";
 
 /*
@@ -32,18 +33,16 @@ const SEITENBILD = 1_568;
 /** Die längste Antwort auf eine Rechnung mit wenigen Zeilen, auf einen Kassenbon als Foto und auf 60 Zeilen */
 const ANTWORT = { rechnung: 1_739, kassenbon: 1_982, sechzigZeilen: 4_527 };
 
-/** Bis zur Schätzung auslesen; `tor` bekommt sie und bricht ab, gesendet wird nie */
-async function nurSchaetzen(bytes: Uint8Array, kind: DocumentKind) {
-  const tor = vi.fn(async (_tokens: number) => {
+const CONFIG = { provider: "anthropic", model: "claude-test", apiKey: "test" } as const;
+
+/** Die geschätzten Tokens; gesendet wird nichts */
+async function geschaetzt(bytes: Uint8Array, kind: DocumentKind): Promise<number> {
+  const tor = vi.fn(async (_tokens: number | null) => {
     throw new Error("nur schätzen");
   });
-  const fehler: unknown = await extractWithAnthropic({ provider: "anthropic", model: "claude-test", apiKey: "test" }, bytes, kind, tor).catch((e) => e);
-  return { fehler, tokens: tor.mock.calls[0]?.[0] };
-}
-
-async function geschaetzt(bytes: Uint8Array, kind: DocumentKind): Promise<number> {
-  const { tokens } = await nurSchaetzen(bytes, kind);
-  expect(tokens).toBeDefined();
+  await expect(extractWithAnthropic(CONFIG, bytes, kind, tor)).rejects.toThrow("nur schätzen");
+  const tokens = tor.mock.calls[0]![0];
+  expect(tokens).not.toBeNull();
   return tokens!;
 }
 
@@ -63,6 +62,15 @@ describe("Anthropic: geschätzte Tokens", () => {
     expect(await geschaetzt(new Uint8Array([0xff, 0xd8, 0xff]), "jpeg")).toBeGreaterThanOrEqual(FEST + GROSSES_FOTO + ANTWORT.kassenbon);
   });
 
+  it("zählen ein Foto mit dem Höchstwert für Bilder, nicht mit dem für die Seite eines PDFs", async () => {
+    const foto = await geschaetzt(new Uint8Array([0xff, 0xd8, 0xff]), "jpeg");
+    expect(foto - (await geschaetzt(textPdf([""]), "pdf"))).toBeGreaterThanOrEqual(GROSSES_FOTO - SEITENBILD);
+  });
+
+  it("decken allein für die Antwort die längste gemessene", () => {
+    expect(estimateTokens(CLAUDE_PDF, { textChars: 0, images: 0 })).toBeGreaterThanOrEqual(ANTWORT.sechzigZeilen);
+  });
+
   it("decken die lange Antwort auf eine Rechnung mit 60 Positionen", async () => {
     const seiten = [zeilen(30), zeilen(30)];
     expect(await geschaetzt(textPdf(seiten), "pdf")).toBeGreaterThanOrEqual(FEST + 2 * SEITENBILD + textTokens(seiten.join("")) + ANTWORT.sechzigZeilen);
@@ -79,21 +87,43 @@ describe("Anthropic: geschätzte Tokens", () => {
     expect(await geschaetzt(textPdf(seiten), "pdf")).toBeGreaterThanOrEqual(FEST + 20 * SEITENBILD + textTokens(seiten.join("")) + ANTWORT.rechnung);
   });
 
-  it.each(["busy", "timeout"] as const)("gibt es nicht, solange der ausgelastete PDF-Leser auch die Seiten nicht zählt (%s)", async (grund) => {
-    const { leser } = pdfDienst();
-    vi.spyOn(leser, "pageText").mockRejectedValueOnce(new PdfError("timeout"));
-    vi.spyOn(leser, "pageCount").mockResolvedValueOnce(1).mockRejectedValueOnce(new PdfError(grund));
-    expect(await nurSchaetzen(textPdf(["Rechnung"]), "pdf")).toMatchObject({ fehler: { reason: "pdf-ausgelastet" }, tokens: undefined });
-  });
-
   it("gelten für ein kaputtes PDF als eine Seite, statt die Auslesung zu verhindern", async () => {
     expect(await geschaetzt(new TextEncoder().encode("%PDF-1.4 kaputt"), "pdf")).toBeGreaterThanOrEqual(FEST + SEITENBILD + ANTWORT.rechnung);
   });
 });
 
+describe.each(["busy", "timeout"] as const)("Anthropic: Der PDF-Leser kann weder Text noch Seiten lesen (%s)", (grund) => {
+  async function auslesen(limits: Partial<typeof NO_LIMITS>) {
+    const dienst = await startTestService(() => ({ status: 429, body: { type: "error", error: { type: "rate_limit_error", message: "ausgelastet" } } }));
+    vi.stubEnv("ANTHROPIC_BASE_URL", dienst.baseUrl.replace(/\/v1$/, ""));
+    const { leser } = pdfDienst();
+    vi.spyOn(leser, "pageText").mockRejectedValueOnce(new PdfError("timeout"));
+    vi.spyOn(leser, "pageCount").mockResolvedValueOnce(1).mockRejectedValueOnce(new PdfError(grund));
+    const tor = limitGate({ limits: { ...NO_LIMITS, ...limits }, sent: [], now: Date.now, sleep: async () => {}, paused: async () => false });
+    try {
+      const fehler: unknown = await extractWithAnthropic(CONFIG, textPdf(["Rechnung"]), "pdf", tor).catch((e) => e);
+      return { fehler, gesendet: dienst.requests.length };
+    } finally {
+      vi.unstubAllEnvs();
+      await dienst.close();
+    }
+  }
+
+  it.each([{ maxTokensPerRequest: 1_000_000 }, { tokensPerMinute: 1_000_000 }])(
+    "mit %o bleibt der Beleg liegen, statt zu niedrig zu schätzen",
+    async (limits) => {
+      expect(await auslesen(limits)).toMatchObject({ fehler: { reason: "pdf-ausgelastet" }, gesendet: 0 });
+    },
+  );
+
+  it("ohne Grenze für Tokens geht der Beleg raus", async () => {
+    expect(await auslesen({ requestsPerMinute: 10 })).toMatchObject({ fehler: { status: 429 }, gesendet: 1 });
+  });
+});
+
 describe("OpenAI-kompatibel: geschätzte Tokens", () => {
   it("folgen nicht den Werten von Claude: 3 Zeichen je Token, 1.600 je Bild, 1.000 für die Antwort", async () => {
-    const tor = vi.fn(async (_tokens: number) => {});
+    const tor = vi.fn(async (_tokens: number | null) => {});
     const senden = vi.fn(async (_adresse: unknown, _anfrage?: RequestInit) => Response.json(completion("keine Felder")));
     const config = {
       provider: "openai-compatible",
