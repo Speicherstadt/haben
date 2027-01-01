@@ -33,8 +33,9 @@ export const IST_XRECHNUNG = sql<boolean>`coalesce(${schema.lexofficeVouchers.ra
 
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
 /**
- * `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf. `erledigt`: Der Beleg
- * ist auch ohne sie vollständig, ein Fehler beim Nachfragen öffnet ihn nicht wieder (#4515).
+ * `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf. `nachfrage`: Der Beleg
+ * ist seit dem Vermerk vollständig, es fehlt die ganze Datei oder nur die PDF-Ansicht eines XML; bleibt sie aus, öffnet das ihn nicht
+ * wieder (#4515).
  */
 export type OffeneDatei = {
   voucherId: string;
@@ -43,7 +44,7 @@ export type OffeneDatei = {
   role: "pdf" | "xml" | "anhang";
   fileId: string | null;
   vermerkt: boolean;
-  erledigt?: boolean;
+  nachfrage?: "datei" | "ansicht";
 };
 export type VermerkteDatei = OffeneDatei & { xrechnung: boolean; state: "abruf_fehlgeschlagen" | "anhang_fehlt"; message: string; createdAt: Date };
 /** Eintrag der Belegliste, soweit der Lauf ihn braucht */
@@ -124,7 +125,7 @@ async function ladeBeleg(client: LexofficeSource, item: { id: string; type: stri
 }
 
 /** Eine Datei von heute gehört nur an den archivierten Stand, wenn der Beleg noch derselbe ist; Dateien lassen sich nicht wieder lösen */
-async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; type: string }, voucherId: string): Promise<void> {
+async function istUnveraendert(client: LexofficeSource, item: { id: string; type: string }, voucherId: string): Promise<boolean> {
   const { voucher } = await ladeBeleg(client, item);
   const v = schema.lexofficeVouchers;
   const [stored] = await db
@@ -133,8 +134,7 @@ async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; t
     .where(eq(v.id, voucherId));
   const fields = ["number", "date", "currency", "gross", "type"] as const;
   // Die Sicherung nennt je Position keine Steuer, Haben rechnet sie aus: einige Cent Abstand zur API sind Rundung
-  if (!stored || fields.some((field) => stored[field] !== voucher[field]) || Math.abs(stored.tax - voucher.tax) > 5)
-    throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
+  return stored !== undefined && fields.every((field) => stored[field] === voucher[field]) && Math.abs(stored.tax - voucher.tax) <= 5;
 }
 
 /** Ungültiger Schlüssel und Abbruch gelten für den ganzen Lauf; den Abbruch meldet der Client mit Status 0 */
@@ -207,7 +207,11 @@ export async function nachladenDateien(
   await ladeDateien(files, weiterhin, anfragen, ohneAnhang);
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
-  const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
+  const kam = (w: FehlendeDatei) => files.some((entry) => entry.role === w.role && entry.lexofficeFileId === w.fileId);
+  const nachfrage = (w: FehlendeDatei) => offen.find((o) => o.role === w.role && o.fileId === w.fileId)?.nachfrage;
+  // Kam statt der ganzen Datei jetzt das XML ohne seine Ansicht, fehlt die Ansicht neu (#4515)
+  const ansichtFehltNeu = (w: FehlendeDatei) => nachfrage(w) === "datei" && kam(w);
+  const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId) || ansichtFehltNeu(w));
   // Eine XRechnung hat ein XML, eine empfangene E-Rechnung mit diesem Vermerk auch; nennt die Quelle keins, fehlt es weiter (#4515)
   const xrechnung = offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
   const keinXml = ohneAnhang.length > 0 && salesType !== null && istVermerkt("xml", null) && !xrechnung;
@@ -221,7 +225,11 @@ export async function nachladenDateien(
   const erledigt = files.filter((entry) => !weiterhin.some((datei) => datei.role === entry.role && datei.fileId === entry.lexofficeFileId));
   const voucherId = offen[0]!.voucherId;
   const number = offen[0]!.number || item.id;
-  if (files.length > 0) await pruefeUnveraendert(client, item, voucherId);
+  if (files.length > 0 && !(await istUnveraendert(client, item, voucherId))) {
+    // Dem Beleg fehlt nichts, was zu nennen wäre
+    if (offen.every((o) => o.nachfrage === "ansicht")) return false;
+    throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
+  }
   const angehaengt = await withActor(actor, async (tx) => {
     const count = await attachVoucherFiles(
       tx,
@@ -258,8 +266,7 @@ export async function nachladenDateien(
   // offen, auch wenn eine der Dateien ankam (#1624)
   if (nurDieserLauf) throw new LexofficeError(nurDieserLauf.message);
   // Ohne neuen Stand gelten die früheren Vermerke weiter; sonst käme mit jedem Lauf einer dazu (#4515)
-  const istErledigt = (w: FehlendeDatei) => offen.some((o) => o.erledigt && o.role === w.role && o.fileId === w.fileId);
-  const zuVermerken = erledigt.length > 0 || keinXml ? weiterhin.filter((w) => !istErledigt(w)) : neu;
+  const zuVermerken = erledigt.length > 0 || keinXml ? weiterhin.filter((w) => !nachfrage(w) || ansichtFehltNeu(w)) : neu;
   if (zuVermerken.length > 0) await withActor(actor, (tx) => vermerkeFehlendeDateien(tx, voucherId, zuVermerken, { actor, importId }));
   return erledigt.length > 0 || angehaengt > 0;
 }

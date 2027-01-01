@@ -194,6 +194,26 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     expect((await api()).rollen).toHaveLength(3);
   });
 
+  it("die API öffnet einen Beleg nicht wieder, dessen einzige Datei aus der Sicherung kam", async () => {
+    await eingang(["a"]);
+    answer = () => json({}, 500);
+    await api();
+    const fertig = await web([PDF_DATEI, XML_DATEI]);
+    expect(fertig.status).toBe("vollstaendig");
+    expect(await api()).toEqual(fertig);
+  });
+
+  it("meldet einen vollständigen Beleg nicht als geändert, nur weil ihm eine Ansicht fehlt", async () => {
+    await eingang(["a"]);
+    answer = ohneAnsicht;
+    await api();
+    await web([PDF_DATEI, XML_DATEI]);
+    doc = { ...doc, voucherNumber: "GEÄNDERT" };
+    answer = komplett;
+    await api();
+    expect((await lex.latestImport())!.progress.failed).toEqual([]);
+  });
+
   it("vermerkt eine fehlende Ansicht neu, wenn der frühere Vermerk schon erledigt war", async () => {
     await eingang(["a", "b"]);
     answer = (file) => (file === "b" ? json({}, 500) : pdf(file));

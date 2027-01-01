@@ -77,10 +77,11 @@ export async function abzufragendeDateien(
     const k = key({ role, fileId });
     const fehlt = offen.find((o) => key(o) === k);
     if (fehlt) return [fehlt];
-    if (!done.has(k)) return [{ voucherId, number: item.number, type: item.type, role, fileId, vermerkt: false }];
-    // Die Ansicht kam nie, der Beleg ist aber über eine andere Quelle vollständig: nur noch nachfragen
-    const frueher = role === "anhang" && nurXml(k) ? vermerkt.find((v) => key(v) === k) : undefined;
-    return frueher ? [{ ...frueher, erledigt: true }] : [];
+    // Ein Vermerk von früher: Der Beleg ist seither über eine andere Quelle vollständig, hier wird nur noch nachgefragt
+    const frueher = vermerkt.find((v) => key(v) === k);
+    if (!done.has(k))
+      return [frueher ? { ...frueher, nachfrage: "datei" } : { voucherId, number: item.number, type: item.type, role, fileId, vermerkt: false }];
+    return frueher && role === "anhang" && nurXml(k) ? [{ ...frueher, nachfrage: "ansicht" }] : [];
   };
   return sales ? [...abfrage("pdf", null), ...abfrage("xml", null)] : named.flatMap((fileId) => abfrage("anhang", fileId));
 }
