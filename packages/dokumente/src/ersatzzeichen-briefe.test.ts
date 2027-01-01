@@ -172,6 +172,6 @@ describe("Ersatzzeichen in Briefen zu einer Rechnung (#4418)", () => {
         () => buildDeliveryNoteDraftPdf(lieferschein({ ersatzzeichen })),
       ])
         if (ersatzzeichen) await expect(setzen()).resolves.toBeDefined();
-        else await expect(setzen()).rejects.toThrow(/could not be displayed/);
+        else await expect(setzen()).rejects.toThrow(/Haben kann das Zeichen/);
   });
 });

@@ -187,7 +187,10 @@
   /** Bankumsätze, die einem Beleg aus der Belegliste zugeordnet sind, mit der Zahl der Zuordnungen */
   const assigned = new Map();
 
-  /** Dokument und PDF aus dem Rechnungsmodul; abgeschlossene Dokumente kommen mit 423 */
+  /**
+   * Dokument und PDF aus dem Rechnungsmodul; abgeschlossene Dokumente kommen mit 423. Unter welcher Adresse es das XML einer
+   * XRechnung gibt, ist nicht bekannt; Haben nennt es am Beleg als fehlend (#4515)
+   */
   const salesVoucher = async (id) => {
     const document = await json(`/papyrus-rest/vouchers/sales-voucher/${id}`, {}, [200, 423]);
     const pdf = await file(`/salesdocgen/salesdocgen-rest/document/v100/salesVoucherPdf/${id}`);

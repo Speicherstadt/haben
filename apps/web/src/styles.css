@@ -941,6 +941,15 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .form-row { display: grid; gap: 16px; align-items: start; }
 .form-row.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-row.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Buchungsregeln: Bedingungs- und Kontenzeile; am Handy untereinander statt drei schmale Auswahlen (#4497) */
+.buchungsregel-bedingung, .buchungsregel-konto { display: grid; gap: 16px; align-items: end; }
+.buchungsregel-bedingung { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+.buchungsregel-konto { grid-template-columns: auto minmax(0, 1fr); }
+@media (max-width: 640px) {
+  .buchungsregel-bedingung, .buchungsregel-konto { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .buchungsregel-bedingung > .btn-icon, .buchungsregel-konto > .btn-icon { justify-self: end; }
+}
+
 .form-row.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .form-row.cols-address { grid-template-columns: 120px minmax(0, 1fr) minmax(0, 15rem); }
 /* Die Lieferanschrift bricht nach der Breite ihres Formulars um, nicht des Fensters: neben dem PDF des Lieferscheins ist
@@ -1355,6 +1364,15 @@ section.elster-zu { gap: 4px; }
 
 .history-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; min-height: 52px; padding: 6px 0; border-top: 1px solid var(--line-soft); }
 .history-row:first-of-type { border-top: 0; }
+/* Buchungsregeln: Lange Ziele und Bedingungen brechen im Text um, die Knöpfe bleiben in derselben Zeile (#4497) */
+.buchungsregel-zeile { flex-wrap: nowrap; }
+.buchungsregel-zeile > :first-child { flex: 1 1 auto; min-width: 0; }
+.buchungsregel-zeile > .actions { flex: none; }
+@media (max-width: 640px) {
+  .buchungsregel-zeile { flex-wrap: wrap; }
+  .buchungsregel-zeile > :first-child { flex-basis: 100%; }
+}
+
 /* Hinter „n weitere“ (TrimmedList) setzt die erste Zeile die Liste fort und behält ihre Linie */
 .trimmed-rest > .history-row:first-of-type { border-top: 1px solid var(--line-soft); }
 /* Verlauf (HistoryList, DESIGN.md › Verlauf): Art oder Betreff auf der Grundlinie des Statusworts, Angaben, Protokoll und
@@ -2435,6 +2453,10 @@ button.position-knopf > [data-icon] { flex: none; color: var(--muted); }
 .btn:has(> .btn-tip) { position: relative; }
 .btn-tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; pointer-events: none; }
 :root:not([data-nav-tip="aus"]) .btn:is(:hover, :focus-visible) > .btn-tip { top: calc(100% + 4px); right: 0; z-index: 20; width: max-content; height: auto; overflow: visible; clip: auto; padding: 4px 8px; border-radius: var(--control-radius); background: var(--nav-active); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); color: var(--nav-ink-strong); font-size: 13px; font-weight: 500; line-height: 20px; }
+/* Entfernen am linken Rand: Der Tooltip zeigt nach rechts, sonst schneidet der Dialog ihn ab (#4497) */
+.buchungsregel-bedingung > .btn-icon:is(:hover, :focus-visible) > .btn-tip,
+.buchungsregel-konto > .btn-icon:is(:hover, :focus-visible) > .btn-tip { left: 0; right: auto; }
+
 /* Währung hinter dem Einzelpreis, im Feld rechts */
 .feld-waehrung { position: relative; display: block; }
 .feld-waehrung::after { content: attr(data-waehrung); position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 14px; color: var(--muted); pointer-events: none; }
@@ -2646,6 +2668,8 @@ p.filter-zip { margin: 0; font-size: 13px; color: var(--muted); }
 .tx-row.selected { background: var(--accent-tint); outline: 1px solid var(--accent); outline-offset: -1px; }
 .tx-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .section-label { font-size: 13px; color: var(--muted); }
+/* Überschrift eines Abschnitts im Buchungsregel-Formular (#4497): links, die Felder darunter rücken ein */
+.buchungsregel-abschnitt { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
 .match-card { border: 1px solid var(--accent); background: var(--accent-tint); border-radius: calc(var(--card-radius) * 5 / 6); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--accent-ink); }
 .reasons li { display: flex; align-items: center; gap: 8px; }

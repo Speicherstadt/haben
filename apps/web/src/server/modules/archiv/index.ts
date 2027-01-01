@@ -80,6 +80,7 @@ export {
   savePapierkramKey,
   startPapierkramImport,
 } from "./papierkram.ts";
+export { attachLexofficeXml } from "./lexoffice-xrechnung.ts";
 export { attachPapierkramOriginal } from "./papierkram-originale.ts";
 export { fastbillArticlesCsv } from "./fastbill-artikel.ts";
 export { fastbillDatevYears } from "./fastbill-datev.ts";

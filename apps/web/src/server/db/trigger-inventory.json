@@ -540,6 +540,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.bank_booking_rule_accounts",
+      "name": "bank_booking_rule_accounts_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rule_accounts_audit AFTER INSERT OR DELETE ON public.bank_booking_rule_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_booking_rule_accounts",
+      "name": "bank_booking_rule_accounts_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rule_accounts_no_truncate BEFORE TRUNCATE ON public.bank_booking_rule_accounts FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.bank_booking_rules",
+      "name": "bank_booking_rules_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rules_audit AFTER INSERT OR DELETE OR UPDATE ON public.bank_booking_rules FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_booking_rules",
+      "name": "bank_booking_rules_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rules_no_truncate BEFORE TRUNCATE ON public.bank_booking_rules FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.bank_connections",
       "name": "bank_connections_audit",
       "enabled": "O",

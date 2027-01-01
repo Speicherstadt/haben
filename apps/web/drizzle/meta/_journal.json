@@ -4996,8 +4996,22 @@
     {
       "idx": 713,
       "version": "7",
-      "when": 1798798874403,
-      "tag": "0713_lieferschein_einleitung",
+      "when": 1798798373878,
+      "tag": "0713_buchungsregeln",
+      "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1798798391655,
+      "tag": "0714_buchungsregeln_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 715,
+      "version": "7",
+      "when": 1798809213386,
+      "tag": "0715_lieferschein_einleitung",
       "breakpoints": true
     }
   ]

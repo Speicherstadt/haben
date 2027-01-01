@@ -5,6 +5,7 @@ vi.mock("./render-client.ts", async (original) => ({ ...(await original<typeof i
 
 const { RenderLimitError, RenderProcessError } = await import("./render-client.ts");
 const { characterInPdf, embedsInPdf, setzeVorlage } = await import("./satz.ts");
+const { ZeichenFehler } = await import("./zeichen-fehler.ts");
 
 const ABGESTUERZT = "Der Render-Prozess wurde unerwartet beendet.";
 const ZU_GROSS = "Das Rendern hat das Speicherlimit von 4096 MB überschritten.";
@@ -39,6 +40,14 @@ describe("Meldung, wenn der Render-Prozess endet", () => {
     renderPdf.mockRejectedValue(new Error("unknown variable"));
     const fehler = await kassenbuch().catch((error: unknown) => error);
     expect(fehler).not.toBeInstanceOf(RenderProcessError);
+    expect(warnung).not.toHaveBeenCalled();
+  });
+
+  it("nennt das Zeichen ohne Glyphe und den Text aus den Daten der Vorlage, ohne Warnung (#4573)", async () => {
+    renderPdf.mockRejectedValue(new Error('the text `"G"` could not be displayed with font `"IBM Plex Sans"`'));
+    const fehler = await kassenbuch().catch((error: unknown) => error);
+    expect(fehler).toBeInstanceOf(ZeichenFehler);
+    expect(String(fehler)).toContain("Haben kann das Zeichen „G“ (U+0047) nicht drucken. Es steht in „Nordwerk GmbH“.");
     expect(warnung).not.toHaveBeenCalled();
   });
 

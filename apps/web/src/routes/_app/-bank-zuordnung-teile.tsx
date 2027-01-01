@@ -234,7 +234,7 @@ export function DirektVorschlagKarte({
   return (
     <div className="stack" style={{ gap: 10 }}>
       <MatchSummary
-        label="Vorschlag"
+        label={direct.regel ? "Regel" : "Vorschlag"}
         title={
           counterpart
             ? `Geldtransit mit ${counterpart.kontoName}`
@@ -242,6 +242,14 @@ export function DirektVorschlagKarte({
         }
         reasons={direct.reasons}
       />
+      {direct.regel && (
+        <p className="small muted" style={{ margin: 0 }}>
+          Eigene Buchungsregel.{" "}
+          <Link to="/einstellungen" search={{ bereich: "buchungsregeln" }}>
+            In den Einstellungen bearbeiten
+          </Link>
+        </p>
+      )}
       {counterpart && (
         <>
           <form

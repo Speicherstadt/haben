@@ -11,7 +11,8 @@ export function webBackupZip({ artikel = false } = {}): Uint8Array {
   const purchase = fixture("purchase-gross.json");
   const privat = fixture("financial-private.json");
   const pdfPath = `dateien/${sales.list.entityId}/1-Rechnung_RE0042.pdf`;
-  // Die Ausgabe bringt eine Datei mit, damit sie sich als offener Posten übernehmen lässt
+  // Die Ausgabe bringt eine Datei mit und ist keine E-Rechnung ohne XML, damit sie sich als offener Posten übernehmen lässt
+  for (const teil of [purchase.details, purchase.capsa]) teil.consideredEInvoice = false;
   const purchasePath = `dateien/${purchase.list.entityId}/1-2025-4711.pdf`;
   return zipSync({
     "manifest.json": json({ format: "haben-lexware-web", version: artikel ? 3 : 1, part: 1, createdAt: new Date().toISOString(), failed: [] }),
