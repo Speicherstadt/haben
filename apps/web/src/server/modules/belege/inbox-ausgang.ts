@@ -138,12 +138,7 @@ export async function aktualisiereAusBeleg(actor: string, id: string, beleg: { s
   await withActor(actor, (tx) =>
     tx
       .update(schema.inboxOutgoing)
-      .set({
-        sender: beleg.sender.slice(0, 500),
-        // Eine über die REST-API gemeldete E-Mail (#4536) steht nicht im Beleg und bleibt
-        angaben: sql`${JSON.stringify(beleg.angaben)}::text::jsonb || jsonb_strip_nulls(jsonb_build_object(
-          'sentOn', ${schema.inboxOutgoing.angaben} -> 'sentOn', 'sentChannel', ${schema.inboxOutgoing.angaben} -> 'sentChannel'))`,
-      })
+      .set({ sender: beleg.sender.slice(0, 500), angaben: beleg.angaben })
       .where(and(eq(schema.inboxOutgoing.id, id), eq(schema.inboxOutgoing.status, "offen"), eq(schema.inboxOutgoing.herkunft, "beleg"))),
   );
 }

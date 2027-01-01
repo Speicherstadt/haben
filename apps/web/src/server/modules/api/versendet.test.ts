@@ -262,13 +262,27 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
       expect(await markierungen()).toEqual([{ invoice_id: invoiceId, sent_on: "2026-09-26", channel: "email" }]);
     });
 
-    it("erneuerte Angaben aus einem Beleg behalten die Meldung", async () => {
-      const { row } = await belege.einliefernAusBeleg(actor, { bytes: pdf("beleg"), filename: "g.pdf" }, { sender: "Beleg", angaben: {} });
+    it("meldet das Programm erst nach dem direkten Hochladen und Übernehmen, wirkt die Meldung auf die Rechnung", async () => {
       const t = await shop();
-      await send(t, "POST", `/rechnungen/extern/${row.id}/versendet`, { sentOn: "2026-09-26" });
-      await belege.aktualisiereAusBeleg(actor, row.id, { sender: "Beleg", angaben: { number: "GS-1" } });
-      const [nachher] = await sql`select angaben from inbox_outgoing where id = ${row.id}`;
-      expect(nachher!.angaben).toEqual({ number: "GS-1", sentOn: "2026-09-26", sentChannel: "email" });
+      const eintrag = (await einliefern(t, pdf("spaet"))).json.id as string;
+      const invoiceId = await uebernehmen(pdf("spaet"), null);
+      const gemeldet = await send(t, "POST", `/rechnungen/extern/${eintrag}/versendet`, { sentOn: "2026-09-26" });
+      expect(gemeldet.status).toBe(200);
+      expect(await markierungen()).toEqual([{ invoice_id: invoiceId, sent_on: "2026-09-26", channel: "email" }]);
+    });
+
+    it("nur über die API Eingeliefertes: Was aus Haben stammt, bleibt samt Notiz unberührt (409)", async () => {
+      const { row } = await belege.einliefernAusBeleg(actor, { bytes: pdf("hochgeladen"), filename: "h.pdf" }, { sender: "Beleg", angaben: {} });
+      const invoiceId = await uebernehmen(pdf("hochgeladen"), row.id);
+      await rechnungen.markDispatched(actor, { invoiceId, sentOn: "2026-09-25", channel: "post", note: "Einschreiben" }, "2026-10-01");
+      const antwort = await send(await shop(), "POST", `/rechnungen/extern/${row.id}/versendet`, { sentOn: "2026-09-26" });
+      expect(antwort.status).toBe(409);
+      expect(await sql`select channel, note from manual_dispatches`).toEqual([{ channel: "post", note: "Einschreiben" }]);
+    });
+
+    it("sentOn allein belegt nichts vor: Ohne E-Rechnung bleibt der Hinweis, von Hand einzutragen", async () => {
+      const { json } = await einliefern(await shop(), pdf("hinweis"), { sentOn: "2026-09-26" });
+      expect((json.hinweise as string[]).join(" ")).toMatch(/von Hand eintragen/);
     });
 
     it("ohne die Felder bleibt alles wie bisher: keine Markierung", async () => {

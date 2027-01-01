@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { loadFile } from "../../storage.ts";
-import { meldeVersandAusgang, outgoingEntry, type OutgoingRow } from "../belege/index.ts";
+import { meldeVersandAusgang, outgoingEntry, rechnungZurDatei, type OutgoingRow } from "../belege/index.ts";
 import { foreignDeliveryCheck, MarkierungError, markDispatched, versandMeldungSchema, type VersandMeldung } from "../rechnungen/index.ts";
 import { ENTRY_NOT_FOUND, entryOut } from "./fremdrechnungen.ts";
 import { fail, issuesOnlyAt, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
@@ -66,7 +66,11 @@ async function istStorno(row: OutgoingRow): Promise<boolean> {
 async function amEintrag(request: ApiRequest, id: string, data: VersandMeldung): Promise<ApiResult | null> {
   const row = await outgoingEntry(id);
   if (!row) return notFound(ENTRY_NOT_FOUND);
+  // Sonst markierte ein Token auch Rechnungen aus Postfach, Beleg und Upload und löschte deren Notiz
+  if (row.herkunft !== "api") return fail("conflict", "Dieser Eintrag wurde nicht über die API eingeliefert.");
   if (row.invoiceId) return markieren(request, row.invoiceId, data);
+  const vorhanden = await rechnungZurDatei(row.sha256);
+  if (vorhanden) return markieren(request, vorhanden, data);
   if (row.status === "verworfen") return fail("conflict", "Diese Datei wurde in Haben verworfen.");
   if (await istStorno(row)) return fail("unprocessable", "Ein Storno oder eine Korrektur lässt sich nicht als versendet markieren.");
   // Inzwischen übernommen oder verworfen: mit dem neuen Stand noch einmal
@@ -111,7 +115,7 @@ export const DISPATCH_ROUTES: ApiRoute[] = [
     requestBody: "InvoiceDispatchReport",
     responses: { 200: { schema: "ExternalInvoice", description: "Der Stand des Eintrags" } },
     errors: {
-      409: "Die Datei wurde verworfen, oder für die Rechnung steht eine geplante E-Mail aus",
+      409: "Der Eintrag wurde nicht über die API eingeliefert, die Datei wurde verworfen, oder für die Rechnung steht eine geplante E-Mail aus",
       422: "sentOn fehlt, ist kein Datum oder liegt in der Zukunft, oder Storno, Korrektur oder beim Umzug übernommen",
     },
     handler: entryHandler,

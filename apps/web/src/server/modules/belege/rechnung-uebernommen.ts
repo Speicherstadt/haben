@@ -1,6 +1,6 @@
-import { and, eq, isNotNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, or } from "drizzle-orm";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { originalSha256 } from "../../db/invoice-original.ts";
 import { type ForeignArt, meldungMarkieren, type NachDemBuchen } from "../rechnungen/index.ts";
 import { belegeDerDateiAblegen } from "./ablegen.ts";
@@ -26,6 +26,18 @@ export function rechnungUebernommen(actor: string, { postfach, art = "rechnung" 
     if (rechnung?.sha256) await belegeDerDateiAblegen(tx, rechnung.sha256, art === "gutschrift" ? GUTSCHRIFT_GRUND : AUSGANGSRECHNUNG_GRUND);
     await meldungMarkieren(tx, invoiceId, await wartendeAngaben(tx, postfach, rechnung?.sha256 ?? null));
   };
+}
+
+/** Die Rechnung zu dieser Datei, etwa wenn sie direkt hochgeladen wurde und ihr Eintrag noch wartet; null = keine */
+export async function rechnungZurDatei(sha256: string): Promise<string | null> {
+  const { invoices } = schema;
+  const [row] = await db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(originalSha256, sha256), eq(invoices.kind, "rechnung"), eq(invoices.status, "final")))
+    .orderBy(desc(invoices.createdAt))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 /** Die Angaben des Eintrags; wurde dieselbe Datei direkt hochgeladen, die des noch wartenden */
