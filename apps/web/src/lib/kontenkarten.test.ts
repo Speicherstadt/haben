@@ -247,9 +247,13 @@ describe("kontenkarten", () => {
     });
     // Ein Fehlschlag des Abrufs geht vor
     expect(kartenStatus(undefined, 2, null, jetzt, { stand: 1, vom: "2026-11-14", danach: "luecke" })?.text).toBe("Konflikt");
-    // Nennt ein neuerer Import einen Stand, gilt der; stillgelegt bleibt der Tag der Stilllegung auf der Kachel
+    // Nennt ein neuerer Import einen Stand, gilt der; stillgelegt nennt der Seitenkopf Tag und Stand der Bank
     expect(karte("nichts", { lastImport: { ...lastImport, closingBalance: 12 }, letzterBankstand: null })).toMatchObject({ saldo: 12, vorbehalt: null });
-    expect(karte("nichts", { closedOn: "2026-11-20" })).toMatchObject({ saldo: 500_000, vorbehalt: "Stillgelegt seit 20.11.2026", status: null });
+    expect(karte("nichts", { closedOn: "2026-11-20" })).toMatchObject({
+      saldo: 500_000,
+      bankstand: "Stand der Bank vom 14.11.2026",
+      status: null,
+    });
   });
 
   it("ein stillgelegtes Konto steht zuletzt in seiner Gruppe, ohne Status und Verbindung, mit dem Tag (#2899)", () => {

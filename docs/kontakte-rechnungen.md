@@ -17,7 +17,7 @@ Oben auf der Detailseite eines Kunden stehen:
 - **Rechnung schreiben** öffnet einen Entwurf, in dem der Kunde mit seinen Vorgaben (Format, Sprache, Zahlungsziel, Skonto, [Umsatzsteuer](rechnungen-umsatzsteuer.md#umsatzsteuer-vom-kunden), der vorausgewählte [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner), die [Lieferanschrift](kontakte-ansprechpartner.md#lieferanschriften) aus der Vorgabe) schon gewählt ist; bei einem archivierten Kontakt bleibt die Auswahl leer.
 - **Zeiteinträge** führt zu seinen [Zeiteinträgen](leistungen.md), wenn der Bereich [eingeschaltet](einrichtung-fragen.md#bereiche-ausblenden) ist. Liegen offene Einträge vor, nennt der Knopf ihre Dauer, etwa „Zeiteinträge · 3:30 offen“; dort legst du Einträge an oder rechnest ab.
 - **Weiterberechnungen · 600,00 € offen** steht dort, solange du ihm Teile von [Belegen weiterberechnest](belege-weiterberechnen.md), die noch auf keiner Rechnung stehen, und macht daraus einen Rechnungsentwurf.
-- **Offene Rechnungen senden** schickt dem Kunden [alle offenen auf einem Blatt](rechnungen-raten.md#offene-rechnungen-senden); der Knopf steht dort, solange eine Rechnung offen ist, auch wenn **Rechnungen schreiben** ausgeschaltet ist.
+- **Offene Rechnungen senden** öffnet die [Übersicht der offenen Rechnungen](rechnungen-raten.md#offene-rechnungen-senden), auch wenn **Rechnungen schreiben** ausgeschaltet ist. Dort liest du auch, wann die Übersicht bei einem Sammelkontakt entfällt.
 
 ## Umsatz und Ausgaben
 

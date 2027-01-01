@@ -1,9 +1,20 @@
-import { classify, PayPalApiError, PayPalClient, type PayPalClientOptions, paypalBatch, paypalEventOf, paypalStatement } from "@haben/import";
+import {
+  BANKGUTSCHRIFT_CODE,
+  classify,
+  istBankgutschrift,
+  PayPalApiError,
+  PayPalClient,
+  type PayPalClientOptions,
+  paypalBatch,
+  paypalEventOf,
+  paypalStatement,
+  type PayPalTransaction,
+} from "@haben/import";
 import { z } from "zod";
 import { env } from "../../env.ts";
 import { UserError } from "../../errors.ts";
 import { eventKey } from "../bank/index.ts";
-import type { PspAdapter } from "./adapter.ts";
+import type { Fenster, Lieferung, PspAdapter } from "./adapter.ts";
 import { MAX_RUECKBLICK_TAGE, paypalFenster, paypalNaechsterStart } from "./paypal-regeln.ts";
 import { minusDays } from "./regeln.ts";
 
@@ -66,8 +77,11 @@ const clientFor = (zugang: PayPalZugang, config: PayPalConfig) =>
     baseUrl: env().PAYPAL_API_URL,
   });
 
-/** Meldungen zu dem, was nicht als Umsatz ankommt, nach Grund zusammengefasst, mit den ersten Kennungen */
-function unsupportedMessages(list: { sourceEventId?: string; reason: string; final?: true }[]): string[] {
+/**
+ * Meldungen zu dem, was nicht als Umsatz ankommt, nach Grund zusammengefasst, mit den ersten Kennungen; `mitStand`: Offenes hält den
+ * Abrufstand an
+ */
+function unsupportedMessages(list: { sourceEventId?: string; reason: string; final?: true }[], mitStand: boolean): string[] {
   const groups = new Map<string, { ids: string[]; final: boolean }>();
   for (const u of list) {
     const group = groups.get(u.reason) ?? { ids: [], final: u.final === true };
@@ -76,8 +90,38 @@ function unsupportedMessages(list: { sourceEventId?: string; reason: string; fin
   }
   return [...groups].map(([reason, { ids, final }]) => {
     const shown = ids.slice(0, 5).join(", ") + (ids.length > 5 ? ", …" : "");
-    return `${ids.length} Zeile${ids.length === 1 ? "" : "n"} nicht übernommen: ${reason} (${shown}).${final ? "" : " Der Zeitraum gilt nicht als vollständig abgerufen."}`;
+    return `${ids.length} Zeile${ids.length === 1 ? "" : "n"} nicht übernommen: ${reason} (${shown}).${final || !mitStand ? "" : " Der Zeitraum gilt nicht als vollständig abgerufen."}`;
   });
+}
+
+/** Auszug und Lieferung des Importvertrags aus den Zeilen eines Fensters; `art` unterscheidet Abrufe mit gleichem Fenster und Zeitpunkt */
+function lieferungAus(
+  transactions: PayPalTransaction[],
+  { zeitzone }: PayPalConfig,
+  { accountId, dateFrom, dateTo, now }: Fenster & { accountId: string; now: Date },
+  art: "paypal" | "paypal-bankgutschriften",
+): Lieferung {
+  const classified = classify(transactions, { zone: zeitzone, dateFrom, dateTo });
+  const statement = paypalStatement(classified.entries);
+  const ausstehend = classified.unsupported.filter((u) => u.reason.startsWith("Status P")).map((u) => u.bookingDate!);
+  const batch = paypalBatch({
+    externalAccountId: accountId,
+    classified,
+    dateFrom,
+    dateTo,
+    fetchedAt: now.toISOString(),
+    // Fenster und Zeitpunkt: zwei Abrufe zur selben Zeit mit anderem Fenster sind zwei Lieferungen, nicht eine mit anderem Inhalt
+    fetchId: `${art}-${dateFrom}-${now.toISOString()}`,
+  });
+  return {
+    input: { batch, statement, eventOf: paypalEventOf(new Set(batch.movements.map(eventKey))) },
+    inhalt: statement.transactions,
+    eintraege: transactions.length,
+    hinweise: [],
+    meldungen: [...statement.warnings, ...unsupportedMessages(classified.unsupported, art === "paypal")],
+    leer: statement.transactions.length === 0 && classified.unsupported.length === 0,
+    offenSeit: ausstehend.sort()[0] ?? null,
+  };
 }
 
 export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
@@ -148,29 +192,16 @@ export const paypalAdapter: PspAdapter<PayPalZugang, PayPalConfig> = {
     return null;
   },
   fenster: paypalFenster,
-  async holen(zugang, config, { accountId, dateFrom, dateTo, now }) {
-    const transactions = await clientFor(zugang, config).transactions(dateFrom, dateTo);
-    const classified = classify(transactions, { zone: config.zeitzone, dateFrom, dateTo });
-    const statement = paypalStatement(classified.entries);
-    const ausstehend = classified.unsupported.filter((u) => u.reason.startsWith("Status P")).map((u) => u.bookingDate!);
-    const batch = paypalBatch({
-      externalAccountId: accountId,
-      classified,
-      dateFrom,
-      dateTo,
-      fetchedAt: now.toISOString(),
-      // Fenster und Zeitpunkt: zwei Abrufe zur selben Zeit mit anderem Fenster sind zwei Lieferungen, nicht eine mit anderem Inhalt
-      fetchId: `paypal-${dateFrom}-${now.toISOString()}`,
-    });
-    return {
-      input: { batch, statement, eventOf: paypalEventOf(new Set(batch.movements.map(eventKey))) },
-      inhalt: statement.transactions,
-      eintraege: transactions.length,
-      hinweise: [],
-      meldungen: [...statement.warnings, ...unsupportedMessages(classified.unsupported)],
-      leer: statement.transactions.length === 0 && classified.unsupported.length === 0,
-      offenSeit: ausstehend.sort()[0] ?? null,
-    };
+  async holen(zugang, config, fenster) {
+    return lieferungAus(await clientFor(zugang, config).transactions(fenster.dateFrom, fenster.dateTo), config, fenster, "paypal");
+  },
+  bankgutschriften: {
+    rueckblickTage: MAX_RUECKBLICK_TAGE,
+    async holen(zugang, config, fenster) {
+      const transactions = await clientFor(zugang, config).transactions(fenster.dateFrom, fenster.dateTo, BANKGUTSCHRIFT_CODE);
+      // Auch selbst prüfen: Vor dem Stichtag darf nichts anderes ins Konto, was immer PayPal auf die Abfrage antwortet
+      return lieferungAus(transactions.filter(istBankgutschrift), config, fenster, "paypal-bankgutschriften");
+    },
   },
   naechsterStart: ({ dateFrom }, now, lieferung) => paypalNaechsterStart(dateFrom, now, lieferung.offenSeit ?? null),
   standNachFehler: "fensterbeginn",

@@ -27,7 +27,12 @@ function copyProblem(invoice: Pick<Invoice, "kind" | "variant">): string | null 
  * Kopie für die nächste ähnliche Rechnung oder gezielter Ersatz derselben Leistung.
  * Anhänge bleiben am ursprünglichen Beleg. Nur beim Austausch werden Leistungszeitraum, Angebot und Kurs übernommen.
  */
-export async function copyInvoice(actor: string, id: string, today: string, { replacement = false }: { replacement?: boolean } = {}): Promise<Invoice> {
+export async function copyInvoice(
+  actor: string,
+  id: string,
+  today: string,
+  { replacement = false, dateOnFinalize = false }: { replacement?: boolean; dateOnFinalize?: boolean } = {},
+): Promise<Invoice> {
   const data = await getInvoice(id);
   if (!data) throw new InvoiceError("Rechnung nicht gefunden.");
   const { invoice, lines } = data;
@@ -58,6 +63,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       // Eine Abtretung gilt für dieselbe Forderung im Austausch, eine neue Rechnung beginnt ohne Abtretung.
       factoring: replacement ? invoice.factoring : null,
       issueDate: today,
+      dateOnFinalize,
       serviceFrom: replacement ? invoice.serviceFrom : null,
       serviceTo: replacement ? invoice.serviceTo : null,
       exchangeRate: null,

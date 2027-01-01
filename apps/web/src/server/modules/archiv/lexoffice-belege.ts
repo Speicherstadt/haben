@@ -5,17 +5,20 @@ import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles, storeLegacyVoucher } from "./legacy-store.ts";
-import { fallbackName, progressMessage } from "./umzug-gemeinsam.ts";
+import { fallbackName, LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 
 export const SALES_TYPES = ["invoice", "creditnote", "downpaymentinvoice"] as const;
 type SalesType = (typeof SALES_TYPES)[number];
 
-function isSalesType(type: string): type is SalesType {
+export function isSalesType(type: string): type is SalesType {
   return (SALES_TYPES as readonly string[]).includes(type);
 }
 
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
-type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null };
+/** `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf */
+export type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null; vermerkt: boolean };
+/** Eintrag der Belegliste, soweit der Lauf ihn braucht */
+export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
 
 /**
  * Belege mit einer offenen Datei, je Datei der jüngste Stand. Der Stand nennt Rolle und Kennung in der Quelle; offen ist
@@ -50,10 +53,34 @@ export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
     // Vorlagen- und DATEV-Dateien kommen aus sevDesk, nicht aus diesem API-Abruf.
     if ((row.state !== "abruf_fehlgeschlagen" && row.state !== "anhang_fehlt") || !row.role || row.role === "vorlage" || row.role === "datev-export") continue;
     const liste = out.get(row.lexofficeId) ?? [];
-    liste.push({ voucherId: row.voucherId, number: row.number, type: row.type, role: row.role, fileId: row.fileId });
+    liste.push({ voucherId: row.voucherId, number: row.number, type: row.type, role: row.role, fileId: row.fileId, vermerkt: true });
     out.set(row.lexofficeId, liste);
   }
   return out;
+}
+
+/** Der Beleg, wie die Quelle ihn heute nennt, ohne Zeichen, die Postgres ablehnt */
+async function ladeBeleg(client: LexofficeSource, item: { id: string; type: string }): Promise<{ raw: Record<string, unknown>; voucher: LegacyVoucher }> {
+  if (isSalesType(item.type)) {
+    const raw = storableText(await client.salesDocument(item.type, item.id));
+    return { raw, voucher: mapSalesDocument(item.type, raw, item.id) };
+  }
+  const raw = storableText(await client.voucher(item.id));
+  return { raw, voucher: mapVoucher(raw, item.id) };
+}
+
+/** Eine Datei von heute gehört nur an den archivierten Stand, wenn der Beleg noch derselbe ist; Dateien lassen sich nicht wieder lösen */
+async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; type: string }, voucherId: string): Promise<void> {
+  const { voucher } = await ladeBeleg(client, item);
+  const v = schema.lexofficeVouchers;
+  const [stored] = await db
+    .select({ number: v.number, date: v.date, currency: v.currency, gross: v.gross, tax: v.tax, type: v.type })
+    .from(v)
+    .where(eq(v.id, voucherId));
+  const fields = ["number", "date", "currency", "gross", "type"] as const;
+  // Die Sicherung nennt je Position keine Steuer, Haben rechnet sie aus: einige Cent Abstand zur API sind Rundung
+  if (!stored || fields.some((field) => stored[field] !== voucher[field]) || Math.abs(stored.tax - voucher.tax) > 5)
+    throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
 }
 
 /** Holt die offenen Dateien eines früheren Belegs nach; true, wenn mindestens eine ankam */
@@ -83,9 +110,17 @@ export async function nachladenDateien(
   const weiterhin: FehlendeDatei[] = [];
   const ohneAnhang: ("pdf" | "xml" | "anhang")[] = [];
   await ladeDateien(files, weiterhin, anfragen, ohneAnhang);
-  if (files.length === 0 && ohneAnhang.length === 0) return false;
+  // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
+  const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
+  const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
+  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null);
+  // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
+  const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
+  if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);
+  if (files.length === 0 && !keinXml && neu.length === 0) return false;
   const voucherId = offen[0]!.voucherId;
   const number = offen[0]!.number || item.id;
+  if (files.length > 0) await pruefeUnveraendert(client, item, voucherId);
   const angehaengt = await withActor(actor, async (tx) => {
     const count = await attachVoucherFiles(
       tx,
@@ -93,8 +128,8 @@ export async function nachladenDateien(
       files.map((entry) => ({
         role: entry.role,
         sourceFileId: entry.lexofficeFileId,
-        filename: entry.file.filename ?? fallbackName({ number, lexofficeId: item.id }, entry.role, entry.file.bytes),
-        mimeType: entry.file.mimeType,
+        filename: storableText(entry.file.filename) ?? fallbackName({ number, lexofficeId: item.id }, entry.role, entry.file.bytes),
+        mimeType: storableText(entry.file.mimeType),
         bytes: entry.file.bytes,
       })),
     );
@@ -108,7 +143,7 @@ export async function nachladenDateien(
       );
     // Die Quelle nennt ohne Fehler kein XML: nichts mehr offen, auch wenn nichts ankam. Sonst bliebe die Rechnung für
     // immer gesperrt, weil jeder weitere Lauf dasselbe „kein XML“ hört (#1624)
-    if (ohneAnhang.length > 0)
+    if (keinXml)
       await recordFileState(
         tx,
         voucherId,
@@ -183,37 +218,35 @@ export async function importVoucher(
   actor: string,
   importId: string,
   client: LexofficeSource,
-  item: { id: string; type: string },
+  item: ListedVoucher,
   categories: Map<string, string>,
   progress: LexofficeImportProgress,
 ): Promise<boolean> {
-  let voucher: LegacyVoucher;
-  let raw: unknown;
+  const { raw, voucher } = await ladeBeleg(client, item);
   const files: DateiEintrag[] = [];
   const missing: FehlendeDatei[] = [];
   if (isSalesType(item.type)) {
     // Als eigene Konstante, sonst verliert TypeScript die Verengung in den Pfeilfunktionen der Helfer
     const type = item.type;
-    raw = await client.salesDocument(type, item.id);
-    voucher = mapSalesDocument(type, raw as Parameters<typeof mapSalesDocument>[1], item.id);
     await ladeDateien(files, missing, [
       ["pdf", null, () => client.salesDocumentPdf(type, item.id)],
       ["xml", null, () => client.salesDocumentXml(type, item.id)],
     ]);
   } else {
-    raw = await client.voucher(item.id);
-    voucher = mapVoucher(raw as Parameters<typeof mapVoucher>[0], item.id);
     await ladeDateien(
       files,
       missing,
       voucher.fileIds.map((fileId) => ["anhang", fileId, () => client.file(fileId)] as const),
     );
   }
-  const payments = await client.payments(item.id);
+  const payments = storableText(await client.payments(item.id));
 
   return withActor(actor, async (tx) => {
     const [contact] = voucher.contactLexofficeId
-      ? await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.lexofficeId, voucher.contactLexofficeId))
+      ? await tx
+          .select({ id: schema.contacts.id, name: schema.contacts.name })
+          .from(schema.contacts)
+          .where(eq(schema.contacts.lexofficeId, voucher.contactLexofficeId))
       : [];
     const row = await storeLegacyVoucher(
       tx,
@@ -229,22 +262,23 @@ export async function importVoucher(
         serviceTo: voucher.serviceTo,
         status: voucher.status,
         contactId: contact?.id ?? null,
-        contactName: voucher.contactName,
+        // /vouchers nennt den Namen laut API-Doku nur beim Sammelkontakt, sonst gilt der verknüpfte Kontakt (#4520)
+        contactName: voucher.contactName || (contact?.name ?? item.contactName),
         currency: voucher.currency,
         net: voucher.net,
         tax: voucher.tax,
         gross: voucher.gross,
         taxes: voucher.taxes,
-        categories: voucher.categories.map((c) => ({ ...c, name: categories.get(c.categoryId) ?? "" })),
+        categories: voucher.categories.map((c) => ({ ...c, name: storableText(categories.get(c.categoryId) ?? "") })),
         payment: payments ? mapPayments(payments) : null,
         remark: voucher.remark,
-        raw: raw as Record<string, unknown>,
+        raw,
       },
       files.map((entry) => ({
         role: entry.role,
         sourceFileId: entry.lexofficeFileId,
-        filename: entry.file.filename ?? fallbackName(voucher, entry.role, entry.file.bytes),
-        mimeType: entry.file.mimeType,
+        filename: storableText(entry.file.filename) ?? fallbackName(voucher, entry.role, entry.file.bytes),
+        mimeType: storableText(entry.file.mimeType),
         bytes: entry.file.bytes,
       })),
     );

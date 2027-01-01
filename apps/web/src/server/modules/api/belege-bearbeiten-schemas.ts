@@ -166,6 +166,7 @@ export const documentBookSchema = z
       .min(1)
       .optional()
       .describe("Nur in der GbR, wenn die Buchung ein Privatkonto berührt: die Nummer des Gesellschafters wie in Haben; fehlt sie dann, kommt 422"),
+    confirmedDate: isoDate.optional().describe("Bei dateWarning das geprüfte Belegdatum (JJJJ-MM-TT) dieser Version. Fehlt es oder weicht es ab, kommt 409."),
     duplicateConfirmed: z
       .boolean()
       .optional()
@@ -206,6 +207,7 @@ export const documentBookingPreviewSchema = z
         ),
       }),
     ),
+    dateWarning: z.string().nullable().describe("Rückfrage bei auffälligem Belegdatum. Zum Buchen mit confirmedDate bestätigen."),
     hospitalityNotice: z
       .string()
       .nullable()

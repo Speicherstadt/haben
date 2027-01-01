@@ -9,6 +9,12 @@ description: >-
 
 Der Beleg steht neben dem Formular, wenn das Fenster breit genug ist; sonst öffnet ihn **Vorschau** im Seitenkopf, am Handy **Beleg** in der Leiste unten.
 
+## Datum prüfen
+
+Haben fragt beim Buchen nach, wenn das Belegdatum mehr als zwölf Monate zurückliegt, mehr als 31 Tage in der Zukunft liegt oder vor dem Beginn der Bücher liegt.
+
+Unter **Zu prüfen** tragen solche Belege den Hinweis **Datum prüfen**. Auch bei Belegen aus dem Postfach oder der REST-API steht der Hinweis am Beleg. Vergleiche den ausgeschriebenen Tag mit dem Original. Stimmt er, bestätige die Buchung im Dialog. Sonst brich ab und ändere das Belegdatum. Wartet der Beleg nach der Freigabe auf den Umrechnungskurs, erscheint die Rückfrage erst wieder, wenn du den Beleg änderst.
+
 ## Schritt für Schritt
 
 1. **Beleg ablegen:** [hochladen](belege-hochladen.md).

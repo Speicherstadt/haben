@@ -1,4 +1,4 @@
-import type { Buyer } from "@haben/dokumente";
+import { mahnanschrift, mahnziel } from "./mahnanschrift.ts";
 import { invoicePaymentList } from "./invoice-payment-history.ts";
 import { UserError } from "../../errors.ts";
 import {
@@ -14,7 +14,6 @@ import {
   MAX_DUNNING_FEE,
   mahnText,
   inCents,
-  kontaktMitEmpfaenger,
 } from "@haben/core";
 import {
   buildDunningDraftPdf,
@@ -32,7 +31,7 @@ import { zahlungslinkAus } from "./beleg-platzhalter.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { type DocumentPreview, renderPreview, withDesign } from "./document-preview.ts";
-import { withCurrentBuyer, withCurrentSeller } from "./invoice-document.ts";
+import { withCurrentSeller } from "./invoice-document.ts";
 import { assertNotHeld, dunningHoldsFor } from "./dunning-hold.ts";
 import { listInvoices } from "./invoices.ts";
 import { earlierLevelReason, geltendeMahnungen, letzteStufe, nextLevel } from "./mahnstufe.ts";
@@ -145,13 +144,6 @@ export function zuMahnen(invoice: Parameters<typeof faelligeForderung>[0] & { do
   );
 }
 
-/** Kunde wie auf dem Blatt, also der Kontakt von heute; zur Anzeige auf einem Sammelkontakt mit Empfänger (#4484) */
-async function kundeHeute(invoice: { customer: string; customerLabel: string }, beleg: { buyer: Buyer | null; contactId: string | null } | undefined) {
-  if (!beleg?.buyer) return { customer: invoice.customer, customerLabel: invoice.customerLabel };
-  const { name, empfaenger } = await withCurrentBuyer(db, beleg.buyer, beleg.contactId);
-  return { customer: name, customerLabel: kontaktMitEmpfaenger(name, empfaenger?.name) };
-}
-
 /**
  * Vorschlag für eine neue Mahnung: nächste Stufe, Frist, Gebühr und Texte aus den Einstellungen. null, wenn es die
  * Rechnung nicht gibt: Die Mahnungsseite zeigt dann 404 wie jede Detailseite.
@@ -163,25 +155,27 @@ export async function dunningDraft(invoiceId: string, today: string) {
   await assertNotHeld(invoice, today);
   const forderung = invoice.raten ? zuMahnen(invoice, today) : { betrag: invoice.open, seit: invoice.dueDate, raten: null };
   const profil = await profilDerRechnung(invoiceId);
-  const [{ dunning }, dunnings, imported, gestaltung, [beleg]] = await Promise.all([
+  const [{ dunning }, dunnings, imported, gestaltung, { buyer, problem }] = await Promise.all([
     loadCompany(),
     dunningsFor([invoiceId]),
     importedDunnings([invoiceId]),
     gestaltungFuerEditor(profil),
-    db.select({ buyer: schema.invoices.buyer, contactId: schema.invoices.contactId }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId)),
+    mahnziel(invoiceId),
   ]);
   const { hoechste, before } = letzteStufe(invoice, dunnings, imported);
   const level = nextLevel(hoechste, before);
   return {
+    problem,
     invoice: {
       id: invoice.id,
       number: invoice.number!,
       documentType: invoice.documentType,
       issueDate: invoice.issueDate,
       dueDate: forderung.seit,
-      ...(await kundeHeute(invoice, beleg)),
-      ansprechpartner: beleg?.buyer?.ansprechpartner?.name ?? "",
-      kundennummer: beleg?.buyer?.kundennummer ?? "",
+      customer: buyer?.name ?? invoice.customer,
+      customerLabel: buyer?.name ?? invoice.customerLabel,
+      ansprechpartner: buyer?.ansprechpartner?.name ?? "",
+      kundennummer: buyer?.kundennummer ?? "",
       open: forderung.betrag,
       raten: forderung.raten,
     },
@@ -267,7 +261,8 @@ async function dunningDocument(
   const { hoechste, before } = letzteStufe(listed, await dunningsFor([invoice.id], q), await importedDunnings([invoice.id], q));
   // Unter der nächsten Stufe liegt nur etwas, wenn schon gemahnt ist: Dann gibt es den Grund
   if (input.level < nextLevel(hoechste, before)) throw new DunningError(earlierLevelReason(hoechste, before, invoice.documentType)!);
-  const werte = { ansprechpartner: invoice.buyer.ansprechpartner?.name ?? "", kundennummer: invoice.buyer.kundennummer ?? "" };
+  const buyer = await mahnanschrift(q, invoice);
+  const werte = { ansprechpartner: buyer.ansprechpartner?.name ?? "", kundennummer: buyer.kundennummer ?? "" };
   const intro = mahnText(input.intro, werte);
   if (!preview && !intro.trim()) throw new DunningError("Trag eine Einleitung ein.");
   return {
@@ -276,7 +271,7 @@ async function dunningDocument(
     date: today,
     dueDate: input.dueDate,
     seller: withCurrentSeller(invoice.seller, company),
-    buyer: await withCurrentBuyer(q, invoice.buyer, invoice.contactId),
+    buyer,
     // Gemahnt wird erst nach der Fälligkeit, also nach jeder Skontofrist: dann gilt der volle Betrag
     invoice: {
       number: invoice.number,

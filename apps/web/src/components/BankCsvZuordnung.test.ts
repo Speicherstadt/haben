@@ -1061,10 +1061,17 @@ describe("Vorschau", () => {
   it("nennt höchstens 100 fehlerhafte Zeilen einzeln, den Rest als Anzahl", () => {
     const html = (zahl: number) => {
       const rows = Array.from({ length: zahl }, (_, i) => ({ line: i + 2, errors: ["Der Betrag fehlt."], transaction: null }));
-      return renderToStaticMarkup(createElement(Vorschau, { result: { problem: null, rows, statement: null }, ok: 7 }));
+      return renderToStaticMarkup(createElement(Vorschau, { result: { problem: null, rows, hinweis: null, statement: null }, ok: 7 }));
     };
     expect(html(250).match(/<li>/g)).toHaveLength(100);
     expect(html(250)).toContain("und 150 weitere Zeilen mit Fehlern, 2 weitere Umsätze");
     expect(html(1)).toContain("und 2 weitere Umsätze");
+  });
+
+  it("bittet vor dem Import um einen Vergleich, wenn die Datei hinter dem letzten Betrag abgebrochen sein kann (#4420)", () => {
+    const html = (hinweis: string | null) =>
+      renderToStaticMarkup(createElement(Vorschau, { result: { problem: null, rows: [], hinweis, statement: null }, ok: 1 }));
+    expect(html("Vergleiche diesen Umsatz mit deiner Bank.")).toContain('<div class="banner banner-warn">Vergleiche diesen Umsatz mit deiner Bank.</div>');
+    expect(html(null)).not.toContain("banner-warn");
   });
 });

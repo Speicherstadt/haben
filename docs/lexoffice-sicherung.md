@@ -21,7 +21,7 @@ Haben übernimmt diese Sicherung wie einen Abruf über die API; Schritt 2 bis 5 
 > [!WARNING]
 > Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach.
 
-Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe und sonstige Vorgänge das Skript ausgelassen hat. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf.
+Schritt 2 nennt unter „Die Sicherung lässt … aus“, wie viele Entwürfe und sonstige Vorgänge das Skript ausgelassen hat; Buchungen ohne Beleg, deren Art Haben nicht kennt, zählen zu den sonstigen Vorgängen. Belege, die es nicht laden konnte, stehen unter den offenen Punkten beim Abruf.
 
 Lässt du das Skript später noch einmal laufen und lädst die neue Sicherung hoch, überspringt Haben, was schon da ist, und holt fehlende Belege und Dateien nach.
 

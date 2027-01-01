@@ -2352,6 +2352,7 @@ export const invoices = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     kind: invoiceKindEnum("kind").notNull().default("rechnung"),
     status: invoiceStatusEnum("status").notNull().default("draft"),
+    dateOnFinalize: boolean("date_on_finalize"),
     /** Erst beim Festschreiben vergeben */
     number: text("number").unique(),
     /** Vorbelegung neuer Rechnungspositionen. Die Buchung liest die tatsächliche Zuordnung an der Position. */

@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { contactHistory } from "../modules/archiv/index.ts";
 import { contactTopUps } from "../modules/bank/index.ts";
-import { hatOffeneRechnungen, uebersichtGesendet } from "../modules/rechnungen/index.ts";
+import { uebersichtAmKontakt, uebersichtGesendet } from "../modules/rechnungen/index.ts";
 import {
   contactCount,
   contactSchema,
@@ -60,15 +60,23 @@ export const getContactDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await getContact(data);
     if (!result) throw notFound();
-    const [tags, allTags, usage, offeneRechnungen, uebersichtVerschickt, ibansMitUeberweisung] = await Promise.all([
+    const [tags, allTags, usage, uebersicht, gesendet, ibansMitUeberweisung] = await Promise.all([
       tagsOfContacts([data]),
       listTags(),
       contactUsage(data),
-      hatOffeneRechnungen(data, today()),
-      uebersichtGesendet(data),
+      uebersichtAmKontakt(data, today()),
+      !result.contact.isSammelkontakt && uebersichtGesendet(data),
       gesperrteBankverbindungen(data),
     ]);
-    return { ...result, offeneRechnungen, uebersichtVerschickt, deletable: usage.length === 0, ibansMitUeberweisung, tags: tags.get(data) ?? [], allTags };
+    return {
+      ...result,
+      offeneRechnungen: uebersicht?.offeneRechnungen ?? false,
+      uebersichtVerschickt: !!uebersicht && gesendet,
+      deletable: usage.length === 0,
+      ibansMitUeberweisung,
+      tags: tags.get(data) ?? [],
+      allTags,
+    };
   });
 
 /** Rechnungen und Belege des Kontakts mit Summen je Jahr, aus Haben und dem Altbestand (#587), dazu sein Restguthaben (#4124); nur lesend */

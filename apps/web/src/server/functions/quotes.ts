@@ -156,8 +156,8 @@ export const invoiceFromQuote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const invoice =
       data.planRow !== null
-        ? await abschlagFromPlan(context.user.id, data.id, today(), data.planRow, data.choices)
-        : await quoteToInvoice(context.user.id, data.id, today(), data.variant, { choices: data.choices });
+        ? await abschlagFromPlan(context.user.id, data.id, today(), data.planRow, data.choices, true)
+        : await quoteToInvoice(context.user.id, data.id, today(), data.variant, { choices: data.choices, dateOnFinalize: true });
     return { id: invoice.id };
   });
 

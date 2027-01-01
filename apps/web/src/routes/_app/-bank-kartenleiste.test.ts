@@ -17,6 +17,7 @@ const karte = (k: Partial<Kontokarte> = {}): Kontokarte => ({
   id: "giro",
   name: "Girokonto",
   gruppe: "banken",
+  closedOn: null,
   saldo: 1_234_56,
   saldoSeit: null,
   bankstand: null,
@@ -50,6 +51,21 @@ const kacheln = (karten: Kontokarte[], alle = { konten: karten.length, saldo: nu
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 
 describe("Kacheln der Konten", () => {
+  it("zeigt nur laufende Konten einzeln und lässt alle Umsätze erreichbar (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30" });
+    const html = text(kacheln([karte(), alt]));
+    expect(html).not.toContain("Altes Konto");
+    expect(html).toContain("Girokonto");
+    expect(html).toContain("Alle Konten");
+    expect(kacheln([alt])).toBe("");
+  });
+
+  it("zeigt bei zwei stillgelegten Konten nur „Alle Konten“ (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30", offen: 0 });
+    const zweit = karte({ id: "zweit", name: "Zweitkonto", closedOn: "2026-10-31", offen: 0 });
+    expect(text(kacheln([alt, zweit]))).toBe("|Alle Konten|2 Konten|");
+  });
+
   it("nennen Name, Zeit, Saldo und offene Umsätze", () => {
     expect(text(kacheln([karte()]))).toBe("|Girokonto|aktualisiert |06:00|1.234,56\u00a0€|3 offen|");
   });
@@ -122,6 +138,13 @@ describe("Aktionen des gewählten Kontos im Seitenkopf", () => {
   it("nennt vor dem Weg, von wann der Stand der Bank ist, wenn der letzte Abruf keinen nannte (#4343)", () => {
     const bankstand = "Stand der Bank vom 14.11.2026 plus Umsätze danach";
     expect(kopf(karte({ bankstand, vorbehalt: "Bankstand 14.11. + Umsätze" }))).toContain(`${bankstand} · FinTS · heute 06:00`);
+  });
+
+  it("nennt bei einem stillgelegten Konto, warum „Alle Konten“ keine Summe hat (#4343)", () => {
+    const k = karte({ name: "Altes Konto", closedOn: "2026-11-20", quelle: "Stillgelegt seit 20.11.2026" });
+    const bankstand = "Stand der Bank vom 14.11.2026, danach fehlt ein Auszug";
+    expect(kopf({ ...k, bankstand })).toContain(`Altes Konto · ${bankstand} · Stillgelegt seit 20.11.2026`);
+    expect(kopf(k)).toContain("Altes Konto · Stillgelegt seit 20.11.2026");
   });
 
   it("„Alle Konten“: „Datei importieren …“ im Menü nach „Alle abrufen“, ohne Verbindung als Knopf (#3755)", () => {

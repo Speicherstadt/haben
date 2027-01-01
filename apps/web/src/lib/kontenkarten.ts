@@ -71,6 +71,7 @@ export type KartenStatus = { text: string; tone: "warn" | "danger"; emphasis: "n
 export type Kontokarte = {
   id: string;
   name: string;
+  closedOn: string | null;
   gruppe: "banken" | "zahlungsdienstleister";
   /** `bankkontoStand`; beim Dienstleister Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
   saldo: number | null;
@@ -83,7 +84,7 @@ export type Kontokarte = {
   quelle: string;
   /** Zeitpunkt der letzten Aktualisierung, kurz: heute die Uhrzeit, sonst der Tag; null ohne Import und stillgelegt */
   aktualisiert: string | null;
-  /** Steht auf der Karte statt des Zeitpunkts, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stand 14.12.“, „Stillgelegt seit …“ */
+  /** Steht auf der Karte statt des Zeitpunkts, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stand 14.12.“ */
   vorbehalt: string | null;
   status: KartenStatus | null;
   /** Verbindung, die das Konto abruft; null bei einem Konto, das nur Dateien bekommt */
@@ -132,13 +133,6 @@ export const bankkontoStand = (
 
 /** Was der Saldo eines Dienstleisters ohne Anfangsbestand ist, auf Karte, unter Verbindungen und in der Liquidität (#2503) */
 export const saldoSeitText = (seit: string) => `Summe seit ${formatDayMonth(seit)}`;
-
-/** Was auf der Karte statt des Zeitpunkts steht; nur einer der Fälle trifft zu, stillgelegt geht vor */
-function vorbehaltText({ closedOn, letzterBankstand }: KontoEingabe, saldoSeit: string | null): string | null {
-  if (closedOn) return `Stillgelegt seit ${formatDate(closedOn)}`;
-  if (letzterBankstand) return bankstandZeile(letzterBankstand);
-  return saldoSeit && saldoSeitText(saldoSeit);
-}
 
 /** „heute 06:00“ am selben Tag, sonst „13.11.“ */
 export function zeitText(zeit: string | Date, jetzt: Date): string {
@@ -206,8 +200,7 @@ function einzurichten(account: KontoEingabe, accounts: readonly KontoEingabe[], 
 
 /**
  * Karten aller Konten, Banken vor Zahlungsdienstleistern, innerhalb der Gruppe in der Reihenfolge der Eingabe, stillgelegte
- * (#2899) zuletzt. Ein stillgelegtes Konto bleibt als Karte wählbar, damit seine Umsätze erreichbar sind, hat aber weder
- * Status noch Verbindung: Es wird nicht mehr abgerufen.
+ * (#2899) zuletzt. Ein stillgelegtes Konto braucht für seine Umsatzliste noch den Seitenkopf, aber keine Kachel.
  */
 export function kontenkarten(input: {
   accounts: readonly KontoEingabe[];
@@ -232,7 +225,6 @@ export function kontenkarten(input: {
     // Auch ein Privatkonto beim Anbieter (#2864) steht in dessen Gruppe; Saldo und „Summe seit“ gibt es nur beim betrieblichen
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
     const anbieter = account.provider ?? null;
-    // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
     const bankstand = account.letzterBankstand ?? null;
     const testdaten = input.testkonten?.includes(account.id) ?? false;
@@ -240,6 +232,7 @@ export function kontenkarten(input: {
     return {
       id: account.id,
       name: account.name,
+      closedOn: account.closedOn ?? null,
       gruppe: anbieter ? "zahlungsdienstleister" : "banken",
       saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
       saldoSeit,
@@ -253,7 +246,7 @@ export function kontenkarten(input: {
             : weg
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
-      vorbehalt: vorbehaltText(account, saldoSeit),
+      vorbehalt: bankstand ? bankstandZeile(bankstand) : saldoSeit && saldoSeitText(saldoSeit),
       // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
       status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt, bankstand),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId, versuchtWieder: zugang.versuchtWieder } : null,
@@ -265,10 +258,9 @@ export function kontenkarten(input: {
       testdaten,
     };
   });
-  const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));
   const gruppe = (g: Kontokarte["gruppe"]) => {
     const dieser = karten.filter((k) => k.gruppe === g);
-    return [...dieser.filter((k) => !stillgelegt.has(k.id)), ...dieser.filter((k) => stillgelegt.has(k.id))];
+    return [...dieser.filter((k) => !k.closedOn), ...dieser.filter((k) => k.closedOn)];
   };
   const sortiert = [...gruppe("banken"), ...gruppe("zahlungsdienstleister")];
   return {

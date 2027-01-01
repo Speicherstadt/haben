@@ -5,6 +5,7 @@ import { ConfirmationInvoicesCard } from "../../../components/ConfirmationInvoic
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { DeliveryStateCard } from "../../../components/DeliveryStateCard.tsx";
 import { DeliveryStatus } from "../../../components/DeliveryStatus.tsx";
+import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
 import { TeilenKnopf } from "../../../components/Teilen.tsx";
 import { ARCHIVANGEBOT_REFERENZ } from "../../../lib/auftraege.ts";
 import { formatDate } from "../../../lib/format.ts";
@@ -48,45 +49,45 @@ function OrderConfirmationPage() {
         </div>
       </div>
       <div className="grid-main">
-        <section className="card" aria-labelledby="facts-heading">
-          <h2 id="facts-heading">Angaben</h2>
-          <dl className="facts">
-            <dt>Kunde</dt>
-            <dd>{confirmation.customer}</dd>
-            <dt>Datum</dt>
-            <dd>{formatDate(confirmation.issueDate)}</dd>
-            {confirmation.quoteId && (
-              <>
-                <dt>Angebot</dt>
-                <dd>
-                  <Link to="/angebote/$id" params={{ id: confirmation.quoteId }}>
-                    Zum Angebot
-                  </Link>
-                </dd>
-              </>
-            )}
-            {confirmation.externalSource === ARCHIVANGEBOT_REFERENZ && confirmation.externalId && (
-              <>
-                <dt>Angebot</dt>
-                <dd>
-                  <Link to="/archiv/auftrag/$id" params={{ id: confirmation.externalId }}>
-                    Zum importierten Angebot
-                  </Link>
-                </dd>
-              </>
-            )}
-            <dt>Brutto</dt>
-            <dd className="amount">{formatCurrency(confirmation.gross, confirmation.currency)}</dd>
-          </dl>
-        </section>
-        {lieferstand && (
-          <>
-            <DeliveryNotesCard notes={deliveryNotes} quelle={{ confirmationId: confirmation.id }} canCreate={schreiben && lieferscheine} />
-            <DeliveryStateCard lines={lines} />
-          </>
-        )}
-        <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} blocked={blocked} />
+        <PdfVorschau src={`/api/auftragsbestaetigung/${confirmation.id}`} title={`PDF der Auftragsbestätigung ${confirmation.number}`} />
+        <div className="stack">
+          <section className="card" aria-labelledby="facts-heading">
+            <h2 id="facts-heading">Angaben</h2>
+            <dl className="facts">
+              <dt>Kunde</dt>
+              <dd>{confirmation.customer}</dd>
+              <dt>Datum</dt>
+              <dd>{formatDate(confirmation.issueDate)}</dd>
+              {confirmation.quoteId && (
+                <>
+                  <dt>Angebot</dt>
+                  <dd>
+                    <Link to="/angebote/$id" params={{ id: confirmation.quoteId }}>
+                      Zum Angebot
+                    </Link>
+                  </dd>
+                </>
+              )}
+              {confirmation.externalSource === ARCHIVANGEBOT_REFERENZ && confirmation.externalId && (
+                <>
+                  <dt>Angebot</dt>
+                  <dd>
+                    <Link to="/archiv/auftrag/$id" params={{ id: confirmation.externalId }}>
+                      Zum importierten Angebot
+                    </Link>
+                  </dd>
+                </>
+              )}
+              <dt>Brutto</dt>
+              <dd className="amount">{formatCurrency(confirmation.gross, confirmation.currency)}</dd>
+            </dl>
+          </section>
+          {lieferstand && <DeliveryNotesCard notes={deliveryNotes} quelle={{ confirmationId: confirmation.id }} canCreate={schreiben && lieferscheine} />}
+          <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} blocked={blocked} />
+        </div>
       </div>
+      {/* Volle Breite: Neben dem PDF liefen lange Mengen und Einheiten aus der Karte */}
+      {lieferstand && <DeliveryStateCard lines={lines} />}
     </>
   );
 }
