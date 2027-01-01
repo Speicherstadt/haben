@@ -260,7 +260,7 @@ export function deliveryAddressOf(row: { deliveryAddress: DeliveryAddress | null
   return row.deliveryAddress ? { adresszusatz: "", ...row.deliveryAddress } : null;
 }
 
-const LIST_STATUS = ["entwurf", "offen", "teilbezahlt", "bezahlt", "ausgebucht", "ueberfaellig", "storniert", "storno", "korrektur"] as const;
+const LIST_STATUS = ["entwurf", "offen", "teilbezahlt", "bezahlt", "ausgebucht", "ueberfaellig", "storniert", "aufgehoben", "storno", "korrektur"] as const;
 
 const invoiceSummaryShape = {
   id: z.uuid(),

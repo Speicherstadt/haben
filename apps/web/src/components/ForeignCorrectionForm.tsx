@@ -39,6 +39,9 @@ export function ForeignCorrectionForm({
 
   const [frage, setFrage] = useState(false);
   const gross = proposal.taxes.reduce((sum, t) => sum + t.net + t.tax, 0);
+  const folge = korrigiert.hebtAuf
+    ? `${proposal.number} hebt den Rest der ${wort} ${korrigiert.number} auf. Haben verrechnet sie mit ihren Korrekturen; sie gilt dann als aufgehoben.`
+    : null;
 
   async function adopt() {
     const form = new FormData();
@@ -75,7 +78,7 @@ export function ForeignCorrectionForm({
           <span>
             Die Datei korrigiert die {wort} {korrigiert.number} vom {formatDate(korrigiert.issueDate)} über {formatEuro(korrigiert.gross)}
             {korrigiert.contactName ? ` an ${korrigiert.contactName}` : ""}. Haben bucht die Korrektur zu ihrem Datum wie eine eigene; Nummer und Original
-            bleiben wie im Fremdsystem.
+            bleiben wie im Fremdsystem.{folge && ` ${folge}`}
           </span>
         </div>
         <FehlerBanner text={error} />
@@ -102,6 +105,7 @@ export function ForeignCorrectionForm({
         open={frage}
         title={`Korrektur ${proposal.number} übernehmen?`}
         confirmLabel="Korrektur übernehmen"
+        folge={folge}
         facts={[
           { label: "Nummer", value: proposal.number },
           { label: `Zur ${wort}`, value: korrigiert.number },

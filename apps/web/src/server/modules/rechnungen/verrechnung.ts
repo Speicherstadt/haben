@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { belegartWorte, formatEuro, invoiceVerrechnungPosting, type Kontenrahmen, type PostingLine, inCents } from "@haben/core";
+import { belegartWorte, formatEuro, type Kontenrahmen, type PostingLine, inCents } from "@haben/core";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -9,6 +9,7 @@ import { today } from "../../today.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
 import { listInvoices } from "./invoices.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
+import { bucheVerrechnung } from "./verrechnung-buchen.ts";
 
 /*
  * Verrechnung einer Ausgangsrechnung mit ihrer Kundenkorrektur ohne Zahlung (#877, zweite Stufe aus #274).
@@ -146,46 +147,7 @@ export async function settleInvoices(actor: string, input: InvoiceSettlementInpu
     }
     const heute = today();
     if (parsed.date > heute) throw new InvoiceSettlementError("Das Datum der Verrechnung liegt in der Zukunft.");
-    const settlementId = randomUUID();
-    // Betrag mit dem Vorzeichen einer Zahlung: positiv bei der Rechnung, deren offener Rest sinkt, negativ bei der
-    // Korrektur, deren Guthaben sich abbaut. Aus den offenen Resten gebildet, nicht aus der Rolle des geöffneten Belegs.
-    // Tilgt die Verrechnung den Anspruch einer Korrektur ohne Kennzeichen, ändert sich die bis zur Rückzahlung gehaltene Steuer
-    const rows = await withAdvanceVatChange(
-      tx,
-      korrektur.id,
-      () =>
-        tx
-          .insert(schema.invoiceSettlements)
-          .values([
-            { invoiceId: ziel.id, counterInvoiceId: korrektur.id, settlementId, date: parsed.date, amount: parsed.amount, note: parsed.note, createdBy: actor },
-            {
-              invoiceId: korrektur.id,
-              counterInvoiceId: ziel.id,
-              settlementId,
-              date: parsed.date,
-              amount: -parsed.amount,
-              note: parsed.note,
-              createdBy: actor,
-            },
-          ])
-          .returning({ id: schema.invoiceSettlements.id }),
-      { verrechnetAm: parsed.date },
-    );
-    const company = await openBooks(tx);
-    const beschreibung = `Verrechnung · Rechnung ${ziel.number} mit Korrektur ${korrektur.number}`;
-    for (const [seite, betrag] of [
-      [rows[0]!, parsed.amount],
-      [rows[1]!, -parsed.amount],
-    ] as const) {
-      await post(tx, company, {
-        date: parsed.date,
-        description: beschreibung,
-        sourceType: "verrechnung",
-        sourceId: seite.id,
-        lines: invoiceVerrechnungPosting(betrag, company.kontenrahmen),
-      });
-    }
-    return { ids: rows.map((r) => r.id), amount: parsed.amount, date: parsed.date };
+    return bucheVerrechnung(tx, actor, ziel, korrektur, parsed);
   });
 }
 
