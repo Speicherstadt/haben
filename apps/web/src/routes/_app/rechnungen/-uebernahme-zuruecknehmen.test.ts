@@ -29,7 +29,9 @@ describe("Hinweise vor der Rücknahme", () => {
     expect(rest).toEqual([]);
     expect(text).toContain("Juni 2026");
     expect(text).toContain("War nur der Kunde falsch");
-    expect(text).toContain("§ 153 Abs. 1 AO");
+    expect(text).toContain(
+      "prüfe sie nach der neuen Übernahme: Zu wenig gemeldete Steuer musst du dann unverzüglich berichtigen (§ 153 Abs. 1 AO), zu viel gemeldete kannst du",
+    );
   });
   it("zeigt je abgegebener Voranmeldung, wie sich die Steuer ändert", () => {
     const zeilen = wirkungAlsFakten([juni, { ...juni, month: 7, umsatzsteuer: 0 }]);

@@ -149,7 +149,7 @@ Haben hebt die Buchungen der Rechnung am Tag der ursprünglichen Buchung auf, oh
 
 Der Dialog nennt, was die Rücknahme berührt; gesperrt ist sie deshalb nicht.
 
-- **Voranmeldung:** War nur der Kunde falsch, stimmt sie nach der neuen Übernahme wieder. Waren Beträge, Datum oder Steuerfall falsch, gib eine [berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) ab ([§ 153 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
+- **Voranmeldung:** War nur der Kunde falsch, stimmt sie nach der neuen Übernahme wieder. Waren Beträge, Datum oder Steuerfall falsch, prüfe sie erst nach der neuen Übernahme, denn dazwischen fehlt die Rechnung ganz. War das Datum falsch, prüfe auch den Zeitraum des richtigen Datums. Hast du zu wenig Steuer gemeldet, gib dann unverzüglich eine [berichtigte Anmeldung](umsatzsteuer-abgeben.md#berichtigte-anmeldung) ab ([§ 153 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)); war es zu viel, kannst du sie berichtigen. Ändern sich nur andere Kennzahlen, prüfe, [ob du berichtigen musst](umsatzsteuer-abgeben.md#buchen-in-einen-abgegebenen-zeitraum).
 - **Zusammenfassende Meldung:** Steht der Kunde darin und waren er, der Betrag oder der Steuerfall falsch, [berichtige sie](umsatzsteuer-zm.md#berichtigung) innerhalb eines Monats, nachdem du den Fehler erkannt hast ([§ 18a Abs. 10 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18a.html)); bis dahin erinnert die zurückgenommene Rechnung daran.
 - **Mahnung:** Sag dem Empfänger Bescheid, falls sie an den falschen Kunden ging.
 

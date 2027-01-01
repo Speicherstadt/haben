@@ -17,7 +17,8 @@ import type { Invoice } from "./invoices.ts";
  * dieselbe Datei lässt sich mit derselben Nummer neu übernehmen.
  *
  * Ein gemeldeter Zeitraum sperrt nicht: War nur der Kunde falsch, stimmt die Voranmeldung nach der neuen Übernahme wieder;
- * waren Beträge, Datum oder Steuerfall falsch, ist sie zu berichtigen (§ 153 AO). Ein abgeschlossenes Jahr lehnt das Hauptbuch ab.
+ * war zu wenig Steuer gemeldet, ist sie danach zu berichtigen (§ 153 Abs. 1 AO). § 17 UStG greift nicht: Das Entgelt war immer
+ * dasselbe, falsch war nur die Erfassung. Ein abgeschlossenes Jahr lehnt das Hauptbuch ab.
  * https://www.gesetze-im-internet.de/ao_1977/__146.html
  */
 

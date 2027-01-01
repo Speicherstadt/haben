@@ -17,7 +17,9 @@ type Folgen = Awaited<ReturnType<typeof getRuecknahmeFolgen>>;
 
 const ZM_BERICHTIGEN =
   "Waren Kunde, Betrag oder Steuerfall falsch, berichtige sie innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG).";
-const VORANMELDUNG_BERICHTIGEN = "Waren Beträge, Datum oder Steuerfall falsch, berichtige sie (§ 153 Abs. 1 AO).";
+// Erst danach: Dazwischen fehlt die Rechnung ganz. Die Pflicht gilt nur für zu wenig gemeldete Steuer (lib/voranmeldung-frage.ts)
+const VORANMELDUNG_BERICHTIGEN =
+  "Waren Beträge, Datum oder Steuerfall falsch, prüfe sie nach der neuen Übernahme: Zu wenig gemeldete Steuer musst du dann unverzüglich berichtigen (§ 153 Abs. 1 AO), zu viel gemeldete kannst du berichtigen.";
 
 /** Was vor der Rücknahme zu wissen ist, je Punkt ein Satz mit der Folge zuerst; leer ohne Besonderheit */
 export function ruecknahmeHinweise({ voranmeldungen, zm }: Folgen, gemahnt: boolean): string[] {
