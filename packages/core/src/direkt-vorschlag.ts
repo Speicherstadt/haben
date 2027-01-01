@@ -1,5 +1,17 @@
 import type { EigenesKonto, KategorieAngabe } from "./direkt-kategorie.ts";
 
+/**
+ * Aktive Kostenstellen, mit denen eine Art früher gebucht wurde (#3325, #4522), je Dimension jede einmal; `null` heißt: seit
+ * es eine davon gibt, auch ohne. Eindeutig ist nur ein einzelner Wert.
+ */
+export interface GelernteKostenstellen {
+  kost1?: readonly (string | null)[];
+  kost2?: readonly (string | null)[];
+}
+
+/** Die früher immer gewählte Kostenstelle; `null`, wenn sie wechselte oder es keine gibt */
+export const eindeutigeKostenstelle = (gelernt: readonly (string | null)[] | undefined): string | null => (gelernt?.length === 1 ? gelernt[0]! : null);
+
 /** Vorschlag für eine Buchung ohne Rechnung, etwa aus matching-direkt.ts und gruendung.ts */
 export interface DirectSuggestion {
   kind:
@@ -24,8 +36,8 @@ export interface DirectSuggestion {
   kategorie?: KategorieAngabe;
   /** Eigenes Zins- oder Privatkonto der früheren Buchungen (#3593); das einer Kategorie steht in `kategorie` */
   ownAccount?: EigenesKonto;
-  /** Alle KOST1, mit denen diese Art früher gebucht wurde; nur mit eingeschalteten Sphären (#3325) */
-  kost1Ids?: readonly string[];
+  /** Kostenstellen der früheren Buchungen (#4522) */
+  kosten?: GelernteKostenstellen;
   /** Eigene Buchungsregel, die diesen Vorschlag erzeugt hat (#4497) */
   regel?: { id: string; beschreibung: string };
   /**

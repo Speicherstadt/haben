@@ -23,7 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Sphäre im Bankabgleich (Postgres, #3325)", (
   async function firma(kontenrahmen: string, versteuerung: string) {
     await leeren(
       sql,
-    )`truncate allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
+    )`truncate bank_booking_rules, allocations, bank_transactions, bank_imports, bank_accounts, journal_lines, journal_entries, year_closings, cost_centers, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, kontenrahmen, versteuerung, rechtsform, sphaeren)
       values (1, 'Nordlicht gGmbH', 'Hafenallee 3', '28217', 'Bremen', 'rechnung@example.com', '60/145/12345', 'HB', ${kontenrahmen}, ${versteuerung}, 'gmbh', true)`;
     await bank.importStatement(
@@ -39,7 +39,7 @@ describe.skipIf(!testDatabaseUrl)("Sphäre im Bankabgleich (Postgres, #3325)", (
   }
   beforeEach(() => firma("SKR03", "soll"));
 
-  const stelle = async (code: string, sphaere: "vermoegensverwaltung" | "wirtschaftlich") =>
+  const stelle = async (code: string, sphaere: "vermoegensverwaltung" | "wirtschaftlich" | null) =>
     (await import("../kostenstellen/index.ts")).createCostCenter(actor, { dimension: "kost1", code, name: "Platz", sphaere });
   const idVon = async (zweck: string) => (await sql<{ id: string }[]>`select id from bank_transactions where purpose = ${zweck}`)[0]!.id;
   const erloes = async (zweck: string, kost1Id: string) =>
@@ -77,23 +77,55 @@ describe.skipIf(!testDatabaseUrl)("Sphäre im Bankabgleich (Postgres, #3325)", (
     await vorgabe(await stelle("4", "wirtschaftlich"));
     await erloes("Platz 1", vermoegen);
     await erloes("Platz 2", vermoegen);
-    expect(await vorschlag("Platz 3")).toMatchObject({ text: expect.stringMatching(/ · KOST1 2 Platz$/), input: { kost1Id: vermoegen } });
+    expect(await vorschlag("Platz 3")).toMatchObject({ kosten: "KOST1 2 Platz", input: { kost1Id: vermoegen } });
     await bestaetigen.bestaetigeVorschlaege(actor, [await idVon("Platz 3")]);
     expect(await kost1Von("Platz 3")).toEqual(["2"]);
   });
 
-  it("bietet kein Bestätigen an, wenn die KOST1 wechselte", async () => {
+  it("bietet kein Bestätigen an, wenn die KOST1 wechselte, auch nicht mit der Vorgabe des Kontos", async () => {
+    const wirtschaftlich = await stelle("4", "wirtschaftlich");
     await erloes("Platz 1", await stelle("2", "vermoegensverwaltung"));
-    await erloes("Platz 2", await stelle("4", "wirtschaftlich"));
+    await erloes("Platz 2", wirtschaftlich);
+    expect(await vorschlag("Platz 3")).toBeNull();
+    await vorgabe(wirtschaftlich);
     expect(await vorschlag("Platz 3")).toBeNull();
     await sql`update company set sphaeren = false`;
     expect(await vorschlag("Platz 3")).not.toBeNull();
   });
 
-  it("nimmt ohne gelernte KOST1 die Vorgabe des Kontos, ohne Vorgabe gibt es kein Bestätigen", async () => {
+  it("verlangt auch bei einer Buchungsregel (#4497) eine Vorgabe des Kontos mit Sphäre, das Gelernte ersetzt sie nicht", async () => {
+    const vermoegen = await stelle("2", "vermoegensverwaltung");
+    for (const zweck of ["Platz 1", "Platz 2"]) await erloes(zweck, vermoegen);
+    await bank.speichereBuchungsregel(actor, {
+      aktiv: true,
+      alleBedingungen: true,
+      alleKonten: true,
+      kontoIds: [],
+      bedingungen: [{ feld: "verwendungszweck", operator: "enthaelt", text: "Platz" }],
+      kategorie: "erloese",
+      steuersatz: 1900,
+    } as never);
+    expect(await vorschlag("Platz 3")).toBeNull();
+    const kost1Id = await stelle("4", "wirtschaftlich");
+    await vorgabe(kost1Id);
+    expect(await vorschlag("Platz 3")).toMatchObject({ kosten: "KOST1 4 Platz", input: { kost1Id } });
+  });
+
+  it("zählt eine Buchung ohne KOST1 nicht, sie stammt aus der Zeit ohne Sphären", async () => {
+    await erloes("Platz 1", await stelle("2", "vermoegensverwaltung"));
+    await sql`update company set sphaeren = false`;
+    await erloes("Platz 2", null as never);
+    await sql`update company set sphaeren = true`;
+    expect(await vorschlag("Platz 3")).toMatchObject({ kosten: "KOST1 2 Platz" });
+  });
+
+  it("nimmt ohne gelernte KOST1 die Vorgabe des Kontos, ohne Vorgabe mit Sphäre gibt es kein Bestätigen", async () => {
     await sql`update company set sphaeren = false`;
     for (const zweck of ["Platz 1", "Platz 2"]) await erloes(zweck, null as never);
+    const ohneSphaere = await stelle("9", null);
     await sql`update company set sphaeren = true`;
+    expect(await vorschlag("Platz 3")).toBeNull();
+    await vorgabe(ohneSphaere);
     expect(await vorschlag("Platz 3")).toBeNull();
     const kost1Id = await stelle("4", "wirtschaftlich");
     await vorgabe(kost1Id);

@@ -54,7 +54,8 @@ In dieser Stufe gilt:
 - kein Teilbuchungsvorschlag und keine Zuordnung zu Kreditor oder Debitor,
 - kein automatisches Buchen,
 - kein gemischtes UND/ODER,
-- keine Kostenstellen, Notiz oder Markierung „beleglos“,
+- keine Notiz oder Markierung „beleglos“,
+- keine eigenen Kostenstellen: Es gilt die [Vorbelegung des Kontos](bank-direkt-buchen.md#kostenstellen-und-sphären), auch wenn du für diese Gegenpartei bisher andere gewählt hast,
 - keine privaten Konten,
 - keine [steuerfreien Erlöse nach § 4 Nr. 8–29 UStG](bank-kategorie.md): Dafür braucht jede Buchung Befreiungsvorschrift, Leistungstag und Vollzahlung; das lässt sich nicht in einer Regel vorwegnehmen.
 

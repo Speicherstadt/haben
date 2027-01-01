@@ -54,11 +54,11 @@ describe("Bestätigen einer Privatbuchung je Rechtsform", () => {
 });
 
 it("bestätigt eine gelernte Bankgebühr mit der angezeigten KOST1 statt der Kontovorgabe", () => {
-  const gebuehr = { kind: "gebuehren" as const, reasons: ["gelernt"], kost1Ids: ["verein"] };
+  const gebuehr = { kind: "gebuehren" as const, reasons: ["gelernt"], kosten: { kost1: ["verein"] } };
   const stellen = new Map([
-    ["verein", { id: "verein", code: "1", name: "Verein" }],
-    ["laden", { id: "laden", code: "4", name: "Laden" }],
+    ["verein", { id: "verein", code: "1", name: "Verein", sphaere: "ideell" }],
+    ["laden", { id: "laden", code: "4", name: "Laden", sphaere: "wirtschaftlich" }],
   ]);
-  const vorschlag = bestaetigungFuer(zeile, undefined, null, gebuehr, "gmbh", "SKR04", geschaeft, { stellen, standardKost1Id: "laden" });
-  expect(vorschlag).toMatchObject({ input: { kind: "gebuehren", kost1Id: "verein" }, text: "Kontoführung und Bankgebühren · KOST1 1 Verein" });
+  const vorschlag = bestaetigungFuer(zeile, undefined, null, gebuehr, "gmbh", "SKR04", geschaeft, { stellen, standard: { kost1: "laden" }, sphaeren: true });
+  expect(vorschlag).toMatchObject({ input: { kind: "gebuehren", kost1Id: "verein" }, text: "Kontoführung und Bankgebühren", kosten: "KOST1 1 Verein" });
 });

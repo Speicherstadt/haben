@@ -83,6 +83,29 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Vorschläge, die eine Angabe br
     },
   );
 
+  it("gelernte Kategorie mit Kostenstellen: nennt sie wie die Zeile in der Bankliste (#4522)", async () => {
+    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+    const { createCostCenter } = await import("../kostenstellen/index.ts");
+    const kosten = {
+      kost1Id: await createCostCenter(actor, { dimension: "kost1", code: "100", name: "Laden", sphaere: null }),
+      kost2Id: await createCostCenter(actor, { dimension: "kost2", code: "P1", name: "Umbau", sphaere: null }),
+    };
+    const rechnungVom = (datum: string) => umsatz(-20_00, datum, "Mobilfunk", "Funknetz AG");
+    for (const datum of ["2026-01-02", "2026-02-02"])
+      await u.bank.allocate(actor, {
+        kind: "kategorie",
+        transactionId: await rechnungVom(datum),
+        amount: -20_00,
+        kategorie: { kategorie: "telefon", steuersatz: 0 },
+        ...kosten,
+      });
+    expect(await vorschlag(await rechnungVom("2026-03-02"))).toEqual({
+      text: "Telefon (4920) · KOST1 100 · KOST2 P1",
+      partei: null,
+      bestaetigbar: true,
+    });
+  });
+
   it("überzahlte Rechnung und USt-Zahlung vom Steuerkonto: nennt, worum es geht, aber nicht als bestätigbar", async () => {
     await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
     const { number } = await rechnung(u, [{ netto: 100_000, satz: 1900 }]);
