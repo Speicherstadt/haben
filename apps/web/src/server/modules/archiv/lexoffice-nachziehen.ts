@@ -7,6 +7,7 @@ import { ohneJit } from "../../db/ohne-jit.ts";
 import type { LegacyPayment, LexofficeImportProgress } from "../../db/schema.ts";
 import { effectivePayment, effectiveStatus, gueltigeFassung, paymentStateAt } from "../auswertungen/index.ts";
 import { importVoucher, listedVoucher, sperreUngebuchte } from "./lexoffice-belege.ts";
+import { storableText } from "./umzug-gemeinsam.ts";
 
 /*
  * Ein weiterer Lauf zieht nach, was sich in Lexware Office seit der Übernahme geändert hat (#4516), über die Public API und die
@@ -131,7 +132,7 @@ export async function zieheNach(lauf: Lauf, item: Eintrag, bekannt: BekannterBel
   const betrag = betragGeaendert(item, bekannt, sicherungVom !== undefined);
   if (betrag) return nenne(lauf, item, bekannt, betrag);
 
-  const antwort = await client.payments(item.id);
+  const antwort = storableText(await client.payments(item.id));
   const status = ohneFaelligkeit(antwort?.voucherStatus ?? item.voucherStatus);
   // Ohne Zahlungsdaten bleibt der Status; offen ist dann alles oder nichts, wie legacyOpenAt es rechnet
   const offen = ["open", "sepadebit"].includes(status) ? bekannt.gross : 0;

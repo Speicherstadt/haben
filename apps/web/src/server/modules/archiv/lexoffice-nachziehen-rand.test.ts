@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
-import { fetchFn, id, KEY, listItem, type Obj, open, paid, PAID, purchase, sales, state, webEntry, webItem, webZip } from "./test-lexware-konto.ts";
+import { fetchFn, id, KEY, listItem, type Obj, open, paid, PAID, PDF, purchase, sales, state, webEntry, webItem, webZip } from "./test-lexware-konto.ts";
 
 /** Randfälle zum weiteren Lauf aus Lexware Office (#4516): gleichzeitige Übernahme, Schlussrechnung, Wechsel zwischen API und Sicherung */
 describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf, Randfälle (#4516, Postgres)", () => {
@@ -100,6 +100,35 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: weiterer Lauf, Randfälle (#4
     const { progress } = await run();
     expect(progress.failed).toEqual([]);
     expect(progress.nurGenannt).toMatchObject([{ number: "B104" }]);
+  });
+
+  it("sucht nur für die gültige Fassung nach später angehängten Dateien, nicht für die abgelöste", async () => {
+    state.list = [listItem(130, "purchaseinvoice", "unchecked")];
+    state.docs.set(id(130), purchase(130, { voucherStatus: "unchecked", totalGrossAmount: 0, totalTaxAmount: 0, voucherItems: [] }));
+    await run();
+    state.list = [listItem(130, "purchaseinvoice", "open", { openAmount: 119, totalAmount: 119, updatedDate: PAID.updatedDate })];
+    state.docs.set(id(130), purchase(130, { files: ["datei-130"] }));
+    state.payments.set(id(130), open(119, "openExpense"));
+    state.files.set("datei-130", () => new Response(PDF, { headers: { "content-type": "application/pdf" } }));
+    expect((await run()).progress).toMatchObject({ nachgezogen: 1, files: 1, failed: [] });
+    expect((await run()).progress).toMatchObject({ skipped: 1, files: 0, failed: [] });
+    expect(
+      await sql`select replaces_id is not null as neu, (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as dateien
+        from lexoffice_vouchers v where lexoffice_id = ${id(130)} order by neu`,
+    ).toEqual([
+      { neu: false, dateien: 0 },
+      { neu: true, dateien: 1 },
+    ]);
+  });
+
+  it("zieht eine Zahlung nach, deren Antwort ein Zeichen trägt, das Postgres nicht speichert", async () => {
+    state.list = [listItem(131, "purchaseinvoice", "open", { openAmount: 119, totalAmount: 119 })];
+    state.docs.set(id(131), purchase(131));
+    state.payments.set(id(131), open(119, "openExpense"));
+    await run();
+    state.list = [listItem(131, "purchaseinvoice", "paid", { ...PAID, totalAmount: 119, contactName: "Muster\u0000 GmbH" })];
+    state.payments.set(id(131), { ...paid(119, "2025-06-02"), paymentStatus: "balanced\u0000" });
+    expect((await run()).progress).toMatchObject({ nachgezogen: 1, failed: [] });
   });
 
   it("Übernahme mit veralteter Liste bucht keinen inzwischen bezahlten Posten", async () => {
