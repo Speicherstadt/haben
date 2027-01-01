@@ -78,28 +78,24 @@ describe.skipIf(!testDatabaseUrl)("Vorschau des Lieferscheins zur Bestätigung (
     expect(gesetzt).toContain("Teillieferung, Rest folgt.");
   });
 
-  it("nennt ein eigenes Lieferdatum allein, den Leistungszeitraum nur mit dem Ende aus der Bestätigung", async () => {
+  it.each([
+    { fall: "am Ende des Zeitraums", serviceTo: "2026-10-30", deliveryDate: "2026-10-30", zeitraum: true },
+    { fall: "im Zeitraum", serviceTo: "2026-10-30", deliveryDate: "2026-10-15", zeitraum: false },
+    { fall: "nach dem Zeitraum", serviceTo: "2026-10-30", deliveryDate: "2026-11-02", zeitraum: false },
+    { fall: "nach einem Beginn ohne Ende", serviceTo: null, deliveryDate: "2026-10-15", zeitraum: false },
+  ])("nennt den Leistungszeitraum nur mit dem Lieferdatum an seinem Ende: $fall", async ({ serviceTo, deliveryDate, zeitraum }) => {
     const contactId = await kunde();
     const lines = [{ description: "Steuergerät SG-200", quantity: 1_000, unit: "Stk." as const, unitPrice: 25_000, taxRate: 1900 as const }];
     const { confirmation } = await confirmations.createOrderConfirmation(
       actor,
-      confirmations.directConfirmationSchema.parse({ contactId, issueDate: "2026-10-02", serviceFrom: "2026-10-12", serviceTo: "2026-10-30", lines }),
+      confirmations.directConfirmationSchema.parse({ contactId, issueDate: "2026-10-02", serviceFrom: "2026-10-12", serviceTo, lines }),
       "2026-10-02",
       { id: crypto.randomUUID() },
     );
     const { id } = await notes.createDeliveryNoteDraft(actor, confirmation.id, "2026-10-05");
-    const vorschau = async (deliveryDate: string) =>
-      text(
-        (
-          await preview.deliveryNotePreview({
-            id,
-            draft: { issueDate: "2026-10-05", deliveryDate, note: "", deliveryAddress: null, lines: [{ position: 1, quantity: 1_000 }] },
-          })
-        ).text,
-      );
-    const eigenes = await vorschau("2026-10-15");
-    expect(eigenes).toContain("15.10.2026");
-    expect(eigenes).not.toContain("Leistungszeitraum");
-    expect(await vorschau("2026-10-30")).toContain("Leistungszeitraum");
+    const draft = { issueDate: "2026-10-05", deliveryDate, note: "", deliveryAddress: null, lines: [{ position: 1, quantity: 1_000 }] };
+    const gesetzt = text((await preview.deliveryNotePreview({ id, draft })).text);
+    expect(gesetzt).toContain(deliveryDate.split("-").reverse().join("."));
+    expect(gesetzt.includes("Leistungszeitraum")).toBe(zeitraum);
   });
 });

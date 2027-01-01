@@ -100,8 +100,9 @@ export interface DeliverySource {
   issueDate: string;
   date: string;
   deliveryDate: string;
-  /** Beginn des Leistungszeitraums; das Ende ist `deliveryDate` */
+  /** Leistungszeitraum des Belegs (#1865) */
   serviceFrom: string | null;
+  serviceTo: string | null;
   seller: Seller;
   buyer: Buyer;
   contactId: string | null;
@@ -146,7 +147,8 @@ export async function deliveryNoteContent(
   return {
     ...(kind && base.number && base.issueDate ? { reference: { kind, number: base.number, issueDate: base.issueDate } } : {}),
     deliveryDate: base.deliveryDate,
-    ...(base.serviceFrom ? { serviceFrom: base.serviceFrom } : {}),
+    // Der Zeitraum endet im Dokument mit deliveryDate; ein eigenes Lieferdatum steht deshalb allein
+    ...(base.serviceFrom && base.deliveryDate === base.serviceTo ? { serviceFrom: base.serviceFrom } : {}),
     date: base.date,
     seller,
     buyer,

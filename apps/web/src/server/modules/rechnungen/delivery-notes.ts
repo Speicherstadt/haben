@@ -285,8 +285,8 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
     issueDate: confirmation.issueDate,
     date: draft.issueDate,
     deliveryDate: draft.deliveryDate,
-    // Den Leistungszeitraum (#1865) nur bis zu seinem Ende aus der Bestätigung; ein eigenes Lieferdatum steht allein
-    serviceFrom: draft.deliveryDate === doc.serviceTo ? (doc.serviceFrom ?? null) : null,
+    serviceFrom: doc.serviceFrom ?? null,
+    serviceTo: doc.serviceTo ?? null,
     seller: doc.seller,
     buyer: doc.buyer,
     contactId: confirmation.contactId,
