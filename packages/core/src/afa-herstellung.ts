@@ -67,5 +67,13 @@ export function completionIssues({
   const letzte = lastCostDate(ersteKosten, additions);
   // Kosten nach der Fertigstellung wären nachträgliche Herstellungskosten; sie stehen aber schon auf dem Konto im Bau
   if (datum < letzte) issues.push(`Die Fertigstellung liegt vor den letzten Kosten vom ${datumDeutsch(letzte)}`);
-  return [...issues, ...constructionMethodIssues(method)];
+  return [...issues, ...constructionMethodIssues(method), ...(method === "elektro" ? [ELEKTRO_NUR_ANGESCHAFFT] : [])];
 }
+
+/**
+ * § 7 Abs. 2a Satz 1 EStG gilt für Elektrofahrzeuge, die „angeschafft worden sind“, und rechnet mit den Anschaffungskosten;
+ * hergestellte nennt er nicht. Die degressive AfA nach § 7 Abs. 2 EStG („angeschafft oder hergestellt“) bleibt wählbar, ebenso GWG
+ * und Sammelposten nach § 6 Abs. 2 und 2a EStG (Jahr der Herstellung), die constructionMethodIssues aus anderem Grund ausschließt.
+ * Quelle: https://www.gesetze-im-internet.de/estg/__7.html
+ */
+const ELEKTRO_NUR_ANGESCHAFFT = "Die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG) gibt es nur für angeschaffte Fahrzeuge, eine Anlage im Bau ist hergestellt";

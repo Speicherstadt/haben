@@ -88,7 +88,7 @@ function AssetPage() {
         {underConstruction ? (
           <div className="stack">
             <ConstructionCosts asset={asset} />
-            <CompleteAsset asset={asset} elektroOffered={elektroAvailable(rechtsform)} busy={busy} run={run} setNotice={setNotice} />
+            <CompleteAsset asset={asset} busy={busy} run={run} setNotice={setNotice} />
           </div>
         ) : (
           <DepreciationPlan />
