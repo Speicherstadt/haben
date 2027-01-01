@@ -24,7 +24,10 @@ export function aktiveKontovorgabe(
 /** Arten mit Auswahl der Kostenstellen; das Darlehen hat eine eigene Vorgabe und keine Sphärenpflicht (#3672) */
 export const mitKostenstellenWahl = (art: string) => art === "darlehen" || direktKostenstelleWaehlbar(art);
 
-/** Darlehen (#3672) und Privates (#4523) haben eine andere Vorgabe als das Konto: Wer die Gruppe wechselt, beginnt mit deren Vorgabe */
+/**
+ * Darlehen (#3672) und Privates (#4523) haben eine andere Vorgabe als das Konto, deshalb wandert eine Wahl nie in eine andere Gruppe.
+ * Beim Aufteilen beginnt ein Wechsel wieder mit der Vorgabe, unter „Direkt buchen“ behält jede Gruppe ihre Wahl.
+ */
 export const kostenGruppe = (art: string) => (art === "darlehen" || art === "privat" ? art : "konto");
 
 /** Beim Darlehen gilt die Vorgabe des gewählten Darlehens statt der des Kontos (#3672) */
