@@ -221,6 +221,7 @@ export {
   deliveryNoteCount,
   deliveryStatusByConfirmation,
   listAllDeliveryNotes,
+  listConfirmationsWithDelivery,
   listFinalDeliveryNotes,
   cancellationsAndReplacements,
 } from "./delivery-notes-list.ts";

@@ -43,7 +43,7 @@ Im Einrichtungsassistenten blendet „Nein“ die Menüpunkte der Frage aus, „
     | --- | --- |
     | Angebote | der Hinweis auf [ablaufende Angebote](angebote-versenden.md#nachfassen) unter **Zu erledigen** |
     | Auftragsbestätigungen | die Knöpfe zur Auftragsbestätigung am Angebot |
-    | Lieferscheine | „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung, und solange es noch keinen Lieferschein gibt, „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot |
+    | Lieferscheine | „Lieferschein anlegen“ an Auftragsbestätigung und Rechnung, und solange es noch keinen Lieferschein gibt, „Lieferscheine“ an Auftragsbestätigung, Rechnung und Angebot; der Filter nach Lieferstand über den Auftragsbestätigungen |
     | Artikel | die Rabatte auf Artikel am Kontakt |
     | Zeiteinträge | der Knopf „Zeiteinträge“ am Kontakt |
     | Textbausteine | der Link in den Firmendaten |

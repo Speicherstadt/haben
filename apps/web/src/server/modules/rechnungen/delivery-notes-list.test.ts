@@ -136,4 +136,69 @@ describe.skipIf(!testDatabaseUrl)("Liste der Lieferscheine (Postgres)", () => {
     ]);
     expect(seite.total).toBe(2);
   });
+
+  it("filtert nach Lieferdatum und Stand; ein ersetzter Lieferschein steht nur unter Alle", async () => {
+    const nordwerk = await bestaetigung("Nordwerk Software GmbH");
+    const storniert = await festgeschrieben(nordwerk.id, "2026-10-05");
+    await changes.cancelDeliveryNote(actor, storniert, "2026-10-07");
+    const ersetzt = await festgeschrieben(nordwerk.id, "2026-12-31");
+    const korrektur = await changes.correctDeliveryNote(actor, ersetzt, "2027-01-01");
+    await notes.finalizeDeliveryNote(actor, korrektur.id);
+    // Belegdatum und Lieferdatum in verschiedenen Quartalen: Es zählt das Lieferdatum, die Spalte der Liste
+    const entwurf = await notes.createDeliveryNoteDraft(actor, nordwerk.id, "2026-12-30");
+    await notes.updateDeliveryNoteDraft(actor, entwurf.id, {
+      issueDate: "2026-12-30",
+      deliveryDate: "2027-01-04",
+      note: "",
+      lines: [{ position: 1, quantity: 1_000 }],
+    });
+
+    const ids = async (filter: Omit<Parameters<typeof list.listAllDeliveryNotes>[0], "limit" | "offset">) => {
+      const seite = await list.listAllDeliveryNotes({ ...filter, limit: 50, offset: 0 });
+      expect(seite.total).toBe(seite.data.length);
+      return seite.data.map((n) => n.id);
+    };
+    expect(await ids({ status: "entwurf" })).toEqual([entwurf.id]);
+    expect(await ids({ status: "festgeschrieben" })).toEqual([korrektur.id]);
+    expect(await ids({ status: "storniert" })).toEqual([storniert]);
+    expect(await ids({})).toHaveLength(4);
+    // Die Korrektur behält das Lieferdatum des ersetzten
+    expect(await ids({ von: "2026-10-01", bis: "2026-12-31" })).toEqual([korrektur.id, ersetzt, storniert]);
+    expect(await ids({ von: "2027-01-04" })).toEqual([entwurf.id]);
+    expect(await ids({ von: "2026-10-05", bis: "2026-10-05", status: "storniert", search: "nordwerk" })).toEqual([storniert]);
+    expect(await ids({ von: "2027-01-05", status: "entwurf" })).toEqual([]);
+  });
+
+  it("filtert Auftragsbestätigungen nach Lieferstand und Belegdatum, auch über Seiten", async () => {
+    const [offen, teil, voll] = [await bestaetigung("Nordwerk Software GmbH"), await bestaetigung("Rheinpixel GmbH"), await bestaetigung("Alsterdruck KG")];
+    await festgeschrieben(voll.id, "2026-10-05");
+    const teillieferung = await notes.createDeliveryNoteDraft(actor, teil.id, "2026-10-05", { lines: [{ position: 1, quantity: 1_000 }] });
+    await notes.finalizeDeliveryNote(actor, teillieferung.id);
+
+    const seite = async (filter: Partial<Parameters<typeof list.listConfirmationsWithDelivery>[0]>) => {
+      const { data, total } = await list.listConfirmationsWithDelivery({ limit: 50, offset: 0, ...filter });
+      return [data.map((row) => [row.id, row.delivery]), total];
+    };
+    expect(await seite({})).toEqual([
+      [
+        [voll.id, "complete"],
+        [teil.id, "partial"],
+        [offen.id, "none"],
+      ],
+      3,
+    ]);
+    expect(await seite({ status: "offen" })).toEqual([
+      [
+        [teil.id, "partial"],
+        [offen.id, "none"],
+      ],
+      2,
+    ]);
+    // Die Zahl gilt für alle Treffer, auch wenn die Seite nur einen zeigt
+    expect(await seite({ status: "offen", limit: 1, offset: 1 })).toEqual([[[offen.id, "none"]], 2]);
+    expect(await seite({ status: "geliefert", von: "2026-10-02", bis: "2026-10-02" })).toEqual([[[voll.id, "complete"]], 1]);
+    expect(await seite({ status: "geliefert", search: "nordwerk" })).toEqual([[], 0]);
+    expect(await seite({ von: "2026-10-03" })).toEqual([[], 0]);
+    expect(await seite({ bis: "2026-10-01", status: "offen" })).toEqual([[], 0]);
+  });
 });
