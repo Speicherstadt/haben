@@ -1,6 +1,7 @@
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
+import { originalSha256 } from "../../db/invoice-original.ts";
 import { invoiceNotWithdrawn } from "../../db/invoice-withdrawn.ts";
 import { datumGesperrt, openBooks, postReversalOf } from "../buchhaltung/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -56,23 +57,18 @@ export async function ruecknahmeVon(id: string, q: Db | Tx = db) {
   return row ?? null;
 }
 
-/** Die Rechnung, mit der dieselbe Datei oder Nummer seitdem neu übernommen ist; null, solange es keine gibt */
-export async function neuUebernommen({ number, pdfSha256, xmlFileSha256 }: Invoice, q: Db | Tx = db) {
+/**
+ * Die Rechnung, als die dieselbe Datei seitdem neu übernommen ist; null, solange es keine gibt. Die Nummer zählt nicht: War sie
+ * vertippt, trägt sie inzwischen vielleicht eine andere Rechnung.
+ */
+export async function neuUebernommen({ pdfSha256, xmlFileSha256 }: Pick<Invoice, "pdfSha256" | "xmlFileSha256">, q: Db | Tx = db) {
   const i = schema.invoices;
+  const original = pdfSha256 ?? xmlFileSha256;
+  if (!original) return null;
   const [neu] = await q
     .select({ id: i.id, number: i.number })
     .from(i)
-    .where(
-      and(
-        eq(i.externalSource, schema.FREMDSYSTEM),
-        or(
-          number ? eq(i.number, number) : undefined,
-          pdfSha256 ? eq(i.pdfSha256, pdfSha256) : undefined,
-          xmlFileSha256 ? eq(i.xmlFileSha256, xmlFileSha256) : undefined,
-        ),
-        invoiceNotWithdrawn(i.id),
-      ),
-    )
+    .where(and(eq(originalSha256, original), eq(i.status, "final"), eq(i.externalSource, schema.FREMDSYSTEM), invoiceNotWithdrawn(i.id)))
     .limit(1);
   return neu ?? null;
 }

@@ -7,23 +7,31 @@ import { Field } from "../../../components/Field.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import type { useAction } from "../../../lib/use-action.ts";
-import { mitVoranmeldungFrage } from "../../../lib/voranmeldung-rueckfrage.ts";
+import { meldungMitFokus } from "../../../lib/fokus-woanders.ts";
+import { wirkungText } from "../../../lib/voranmeldung-frage.ts";
+import { meldeGebucht, mitVoranmeldungFrage } from "../../../lib/voranmeldung-rueckfrage.ts";
 import { getRuecknahmeFolgen, withdrawForeignInvoiceFn } from "../../../server/functions/fremdrechnung-ruecknahme.ts";
 import type { Detail } from "./-rechnung-daten.ts";
 
 type Folgen = Awaited<ReturnType<typeof getRuecknahmeFolgen>>;
+
+const ZM_BERICHTIGEN =
+  "Waren Kunde, Betrag oder Steuerfall falsch, berichtige sie innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG).";
+const VORANMELDUNG_BERICHTIGEN = "Waren Beträge, Datum oder Steuerfall falsch, berichtige sie (§ 153 Abs. 1 AO).";
 
 /** Was vor der Rücknahme zu wissen ist, je Punkt ein Satz mit der Folge zuerst; leer ohne Besonderheit */
 export function ruecknahmeHinweise({ voranmeldungen, zm }: Folgen, gemahnt: boolean): string[] {
   return [
     ...(zm.length > 0
       ? [
-          `Die abgegebene Zusammenfassende Meldung ${periodsLabel(zm)} nennt diesen Kunden. Waren Kunde, Betrag oder Steuerfall falsch, berichtige sie innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG).`,
+          `${zm.length > 1 ? "Die abgegebenen Zusammenfassenden Meldungen" : "Die abgegebene Zusammenfassende Meldung"} ${periodsLabel(zm)} ${zm.length > 1 ? "nennen" : "nennt"} diesen Kunden. ${ZM_BERICHTIGEN}`,
         ]
       : []),
     ...(voranmeldungen.length > 0
       ? [
-          `Die Voranmeldung ${periodsLabel(voranmeldungen)} ist schon abgegeben. War nur der Kunde falsch, stimmt sie nach der neuen Übernahme wieder. Waren Beträge, Datum oder Steuerfall falsch, berichtige sie (§ 153 Abs. 1 AO).`,
+          voranmeldungen.length > 1
+            ? `Die Voranmeldungen ${periodsLabel(voranmeldungen)} sind schon abgegeben. War nur der Kunde falsch, stimmen sie nach der neuen Übernahme wieder. ${VORANMELDUNG_BERICHTIGEN}`
+            : `Die Voranmeldung ${periodsLabel(voranmeldungen)} ist schon abgegeben. War nur der Kunde falsch, stimmt sie nach der neuen Übernahme wieder. ${VORANMELDUNG_BERICHTIGEN}`,
         ]
       : []),
     ...(gemahnt ? ["Zu dieser Rechnung gibt es schon eine Mahnung. Sag dem Empfänger Bescheid, falls sie an den falschen Kunden ging."] : []),
@@ -31,7 +39,7 @@ export function ruecknahmeHinweise({ voranmeldungen, zm }: Folgen, gemahnt: bool
 }
 
 /** Dritter Weg unter „Korrigieren“ (#3969): eine falsch erfasste Übernahme zurücknehmen, ohne Stornorechnung und ohne neue Nummer */
-export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run"> }) {
+export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice"> }) {
   const { invoice, uebernahme } = data;
   const { wort } = belegartWorte(invoice.documentType);
   const router = useRouter();
@@ -47,13 +55,17 @@ export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action
       setGrund("");
       setFolgen(ergebnis);
     });
-  const bestaetigt = (voranmeldungen: string[]) =>
+  const bestaetigt = (betroffen: Folgen["voranmeldungen"]) =>
     void action.run(async () => {
+      const voranmeldungen = betroffen.map(periodKey);
       // Die Voranmeldungen standen schon im Dialog; nur eine inzwischen abgegebene fragt noch einmal
       await mitVoranmeldungFrage((optionen: { data: { id: string; grund: string; voranmeldungen?: string[] } }) =>
         zuruecknehmen({ data: { ...optionen.data, voranmeldungen: [...voranmeldungen, ...(optionen.data.voranmeldungen ?? [])] } }),
       )({ data: { id: invoice.id, grund } });
       await router.invalidate({ sync: true });
+      // Mit der Karte „Korrigieren“ verschwindet der Knopf
+      action.setNotice(meldungMitFokus("Übernahme zurückgenommen.", knopf.current));
+      if (betroffen.length > 0) meldeGebucht(betroffen, "buchen");
     });
   const buyer = invoice.buyer as { name: string } | null;
   return (
@@ -78,19 +90,20 @@ export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action
           { label: "Nummer", value: invoice.number ?? "–" },
           ...(buyer ? [{ label: "Kunde", value: kaeuferAnzeige(buyer) }] : []),
           { label: "Betrag", value: formatEuro(invoice.gross), strong: true },
+          ...(folgen?.voranmeldungen ?? []).map((v) => ({ label: `Voranmeldung ${periodLabel(v)}`, value: wirkungText(v) })),
         ]}
         confirmLabel="Zurücknehmen"
         danger
         fokusDanach={knopf}
-        onConfirm={() => bestaetigt((folgen?.voranmeldungen ?? []).map(periodKey))}
+        onConfirm={() => bestaetigt(folgen?.voranmeldungen ?? [])}
         onClose={() => setFolgen(null)}
       >
         <p>
           Nur für Fehler beim Übernehmen. Ist die {wort} selbst falsch oder das Geschäft nicht zustande gekommen, brauchst du ein Storno oder eine Korrektur.
         </p>
         <p>
-          Haben bucht sie am Tag der ursprünglichen Buchung zurück, ohne Stornorechnung. Ihre Nummer ist danach für die neue Übernahme frei; die zurückgenommene{" "}
-          {wort} bleibt in der Liste.
+          Haben bucht die {wort} am Tag der ursprünglichen Buchung zurück, ohne Stornorechnung. Ihre Nummer ist danach für die neue Übernahme frei; die
+          zurückgenommene {wort} bleibt in der Liste.
         </p>
         {folgen &&
           ruecknahmeHinweise(folgen, data.dunnings.length > 0).map((text) => (
@@ -152,8 +165,8 @@ export function UebernahmeZurueckgenommen({ data, inhaber }: { data: Detail; inh
         <div className="banner banner-warn" role="status">
           <Icon name="alert" />
           <span>
-            Die abgegebene Zusammenfassende Meldung stimmt für diesen Kunden nicht mehr. Berichtige sie innerhalb eines Monats (§ 18a Abs. 10 UStG):{" "}
-            <ZmLinks zeitraeume={stand.zm} />.
+            Für diesen Kunden weicht Haben von der abgegebenen Zusammenfassenden Meldung ab:{" "}
+            {inhaber ? <ZmLinks zeitraeume={stand.zm} /> : periodsLabel(stand.zm)}. {ZM_BERICHTIGEN}
           </span>
         </div>
       )}

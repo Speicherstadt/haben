@@ -1,4 +1,5 @@
 import { gemeldeterStand, monthsOfPeriod, normalizeUstId, type VatPeriod, zmBerichtigung } from "@haben/core";
+import type { BetroffeneVoranmeldung } from "../../../lib/voranmeldung-frage.ts";
 import { mitPruefungVorAbschluss } from "../../db/actor.ts";
 import { db, type Db, type Tx } from "../../db/index.ts";
 import { type Invoice, withdrawForeignInvoice } from "../rechnungen/index.ts";
@@ -16,8 +17,8 @@ import { zmQuellen } from "./zm-quellen.ts";
  */
 
 export interface RuecknahmeFolgen {
-  /** Abgegebene Voranmeldungen, deren Kennzahlen die Gegenbuchung ändert */
-  voranmeldungen: VatPeriod[];
+  /** Abgegebene Voranmeldungen, deren Kennzahlen die Gegenbuchung ändert, mit der Wirkung auf die Steuer */
+  voranmeldungen: BetroffeneVoranmeldung[];
   /** Abgegebene Zusammenfassende Meldungen, in denen die Rechnung steht */
   zm: VatPeriod[];
 }
@@ -28,17 +29,17 @@ const inZm = ({ taxTreatment }: Meldefall) => taxTreatment === "reverse_charge" 
 
 /** Trägt das Ergebnis aus der Transaktion, die danach nichts hinterlassen soll */
 class NurGeprueft extends Error {
-  constructor(readonly voranmeldungen: VatPeriod[]) {
+  constructor(readonly voranmeldungen: BetroffeneVoranmeldung[]) {
     super("Nur geprüft");
   }
 }
 
 /** Nimmt die Übernahme probeweise zurück und verwirft alles wieder; so zählt genau, was die Gegenbuchung ändern würde */
-async function geaenderteVoranmeldungen(actor: string, id: string): Promise<VatPeriod[]> {
+async function geaenderteVoranmeldungen(actor: string, id: string): Promise<BetroffeneVoranmeldung[]> {
   try {
     await mitPruefungVorAbschluss(
       async (tx) => {
-        throw new NurGeprueft((await betroffeneVoranmeldungen(tx)).map(({ year, month }) => ({ year, month })));
+        throw new NurGeprueft(await betroffeneVoranmeldungen(tx));
       },
       () => withdrawForeignInvoice(actor, id),
     );

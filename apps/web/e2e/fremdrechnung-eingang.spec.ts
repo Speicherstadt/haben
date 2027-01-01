@@ -663,6 +663,7 @@ test("Beim falschen Kunden übernommen: Übernahme zurücknehmen, die Datei wart
   await dialog.getByRole("button", { name: "Zurücknehmen", exact: true }).click();
   await expect(page.getByText(/Übernahme zurückgenommen am .*\(falscher Kunde\)/)).toBeVisible();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText("Übernahme zurückgenommen.", { exact: true })).toBeFocused();
   await expect(knopf).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stornieren" })).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);

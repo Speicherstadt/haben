@@ -37,7 +37,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
   // Ohne Kasse im Menü auch kein Weg zur Barzahlung; gebuchte Barzahlungen bleiben in der Liste
   const kasse = useBereichAktiv("/kasse");
   const router = useRouter();
-  const { busy, notice, run } = useAction();
+  const { busy, notice, setNotice, run } = useAction();
   const ausbuchen = useAusbuchen();
   /** Was gerade per E-Mail versendet wird: die Rechnung, eine Mahnung oder die Vereinbarung über Raten */
   const [mailing, setMailing] = useState<{ kind: Versandart; id: string } | null>(null);
@@ -129,7 +129,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
 
           {correctedBy.length > 0 && <Korrekturen correctedBy={correctedBy} />}
 
-          {canAmend && <Korrigieren data={data} action={{ busy, run }} />}
+          {canAmend && <Korrigieren data={data} action={{ busy, run, setNotice }} />}
         </div>
       </div>
     </>
@@ -137,7 +137,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
 }
 
 /** Storno oder Rechnungskorrektur; das Storno erst nach der Rückfrage mit Nummer, Kunde und Betrag. Danach geht es zum neuen Beleg */
-function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run"> }) {
+function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run" | "setNotice"> }) {
   const { invoice, correctedBy } = data;
   const { wort, mehrzahl } = belegartWorte(invoice.documentType);
   const router = useRouter();

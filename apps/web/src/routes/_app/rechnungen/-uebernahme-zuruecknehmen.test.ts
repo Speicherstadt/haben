@@ -15,7 +15,7 @@ vi.mock("../../../server/functions/fremdrechnung-ruecknahme.ts", () => ({ getRue
 
 const { ruecknahmeHinweise, UebernahmeZuruecknehmen, UebernahmeZurueckgenommen } = await import("./-uebernahme-zuruecknehmen.tsx");
 
-const juni = { year: 2026, month: 6 };
+const juni = { year: 2026, month: 6, umsatzsteuer: -1_900, vorsteuer: 0 };
 const quartal3 = { year: 2026, month: 43 };
 const invoice = { id: "a1", number: "EX-17", documentType: "rechnung", gross: 11_900, buyer: { name: "Falsch GmbH" } };
 const detail = (uebernahme: object | null) => ({ invoice, uebernahme, dunnings: [] }) as never;
@@ -30,6 +30,11 @@ describe("Hinweise vor der Rücknahme", () => {
     expect(text).toContain("Juni 2026");
     expect(text).toContain("War nur der Kunde falsch");
     expect(text).toContain("§ 153 Abs. 1 AO");
+  });
+  it("spricht bei mehreren Zeiträumen in der Mehrzahl", () => {
+    const texte = ruecknahmeHinweise({ voranmeldungen: [juni, { ...juni, month: 7 }], zm: [quartal3, { year: 2026, month: 44 }] }, false);
+    expect(texte[0]).toMatch(/^Die abgegebenen Zusammenfassenden Meldungen .* nennen/);
+    expect(texte[1]).toMatch(/^Die Voranmeldungen .* sind schon abgegeben/);
   });
   it("nennt die ZM zuerst, samt Frist, und die Mahnung zuletzt", () => {
     const texte = ruecknahmeHinweise({ voranmeldungen: [juni], zm: [quartal3] }, true);
@@ -77,6 +82,7 @@ describe("Kopf der zurückgenommenen Rechnung", () => {
   });
   it("führt zur ZM, solange sie den alten Kunden nennt", () => {
     expect(kopf({ zm: [quartal3] })).toContain('href="/umsatzsteuer/zm/2026-Q3"');
-    expect(kopf({})).not.toContain("Zusammenfassende Meldung");
+    expect(kopf({})).not.toContain("Zusammenfassende");
+    expect(kopf({ zm: [quartal3] }, false)).not.toContain("href");
   });
 });

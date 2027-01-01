@@ -82,7 +82,10 @@ describe.skipIf(!testDatabaseUrl)("Folgen der Rücknahme für Voranmeldung und Z
     const rechnung = await uebernehmen(FALSCH, false);
     await voranmeldungAbgegeben();
     for (let i = 0; i < 2; i++) {
-      expect(await folgen.ruecknahmeFolgen(actor, rechnung)).toEqual({ voranmeldungen: [{ year: 2026, month: 9 }], zm: [] });
+      expect(await folgen.ruecknahmeFolgen(actor, rechnung)).toEqual({
+        voranmeldungen: [{ year: 2026, month: 9, umsatzsteuer: -1_900, vorsteuer: 0 }],
+        zm: [],
+      });
     }
     expect(await folgen.zmBerichtigungOffen(rechnung)).toEqual([]);
   });

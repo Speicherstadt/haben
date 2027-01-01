@@ -82,7 +82,7 @@ describe.skipIf(!testDatabaseUrl)("Rücknahme und abgegebene Meldungen je Steuer
       const genannt = (await folgen.ruecknahmeFolgen(actor, rechnung)).voranmeldungen;
       await r.withdrawForeignInvoice(actor, id);
       expect(await wert()).toBe(0);
-      expect(genannt).toEqual([sept]);
+      expect(genannt).toEqual([{ ...sept, umsatzsteuer: 0, vorsteuer: 0 }]);
     },
     60_000,
   );
