@@ -1,6 +1,22 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { listAccounts, ownAccounts } from "./accounts.ts";
+import { bestaetigeVorschlaege } from "./bestaetigen.ts";
+import {
+  buchungsregelVorschlag,
+  buchungsregelnUebersicht,
+  dupliziereBuchungsregel,
+  ladeBuchungsregeln,
+  loescheBuchungsregel,
+  setzeBuchungsregelAktiv,
+  sortiereBuchungsregeln,
+  speichereBuchungsregel,
+} from "./buchungsregeln.ts";
+import { openItems } from "./offene-posten.ts";
+import { transactionDetail } from "./transaction-detail.ts";
+import { listTransactions } from "./transaction-list.ts";
+import { mitHinweisen } from "./umsatzauswahl.ts";
 
 /*
  * Eigene Buchungsregeln für Zahlungen (#4497): anlegen, ändern, sortieren und im Vorschlag der Umsatzliste anwenden.
@@ -30,13 +46,11 @@ const umsatz = {
 };
 
 describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
-  let bank: typeof import("./index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
   beforeAll(async () => {
     sql = await setupTestDb();
-    bank = await import("./index.ts");
   }, 30_000);
 
   afterAll(async () => {
@@ -62,8 +76,8 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
   });
 
   it("legt eine Regel an und zeigt sie mit Bedingung und Ziel", async () => {
-    const id = await bank.speichereBuchungsregel(actor, regel);
-    const uebersicht = await bank.buchungsregelnUebersicht();
+    const id = await speichereBuchungsregel(actor, regel);
+    const uebersicht = await buchungsregelnUebersicht();
     expect(uebersicht.regeln).toHaveLength(1);
     expect(uebersicht.regeln[0]).toMatchObject({
       id,
@@ -76,8 +90,8 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
   });
 
   it("schlägt bei passendem Umsatz die Kategorie vor, mit der Regel als Herkunft", async () => {
-    const id = await bank.speichereBuchungsregel(actor, regel);
-    const vorschlag = bank.buchungsregelVorschlag(umsatz, KONTO_A, await bank.ladeBuchungsregeln(), false, false);
+    const id = await speichereBuchungsregel(actor, regel);
+    const vorschlag = buchungsregelVorschlag(umsatz, KONTO_A, await ladeBuchungsregeln(), false, false);
     expect(vorschlag).toMatchObject({
       kind: "kategorie",
       kategorie: { kategorie: "nichtSteuerbar", steuersatz: 0 },
@@ -86,37 +100,36 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
   });
 
   it("gilt nur für die gewählten Konten", async () => {
-    const id = await bank.speichereBuchungsregel(actor, regel);
-    await bank.speichereBuchungsregel(actor, { ...regel, id, alleKonten: false, kontoIds: [KONTO_B] });
-    const regeln = await bank.ladeBuchungsregeln();
-    expect(bank.buchungsregelVorschlag(umsatz, KONTO_A, regeln, false, false)).toBeNull();
-    expect(bank.buchungsregelVorschlag(umsatz, KONTO_B, regeln, false, false)).toMatchObject({ kind: "kategorie" });
+    const id = await speichereBuchungsregel(actor, regel);
+    await speichereBuchungsregel(actor, { ...regel, id, alleKonten: false, kontoIds: [KONTO_B] });
+    const regeln = await ladeBuchungsregeln();
+    expect(buchungsregelVorschlag(umsatz, KONTO_A, regeln, false, false)).toBeNull();
+    expect(buchungsregelVorschlag(umsatz, KONTO_B, regeln, false, false)).toMatchObject({ kind: "kategorie" });
   });
 
   it("deaktiviert eine Regel, ohne sie zu löschen", async () => {
-    const id = await bank.speichereBuchungsregel(actor, regel);
-    await bank.setzeBuchungsregelAktiv(actor, id, false);
-    expect(await bank.ladeBuchungsregeln()).toEqual([]);
-    expect((await bank.buchungsregelnUebersicht()).regeln[0]).toMatchObject({ id, aktiv: false });
+    const id = await speichereBuchungsregel(actor, regel);
+    await setzeBuchungsregelAktiv(actor, id, false);
+    expect(await ladeBuchungsregeln()).toEqual([]);
+    expect((await buchungsregelnUebersicht()).regeln[0]).toMatchObject({ id, aktiv: false });
   });
 
   it("sortiert die Regeln und nimmt die erste passende", async () => {
-    const erste = await bank.speichereBuchungsregel(actor, regel);
-    const zweite = await bank.speichereBuchungsregel(actor, { ...regel, bedingungen: [{ feld: "gegenpartei", operator: "ist", text: "Amazon EU" }] });
-    await bank.sortiereBuchungsregeln(actor, [zweite, erste]);
-    expect((await bank.buchungsregelnUebersicht()).regeln.map((eintrag) => [eintrag.id, eintrag.position])).toEqual([
+    const erste = await speichereBuchungsregel(actor, regel);
+    const zweite = await speichereBuchungsregel(actor, { ...regel, bedingungen: [{ feld: "gegenpartei", operator: "ist", text: "Amazon EU" }] });
+    await sortiereBuchungsregeln(actor, [zweite, erste]);
+    expect((await buchungsregelnUebersicht()).regeln.map((eintrag) => [eintrag.id, eintrag.position])).toEqual([
       [zweite, 0],
       [erste, 1],
     ]);
-    expect(bank.buchungsregelVorschlag(umsatz, KONTO_A, await bank.ladeBuchungsregeln(), false, false)?.regel?.id).toBe(zweite);
+    expect(buchungsregelVorschlag(umsatz, KONTO_A, await ladeBuchungsregeln(), false, false)?.regel?.id).toBe(zweite);
   });
 
   it("wirkt in der Umsatzliste auf schon importierte offene Umsätze", async () => {
-    await bank.speichereBuchungsregel(actor, regel);
-    const konten = await bank.listAccounts();
-    const rows = await bank.listTransactions([KONTO_A], "offen", "");
-    const { mitHinweisen } = await import("./umsatzauswahl.ts");
-    const [zeile] = await mitHinweisen(rows, await bank.openItems(), await bank.ownAccounts(), konten);
+    await speichereBuchungsregel(actor, regel);
+    const konten = await listAccounts();
+    const rows = await listTransactions([KONTO_A], "offen", "");
+    const [zeile] = await mitHinweisen(rows, await openItems(), await ownAccounts(), konten);
     expect(zeile).toMatchObject({
       hint: "vorschlag",
       bestaetigung: { text: expect.stringContaining("Nicht steuerbare Einnahme") },
@@ -125,9 +138,9 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
   });
 
   it("nennt die Regel auch in der Detailansicht", async () => {
-    await bank.speichereBuchungsregel(actor, regel);
+    await speichereBuchungsregel(actor, regel);
     const [tx] = await sql<{ id: string }[]>`select id from bank_transactions where bank_account_id = ${KONTO_A}`;
-    const detail = await bank.transactionDetail(tx!.id);
+    const detail = await transactionDetail(tx!.id);
     expect(detail?.direct).toMatchObject({
       kind: "kategorie",
       regel: { beschreibung: "Verwendungszweck enthält „WAREHOUSE_DAMAGE“" },
@@ -135,21 +148,21 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
   });
 
   it("bucht den Regelvorschlag erst nach dem Bestätigen", async () => {
-    await bank.speichereBuchungsregel(actor, regel);
+    await speichereBuchungsregel(actor, regel);
     const [tx] = await sql<{ id: string }[]>`select id from bank_transactions where bank_account_id = ${KONTO_A}`;
     const [vorher] = await sql<{ n: number }[]>`select count(*)::int as n from allocations where transaction_id = ${tx!.id}`;
     expect(vorher!.n).toBe(0);
-    expect(await bank.bestaetigeVorschlaege(actor, [tx!.id])).toBe(1);
+    expect(await bestaetigeVorschlaege(actor, [tx!.id])).toBe(1);
     const [zuordnung] = await sql<{ kind: string; category: string; amount: number }[]>`
       select kind, category, amount from allocations where transaction_id = ${tx!.id}`;
     expect(zuordnung).toMatchObject({ kind: "kategorie", category: "nichtSteuerbar", amount: 1250 });
   });
 
   it("dupliziert eine Regel direkt darunter, mit Bedingungen und Kontengeltung", async () => {
-    const erste = await bank.speichereBuchungsregel(actor, { ...regel, alleKonten: false, kontoIds: [KONTO_A] });
-    const zweite = await bank.speichereBuchungsregel(actor, { ...regel, bedingungen: [{ feld: "gegenpartei", operator: "ist", text: "Amazon EU" }] });
-    const kopie = await bank.dupliziereBuchungsregel(actor, erste);
-    const regeln = (await bank.buchungsregelnUebersicht()).regeln;
+    const erste = await speichereBuchungsregel(actor, { ...regel, alleKonten: false, kontoIds: [KONTO_A] });
+    const zweite = await speichereBuchungsregel(actor, { ...regel, bedingungen: [{ feld: "gegenpartei", operator: "ist", text: "Amazon EU" }] });
+    const kopie = await dupliziereBuchungsregel(actor, erste);
+    const regeln = (await buchungsregelnUebersicht()).regeln;
     expect(regeln.map((eintrag) => [eintrag.id, eintrag.position])).toEqual([
       [erste, 0],
       [kopie, 1],
@@ -169,9 +182,9 @@ describe.skipIf(!testDatabaseUrl)("Buchungsregeln (Postgres)", () => {
   });
 
   it("löscht eine Regel samt Kontengeltung", async () => {
-    const id = await bank.speichereBuchungsregel(actor, { ...regel, alleKonten: false, kontoIds: [KONTO_A] });
-    await bank.loescheBuchungsregel(actor, id);
-    expect((await bank.buchungsregelnUebersicht()).regeln).toEqual([]);
+    const id = await speichereBuchungsregel(actor, { ...regel, alleKonten: false, kontoIds: [KONTO_A] });
+    await loescheBuchungsregel(actor, id);
+    expect((await buchungsregelnUebersicht()).regeln).toEqual([]);
     const [geltung] = await sql`select rule_id from bank_booking_rule_accounts where rule_id = ${id}`;
     expect(geltung).toBeUndefined();
   });
