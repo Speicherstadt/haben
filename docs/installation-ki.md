@@ -9,7 +9,7 @@ description: >-
 
 ## KI-Auslesung (Anthropic)
 
-Optional. Ist `ANTHROPIC_API_KEY` gesetzt, liest Haben Belege, die keine E-Rechnung sind, mit Claude Opus 5.6 aus. Ohne die Variable trägst du den Schlüssel in Haben unter **Einstellungen › KI-Assistenten und API** ein ([Erste Schritte](einrichtung-vorgaben.md#ki-auslesung-von-belegen)); ist sie gesetzt, gilt nur sie. Mit Podman:
+Optional. Ist `ANTHROPIC_API_KEY` gesetzt, liest Haben Belege, die keine E-Rechnung sind, mit Claude Opus 5.6 aus. Lehnt es eine Anfrage ab, kann ein älteres Claude-Modell von Anthropic antworten. Ohne die Variable trägst du den Schlüssel in Haben unter **Einstellungen › KI-Assistenten und API** ein ([Erste Schritte](einrichtung-vorgaben.md#ki-auslesung-von-belegen)); ist sie gesetzt, gilt nur sie. Mit Podman:
 
 ```sh
 read -rs KEY   # Schlüssel einfügen, Enter; so landet er nicht in der Shell-Historie
@@ -20,11 +20,11 @@ systemctl --user daemon-reload && systemctl --user restart haben-app
 
 An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochladen oder mit „Mit KI neu auslesen“; E-Rechnungen liest Haben immer lokal. Was genau gesendet wird und zurückkommt, steht unter [KI-Auslesung](belege-ki.md).
 
-Anthropic bewahrt Anfragen und Antworten bei diesem Modell [30 Tage auf](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Was seine Sicherheitssysteme markieren, behält es bei jedem Modell [bis zu zwei Jahre](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#retention-regardless-of-arrangement).
+Anthropic bewahrt Anfragen und Antworten bei diesem Modell [mindestens 30 Tage auf](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Länger behalten kann es bei jedem Modell, was das Gesetz verlangt oder seine Sicherheitssysteme markieren, Markiertes [bis zu zwei Jahre](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#retention-regardless-of-arrangement).
 
 Hat deine Organisation vereinbart, dass Anthropic nichts aufbewahrt (Zero Data Retention), kann die Auslesung mit „… must have data retention enabled“ scheitern. Dann hast du drei Wege:
 
-- in der Claude Console [für einen Workspace die 30 Tage einschalten](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#enable-30-day-retention-for-a-workspace) und einen Schlüssel aus diesem Workspace nehmen,
+- in der Claude Console [für einen eigenen Workspace die 30 Tage einschalten](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#enable-30-day-retention-for-a-workspace) und einen Schlüssel daraus nehmen; sie gelten dort für alle Anfragen, auch an andere Modelle,
 - bei Anthropic [klären, ob das Modell für euch auch ohne Aufbewahrung geht](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#legacy-zdr-eligibility),
 - einen anderen Dienst wählen.
 

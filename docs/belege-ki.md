@@ -76,7 +76,7 @@ Haben schickt eine Anfrage erst, wenn sie alle gesetzten Grenzen einhält. Eine,
 **Erneut auslesen nach** und **Versuche höchstens** in derselben Karte lassen Haben nach einem vorübergehenden Fehler selbst erneut auslesen: nach der Wartezeit in Minuten, höchstens so oft wie eingestellt, den ersten Versuch mitgezählt. Beide Felder leer heißt nie.
 
 - **Vorübergehend** sind ein Dienst, der gerade nicht bereit ist, eine Zeitüberschreitung, ein nicht erreichbarer Dienst, ein ausgelasteter PDF-Leser, ein Fehler des Dienstes selbst (HTTP 5xx) und bei Claude eine Antwort, die nicht ins vorgegebene Format passt.
-- **Nicht wiederholt** werden ein abgelehnter Schlüssel, ein unbekanntes Modell, ein unlesbares PDF oder eine überschrittene Grenze je Anfrage.
+- **Nicht wiederholt** werden ein abgelehnter Schlüssel, ein unbekanntes Modell, ein unlesbares PDF, eine überschrittene Grenze je Anfrage, eine abgeschnittene Antwort und eine Ablehnung durch die KI.
 - Der Beleg nennt den nächsten Versuch, etwa „Haben liest den Beleg um 14:35 Uhr erneut aus (Versuch 2 von 3)“. Dann reiht Haben ihn hinten in die Warteschlange. Nach dem letzten Versuch bleibt die Meldung stehen.
 - **Anhalten** hält auch die Wiederholung an, über einen Neustart hinweg.
 - **Von Hand:** **Mit KI neu auslesen**, **Neu auslesen** und **Nicht ausgelesene erneut auslesen** lesen sofort aus und zählen die Versuche von vorn, auch bei ausstehendem Versuch.
