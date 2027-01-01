@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../../components/Icon.tsx";
 import { type ActionMenuItem, MoreActionsMenu } from "../../components/MoreActionsMenu.tsx";
 import { Status, Trait } from "../../components/Status.tsx";
 import type { Kontokarte } from "../../lib/kontenkarten.ts";
+import { AUSZUG_FEHLT } from "../../lib/letzter-bankstand.ts";
 import { abrufZugang } from "../../lib/kontenkarten-store.ts";
 import type { KontoAbruf } from "./-bank-abruf.tsx";
 import type { Data } from "./-bank-daten.ts";
@@ -91,6 +92,8 @@ function Kachel({
         ) : (
           <span className="ellipsis">{leise}</span>
         )}
+        {/* Der Status steht oben an der Stelle des Vorbehalts; der steht dann beim Saldo, außer der Status nennt ihn selbst */}
+        {status && saldo !== null && vorbehalt && status.text !== AUSZUG_FEHLT && <span className="konto-vorbehalt ellipsis">{vorbehalt}</span>}
         {offen > 0 && <span>{offen} offen</span>}
       </span>
     </Link>
@@ -161,11 +164,8 @@ export function KontoAktionen({ karte, abruf, punkte }: { karte: Kontokarte | nu
   const z = karte ? abrufZugang(karte.zugang) : null;
   const grund = z ? abruf.abrufbar(z).grund : erste?.key === "abrufen" ? abruf.alleGrund : null;
   // Stillgelegte Konten haben keine Kachel mehr. Beim Blick in ihre Umsätze nennt der Kopf auch das Konto.
-  const stand = karte?.closedOn
-    ? `${karte.name} · ${karte.quelle}`
-    : karte && (karte.saldo !== null || karte.status)
-      ? [karte.saldoSeit && karte.vorbehalt, karte.quelle].filter(Boolean).join(" · ")
-      : "";
+  const teile = karte && [karte.closedOn && karte.name, karte.bankstand ?? (karte.saldoSeit && karte.vorbehalt), karte.quelle];
+  const stand = karte && (karte.closedOn || karte.saldo !== null || karte.status) ? teile?.filter(Boolean).join(" · ") : "";
   return (
     <div className="actions konto-aktionen">
       {(stand || grund) && (

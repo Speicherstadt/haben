@@ -20,6 +20,7 @@ export {
   type LexSalesDocument,
   type LexVoucher,
   type LexPayments,
+  type LexRecurringListItem,
   type LexFile,
 } from "./types.ts";
 export { mapLexContactDetails, type LexContactDetails, type LexContactPerson } from "./kontakt-angaben.ts";
@@ -41,3 +42,4 @@ export {
   type LegacyVoucherType,
 } from "./map.ts";
 export { lexOrderExternalId, mapOrderDocument, type LexMappedOrder } from "./auftrag.ts";
+export { isLexRecurringEnded, mapLexRecurring, type LexRecurringMapped } from "./vorlagen.ts";

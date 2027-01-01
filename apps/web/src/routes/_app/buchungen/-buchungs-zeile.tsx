@@ -2,6 +2,7 @@ import { type Cents, FREIE_STEUERSCHLUESSEL, formatDecimal, freieBuchungKonto, t
 import { useState } from "react";
 import { AccountCombobox } from "../../../components/AccountCombobox.tsx";
 import { Icon } from "../../../components/Icon.tsx";
+import { KostenstellenZelle } from "./-buchungs-kostenstellen.tsx";
 import { ZEILEN_FELDER } from "./-buchungs-pruefung.ts";
 import type { Data } from "./neu.tsx";
 
@@ -17,11 +18,14 @@ export interface Row {
   credit: string;
   /** Steuerschlüssel einer freien Buchung; der Betrag ist dann brutto */
   taxCode: FreierSteuerschluessel | "";
+  /** Gewählte Kostenstelle je DATEV-Feld, leer = ohne */
+  kost1Id: string;
+  kost2Id: string;
   /** Aus dem Vorschlag der Bankbestände (sevdeskEroeffnungZeilen): ein weiteres Übernehmen ersetzt die Zeile */
   vorschlag?: true;
 }
 
-export const emptyRow = (key: number): Row => ({ key, account: "", accountText: "", debit: "", credit: "", taxCode: "" });
+export const emptyRow = (key: number): Row => ({ key, account: "", accountText: "", debit: "", credit: "", taxCode: "", kost1Id: "", kost2Id: "" });
 
 /**
  * Zeilen nach dem Übernehmen eines Vorschlags: leere Zeilen und die eines früheren Vorschlags weichen ihm, schon getippte
@@ -139,6 +143,8 @@ export function BuchungsZeile({
   accounts,
   kontenrahmen,
   mitSchluesseln,
+  kostenstellen,
+  spalten,
   meldung,
   fehlerId,
   entfernbar,
@@ -150,6 +156,9 @@ export function BuchungsZeile({
   accounts: Data["accounts"];
   kontenrahmen: Data["kontenrahmen"];
   mitSchluesseln: boolean;
+  /** null ohne Kostenstellen zur Wahl, dann ohne Spalte */
+  kostenstellen: Data["kostenstellen"] | null;
+  spalten: number;
   meldung: ZeilenMeldung;
   fehlerId: string | null;
   entfernbar: boolean;
@@ -224,6 +233,7 @@ export function BuchungsZeile({
             </select>
           </td>
         )}
+        {kostenstellen && <KostenstellenZelle r={r} index={index} kostenstellen={kostenstellen} onChange={(patch) => update(r.key, patch)} />}
         <td>
           {entfernbar && (
             <button type="button" className="btn btn-ghost btn-icon btn-danger" onClick={entfernen} aria-label={`Zeile ${index + 1} entfernen`}>
@@ -232,7 +242,7 @@ export function BuchungsZeile({
           )}
         </td>
       </tr>
-      <ZeilenMeldungen meldung={meldung} rowKey={r.key} spalten={mitSchluesseln ? 6 : 5} />
+      <ZeilenMeldungen meldung={meldung} rowKey={r.key} spalten={spalten} />
     </>
   );
 }

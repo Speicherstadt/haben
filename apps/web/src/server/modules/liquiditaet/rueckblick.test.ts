@@ -357,6 +357,52 @@ describe.skipIf(!testDatabaseUrl)("Liquiditätsvorschau: Rückblick (Postgres)",
     expect(rueckblick!.gruende!.abweichung).toBe(-10_000);
   });
 
+  it("rechnet ohne neuen Kontostand der Bank vom letzten bekannten zurück, ohne offenen Dublettenverdacht (#4343)", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    giro.import = await auszug(giro.id, "2026-11-16", "2026-11-20", null, null);
+    const original = await umsatz(giro, "2026-11-18", -70_000);
+    giro.import = await auszug(giro.id, "2026-11-18", "2026-11-30", null, null);
+    const kopie = await umsatz(giro, "2026-11-18", -70_000);
+    await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${kopie}, ${original})`;
+    const { rueckblick } = await blick("2026-12-01");
+    expect(rueckblick!.start.tatsaechlich).toBe(1_000_000);
+    expect(rueckblick!.gruende!.abweichung).toBe(-70_000);
+  });
+
+  it.each([
+    ["Giro", "geschaeft", null, null, IBANS.Giro!],
+    ["PayPal", "zahlungsdienstleister", "paypal", 1, null],
+  ])(
+    "zählt bei Anfangsbestand plus Umsätzen einen offenen Dublettenverdacht wie der heutige Stand mit (%s, #4343)",
+    async (name, zweck, anbieter, index, iban) => {
+      const [zeile] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index, iban)
+      values (${name}, ${zweck}, ${anbieter}, ${index}, ${iban}) returning id`;
+      const id = zeile!.id;
+      await sql`insert into bank_opening_balances (bank_account_id, cutoff, amount, kind, source, decided_by) values (${id}, '2026-10-31', 1000000, 'set', 'eingabe', 'test')`;
+      await auszug(id, "2026-11-01", "2026-11-15", null, null);
+      await liquiditaet.runDueMomentaufnahme("2026-11-16");
+      const original = await umsatz({ id, import: await auszug(id, "2026-11-16", "2026-11-20", null, null) }, "2026-11-18", -70_000);
+      const kopie = await umsatz({ id, import: await auszug(id, "2026-11-18", "2026-11-30", null, null) }, "2026-11-18", -70_000);
+      await sql`insert into bank_duplicate_reviews (transaction_id, original_transaction_id) values (${kopie}, ${original})`;
+      expect((await blick("2026-12-01")).rueckblick!.start.tatsaechlich).toBe(1_000_000);
+    },
+  );
+
+  it("rechnet nach einer Lücke nur bis zum letzten Kontostand der Bank, mit einem später gebrachten Umsatz davor (#4343)", async () => {
+    const giro = await konto("Giro", "geschaeft", 1_000_000);
+    await liquiditaet.runDueMomentaufnahme("2026-11-16");
+    giro.import = await auszug(giro.id, "2026-11-16", "2026-11-24", 1_000_000, 900_000);
+    await umsatz(giro, "2026-11-18", -100_000);
+    giro.import = await auszug(giro.id, "2026-11-24", "2026-11-25", null, null);
+    await umsatz(giro, "2026-11-24", -30_000, "am Nachmittag gebucht");
+    // 26.11. bis 30.11. fehlt
+    giro.import = await auszug(giro.id, "2026-12-01", "2026-12-07", null, null);
+    await umsatz(giro, "2026-12-03", -50_000);
+    const { rueckblick } = await blick("2026-12-10");
+    expect(rueckblick).toMatchObject({ bekanntBis: "2026-11-24", start: { tatsaechlich: 1_000_000 } });
+  });
+
   it("hält die Summe der Umsätze eines stillgelegten Dienstleisters nicht für einen Restbetrag", async () => {
     const [paypal] = await sql<{ id: string }[]>`insert into bank_accounts (name, purpose, provider, ledger_index)
       values ('PayPal', 'zahlungsdienstleister', 'paypal', 1) returning id`;

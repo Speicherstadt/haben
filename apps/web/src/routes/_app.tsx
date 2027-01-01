@@ -24,6 +24,7 @@ import { modeForRedirect } from "../lib/theme.ts";
 import { anzeigeStand } from "../lib/anmeldestatus.ts";
 import { merkeSsoKonto, vergissSsoKonto } from "../lib/sso-erneuerung.ts";
 import { SsoErneuerungStatus } from "../components/SsoErneuerungStatus.tsx";
+import { VoranmeldungFrage } from "../components/VoranmeldungFrage.tsx";
 
 type AuthState = Awaited<ReturnType<typeof getAuthState>>;
 
@@ -281,6 +282,7 @@ function AppLayout() {
         <main className="main" id="inhalt" ref={main} tabIndex={-1}>
           <NurLeseHinweis />
           <SsoErneuerungStatus />
+          <VoranmeldungFrage />
           <ImAppLayout.Provider value>{wechseltSeite ? <SeitenLaden /> : <Outlet />}</ImAppLayout.Provider>
         </main>
         {suche && (

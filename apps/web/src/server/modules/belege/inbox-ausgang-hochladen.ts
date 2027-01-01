@@ -6,7 +6,7 @@ import { originalSha256 } from "../../db/invoice-original.ts";
 import { UserError } from "../../errors.ts";
 import { sha256Of, sniff } from "../../storage.ts";
 import { type FormDatei, formDateien } from "../../teil-upload.ts";
-import { ausgangsDateiProblem, readForeignFile } from "../rechnungen/index.ts";
+import { ausgangsDateiProblem, nummerVergeben, readForeignFile } from "../rechnungen/index.ts";
 import { documentFileProblem, MAX_DOCUMENT_SIZE } from "./belegdatei.ts";
 import { hochladenAblegen, outgoingBySha256, wiederOeffnen } from "./inbox-ausgang.ts";
 
@@ -56,10 +56,8 @@ async function ablegen(actor: string, file: { bytes: Uint8Array; filename: strin
 
 async function nummerDer(file: { bytes: Uint8Array; filename: string }): Promise<Pick<Hochgeladen, "nummer" | "nummerVergeben">> {
   const read = await readForeignFile({ ...file, mimeType: sniff(file.bytes)!.mimeType });
-  const nummer = (read && read !== "unlesbar" && read.invoice.number.trim()) || null;
-  if (!nummer) return { nummer: null, nummerVergeben: false };
-  const [vergeben] = await db.select({ id: schema.invoices.id }).from(schema.invoices).where(eq(schema.invoices.number, nummer));
-  return { nummer, nummerVergeben: Boolean(vergeben) };
+  const nummer = (read && read !== "unlesbar" && read.invoice.number) || null;
+  return { nummer, nummerVergeben: nummer !== null && (await nummerVergeben(db, nummer)) };
 }
 
 /** Was gegen die Datei spricht, oder null; hier gilt nur PDF oder E-Rechnung, nicht alles, was ein Beleg sein kann */

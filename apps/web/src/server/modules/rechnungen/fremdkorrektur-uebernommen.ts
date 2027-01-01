@@ -1,5 +1,5 @@
 import { belegartWorte, formatEuro, kaeuferAnzeige } from "@haben/core";
-import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
+import type { IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -13,6 +13,7 @@ import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./f
 import { cancelledForeignInvoice, taxesOf } from "./fremdstorno.ts";
 import { hebtGanzAuf } from "./fremdstorno-pruefung.ts";
 import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
+import { leseFremdeERechnung, sichtbareNummer } from "./fremdrechnung-zeichen.ts";
 import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { correctionBasis } from "./invoice-taxes.ts";
@@ -40,7 +41,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 export const foreignCorrectionSchema = z.object({
   /** Die übernommene Rechnung, die die Korrektur mindert */
   invoiceId: z.uuid(),
-  /** Nummer der Korrektur im Fremdsystem; sie bleibt unverändert */
+  /** Nummer der Korrektur im Fremdsystem */
   number: fremdNummerSchema,
   issueDate: z.iso.date(),
 });
@@ -48,7 +49,7 @@ export const foreignCorrectionSchema = z.object({
 export type ForeignCorrectionInput = z.input<typeof foreignCorrectionSchema>;
 
 const korrigierte = async (q: Db | Tx, invoice: Invoice): Promise<KorrigierteRechnung> => ({
-  number: invoice.number!,
+  number: sichtbareNummer(invoice.number!),
   issueDate: invoice.issueDate,
   documentType: invoice.documentType,
   taxTreatment: invoice.taxTreatment,
@@ -118,7 +119,7 @@ async function correctableOriginal(tx: Tx, id: string, issueDate: string, sperre
 /** Die E-Rechnung einer Korrektur; ohne lesbare lehnt Haben ab: Nur sie belegt Bezug (BT-25) und Beträge je Satz */
 export async function leseKorrektur(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
   assertOriginal(file.bytes);
-  const read = await readEInvoice(file).catch(() => null);
+  const read = await leseFremdeERechnung(file).catch(() => null);
   if (!read) throw new InvoiceError("Eine Korrektur aus dem Fremdsystem übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei).");
   return read;
 }

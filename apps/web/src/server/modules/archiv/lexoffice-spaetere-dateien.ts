@@ -1,6 +1,7 @@
 import type { LexofficeSource } from "@haben/import";
 import { and, eq, ne, notExists, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { gueltigeFassung } from "../auswertungen/index.ts";
 import { isSalesType, type ListedVoucher, type OffeneDatei } from "./lexoffice-belege.ts";
 import { storableText } from "./umzug-gemeinsam.ts";
 
@@ -18,6 +19,7 @@ export async function belegeOhneDatei(): Promise<Map<string, string>> {
     .where(
       and(
         eq(v.source, "lexoffice"),
+        gueltigeFassung("lexoffice_vouchers"),
         // Als Text verglichen: Bei Belegen der API ist das Feld ungeprüft, ein anderer Wert als true/false bräche den Lauf ab
         sql`${v.raw}->>'ohneBeleg' is distinct from 'true'`,
         notExists(

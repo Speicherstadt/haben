@@ -1,5 +1,6 @@
 import { parseDateSearch, parseEuroSearchRange } from "@haben/core";
 import { type AnyColumn, and, desc, eq, or, type SQL, sql } from "drizzle-orm";
+import { gueltigeFassung } from "../auswertungen/index.ts";
 import { amountIn, amountInEitherSign, inEinerVon, likePattern, unaccentIlike } from "../../../lib/search.ts";
 import { type Fundstelle, fundstelleText } from "../../../lib/volltext.ts";
 import { db, schema } from "../../db/index.ts";
@@ -115,7 +116,7 @@ export function archivSearchParts(query: string, limit = 5) {
         db
           .select(fields)
           .from(lv)
-          .where(and(archiveSearchEnabled, archivTreffer("beleg", lv, kurzBeleg, anfrage)))
+          .where(and(archiveSearchEnabled, gueltigeFassung("lexoffice_vouchers"), archivTreffer("beleg", lv, kurzBeleg, anfrage)))
           .orderBy(desc(lv.date))
           .limit(limit + 1),
       (rows) => rows.map((v) => ({ ...mitFundstelle(v), target: "beleg" as const })),

@@ -7,10 +7,10 @@ import {
   type TaxShare,
   type TurnoverClassification,
 } from "@haben/core";
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { effectiveAmount, effectiveDirection, effectiveTaxes } from "./sevdesk-richtung.ts";
-import { effectivePayDate, effectivePayment, effectiveStatus, paymentHistoryIssue, unclearFrom } from "./payment-history.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus, gueltigeFassung, paymentHistoryIssue, unclearFrom } from "./payment-history.ts";
 import { legacyTakeoverCutoff } from "./altbestand-stichtag.ts";
 import { taxTypeOf } from "./altbestand-steuerart.ts";
 import { turnoverRange, unknownTurnover, type GesamtumsatzItem } from "./gesamtumsatz-quellen.ts";
@@ -56,7 +56,7 @@ async function archiveRows(q: Db | Tx) {
       payDate: effectivePayDate("lexoffice_vouchers"),
     })
     .from(v)
-    .where(eq(effectiveDirection("lexoffice_vouchers"), "einnahme"));
+    .where(and(eq(effectiveDirection("lexoffice_vouchers"), "einnahme"), gueltigeFassung("lexoffice_vouchers")));
 }
 
 type Voucher = Awaited<ReturnType<typeof archiveRows>>[number];

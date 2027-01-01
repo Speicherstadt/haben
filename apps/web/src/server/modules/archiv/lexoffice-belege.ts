@@ -1,8 +1,18 @@
-import { LexofficeApiError, mapPayments, mapSalesDocument, mapVoucher, type LegacyVoucher, type LexFile, type LexofficeSource } from "@haben/import";
-import { desc, eq } from "drizzle-orm";
+import {
+  LexofficeApiError,
+  mapPayments,
+  mapSalesDocument,
+  mapVoucher,
+  type LegacyVoucher,
+  type LexFile,
+  type LexofficeSource,
+  type LexVoucherListItem,
+} from "@haben/import";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
+import { gueltigeFassung } from "../auswertungen/index.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles, storeLegacyVoucher } from "./legacy-store.ts";
 import { fallbackName, LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
@@ -19,6 +29,12 @@ type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | 
 export type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null; vermerkt: boolean };
 /** Eintrag der Belegliste, soweit der Lauf ihn braucht */
 export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
+export const listedVoucher = (item: LexVoucherListItem & { voucherType: string }): ListedVoucher => ({
+  id: item.id,
+  type: item.voucherType,
+  number: item.voucherNumber ?? "",
+  contactName: item.contactName ?? "",
+});
 
 /**
  * Belege mit einer offenen Datei, je Datei der jüngste Stand. Der Stand nennt Rolle und Kennung in der Quelle; offen ist
@@ -40,7 +56,7 @@ export async function offeneDateien(): Promise<Map<string, OffeneDatei[]>> {
     })
     .from(schema.legacyFileStates)
     .innerJoin(schema.lexofficeVouchers, eq(schema.lexofficeVouchers.id, schema.legacyFileStates.voucherId))
-    .where(eq(schema.lexofficeVouchers.source, "lexoffice"))
+    .where(and(eq(schema.lexofficeVouchers.source, "lexoffice"), gueltigeFassung("lexoffice_vouchers")))
     .orderBy(
       schema.legacyFileStates.voucherId,
       schema.legacyFileStates.role,
@@ -214,6 +230,15 @@ async function vermerkeFehlendeDateien(tx: Tx, voucherId: string, missing: Fehle
   }
 }
 
+/** Sperrt einen Beleg gegen eine gleichzeitige Übernahme; ist er schon als Rechnung oder Beleg übernommen, ändert sich nichts mehr */
+export async function sperreUngebuchte(tx: Tx, voucherId: string): Promise<void> {
+  // Dieselbe Sperre, die auch die Übernahme als Erstes nimmt (stapelOpeningCovering)
+  await tx.execute(sql`select haben_lock_audit_chain()`);
+  const [taken] = await tx.execute(sql`select 1 from invoices where lexoffice_voucher_id = ${voucherId}
+    union all select 1 from documents where lexoffice_voucher_id = ${voucherId} limit 1`);
+  if (taken) throw new LexofficeError("In Lexware Office geändert, aber gerade in Haben übernommen. In Haben bleibt er unverändert, bitte prüfen.");
+}
+
 export async function importVoucher(
   actor: string,
   importId: string,
@@ -221,6 +246,8 @@ export async function importVoucher(
   item: ListedVoucher,
   categories: Map<string, string>,
   progress: LexofficeImportProgress,
+  /** Bisher ungeprüfte Fassung, die dieser Abruf ablöst (#4516) */
+  replacesId: string | null = null,
 ): Promise<boolean> {
   const { raw, voucher } = await ladeBeleg(client, item);
   const files: DateiEintrag[] = [];
@@ -242,6 +269,7 @@ export async function importVoucher(
   const payments = storableText(await client.payments(item.id));
 
   return withActor(actor, async (tx) => {
+    if (replacesId) await sperreUngebuchte(tx, replacesId);
     const [contact] = voucher.contactLexofficeId
       ? await tx
           .select({ id: schema.contacts.id, name: schema.contacts.name })
@@ -253,6 +281,7 @@ export async function importVoucher(
       {
         lexofficeId: voucher.lexofficeId,
         importId,
+        replacesId,
         type: voucher.type,
         direction: voucher.direction,
         number: voucher.number,

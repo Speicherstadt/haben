@@ -1,6 +1,6 @@
 import { ohneEuerZeile } from "./journal-euer.ts";
 import { kontoart } from "./ledger.ts";
-import { FREIE_STEUERSCHLUESSEL, isPrivateAccount, type ManualFinding, manualFindingTexts, type ManualLine } from "./manual.ts";
+import { FREIE_STEUERSCHLUESSEL, isPrivateAccount, type ManualFinding, manualFindingTexts, type ManualLine, manualPostingLine } from "./manual.ts";
 import { roundHalfAwayFromZero, type Cents } from "./money.ts";
 import type { OwnAccountParent } from "./elternkonto.ts";
 import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
@@ -73,27 +73,25 @@ export function freieBuchungIssues(lines: readonly ManualLine[], k: FreieBuchung
 /**
  * Buchungszeilen einer geprüften freien Buchung: Zeilen mit Steuerschlüssel teilen den Bruttobetrag in Netto (mit dem
  * Schlüssel) und Steuer auf das Umsatzsteuerkonto des Satzes, gerundet kaufmännisch (§ 14 Abs. 4 Nr. 8 UStG; wie Haben die
- * Steuer einer Rechnung rundet); ohne Schlüssel wie manualPosting
+ * Steuer einer Rechnung rundet); ohne Schlüssel wie manualPosting. Die Steuer trägt nur die KOST1 ihrer Zeile (#484).
  */
 export function freieBuchungPosting(lines: readonly ManualLine[], kontenrahmen: Kontenrahmen): PostingLine[] {
   const result: PostingLine[] = [];
   for (const l of lines) {
     if (!l.taxCode) {
-      result.push({ account: l.account, debit: l.debit, credit: l.credit, taxCode: null });
+      result.push(manualPostingLine(l));
       continue;
     }
     const satz = FREIE_STEUERSCHLUESSEL[l.taxCode];
     const brutto = l.debit - l.credit;
     const steuer = satz === 0 ? 0 : roundHalfAwayFromZero((brutto * satz) / (10_000 + satz));
     const netto = brutto - steuer;
-    const seite = (account: string, betrag: Cents, taxCode: PostingLine["taxCode"]): PostingLine => ({
-      account,
-      debit: Math.max(betrag, 0),
-      credit: Math.max(-betrag, 0),
-      taxCode,
+    const seite = (account: string, betrag: Cents, kost2 = l.kost2): PostingLine => ({
+      ...manualPostingLine({ account, debit: Math.max(betrag, 0), credit: Math.max(-betrag, 0), kost1: l.kost1, kost2 }),
+      taxCode: l.taxCode ?? null,
     });
-    result.push(seite(l.account, netto, l.taxCode));
-    if (steuer !== 0) result.push(seite(ACCOUNTS[kontenrahmen].ust[satz as 1900 | 700], steuer, l.taxCode));
+    result.push(seite(l.account, netto));
+    if (steuer !== 0) result.push(seite(ACCOUNTS[kontenrahmen].ust[satz as 1900 | 700], steuer, null));
   }
   return result;
 }

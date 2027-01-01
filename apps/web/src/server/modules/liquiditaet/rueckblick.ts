@@ -1,7 +1,7 @@
 import { addDays, type Cents, datumDeutsch, type Raster, rueckblick, type Rueckblick, type RueckblickGruppe } from "@haben/core";
 import { checkBalanceContinuity } from "@haben/import";
 import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
-import { echterImport } from "../../db/bank-open.ts";
+import { bankDuplicateConfirmedSql, bankDuplicateProposalEligibleSql, echterImport } from "../../db/bank-open.ts";
 import { db, schema } from "../../db/index.ts";
 import { abgerufeneZeitraeume, listAccounts } from "../bank/index.ts";
 import { kontoStand } from "./konten.ts";
@@ -57,6 +57,8 @@ interface AufnahmeKonto {
   stand: Cents | null;
   /** So weit gehen die Umsätze im Stand; null: alle Umsätze zählen */
   standBis: string | null;
+  /** Der Stand enthält auch Umsätze mit offenem Dublettenverdacht */
+  mitVerdacht: boolean;
   /** So weit sind Umsätze bekannt: letzter Import oder letzter vollständiger Abruf (#4137), was später ist; null: das Konto begrenzt den Vergleich nicht */
   bekanntBis: string | null;
   privat: boolean;
@@ -110,7 +112,8 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
     .map((a): AufnahmeKonto => {
       const { stand, datum } = kontoStand(a);
       const bekannt = bekanntBis(datum, abgerufen.get(a.id));
-      const ausAuszug = a.purpose !== "zahlungsdienstleister" && a.lastImport?.closingBalance != null;
+      // Ein Endsaldo der Bank gilt bis zu seinem Tag; hat Haben die Umsätze danach eingerechnet (#4343), zählen sie alle
+      const ausAuszug = a.purpose !== "zahlungsdienstleister" && (a.lastImport?.closingBalance != null || a.letzterBankstand?.danach === "luecke");
       // Nach der Stilllegung kommt nichts mehr: Der letzte Stand gilt weiter
       const stillgelegt = a.closedOn !== null && a.closedOn < heute;
       // Ohne Anfangsbestand ist der Stand eines Dienstleisters nur die Summe seiner Umsätze
@@ -120,6 +123,8 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
         name: a.name,
         stand,
         standBis: ausAuszug ? datum : null,
+        // Anfangsbestand plus Umsätze lässt nur bestätigte Dubletten weg (`dienstleisterSaldo`), der Stand der Bank auch offene
+        mitVerdacht: !ausAuszug && a.letzterBankstand === null,
         bekanntBis: stillgelegt ? null : bekannt,
         privat: a.purpose === "privat",
         annahme: !stand || nurSumme ? null : stillgelegt ? "restbetrag" : bekannt === null ? "ohneUmsaetze" : null,
@@ -130,20 +135,21 @@ async function aufnahmeKonten(ids: readonly string[], heute: string): Promise<{ 
 
 /**
  * Umsätze ab dem Tag der Aufnahme je Tag und Gruppe und der Stand davor. Was am Tag der Aufnahme schon importiert war,
- * steckt in ihrem Startstand und zählt nicht noch einmal. Eine aufgehobene Zuordnung hebt ihre Gegenzeile auf.
+ * steckt in ihrem Startstand und zählt nicht noch einmal. Eine bestätigte Dublette zählt nie, ein offener Verdacht nur, wenn ihn
+ * auch der heutige Stand enthält (`mitVerdacht`). Eine aufgehobene Zuordnung hebt ihre Gegenzeile auf.
  * Umsätze eines seitdem privaten Kontos ordnet niemand zu.
  */
 async function umsaetzeSeit(aufnahmeId: string, konten: readonly AufnahmeKonto[]) {
-  const auswahl = JSON.stringify(konten.map((k) => ({ id: k.id, bis: k.standBis, privat: k.privat })));
+  const auswahl = JSON.stringify(konten.map((k) => ({ id: k.id, bis: k.standBis, mit_verdacht: k.mitVerdacht, privat: k.privat })));
   const rows = await db.execute<{ datum: string; art: Zuordnungsart | "verrechnet" | "offen"; betrag: string }>(sql`
     with neu as (
-      select t.id, t.booking_date, t.amount, k.privat or haben_bank_neutralized(t.id) as verrechnet
+      select bank_transactions.id, booking_date, amount, k.privat or haben_bank_neutralized(bank_transactions.id) as verrechnet
       from liquidity_snapshots s
-      cross join jsonb_to_recordset(${auswahl}::jsonb) as k(id uuid, bis date, privat boolean)
-      join bank_transactions t on t.bank_account_id = k.id
-      where s.id = ${aufnahmeId} and t.booking_date >= s.date and (k.bis is null or t.booking_date <= k.bis)
-        and not (t.booking_date = s.date and t.created_at < s.created_at)
-        and not haben_bank_duplicate(t.id)
+      cross join jsonb_to_recordset(${auswahl}::jsonb) as k(id uuid, bis date, mit_verdacht boolean, privat boolean)
+      join bank_transactions on bank_account_id = k.id
+      where s.id = ${aufnahmeId} and booking_date >= s.date and (k.bis is null or booking_date <= k.bis)
+        and not (booking_date = s.date and bank_transactions.created_at < s.created_at)
+        and (case when k.mit_verdacht then not ${bankDuplicateConfirmedSql} else ${bankDuplicateProposalEligibleSql} end)
     ), teile as (
       select neu.booking_date, a.kind::text as art, a.amount from neu join allocations a on a.transaction_id = neu.id
       union all

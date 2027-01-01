@@ -113,7 +113,7 @@ Die Vorlage zeigt den Fehler.
 
 Eine Vorlage mit erzeugten Rechnungen kannst du deaktivieren, eine ohne löschen (**⋯ › Vorlage löschen**).
 
-Vorlagen aus sevDesk, FastBill und MOCO kommen pausiert an ([sevDesk](sevdesk-vorlagen.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
+Vorlagen aus Lexware Office, sevDesk, FastBill und MOCO kommen pausiert an ([Lexware Office](lexoffice.md#serienvorlagen), [sevDesk](sevdesk-vorlagen.md#wiederkehrende-rechnungen), [FastBill](fastbill.md#wiederkehrende-rechnungen), [MOCO](moco.md#wiederkehrende-zusatzleistungen)).
 
 ## Vorlagen mit demselben Termin
 

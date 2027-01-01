@@ -18,6 +18,7 @@ Auf der Seite **Buchungen** steht der Knopf **Buchung erfassen**. Damit buchst d
 2. Je Zeile ein Konto mit vier Ziffern und einen Betrag im Soll oder im Haben eintragen.
 3. Bis zu 20 Zeilen je Buchung; Soll und Haben müssen gleich sein.
 4. Bei Bedarf einen [Steuerschlüssel](#freie-buchung-mit-steuerschlüssel) wählen.
+5. Wenn du [Kostenstellen](buchhaltung-kostenstellen.md) angelegt hast: je Zeile KOST1 und KOST2 wählen. Beides ist freiwillig. Mit demselben Konto im Soll und im Haben hängst du einen Betrag auf eine andere Kostenstelle um.
 
 Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapital“. Das Datum darf nicht in der Zukunft und nicht vor dem 01.01.2000 liegen.
 
@@ -34,7 +35,7 @@ Ins Kontofeld tippst du die Nummer oder einen Teil der Bezeichnung, etwa „kapi
 
 Im Einzelunternehmen und in der GbR braucht der Bank-Anfangsbestand keine Buchung für die EÜR ([§ 4 Abs. 3 EStG](https://www.gesetze-im-internet.de/estg/__4.html), [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html)).
 
-Liefert der letzte Import oder Abruf einen Endsaldo, zeigt Haben ihn unter [Bank](bank.md) auf der Kachel des Kontos. Ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
+Hat ein Import oder Abruf einen Endsaldo geliefert, zeigt Haben den [letzten Kontostand der Bank](bank-konten.md) auf der Kachel des Kontos. Ohne Salden trägst du den [Anfangsbestand](bank-von-hand.md#anfangsbestand) am Konto ein, nicht als Umsatz.
 
 ## In EÜR-Jahren und in der GbR
 

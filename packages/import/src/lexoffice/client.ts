@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { parseContentDispositionFilename } from "../dateiname.ts";
 import { narrowByCreation, SearchWindowError, VOUCHERLIST_LIMIT } from "./belegliste.ts";
-import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
+import { abortableSleep, backoff, isAbortError, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
 import {
   lexArticleSchema,
@@ -10,6 +10,8 @@ import {
   lexPaymentsSchema,
   lexPostingCategoriesSchema,
   lexProfileSchema,
+  lexRecurringListItemSchema,
+  lexRecurringTemplateSchema,
   lexSalesDocumentSchema,
   lexVoucherListItemSchema,
   lexVoucherSchema,
@@ -21,6 +23,8 @@ import {
   type LexPayments,
   type LexPostingCategory,
   type LexProfile,
+  type LexRecurringListItem,
+  type LexRecurringTemplate,
   type LexSalesDocument,
   type LexSalesDocumentType,
   type LexVoucher,
@@ -35,6 +39,8 @@ const VOUCHERLIST_PAGE_SIZE = 250;
 /** /contacts: Maximum nicht sicher belegt (vermutlich 250) – 100 ist auf jeden Fall erlaubt. */
 const CONTACTS_PAGE_SIZE = 100;
 const ARTICLES_PAGE_SIZE = 100;
+/** /recurring-templates: Maximum laut Doku */
+const RECURRING_PAGE_SIZE = 250;
 /** Schutz gegen eine Endlosschleife, falls die API nie `last: true` meldet. */
 const MAX_PAGES = 10_000;
 const FILE_ACCEPT = "application/pdf, image/*, application/xml, */*";
@@ -187,6 +193,22 @@ export class LexofficeClient {
   /** Original-PDF eines Auftragsdokuments, auf demselben Weg wie bei Rechnungen; null, wenn es keins gibt. */
   async orderDocumentPdf(type: LexOrderDocumentType, id: string): Promise<LexFile | null> {
     return this.#pdf(`/${ORDER_PATHS[type]}/${enc(id)}`);
+  }
+
+  /** Serienvorlagen aller Seiten, nach id dedupliziert; Positionen nennt erst recurringTemplate. */
+  async *recurringTemplates(): AsyncGenerator<LexRecurringListItem> {
+    const seen = new Set<string>();
+    for await (const t of this.#pages("/recurring-templates", { sort: "createdDate,ASC" }, lexRecurringListItemSchema, RECURRING_PAGE_SIZE)) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      yield t;
+    }
+  }
+
+  /** Eine Serienvorlage mit Positionen. Das Beispiel der Doku kürzt hier die Termine; fehlen sie, gelten die aus der Liste. */
+  async recurringTemplate(listed: LexRecurringListItem): Promise<LexRecurringTemplate> {
+    const template = await this.#json(`/recurring-templates/${enc(listed.id)}`, lexRecurringTemplateSchema);
+    return { ...template, recurringTemplateSettings: { ...listed.recurringTemplateSettings, ...template.recurringTemplateSettings } };
   }
 
   async #pdf(base: string): Promise<LexFile | null> {
@@ -371,22 +393,3 @@ function enc(id: string): string {
 }
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-
-function isAbortError(e: unknown): boolean {
-  return e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
-}
-
-function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const t = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(t);
-      reject(signal!.reason);
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}

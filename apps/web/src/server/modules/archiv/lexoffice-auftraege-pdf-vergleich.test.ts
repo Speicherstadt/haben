@@ -77,6 +77,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsdokumente aus Lexware Office: Verglei
       entries: new Map([[ID, eintrag as never]]),
       files: new Map(mitPdf ? [[pfad, PDF]] : []),
       failures: new Map(),
+      entryDates: new Map(),
     });
   };
   const dateien = async () =>

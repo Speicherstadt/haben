@@ -1,5 +1,5 @@
 {
-  "id": "99012091-2e8d-4403-80c7-7fd3b865da44",
+  "id": "efabf568-4d8a-43fa-955e-f73ee3bcaca9",
   "prevId": "cae58c2e-5542-43ae-800d-0468ffee6573",
   "version": "7",
   "dialect": "postgresql",
@@ -21192,6 +21192,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "replaces_id": {
+          "name": "replaces_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "type": {
           "name": "type",
           "type": "text",
@@ -21319,6 +21325,21 @@
         }
       },
       "indexes": {
+        "lexoffice_vouchers_replaces": {
+          "name": "lexoffice_vouchers_replaces",
+          "columns": [
+            {
+              "expression": "replaces_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "lexoffice_vouchers_date": {
           "name": "lexoffice_vouchers_date",
           "columns": [
@@ -21439,6 +21460,19 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "lexoffice_vouchers_replaces_id_lexoffice_vouchers_id_fk": {
+          "name": "lexoffice_vouchers_replaces_id_lexoffice_vouchers_id_fk",
+          "tableFrom": "lexoffice_vouchers",
+          "tableTo": "lexoffice_vouchers",
+          "columnsFrom": [
+            "replaces_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "lexoffice_vouchers_contact_id_contacts_id_fk": {
           "name": "lexoffice_vouchers_contact_id_contacts_id_fk",
           "tableFrom": "lexoffice_vouchers",
@@ -21455,11 +21489,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "lexoffice_vouchers_lexoffice_id_unique": {
-          "name": "lexoffice_vouchers_lexoffice_id_unique",
-          "nullsNotDistinct": false,
+        "lexoffice_vouchers_lexoffice_id_replaces_id_unique": {
+          "name": "lexoffice_vouchers_lexoffice_id_replaces_id_unique",
+          "nullsNotDistinct": true,
           "columns": [
-            "lexoffice_id"
+            "lexoffice_id",
+            "replaces_id"
           ]
         }
       },
@@ -22514,12 +22549,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "order_confirmation_id": {
-          "name": "order_confirmation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "contact_id": {
           "name": "contact_id",
           "type": "uuid",
@@ -22618,19 +22647,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_order_confirmation_id_order_confirmations_id_fk": {
-          "name": "mail_log_order_confirmation_id_order_confirmations_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "order_confirmations",
-          "columnsFrom": [
-            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"

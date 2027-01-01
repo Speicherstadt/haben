@@ -5,10 +5,13 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => {
   let sql: postgres.Sql;
   let iab: typeof import("./iab.ts");
+  let annual: typeof import("../jahreserklaerung/annual.ts");
 
   beforeAll(async () => {
     sql = await setupTestDb();
     iab = await import("./iab.ts");
+    // Lädt viele Module: nicht im Zeitlimit des ersten Tests, der es braucht
+    annual = await import("../jahreserklaerung/annual.ts");
     await sql`insert into company (id, name, versteuerung, kontenrahmen, bundesland, rechtsform)
       values (1, 'Testbetrieb', 'ist', 'SKR03', 'BY', 'einzelunternehmen')`;
   }, 30_000);
@@ -52,7 +55,6 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       bestandVollstaendig: true,
     });
     expect(neu.geprueft).toBe(true);
-    const annual = await import("../jahreserklaerung/annual.ts");
     const jahr = await annual.euerYear(2024);
     expect(jahr.figures.iabAbzug).toBe(80_000);
     expect(jahr.gewinn).toBe(-80_000);
@@ -137,7 +139,7 @@ describe.skipIf(!testDatabaseUrl)("IAB im Anlagenverzeichnis (Postgres)", () => 
       name: "IAB-Maschine",
       specialDepreciation: [{ year: 2027, amount: 600_000 }],
     });
-    const { euerYear } = await import("../jahreserklaerung/annual.ts");
+    const { euerYear } = annual;
     const vorschau = await euerYear(2027);
     expect(vorschau.figures).toMatchObject({ afaBeweglich: 150_000, sonderAfa: 600_000, iabHerabsetzung: 1_500_000, iabHinzurechnungVorZweiJahren: 1_500_000 });
     expect(vorschau.anlagen.find(({ bezeichnung }) => bezeichnung === "IAB-Maschine")).toMatchObject({

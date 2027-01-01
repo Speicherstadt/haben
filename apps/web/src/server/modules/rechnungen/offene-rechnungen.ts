@@ -12,7 +12,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { db, schema } from "../../db/index.ts";
 import { today as serverToday } from "../../today.ts";
-import { loadCompany, loadLetterhead, mitBriefpapier, mitEingebautemLayout } from "../stammdaten/index.ts";
+import { loadCompany, loadLetterhead, mitBriefpapier, mitEingebautemLayout, mitErsatzversuch } from "../stammdaten/index.ts";
 import { buyerFrom, draftSeller } from "./invoice-document.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { invoiceDocumentTotalsById } from "./invoice-taxes.ts";
@@ -146,7 +146,8 @@ export async function uebersichtBlatt({ heute, contact, rechnungen, summen }: Of
     letterheadProfileId: contact.letterheadProfileId,
   });
   const doc: OffeneRechnungenDocument = { ...letterhead, date: heute, language: contact.language, seller, buyer: buyerFrom(contact), rechnungen, summen };
-  return { pdf: await mitBriefpapier(await buildOffeneRechnungenPdf(doc), letterhead), filename: offeneRechnungenFilename(doc) };
+  const pdf = await mitErsatzversuch(doc, buildOffeneRechnungenPdf);
+  return { pdf: await mitBriefpapier(pdf, letterhead), filename: offeneRechnungenFilename(doc) };
 }
 
 /** PDF der Übersicht zum Ansehen und Herunterladen; null ohne den Kontakt */

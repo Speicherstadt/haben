@@ -4,12 +4,14 @@ import type { Tx } from "../../db/index.ts";
 import { sellerIssues, type Company, type Contact } from "../stammdaten/index.ts";
 import { sphaereFehlt } from "./fremdrechnung-kostenstellen.ts";
 import type { AdoptInput } from "./fremdrechnung.ts";
+import { nichtDruckbar, zeichenVerhindern } from "./fremdrechnung-zeichen.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
-/** Was gegen die Übernahme spricht: Firmendaten, Versteuerung, Steuerbehandlung, Sphäre; die Umsatzgrenze fragt der Aufrufer */
+/** Was gegen die Übernahme spricht: Firmendaten, Versteuerung, Steuerbehandlung, Sphäre, Zeichen ohne Glyphe; die Umsatzgrenze fragt der Aufrufer */
 export async function assertAdoptable(tx: Tx, company: Company, contact: Contact, input: AdoptInput, totals: { taxes: { rate: number }[] }): Promise<void> {
+  const zeichen = await nichtDruckbar(input, contact.name);
   const issues = [
     ...sellerIssues(company, true).map((issue) => `Firmendaten: ${issue}`),
     ...(await versteuerungIssues(company, input.issueDate, tx, input.art)),
@@ -40,6 +42,7 @@ export async function assertAdoptable(tx: Tx, company: Company, contact: Contact
       land.inland,
     ),
     ...(await sphaereFehlt(tx, company, input)),
+    ...(zeichen.length > 0 && (await zeichenVerhindern(tx)) ? zeichen : []),
   ];
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
 }

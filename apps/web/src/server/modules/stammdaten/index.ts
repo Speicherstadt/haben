@@ -229,7 +229,7 @@ export {
   renameLayout,
   replaceLayoutSource,
 } from "./layouts.ts";
-export { customLayoutFor, LayoutRenderError, mitEigenemLayout, mitEingebautemLayout, withCustomLayout } from "./layout-setzen.ts";
+export { customLayoutFor, LayoutRenderError, mitEigenemLayout, mitEingebautemLayout, mitErsatzversuch, withCustomLayout } from "./layout-setzen.ts";
 export { layoutChoice, layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
 export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering } from "./customer-numbers.ts";
 export {

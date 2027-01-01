@@ -1,0 +1,44 @@
+{
+  "id": "9c5b8bde-7d36-49e8-af5c-4fbe7dc9fa01",
+  "organizationId": "aa93e8a8-2aa3-470b-b914-caad8a255dd8",
+  "createdDate": "2026-01-10T08:30:00.000+01:00",
+  "updatedDate": "2026-02-10T08:30:00.000+01:00",
+  "version": 1,
+  "language": "de",
+  "archived": false,
+  "title": "Wartungsvertrag",
+  "introduction": "Wie vereinbart berechnen wir:",
+  "remark": "Vielen Dank für die gute Zusammenarbeit.",
+  "address": { "contactId": "97c5794f-8ab2-43ad-b459-c5980b055e4d", "name": "Musterbau GmbH", "street": "Musterstraße 42", "zip": "79112", "city": "Freiburg", "countryCode": "DE" },
+  "lineItems": [
+    {
+      "id": "68569bfc-e5ae-472d-bbdf-6d51a82b1d2f",
+      "type": "service",
+      "name": "Wartung",
+      "description": "Updates und Backup",
+      "quantity": 1.5,
+      "unitName": "Stunde",
+      "unitPrice": { "currency": "EUR", "netAmount": 100, "grossAmount": 119, "taxRatePercentage": 19 },
+      "discountPercentage": 0,
+      "lineItemAmount": 150
+    },
+    { "type": "text", "name": "Hinweis", "description": "Anfahrt inklusive." }
+  ],
+  "totalPrice": { "currency": "EUR", "totalNetAmount": 150, "totalGrossAmount": 178.5, "totalTaxAmount": 28.5 },
+  "taxConditions": { "taxType": "net" },
+  "paymentConditions": { "paymentTermLabel": "10 Tage", "paymentTermDuration": 10 },
+  "recurringTemplateSettings": {
+    "id": "9c5b8bde-7d36-49e8-af5c-4fbe7dc9fa02",
+    "startDate": "2026-01-15",
+    "endDate": null,
+    "finalize": false,
+    "shippingType": "none",
+    "retroactiveInvoice": false,
+    "executionInterval": "MONTHLY",
+    "nextExecutionDate": "2030-03-15",
+    "lastExecutionDate": "2030-02-15",
+    "lastExecutionFailed": false,
+    "lastExecutionErrorMessage": null,
+    "executionStatus": "ACTIVE"
+  }
+}
