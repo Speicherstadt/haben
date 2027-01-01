@@ -127,9 +127,19 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
     const inv = schema.invoices;
     const je = schema.journalEntries;
     for (const begriff of ["Lexoffice", "aus lexoffice"]) {
-      expect(await db.select({ id: inv.id }).from(inv).where(unaccentIlike(inv.note, `%${begriff}%`))).toEqual([{ id: result.id }]);
+      expect(
+        await db
+          .select({ id: inv.id })
+          .from(inv)
+          .where(unaccentIlike(inv.note, `%${begriff}%`)),
+      ).toEqual([{ id: result.id }]);
     }
-    expect(await db.select({ id: je.sourceId }).from(je).where(suchformIlike(je.description, suchformMuster("Lexoffice")!))).toEqual([{ id: result.id }]);
+    expect(
+      await db
+        .select({ id: je.sourceId })
+        .from(je)
+        .where(suchformIlike(je.description, suchformMuster("Lexoffice")!)),
+    ).toEqual([{ id: result.id }]);
   });
 
   it.each(["lexoffice", "sevdesk", "buchhaltungsbutler", "accountable", "wiso", "import"] as const)(
