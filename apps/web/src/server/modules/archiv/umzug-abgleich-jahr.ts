@@ -1,4 +1,4 @@
-import { legacyNeutralSums, legacyVatByMonth, lexwareImportVat } from "@haben/core";
+import { kalenderjahr, legacyNeutralSums, legacyVatByMonth, lexwareImportVat } from "@haben/core";
 import { datevYearSums } from "@haben/import";
 import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
@@ -180,6 +180,14 @@ function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets 
       ]),
     versteuerung,
   ).filter((m) => m.month.startsWith(`${year}-`));
+}
+
+/** Jahre, in denen bei Soll ein Abschlag aus Lexware Office mit seiner Zahlung zählt, auch ohne einen Beleg darin (#4638) */
+export function advanceYears(d: ReconciliationData): number[] {
+  if (d.versteuerung !== "soll") return [];
+  const advances = advanceVouchers(d.businessRows);
+  const paid = d.businessRows.filter((v) => advances.has(v.lexofficeId)).flatMap((v) => legacyPayments(v).map((p) => kalenderjahr(p.date)));
+  return [...new Set(paid)].filter((year) => jahresUmsatzsteuer(year, d).length > 0);
 }
 
 /** Einnahmen je Steuerart, damit Sonderfälle (EU, Drittland, § 13b) beim Vergleich auffallen */

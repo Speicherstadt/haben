@@ -8,8 +8,9 @@ export type OffsetRow = Pick<LegacyVatVoucher, "net" | "tax" | "gross" | "taxes"
   relatedVouchers: unknown[] | null;
 };
 
-/** Verrechnungen mit Gutschriften an einer Rechnung */
-export const creditOffsets = (row: Pick<OffsetRow, "payment">) => (row.payment?.items ?? []).filter((i) => i.type === "partPaymentCreditNote");
+/** Verrechnungen mit Gutschriften an einer Rechnung; eine über 0 € ist keine */
+export const creditOffsets = (row: Pick<OffsetRow, "payment">) =>
+  (row.payment?.items ?? []).filter((i) => i.type === "partPaymentCreditNote" && i.amount !== 0);
 
 /**
  * Rechnungen und Abschlagsrechnungen aus Lexware Office mit der Gutschrift, mit der sie verrechnet sind (#4519). Laut API-Doku
@@ -21,14 +22,15 @@ export function offsetPairs<T extends OffsetRow>(rows: readonly T[]): { invoice:
   const invoices = new Map<unknown, T>(rows.filter((r) => r.source === "lexoffice").map((r) => [r.lexofficeId, r]));
   return rows.flatMap((credit) => {
     if (credit.source !== "lexoffice") return [];
-    const invoice = (credit.relatedVouchers ?? []).map((v) => invoices.get((v as { id?: unknown } | null)?.id)).find((r) => r !== undefined);
-    const offsets = invoice ? creditOffsets(invoice) : [];
-    const date = offsets
-      .map((i) => i.date)
-      .sort()
-      .at(-1);
-    const amount = offsets.reduce((sum, i) => sum + Math.abs(i.amount), 0);
-    return invoice && date && amount !== 0 && amount === Math.abs(credit.gross) ? [{ invoice, credit, date }] : [];
+    const related = (credit.relatedVouchers ?? []).flatMap((v) => invoices.get((v as { id?: unknown } | null)?.id) ?? []);
+    const invoice = related.find((r) => creditOffsets(r).reduce((sum, i) => sum + Math.abs(i.amount), 0) === Math.abs(credit.gross));
+    const date = invoice
+      ? creditOffsets(invoice)
+          .map((i) => i.date)
+          .sort()
+          .at(-1)
+      : undefined;
+    return invoice && date ? [{ invoice, credit, date }] : [];
   });
 }
 
