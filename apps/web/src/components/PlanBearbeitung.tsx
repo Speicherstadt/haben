@@ -1,9 +1,7 @@
 import {
   amountError,
   formatDecimal,
-  kalenderjahr,
   formatEuro,
-  MONTHS,
   PLAN_KOSTENARTEN,
   parseEuro,
   planBestandteile,
@@ -17,6 +15,7 @@ import {
   type PlanZeile,
 } from "@haben/core";
 import { useState } from "react";
+import { formatMonthLabel } from "../lib/month-picker.ts";
 import { Field } from "./Field.tsx";
 import { useReglerEingabe } from "./PlanVorgaben.tsx";
 import { ScrollBox } from "./ScrollTable.tsx";
@@ -46,7 +45,6 @@ export function monatsEingabe(text: string): { betrag: Cents | null; fehler: str
   return betrag === null ? { betrag: null, fehler: amountError("einen Betrag", 123_456, { optional: true }) } : { betrag, fehler: null };
 }
 
-const monatName = (monat: string) => `${MONTHS[Number(monat.slice(5, 7)) - 1]} ${kalenderjahr(monat)}`;
 const textVon = (wert: Cents | null) => (wert === null ? "" : formatDecimal(wert));
 
 function KostenartRegler({
@@ -73,7 +71,7 @@ function KostenartRegler({
       hint={
         wirkt
           ? "Gilt nur für geschätzte und übernommene Werte dieser Kostenart, nicht für feste Verträge oder Hand-Monate"
-          : "Derzeit nur feste oder Hand-Werte; der gespeicherte Regler gilt, sobald „Neu vorbelegen“ geschätzte oder übernommene Werte dieser Kostenart ergibt"
+          : "Derzeit nur feste oder Hand-Werte; der gespeicherte Regler wirkt beim nächsten „Neu vorbelegen“ auf neue geschätzte oder übernommene Werte"
       }
       error={eingabe.fehler}
       announceError
@@ -191,14 +189,14 @@ function BearbeitungsTabelle({
         <tbody>
           {monate.map((monat, i) => (
             <tr key={monat}>
-              <th scope="row">{monatName(monat)}</th>
+              <th scope="row">{formatMonthLabel(monat.slice(0, 7))}</th>
               {kostenarten.map((kostenart) => {
                 const handWert = zeilen.find((z) => z.kostenart === kostenart && z.herkunft === "hand")?.betraege[i] ?? null;
                 const wert = werte.get(`${kostenart}|${monat}`) ?? null;
                 return (
                   <td key={kostenart}>
                     <MonatsEingabe
-                      label={`${planKostenartText(kostenart)} ${monatName(monat)} in €`}
+                      label={`${planKostenartText(kostenart)} ${formatMonthLabel(monat.slice(0, 7))} in €`}
                       wert={wert}
                       hand={handWert !== null}
                       busy={busy}

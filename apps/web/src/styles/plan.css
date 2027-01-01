@@ -40,3 +40,5 @@
   .plan-bearbeitung-tabelle .field { min-width: 96px; }
   .plan-bearbeitung-tabelle input { max-width: 96px; }
 }
+/* Diff der Neu-Vorbelegen-Vorschau (#1611): Monatsname und Jahr bleiben in einer Zeile, die Tabelle rollt in ihrer ScrollBox. */
+.plan-diff-monat { white-space: nowrap; }

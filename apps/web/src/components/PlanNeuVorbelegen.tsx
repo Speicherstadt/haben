@@ -48,7 +48,7 @@ function DiffTabelle({ diff }: { diff: PlanDiff }) {
                   {ART[zeile.art]}
                   {zeile.monate.length === 0 && <div className="small muted">Name, Basis oder Ausnahme geändert</div>}
                 </td>
-                <td>{monat.monat === "–" ? "–" : formatMonthLabel(monat.monat.slice(0, 7))}</td>
+                <td className="plan-diff-monat">{monat.monat === "–" ? "–" : formatMonthLabel(monat.monat.slice(0, 7))}</td>
                 <td className="num">{betragText(monat.vorher)}</td>
                 <td className="num">{betragText(monat.nachher)}</td>
               </tr>
