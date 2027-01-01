@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { parseContentDispositionFilename } from "../dateiname.ts";
 import { narrowByCreation, SearchWindowError, VOUCHERLIST_LIMIT } from "./belegliste.ts";
 import { abortableSleep, backoff, isAbortError, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
-import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
+import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError, nullOn } from "./fehler.ts";
 import {
   lexArticleSchema,
   lexContactSchema,
@@ -228,14 +228,7 @@ export class LexofficeClient {
 
   /** E-Rechnungs-XML (XRechnung/ZUGFeRD), falls vorhanden; sonst null. */
   async salesDocumentXml(type: LexSalesDocumentType, id: string): Promise<LexFile | null> {
-    try {
-      const f = await this.#binary(`/${SALES_PATHS[type]}/${enc(id)}/file`, "application/xml");
-      // Falls die API das Accept ignoriert und doch ein PDF schickt: kein XML.
-      return f.mimeType.includes("xml") ? f : null;
-    } catch (e) {
-      if (isStatus(e, 404, 406)) return null;
-      throw e;
-    }
+    return this.#xml(`/${SALES_PATHS[type]}/${enc(id)}/file`, 404, 406);
   }
 
   async voucher(id: string): Promise<LexVoucher> {
@@ -252,34 +245,23 @@ export class LexofficeClient {
 
   /** PDF-Ansicht zu einem Anhang, dessen Original ein XML ist; null, wenn es keine gibt */
   async filePreview(id: string): Promise<LexFile | null> {
-    try {
-      return await this.#binary(`/files/${enc(id)}`, "application/pdf");
-    } catch (e) {
-      if (isStatus(e, 404) || isStatus(e, 406)) return null;
-      throw e;
-    }
+    return nullOn(this.#binary(`/files/${enc(id)}`, "application/pdf"), 404, 406);
   }
 
   /** XML zu einem Anhang; null, wenn sein Original keins ist (404, dieselbe Tabelle), auch bei ZUGFeRD */
   async fileXml(id: string): Promise<LexFile | null> {
-    try {
-      const f = await this.#binary(`/files/${enc(id)}`, "application/xml");
-      // Wie bei salesDocumentXml: Ignoriert die API das Accept und schickt doch ein PDF, ist es kein XML
-      return f.mimeType.includes("xml") ? f : null;
-    } catch (e) {
-      if (isStatus(e, 404)) return null;
-      throw e;
-    }
+    return this.#xml(`/files/${enc(id)}`, 404);
+  }
+
+  async #xml(path: string, ...missing: number[]): Promise<LexFile | null> {
+    const f = await nullOn(this.#binary(path, "application/xml"), ...missing);
+    // Falls die API das Accept ignoriert und doch ein PDF schickt: kein XML.
+    return f?.mimeType.includes("xml") ? f : null;
   }
 
   /** Zahlungsinformationen zu einem Beleg; null, wenn die API dafür keine liefert (404). */
   async payments(voucherId: string): Promise<LexPayments | null> {
-    try {
-      return await this.#json(`/payments/${enc(voucherId)}`, lexPaymentsSchema);
-    } catch (e) {
-      if (isStatus(e, 404)) return null;
-      throw e;
-    }
+    return nullOn(this.#json(`/payments/${enc(voucherId)}`, lexPaymentsSchema), 404);
   }
 
   // ------------------------------------------------------------ Interna

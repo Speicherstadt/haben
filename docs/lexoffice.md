@@ -38,7 +38,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 
 Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schritte dieses Wegs; „Nein oder weiß ich nicht“ führt zur Sicherung aus der Web-Oberfläche.
 
-Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der bis auf die Serienvorlagen dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
+Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der bis auf die Serienvorlagen und das [XML deiner eigenen XRechnungen](#xml-von-xrechnungen) dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
 Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import-anlagen.md#anlagen)). Mahnungen übernimmt Haben nicht.
 
