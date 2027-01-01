@@ -128,6 +128,16 @@ const auslesen = (extraction: unknown) => {
   return extractWithAnthropic(CONFIG, JPEG, "jpeg");
 };
 
+describe("Anthropic: Anfrage", () => {
+  // `fallbacks: "default"` nimmt die API nur mit diesem Beta-Kopf: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback/requests#betas
+  it("nennt das Modell der Konfiguration und lässt nach einer Ablehnung ein Ersatzmodell zu", async () => {
+    await auslesen(TELEFONRECHNUNG);
+    const { headers, body } = service.requests.at(-1)!;
+    expect(body).toMatchObject({ model: "claude-test", fallbacks: "default" });
+    expect(headers["anthropic-beta"]).toContain("server-side-fallback-2026-07-01");
+  });
+});
+
 interface Schema {
   $ref?: string;
   $defs?: Record<string, Schema>;
