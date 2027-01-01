@@ -40,7 +40,9 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: Abschlagsrechnungen in der Um
     beleg(5, "invoice", "open", "2025-03-20", 3000, open(2380), {
       closingInvoice: true,
       claimedGrossAmount: 2380,
-      downPaymentDeductions: [{ voucherType: "downpaymentinvoice", receivedGrossAmount: 1190, receivedNetAmount: 1000, receivedTaxAmount: 190, taxRatePercentage: 19 }],
+      downPaymentDeductions: [
+        { voucherType: "downpaymentinvoice", receivedGrossAmount: 1190, receivedNetAmount: 1000, receivedTaxAmount: 190, taxRatePercentage: 19 },
+      ],
     });
     // Ohne Zahlung mit einer Gutschrift verrechnet
     beleg(6, "downpaymentinvoice", "paid", "2024-09-10", 700, paid(833, "2025-04-02", "partPaymentCreditNote"));

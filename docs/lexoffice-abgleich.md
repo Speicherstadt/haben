@@ -45,6 +45,16 @@ Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-
 
 Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weichen die Kennzahlen der Ausgaben ab, etwa Kz 66. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
 
+## Abschlagsrechnungen
+
+Abschlagsrechnungen zählen in der Umsatzsteuer je Monat auch bei Soll-Versteuerung erst mit der Zahlung, bei einer Teilzahlung anteilig ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Kz 21, 41, 45 und 60 zählen weiter im Monat der Rechnung.
+
+- **Schlussrechnung:** Sie zählt nur mit dem Rest, denn Lexware Office zieht [vollständig bezahlte Abschläge](https://help.lexware.de/de-form/articles/661465-eine-schlussrechnung-in-lexware-office-erstellen-und-abschlage-verrechnen) ab. Hast du neben einem nur teilweise bezahlten Abschlag die ganze Leistung abgerechnet, zählt die Teilzahlung doppelt; prüfe diesen Monat.
+- **Abschlag nach der Leistung:** Hast du mit einer Abschlagsrechnung eine schon erbrachte Teilleistung abgerechnet, entsteht die Steuer bei Soll mit der Leistung. Haben erkennt das nicht, der Monat kann abweichen.
+- **Bezahlt, aber ohne Zahlungen im Abruf:** Der Abschlag zählt bei Soll nach dem Belegdatum.
+
+In den Summen des Jahres steht jede Abschlagsrechnung nach Belegdatum, auch eine unbezahlte.
+
 ## Eingangsbelege nach § 13b und EU-Erwerbe
 
 **Eingangsbelege nach [§ 13b UStG](https://www.gesetze-im-internet.de/ustg_1980/__13b.html) und innergemeinschaftliche Erwerbe ([§ 1a UStG](https://www.gesetze-im-internet.de/ustg_1980/__1a.html))** erkennt Haben am Namen der Kategorie:
