@@ -209,9 +209,10 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Fahrten (Postgres)", () => {
         problem: "Leg zuerst im Fahrtenbuch ein Fahrzeug an.",
         vehicle: { options: [], selected: null },
       });
-      const kombi = await vehicle("Kombi", "XX-HB 123");
-      await expect(preview(withoutPlate)).resolves.toMatchObject({ problem: null, vehicle: { selected: kombi }, counts: { neu: 1 } });
       const van = await vehicle("Transporter", "XX-HB 456");
+      await expect(preview(withoutPlate)).resolves.toMatchObject({ problem: null, vehicle: { selected: van }, counts: { neu: 1 } });
+      const kombi = await vehicle("Kombi", "XX-HB 123");
+      // Nach Namen sortiert, nicht danach, wann sie angelegt sind
       const options = [
         { id: kombi, label: "Kombi (XX-HB 123)" },
         { id: van, label: "Transporter (XX-HB 456)" },

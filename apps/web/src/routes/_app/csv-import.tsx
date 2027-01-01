@@ -57,12 +57,15 @@ function CsvImportPage() {
   const kind: Kind = art ?? "kontakte";
   const meta = KINDS.find((k) => k.kind === kind)!;
   const initialCutoff = kind === "anlagen" ? stichtag : undefined;
+  // Das Fahrzeug der letzten Vorschau gilt auch für die nächste Datei: Sonst landeten die Fahrten einer berichtigten beim
+  // vorgeschlagenen. Hier, weil auch der Link zurück es braucht
+  const [vehicleId, setVehicleId] = useState(fahrzeug ?? null);
   return (
     <>
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <Link to={meta.list} search={kind === "fahrten" && fahrzeug ? { fahrzeug } : {}}>
+            <Link to={meta.list} search={kind === "fahrten" && vehicleId ? { fahrzeug: vehicleId } : {}}>
               {kind === "fahrten" ? "Fahrtenbuch" : meta.label}
             </Link>{" "}
             › Import
@@ -94,7 +97,8 @@ function CsvImportPage() {
         kind={kind}
         fastbill={kind === "artikel" && quelle === "fastbill"}
         initialCutoff={initialCutoff}
-        initialVehicle={fahrzeug ?? null}
+        vehicleId={vehicleId}
+        onVehicle={setVehicleId}
       />
     </>
   );
@@ -104,12 +108,14 @@ function CsvImport({
   kind,
   fastbill,
   initialCutoff,
-  initialVehicle,
+  vehicleId,
+  onVehicle,
 }: {
   kind: Kind;
   fastbill: boolean;
   initialCutoff: string | undefined;
-  initialVehicle: string | null;
+  vehicleId: string | null;
+  onVehicle: (vehicleId: string) => void;
 }) {
   const meta = KINDS.find((k) => k.kind === kind)!;
   const { wirtschaftsjahrBeginn } = Route.useRouteContext();
@@ -128,12 +134,9 @@ function CsvImport({
   const [preview, setPreview] = useState<Preview | null>(null);
   // Je Vorschlag aus DATEV-Stammdaten (erste Zeile) und je Kontakt mit gleicher E-Mail-Adresse die Wahl; fehlt die Zeile, wird sie übersprungen
   const [choices, setChoices] = useState<Choices>(new Map());
-  // Gilt auch für die nächste Datei: Sonst landeten die Fahrten einer berichtigten beim vorgeschlagenen Fahrzeug
-  const [chosenVehicle, setChosenVehicle] = useState(initialVehicle);
   const { busy, notice, setNotice, run } = useAction();
   useFokusNachSperre(busy);
   const resultRef = useRef<HTMLDivElement>(null);
-  const vehicleId = preview?.vehicle?.selected ?? chosenVehicle;
   /** Ohne Zuordnung schlägt Haben die Spalten vor */
   const suggested: Assignment = { mapping: null, vehicleId };
   /** Was die Vorschau zeigt; damit rechnet die nächste weiter, und damit läuft der Import */
@@ -162,13 +165,13 @@ function CsvImport({
     return fn({ data: form });
   };
 
-  const showPreview = (chosen: File, assignment: Assignment) => {
-    setChosenVehicle(assignment.vehicleId);
+  const showPreview = (chosen: File, assignment: Assignment) =>
     void run(async () => {
-      setPreview((await send(previewFn, chosen, assignment)) as Preview);
+      const next = (await send(previewFn, chosen, assignment)) as Preview;
+      setPreview(next);
       setChoices(new Map());
+      if (next.vehicle?.selected) onVehicle(next.vehicle.selected);
     });
-  };
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();

@@ -4,6 +4,7 @@ import { addDays } from "@haben/core";
 import { formatDate } from "../src/lib/format.ts";
 import { currentDay, currentYear, SESSION } from "./daten.ts";
 import { axeVerstoesse, bestaetigen, enterFreeText, faktenZeigen } from "./einrichtung.ts";
+import { HANDY } from "./kopfzeile.ts";
 import { pickOption } from "./pick-option.ts";
 import { fokusAuf, gehe } from "./warten.ts";
 
@@ -274,14 +275,31 @@ test("Fahrtenbuch: Das beim CSV-Import gewählte Fahrzeug gilt auch für die nä
 
   await csvVorschau(page, `${tag};500;;Privat;;`);
   await expect(feld).toContainText(vorgeschlagen);
-  await pickOption(feld, `${gewaehlt} (XX-HB 123)`);
-  // Die Vorschau rechnet neu und sperrt das Feld solange; danach ist der Fokus wieder dort
-  await expect(feld).toBeEnabled();
-  await expect(feld).toBeFocused();
+  // Die Vorschau rechnet neu und sperrt das Feld solange; danach ist der Fokus wieder dort, am Handy auch nach dem Blatt
+  const desktop = page.viewportSize()!;
+  for (const [groesse, wahl] of [
+    [HANDY, gewaehlt],
+    [desktop, vorgeschlagen],
+    [desktop, gewaehlt],
+  ] as const) {
+    await page.setViewportSize(groesse);
+    await pickOption(feld, `${wahl} (XX-HB 123)`);
+    await expect(feld).toContainText(wahl);
+    await expect(feld).toBeFocused();
+  }
+
+  // Scheitert die Vorschau, bleibt es beim Fahrzeug, das noch dasteht
+  await page.route("**/_serverFn/**", (route) => route.abort(), { times: 1 });
+  await feld.click();
+  await page.getByRole("option", { name: vorgeschlagen }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(feld).toContainText(gewaehlt);
 
   await csvVorschau(page, `${tag};500;520;Privat;;`);
   await expect(vorschau.getByRole("status")).toContainText("1 neu");
   await expect(feld).toContainText(gewaehlt);
-  await vorschau.getByRole("link", { name: "Zum Fahrtenbuch" }).click();
+  const zurueck = page.locator(".eyebrow").getByRole("link", { name: "Fahrtenbuch" });
+  await expect(zurueck).toHaveAttribute("href", (await vorschau.getByRole("link", { name: "Zum Fahrtenbuch" }).getAttribute("href"))!);
+  await zurueck.click();
   await expect(page.getByRole("heading", { name: gewaehlt, level: 2 })).toBeVisible();
 });
