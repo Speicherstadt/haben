@@ -401,3 +401,28 @@ test("CSV-Import: Spalte „Tags“ ist zugeordnet, ein gekürzter Tag steht als
   const zeile = page.getByRole("region", { name: "Kontaktliste" }).getByRole("link", { name: /^Brückenbau Süd GmbH/ });
   await expect(zeile.locator(".pill-text")).toHaveText([/baustelle/i, /stammkunde/i]);
 });
+
+test("Liste: Kundennummer und Tags stehen zusammen in der zweiten Zeile, die Nummer zuerst (#4604)", async ({ page }) => {
+  await kontaktAnlegen(page, "Zeilenwerk GmbH");
+  await page.getByLabel("Kundennummer", { exact: true }).fill("1476");
+  await tagFeld(page).pressSequentially("Shop");
+  await tagFeld(page).press("Enter");
+  await tagFeld(page).press("Escape");
+  await anlegenUndWarten(page);
+
+  for (const viewport of [{ width: 1440, height: 900 }, HANDY]) {
+    await page.setViewportSize(viewport);
+    await gehe(page, "/kontakte");
+    const zeile = page.getByRole("region", { name: "Kontaktliste" }).getByRole("link", { name: /^Zeilenwerk GmbH/ });
+    await expect(zeile).toHaveAccessibleName(/^Zeilenwerk GmbH Kunde 1476 Tags: Shop/);
+    const mitte = async (text: string) => {
+      const box = await zeile.getByText(text, { exact: true }).boundingBox();
+      if (!box) throw new Error(`„${text}“ ist nicht zu sehen`);
+      return { x: box.x, y: box.y + box.height / 2 };
+    };
+    const [name, nummer, tag] = [await mitte("Zeilenwerk GmbH"), await mitte("1476"), await mitte("Shop")];
+    expect(Math.abs(nummer.y - tag.y)).toBeLessThanOrEqual(2);
+    expect(nummer.x).toBeLessThan(tag.x);
+    expect(nummer.y).toBeGreaterThan(name.y + 10);
+  }
+});
