@@ -152,7 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Angebote mit laufenden Positionen (Postgres, 
     expect(await vorlage(quote.id)).toMatchObject({ minTermEnd: "2027-11-30", noticePeriod: "P1M" });
   });
 
-  it("gegliedert entfällt die Zwischensumme mit ihrem Abschnitt: in Auftrag, Teilmenge, Rechnung und Vorlage", async () => {
+  it("gegliedert entfällt die Zwischensumme mit ihrem Abschnitt: in Auftrag, Teilmenge und Rechnung, nicht in der ungegliederten Vorlage", async () => {
     const lines = [
       { ...line(240_000), heading: "Keller" },
       { ...line(50_000), heading: "Bad", subtotalAfter: true },
@@ -174,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("Angebote mit laufenden Positionen (Postgres, 
       };
     };
     // „Dach“ ist nicht gewählt, „Bad“ fehlt in der Teilmenge
-    expect(await zwischensummen(true)).toEqual({ auftrag: [false, true, false], teilmenge: [false], rechnung: [false, true, false], vorlage: [false] });
+    expect(await zwischensummen(true)).toEqual({ auftrag: [false, true, false], teilmenge: [false], rechnung: [false, true, false], vorlage: [true] });
     expect(await zwischensummen(false)).toEqual({ auftrag: [false, true, true], teilmenge: [true], rechnung: [false, true, true], vorlage: [true] });
   });
 

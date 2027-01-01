@@ -170,6 +170,11 @@ describe("Gliederung nach einer Auswahl, gegliedert nummeriert", () => {
     expect(nachAuswahl([pos("A"), alternative, weg("B", { heading: "Bad", subtotalAfter: true }), pos("C")])).toEqual(["A", "(Variante) A, groß", "C"]);
   });
 
+  it("schließt nichts vor einer Alternative, die die Überschrift ihrer unvollständigen Hauptposition übernimmt", () => {
+    const lines = [pos("A", { heading: "Keller" }), weg("B", { heading: "Bad" }), pos("B, groß", { kind: "alternative" })];
+    expect(nachAuswahl(lines)).toEqual(["(Keller) A", "(Bad) B, groß"]);
+  });
+
   it("zählt die Überschrift einer Alternative nicht als Abschnitt", () => {
     const lines = [pos("A", { heading: "Keller" }), weg("A, groß", { kind: "alternative", heading: "Variante", subtotalAfter: true })];
     expect(nachAuswahl(lines)).toEqual(["(Keller) A ="]);

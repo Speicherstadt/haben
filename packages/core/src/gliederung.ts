@@ -92,7 +92,7 @@ export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (lin
     const withNext = [...result, remaining[0]!].map((line) => (startsGroup(line) ? line : { ...line, heading: "" }));
     const [before, own] = lineGroups(withNext).slice(-2);
     // Gleiche Gruppe heißt: kein neuer Abschnitt; null ist die oberste Ebene
-    const needsBoundary = own === before && (own !== null || remaining.at(-1)!.subtotalAfter);
+    const needsBoundary = !remaining[0]!.heading?.trim() && own === before && (own !== null || remaining.at(-1)!.subtotalAfter);
     if (needsBoundary) result.push({ ...result.pop()!, subtotalAfter: true });
     result.push(...remaining);
   }
