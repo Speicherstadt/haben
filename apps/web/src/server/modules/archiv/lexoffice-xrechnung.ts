@@ -7,9 +7,10 @@ import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { UserError } from "../../errors.ts";
 import { MAX_DOCUMENT_SIZE } from "../../grenzen.ts";
 import { loadFile, sniff } from "../../storage.ts";
+import { gueltigeFassung } from "../auswertungen/index.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles } from "./legacy-store.ts";
-import { IST_XRECHNUNG, nochOffen, offeneDateien, type VermerkteDatei } from "./lexoffice-belege.ts";
+import { IST_XRECHNUNG, nochOffen, offeneDateien, type VermerkteDatei } from "./lexoffice-offene-dateien.ts";
 import { progressMessage, storableText } from "./umzug-gemeinsam.ts";
 
 /*
@@ -63,6 +64,7 @@ export async function vermerkeFehlendeXrechnungen(actor: string, importId: strin
     .where(
       and(
         eq(v.source, "lexoffice"),
+        gueltigeFassung("lexoffice_vouchers"),
         or(IST_XRECHNUNG, EMPFANGENE_E_RECHNUNG),
         sql`not exists (select 1 from lexoffice_voucher_files f where f.voucher_id = ${v.id} and (f.role = 'xml' or f.mime_type like '%xml'))`,
         sql`coalesce((select s.state from legacy_file_states s where s.voucher_id = ${v.id} order by s.created_at desc, s.id desc limit 1), '')
@@ -127,6 +129,7 @@ export async function ladeFruehereXml(actor: string, importId: string, client: L
     .where(
       and(
         eq(v.source, "lexoffice"),
+        gueltigeFassung("lexoffice_vouchers"),
         ne(v.importId, importId),
         eq(f.role, "anhang"),
         eq(f.mimeType, "application/pdf"),
@@ -176,10 +179,16 @@ export async function attachLexofficeXml(actor: string, voucherId: string, uploa
   await withActor(actor, async (tx) => {
     await sperreArchiv(tx);
     const [voucher] = await tx
-      .select({ lexofficeId: v.lexofficeId, number: v.number, ohneBeleg: sql<boolean>`coalesce(${v.raw}->>'ohneBeleg', '') = 'true'` })
+      .select({
+        lexofficeId: v.lexofficeId,
+        number: v.number,
+        ohneBeleg: sql<boolean>`coalesce(${v.raw}->>'ohneBeleg', '') = 'true'`,
+        gueltig: gueltigeFassung("lexoffice_vouchers"),
+      })
       .from(v)
       .where(and(eq(v.id, voucherId), eq(v.source, "lexoffice")));
     if (!voucher) throw new UserError("Beleg nicht gefunden.");
+    if (!voucher.gueltig) throw new UserError("Diese ungeprüfte Fassung ist abgelöst. Reiche das XML an der gebuchten Fassung nach.");
     if (voucher.ohneBeleg) throw new UserError("Diese Buchung hat in Lexware Office keinen Beleg.");
     if ((await xmlVon(tx, voucherId)).length > 0) throw new UserError("Zu diesem Beleg liegt schon ein XML im Archiv.");
     const offen = ((await offeneDateien(tx)).get(voucher.lexofficeId) ?? []).filter(await nochOffen(tx, voucherId));

@@ -261,4 +261,44 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     await api();
     expect(asked.filter((file) => file.includes("dateien"))).toEqual([]);
   });
+
+  /** Ein ungeprüfter Beleg, den ein zweiter Lauf als gebuchte Fassung ablöst (#4516); nach dem XML hat dafür noch niemand gefragt */
+  const abgeloest = async (zweiter: typeof answer) => {
+    await eingang(["a"]);
+    doc = { ...doc, voucherStatus: "unchecked", electronicDocumentProfile: "XRechnung" };
+    item = { ...item, voucherStatus: "unchecked" };
+    answer = (file, accept) => (accept === "application/xml" ? json({}, 404) : pdf(file));
+    await api();
+    await sql`update lexoffice_imports set progress = progress - 'xmlGefragt'`;
+    const [alt] = await sql`select id from lexoffice_vouchers`;
+    // Der jüngste Stand nennt keine Lücke; ein Lauf würde das fehlende XML sonst nicht neu vermerken
+    await sql`insert into legacy_file_states (voucher_id, state, role, source_file_id, message, created_by, created_at)
+      values (${alt!.id}, 'nachgeladen', 'anhang', 'a', 'Test', ${actor}, clock_timestamp())`;
+    const vorher = (await archive.legacyVoucherDetail(alt!.id))!;
+    doc = { ...doc, voucherStatus: "open" };
+    item = { ...item, voucherStatus: "open" };
+    answer = zweiter;
+    await lex.startImport(actor, { wait: true });
+    const [neu] = await sql`select id from lexoffice_vouchers where replaces_id = ${alt!.id}`;
+    return { altId: alt!.id as string, vorher, alt: (await archive.legacyVoucherDetail(alt!.id))!, neu: (await archive.legacyVoucherDetail(neu!.id))! };
+  };
+
+  it("hängt ein XML nur an die gebuchte Fassung, nicht an die abgelöste ungeprüfte", async () => {
+    const { vorher, alt, neu } = await abgeloest(komplett);
+    expect(neu.files.map((f) => f.mimeType).toSorted()).toEqual(["application/pdf", "application/xml"]);
+    expect(neu.fileState.status).toBe("vollstaendig");
+    expect(alt.files).toEqual(vorher.files);
+    expect(alt.fileState.history).toEqual(vorher.fileState.history);
+  });
+
+  it("nennt fehlendes XML nur an der gebuchten Fassung und nimmt es nur dort an", async () => {
+    const { altId, vorher, alt, neu } = await abgeloest((file, accept) => (accept === "application/xml" ? json({}, 404) : pdf(file)));
+    expect(neu.fileState).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
+    expect(alt.fileState.history).toEqual(vorher.fileState.history);
+    expect(alt.fileState.canAttachXml).toBe(false);
+    const bytes = encode(UBL.replace(/(<cbc:ID>)[^<]*/, `$1${alt.voucher.number}`));
+    await expect(archive.attachLexofficeXml(actor, altId, { filename: "r.xml", bytes })).rejects.toThrow("abgelöst");
+    await archive.attachLexofficeXml(actor, neu.voucher.id, { filename: "r.xml", bytes });
+    expect((await archive.legacyVoucherDetail(neu.voucher.id))!.fileState).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
 });

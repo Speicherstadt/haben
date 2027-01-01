@@ -2,7 +2,8 @@ import type { LexofficeSource } from "@haben/import";
 import { and, eq, ne, notExists, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { gueltigeFassung } from "../auswertungen/index.ts";
-import { isSalesType, type ListedVoucher, nochOffen, type OffeneDatei, type VermerkteDatei } from "./lexoffice-belege.ts";
+import { isSalesType, type ListedVoucher } from "./lexoffice-belege.ts";
+import { nochOffen, type OffeneDatei, type VermerkteDatei } from "./lexoffice-offene-dateien.ts";
 import { storableText } from "./umzug-gemeinsam.ts";
 
 /*
