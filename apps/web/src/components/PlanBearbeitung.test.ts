@@ -101,7 +101,7 @@ describe("Monatswerte und Regler je Kostenart (#1611, PR 6)", () => {
     expect(html).toContain("Gilt nur für geschätzte und übernommene Werte dieser Kostenart, nicht für feste Verträge oder Hand-Monate");
     // Ohne sie sagt der Hinweis präzis, dass der gespeicherte Regler später wirkt, statt „wirkt dort nicht“.
     expect(html).toContain(
-      "Derzeit nur feste oder Hand-Werte; der gespeicherte Regler gilt, sobald „Neu vorbelegen“ geschätzte oder übernommene Werte dieser Kostenart ergibt",
+      "Derzeit nur feste oder Hand-Werte; der gespeicherte Regler wirkt beim nächsten „Neu vorbelegen“ auf neue geschätzte oder übernommene Werte",
     );
     expect(html).not.toContain("wirkt dort nicht");
   });

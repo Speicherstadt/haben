@@ -996,6 +996,10 @@ test("Planung: Im Diff der Vorschau steht der Monat mit Namen und Jahr statt als
     // Wie die Bearbeitungs-Tabelle („Januar 2027“) statt formatDate („01.01.2027“).
     await expect(diffTabelle).toContainText(`${quelle.monatName} ${JAHR}`);
     await expect(diffTabelle).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
+    // Review-Runde 2: Monatsname und Jahr brechen nicht auseinander (am Handy standen lange Namen zweizeilig);
+    // die Zelle hält den Text zusammen, die Tabelle rollt weiterhin in ihrer ScrollBox.
+    const monatsZelle = diffTabelle.getByRole("cell", { name: `${quelle.monatName} ${JAHR}`, exact: true }).first();
+    await expect(monatsZelle).toHaveCSS("white-space", "nowrap");
   } finally {
     await gehe(page, adresse);
     if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
@@ -1047,6 +1051,12 @@ test("Planung: Wechselt die Planversion bei offener Vorschau, warnt eine Meldung
     const vorschau = page.getByRole("region", { name: "Neu vorbelegen: Vorschau" });
     await expect(vorschau).toBeVisible();
 
+    // Review-Runde 2 (N1): Die Versionswarnung erscheint in einer dauerhaft im DOM stehenden Live-Region
+    // (DESIGN.md, Felder: aria-live="polite", ohne Hinweis leer; role="status" bleibt den Speichermeldungen vorbehalten).
+    const liveRegion = page.locator("#plan-neu-vorbelegen-version");
+    await expect(liveRegion).toHaveAttribute("aria-live", "polite");
+    await expect(liveRegion).toBeEmpty();
+
     // Ein gespeicherter Monatswert erhöht die Version, während die Vorschau offen steht.
     const feld = page
       .getByRole("region", { name: "Monatswerte bearbeiten" })
@@ -1060,11 +1070,15 @@ test("Planung: Wechselt die Planversion bei offener Vorschau, warnt eine Meldung
     await expect(page.getByRole("button", { name: "Neu vorbelegen speichern" })).toHaveCount(0);
     const warnung = page.getByRole("note").filter({ hasText: "seit der Vorschau geändert" });
     await expect(warnung).toBeVisible();
+    // Dieselbe Region, die vorher leer war, trägt jetzt den Warntext.
+    await expect(liveRegion).toContainText("Der Plan hat sich seit der Vorschau geändert. Lade die Vorschau neu, bevor du speicherst.");
 
     // Über den Öffner lässt sich die Vorschau neu laden; die Warnung verschwindet mit der frischen Vorschau.
     await mitServerAufrufen(page, () => page.getByRole("button", { name: "Neu vorbelegen", exact: true }).click());
     await expect(page.getByRole("region", { name: "Neu vorbelegen: Vorschau" })).toBeVisible();
     await expect(warnung).toHaveCount(0);
+    // Mit der frischen Vorschau ist dieselbe Region wieder leer.
+    await expect(liveRegion).toBeEmpty();
   } finally {
     await gehe(page, adresse);
     if (await page.getByRole("button", { name: "Plan löschen" }).count()) await loeschen(page);
