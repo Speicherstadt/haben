@@ -32,13 +32,19 @@ const SEITENBILD = 1_568;
 /** Die längste Antwort auf eine Rechnung mit wenigen Zeilen, auf einen Kassenbon als Foto und auf 60 Zeilen */
 const ANTWORT = { rechnung: 1_739, kassenbon: 1_982, sechzigZeilen: 4_527 };
 
-/** Die geschätzten Tokens; gesendet wird nichts */
-async function geschaetzt(bytes: Uint8Array, kind: DocumentKind): Promise<number> {
+/** Bis zur Schätzung auslesen; `tor` bekommt sie und bricht ab, gesendet wird nie */
+async function nurSchaetzen(bytes: Uint8Array, kind: DocumentKind) {
   const tor = vi.fn(async (_tokens: number) => {
     throw new Error("nur schätzen");
   });
-  await expect(extractWithAnthropic({ provider: "anthropic", model: "claude-test", apiKey: "test" }, bytes, kind, tor)).rejects.toThrow("nur schätzen");
-  return tor.mock.calls[0]![0];
+  const fehler: unknown = await extractWithAnthropic({ provider: "anthropic", model: "claude-test", apiKey: "test" }, bytes, kind, tor).catch((e) => e);
+  return { fehler, tokens: tor.mock.calls[0]?.[0] };
+}
+
+async function geschaetzt(bytes: Uint8Array, kind: DocumentKind): Promise<number> {
+  const { tokens } = await nurSchaetzen(bytes, kind);
+  expect(tokens).toBeDefined();
+  return tokens!;
 }
 
 const zeilen = (anzahl: number) =>
@@ -47,7 +53,10 @@ const zeilen = (anzahl: number) =>
 describe("Anthropic: geschätzte Tokens", () => {
   it("decken eine gewöhnliche Rechnung", async () => {
     const text = `Musterwerke GmbH\nRechnung RE-2026-0815 vom 15.09.2026\n${zeilen(5)}\nSumme 221,34 EUR`;
-    expect(await geschaetzt(textPdf([text]), "pdf")).toBeGreaterThanOrEqual(FEST + SEITENBILD + textTokens(text) + ANTWORT.rechnung);
+    const gezaehlt = FEST + SEITENBILD + textTokens(text) + ANTWORT.rechnung;
+    const tokens = await geschaetzt(textPdf([text]), "pdf");
+    expect(tokens).toBeGreaterThanOrEqual(gezaehlt);
+    expect(tokens, "höchstens das Doppelte, sonst bremsen die Grenzen unnötig").toBeLessThan(2 * gezaehlt);
   });
 
   it("decken ein großes Foto", async () => {
@@ -68,6 +77,13 @@ describe("Anthropic: geschätzte Tokens", () => {
     const seiten = Array.from({ length: 20 }, () => zeilen(40));
     vi.spyOn(pdfDienst().leser, "pageText").mockRejectedValueOnce(new PdfError("timeout"));
     expect(await geschaetzt(textPdf(seiten), "pdf")).toBeGreaterThanOrEqual(FEST + 20 * SEITENBILD + textTokens(seiten.join("")) + ANTWORT.rechnung);
+  });
+
+  it.each(["busy", "timeout"] as const)("gibt es nicht, solange der ausgelastete PDF-Leser auch die Seiten nicht zählt (%s)", async (grund) => {
+    const { leser } = pdfDienst();
+    vi.spyOn(leser, "pageText").mockRejectedValueOnce(new PdfError("timeout"));
+    vi.spyOn(leser, "pageCount").mockResolvedValueOnce(1).mockRejectedValueOnce(new PdfError(grund));
+    expect(await nurSchaetzen(textPdf(["Rechnung"]), "pdf")).toMatchObject({ fehler: { reason: "pdf-ausgelastet" }, tokens: undefined });
   });
 
   it("gelten für ein kaputtes PDF als eine Seite, statt die Auslesung zu verhindern", async () => {
