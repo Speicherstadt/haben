@@ -1,11 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { isPdfError } from "@speicherstadt/pdf";
 import { KI_NICHT_BEREIT } from "../../../lib/belegauslesung.ts";
 import { mitPdf } from "../../pdf-leser.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { ANTHROPIC_FORMAT } from "./extraction-anthropic-format.ts";
 import type { ExtractionConfig } from "./extraction-config.ts";
 import { CLAUDE_PDF, CLAUDE_PHOTO, estimateTokens, openGate, type RequestGate } from "./extraction-limits.ts";
-import { EXTRACTION_INSTRUCTIONS, EXTRACTION_REQUEST, ExtractionError, readableKind, type ProviderResult } from "./extraction-schema.ts";
+import { EXTRACTION_INSTRUCTIONS, EXTRACTION_REQUEST, ExtractionError, pdfReaderBusy, readableKind, type ProviderResult } from "./extraction-schema.ts";
 import { pdfPageTexts } from "./pdf-seitentext.ts";
 
 type AnthropicConfig = Extract<ExtractionConfig, { provider: "anthropic" }>;
@@ -55,11 +56,11 @@ export async function extractWithAnthropic(
   return { extraction: ANTHROPIC_FORMAT.parse(text), warnings: [] };
 }
 
-/** Höchstens so viele Seiten nimmt die API je Anfrage (https://platform.claude.com/docs/en/build-with-claude/pdf-support) */
+/** So viele Seiten nimmt die API je Anfrage, ohne 1 Mio. Tokens Kontext nur 100 (https://platform.claude.com/docs/en/build-with-claude/pdf-support) */
 const MAX_PDF_PAGES = 600;
 /** Eine dichte Seite hat 3.000 Tokens Text (gleiche Quelle) */
 const DENSE_PAGE_CHARS = 3_000 * CLAUDE_PDF.charsPerToken;
-const PAGE_COUNT_TIMEOUT_MS = 5_000;
+const PAGE_COUNT_TIMEOUT_MS = 30_000;
 
 /** Geschätzte Tokens: Die API liest jede Seite eines PDFs als Text und als Bild. */
 async function requestTokens(bytes: Uint8Array, pdf: boolean, schemaChars: number): Promise<number> {
@@ -69,15 +70,22 @@ async function requestTokens(bytes: Uint8Array, pdf: boolean, schemaChars: numbe
   return estimateTokens(CLAUDE_PDF, { textChars: fixedChars + textChars, images: pages });
 }
 
-/**
- * Seiten und Zeichen eines PDFs. Ließ sich der Text nicht rechtzeitig lesen, gilt jede Seite als dicht, ein kaputtes PDF als
- * eine Seite; ist der PDF-Leser ausgelastet, endet die Auslesung, statt zu niedrig zu schätzen.
- */
+/** Seiten und Zeichen eines PDFs. Ließ sich der Text nicht rechtzeitig lesen, gilt jede Seite als dicht. */
 async function pdfSize(bytes: Uint8Array): Promise<{ pages: number; textChars: number }> {
   const texts = await pdfPageTexts(bytes, MAX_PDF_PAGES);
   if (texts) return { pages: texts.pages.length, textChars: texts.pages.reduce((sum, page) => sum + page.length, 0) };
-  const pages = await mitPdf(bytes, PAGE_COUNT_TIMEOUT_MS, (reader, source, signal) => reader.pageCount(source, { signal })).catch(() => 1);
+  const pages = await pageCount(bytes);
   return { pages, textChars: pages * DENSE_PAGE_CHARS };
+}
+
+/** Ein kaputtes PDF gilt als eine Seite. Ist der PDF-Leser ausgelastet, endet die Auslesung, statt zu niedrig zu schätzen. */
+async function pageCount(bytes: Uint8Array): Promise<number> {
+  try {
+    return await mitPdf(bytes, PAGE_COUNT_TIMEOUT_MS, (reader, source, signal) => reader.pageCount(source, { signal }));
+  } catch (error) {
+    if (isPdfError(error) && (error.code === "busy" || error.code === "timeout")) throw pdfReaderBusy();
+    return 1;
+  }
 }
 
 /** Ausgelastet, keine Verbindung (auch Zeitüberschreitung) oder Fehler des Dienstes (5xx, auch 529 „overloaded“): vorübergehend (#3627) */

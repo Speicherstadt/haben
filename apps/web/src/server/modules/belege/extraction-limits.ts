@@ -44,7 +44,8 @@ export const CLAUDE_PDF: TokenRates = { ...CLAUDE, perImage: 1_568 };
 
 /**
  * OpenAI-kompatibler Dienst: Eine A4-Seite aus pdf-pages.ts zählt mit GPT-4o bei „high“ 85 + 6 × 170 = 1.105 Tokens, ein Foto
- * höchstens 85 + 8 × 170 = 1.445 (https://developers.openai.com/api/docs/guides/images-vision). Andere Modelle zählen anders.
+ * höchstens 85 + 8 × 170 = 1.445 (https://developers.openai.com/api/docs/guides/images-vision). Neuere Modelle von OpenAI zählen
+ * mehr, dieselbe Seite mit GPT-5.4 2.160.
  * Ein Token hat im Deutschen eher drei als vier Zeichen. Die Antwort auf einen gewöhnlichen Beleg sind rund 1.300 Zeichen JSON.
  */
 export const OPENAI_COMPATIBLE: TokenRates = { charsPerToken: 3, perImage: 1_600, answer: 1_000 };

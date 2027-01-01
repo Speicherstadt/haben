@@ -1,7 +1,7 @@
 import { isPdfError } from "@speicherstadt/pdf";
 import { MAX_TEXT_CHARS } from "../../../lib/belegauslesung.ts";
 import { tabellenText, zelltext } from "../../pdf-tabellen.ts";
-import { ExtractionError } from "./extraction-schema.ts";
+import { pdfReaderBusy } from "./extraction-schema.ts";
 
 const SEPARATOR = "\n\n";
 const SHORTENED = "\n[… gekürzt]";
@@ -31,9 +31,7 @@ export const pdfPageTexts: PdfToPageTexts = async (pdf, maxPages) => {
       maxPages === undefined ? textLimitReached : undefined,
     );
   } catch (error) {
-    if (isPdfError(error) && error.code === "busy") {
-      throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
-    }
+    if (isPdfError(error) && error.code === "busy") throw pdfReaderBusy();
     throw error;
   }
 };
