@@ -22,6 +22,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
   let contacts: typeof import("../stammdaten/contacts.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
+  let storage: typeof import("../../storage.ts");
+  let withActor: typeof import("../../db/actor.ts").withActor;
   let rechnungPdf: Uint8Array<ArrayBuffer>;
   let stornoPdf: Uint8Array<ArrayBuffer>;
   let contactId: string;
@@ -33,6 +35,8 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
     mcp = await import("../mcp/index.ts");
     mcpServer = await import("../mcp/server.ts");
     belege = await import("../belege/index.ts");
+    storage = await import("../../storage.ts");
+    ({ withActor } = await import("../../db/actor.ts"));
     uebernahme = await import("../belege/rechnung-uebernommen.ts");
     rechnungen = await import("../rechnungen/index.ts");
     contacts = await import("../stammdaten/contacts.ts");
@@ -117,7 +121,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
   const buchungen = async () => (await sql`select count(*)::int as n from journal_lines`)[0]!.n as number;
 
   /** Übernimmt eine wartende Datei wie das Formular; `postfach: null` = dieselbe Datei direkt hochgeladen */
-  async function uebernehmen(file: Uint8Array<ArrayBuffer>, postfach: string | null) {
+  async function uebernehmen(file: Uint8Array<ArrayBuffer>, postfach: string | null, vorDemCommit?: () => Promise<void>) {
     const datei = { bytes: file, filename: "Rechnung.pdf", mimeType: "application/pdf" };
     const vorschlag = await rechnungen.foreignInvoiceProposal(datei);
     const angaben = {
@@ -128,7 +132,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
       dueDate: vorschlag.dueDate || "2026-10-09",
       taxes: vorschlag.taxes.length ? vorschlag.taxes : [{ rate: 1900 as const, net: 10_000, tax: 1_900 }],
     };
-    const danach = uebernahme.rechnungUebernommen(actor, { postfach });
+    const abschluss = uebernahme.rechnungUebernommen(actor, { postfach });
+    const danach: typeof abschluss = async (tx, invoiceId) => {
+      await abschluss(tx, invoiceId);
+      await vorDemCommit?.();
+    };
     return (await rechnungen.adoptForeignInvoiceFile(actor, angaben, datei, kleinunternehmerStand, danach)).id;
   }
 
@@ -267,7 +275,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
       const eintrag = (await einliefern(t, pdf("spaet"))).json.id as string;
       const invoiceId = await uebernehmen(pdf("spaet"), null);
       const gemeldet = await send(t, "POST", `/rechnungen/extern/${eintrag}/versendet`, { sentOn: "2026-09-26" });
-      expect(gemeldet.status).toBe(200);
+      expect(gemeldet).toMatchObject({ status: 200, json: { sentOn: "2026-09-26", sentChannel: "email" } });
       expect(await markierungen()).toEqual([{ invoice_id: invoiceId, sent_on: "2026-09-26", channel: "email" }]);
     });
 
@@ -283,6 +291,55 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
     it("sentOn allein belegt nichts vor: Ohne E-Rechnung bleibt der Hinweis, von Hand einzutragen", async () => {
       const { json } = await einliefern(await shop(), pdf("hinweis"), { sentOn: "2026-09-26" });
       expect((json.hinweise as string[]).join(" ")).toMatch(/von Hand eintragen/);
+    });
+
+    it("trifft über die Datei nur Fremdrechnungen: Das PDF einer Haben-Rechnung ändert deren Markierung nicht", async () => {
+      const id = await festgeschrieben();
+      await rechnungen.markDispatched(actor, { invoiceId: id, sentOn: "2026-09-25", channel: "post", note: "Einschreiben" }, "2026-10-01");
+      const [row] = await sql<{ sha256: string }[]>`select pdf_sha256 as sha256 from invoices where id = ${id}`;
+      const t = await shop();
+      const eintrag = (await einliefern(t, new Uint8Array(await storage.loadFile(row!.sha256)))).json.id as string;
+      await send(t, "POST", `/rechnungen/extern/${eintrag}/versendet`, { sentOn: "2026-09-26" });
+      expect(await sql`select channel, note from manual_dispatches`).toEqual([{ channel: "post", note: "Einschreiben" }]);
+    });
+
+    it("ein Datum, das die Datenbank nicht kennt (Jahr 0000), ist 422 und legt nichts ab", async () => {
+      const sentOn = "0000-01-01";
+      expect((await einliefern(await shop(), pdf("jahr0"), { sentOn })).status).toBe(422);
+      expect(await sql`select id from inbox_outgoing`).toHaveLength(0);
+      const id = await festgeschrieben();
+      expect((await send(await melder(), "POST", `/rechnungen/${id}/versendet`, { sentOn })).status).toBe(422);
+    });
+
+    it("eine Meldung, während dieselbe Datei direkt hochgeladen wird, geht nicht verloren", async () => {
+      const t = await shop();
+      const eintrag = (await einliefern(t, pdf("wettlauf"))).json.id as string;
+      let meldung!: ReturnType<typeof send>;
+      await uebernehmen(pdf("wettlauf"), null, async () => {
+        meldung = send(t, "POST", `/rechnungen/extern/${eintrag}/versendet`, { sentOn: "2026-09-26" });
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      });
+      expect((await meldung).status).toBe(200);
+      expect(await markierungen()).toHaveLength(1);
+    });
+
+    it("Angaben nur mit Kostenstelle gelten weiter als vorbelegt", async () => {
+      await sql`insert into cost_centers (dimension, code, name, created_by) values ('kost1', 'PV_1', 'Projekt 1', ${actor})`;
+      const { json } = await einliefern(await shop(), pdf("kost"), { kost1: "PV_1" });
+      expect((json.hinweise as string[]).join(" ")).toMatch(/sind vorbelegt/);
+    });
+
+    it("sentChannel ohne sentOn ist 422", async () => {
+      const antwort = await einliefern(await shop(), pdf("weg"), { sentChannel: "post" });
+      expect(antwort.status).toBe(422);
+      expect(antwort.json.error!.issues).toEqual([{ path: "angaben.sentChannel", message: expect.any(String) }]);
+    });
+
+    it("ein Storno wird beim Übernehmen nie markiert", async () => {
+      const id = await festgeschrieben();
+      const { id: stornoId } = await rechnungen.cancelInvoice(actor, id, "2026-09-05");
+      await withActor(actor, (tx) => rechnungen.meldungMarkieren(tx, stornoId, { sentOn: "2026-09-26" }));
+      expect(await markierungen()).toHaveLength(0);
     });
 
     it("ohne die Felder bleibt alles wie bisher: keine Markierung", async () => {

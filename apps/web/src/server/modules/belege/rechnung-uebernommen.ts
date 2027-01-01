@@ -28,26 +28,33 @@ export function rechnungUebernommen(actor: string, { postfach, art = "rechnung" 
   };
 }
 
-/** Die Rechnung zu dieser Datei, etwa wenn sie direkt hochgeladen wurde und ihr Eintrag noch wartet; null = keine */
+/**
+ * Die Fremdrechnung zu dieser Datei, etwa wenn sie direkt hochgeladen wurde und ihr Eintrag noch wartet; null = keine.
+ * Nie eine in Haben geschriebene: Ihr PDF einzuliefern, gäbe sonst Zugriff auf ihre Markierung.
+ */
 export async function rechnungZurDatei(sha256: string): Promise<string | null> {
   const { invoices } = schema;
   const [row] = await db
     .select({ id: invoices.id })
     .from(invoices)
-    .where(and(eq(originalSha256, sha256), eq(invoices.kind, "rechnung"), eq(invoices.status, "final")))
+    .where(and(eq(originalSha256, sha256), eq(invoices.externalSource, schema.FREMDSYSTEM), eq(invoices.kind, "rechnung"), eq(invoices.status, "final")))
     .orderBy(desc(invoices.createdAt))
     .limit(1);
   return row?.id ?? null;
 }
 
-/** Die Angaben des Eintrags; wurde dieselbe Datei direkt hochgeladen, die des noch wartenden */
+/**
+ * Die Angaben des Eintrags; wurde dieselbe Datei direkt hochgeladen, die des noch wartenden. Seine Zeile bleibt bis zum
+ * Commit gesperrt: Eine Meldung, die gerade eingeht, wartet und findet danach die Rechnung.
+ */
 async function wartendeAngaben(tx: Tx, postfach: string | null, sha256: string | null): Promise<Record<string, unknown> | null> {
   const { inboxOutgoing } = schema;
   if (!postfach && !sha256) return null;
   const [row] = await tx
     .select({ angaben: inboxOutgoing.angaben })
     .from(inboxOutgoing)
-    .where(postfach ? eq(inboxOutgoing.id, postfach) : and(eq(inboxOutgoing.sha256, sha256!), eq(inboxOutgoing.status, "offen")));
+    .where(postfach ? eq(inboxOutgoing.id, postfach) : and(eq(inboxOutgoing.sha256, sha256!), eq(inboxOutgoing.status, "offen")))
+    .for("update");
   return row?.angaben ?? null;
 }
 

@@ -4,6 +4,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { MailError } from "../mail/index.ts";
 import { lockOpen } from "./scheduled-mail.ts";
+import { versandDatumSchema } from "./versand-datum.ts";
 
 /*
  * Von Hand als versendet markiert (#4488): Die Rechnung ging mit einem anderen Mailprogramm, per Post oder persönlich zum
@@ -14,7 +15,7 @@ const dispatches = schema.manualDispatches;
 
 export const manualDispatchSchema = z.object({
   invoiceId: z.uuid(),
-  sentOn: z.iso.date(),
+  sentOn: versandDatumSchema,
   channel: z.enum(dispatches.channel.enumValues),
   note: z.string().trim().max(200).default(""),
 });

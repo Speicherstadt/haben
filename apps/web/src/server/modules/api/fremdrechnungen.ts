@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { db } from "../../db/index.ts";
-import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, outgoingPage, type OutgoingRow } from "../belege/index.ts";
+import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, outgoingPage, type OutgoingRow, rechnungZurDatei } from "../belege/index.ts";
 import { findCostCenters } from "../kostenstellen/index.ts";
 import {
   ausgangsDateiProblem,
@@ -122,8 +122,10 @@ type Versand = Pick<Out, "sentOn" | "sentChannel">;
 
 /** Wartend steht die gemeldete E-Mail in den Angaben, nach dem Übernehmen zählt die Markierung der Rechnung */
 async function versandOf(row: OutgoingRow): Promise<Versand> {
-  if (row.invoiceId) {
-    const markiert = (await manualDispatchesFor([row.invoiceId])).get(row.invoiceId);
+  // Direkt hochgeladen und übernommen, wartet der Eintrag noch; die Meldung wirkt dann schon auf die Rechnung
+  const invoiceId = row.invoiceId ?? (row.herkunft === "api" && row.status === "offen" ? await rechnungZurDatei(row.sha256) : null);
+  const markiert = invoiceId ? (await manualDispatchesFor([invoiceId])).get(invoiceId) : undefined;
+  if (row.invoiceId || markiert) {
     return { sentOn: markiert?.sentOn ?? null, sentChannel: markiert?.channel ?? null };
   }
   const meldung = versandMeldungSchema.safeParse(row.angaben ?? {});

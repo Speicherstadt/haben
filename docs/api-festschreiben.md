@@ -40,7 +40,7 @@ Die Antwort `200` ist die Rechnung wie bei `GET /rechnungen/{id}`, dazu `festges
 | --- | --- |
 | `nicht_verlangt` | ohne `senden` |
 | `gesendet` | jetzt per E-Mail gegangen |
-| `schon_gesendet` | ist schon erfolgreich gegangen oder von Hand [als versendet markiert](rechnungen-versenden.md#anders-versendet), keine Mail |
+| `schon_gesendet` | ist schon erfolgreich gegangen oder [als versendet markiert](rechnungen-versenden.md#anders-versendet), keine Mail |
 | `fehlgeschlagen` | festgeschrieben, die Mail nicht; `versand.fehler` nennt den Grund |
 
 Der Aufruf lässt sich gefahrlos wiederholen: Eine festgeschriebene Rechnung bekommt keine zweite Nummer, und eine Mail geht nur, solange noch keine erfolgreich gegangen und die Rechnung nicht als versendet markiert ist. Das gilt auch für gleichzeitige Aufrufe: Der zweite wartet, bis der Versand des ersten fertig ist.

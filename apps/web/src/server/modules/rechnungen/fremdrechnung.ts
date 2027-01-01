@@ -276,8 +276,8 @@ export async function proposalOfRead(read: ForeignRead, angaben: Record<string, 
   const geparst = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben).data : undefined;
   // sentOn und sentChannel füllen kein Feld vor (#4536): Allein dürfen sie den Hinweis „von Hand eintragen“ nicht ändern
   const { kost1, kost2, number, sentOn: _sentOn, sentChannel: _sentChannel, ...rest } = geparst ?? {};
-  const angegeben = { ...rest, ...(number ? { number: sichtbareNummer(number) } : {}) };
-  const gueltig = Object.keys(angegeben).length ? angegeben : null;
+  const nurVersand = Object.keys(geparst ?? {}).every((feld) => feld === "sentOn" || feld === "sentChannel");
+  const gueltig = nurVersand ? null : { ...rest, ...(number ? { number: sichtbareNummer(number) } : {}) };
   const eRechnung = read && read !== "unlesbar" ? read : null;
   const invoice = eRechnung?.invoice ?? null;
   const datei = await proposalOfFile(read, startInHaben, gueltig?.art);

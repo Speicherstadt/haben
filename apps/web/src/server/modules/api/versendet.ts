@@ -69,12 +69,15 @@ async function amEintrag(request: ApiRequest, id: string, data: VersandMeldung):
   // Sonst markierte ein Token auch Rechnungen aus Postfach, Beleg und Upload und löschte deren Notiz
   if (row.herkunft !== "api") return fail("conflict", "Dieser Eintrag wurde nicht über die API eingeliefert.");
   if (row.invoiceId) return markieren(request, row.invoiceId, data);
+  if (row.status === "verworfen") return fail("conflict", "Diese Datei wurde in Haben verworfen.");
   const vorhanden = await rechnungZurDatei(row.sha256);
   if (vorhanden) return markieren(request, vorhanden, data);
-  if (row.status === "verworfen") return fail("conflict", "Diese Datei wurde in Haben verworfen.");
   if (await istStorno(row)) return fail("unprocessable", "Ein Storno oder eine Korrektur lässt sich nicht als versendet markieren.");
   // Inzwischen übernommen oder verworfen: mit dem neuen Stand noch einmal
-  return (await meldeVersandAusgang(request.actor, id, data)) ? null : amEintrag(request, id, data);
+  if (!(await meldeVersandAusgang(request.actor, id, data))) return amEintrag(request, id, data);
+  // Wurde dieselbe Datei währenddessen direkt hochgeladen, gibt es die Rechnung erst jetzt
+  const inzwischen = await rechnungZurDatei(row.sha256);
+  return inzwischen ? markieren(request, inzwischen, data) : null;
 }
 
 async function entryHandler(request: ApiRequest): Promise<ApiResult> {

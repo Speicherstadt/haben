@@ -625,7 +625,7 @@ test("Über die API gemeldeter Versand: Nach dem Übernehmen ist die Rechnung al
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
 
   const bereich = page.getByRole("region", { name: "Versand" });
-  await expect(bereich).toContainText("Von Hand markiert");
+  await expect(bereich).toContainText("Als versendet markiert");
   await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
 });
 
