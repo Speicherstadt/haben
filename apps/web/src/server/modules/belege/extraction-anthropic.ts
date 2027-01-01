@@ -82,7 +82,8 @@ const NICHT_BEREIT = new Set<number | undefined>([429, 503, 529]);
 export function describeAnthropicError(error: unknown): string | null {
   if (error instanceof Anthropic.AuthenticationError) return "Der Anthropic-API-Schlüssel ist ungültig.";
   if (error instanceof Anthropic.APIError && NICHT_BEREIT.has(error.status)) return KI_NICHT_BEREIT;
-  if (error instanceof Anthropic.BadRequestError) return `Die KI konnte den Beleg nicht verarbeiten: ${error.message}`;
+  // Nicht `message`: Darin nennt das SDK auch den Pfad der Adresse, bei einem Gateway womöglich mit Schlüssel
+  if (error instanceof Anthropic.BadRequestError) return `Die KI konnte den Beleg nicht verarbeiten: ${error.apiMessage ?? `HTTP ${error.status}`}`;
   if (error instanceof Anthropic.APIConnectionError) return "Keine Verbindung zur KI. Bitte später erneut versuchen.";
   if (error instanceof Anthropic.APIError) return `Fehler der KI-Schnittstelle (${error.status ?? "?"}).`;
   return null;

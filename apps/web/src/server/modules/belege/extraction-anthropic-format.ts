@@ -1,6 +1,6 @@
 import { betaJSONSchemaOutputFormat } from "@anthropic-ai/sdk/helpers/beta/json-schema";
 import { z } from "zod";
-import { extractionSchema } from "./extraction-schema.ts";
+import { ExtractionError, extractionSchema } from "./extraction-schema.ts";
 
 /*
  * Das gemeinsame Schema in der Form, die Anthropic annimmt (#3687). Die API übersetzt es in eine Grammatik und lehnt zu
@@ -43,8 +43,17 @@ function leerAlsNull(schema: Schema, wert: unknown): unknown {
   return Object.fromEntries(Object.entries(wert).map(([name, feld]) => [name, properties[name] ? leerAlsNull(properties[name] as Schema, feld) : feld]));
 }
 
+/** Die Meldung von `JSON.parse` zitiert die Antwort, also womöglich den Beleg, und gehört nicht ins Log */
+function alsJson(content: string): unknown {
+  try {
+    return JSON.parse(content);
+  } catch {
+    throw new ExtractionError("Die Antwort der KI war nicht lesbar. Bitte erneut versuchen oder von Hand ausfüllen.", "schema");
+  }
+}
+
 /** Ausgabeformat für die Anfrage und `parse` für die Antwort: gesendet wird das Schema mit Pflichttexten, geprüft gegen `extractionSchema` */
 export const ANTHROPIC_FORMAT = {
   ...betaJSONSchemaOutputFormat(mitPflichttext(JSON_SCHEMA) as { type: "object" }),
-  parse: (content: string) => extractionSchema.parse(leerAlsNull(JSON_SCHEMA, JSON.parse(content))),
+  parse: (content: string) => extractionSchema.parse(leerAlsNull(JSON_SCHEMA, alsJson(content))),
 };
