@@ -261,9 +261,9 @@ export function legacyVatByMonth(vouchers: LegacyVatVoucher[], versteuerung: Ver
 }
 
 /**
- * Anteile der Zahlungen bei Ist-Versteuerung und Anzahlungen. Nach einer Verrechnung mit einer Gutschrift verteilen sie sich auf die Steuersätze, die
- * übrig bleiben; was davor bezahlt war, wird am Tag der Verrechnung berichtigt (§ 17 Abs. 1 Satz 8 UStG). War da schon mehr
- * bezahlt, als übrig bleibt, ist offen, was erstattet wird: Dann bleibt es bei den Steuersätzen der Rechnung.
+ * Anteile der Zahlungen bei Ist-Versteuerung und Anzahlungen. Nach einer Verrechnung mit einer Gutschrift verteilen sie sich auf
+ * die Steuersätze, die übrig bleiben; was davor bezahlt war, wird am Tag der Verrechnung berichtigt (§ 17 Abs. 1 Satz 8 UStG). War
+ * da schon mehr bezahlt, als übrig bleibt, ist offen, was erstattet wird: Dann bleibt es bei den Steuersätzen der Rechnung.
  */
 function receivedShares(totals: InvoiceTotals, payments: LegacyVatVoucher["payments"], credited: LegacyVatVoucher["credited"]) {
   const byInvoice = (list: typeof payments) => list.map((p) => ({ date: p.date, shares: paidTaxShares(totals, p.amount) }));

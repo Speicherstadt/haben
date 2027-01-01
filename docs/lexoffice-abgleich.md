@@ -49,9 +49,14 @@ Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben n
 
 Abschlagsrechnungen zählen in der Umsatzsteuer je Monat auch bei Soll-Versteuerung erst mit der Zahlung, bei einer Teilzahlung anteilig ([§ 13 Abs. 1 Nr. 1 Buchst. a Satz 4 UStG](https://www.gesetze-im-internet.de/ustg_1980/__13.html)). Kz 21, 41, 45 und 60 zählen weiter im Monat der Rechnung.
 
+Hier kann ein Monat abweichen:
+
 - **Schlussrechnung:** Sie zählt nur mit dem Rest, denn Lexware Office zieht [vollständig bezahlte Abschläge](https://help.lexware.de/de-form/articles/661465-eine-schlussrechnung-in-lexware-office-erstellen-und-abschlage-verrechnen) ab. Hast du neben einem nur teilweise bezahlten Abschlag die ganze Leistung abgerechnet, zählt die Teilzahlung doppelt; prüfe diesen Monat.
 - **Abschlag nach der Leistung:** Hast du mit einer Abschlagsrechnung eine schon erbrachte Teilleistung abgerechnet, entsteht die Steuer bei Soll mit der Leistung. Haben erkennt das nicht, der Monat kann abweichen.
 - **Bezahlt, aber ohne Zahlungen im Abruf:** Der Abschlag zählt bei Soll nach dem Belegdatum.
+- **Gutschrift zu einem bezahlten Abschlag:** Die Steuer mindert sich erst mit der Rückzahlung ([§ 17 Abs. 2 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Zu dieser Gutschrift liefert Lexware Office keine Zahlung, sie zählt bei Soll nach dem Belegdatum.
+- **Mit einer Gutschrift verrechnet:** Abschlag und Gutschrift zählen nicht, soweit kein Geld kam. Erkennt Haben nicht, dass beide zusammengehören, etwa bei einer Sicherung aus der Web-Oberfläche, zählen bei Soll beide nach dem Belegdatum.
+- **Steuerfreie Umsätze (Kz 43, „Steuerfrei“):** In der Voranmeldung stehen sie erst mit der Leistung, im Abgleich zählt der Abschlag mit der Zahlung.
 
 In den Summen des Jahres steht jede Abschlagsrechnung nach Belegdatum, auch eine unbezahlte.
 
