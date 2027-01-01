@@ -92,6 +92,12 @@ describe("Monatswerte und Regler je Kostenart (#1611, PR 6)", () => {
     expect(html).toContain('<caption class="visually-hidden">Monatswerte je Kostenart; leer zurück zur Vorbelegung</caption>');
   });
 
+  it("zeigt die Monatsnamen mit Jahr in den Zeilenköpfen", () => {
+    const html = bearbeitungHtml([zeile({ kostenart: "betrieblicheSteuern" })]);
+    expect(html).toContain('<th scope="row">Januar 2027</th>');
+    expect(html).toContain('<th scope="row">Februar 2027</th>');
+  });
+
   it("sagt bei nur festen oder Hand-Werten, wann der gespeicherte Regler wirkt", () => {
     const html = bearbeitungHtml([
       zeile({ kostenart: "betrieblicheSteuern", basis: [10_000, 10_000], betraege: [10_000, 10_000] }),
