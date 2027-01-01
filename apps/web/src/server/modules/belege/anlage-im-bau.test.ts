@@ -334,6 +334,15 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     expect((await zeileIm(id, 2026)).year).toMatchObject({ addition: 1_800_000, depreciation: 25_000, disposal: 1_775_000, closing: 0 });
   });
 
+  it("Sammelposten im Jahr: Eine Anlage im Bau mit Kosten im Rahmen des Sammelpostens zählt nicht als anders abgesetzt", async () => {
+    await reset();
+    const { sammelpostenMischungImJahr } = await import("../jahreserklaerung/sammelposten-mischung.ts");
+    await gebucht("2026-02-02", 50_000, { name: "Regal", kind: "buero", method: "sammelposten", usefulLifeMonths: null });
+    await gebucht("2026-03-05", 80_000, ANHAENGER);
+    const namen = (await buchhaltung.sammelpostenAnschaffungen(2026)).map((a) => (a as { name: string }).name);
+    expect({ namen, mischungen: await sammelpostenMischungImJahr(2026) }).toEqual({ namen: ["Regal"], mischungen: [] });
+  });
+
   it("lehnt eine Fertigstellung in der Zukunft ab", async () => {
     await reset();
     const { id } = await imBau();
