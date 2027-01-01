@@ -6,7 +6,7 @@ import {
   BUCHUNGSREGEL_TEXT_OPERATOREN,
   formatDecimal,
 } from "@haben/core";
-import { Fragment } from "react";
+import { Fragment, type RefObject } from "react";
 import { AddButton } from "./AddButton.tsx";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { Field } from "./Field.tsx";
@@ -42,6 +42,8 @@ export function BedingungenFelder({
   bedingungen,
   alleBedingungen,
   busy,
+  fehler,
+  refs,
   onAendern,
   onFeld,
   onEntfernen,
@@ -51,6 +53,8 @@ export function BedingungenFelder({
   bedingungen: BedingungForm[];
   alleBedingungen: boolean;
   busy: boolean;
+  fehler: Record<string, string>;
+  refs: RefObject<Record<string, HTMLInputElement | HTMLSelectElement | null>>;
   onAendern: (index: number, aenderung: Partial<BedingungForm>) => void;
   onFeld: (index: number, feld: BuchungsregelFeld | "") => void;
   onEntfernen: (index: number) => void;
@@ -99,9 +103,17 @@ export function BedingungenFelder({
                   <Icon name="close" size={16} />
                   <ButtonTip>Bedingung entfernen</ButtonTip>
                 </button>
-                <Field label="Feld">
+                <Field label="Feld" error={fehler[`feld-${index}`]}>
                   {(control) => (
-                    <select {...control} value={bedingung.feld} onChange={(event) => onFeld(index, event.target.value as BuchungsregelFeld | "")} required>
+                    <select
+                      {...control}
+                      ref={(el) => {
+                        refs.current[`feld-${index}`] = el;
+                      }}
+                      value={bedingung.feld}
+                      onChange={(event) => onFeld(index, event.target.value as BuchungsregelFeld | "")}
+                      required
+                    >
                       <option value="">Feld</option>
                       {FELDER.map((feld) => (
                         <option key={feld.value} value={feld.value}>
@@ -111,10 +123,13 @@ export function BedingungenFelder({
                     </select>
                   )}
                 </Field>
-                <Field label="Bedingung">
+                <Field label="Bedingung" error={fehler[`bedingung-${index}`]}>
                   {(control) => (
                     <select
                       {...control}
+                      ref={(el) => {
+                        refs.current[`bedingung-${index}`] = el;
+                      }}
                       value={bedingung.operator}
                       disabled={!bedingung.feld}
                       onChange={(event) => onAendern(index, { operator: event.target.value as BuchungsregelOperator })}
@@ -129,11 +144,14 @@ export function BedingungenFelder({
                     </select>
                   )}
                 </Field>
-                <Field label="Wert">
+                <Field label="Wert" error={fehler[`wert-${index}`]}>
                   {(control) =>
                     bedingung.feld === "betrag" ? (
                       <input
                         {...control}
+                        ref={(el) => {
+                          refs.current[`wert-${index}`] = el;
+                        }}
                         inputMode="decimal"
                         value={bedingung.betrag}
                         onChange={(event) => onAendern(index, { betrag: event.target.value })}
@@ -143,6 +161,9 @@ export function BedingungenFelder({
                     ) : (
                       <input
                         {...control}
+                        ref={(el) => {
+                          refs.current[`wert-${index}`] = el;
+                        }}
                         value={bedingung.text}
                         onChange={(event) => onAendern(index, { text: event.target.value })}
                         maxLength={200}

@@ -192,8 +192,10 @@ function RegelZeile({
           type="button"
           className="btn btn-icon btn-sm"
           aria-label={`${regel.zielText} nach oben`}
-          disabled={busy || index === 0}
-          onClick={() => onVerschieben(-1)}
+          aria-disabled={busy || index === 0 || undefined}
+          onClick={() => {
+            if (!busy && index > 0) onVerschieben(-1);
+          }}
         >
           <Icon name="arrow-up" size={16} />
           <ButtonTip>Nach oben</ButtonTip>
@@ -202,8 +204,10 @@ function RegelZeile({
           type="button"
           className="btn btn-icon btn-sm"
           aria-label={`${regel.zielText} nach unten`}
-          disabled={busy || index === anzahl - 1}
-          onClick={() => onVerschieben(1)}
+          aria-disabled={busy || index === anzahl - 1 || undefined}
+          onClick={() => {
+            if (!busy && index < anzahl - 1) onVerschieben(1);
+          }}
         >
           <Icon name="arrow-down" size={16} />
           <ButtonTip>Nach unten</ButtonTip>

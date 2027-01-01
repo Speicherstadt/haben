@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { AddButton } from "./AddButton.tsx";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { Field } from "./Field.tsx";
@@ -12,6 +13,8 @@ export function KontenAuswahl({
   alleKonten,
   busy,
   verfuegbar,
+  fehler,
+  refs,
   onHinzufuegen,
   onSetzen,
   onEntfernen,
@@ -21,6 +24,8 @@ export function KontenAuswahl({
   alleKonten: boolean;
   busy: boolean;
   verfuegbar: boolean;
+  fehler: Record<string, string>;
+  refs: RefObject<Record<string, HTMLInputElement | HTMLSelectElement | null>>;
   onHinzufuegen: () => void;
   onSetzen: (index: number, id: string) => void;
   onEntfernen: (index: number) => void;
@@ -40,9 +45,17 @@ export function KontenAuswahl({
             <Icon name="close" size={16} />
             <ButtonTip>Konto entfernen</ButtonTip>
           </button>
-          <Field label="Konto">
+          <Field label="Konto" error={fehler[`konto-${index}`]}>
             {(control) => (
-              <select {...control} value={kontoId} onChange={(event) => onSetzen(index, event.target.value)} required>
+              <select
+                {...control}
+                ref={(el) => {
+                  refs.current[`konto-${index}`] = el;
+                }}
+                value={kontoId}
+                onChange={(event) => onSetzen(index, event.target.value)}
+                required
+              >
                 <option value="">Konto</option>
                 {kontoId && !konten.some((konto) => konto.id === kontoId) && <option value={kontoId}>Konto nicht mehr verfügbar</option>}
                 {konten.map((konto) => (
@@ -70,12 +83,22 @@ export function KontenAuswahl({
   );
 }
 
-export function GeltungWahl({ alleKonten, onChange }: { alleKonten: boolean; onChange: (alleKonten: boolean) => void }) {
+export function GeltungWahl({
+  alleKonten,
+  error,
+  geltungRef,
+  onChange,
+}: {
+  alleKonten: boolean;
+  error?: string;
+  geltungRef?: (el: HTMLInputElement | null) => void;
+  onChange: (alleKonten: boolean) => void;
+}) {
   return (
-    <FieldGroup label={<span className="buchungsregel-abschnitt">Regel gilt für</span>}>
+    <FieldGroup label={<span className="buchungsregel-abschnitt">Regel gilt für</span>} error={error}>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap", paddingLeft: 52 }}>
         <label className="checkbox">
-          <input type="radio" name="buchungsregel-geltung" checked={alleKonten} onChange={() => onChange(true)} /> Alle Konten
+          <input ref={geltungRef} type="radio" name="buchungsregel-geltung" checked={alleKonten} onChange={() => onChange(true)} /> Alle Konten
         </label>
         <label className="checkbox">
           <input type="radio" name="buchungsregel-geltung" checked={!alleKonten} onChange={() => onChange(false)} /> Ausgewählte Konten

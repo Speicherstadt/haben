@@ -1,5 +1,5 @@
 import { type BasisPoints, type BuchungsregelBedingung, type BuchungsregelFeld, parseEuro } from "@haben/core";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import type { Notice } from "../lib/use-action.ts";
 import type { getBuchungsregeln } from "../server/functions/buchungsregeln.ts";
 import { FormDialog } from "./FormDialog.tsx";
@@ -77,21 +77,44 @@ function eingabeAusForm({
   kontoIds: string[];
   bedingungen: BedingungForm[];
   kategorie: KategorieWahl;
-}): { eingabe: RegelEingabe } | { fehler: string } {
-  if (!alleKonten && kontoIds.length === 0) return { fehler: "Bitte mindestens ein Konto hinzufügen oder die Regel für alle Konten anlegen." };
+}): { eingabe: RegelEingabe } | { feldFehler: Record<string, string>; ersteRef: string } {
+  const feldFehler: Record<string, string> = {};
+  const merke = (key: string, text: string) => {
+    feldFehler[key] ??= text;
+  };
+  if (!alleKonten) {
+    if (kontoIds.length === 0) merke("geltung", "Bitte mindestens ein Konto hinzufügen oder die Regel für alle Konten anlegen.");
+    kontoIds.forEach((id, index) => {
+      if (!id) merke(`konto-${index}`, "Bitte ein Konto wählen.");
+    });
+  }
   const aufbereitet: BuchungsregelBedingung[] = [];
   for (const [index, bedingung] of bedingungen.entries()) {
-    if (!bedingung.feld) return { fehler: `Bedingung ${index + 1}: Bitte ein Feld wählen.` };
-    if (!bedingung.operator) return { fehler: `Bedingung ${index + 1}: Bitte eine Bedingung wählen.` };
+    if (!bedingung.feld) {
+      merke(`feld-${index}`, "Bitte ein Feld wählen.");
+      continue;
+    }
+    if (!bedingung.operator) {
+      merke(`bedingung-${index}`, "Bitte eine Bedingung wählen.");
+      continue;
+    }
     if (bedingung.feld === "betrag") {
       const betrag = parseEuro(bedingung.betrag);
-      if (betrag === null) return { fehler: `Bedingung ${index + 1}: Bitte einen Betrag angeben.` };
+      if (betrag === null) {
+        merke(`wert-${index}`, "Bitte einen Betrag angeben.");
+        continue;
+      }
       aufbereitet.push({ feld: "betrag", operator: bedingung.operator, betrag });
     } else {
-      if (!bedingung.text.trim()) return { fehler: `Bedingung ${index + 1}: Bitte einen Text angeben.` };
+      if (!bedingung.text.trim()) {
+        merke(`wert-${index}`, "Bitte einen Text angeben.");
+        continue;
+      }
       aufbereitet.push({ feld: bedingung.feld, operator: bedingung.operator, text: bedingung.text.trim() });
     }
   }
+  const ersteRef = Object.keys(feldFehler)[0];
+  if (ersteRef) return { feldFehler, ersteRef };
   return {
     eingabe: {
       ...(regel ? { id: regel.id } : {}),
@@ -132,10 +155,12 @@ function RegelForm({
       ? { kategorie: regel.kategorie, steuersatz: regel.steuersatz, ownAccountId: regel.ownAccountId ?? undefined }
       : { kategorie: "nichtSteuerbar", steuersatz: 0 },
   );
-  const [fehler, setFehler] = useState<string | null>(null);
+  const [feldFehler, setFeldFehler] = useState<Record<string, string>>({});
+  const feldRefs = useRef<Record<string, HTMLInputElement | HTMLSelectElement | null>>({});
   const kontoVerfuegbar = data.konten.some((konto) => !kontoIds.includes(konto.id));
 
   function setzeBedingung(index: number, aenderung: Partial<BedingungForm>) {
+    setFeldFehler({});
     setBedingungen((alle) => alle.map((bedingung, i) => (i === index ? { ...bedingung, ...aenderung } : bedingung)));
   }
 
@@ -144,33 +169,52 @@ function RegelForm({
   }
   function hinzufuegenKonto() {
     const naechstes = data.konten.find((konto) => !kontoIds.includes(konto.id));
+    setFeldFehler({});
     setAlleKonten(false);
     setKontoIds((alle) => [...alle, naechstes?.id ?? ""]);
   }
   function setzeKonto(index: number, id: string) {
+    setFeldFehler({});
     setKontoIds((alle) => alle.map((kontoId, i) => (i === index ? id : kontoId)));
   }
   function entferneKonto(index: number) {
+    setFeldFehler({});
     setKontoIds((alle) => alle.filter((_, i) => i !== index));
   }
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFehler(null);
     const ergebnis = eingabeAusForm({ regel, aktiv, alleBedingungen, alleKonten, kontoIds, bedingungen, kategorie });
-    if ("fehler" in ergebnis) setFehler(ergebnis.fehler);
-    else onSave(ergebnis.eingabe);
+    if ("feldFehler" in ergebnis) {
+      setFeldFehler(ergebnis.feldFehler);
+      requestAnimationFrame(() => feldRefs.current[ergebnis.ersteRef]?.focus());
+      return;
+    }
+    setFeldFehler({});
+    onSave(ergebnis.eingabe);
   }
 
   return (
     <form className="stack" style={{ gap: 24 }} onSubmit={onSubmit} noValidate>
       <div className="stack" style={{ gap: 12 }}>
-        <GeltungWahl alleKonten={alleKonten} onChange={setAlleKonten} />
+        <GeltungWahl
+          alleKonten={alleKonten}
+          error={feldFehler.geltung}
+          geltungRef={(el) => {
+            feldRefs.current.geltung = el;
+          }}
+          onChange={(alle) => {
+            setFeldFehler({});
+            setAlleKonten(alle);
+          }}
+        />
         <KontenAuswahl
           konten={data.konten}
           kontoIds={kontoIds}
           alleKonten={alleKonten}
           busy={busy}
           verfuegbar={kontoVerfuegbar}
+          fehler={feldFehler}
+          refs={feldRefs}
           onHinzufuegen={hinzufuegenKonto}
           onSetzen={setzeKonto}
           onEntfernen={entferneKonto}
@@ -181,6 +225,8 @@ function RegelForm({
         bedingungen={bedingungen}
         alleBedingungen={alleBedingungen}
         busy={busy}
+        fehler={feldFehler}
+        refs={feldRefs}
         onAendern={setzeBedingung}
         onFeld={setzeFeld}
         onEntfernen={(index) => setBedingungen((alle) => alle.filter((_, i) => i !== index))}
@@ -191,12 +237,6 @@ function RegelForm({
       <ZielAuswahl data={data} kategorie={kategorie} onChange={setKategorie} />
 
       {notice?.tone === "danger" && <NoticeBanner notice={notice} />}
-
-      {fehler && (
-        <div className="banner banner-danger" role="alert">
-          {fehler}
-        </div>
-      )}
 
       <div className="actions">
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>
