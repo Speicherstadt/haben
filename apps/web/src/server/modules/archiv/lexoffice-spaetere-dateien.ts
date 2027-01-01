@@ -65,7 +65,8 @@ export async function abzufragendeDateien(
   const file = (role: OffeneDatei["role"], fileId: string | null): OffeneDatei =>
     offen.find((o) => o.role === role && o.fileId === fileId) ?? { voucherId, number: item.number, type: item.type, role, fileId, vermerkt: false };
   const done = await erledigteDateien(voucherId);
-  const pending = (files: OffeneDatei[]) => files.filter((f) => !done.has(key(f)));
+  // Ein XML und seine PDF-Ansicht teilen sich die Kennung: Fehlt laut Vermerk noch eine davon, zählt die andere nicht als erledigt (#4515)
+  const pending = (files: OffeneDatei[]) => files.filter((f) => f.vermerkt || !done.has(key(f)));
   if (isSalesType(item.type)) return ohneDateiId ? pending([file("pdf", null), file("xml", null)]) : offen;
   const named = storableText((await client.voucher(item.id)).files ?? []);
   if (named.length === 0) return offen;

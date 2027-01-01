@@ -10,6 +10,11 @@ const UBL = readFileSync(packages("dokumente/test-fixtures/e-rechnung/abschlag-x
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const pdf = (name: string) => new Response(`%PDF-1.4\n% ${name}\n%%EOF\n`, { headers: { "content-type": "application/pdf" } });
 const xml = (name: string) => new Response(`${UBL}<!-- ${name} -->`, { headers: { "content-type": "application/xml" } });
+/** Name mit einem Zeichen, das Postgres nicht speichert */
+const xmlMitNullbyte = (name: string) =>
+  new Response(`${UBL}<!-- ${name} -->`, {
+    headers: { "content-type": "application/xml", "content-disposition": "attachment; filename*=UTF-8''re%00chnung.xml" },
+  });
 const actor = "test-user";
 
 describe.skipIf(!testDatabaseUrl)("Lexware Office: XML früherer Belege nachladen (Postgres)", () => {
@@ -87,6 +92,35 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML früherer Belege nachlade
     expect((await detail()).fileState.status).toBe("abruf_fehlgeschlagen");
     await lauf();
     expect((await detail()).fileState.status).toBe("abruf_fehlgeschlagen");
+  });
+
+  /** b kam nie und wurde in Lexware Office durch c ersetzt; c ist da, nach dem XML hat noch niemand gefragt */
+  const ersetzt = async () => {
+    await frueher(["a", "b"], (file) => (file === "b" ? json({}, 500) : pdf(file)));
+    await frueher(["a", "c"]);
+    expect((await detail()).fileState.status).toBe("vollstaendig");
+  };
+
+  it("das nachgeladene XML öffnet einen Anhang nicht wieder, der in Lexware Office ersetzt wurde", async () => {
+    await ersetzt();
+    answer = (file, accept) => (accept === "application/xml" && file === "a" ? xml(file) : accept === "application/xml" ? json({}, 404) : pdf(file));
+    expect((await lauf()).progress).toMatchObject({ nachgeladen: 1, files: 1 });
+    expect((await detail()).fileState.status).toBe("vollstaendig");
+  });
+
+  it("nimmt das XML von Hand an, auch wenn früher ein inzwischen ersetzter Anhang fehlte", async () => {
+    await ersetzt();
+    const [row] = await sql`select id, number from lexoffice_vouchers where lexoffice_id = ${VOUCHER.id}`;
+    const bytes = new TextEncoder().encode(UBL.replace("<cbc:ID>2026-034</cbc:ID>", `<cbc:ID>${row!.number}</cbc:ID>`));
+    await archive.attachLexofficeXml(actor, row!.id, { filename: "x.xml", bytes });
+    expect((await detail()).fileState).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
+
+  it("lädt ein XML nach, dessen Dateiname ein Zeichen trägt, das Postgres nicht speichert", async () => {
+    await frueher(["a"]);
+    answer = (file, accept) => (accept === "application/xml" ? xmlMitNullbyte(file) : pdf(file));
+    expect((await lauf()).progress).toMatchObject({ nachgeladen: 1, failed: [] });
+    expect((await detail()).files.map((f) => f.filename)).toContain("rechnung.xml");
   });
 
   it("ein Netzfehler bei der Frage nach einem XML beendet nicht den ganzen Lauf", async () => {

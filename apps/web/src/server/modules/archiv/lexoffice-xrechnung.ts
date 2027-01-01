@@ -1,6 +1,6 @@
 import { readEInvoice } from "@haben/dokumente";
 import { LexofficeApiError, type LexofficeSource } from "@haben/import";
-import { and, eq, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import type { LexofficeImportProgress } from "../../db/schema.ts";
@@ -10,7 +10,7 @@ import { loadFile, sniff } from "../../storage.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles } from "./legacy-store.ts";
 import { IST_XRECHNUNG, offeneDateien } from "./lexoffice-belege.ts";
-import { progressMessage } from "./umzug-gemeinsam.ts";
+import { progressMessage, storableText } from "./umzug-gemeinsam.ts";
 
 /*
  * XML verschickter XRechnungen aus Lexware Office (#4515). Das PDF dazu ist laut Lexware „solely a preview“ und „not a valid
@@ -94,11 +94,26 @@ async function schonNachgeladen(tx: Tx, voucherId: string, importId: string): Pr
 }
 
 /**
+ * Was am Beleg noch fehlt. Jeder Lauf vermerkt das nach dem Nachgeladenen erneut (gleiche Millisekunde zählt als offen); ein älterer gehört zu einem Anhang, den
+ * es in Lexware Office nicht mehr gibt (#4520).
+ */
+async function nochOffen(tx: Tx, voucherId: string, lexofficeId: string) {
+  const s = schema.legacyFileStates;
+  const [letzter] = await tx
+    .select({ createdAt: s.createdAt })
+    .from(s)
+    .where(and(eq(s.voucherId, voucherId), eq(s.state, "nachgeladen")))
+    .orderBy(desc(s.createdAt))
+    .limit(1);
+  return ((await offeneDateien(tx)).get(lexofficeId) ?? []).filter((datei) => !letzter || datei.createdAt >= letzter.createdAt);
+}
+
+/**
  * Der jüngste Stand gilt für den ganzen Beleg: Fehlt neben der nachgeladenen noch eine Datei, wird sie mit späterem Zeitpunkt erneut
  * vermerkt. Sonst stünde der Beleg als vollständig da und ließe sich übernehmen (#1624).
  */
-async function haltOffen(tx: Tx, voucherId: string, lexofficeId: string, by: { actor: string; importId: string }): Promise<void> {
-  for (const { role, fileId, state, message } of (await offeneDateien(tx)).get(lexofficeId) ?? [])
+async function haltOffen(tx: Tx, voucherId: string, offen: Awaited<ReturnType<typeof nochOffen>>, by: { actor: string; importId: string }): Promise<void> {
+  for (const { role, fileId, state, message } of offen)
     await tx.insert(schema.legacyFileStates).values({
       voucherId,
       importId: by.importId,
@@ -142,15 +157,16 @@ export async function ladeFruehereXml(actor: string, importId: string, client: L
     try {
       const xml = await client.fileXml(fileId!);
       if (!xml) continue;
-      const filename = xml.filename ?? `${number || lexofficeId}.xml`;
+      const filename = storableText(xml.filename) ?? `${number || lexofficeId}.xml`;
       await withActor(actor, async (tx) => {
         progress.files += await attachVoucherFiles(tx, voucherId, [
-          { role: "anhang", sourceFileId: fileId, filename, mimeType: xml.mimeType, bytes: xml.bytes },
+          { role: "anhang", sourceFileId: fileId, filename, mimeType: storableText(xml.mimeType), bytes: xml.bytes },
         ]);
         if (!(await schonNachgeladen(tx, voucherId, importId))) progress.nachgeladen = (progress.nachgeladen ?? 0) + 1;
+        const offen = await nochOffen(tx, voucherId, lexofficeId);
         const message = "XML der E-Rechnung bei einem späteren Import nachgeladen.";
         await recordFileState(tx, voucherId, { state: "nachgeladen", role: "anhang", sourceFileId: fileId, message }, { actor, importId });
-        await haltOffen(tx, voucherId, lexofficeId, { actor, importId });
+        await haltOffen(tx, voucherId, offen, { actor, importId });
       });
     } catch (error) {
       // Ein ungültiger Schlüssel gilt für den ganzen Lauf, ein Netzfehler (Status 0) nur für diese Datei
@@ -179,7 +195,7 @@ export async function attachLexofficeXml(actor: string, voucherId: string, uploa
     if (!voucher) throw new UserError("Beleg nicht gefunden.");
     if (voucher.ohneBeleg) throw new UserError("Diese Buchung hat in Lexware Office keinen Beleg.");
     if ((await xmlVon(tx, voucherId)).length > 0) throw new UserError("Zu diesem Beleg liegt schon ein XML im Archiv.");
-    const offen = (await offeneDateien(tx)).get(voucher.lexofficeId) ?? [];
+    const offen = await nochOffen(tx, voucherId, voucher.lexofficeId);
     // Der jüngste Stand gilt für den ganzen Beleg: Neben einer weiteren offenen Datei stünde er sonst als vollständig da
     if (offen.some((datei) => datei.role !== "xml"))
       throw new UserError("Zu diesem Beleg fehlt noch eine andere Datei. Hole sie zuerst mit einem neuen Import nach.");
