@@ -1,8 +1,8 @@
 ---
 title: "Lexware Office: Steuerarten im Abgleich"
 description: >-
-  Wie Haben bei Lexware Office einordnet: Privates und Gesellschafter bei GmbH und UG, Steuerarten,
-  Abschlagsrechnungen, Eingangsbelege nach § 13b, EU-Erwerbe und Einfuhrumsatzsteuer.
+  Wie Haben bei Lexware Office einordnet: Privates bei GmbH und UG, Steuerarten, Abschlagsrechnungen,
+  § 13b, EU-Erwerbe und Einfuhrumsatzsteuer.
 ---
 
 # Abgleich bei Lexware Office
