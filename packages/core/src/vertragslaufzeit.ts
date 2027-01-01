@@ -97,26 +97,28 @@ export interface LetzteRechnung {
 
 /**
  * Bis wann eine zum Vertragsende gekündigte Vorlage noch abrechnet (#4643). Wer im Nachhinein abrechnet, schreibt die Rechnung über
- * den letzten Zeitraum erst nach dem Vertragsende; sonst bliebe er offen. Das gilt für den ersten Termin danach, wenn sein Zeitraum
- * vor ihm endet und noch im Vertrag beginnt. Ein früheres Ende der Vorlage wird dafür nicht verlängert.
+ * den letzten Zeitraum erst nach dem Vertragsende; sonst bliebe er offen. Es zählen alle Termine danach, deren Zeitraum vor ihnen
+ * endet und noch im Vertrag beginnt. Das können zwei sein: Am 15. abgerechnet, gehört der 10.07. erst zur Rechnung vom 15.08. Ein
+ * früheres Ende der Vorlage wird dafür nicht verlängert.
  */
 export function letzteRechnungNachKuendigung(
   { nextDate, recurrence, anchorDay, servicePeriod, endDate }: Rechnungstakt & { endDate: string | null },
   vertragsende: string,
 ): LetzteRechnung {
-  const ohneWeitere = { bis: vertragsende, zeitraum: null };
-  // let: von Termin zu Termin bis zum ersten nach dem Vertragsende; am Ende des Kalenders fehlt der Folgetermin
+  // let: von Termin zu Termin, bis keiner mehr zählt; am Ende des Kalenders fehlt der Folgetermin
+  let letzte: LetzteRechnung = { bis: vertragsende, zeitraum: null };
   let termin: string | null = nextDate;
   while (termin !== null) {
     const plan = invoiceRecurrenceSchedule(termin, recurrence, servicePeriod, anchorDay);
     if (termin > vertragsende) {
       const zeitraum = plan?.period ?? null;
       const imNachhinein = zeitraum !== null && zeitraum.to < termin && zeitraum.from <= vertragsende;
-      return imNachhinein && (endDate === null || endDate >= termin) ? { bis: termin, zeitraum } : ohneWeitere;
+      if (!imNachhinein || (endDate !== null && endDate < termin)) return letzte;
+      letzte = { bis: termin, zeitraum };
     }
     termin = plan?.nextDate ?? null;
   }
-  return ohneWeitere;
+  return letzte;
 }
 
 /**

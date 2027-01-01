@@ -210,7 +210,9 @@ const KUENDIGUNG_TEXTE = {
 function nochAbzurechnen({ bis, zeitraum }: LetzteRechnung, vertragsende: string): string {
   if (!zeitraum) return KUENDIGUNG_TEXTE.laeuftNoch;
   const rechnung = `Die letzte Rechnung am ${formatDate(bis)} gilt für ${formatDate(zeitraum.from)} bis ${formatDate(zeitraum.to)}`;
-  return zeitraum.to === vertragsende ? `${rechnung}.` : `${rechnung}, der Vertrag endet am ${formatDate(vertragsende)}. Prüfe dann Zeitraum und Betrag.`;
+  return zeitraum.to === vertragsende
+    ? `${rechnung}.`
+    : `${rechnung}, der Vertrag endet am ${formatDate(vertragsende)}. Prüfe auf dieser Rechnung Zeitraum und Betrag.`;
 }
 
 /** Kündigungstermin einer aktiven Vorlage mit Laufzeit (#4050) */

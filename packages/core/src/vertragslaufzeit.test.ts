@@ -138,7 +138,16 @@ describe("letzte Rechnung nach der Kündigung (#4643)", () => {
     expect(letzte({}, "2027-06-15")).toEqual({ bis: "2027-07-01", zeitraum: { from: "2027-06-01", to: "2027-06-30" } });
   });
 
-  it("im Voraus oder ohne Zeitraum abgerechnet bleibt es beim Vertragsende", () => {
+  it.each([
+    ["monatlich am 15.", { nextDate: "2027-01-15", anchorDay: 15 }, "2027-07-10", "2027-08-15", "2027-07-01", "2027-07-31"],
+    ["monatlich am 31.", { nextDate: "2027-01-31", anchorDay: 31 }, "2027-06-15", "2027-07-31", "2027-06-01", "2027-06-30"],
+    ["vierteljährlich am 15.", { nextDate: "2027-01-15", anchorDay: 15, recurrence: "P3M" }, "2027-07-10", "2027-10-15", "2027-07-01", "2027-09-30"],
+    ["wöchentlich", { nextDate: "2027-01-01", recurrence: "P1W" }, "2027-06-30", "2027-07-02", "2027-06-25", "2027-07-01"],
+  ])("liegt das Vertragsende erst im Zeitraum eines späteren Termins, zählt dieser: %s", (_fall, felder, ende, bis, from, to) => {
+    expect(letzte(felder, ende)).toEqual({ bis, zeitraum: { from, to } });
+  });
+
+  it("die Zeiträume „laufend“, „folgend“, „bis“ und „keiner“ enden mit dem Vertragsende", () => {
     for (const servicePeriod of ["laufend", "folgend", "bis", "keiner"] as const) {
       expect(letzte({ servicePeriod })).toEqual({ bis: "2027-06-30", zeitraum: null });
     }
@@ -150,6 +159,7 @@ describe("letzte Rechnung nach der Kündigung (#4643)", () => {
 
   it("verlängert ein früheres Ende der Vorlage nicht", () => {
     expect(letzte({ nextDate: "2027-01-15", anchorDay: 15, endDate: "2027-07-10" })).toEqual({ bis: "2027-06-30", zeitraum: null });
+    expect(letzte({ nextDate: "2027-01-15", anchorDay: 15, endDate: "2027-07-20" }, "2027-07-10").bis).toBe("2027-07-15");
   });
 
   it("endet auch am Rand des Kalenders", () => {

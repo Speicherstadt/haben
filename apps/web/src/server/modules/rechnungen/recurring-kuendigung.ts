@@ -12,9 +12,10 @@ async function lockVorlage(tx: Tx, id: string) {
 }
 
 /**
- * Hakt die Kündigung zum angezeigten Vertragsende ab (#4050), auf Wunsch wird es „Letzte Rechnung bis“. Wer im
- * Nachhinein abrechnet, bekommt dort den Tag der Rechnung über den letzten Zeitraum (#4643). Liegt keine Rechnung mehr bis dahin, wird die Vorlage inaktiv, wie nach dem letzten Lauf. Erzeugte Rechnungen ändern sich nicht. `updatedAt` steigt nur
- * mit dem Ende: Danach baut die Seite ihr Formular neu auf, und der Haken allein soll nichts Getipptes verwerfen.
+ * Hakt die Kündigung zum angezeigten Vertragsende ab (#4050), auf Wunsch wird es „Letzte Rechnung bis“. Wer im Nachhinein
+ * abrechnet, bekommt dort den Tag der Rechnung über den letzten Zeitraum (#4643). Liegt keine Rechnung mehr bis dahin, wird die
+ * Vorlage inaktiv, wie nach dem letzten Lauf. Erzeugte Rechnungen ändern sich nicht. `updatedAt` steigt nur mit dem Ende: Danach
+ * baut die Seite ihr Formular neu auf, und der Haken allein soll nichts Getipptes verwerfen.
  */
 export async function recurringKuendigungAbhaken(actor: string, { id, vertragsende, endeEintragen }: KuendigungAbhaken, heute: string): Promise<void> {
   await withActor(actor, async (tx) => {
