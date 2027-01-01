@@ -114,6 +114,26 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     expect(await m.log.previewPrivateUse(quarter(id, { year: 2027 }), april)).toMatchObject({ depreciation: 41_667 });
   });
 
+  it("lehnt nach der Fertigstellung einen Zeitraum mit Fahrten vor ihrem Tag ab, auch das Jahr (#3466)", async () => {
+    await reset();
+    const documentId = await purchase(1_000_000, "2026-01-05", { imBau: true });
+    const [imBau] = await m.sql`select id from assets where document_id = ${documentId}`;
+    // Fahrten im Februar, März, April und Juni 2026
+    const { id } = await vehicle("Kombi", { assetId: imBau!.id as string });
+    await m.books.completeAsset(actor, imBau!.id as string, { date: "2026-05-15", kind: "kfz", method: "linear", usefulLifeMonths: 72 }, today);
+    const meldung =
+      "„Kombi“ ist erst am 15.05.2026 fertiggestellt. Fahrten davor passen nicht zu einem Fahrzeug im Bau; prüfe das Datum der Fertigstellung oder die Fahrten.";
+    await expect(m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).rejects.toThrow(meldung);
+    await expect(m.log.previewPrivateUse(quarter(id, { month: 45 }), today)).rejects.toThrow(meldung);
+    await expect(book(quarter(id, { month: 42 }))).rejects.toThrow(meldung);
+    expect(await m.sql`select id from trip_log_postings`).toEqual([]);
+
+    // Ohne die Fahrt im April bleibt im zweiten Quartal nur die im Juni: 10.000 € ÷ 72 × 2 Monate ab Mai
+    const [april] = await m.sql`select id from trips where vehicle_id = ${id} and start_km = 10000`;
+    await m.log.reverseTrip(actor, april!.id as string);
+    expect(await m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).toMatchObject({ depreciation: 27_778 });
+  });
+
   it("verteilt alle Herstellungskosten ab der Fertigstellung auf fünf Jahre, nicht je Rechnung ab ihrem Tag (#3466)", async () => {
     await reset();
     const documentId = await purchase(1_000_000, "2026-01-05", { imBau: true });
