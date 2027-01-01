@@ -162,11 +162,15 @@ export function PlanNeuVorbelegen({
           gespeichert.
         </div>
       )}
-      {veraltet && (
-        <div className="banner banner-warn" role="note">
-          Der Plan hat sich seit der Vorschau geändert. Lade die Vorschau neu, bevor du speicherst.
-        </div>
-      )}
+      {/* Die Versionswarnung erscheint in einer dauerhaft im DOM stehenden, ohne Warnung leeren Live-Region
+          (DESIGN.md, Felder: announceHint mit aria-live="polite"); role="status" bleibt den Speichermeldungen vorbehalten. */}
+      <div id="plan-neu-vorbelegen-version" aria-live="polite">
+        {veraltet && (
+          <div className="banner banner-warn" role="note">
+            Der Plan hat sich seit der Vorschau geändert. Lade die Vorschau neu, bevor du speicherst.
+          </div>
+        )}
+      </div>
       {planbar && !plan.zeitraumGeaendert && (
         <div className="actions">
           <button ref={oeffner} type="button" className="btn" disabled={aktion.busy} onClick={laden}>
