@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { loadFile } from "../../storage.ts";
 import { meldeVersandAusgang, outgoingEntry, rechnungZurDatei, type OutgoingRow } from "../belege/index.ts";
-import { foreignDeliveryCheck, MarkierungError, markDispatched, versandMeldungSchema, type VersandMeldung } from "../rechnungen/index.ts";
+import { foreignDeliveryCheck, manualDispatchesFor, MarkierungError, markDispatched, versandMeldungSchema, type VersandMeldung } from "../rechnungen/index.ts";
 import { ENTRY_NOT_FOUND, entryOut } from "./fremdrechnungen.ts";
 import { fail, issuesOnlyAt, notFound, ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { invoiceBody } from "./invoice-out.ts";
@@ -62,6 +62,15 @@ async function istStorno(row: OutgoingRow): Promise<boolean> {
   return art === "storno" || art === "korrektur";
 }
 
+/**
+ * Die Rechnung, die nicht aus diesem Eintrag entstand, nur dieselbe Datei hat (direkt hochgeladen). Eine in Haben mit Notiz
+ * gesetzte Markierung bleibt stehen: Die Datei einzuliefern, darf sie nicht löschen.
+ */
+async function ueberDieDatei(request: ApiRequest, invoiceId: string, data: VersandMeldung): Promise<ApiResult | null> {
+  const notiz = (await manualDispatchesFor([invoiceId])).get(invoiceId)?.note;
+  return notiz ? fail("conflict", "Die Rechnung ist in Haben mit einer Notiz als versendet markiert.") : markieren(request, invoiceId, data);
+}
+
 /** Wartend merkt sich der Eintrag die Meldung, übernommen wirkt sie auf die Rechnung; null = gelungen */
 async function amEintrag(request: ApiRequest, id: string, data: VersandMeldung): Promise<ApiResult | null> {
   const row = await outgoingEntry(id);
@@ -71,13 +80,13 @@ async function amEintrag(request: ApiRequest, id: string, data: VersandMeldung):
   if (row.invoiceId) return markieren(request, row.invoiceId, data);
   if (row.status === "verworfen") return fail("conflict", "Diese Datei wurde in Haben verworfen.");
   const vorhanden = await rechnungZurDatei(row.sha256);
-  if (vorhanden) return markieren(request, vorhanden, data);
+  if (vorhanden) return ueberDieDatei(request, vorhanden, data);
   if (await istStorno(row)) return fail("unprocessable", "Ein Storno oder eine Korrektur lässt sich nicht als versendet markieren.");
   // Inzwischen übernommen oder verworfen: mit dem neuen Stand noch einmal
   if (!(await meldeVersandAusgang(request.actor, id, data))) return amEintrag(request, id, data);
   // Wurde dieselbe Datei währenddessen direkt hochgeladen, gibt es die Rechnung erst jetzt
   const inzwischen = await rechnungZurDatei(row.sha256);
-  return inzwischen ? markieren(request, inzwischen, data) : null;
+  return inzwischen ? ueberDieDatei(request, inzwischen, data) : null;
 }
 
 async function entryHandler(request: ApiRequest): Promise<ApiResult> {

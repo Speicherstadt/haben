@@ -43,18 +43,14 @@ export async function rechnungZurDatei(sha256: string): Promise<string | null> {
   return row?.id ?? null;
 }
 
-/**
- * Die Angaben des Eintrags; wurde dieselbe Datei direkt hochgeladen, die des noch wartenden. Seine Zeile bleibt bis zum
- * Commit gesperrt: Eine Meldung, die gerade eingeht, wartet und findet danach die Rechnung.
- */
+/** Die Angaben des Eintrags; wurde dieselbe Datei direkt hochgeladen, die des noch wartenden */
 async function wartendeAngaben(tx: Tx, postfach: string | null, sha256: string | null): Promise<Record<string, unknown> | null> {
   const { inboxOutgoing } = schema;
   if (!postfach && !sha256) return null;
   const [row] = await tx
     .select({ angaben: inboxOutgoing.angaben })
     .from(inboxOutgoing)
-    .where(postfach ? eq(inboxOutgoing.id, postfach) : and(eq(inboxOutgoing.sha256, sha256!), eq(inboxOutgoing.status, "offen")))
-    .for("update");
+    .where(postfach ? eq(inboxOutgoing.id, postfach) : and(eq(inboxOutgoing.sha256, sha256!), eq(inboxOutgoing.status, "offen")));
   return row?.angaben ?? null;
 }
 

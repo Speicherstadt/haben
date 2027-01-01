@@ -124,8 +124,8 @@ type Versand = Pick<Out, "sentOn" | "sentChannel">;
 async function versandOf(row: OutgoingRow): Promise<Versand> {
   // Direkt hochgeladen und übernommen, wartet der Eintrag noch; die Meldung wirkt dann schon auf die Rechnung
   const invoiceId = row.invoiceId ?? (row.herkunft === "api" && row.status === "offen" ? await rechnungZurDatei(row.sha256) : null);
-  const markiert = invoiceId ? (await manualDispatchesFor([invoiceId])).get(invoiceId) : undefined;
-  if (row.invoiceId || markiert) {
+  if (invoiceId) {
+    const markiert = (await manualDispatchesFor([invoiceId])).get(invoiceId);
     return { sentOn: markiert?.sentOn ?? null, sentChannel: markiert?.channel ?? null };
   }
   const meldung = versandMeldungSchema.safeParse(row.angaben ?? {});

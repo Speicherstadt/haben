@@ -71,7 +71,7 @@ curl -s -X POST "$HABEN/rechnungen/5f3e…/versendet" -H "Authorization: Bearer 
 
 - **Body:** `sentOn`, das Datum (nicht in der Zukunft), und optional `sentChannel`: `email` (Vorgabe), `post`, `personal` oder `other`.
 - **Wartender Eintrag:** Unter **Zu übernehmen** merkt Haben sich die Meldung und markiert die Rechnung beim Übernehmen. Stand die Mail schon beim Einliefern fest, genügt `sentOn` (und `sentChannel`) in `angaben`, auch bei einer E-Rechnung.
-- **Zweiter Aufruf:** ersetzt die Markierung, auch eine in Haben gesetzte samt Notiz.
+- **Zweiter Aufruf:** ersetzt die Markierung, auch eine in Haben gesetzte samt Notiz. Nur wenn dieselbe Datei direkt in Haben hochgeladen und dort mit Notiz markiert wurde, bleibt sie (`409`).
 - **Antwort:** `200`, die Rechnung oder der Eintrag mit `sentOn` und `sentChannel`. Beide stehen auch in `GET /rechnungen`, `GET /rechnungen/{id}` und `GET /rechnungen/extern/{id}`; E-Mails, die Haben selbst verschickt, nennen sie nicht.
 - **Fehler:** `404` unbekannt; `409` Entwurf, nicht über die API eingelieferter oder verworfener Eintrag oder [geplante E-Mail](rechnungen-versenden.md#später-senden); `422` fehlendes oder ungültiges Datum, Storno, Korrektur und [beim Umzug übernommene](rechnungen-fremdsystem.md#übernommene-rechnungen-aus-dem-umzug) Rechnungen.
 
