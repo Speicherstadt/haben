@@ -28,6 +28,7 @@ Die Verbindung steht als Zeile unter **Einstellungen › Bank**:
 
 - **Pfeil** (**Jetzt abrufen**) holt die Umsätze sofort.
 - **⋯ › Bearbeiten …** ändert Zugang und Einstellungen.
+- **⋯ › Bankgutschriften nachholen …** gibt es nur bei [PayPal](bank-paypal.md#bankgutschriften-nachholen).
 - **⋯ › Verbindung entfernen** löscht den Zugang. Übernommene Umsätze bleiben im Konto stehen.
 - **Zugang ändern** steht an der Zeile und im Hinweis unter den Kacheln, wenn ein Abruf fehlschlägt.
 

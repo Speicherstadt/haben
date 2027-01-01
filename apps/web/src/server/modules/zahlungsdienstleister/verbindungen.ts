@@ -9,6 +9,7 @@ import { dateiGesperrteKonten, keineExterneQuelle, openConflicts, providerKontoA
 import { type PspAdapter, STANDARD_SCHRITTE } from "./adapter.ts";
 import { ANBIETER, adapterFuer } from "./anbieter.ts";
 import { configHinweise, gleicheConfig } from "./config-hinweise.ts";
+import { nachholbareZeitraeume } from "./nachholbar.ts";
 import { RHYTHMEN, type Rhythmus } from "./regeln.ts";
 import { oauthEingabe, oauthStand } from "./oauth.ts";
 import { ZahlungsdienstleisterError } from "./psp-error.ts";
@@ -282,6 +283,7 @@ export async function verbindungenUebersicht() {
     sachkontoAuswahl(),
   ]);
   const kontoName = new Map(konten.map((k) => [k.id, k.name]));
+  const nachholbar = await nachholbareZeitraeume(rows);
   return {
     /** Vorschlag für „Abruf ab“ einer neuen Verbindung */
     heute: today(),
@@ -313,6 +315,8 @@ export async function verbindungenUebersicht() {
       lastSyncAt: row.lastSyncAt,
       zugangGueltigBis: row.zugangGueltigBis,
       updatedAt: row.updatedAt,
+      /** Frühester und spätester Tag für „Bankgutschriften nachholen …“ (#2504); null, wo es das nicht gibt */
+      nachholbar: nachholbar.get(row.id) ?? null,
       /** Offene Konflikte des Abrufs (#306): Bis sie geklärt sind, übernimmt Haben aus diesem Abruf nichts */
       konflikte: konflikte.filter((k) => k.provider === row.provider && row.bankAccountId !== null && k.bankAccountId === row.bankAccountId),
     })),

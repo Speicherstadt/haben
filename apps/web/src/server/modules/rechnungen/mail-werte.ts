@@ -92,7 +92,6 @@ export function dunningValues(
 ): MailValues<"mahnung"> {
   return {
     ...invoiceValues({ ...invoice, dueDate: faellig }, dunning.total, "", "de"),
-    // Mahnungen gehen an den Schuldner, am Sammelkontakt also an diesen
     ...kundenNamen(invoice.buyer),
     // Wie auf dem Blatt der Mahnung unabhängig von der Zahlungsart: Auch eine geplatzte Lastschrift soll der Kunde jetzt selbst zahlen
     zahlungslink: linkAdresse(linkVorlage, invoice, dunning.total) ?? "",
@@ -151,7 +150,6 @@ export function ratenzahlungValues(raten: readonly Rate[], invoice: typeof schem
   const { art, nummer, datum } = invoiceValues(invoice, 0, "");
   return {
     ...{ art, nummer, datum },
-    // Wie die Mahnung an den Schuldner, am Sammelkontakt also an diesen; so nennt ihn auch das Schreiben
     ...kundenNamen(invoice.buyer),
     betrag: t.money(raten.reduce((s, r) => s + r.amount, 0)),
     anzahl: String(raten.length),

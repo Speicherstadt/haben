@@ -100,6 +100,7 @@ Den Aufbau im Detail beschreibt [Architektur](architektur.md).
 
     Fehlt dort ein Name, ergänze ihn in der `index.ts`. Ein Modul importiert nur Module, die in `scripts/modulgrenzen/schichten.ts` vor ihm stehen. Neuer Code gehört in das Modul, dessen Tabellen er schreibt ([Module im Server](architektur-module.md#module-im-server)).
 - **ERiC nie im App-Prozess:** Jeder Aufruf geht über einen kurzlebigen Kindprozess (`packages/elster/src/worker.ts`).
+- **Typst nie im App-Prozess:** PDFs aus eingebauten Vorlagen setzt `setzeVorlage` (`packages/dokumente/src/satz.ts`) im Render-Prozess, den Bewirtungsbeleg ein eigener (`modules/belege/bewirtungsbeleg.ts`). Bricht Typst ab, endet sonst die App.
 - **Kein `void` vor einer Abfrage:** Drizzle schickt eine Abfrage erst bei `await`, `.then(…)` oder `.catch(…)` ab, `void db.update(…)` speichert also nie etwas. Kann der Aufrufer nicht warten, hängt `.catch(…)` mit einem Eintrag im Log daran. `bun run lint` meldet `void` vor einer solchen Abfrage über `db` oder `tx`.
 - **Teure Lesezugriffe ohne JIT:** Abfragen mit korrelierten Unterabfragen über alle Archivbelege (`effectivePayment` und Verwandte aus `modules/auswertungen/`) schätzt PostgreSQL mit Kosten, die mit dem Quadrat der Belege wachsen.
 

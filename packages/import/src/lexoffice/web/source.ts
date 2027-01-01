@@ -5,6 +5,7 @@ import { LexwareWebExportError } from "./errors.ts";
 import type { LexofficeSource } from "../source.ts";
 import type { LexFile, LexVoucherListType } from "../types.ts";
 import {
+  BOOKKEEPING_TYPES,
   FINANCIAL_TYPES,
   ORDER_TYPES,
   SALES_TYPES,
@@ -26,10 +27,21 @@ import {
   type WebArticle,
   type WebContact,
   type WebEntry,
+  type WebListItem,
   type WebOmittedCounts,
 } from "./schema.ts";
 
 export { LexwareWebExportError };
+
+const KNOWN_TYPES: ReadonlySet<string> = new Set([SALES_TYPES, BOOKKEEPING_TYPES, FINANCIAL_TYPES, ORDER_TYPES].flatMap((types) => Object.values(types)));
+
+/**
+ * Ein Vorgang, dessen Art Haben nicht kennt. Aus der Belegliste packt das Skript solche nicht ein und zählt sie; Buchungen ohne
+ * Beleg packt es mit jeder Art ein, deren Kennung mit FINANCIAL_ beginnt (#4520).
+ */
+function isUnknownWebType(item: WebListItem): boolean {
+  return !KNOWN_TYPES.has(webListItem(item).voucherType);
+}
 
 /** Ein Beleg, den das Skript oder das Einlesen nicht laden konnte; er erscheint in der Liste der fehlgeschlagenen. */
 export interface WebExportFailure {
@@ -158,6 +170,11 @@ export function readWebExport(parts: { name: string; bytes: Uint8Array }[]): Web
     }
   }
   result.contacts = [...contacts.values()];
+  const unknown = [...result.entries.values()].filter((e) => isUnknownWebType(e.list)).length;
+  if (unknown > 0) {
+    const omitted = result.omitted ?? { drafts: 0, quotations: 0, orderConfirmations: 0, deliveryNotes: 0, other: 0 };
+    result.omitted = { ...omitted, other: omitted.other + unknown };
+  }
   return { ...result, ...articles.result() };
 }
 

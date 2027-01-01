@@ -115,7 +115,7 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(lohnabrechnungPdfData(dokument(GGF)).vorlaeufig).toBeNull();
   });
 
-  it("Dienstwagen: Bezug im Gesamtbrutto, nach dem Netto abgezogen, weil er nicht ausgezahlt wird (§ 1 Abs. 2 Nr. 1, 6 und 7 EntgBV, #2293)", () => {
+  it("Dienstwagen: Bezug im Gesamtbrutto, nach dem Netto abgezogen, weil er nicht ausgezahlt wird (§ 1 Abs. 2 Nr. 1, 6 und 7 EntgBV, #2293)", async () => {
     const d = dokument({ ...GGF, dienstwagen: { listenpreis: 42_000_00, antrieb: "verbrenner", entfernungKm: 15, ab: "2026-01-01", bis: null } });
     const data = lohnabrechnungPdfData(d);
     expect(data.bezuege.map((b) => [b.label, b.gesamt, b.value])).toEqual([
@@ -128,7 +128,11 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     // Der Auszahlungsbetrag ist der Saldo aus Netto und dem Abzug (Nr. 7); einen Zuschuss gibt es hier nicht
     expect(data.zuschuss).toBeNull();
     expect(d.betraege.auszahlung).toBe(d.betraege.netto - 609_00);
-    expect(Buffer.from(buildLohnabrechnungPdf(d)).toString("latin1").slice(0, 5)).toBe("%PDF-");
+    expect(
+      Buffer.from(await buildLohnabrechnungPdf(d))
+        .toString("latin1")
+        .slice(0, 5),
+    ).toBe("%PDF-");
   });
 
   it("ohne Dienstwagen steht kein Sachbezug zwischen Netto und Auszahlungsbetrag", () => {
@@ -139,23 +143,23 @@ describe("Entgeltabrechnung als PDF (§ 108 GewO, EntgBV)", () => {
     expect(lohnabrechnungPdfData(dokument(GGF, { entwurf: true })).entwurf).toBe("Entwurf – nicht festgeschrieben");
   });
 
-  it("erzeugt ein PDF/A-3b, auch als Entwurf", () => {
+  it("erzeugt ein PDF/A-3b, auch als Entwurf", async () => {
     for (const entwurf of [false, true]) {
-      const text = Buffer.from(buildLohnabrechnungPdf(dokument(GGF, { entwurf }))).toString("latin1");
+      const text = Buffer.from(await buildLohnabrechnungPdf(dokument(GGF, { entwurf }))).toString("latin1");
       expect(text.slice(0, 5)).toBe("%PDF-");
       expect(text).toContain("<pdfaid:part>3</pdfaid:part>");
     }
   });
 
   it("der Entwurf trägt den Vermerk wie Rechnungsentwürfe über dem Inhalt, die festgeschriebene Abrechnung keinen", async () => {
-    expect((await draftLayers(buildLohnabrechnungPdf(dokument(GGF, { entwurf: true })))).every((l) => l.marked && l.overContent)).toBe(true);
-    expect((await draftLayers(buildLohnabrechnungPdf(dokument(GGF, { entwurf: false })))).some((l) => l.marked)).toBe(false);
+    expect((await draftLayers(await buildLohnabrechnungPdf(dokument(GGF, { entwurf: true })))).every((l) => l.marked && l.overContent)).toBe(true);
+    expect((await draftLayers(await buildLohnabrechnungPdf(dokument(GGF, { entwurf: false })))).some((l) => l.marked)).toBe(false);
   });
 
   it("Titel als Überschrift H1 und im Fenster, das Logo mit dem Namen des Arbeitgebers als Alternativtext (#2399, #2497)", async () => {
     const d = { ...dokument(GGF), logo: { data: BEISPIEL_PNG, format: "png" as const } };
     const data = lohnabrechnungPdfData(d);
-    expect(await lesbar(buildLohnabrechnungPdf(d))).toEqual({ h1: [data.title], bilder: [data.author], fenstertitel: true });
+    expect(await lesbar(await buildLohnabrechnungPdf(d))).toEqual({ h1: [data.title], bilder: [data.author], fenstertitel: true });
   });
 });
 
@@ -204,8 +208,12 @@ describe("Lohnkonto als PDF", () => {
     expect(data.hinweise.at(-1)).toMatch(/^Aufbewahren bis 31\.12\.2032/);
   });
 
-  it("erzeugt ein PDF/A-3b", () => {
-    expect(Buffer.from(buildLohnkontoPdf(doc)).toString("latin1").slice(0, 5)).toBe("%PDF-");
+  it("erzeugt ein PDF/A-3b", async () => {
+    expect(
+      Buffer.from(await buildLohnkontoPdf(doc))
+        .toString("latin1")
+        .slice(0, 5),
+    ).toBe("%PDF-");
   });
 
   it("kein Spaltenkopf ist je Zeile länger als elf Zeichen: bei 16 Spalten bleibt sonst für die Merkmale keine Breite (#2293)", () => {
@@ -215,7 +223,7 @@ describe("Lohnkonto als PDF", () => {
     expect(zeilen.filter((s) => s.length > 11)).toEqual([]);
   });
 
-  it("Sachbezug Dienstwagen in eigener Spalte neben dem Brutto, mit Hinweis zu Zeitraum, Wert und Entgelt (§ 4 Abs. 2 Nr. 3 LStDV, #2293)", () => {
+  it("Sachbezug Dienstwagen in eigener Spalte neben dem Brutto, mit Hinweis zu Zeitraum, Wert und Entgelt (§ 4 Abs. 2 Nr. 3 LStDV, #2293)", async () => {
     const ohne = lohnkontoPdfData(doc);
     expect(ohne.spalten.slice(4, 6)).toEqual(["Brutto", "davon\nDienstwagen"]);
     expect(ohne.zeilen[0]?.slice(4, 6)).toEqual(["6.000,00", "0,00"]);
@@ -230,7 +238,7 @@ describe("Lohnkonto als PDF", () => {
       "Sachbezug Dienstwagen: laufend je Lohnzahlungszeitraum, Wert nach § 8 Abs. 2 Sätze 2 und 3 EStG, ohne Nutzungsentgelt des Arbeitnehmers.",
     );
     expect(
-      Buffer.from(buildLohnkontoPdf({ ...doc, lohnkonto: lohnkonto(2026, konto.mitarbeiter, [zeile]) }))
+      Buffer.from(await buildLohnkontoPdf({ ...doc, lohnkonto: lohnkonto(2026, konto.mitarbeiter, [zeile]) }))
         .toString("latin1")
         .slice(0, 5),
     ).toBe("%PDF-");
@@ -238,7 +246,7 @@ describe("Lohnkonto als PDF", () => {
 
   it("Titel und Untertitel aus einer Zeile zusammen als Überschrift H1, der Titel im Fenster (#2399, #2497)", async () => {
     const { title, untertitel } = lohnkontoPdfData(doc);
-    const { h1, fenstertitel } = await lesbar(buildLohnkontoPdf(doc));
+    const { h1, fenstertitel } = await lesbar(await buildLohnkontoPdf(doc));
     expect(fenstertitel).toBe(true);
     expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual([`${title} ${untertitel}`]);
   });

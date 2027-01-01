@@ -87,26 +87,20 @@ export async function cutoverFor(
  * diesem Abruf per Alias eine bekommen, zählen nicht. Mit `since` nur Zeilen ab diesem Zeitpunkt: Was vor der Bindung
  * importiert wurde, liegt vor ihrem Stichtag, und Bewegungen davor lehnt der Vertrag schon ab.
  *
- * Mit `erkannt` (Dubletten-Hashes) für Zeilen mit laufender Referenz: ohne die am Inhalt schon erkannten Umsätze, dafür mit
- * denen, die ein früherer Abruf unter einer laufenden Nummer verbunden hat.
+ * Für Zeilen mit laufender Referenz kommen auch frühere Verbindungen unter einer laufenden Nummer infrage.
  */
-export async function otherImports(
-  tx: Tx,
-  accountId: string,
-  dates: string[],
-  aliased: string[],
-  since?: Date,
-  erkannt?: string[],
-): Promise<Map<string, string[]>> {
-  if (dates.length === 0) return new Map();
+export async function otherImports(tx: Tx, accountId: string, dates: string[], aliased: string[], since?: Date, laufend = false) {
+  if (dates.length === 0) return [];
   const verbunden = new Set(aliased);
-  const amInhalt = new Set(erkannt);
   // Eine Bewegung unter einer laufenden Nummer hält den Umsatz nicht fest: Die Nummer gehört beim nächsten Abruf einem anderen
-  const mitNummer = erkannt ? sql`and m.source_event_id !~ ${LAUFENDE_REFERENZ.source}` : sql``;
+  const mitNummer = laufend ? sql`and m.source_event_id !~ ${LAUFENDE_REFERENZ.source}` : sql``;
   const rows = await tx
     .select({
       id: schema.bankTransactions.id,
-      date: schema.bankTransactions.bookingDate,
+      bookingDate: schema.bankTransactions.bookingDate,
+      counterpartyIban: schema.bankTransactions.counterpartyIban,
+      counterpartyName: schema.bankTransactions.counterpartyName,
+      purpose: schema.bankTransactions.purpose,
       amount: schema.bankTransactions.amount,
       hash: schema.bankTransactions.dedupHash,
     })
@@ -122,10 +116,7 @@ export async function otherImports(
       ),
     )
     .orderBy(schema.bankTransactions.createdAt, schema.bankTransactions.id);
-  const ids = new Map<string, string[]>();
-  for (const r of rows.filter(({ id, hash }) => !verbunden.has(id) && !amInhalt.has(hash)))
-    ids.set(`${r.date}|${r.amount}`, [...(ids.get(`${r.date}|${r.amount}`) ?? []), r.id]);
-  return ids;
+  return rows.filter(({ id }) => !verbunden.has(id));
 }
 
 /** Zeiträume der anderen Importe des Kontos: Zeitraum des Auszugs, ohne ihn erster bis letzter Buchungstag */

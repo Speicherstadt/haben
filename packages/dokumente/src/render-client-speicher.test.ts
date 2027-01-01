@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRenderClient, type RenderClient, type RenderClientOptions } from "./render-client.ts";
+import { createRenderClient, RenderLimitError, type RenderClient, type RenderClientOptions } from "./render-client.ts";
 
 /* Speichergrenze des Render-Prozesses. Der Messwert kommt aus dem Test, so braucht keiner echten Speicher. */
 
@@ -22,13 +22,26 @@ describe("Speichergrenze des Render-Prozesses", () => {
   let client: RenderClient;
   const starten = (options: RenderClientOptions = {}) => (client = createRenderClient({ workerPath, ...options }));
 
-  beforeEach(() => speicher.mockReset().mockResolvedValue(50 * MB));
+  // void: Einen zurückgegebenen Mock riefe Vitest nach dem Test zum Aufräumen auf
+  beforeEach(() => void speicher.mockReset().mockResolvedValue(50 * MB));
   afterEach(() => client.close());
   afterAll(() => rmSync(ordner, { recursive: true, force: true }));
 
   it("gilt ohne Angabe ab 1 GB", async () => {
     speicher.mockResolvedValue(1024 * MB);
     await expect(starten().render(auftrag("a.typ"))).rejects.toThrow(/Speicherlimit von 1024 MB/);
+  });
+
+  it("nennt den Arbeitsspeicher, wenn das Betriebssystem den Prozess beendet", async () => {
+    speicher.mockImplementation(async (pid) => {
+      process.kill(pid!, "SIGKILL");
+      return 50 * MB;
+    });
+    const fehler = await starten()
+      .render(auftrag("a.typ"))
+      .catch((error: unknown) => error);
+    expect(fehler).toBeInstanceOf(RenderLimitError);
+    expect(String(fehler)).toMatch(/Arbeitsspeicher/);
   });
 
   it("stellt den wiederholten Auftrag nicht hinter wartende", async () => {

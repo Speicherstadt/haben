@@ -1,4 +1,4 @@
-import { compactIban, germanDay, type MatchTransaction, suggestMatches, vomKundenGezahlt } from "@haben/core";
+import { abweichenderEmpfaenger, compactIban, germanDay, type MatchTransaction, suggestMatches, vomKundenGezahlt } from "@haben/core";
 import { GEFILTERTER_EXPORT, lueckenlosBis, nenntBeginn } from "@haben/import";
 import { and, eq, gt, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { bankAccountIncludedSql, bankOpenAmountSql, echterImport } from "../../db/bank-open.ts";
@@ -102,7 +102,7 @@ async function heutigeNamen(ids: readonly string[]): Promise<Map<string, string>
   return new Map(rows.map(({ id, name }) => [id, name]));
 }
 
-type Rechnung = { id: string } & Parameters<typeof eingangZurRechnungOffen>[0];
+type Rechnung = { id: string; empfaengerName?: string | null } & Parameters<typeof eingangZurRechnungOffen>[0];
 
 /**
  * Rechnungen, zu denen ein nicht zugeordneter Eingang passen kann: wie vor einer Mahnung über die REST-API
@@ -115,9 +115,15 @@ async function wartendeEingaenge(rechnungen: readonly Rechnung[]): Promise<Reado
   for (const rechnung of rechnungen) if (await eingangZurRechnungOffen(rechnung)) treffer.add(rechnung.id);
   const eingaenge = [...(await offeneEingaenge()), ...(await vorgemerkteEingaenge())];
   if (eingaenge.length === 0) return treffer;
-  const ids = new Set(rechnungen.map((r) => r.id));
-  const heute = await heutigeNamen([...ids]);
-  const posten = (await openItems()).filter((item) => item.type === "invoice" && ids.has(item.id));
+  const namen = new Map(rechnungen.map((r) => [r.id, r.empfaengerName]));
+  const heute = await heutigeNamen([...namen.keys()]);
+  const posten = (await openItems())
+    .filter((item) => item.type === "invoice" && namen.has(item.id))
+    .map((item) => {
+      // Bei früheren Übernahmen steht der Empfänger nur in der E-Rechnung, ausgelesen für die Erinnerung (#4485).
+      const empfaenger = item.empfaenger ?? abweichenderEmpfaenger(item.partyName, namen.get(item.id));
+      return empfaenger ? { ...item, empfaenger } : item;
+    });
   for (const eingang of eingaenge) {
     for (const { item } of suggestMatches(eingang, posten, posten.length)) treffer.add(item.id);
     for (const item of posten)

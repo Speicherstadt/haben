@@ -1,3 +1,4 @@
+import { formatEuro } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { formatDate } from "../lib/format.ts";
 import { BankCsvZuordnung, type ImportedCsv, type ZuordnungKonto } from "./BankCsvZuordnung.tsx";
@@ -27,6 +28,17 @@ function datumsspanne({ von, bis }: Pick<AbrufAusgelassen, "von" | "bis">): stri
 }
 
 const umsatzAnzahl = (anzahl: number) => (anzahl === 1 ? "1 Umsatz" : `${anzahl} Umsätze`);
+
+/** Zur ersten Datei eines Kontos fehlt der Endsaldo davor: Ob Umsätze fehlen, zeigt nur der Vergleich mit der Bank (#4420) */
+function ersterImportMeldungen(r: Importiert): ImportMessage[] {
+  const erster = r.ersterImport;
+  if (!erster) return [];
+  const eckdaten = `Erster Import für ${r.accountName}: ${umsatzAnzahl(erster.anzahl)} vom ${datumsspanne(erster)}, zusammen ${formatEuro(erster.summe)}.`;
+  const vergleich = erster.salden
+    ? `Kontostand vor dem ${formatDate(erster.von)}: ${formatEuro(erster.salden.davor)} (berechnet), danach ${formatEuro(erster.salden.danach)}. Vergleiche die Zahlen mit deiner Bank: Beim ersten Import erkennt Haben fehlende Umsätze nicht immer.`
+    : "Vergleiche Anzahl und Summe mit deiner Bank: Ohne passenden Kontostand in der Datei erkennt Haben fehlende Umsätze nicht.";
+  return [{ tone: "info", text: `${r.filename}: ${eckdaten} ${vergleich}` }];
+}
 
 /** Zeilen der Datei bis zum letzten Umsatz von Hand übernimmt Haben nicht (#1867) */
 function vonHandMeldungen(r: Importiert): ImportMessage[] {
@@ -65,6 +77,7 @@ export function importMessages(r: Importiert, file?: File): ImportMessage[] {
       text: `${r.filename}: ${r.added} neue Umsätze für ${r.accountName}${r.skipped ? `, ${r.skipped} schon vorhanden` : ""}.${gespeichert}`,
       datei: r.mitZuordnung && file ? { file, aktion: "Zuordnung ändern" } : undefined,
     },
+    ...ersterImportMeldungen(r),
     ...abrufMeldungen(r, file),
     ...vonHandMeldungen(r),
     ...stilllegungMeldungen(r),

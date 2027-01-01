@@ -38,14 +38,14 @@ describe("Eigene Fußzeile im PDF", () => {
     expect(dunningPdfData(doc).footer[0]).toEqual(["Eigene Zeile"]);
   });
 
-  it("vier Spalten mit je sechs Zeilen bleiben auf einer Seite", () => {
+  it("vier Spalten mit je sechs Zeilen bleiben auf einer Seite", async () => {
     const voll = "{firma}\n{strasse}\n{plz} {ort}\n{email}\n{telefon}\nSteuernummer {steuernummer}";
-    const standard = pages(renderInvoicePdf(sampleDocument()));
+    const standard = pages(await renderInvoicePdf(sampleDocument()));
     expect(standard).toBeGreaterThan(0);
-    expect(pages(renderInvoicePdf(own([voll, voll, voll, voll])))).toBe(standard);
+    expect(pages(await renderInvoicePdf(own([voll, voll, voll, voll])))).toBe(standard);
   });
 
-  it("zwei Spalten und leere Spalten übersetzt die Vorlage", () => {
-    expect(Buffer.from(renderInvoicePdf(own(["{firma}", ""])).subarray(0, 5)).toString("latin1")).toBe("%PDF-");
+  it("zwei Spalten und leere Spalten übersetzt die Vorlage", async () => {
+    expect(Buffer.from((await renderInvoicePdf(own(["{firma}", ""]))).subarray(0, 5)).toString("latin1")).toBe("%PDF-");
   });
 });

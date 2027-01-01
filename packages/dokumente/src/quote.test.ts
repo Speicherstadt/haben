@@ -60,8 +60,8 @@ describe("Angebot", () => {
     expect(data.lines.slice(1).every((l) => l.detail === null)).toBe(true);
   });
 
-  it("erzeugt ein PDF", () => {
-    const pdf = buildQuotePdf(sampleQuote());
+  it("erzeugt ein PDF", async () => {
+    const pdf = await buildQuotePdf(sampleQuote());
     expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
   });
 
@@ -106,7 +106,7 @@ describe("Angebot", () => {
     ]);
   });
 
-  it("Zahlungsplan mit Anteil, Fälligkeit und Betrag netto und brutto", () => {
+  it("Zahlungsplan mit Anteil, Fälligkeit und Betrag netto und brutto", async () => {
     const { totals } = sampleDocument();
     const rows: PaymentPlanRow[] = [
       { label: "Anzahlung", share: { kind: "prozent", value: 3000 }, due: "Auftragserteilung" },
@@ -125,13 +125,13 @@ describe("Angebot", () => {
     expect(quotePdfData(sampleQuote()).plan).toBeNull();
     // Auftragsbestätigung: nur mit Plan, wenn er übergeben wird
     expect(confirmationPdfData(quote, "2026-10-05").plan?.rows).toHaveLength(2);
-    const pdf = buildConfirmationPdf(quote, "2026-10-05");
+    const pdf = await buildConfirmationPdf(quote, "2026-10-05");
     expect(Buffer.from(pdf.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
   });
 
-  it("setzt Kennzeichen, Rabatt und Plan ins PDF", () => {
+  it("setzt Kennzeichen, Rabatt und Plan ins PDF", async () => {
     const { lines, totals } = sampleDocument();
-    const pdf = buildQuotePdf(
+    const pdf = await buildQuotePdf(
       sampleQuote({
         lines: [
           { ...lines[0]!, discount: { kind: "prozent", value: 1000 } },

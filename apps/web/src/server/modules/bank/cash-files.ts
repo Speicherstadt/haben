@@ -92,5 +92,5 @@ export async function cashVoucher(id: string, today: string): Promise<CashVouche
 export async function cashVoucherFile(id: string, today: string): Promise<{ pdf: Uint8Array; filename: string } | null> {
   const voucher = await cashVoucher(id, today);
   if (!voucher) return null;
-  return { pdf: buildCashVoucherPdf(voucher), filename: companyFilename(`Eigenbeleg-Kasse-${voucher.number}`, voucher.firma.name, "pdf") };
+  return { pdf: await buildCashVoucherPdf(voucher), filename: companyFilename(`Eigenbeleg-Kasse-${voucher.number}`, voucher.firma.name, "pdf") };
 }

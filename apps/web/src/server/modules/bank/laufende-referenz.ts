@@ -1,6 +1,5 @@
 import { type ImportMovement, knownMovement, LAUFENDE_REFERENZ, type ParsedTransaction, transactionHash } from "@haben/import";
 import { and, eq, inArray, ne, or, type SQL, sql } from "drizzle-orm";
-import { inBloecken } from "../../db/in-bloecken.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { sha256Of } from "../../storage.ts";
 
@@ -113,12 +112,16 @@ function amPruefwert(rows: readonly Row[], verbunden: readonly Verbunden[], bewe
   return paare;
 }
 
+export type Vorkommen = Map<string, { id: string; hash: string; name: string }[]>;
+
 /** Dubletten-Hashes der gespeicherten Umsätze je Inhalt; die Vorkommen können Lücken haben, wo ein Dateiumsatz verbunden ist */
-async function gespeicherteVorkommen(tx: Tx, accountId: string, days: string[]): Promise<Map<string, string[]>> {
+async function gespeicherteVorkommen(tx: Tx, accountId: string, days: string[]): Promise<Vorkommen> {
   if (days.length === 0) return new Map();
   const t = schema.bankTransactions;
   const umsaetze = await tx
     .select({
+      id: t.id,
+      name: t.counterpartyName,
       hash: t.dedupHash,
       bookingDate: t.bookingDate,
       amount: t.amount,
@@ -127,8 +130,7 @@ async function gespeicherteVorkommen(tx: Tx, accountId: string, days: string[]):
     })
     .from(t)
     .where(and(eq(t.bankAccountId, accountId), inArray(t.bookingDate, days)));
-  const jeInhalt = gruppiert(umsaetze, (umsatz) => transactionHash({ ...umsatz, counterpartyIban: umsatz.counterpartyIban ?? undefined }, 0));
-  return new Map([...jeInhalt].map(([key, gruppe]) => [key, gruppe.map(({ hash }) => hash)]));
+  return gruppiert(umsaetze, (umsatz) => transactionHash({ ...umsatz, counterpartyIban: umsatz.counterpartyIban ?? undefined }, 0));
 }
 
 /**
@@ -165,44 +167,23 @@ export async function schonMitDatei(
 /** Kennung einer neuen Verbindung; mit dem Umsatz am Ende bleibt sie auch bei gleichen Zahlungen am selben Tag eindeutig */
 export const dateiKennung = (row: Row, transactionId: string) => `${inhaltUndName(row)}${transactionId}`;
 
-const ibanVon = (iban: string | null | undefined) => iban?.replace(/\s+/g, "").toUpperCase() || undefined;
-
-/**
- * Welche Zeile welchen Dateiumsatz gleichen Tags und Betrags bekommt (`dateien` aus `otherImports`): zuerst nach Gegen-IBAN, dann
- * nach Name, sonst der Reihe nach, aber nie gegen eine andere IBAN. Stimmt auch der Verwendungszweck, ist die Zeile schon am Inhalt
- * erkannt. Die Verbindung bleibt gespeichert, eine falsche ließe also dauerhaft eine Zahlung fehlen.
- */
-export async function mitDateienPaaren(tx: Tx, rows: readonly Row[], dateien: ReadonlyMap<string, string[]>): Promise<Map<Row, string>> {
-  const t = schema.bankTransactions;
-  const gegenseiten = await inBloecken([...dateien.values()].flat(), (block) =>
-    tx.select({ id: t.id, name: t.counterpartyName, iban: t.counterpartyIban }).from(t).where(inArray(t.id, block)),
-  );
-  const jeId = new Map(gegenseiten.map((umsatz) => [umsatz.id, umsatz]));
-  const paare = new Map<Row, string>();
-  for (const [key, gruppe] of gruppiert(rows, (row) => `${row.bookingDate}|${row.amount}`)) {
-    const umsaetze = (dateien.get(key) ?? []).map((id) => jeId.get(id)!);
-    const gefunden = zuordnen(gruppe, umsaetze, [
-      [(row) => ibanVon(row.counterpartyIban), ({ iban }) => ibanVon(iban)],
-      [(row) => nameVon(row.counterpartyName) || undefined, ({ name, iban }) => (ibanVon(iban) ? undefined : nameVon(name) || undefined)],
-      [(row) => (ibanVon(row.counterpartyIban) ? undefined : nameVon(row.counterpartyName) || undefined), ({ name }) => nameVon(name) || undefined],
-      // Der Reihe nach nur, wenn sich die IBANs nicht widersprechen: Eine fehlende Zahlung fällt nicht auf, eine doppelte schon
-      [() => "alle", ({ iban }) => (ibanVon(iban) ? undefined : "alle")],
-      [(row) => (ibanVon(row.counterpartyIban) ? undefined : "alle"), () => "alle"],
-    ]);
-    for (const [row, { id }] of gefunden) paare.set(row, id);
-  }
-  return paare;
-}
-
 /**
  * Verteilt die Vorkommen eines Inhalts (Dubletten-Hashes) auf seine Zeilen: zuerst gespeicherte Umsätze mit demselben Namen der
- * Gegenseite, dann die übrigen gespeicherten, dann neue. Der Name entscheidet also nur, wer welchen Umsatz trifft.
+ * Gegenseite, dann die übrigen gespeicherten, dann neue. Ein freier Dateiumsatz mit anderem Namen muss bei laufender Nummer
+ * den Dateiabgleich durchlaufen: Schon ein leerer Zweck und eine fehlende IBAN ergeben sonst denselben Hash (#4419).
  */
-export function vorkommenVerteilen(rows: readonly Row[], hashes: readonly string[], namen: ReadonlyMap<string, string>): Map<Row, string> {
+export function vorkommenVerteilen(
+  rows: readonly Row[],
+  hashes: readonly string[],
+  namen: ReadonlyMap<string, string>,
+  dateien: ReadonlySet<string>,
+  mitNummer: (row: Row) => boolean,
+): Map<Row, string> {
   const gespeichert = (hash: string) => (namen.has(hash) ? "gespeichert" : undefined);
   return zuordnen(rows, hashes, [
     [(row) => `Name ${nameVon(row.counterpartyName)}`, (hash) => (namen.has(hash) ? `Name ${nameVon(namen.get(hash)!)}` : undefined)],
-    [() => "gespeichert", gespeichert],
-    [() => "alle", () => "alle"],
+    [(row) => (mitNummer(row) ? undefined : "gespeichert"), gespeichert],
+    [() => "gespeichert", (hash) => (dateien.has(hash) ? undefined : gespeichert(hash))],
+    [() => "frei", (hash) => (namen.has(hash) ? undefined : "frei")],
   ]);
 }

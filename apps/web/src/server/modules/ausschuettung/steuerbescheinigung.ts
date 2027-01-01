@@ -86,7 +86,7 @@ export async function loadSteuerbescheinigungPdf(dividendId: string, nr: number,
   // Die Bescheinigung ist ein Geschäftsbrief der Gesellschaft an den Gesellschafter (§ 35a Abs. 1 GmbHG)
   const legal = legalInfo(company);
   const pdf = await mitBriefpapier(
-    buildSteuerbescheinigungPdf({ ...letterhead, bescheinigung: r.bescheinigung, ...(legal ? { legalInfo: legal } : {}) }),
+    await buildSteuerbescheinigungPdf({ ...letterhead, bescheinigung: r.bescheinigung, ...(legal ? { legalInfo: legal } : {}) }),
     letterhead,
   );
   // Der Betrieb mit dem heutigen Namen, den auch das gerade erzeugte PDF nennt (#2535)

@@ -22,7 +22,7 @@ Hier liest du die Umsätze eines Kontos aus der Exportdatei deiner Bank ein.
     - Nennt die Datei eine andere IBAN als das gewählte Konto, bricht der Import ab; eine Kreditkarte ohne IBAN nimmt die [easybank-Datei](bank-kreditkarte.md#easybank-kreditkarte-excel) an und übernimmt deren IBAN.
 
         Dateien ohne IBAN (etwa N26, C24 oder Consorsbank) landen ebenfalls im gewählten Konto. Den Export eines Zahlungsdienstleisters importierst du in dessen [Konto](bank-zahlungsdienstleister.md).
-3. Haben meldet je Datei „… neue Umsätze für …“ und wie viele schon vorhanden waren, dazu Hinweise und eine eventuelle Lücke. Kennt Haben die Bank nicht, ordnest du die Spalten einmal zu ([Andere Banken](bank-spaltenzuordnung.md)).
+3. Haben meldet je Datei „… neue Umsätze für …“ und wie viele schon vorhanden waren, dazu Hinweise und eine eventuelle Lücke. Beim [ersten Import](bank-dubletten.md#erster-import-eines-kontos) eines Kontos vergleichst du die Eckdaten mit deiner Bank. Kennt Haben die Bank nicht, ordnest du die Spalten einmal zu ([Andere Banken](bank-spaltenzuordnung.md)).
 4. Links die offenen Umsätze durchgehen, rechts zuordnen.
 
 ## Unterstützte Formate
@@ -49,6 +49,7 @@ Hier liest du die Umsätze eines Kontos aus der Exportdatei deiner Bank ein.
 
 Bank und Format erkennt Haben am Inhalt, nicht am Dateinamen.
 
+- Endet eine CSV-Datei mitten in einer Zeile, wurde sie vermutlich nicht vollständig heruntergeladen. Haben lehnt sie ab; lade sie bei der Bank neu herunter. Mit [Spaltenzuordnung](bank-spaltenzuordnung.md) lässt es nur die abgebrochene Zeile weg. Fehlt nur das Ende eines Textes in der letzten Spalte, ist das nicht immer zu erkennen.
 - Vorgemerkte Umsätze überspringt Haben und meldet ihre Anzahl.
 - Hinweise zu einzelnen Zeilen oder Umsätzen nennt Haben bis zum hundertsten einzeln, danach nur ihre Zahl.
 - Weist eine CAMT-Datei einen Abgang als Rückgabe aus, steht das als Buchungsart am Umsatz, mit dem Grund der Bank (etwa „Rückgabe AM04“).

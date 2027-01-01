@@ -103,17 +103,17 @@ describe("Kassenbuch als PDF (#3363)", () => {
     expect(cashBookPdfData({ ...report, kontenrahmen: "SKR04" }).account).toBe("Kassenkonto 1600 (SKR04)");
   });
 
-  it("gebuchter Text mit Emoji oder sehr lange Belegnummer verhindert das PDF nicht", () => {
+  it("gebuchter Text mit Emoji oder sehr lange Belegnummer verhindert das PDF nicht", async () => {
     const special = { ...report, entries: [entry({ text: "Weihnachtsmarkt 🎄", reference: "X".repeat(100), amount: 100, balance: 100 })] };
     const [row] = cashBookPdfData(special).rows;
     expect(row).toMatchObject({ text: ["Weihnachtsmarkt □"] });
-    expect(Buffer.from(buildCashBookPdf(special).slice(0, 5)).toString()).toBe("%PDF-");
+    expect(Buffer.from((await buildCashBookPdf(special)).slice(0, 5)).toString()).toBe("%PDF-");
   });
 
   // pdftotext aus poppler-utils liest die Wörter mit ihrer Lage
-  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("breite Belegnummer bleibt in ihrer Spalte, eine übliche am Stück", () => {
-    const words = (reference: string) => {
-      const pdf = buildCashBookPdf({ ...report, entries: [entry({ reference, contraAccounts: ["4930"], amount: 100, balance: 100 })] });
+  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("breite Belegnummer bleibt in ihrer Spalte, eine übliche am Stück", async () => {
+    const words = async (reference: string) => {
+      const pdf = await buildCashBookPdf({ ...report, entries: [entry({ reference, contraAccounts: ["4930"], amount: 100, balance: 100 })] });
       const xml = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: pdf, encoding: "utf8" });
       return [...xml.matchAll(/xMin="([\d.]+)".*?xMax="([\d.]+)".*?>(.*?)<\/word>/g)].map(([, from, to, text]) => ({
         from: Number(from),
@@ -122,12 +122,12 @@ describe("Kassenbuch als PDF (#3363)", () => {
       }));
     };
     const reference = "MWM2026MWM00000001";
-    const wide = words(reference);
+    const wide = await words(reference);
     const account = wide.find((w) => w.text === "4930")!;
     const parts = wide.filter((w) => w.text.length > 2 && w.text !== "2026" && reference.includes(w.text));
     expect(parts.map((w) => w.text).join("")).toBe(reference);
     for (const part of parts) expect(part.to).toBeLessThan(account.from);
-    expect(words("RE-2026-000123").map((w) => w.text)).toContain("RE-2026-000123");
+    expect((await words("RE-2026-000123")).map((w) => w.text)).toContain("RE-2026-000123");
   });
 
   it("nennt einen Zeitraum vorläufig, solange er nicht zu Ende ist, auch am letzten Tag", () => {
@@ -136,7 +136,10 @@ describe("Kassenbuch als PDF (#3363)", () => {
   });
 
   it("quer auf A4 mit Titel als Überschrift; viele Zeilen laufen auf weitere Seiten", async () => {
-    const pdf = buildCashBookPdf({ ...report, entries: Array.from({ length: 80 }, (_, i) => entry({ number: i + 1, amount: 100, balance: 100 * (i + 1) })) });
+    const pdf = await buildCashBookPdf({
+      ...report,
+      entries: Array.from({ length: 80 }, (_, i) => entry({ number: i + 1, amount: 100, balance: 100 * (i + 1) })),
+    });
     const doc = await PDFDocument.load(pdf);
     const { width, height } = doc.getPage(0).getSize();
     expect([Math.round(width), Math.round(height)]).toEqual([842, 595]);
@@ -144,9 +147,9 @@ describe("Kassenbuch als PDF (#3363)", () => {
     expect(await lesbar(pdf)).toMatchObject({ h1: ["Kassenbuch März 2026"], fenstertitel: true });
   });
 
-  it("ohne Bewegung: unveränderter Bestand und ein Satz statt Zeilen", () => {
+  it("ohne Bewegung: unveränderter Bestand und ein Satz statt Zeilen", async () => {
     const empty = { ...report, closing: report.opening, entries: [] };
     expect(cashBookPdfData(empty)).toMatchObject({ rows: [], byLabel: [], empty: "Keine Bewegungen im Zeitraum." });
-    expect(Buffer.from(buildCashBookPdf(empty).slice(0, 5)).toString()).toBe("%PDF-");
+    expect(Buffer.from((await buildCashBookPdf(empty)).slice(0, 5)).toString()).toBe("%PDF-");
   });
 });

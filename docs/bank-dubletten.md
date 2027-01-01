@@ -13,7 +13,7 @@ Hier steht, was Haben mit den Umsätzen aus Datei und Abruf macht.
 
 Gleiche Umsätze (Buchungsdatum, Betrag, IBAN der Gegenseite und Verwendungszweck) überspringt Haben. Du kannst also überlappende Zeiträume oder dieselbe Datei noch einmal importieren. Zwei echte, gleiche Buchungen in einer Datei bleiben beide.
 
-Beim Abruf erkennt Haben Umsätze zuerst an der Kennung der Bank. Nur an diesen vier Angaben erkennt es sie bei FinTS und beim Bankabruf, wenn die Kennung bloß aus Tag und laufender Nummer besteht (etwa `2026-10-05-0`): Diese Nummer verschiebt sich, sobald am selben Tag eine Zahlung dazukommt.
+Beim Abruf erkennt Haben Umsätze zuerst an der Kennung der Bank. Bei FinTS und bei einer Kennung aus Tag und laufender Nummer (etwa `2026-10-05-0`) vergleicht es zwischen Abrufen die vier Angaben oben. Die Nummer verschiebt sich, sobald am selben Tag eine Zahlung dazukommt. Beim [Vergleich mit einer Datei](#datei-und-abruf-mischen) berücksichtigen Bankabruf und Vivid auch den Namen.
 
 > [!WARNING]
 > Die Gegen-IBAN gehört zum Vergleich. Hast du einen Zeitraum über eine [Spaltenzuordnung](bank-spaltenzuordnung.md) ohne IBAN-Spalte importiert, importiere ihn nicht noch einmal im Format der Bank (etwa Consorsbank, Deutsche Bank, Volks- und Raiffeisenbank), sonst kommen Umsätze mit Gegen-IBAN doppelt. Ebenso CAMT.053 von Vivid Business, die du bis Version 0.11.0 importiert hast: Damals blieb die Gegenpartei leer.
@@ -38,8 +38,15 @@ Abruf und Datei schreiben denselben Umsatz oft verschieden, dann erkennt Haben i
 - **Datei nach einem Abruf:** Der nächste Abruf beginnt erst nach der Datei, wenn sie ohne Lücke an den Stand des letzten Abrufs anschließt oder ihn überdeckt, auch über mehrere Dateien hinweg.
 
     Beginnt sie später, holt der Abruf die Tage dazwischen, bei Bankabruf, FinTS und Vivid.
-    - **Bankabruf und Vivid:** Einen Umsatz, den die Datei am selben Tag mit demselben Betrag schon hat, legt Haben nicht noch einmal an und vermerkt das im Importprotokoll. Besteht die Kennung der Bank nur aus Tag und laufender Nummer, gilt das nicht, wenn Datei und Bank verschiedene IBANs der Gegenseite nennen: Dann legt Haben den Umsatz an. Ist es dieselbe Zahlung, markierst du ihn über **Als Dublette markieren**.
-    - **FinTS:** Haben erkennt ihn nur als Dublette, wenn auch Gegen-IBAN und Verwendungszweck übereinstimmen; sonst markierst du ihn im offenen Umsatz über **Als Dublette markieren** ([Dubletten](#dubletten)).
+
+    - **Bankabruf und Vivid** vergleichen bei gleichem Tag und Betrag die Gegen-IBAN, den Namen und den Verwendungszweck mit der Datei.
+
+        - „STROMWERK NORD GMBH“ und „Stromwerk Nord“ erkennt Haben als dieselbe Zahlung und vermerkt das im Importprotokoll.
+        - Gleiche Gegen-IBANs können auch bei abweichenden Namen genügen. Bei verschiedenen IBANs bleiben beide Zahlungen erhalten.
+        - Ohne IBAN bleiben erkennbar verschiedene Empfänger wie „Bäcker Nord“ und „Stromwerk Nord“ getrennt. Fehlen Angaben zur Gegenseite, können Tag und Betrag allein genügen.
+
+        Ist ein Umsatz doch doppelt, wählst du **Als Dublette markieren**.
+    - **FinTS:** Haben erkennt einen Umsatz nur als Dublette, wenn auch Gegen-IBAN und Verwendungszweck übereinstimmen; sonst markierst du ihn im offenen Umsatz über **Als Dublette markieren** ([Dubletten](#dubletten)).
 - **Stichtag:** Mit dem ersten Abruf merkt sich Haben, ab welchem Tag die Bank liefert.
 
     - **Automatischer Abruf** zeigt ihn hinter dem Konto („Bankabruf seit …“, mit „davor Dateien oder FinTS“).
@@ -55,6 +62,12 @@ Kommen in einen Zeitraum, der schon Umsätze aus einem anderen Format oder dem A
 Haben vergleicht den Anfangssaldo der neuen Datei mit dem Endsaldo des vorigen Imports desselben Kontos. Passen sie nicht zusammen, meldet Haben eine Lücke mit Differenz, etwa: „Lücke: Anfangssaldo … passt nicht zum Endsaldo … des vorigen Imports. … vermutlich fehlen Umsätze dazwischen.“
 
 Reicht der vorige Import über den Anfang der neuen Datei hinaus, kommt ein Hinweis auf die Überschneidung. Importiert wird trotzdem. Welche Formate Salden haben, steht in der [Formattabelle](bank-import.md#unterstützte-formate).
+
+### Erster Import eines Kontos
+
+Zur ersten Datei gibt es keinen Endsaldo, an dem Haben fehlende Umsätze erkennt. Nach dem Import stehen deshalb Anzahl, erster und letzter Tag und die Summe der Umsätze da, bei einer Datei mit Endsaldo auch der Kontostand vor dem ersten Umsatz, berechnet aus Endsaldo und Umsätzen.
+
+Vergleiche die Zahlen mit deiner Bank, denn die Umsätze müssen vollständig sein (GoBD, [BMF-Schreiben vom 28.11.2019](https://www.lfst.bayern.de/fileadmin/RESSOURCEN/INFORMATIONEN/Steuerinfos/Weitere_Themen/Aussenpruefung/2019-11-28-GoBD-1.pdf), Rz. 36 und 40). Weicht der Kontostand davor ab, fehlen Umsätze in der Datei. Lade sie dann neu herunter und importiere sie noch einmal; schon vorhandene Umsätze überspringt Haben. Brach die erste Datei mitten im Verwendungszweck ab, steht dieser Umsatz danach doppelt da: Markiere ihn als [Dublette](#mögliche-dublette).
 
 ## Unveränderlichkeit
 

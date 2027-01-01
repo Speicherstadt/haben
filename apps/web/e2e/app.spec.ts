@@ -1096,8 +1096,13 @@ test("Kontoauszug importieren und zuordnen", async () => {
       .join("\n") +
     "\n";
   await go("/bank");
-  await page.locator('input[type=file][aria-label="Kontoauszugsdateien"]').setInputFiles([{ name: "dkb.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
+  const auswahl = page.locator('input[type=file][aria-label="Kontoauszugsdateien"]');
+  // Der Download brach mitten im letzten Betrag ab (#4420)
+  await auswahl.setInputFiles([{ name: "abgebrochen.csv", mimeType: "text/csv", buffer: Buffer.from(csv.slice(0, csv.lastIndexOf("10.852,80") + 2)) }]);
+  await expect(page.getByText(/^abgebrochen\.csv: Die Datei bricht in Zeile 9 ab .* Haben hat nichts übernommen/)).toBeVisible({ timeout: 30_000 });
+  await auswahl.setInputFiles([{ name: "dkb.csv", mimeType: "text/csv", buffer: Buffer.from(csv) }]);
   await expect(page.getByText(/4 neue Umsätze/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Erster Import für .*: 4 Umsätze vom .*, zusammen 16\.257,10\s€\. Kontostand vor dem .*: 0,00\s€ \(berechnet\)/)).toBeVisible();
 
   for (const party of ["Nordwerk Software GmbH", "Alpenblick Media AG", "Funknetz Mobil GmbH"]) {
     await go("/bank");

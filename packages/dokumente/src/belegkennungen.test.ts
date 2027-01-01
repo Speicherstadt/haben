@@ -55,7 +55,7 @@ const layouts: [string, Letterhead["layout"]][] = [
 ];
 
 describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennungen auf Belegen (#2876)", () => {
-  it("lässt kurze Angaben in Klassisch an den bisherigen Wortkoordinaten", () => {
+  it("lässt kurze Angaben in Klassisch an den bisherigen Wortkoordinaten", async () => {
     const intro = "Unsere Leistungen:\n- Prüfung der Anlage\n- Auswertung";
     const note = "Fragen beantworten wir gern.";
     const doc = sampleDocument({ intro, note });
@@ -65,7 +65,7 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
         .filter((w) => auswahl.includes(w.text))
         .map((w) => [w.text, Math.round(w.links), Math.round(w.oben)]);
     // Referenz aus dem PDF vor #2876, auf ganze Punkte gerundet.
-    expect(koordinaten(renderInvoicePdf(doc), ["Unsere", "Wartung", "ART-123", "Beratung", "Fragen"])).toEqual([
+    expect(koordinaten(await renderInvoicePdf(doc), ["Unsere", "Wartung", "ART-123", "Beratung", "Fragen"])).toEqual([
       ["Unsere", 71, 318],
       ["Wartung", 75, 401],
       ["ART-123", 100, 420],
@@ -77,7 +77,7 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     // Seit #355 die erste Zeile der Einleitung, auf dem Blatt weiter ein eigener Absatz
     mahnung.intro = `Sehr geehrte Damen und Herren,\n${intro}`;
     mahnung.closing = note;
-    expect(koordinaten(buildDunningPdf(mahnung), ["RE-123", "Fragen"])).toEqual([
+    expect(koordinaten(await buildDunningPdf(mahnung), ["RE-123", "Fragen"])).toEqual([
       ["RE-123", 509, 176],
       ["RE-123", 131, 301],
       ["RE-123", 75, 417],
@@ -85,27 +85,27 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     ]);
   });
 
-  it.each(layouts)("%s druckt die Anrede der Mahnung genau einmal über der Einleitung (#355)", (_name, layout) => {
+  it.each(layouts)("%s druckt die Anrede der Mahnung genau einmal über der Einleitung (#355)", async (_name, layout) => {
     // Ohne Leerzeichen verglichen: Bei enger Schrift liest pdftotext Wortabstände nicht sicher
-    const zeilen = (intro: string) => {
+    const zeilen = async (intro: string) => {
       const mahnung = { ...musterMahnung({}, sampleSeller), intro, layout };
-      const text = execFileSync("pdftotext", ["-raw", "-", "-"], { input: buildDunningPdf(mahnung), encoding: "utf8" });
+      const text = execFileSync("pdftotext", ["-raw", "-", "-"], { input: await buildDunningPdf(mahnung), encoding: "utf8" });
       return text.split("\n").map((zeile) => zeile.replace(/\s/g, ""));
     };
-    const vorgeschlagen = zeilen("Sehr geehrte Damen und Herren,\nbitte zahlen Sie.");
+    const vorgeschlagen = await zeilen("Sehr geehrte Damen und Herren,\nbitte zahlen Sie.");
     expect(vorgeschlagen.filter((zeile) => zeile.includes("geehrte"))).toEqual(["SehrgeehrteDamenundHerren,"]);
     expect(vorgeschlagen[vorgeschlagen.indexOf("SehrgeehrteDamenundHerren,") + 1]).toBe("bittezahlenSie.");
-    const eigene = zeilen("Guten Tag Frau Muster,\nbitte zahlen Sie.");
+    const eigene = await zeilen("Guten Tag Frau Muster,\nbitte zahlen Sie.");
     expect(eigene[eigene.indexOf("GutenTagFrauMuster,") + 1]).toBe("bittezahlenSie.");
     expect(eigene.join("\n")).not.toContain("geehrte");
   });
 
-  it.each(layouts)("%s behält Freitext, Überschrift und Artikelnummer im Satzspiegel", (_name, layout) => {
+  it.each(layouts)("%s behält Freitext, Überschrift und Artikelnummer im Satzspiegel", async (_name, layout) => {
     const doc = sampleDocument({ intro: "W".repeat(100), note: `- **${"Z".repeat(100)}**` });
     doc.lines[0]!.heading = "X".repeat(100);
     doc.lines[0]!.itemNumber = "V".repeat(50);
     doc.lines[0]!.description = "Beratung";
-    const woerter = wortkaesten(renderInvoicePdf({ ...doc, layout }));
+    const woerter = wortkaesten(await renderInvoicePdf({ ...doc, layout }));
     const menge = woerter.find((w) => w.text === "152")!;
     const beratung = woerter.find((w) => w.text === "Beratung")!;
     getrennteSpalten(woerter, menge, ["95,00", "19", "14.440,00"]);
@@ -130,21 +130,21 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
       [354, 222],
     ],
   };
-  it.each(layouts.filter(([name]) => Object.hasOwn(kerndatenPositionen, name)))("%s druckt Kunden- und Bestellnummern im Satzspiegel", (name, layout) => {
+  it.each(layouts.filter(([name]) => Object.hasOwn(kerndatenPositionen, name)))("%s druckt Kunden- und Bestellnummern im Satzspiegel", async (name, layout) => {
     const doc = sampleDocument();
-    const mitNummern = (kunde: string, bestellung: string) =>
+    const mitNummern = async (kunde: string, bestellung: string) =>
       wortkaesten(
-        renderInvoicePdf({
+        await renderInvoicePdf({
           ...doc,
           layout,
           buyer: { ...doc.buyer, kundennummer: kunde },
           references: { buyerOrder: bestellung },
         }),
       );
-    const kurz = mitNummern("K-1007", "BE-1234").filter((w) => ["K-1007", "BE-1234"].includes(w.text));
+    const kurz = (await mitNummern("K-1007", "BE-1234")).filter((w) => ["K-1007", "BE-1234"].includes(w.text));
     expect(kurz.map((w) => w.text)).toEqual(["K-1007", "BE-1234"]);
     expect(kurz.map((w) => [Math.round(w.links), Math.round(w.oben)])).toEqual(kerndatenPositionen[name]);
-    const lang = mitNummern("K".repeat(60), "B".repeat(60));
+    const lang = await mitNummern("K".repeat(60), "B".repeat(60));
     const rechts = ((layout?.optionen?.fuss === "rechts" ? 200 : 190) * 72) / 25.4;
     for (const zeichen of ["K", "B"]) kennung(lang, zeichen, 60, rechts);
     if (name === "Elegant unten") {
@@ -154,11 +154,11 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     }
   });
 
-  it("hält im zweispaltigen Mahnkopf von Elegant die Kundennummer frei", () => {
+  it("hält im zweispaltigen Mahnkopf von Elegant die Kundennummer frei", async () => {
     const doc = musterMahnung({ layout: { id: "elegant", optionen: { fuss: "unten", kerndaten: "zweispaltig" } } }, sampleSeller);
     doc.invoice.number = "W".repeat(100);
     doc.buyer = { ...doc.buyer, kundennummer: "KUNDE-HAMBURG-ACME-104287" };
-    const woerter = wortkaesten(buildDunningPdf(doc));
+    const woerter = wortkaesten(await buildDunningPdf(doc));
     const kunde = woerter.find((wort) => wort.text === doc.buyer.kundennummer)!;
     const darueberGedruckt = woerter.filter(
       (w) => /^W+$/.test(w.text) && w.links < kunde.rechts && w.rechts > kunde.links && w.oben < kunde.unten && w.unten > kunde.oben,
@@ -166,12 +166,12 @@ describe.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("Überbreite Kennun
     expect(darueberGedruckt).toEqual([]);
   });
 
-  it.each(layouts)("%s zeigt die Rechnungsnummer überall vollständig und lässt Platz für das Datum", (_name, layout) => {
+  it.each(layouts)("%s zeigt die Rechnungsnummer überall vollständig und lässt Platz für das Datum", async (_name, layout) => {
     const doc = musterMahnung({ layout }, sampleSeller);
     doc.invoice.number = "M".repeat(100);
     doc.intro = "W".repeat(100);
     doc.closing = `- **${"Z".repeat(100)}**`;
-    const woerter = wortkaesten(buildDunningPdf(doc));
+    const woerter = wortkaesten(await buildDunningPdf(doc));
     const tabellenkopf = woerter.find((w) => w.text.toLowerCase() === "rechnungsdatum")!;
     const summe = woerter.find((w) => w.text.toLowerCase() === "offener")!;
     const tabelle = woerter.filter((w) => w.oben > tabellenkopf.oben && w.oben < summe.oben);

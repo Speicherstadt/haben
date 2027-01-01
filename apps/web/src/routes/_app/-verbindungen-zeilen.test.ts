@@ -286,6 +286,33 @@ describe("Verbindungen: „⋯ › Abruf einrichten“ (#3940)", () => {
   });
 });
 
+describe("Verbindungen: „⋯ › Bankgutschriften nachholen …“ (#2504)", () => {
+  const punkt = (psp: object, gesperrt = false) => {
+    const nachholenFragen = vi.fn();
+    const zugang = { art: "psp", verbindungId: "p-1" } as const;
+    const items = zeilenMenue({ key: "p-1", name: "PayPal", kontoId: null, kennung: "", abruf: "", offen: 0, status: null, zugang, fehler: null }, {
+      abruf: { finde: () => ({ psp }), zugangGesperrt: () => false, psp: { gesperrt, nachholenFragen } },
+      standard: null,
+      ausschliessen: null,
+      kannQuelle: false,
+    } as unknown as Parameters<typeof zeilenMenue>[1]);
+    return { item: items.find((i) => i.key === "nachholen"), nachholenFragen };
+  };
+  const mitZeitraum = { id: "p-1", nachholbar: { von: "2024-01-05", bis: "2026-12-30" } };
+
+  it("öffnet den Dialog der Verbindung und wartet, solange ein Abruf läuft", () => {
+    const { item, nachholenFragen } = punkt(mitZeitraum);
+    expect(item).toMatchObject({ label: "Bankgutschriften nachholen …", disabled: false });
+    item?.onSelect?.();
+    expect(nachholenFragen).toHaveBeenCalledWith(mitZeitraum);
+    expect(punkt(mitZeitraum, true).item?.disabled).toBe(true);
+  });
+
+  it("fehlt, wo es keinen Zeitraum zum Nachholen gibt, etwa bei Stripe", () => {
+    expect(punkt({ id: "p-1", nachholbar: null }).item).toBeUndefined();
+  });
+});
+
 describe("Verbindungen: Konten über Vivid (#2478)", () => {
   const vivid = (teil: object = {}) => ({
     id: "v-1",
