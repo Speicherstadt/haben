@@ -69,13 +69,20 @@ export async function markDispatched(actor: string, input: ManualDispatchInput, 
 
 /**
  * Beim Übernehmen einer wartenden Datei, in der Transaktion, die bucht: die gemeldete Markierung an der neuen Rechnung.
- * Storno und Korrektur bekommen keine.
+ * Storno und Korrektur bekommen keine, eine Rechnung mit offener geplanter E-Mail auch nicht.
  */
 export async function meldungMarkieren(tx: Tx, invoiceId: string, angaben: Record<string, unknown> | null): Promise<void> {
   if (!angaben?.sentOn) return;
   const { sentOn, sentChannel } = versandMeldungSchema.parse(angaben);
   const [invoice] = await tx.select({ kind: schema.invoices.kind }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
   if (invoice?.kind !== "rechnung") return;
+  // Wie in markDispatched. Hier ohne Fehler: Das Einliefern und das Übernehmen gelingen trotzdem, nur unmarkiert
+  const geplant = await lockOpen(tx, { kind: "rechnung", id: invoiceId }).catch((error) => {
+    // lockOpen wirft, solange gesendet wird oder der Versand ungeklärt ist
+    if (error instanceof MailError) return true;
+    throw error;
+  });
+  if (geplant) return;
   await tx.insert(dispatches).values({ invoiceId, sentOn, channel: sentChannel }).onConflictDoNothing({ target: dispatches.invoiceId });
 }
 
