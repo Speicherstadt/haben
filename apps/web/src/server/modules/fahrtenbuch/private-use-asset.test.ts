@@ -13,13 +13,17 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     documents = await import("../belege/documents.ts");
   });
 
-  /** Gebuchter Beleg über den Kauf einer Anlage oder nachträgliche Kosten an `assetId` */
-  async function purchase(net: number, documentDate: string, { assetId, taxRate = 1900 }: { assetId?: string; taxRate?: number } = {}) {
+  /** Gebuchter Beleg über den Kauf einer Anlage, die erste Rechnung einer Anlage im Bau (`imBau`) oder nachträgliche Kosten an `assetId` */
+  async function purchase(
+    net: number,
+    documentDate: string,
+    { assetId, taxRate = 1900, imBau = false }: { assetId?: string; taxRate?: number; imBau?: boolean } = {},
+  ) {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 10, 92, assetId ? 38 : 39, taxRate / 100]);
     const document = await documents.uploadDocument(actor, { bytes, filename: "rechnung.jpg" });
     await documents.updateDocument(actor, document.id, {
       ...{ supplierName: "Autohaus GmbH", supplierUstId: "", invoiceNumber: "K-1", documentDate, dueDate: null, payment: "bank", note: "" },
-      asset: { name: "Kombi", kind: "kfz", method: "linear", usefulLifeMonths: 72, ...(assetId ? { assetId } : {}) },
+      asset: { name: "Kombi", kind: "kfz", method: "linear", usefulLifeMonths: 72, ...(assetId ? { assetId } : imBau ? { underConstruction: true } : {}) },
       amounts: [],
       positions: [{ category: "anlage", taxRate, net, description: "Kombi", assetNumber: null }],
     });
@@ -90,6 +94,24 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     // AfA (36.000 € + 6.000 €) ÷ 72 × 3 = 1.750 €; Umsatzsteuer: Februar und März je 6.000 € ÷ 60 = 200 €, mit Kauf 1.800 € dazu
     expect(await m.log.previewPrivateUse(quarter(id), today)).toMatchObject({ depreciation: 175_000, acquisition: 200_000 });
     expect(await m.log.previewPrivateUse(quarter(id, { inputVat: false }), today)).toMatchObject({ depreciation: 175_000, acquisition: 20_000 });
+  });
+
+  it("rechnet und bucht keinen Privatanteil mit einer Anlage im Bau, auch nicht nach der Fertigstellung für das Jahr davor (#3466)", async () => {
+    await reset();
+    const documentId = await purchase(1_000_000, "2026-01-05", { imBau: true });
+    const [imBau] = await m.sql`select id from assets where document_id = ${documentId}`;
+    const { id } = await vehicle("Kombi", { assetId: imBau!.id as string });
+    const meldung = "„Kombi“ ist 2026 noch im Bau. Einen Privatanteil mit der Anlage gibt es erst ab dem Jahr der Fertigstellung.";
+    await expect(m.log.previewPrivateUse(quarter(id), today)).rejects.toThrow(meldung);
+    await expect(book(quarter(id))).rejects.toThrow(meldung);
+    expect(await m.sql`select id from trip_log_postings`).toEqual([]);
+
+    await m.books.completeAsset(actor, imBau!.id as string, { date: "2027-01-10", kind: "kfz", method: "linear", usefulLifeMonths: 72 }, today);
+    await expect(book(quarter(id))).rejects.toThrow(meldung);
+    const april = "2027-04-15";
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2027-02-10", endDate: "2027-02-10", kind: "privat", startKm: 14_000, endKm: 15_000 }, april);
+    // 10.000 € ÷ 72 × 3 Monate ab Januar 2027
+    expect(await m.log.previewPrivateUse(quarter(id, { year: 2027 }), april)).toMatchObject({ depreciation: 41_667 });
   });
 
   it("wartet auf eine laufende Änderung der Anlage und lehnt danach neben der 1-%-Regel ab", async () => {
