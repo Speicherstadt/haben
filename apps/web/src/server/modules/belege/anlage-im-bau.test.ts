@@ -376,6 +376,14 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await buchhaltung.completeAsset(actor, id, { ...FERTIG, kind: "kfz", method: "degressiv", usefulLifeMonths: 72 }, SPAETER);
   });
 
+  it("nimmt die AfA für Elektrofahrzeuge auch nach der Fertigstellung nicht an (§ 7 Abs. 2a EStG: nur angeschaffte)", async () => {
+    await reset();
+    const { id } = await imBau();
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, kind: "kfz" }, SPAETER);
+    await expect(buchhaltung.updateAsset(actor, id, { name: "Spezialanhänger", method: "elektro" })).rejects.toThrow(/§ 7 Abs\. 2a EStG/);
+    expect((await zeileIm(id, 2027)).method).toBe("linear");
+  });
+
   it("lehnt die Fertigstellung ab, wenn der IAB nicht mehr passt", async () => {
     await reset();
     const { id } = await imBau();
