@@ -114,6 +114,20 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     expect(await m.log.previewPrivateUse(quarter(id, { year: 2027 }), april)).toMatchObject({ depreciation: 41_667 });
   });
 
+  it("verteilt alle Herstellungskosten ab der Fertigstellung auf fünf Jahre, nicht je Rechnung ab ihrem Tag (#3466)", async () => {
+    await reset();
+    const documentId = await purchase(1_000_000, "2026-01-05", { imBau: true });
+    const [imBau] = await m.sql`select id from assets where document_id = ${documentId}`;
+    await purchase(500_000, "2026-03-10", { assetId: imBau!.id as string });
+    const { id } = await vehicle("Kombi", { assetId: imBau!.id as string });
+    await m.books.completeAsset(actor, imBau!.id as string, { date: "2027-06-10", kind: "kfz", method: "linear", usefulLifeMonths: 72 }, "2027-06-10");
+
+    const q4 = "2032-01-15";
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2031-11-10", endDate: "2031-11-10", kind: "privat", startKm: 14_000, endKm: 15_000 }, q4);
+    // Berichtigungszeitraum Juni 2027 bis Mai 2032 (§ 10 Abs. 4 Satz 1 Nr. 2, § 15a Abs. 1 UStG): 15.000 € ÷ 60 × 3 Monate
+    expect(await m.log.previewPrivateUse(quarter(id, { year: 2031, month: 44 }), q4)).toMatchObject({ acquisition: 75_000 });
+  });
+
   it("wartet auf eine laufende Änderung der Anlage und lehnt danach neben der 1-%-Regel ab", async () => {
     await reset();
     const asset = await m.books.createAsset(actor, kombiAsset);
