@@ -201,6 +201,7 @@ export async function billServiceEntries(actor: string, input: BillingInput, tod
     const articles = new Map(entries.flatMap((e) => (e.article ? [[e.article.id, e.article] as const] : [])));
     const draft: DraftInput = {
       ...vorgaben,
+      dateOnFinalize: true,
       serviceFrom: preview.from,
       serviceTo: preview.to,
       lines: mitFestemSatz(billingLines(preview, articles, language, taxRate, priceModeFor(taxTreatment)), taxTreatment),

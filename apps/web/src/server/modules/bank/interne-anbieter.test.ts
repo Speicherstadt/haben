@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * INTERNAL_PROVIDERS fällt offen aus: Fehlt eine Anbindung, nimmt der REST-Import Lieferungen in ihre Quelle an
  * (#306; PayPal und Stripe wurden so schon vergessen). Jede Anbindung bindet ihre Quelle mit einem festen Anbieter
  * an `storeBatch` (`binding: { provider: "…" }`); hier wird jede solche Stelle im Code gegen die Liste geprüft. Die
- * Zahlungsdienstleister mit Adapter binden mit dem Anbieter ihrer Verbindung (zahlungsdienstleister/abruf.ts, #1729): Dort
+ * Zahlungsdienstleister mit Adapter binden mit dem Anbieter ihrer Verbindung (zahlungsdienstleister/lieferung-speichern.ts, #1729): Dort
  * zählt jeder Adapter aus der Liste der Anbieter.
  */
 
@@ -39,7 +39,7 @@ describe("Interne Anbieter (#306)", () => {
   it("jeder Adapter eines Zahlungsdienstleisters steht in INTERNAL_PROVIDERS", () => {
     // Die gemeinsame Anbindung bindet mit dem Anbieter der Verbindung, nicht mit einem festen Text
     const ordner = join(modules, "zahlungsdienstleister");
-    expect(readFileSync(join(ordner, "abruf.ts"), "utf8")).toMatch(/binding:\s*\{\s*provider:\s*row\.provider/);
+    expect(readFileSync(join(ordner, "lieferung-speichern.ts"), "utf8")).toMatch(/binding:\s*\{\s*provider:\s*row\.provider/);
     // Jeder Adapter (`PspAdapter<…> = { provider: "…"`) gehört in die Liste
     const anbieter = readdirSync(ordner)
       .filter((datei) => datei.endsWith(".ts") && !datei.endsWith(".test.ts"))

@@ -45,6 +45,10 @@ const richtungText = (dir: "auf" | "ab") => (dir === "ab" ? "absteigend" : "aufs
 const formatText = (c: { leitwegId: string | null; defaultFormat: InvoiceFormat | null }) =>
   c.leitwegId ? "XRechnung (Leitweg-ID)" : c.defaultFormat ? FORMAT_LABEL[c.defaultFormat] : "wie in den Einstellungen";
 
+/** Merkmal hinter dem Namen: Jeder Kontakt hat mindestens eine Rolle, darum steht es in jeder Zeile (#4340) */
+const rolleText = (c: { isCustomer: boolean; isSupplier: boolean }) =>
+  c.isCustomer && c.isSupplier ? "Kunde und Lieferant" : c.isSupplier ? "Lieferant" : "Kunde";
+
 const ROLE_FILTERS = [
   { label: "Alle", role: undefined },
   { label: "Kunden", role: "kunde" },
@@ -93,8 +97,7 @@ function KontaktTabelle() {
       {sorted.map((contact) => (
         <Link key={contact.id} to="/kontakte/$id" params={{ id: contact.id }} className="table-row contact-cols">
           <div style={{ minWidth: 0 }}>
-            <span className="row-title">{contact.name}</span> {contact.isSupplier && <Trait>{contact.isCustomer ? "Kunde und Lieferant" : "Lieferant"}</Trait>}{" "}
-            {contact.archivedAt && <Trait>archiviert</Trait>}
+            <span className="row-title">{contact.name}</span> <Trait>{rolleText(contact)}</Trait> {contact.archivedAt && <Trait>archiviert</Trait>}
             <TagList tags={contact.tags} row />
             {contact.kundennummer && (
               <span className="small muted mono" style={{ display: "block" }}>

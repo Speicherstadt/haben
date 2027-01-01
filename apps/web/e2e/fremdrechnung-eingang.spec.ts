@@ -1,3 +1,8 @@
+import { formatLongDate } from "../src/lib/format.ts";
+import { receiptJpeg } from "./belegbild.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
+import { waehleKategorie } from "./kategorie.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -8,7 +13,7 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { day } from "./daten.ts";
-import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, enterFreeText, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
@@ -307,8 +312,8 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
               buyer: kaeufer,
               lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_513, taxRate: 1900 }],
             }),
-            issueDate: day(-3),
-            dueDate: day(11),
+            issueDate: nummer === "EI-1" ? day(-3) : day(52),
+            dueDate: nummer === "EI-1" ? day(11) : day(66),
             serviceFrom: day(-3),
             serviceTo: day(-3),
           })
@@ -334,6 +339,7 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
     await expect(dialog).toContainText("59,80 €");
     await expect(dialog).toContainText(`EI-1 · ${kunde.name} · 19 % USt · 29,90 €`);
     await expect(dialog).toContainText("Eine weitere braucht das Formular");
+    await expect(dialog).toContainText(formatLongDate(day(52)));
     expect(await axeVerstoesse(page)).toEqual([]);
     expect(await sql`select count(*)::int as n from invoices where number like 'EI-%'`).toEqual([{ n: 0 }]);
     await dialog.getByRole("button", { name: "Übernehmen" }).click();
@@ -525,6 +531,62 @@ test("Reine E-Rechnung: in „Zu übernehmen“ ansehen, in der Liste direkt her
   const herunterladen = page.waitForEvent("download");
   await page.getByRole("link", { name: /^XML herunterladen: RE-2026\/0815/ }).click();
   expect(readFileSync(await (await herunterladen).path(), "utf8")).toBe(fixture);
+});
+
+test("Auffällige Tage am Beleg und beim Festschreiben einer Rechnung (#4416)", async ({ browser }) => {
+  await gehe(page, "/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "daten.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Mobilfunk") }]);
+  await page
+    .getByRole("link", { name: /daten\.jpg/ })
+    .first()
+    .click();
+  await page.getByLabel("Lieferant", { exact: true }).fill("Mobilfunk");
+  await page.getByLabel("Rechnungsnummer").fill("MF-4416");
+  const tag = page.getByLabel("Belegdatum", { exact: true });
+  await tag.fill("2006-05-01");
+  await expect(tag).toHaveAccessibleDescription(/1\. Mai 2006/);
+  await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
+  await nettoEintragen(page, "38,57");
+  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { name: "Mobilfunk" })).toBeVisible();
+  await gehe(page, "/belege");
+  const zeile = page.getByRole("link", { name: /MF-4416/ }).first();
+  await expect(zeile).toBeVisible();
+  await expect(zeile).toContainText("Datum prüfen");
+  await expect(zeile).not.toContainText("Zu prüfen");
+  await zeile.click();
+  const formular = page.locator("#beleg-form");
+  await expect(formular).toBeVisible();
+  await expect(tag).toHaveAccessibleDescription(/1\. Mai 2006/);
+  const buchen = page.getByRole("button", { name: "Buchen", exact: true });
+  await buchen.click();
+  const dialog = page.getByRole("dialog", { name: "Beleg buchen?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("1. Mai 2006");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await tag.fill(day(45));
+  await buchen.click();
+  await expect(dialog).toContainText(formatLongDate(day(45)));
+  await dialog.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true })).toHaveCount(0);
+
+  await gehe(page, "/rechnungen/neu");
+  await kundeWaehlen(page, KUNDE);
+  await page.getByLabel("Rechnungsdatum").fill(day(65));
+  await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("90,00");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  const frage = page.getByRole("dialog", { name: "Rechnung festschreiben?" });
+  await expect(frage).toBeVisible();
+  await expect(frage).toContainText(formatLongDate(day(65)));
+  await frage.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30000 });
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

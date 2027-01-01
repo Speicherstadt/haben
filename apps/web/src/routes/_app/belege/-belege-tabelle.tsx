@@ -86,6 +86,7 @@ function BelegZeile({
             abgelegtGrund={doc.abgelegtGrund}
             inVorlage={doc.inVorlage}
             kursMonat={doc.kursMonat}
+            datumPruefen={doc.datumPruefen}
           />
         </div>
       </Link>

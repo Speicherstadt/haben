@@ -76,6 +76,18 @@ describe("PayPalClient", () => {
     ]);
   });
 
+  it("fragt auf Wunsch nur nach einem Ereigniscode, in jedem Fenster und auf jeder Seite; sonst nach allen (#2504)", async () => {
+    const { calls, client } = api({ pageSize: 2 });
+    const codes = () =>
+      calls.filter((c) => c.url.pathname === "/v1/reporting/transactions").map((c) => c.url.searchParams.getAll("transaction_type").join() || "alle");
+    await client().transactions("2026-09-01", "2026-10-31", "T0300");
+    expect(codes().length).toBeGreaterThan(2);
+    expect(new Set(codes())).toEqual(new Set(["T0300"]));
+    calls.length = 0;
+    await client().transactions("2026-10-01", "2026-10-31");
+    expect(new Set(codes())).toEqual(new Set(["alle"]));
+  });
+
   it("meldet sich mit Client-ID und Secret an, nutzt das Token weiter und liefert die Kontokennung", async () => {
     const { calls, client } = api();
     const c = client();

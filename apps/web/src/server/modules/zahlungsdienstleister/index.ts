@@ -7,6 +7,7 @@
  */
 export { ANBIETER, adapterFuer } from "./anbieter.ts";
 export { abrufen, type AbrufErgebnis, runDuePspSyncs, syncActor, type Zeitplanergebnis } from "./abruf.ts";
+export { bankgutschriftenNachholen, type NachgeholtErgebnis } from "./bankgutschriften.ts";
 export { PayPalError, setPayPalClientFactory } from "./paypal.ts";
 export { ZahlungsdienstleisterError } from "./psp-error.ts";
 export { RHYTHMEN, type Rhythmus } from "./regeln.ts";

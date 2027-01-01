@@ -17,6 +17,7 @@ const karte = (k: Partial<Kontokarte> = {}): Kontokarte => ({
   id: "giro",
   name: "Girokonto",
   gruppe: "banken",
+  closedOn: null,
   saldo: 1_234_56,
   saldoSeit: null,
   offen: 3,
@@ -49,6 +50,21 @@ const kacheln = (karten: Kontokarte[], alle = { konten: karten.length, saldo: nu
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 
 describe("Kacheln der Konten", () => {
+  it("zeigt nur laufende Konten einzeln und lässt alle Umsätze erreichbar (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30" });
+    const html = text(kacheln([karte(), alt]));
+    expect(html).not.toContain("Altes Konto");
+    expect(html).toContain("Girokonto");
+    expect(html).toContain("Alle Konten");
+    expect(kacheln([alt])).toBe("");
+  });
+
+  it("zeigt bei zwei stillgelegten Konten nur „Alle Konten“ (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30", offen: 0 });
+    const zweit = karte({ id: "zweit", name: "Zweitkonto", closedOn: "2026-10-31", offen: 0 });
+    expect(text(kacheln([alt, zweit]))).toBe("|Alle Konten|2 Konten|");
+  });
+
   it("nennen Name, Zeit, Saldo und offene Umsätze", () => {
     expect(text(kacheln([karte()]))).toBe("|Girokonto|aktualisiert |06:00|1.234,56\u00a0€|3 offen|");
   });

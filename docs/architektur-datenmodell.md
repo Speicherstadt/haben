@@ -129,8 +129,8 @@ Geschützte Tabellen und solche, deren Löschen das Audit-Log aufzeichnet, lehne
 | `bank_statement_cancellations` | Storno eines festgeschriebenen Kontoauszugs, höchstens eines | nur anhängen, versiegelt, Audit, kein `TRUNCATE` |
 | `bank_manual_entries` | Von Hand eingetragener Umsatz: Umsatz aus einem eigenen Import im Format `hand`, wer und wann; ein Storno als Gegenzeile mit `reverses_id` | nur anhängen, Trigger prüft Import „hand“ und beim Storno gleiches Konto, gleichen Tag und Gegenbetrag; höchstens ein Storno je Eintrag; Audit |
 | `bank_manual_entry_references` | Fundstelle eines Eintrags auf dem Kontoauszug oder in der Kontoübersicht des Zahlungsdienstleisters, bis 200 Zeichen; je Nachtrag eine Zeile, es gilt die letzte | nur anhängen, Audit |
-| `import_sources` | Quellenbindung des Importvertrags: Konto, Kennung beim Anbieter und Stichtag (erster Tag, den die Quelle liefert, gesetzt mit der Bindung), eindeutig je Anbieter und Kennung | nur anhängen, Audit |
-| `import_batches` | Angenommene Lieferungen mit Prüfwert, Fenster, offenen Ereignissen, nachweislich mehrfach vergebenen Enable-Banking-Referenzen und dem Abrufstand danach | nur anhängen, Audit |
+| `import_sources` | Quellenbindung des Importvertrags: Konto, Kennung beim Anbieter und Stichtag (erster Tag, den die Quelle liefert, gesetzt mit der Bindung; nur nachgeholte PayPal-Bankgutschriften liegen davor), eindeutig je Anbieter und Kennung | nur anhängen, Audit |
+| `import_batches` | Angenommene Lieferungen mit Prüfwert, Fenster, offenen Ereignissen, nachweislich mehrfach vergebenen Enable-Banking-Referenzen und dem Abrufstand danach (leer bei nachgeholten Bankgutschriften) | nur anhängen, Audit |
 | `import_movements` | Quellenidentität: Ereignis und Komponente mit buchungsrelevantem Kern, den gelieferten Referenzen und dem Umsatz in `bank_transactions` | nur anhängen, Audit |
 | `import_conflicts` | Konflikt im Abruf | nur anhängen, Audit |
 | `import_resolutions` | Entscheidung zu einem Konflikt, genau eine: bisherigen behalten oder als weiteren Umsatz übernehmen (dann mit dem neuen Umsatz) | nur anhängen, Audit |

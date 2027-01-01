@@ -206,6 +206,7 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     bankverbindungId: lastschrift ? null : bankverbindungId || null,
     letterheadProfileId: editor.letterheadProfileId || null,
     issueDate,
+    dateOnFinalize: kind === "rechnung" && editor.dateOnFinalize,
     serviceFrom: serviceFrom || null,
     serviceTo: serviceTo || null,
     paymentTermDays: termValid ? term : initial.paymentTermDays,

@@ -10,7 +10,7 @@ Mit einer Auftragsbestätigung hältst du fest, was dein Kunde bestellt hat. [Li
 
 ## Anlegen
 
-Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)), und ein gespeichertes PDF.
+Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)), und ein gespeichertes PDF, das ihre Seite zeigt.
 
 Sie bucht nichts und erzeugt keine Rechnung. Eine festgeschriebene Auftragsbestätigung lässt sich weder ändern noch löschen.
 

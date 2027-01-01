@@ -18,6 +18,13 @@ export const beimKunden = ({ mails, manualDispatch, invoice }: Pick<Detail, "mai
   versendet(mails) || manualDispatch !== null || invoice.lexofficeVoucherId !== null || invoice.externalSource === "fremdsystem";
 
 /**
+ * Ob sich „Als versendet markieren …“ anbietet (#4488, #4555): auch bei einer Rechnung aus einem Fremdsystem, die schon als
+ * beim Kunden gilt (beimKunden), aber nicht bei einer beim Umzug übernommenen
+ */
+export const markierbar = ({ mails, manualDispatch, invoice }: Pick<Detail, "mails" | "manualDispatch" | "invoice">) =>
+  invoice.kind === "rechnung" && !versendet(mails) && manualDispatch === null && invoice.lexofficeVoucherId === null;
+
+/**
  * Der eine nächste Schritt einer festgeschriebenen Rechnung, dessen Knopf `btn-primary` trägt (DESIGN.md, Knöpfe; #2113).
  * Überfällig mit Mahnwesen: mahnen, auch wenn die Rechnung nicht per E-Mail ging, denn sie kann auf anderem Weg beim Kunden
  * sein. Sonst senden, solange die Rechnung offen und noch nicht beim Kunden ist (beimKunden); Storno und Korrektur gehen

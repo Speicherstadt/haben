@@ -34,6 +34,7 @@ export * from "./positionsgruppen.ts";
 export * from "./reihenfolge.ts";
 export * from "./zahlungsplan.ts";
 export * from "./posting.ts";
+export * from "./bank-dateiabgleich.ts";
 export * from "./bank-sachkonto.ts";
 export * from "./reverse-charge-in.ts";
 export * from "./kontenaenderungen.ts";

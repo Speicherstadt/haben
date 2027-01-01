@@ -1,5 +1,5 @@
 {
-  "id": "3725064d-b7c8-4e92-9c13-fa3e0b0232b5",
+  "id": "cae58c2e-5542-43ae-800d-0468ffee6573",
   "prevId": "3a746ff1-87e7-4dd1-bf84-b97149958d9a",
   "version": "7",
   "dialect": "postgresql",
@@ -17044,6 +17044,12 @@
           "notNull": true,
           "default": "'draft'"
         },
+        "date_on_finalize": {
+          "name": "date_on_finalize",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "number": {
           "name": "number",
           "type": "text",
@@ -22508,12 +22514,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "order_confirmation_id": {
-          "name": "order_confirmation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "contact_id": {
           "name": "contact_id",
           "type": "uuid",
@@ -22612,19 +22612,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_order_confirmation_id_order_confirmations_id_fk": {
-          "name": "mail_log_order_confirmation_id_order_confirmations_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "order_confirmations",
-          "columnsFrom": [
-            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"

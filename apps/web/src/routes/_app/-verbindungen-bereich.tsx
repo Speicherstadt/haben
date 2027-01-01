@@ -192,7 +192,7 @@ function useKontoAktionen(data: VerbindungenDaten, setDialog: (dialog: KontoDial
   return {
     ausschliessen: (id: string) => nachPruefung("ausschliessen", id, data.excludeBlockedBy[id]),
     stilllegen: (id: string) => nachPruefung("stilllegen", id, data.closeStates[id]?.blocker),
-    // Erst ab zwei Konten gibt es etwas zu wählen; stillgelegte stehen auch auf der Bankseite
+    // „Alle Konten“ umfasst auch stillgelegte Konten.
     standard: data.accounts.length + data.closedAccounts.length > 1 ? standard : null,
   };
 }

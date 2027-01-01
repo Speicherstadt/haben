@@ -100,7 +100,7 @@ export {
   sendQuoteMail,
   sendQuoteReminderMail,
 } from "./invoice-mail.ts";
-export { hatOffeneRechnungen, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
+export { uebersichtAmKontakt, offeneRechnungen, offeneRechnungenPdf } from "./offene-rechnungen.ts";
 export { dismissUndelivered, type UndeliveredDocument, type UndeliveredMail, undeliveredMails, undeliveredMailsOf } from "./undelivered-mail.ts";
 export { mailsForContact, offeneRechnungenMailDraft, sendOffeneRechnungenMail, uebersichtGesendet, uebersichtMailSchema } from "./offene-rechnungen-mail.ts";
 export {

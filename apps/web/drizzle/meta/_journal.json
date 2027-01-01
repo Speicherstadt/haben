@@ -4968,8 +4968,15 @@
     {
       "idx": 709,
       "version": "7",
-      "when": 1798744632313,
-      "tag": "0709_mail_auftragsbestaetigung",
+      "when": 1798701746878,
+      "tag": "0709_rechnungsdatum_festschreiben",
+      "breakpoints": true
+    },
+    {
+      "idx": 710,
+      "version": "7",
+      "when": 1798762304118,
+      "tag": "0710_mail_auftragsbestaetigung",
       "breakpoints": true
     }
   ]

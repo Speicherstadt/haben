@@ -14,6 +14,8 @@ Fragt ein Kunde, was noch offen ist, schickst du ihm alles auf einem Blatt: Auf 
 
 Den Knopf gibt es, sobald eine Rechnung des Kunden offen ist, auch vor der Fälligkeit.
 
+Bei einem [Sammelkontakt](rechnungen-fremdsystem-kunden.md#buchung-und-mahnung) entfallen die Übersicht und der Link **Gesendete Übersichten**, weil das Blatt Rechnungen verschiedener Kunden mischen könnte. Nimmst du den Haken bei **Sammelkontakt** heraus, gilt das weiter, solange ein offener Posten einen eigenen Empfänger trägt.
+
 - **Inhalt:** je Rechnung Nummer, Datum, Fälligkeit, Betrag, was schon beglichen ist, und der offene Rest; Überfälliges ist gekennzeichnet.
 
     Darunter steht die Summe; in Euro entspricht sie den offenen Beträgen der Rechnungsliste. Entwürfe und Ausgebuchtes fehlen, eine nicht verrechnete Korrektur oder Erstattung steht mit Minus darin.

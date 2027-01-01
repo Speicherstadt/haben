@@ -70,3 +70,23 @@ describe("Meldung für Zeilen nach dem letzten Tag eines stillgelegten Kontos (#
     });
   });
 });
+
+describe("Meldung zur ersten Datei eines Kontos (#4420)", () => {
+  const ersterImport = { anzahl: 3, von: "2026-09-21", bis: "2026-09-29", summe: 27310, salden: { davor: 100000, danach: 127310 } };
+  const meldung = (daten: typeof ersterImport | (Omit<typeof ersterImport, "salden"> & { salden: null })) =>
+    importMessages({ ...importe, ersterImport: daten })[1];
+
+  it("nennt Anzahl, Zeitraum, Summe und beide Kontostände und bittet um den Vergleich", () => {
+    expect(meldung(ersterImport)).toEqual({
+      tone: "info",
+      text: "auszug.csv: Erster Import für Musterkonto: 3 Umsätze vom 21.09.2026 bis 29.09.2026, zusammen 273,10\u00a0€. Kontostand vor dem 21.09.2026: 1.000,00\u00a0€ (berechnet), danach 1.273,10\u00a0€. Vergleiche die Zahlen mit deiner Bank: Beim ersten Import erkennt Haben fehlende Umsätze nicht immer.",
+    });
+  });
+
+  it("bittet ohne passenden Endsaldo, Anzahl und Summe zu vergleichen", () => {
+    expect(meldung({ ...ersterImport, anzahl: 1, bis: "2026-09-21", summe: -1500, salden: null })).toEqual({
+      tone: "info",
+      text: "auszug.csv: Erster Import für Musterkonto: 1 Umsatz vom 21.09.2026, zusammen -15,00\u00a0€. Vergleiche Anzahl und Summe mit deiner Bank: Ohne passenden Kontostand in der Datei erkennt Haben fehlende Umsätze nicht.",
+    });
+  });
+});

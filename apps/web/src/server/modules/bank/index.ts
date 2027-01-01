@@ -259,6 +259,7 @@ export { bankCsvMappingSchema, csvZuordnungSchema, importCsvZuordnung, importSta
 export { klaerungView, openConflicts, recordRefusedBatch, resolveConflict, resolveConflictSchema } from "./import-konflikt.ts";
 export { cutoverDates } from "./andere-importe.ts";
 export { eventKey, storeBatch, type BatchResult, type StoreBatchInput } from "./import-batch.ts";
+export { bankgutschriftenSpeichern, type NachgeholteBankgutschriften } from "./paypal-nachholen.ts";
 export {
   addExternalSource,
   boundAccountIds,
