@@ -99,9 +99,11 @@ Ging eine Rechnung mit deinem eigenen Mailprogramm, per Post oder persönlich zu
 1. Auf der Seite der Rechnung unter **Versand** den Pfeil neben **Rechnung senden** öffnen und **Als versendet markieren …** wählen.
 2. Datum (vorgeschlagen ist heute) und Weg wählen, auf Wunsch eine interne Notiz wie „Einschreiben“.
 
+Verschickt ein anderes Programm deine Rechnungen, kann es das [über die REST-API melden](api-festschreiben.md#versand-melden).
+
 Danach ist **Rechnung senden** nicht mehr der [nächste Schritt](rechnungen-liste.md#der-nächste-schritt), und die Liste zeigt einen Papierflieger mit Weg und Datum. **Markierung aufheben** nimmt sie jederzeit zurück; beides steht im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll).
 
-Das geht nur bei festgeschriebenen Rechnungen, die Haben noch nicht per E-Mail gesendet hat, auch bei denen [aus einem Fremdsystem](rechnungen-fremdsystem.md), nicht bei [aus dem Umzug übernommenen](rechnungen-fremdsystem.md#übernommene-rechnungen-aus-dem-umzug) und nicht bei Angebot, Storno, Korrektur und Mahnung. Ist noch eine E-Mail [geplant](#später-senden), nimm sie zuerst mit **Versand zurücknehmen** zurück; ging die geplante nicht hinaus, klick zuerst auf **Meldung verwerfen**.
+In Haben geht das nur bei festgeschriebenen Rechnungen, die Haben noch nicht per E-Mail gesendet hat, auch bei denen [aus einem Fremdsystem](rechnungen-fremdsystem.md), nicht bei [aus dem Umzug übernommenen](rechnungen-fremdsystem.md#übernommene-rechnungen-aus-dem-umzug) und nicht bei Angebot, Storno, Korrektur und Mahnung. Ist noch eine E-Mail [geplant](#später-senden), nimm sie zuerst mit **Versand zurücknehmen** zurück; ging die geplante nicht hinaus, klick zuerst auf **Meldung verwerfen**.
 
 ## Später senden
 

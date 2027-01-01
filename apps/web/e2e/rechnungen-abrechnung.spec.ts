@@ -568,7 +568,7 @@ test("Als versendet markieren: ohne E-Mail beim Kunden, Zeichen in der Liste, Ma
 
   // Der Auslöser ist weg: Der Fokus geht auf die Meldung
   await expect(bereich.getByRole("status").filter({ hasText: "ist markiert: per Post versendet am" })).toBeFocused();
-  await expect(bereich).toContainText("Von Hand markiert · Einschreiben");
+  await expect(bereich).toContainText("Als versendet markiert · Einschreiben");
   await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
   await expect(bereich.getByRole("button", { name: "Anders versendet" })).toHaveCount(0);
   await expect(hauptaktionen).toHaveCount(0);

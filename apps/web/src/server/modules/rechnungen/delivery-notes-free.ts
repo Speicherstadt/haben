@@ -1,5 +1,6 @@
 import {
   DELIVERY_NOTE_FOOTER_MAX,
+  DELIVERY_NOTE_INTRO_MAX,
   inMillis,
   invoiceLineInputSchema,
   ITEM_NUMBER_MAX,
@@ -54,6 +55,8 @@ export const freeDeliveryNoteDraftSchema = z
   .strictObject({
     issueDate: date,
     deliveryDate: date,
+    /** Kopftext über den Positionen; fehlt = bleibt, neu der Standard-Textbaustein */
+    intro: z.string().max(DELIVERY_NOTE_INTRO_MAX).optional(),
     note: z.string().max(DELIVERY_NOTE_FOOTER_MAX),
     /** null = die des Empfängers */
     deliveryAddress: deliveryAddressSchema.nullable(),
@@ -130,6 +133,7 @@ async function finalInvoiceOf(q: Db | Tx, id: string) {
 export interface NewInvoiceDeliveryNote {
   issueDate?: string;
   deliveryDate?: string;
+  intro?: string;
   note?: string;
   /** fehlt = die der Rechnung, null = die des Kunden */
   deliveryAddress?: z.output<typeof deliveryAddressSchema> | null;
@@ -157,7 +161,7 @@ export async function createInvoiceDeliveryNoteDraft(
       (await tx.select().from(schema.invoiceLines).where(eq(schema.invoiceLines.invoiceId, invoiceId)).orderBy(asc(schema.invoiceLines.position))).filter(
         (line) => !line.deductionOf,
       );
-    const { fuss } = await standardTexte("lieferschein", invoice.seller.profil?.id, tx);
+    const { kopf, fuss } = await standardTexte("lieferschein", invoice.seller.profil?.id, tx);
     const [row] = await tx
       .insert(schema.deliveryNoteDrafts)
       .values({
@@ -165,6 +169,7 @@ export async function createInvoiceDeliveryNoteDraft(
         ...(invoice.contactId ? { contactId: invoice.contactId } : { recipient: recipientFrom(invoice.buyer) }),
         issueDate: input.issueDate ?? today,
         deliveryDate: input.deliveryDate ?? invoice.serviceTo ?? invoice.serviceFrom ?? invoice.issueDate,
+        intro: input.intro ?? kopf,
         note: input.note ?? fuss,
         deliveryAddress: input.deliveryAddress === undefined ? invoice.deliveryAddress : input.deliveryAddress,
         lines: await freeLines(tx, lines),
@@ -223,6 +228,6 @@ export async function freeDraftContent(q: Db | Tx, draft: Draft) {
         subtotalAfter: line.subtotalAfter ?? false,
       })),
     },
-    draft.note,
+    draft,
   );
 }

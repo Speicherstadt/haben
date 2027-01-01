@@ -768,7 +768,7 @@ test("Als versendet markieren: auch bei einer Rechnung aus dem Fremdsystem, „S
   await dialog.getByRole("button", { name: "Als versendet markieren" }).click();
 
   await expect(bereich.getByRole("status").filter({ hasText: "ist markiert: per Post versendet am" })).toBeFocused();
-  await expect(bereich).toContainText("Von Hand markiert");
+  await expect(bereich).toContainText("Als versendet markiert");
   await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
   await expect(bereich.getByRole("button", { name: "Anders versendet" })).toHaveCount(0);
   expect(await axeVerstoesse(page)).toEqual([]);

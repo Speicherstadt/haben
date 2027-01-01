@@ -278,7 +278,7 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     await gehe(page, "/rechnungen");
     const karte = page.getByRole("region", { name: "Zu übernehmen" });
     await expect(karte.getByText("REST-API · Webshop-Anbindung")).toBeVisible();
-    await karte.getByRole("button", { name: "Übernehmen API-1" }).click();
+    await karte.getByRole("button", { name: /^Übernehmen .*API-1/ }).click();
     await expect(page.getByText("Über die REST-API (Webshop-Anbindung):")).toContainText("Rechnung-API-1.pdf");
     await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("API-1");
     await expect(page.getByLabel("Netto 1 (€)")).toHaveValue("100,00");
@@ -587,6 +587,46 @@ test("Auffällige Tage am Beleg und beim Festschreiben einer Rechnung (#4416)", 
   await expect(frage).toContainText(formatLongDate(day(65)));
   await frage.getByRole("button", { name: "Festschreiben" }).click();
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30000 });
+});
+
+test("Über die API gemeldeter Versand: Nach dem Übernehmen ist die Rechnung als versendet markiert (#4536)", async () => {
+  await gehe(page, "/einstellungen?bereich=ki");
+  const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await zugang.isChecked())) await zugang.click();
+  await expect(zugang).toBeChecked();
+  const form = page.getByRole("form", { name: "Neues Token" });
+  await form.getByLabel("Name").fill("Webshop");
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
+  await rechte.getByRole("checkbox", { name: /rechnungen:extern/ }).check();
+  await sitzungAuffrischen("fremdrechnung-eingang");
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const headers = { Authorization: `Bearer ${await page.getByLabel(/Token für „Webshop“/).inputValue()}` };
+
+  const eingeliefert = await page.request.post("/api/v1/rechnungen/extern", {
+    headers,
+    multipart: { datei: { name: "Rechnung-VS-1.pdf", mimeType: "application/pdf", buffer: await fremdesPdf(page, "VS-1") } },
+  });
+  expect(eingeliefert.status()).toBe(201);
+  const { id } = (await eingeliefert.json()) as { id: string };
+  const gemeldet = await page.request.post(`/api/v1/rechnungen/extern/${id}/versendet`, { headers, data: { sentOn: day(-1), sentChannel: "post" } });
+  expect(gemeldet.status()).toBe(200);
+
+  await gehe(page, "/rechnungen");
+  await page
+    .getByRole("region", { name: "Zu übernehmen" })
+    .getByRole("button", { name: /^Übernehmen .*VS-1/ })
+    .click();
+  await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+  await angabenEintragen("VS-1");
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+
+  const bereich = page.getByRole("region", { name: "Versand" });
+  await expect(bereich).toContainText("Als versendet markiert");
+  await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

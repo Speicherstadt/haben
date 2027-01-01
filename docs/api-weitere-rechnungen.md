@@ -27,6 +27,7 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
     - `taxes` mit `rate` in Basispunkten (0, 700 oder 1900), `net` und `tax` in Cent, jeden Satz einmal;
     - für den Bankabgleich `buyerOrderReference` (Bestellnummer, BT-13) und `sellerOrderReference` (Auftragsnummer, BT-14) mit höchstens 100 Zeichen und `paymentReference` (Verwendungszweck, BT-83) mit höchstens 140;
     - `assetDisposal: true` für einen [Verkauf aus dem Anlagevermögen](rechnungen-steuerhinweise.md#verkauf-aus-dem-anlagevermögen);
+    - `sentOn` und `sentChannel`, wenn die Rechnung schon beim Kunden ist ([Versand melden](api-festschreiben.md#versand-melden));
     - `euConsumer` bei einem Kunden in einem anderen EU-Land, wie in [`taxDetails` eines Entwurfs](api-rechnungen.md#umsatzsteuer-und-gesamtumsatz);
     - `kost1` und `kost2`: Kennung einer [Kostenstelle](buchhaltung-kostenstellen.md) für die ganze Rechnung, etwa `PV_1`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins. Unbekannt oder archiviert ergibt `422` mit `angaben.kost1` bzw. `angaben.kost2` in `issues`, es wird nichts abgelegt.
 
@@ -40,9 +41,10 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
 
     Was schon beim Einliefern gegen die Übernahme spricht, steht in `hinweise`; ob die Rechnung inzwischen storniert oder ausgebucht ist, prüft erst die Übernahme.
 - **Vor dem Start:** Ebenso kommt ein Storno oder eine Rechnungskorrektur zu einer [Rechnung vor dem Start](rechnungen-fremdsystem-storno.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start); `art` ist `storno`, `storniert` und `korrigiert` bleiben leer, und ob Haben sie übernimmt, entscheidet erst das Formular unter **Zu übernehmen**. Nach der Übernahme meldet `GET /rechnungen/extern/{id}` sie mit `art: rechnung` und `invoiceId`.
-- **Antwort:** `201` mit `id`, `status` (`offen`), `art` (`rechnung`, `storno`, `korrektur` oder ohne E-Rechnung `unbekannt`), `storniert`, `korrigiert`, `hinweise` und `url`. Dieselbe Datei ein zweites Mal ergibt `200` mit dem vorhandenen Eintrag, auch wenn er schon übernommen oder verworfen ist.
+- **Antwort:** `201` mit `id`, `status` (`offen`), `art` (`rechnung`, `storno`, `korrektur` oder ohne E-Rechnung `unbekannt`), `storniert`, `korrigiert`, `hinweise` und `url`. Dieselbe Datei ein zweites Mal ergibt `200` mit dem vorhandenen Eintrag, auch wenn er schon übernommen oder verworfen ist; dessen `angaben` bleiben, wie sie sind.
 - **Stand:** `GET /rechnungen/extern/{id}` sagt, ob die Datei noch wartet (`offen`), übernommen ist (`uebernommen`, mit `invoiceId`; die Rechnung selbst liest `GET /rechnungen/{id}` mit `rechnungen:lesen`) oder verworfen (`verworfen`). `herkunft` ist `email`, `api`, `beleg` (aus einer im Beleg-Upload übernommenen Gutschrift) oder `upload` (in Haben [zu mehreren hochgeladen](rechnungen-fremdsystem.md#mehrere-auf-einmal)).
 - **Liste:** `GET /rechnungen/extern` liefert alle Einträge mit `id`, `status`, `filename`, `herkunft`, `invoiceId`, `createdAt` und `url`, die neuesten zuerst. `status` und `herkunft` grenzen ein; mit `status=offen` nennt `total`, wie viele noch warten. `art`, `storniert`, `korrigiert` und `hinweise` hat nur der einzelne Stand. Ein Token mit `rechnungen:extern` sieht damit auch die Dateinamen aus Postfach, Belegen und dem Hochladen in Haben.
+- **Versand:** Verschickt dein Programm die Mail erst nach dem Einliefern, [meldest du sie nach](api-festschreiben.md#versand-melden).
 - **Belegart:** `documentType` ist bei `GET /rechnungen` und `GET /rechnungen/{id}` `gutschrift` für eine übernommene [Gutschrift](rechnungen-fremdsystem-kunden.md#erhaltene-gutschrift) des Kunden, sonst `null`; `kind` bleibt `rechnung`.
 - **Verwendungszweck:** `GET /rechnungen` und `GET /rechnungen/{id}` nennen ihn als `paymentReference`. Bei eigenen Rechnungen ist er leer, und `POST /rechnungen` nimmt ihn nicht an: Deren E-Rechnung nennt als Verwendungszweck die Rechnungsnummer.
 

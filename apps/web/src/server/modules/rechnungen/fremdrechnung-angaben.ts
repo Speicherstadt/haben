@@ -5,6 +5,7 @@ import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
 import { gelieferteNummerSchema } from "./fremdsystem.ts";
 import { fremdReferenzAngaben, referenzenMitAngaben } from "./fremdrechnung-referenzen.ts";
 import { euConsumerSchema } from "./tax-details.ts";
+import { versandDatumSchema } from "./versand-datum.ts";
 
 /*
  * Angaben, die ein Fremdsystem mit einer Ausgangsrechnung über die REST-API mitschickt (#297). Sie füllen das Formular zum
@@ -36,6 +37,10 @@ const kostenstelle = (dimension: "KOST1" | "KOST2") =>
 
 /** Dieselben Felder wie im Formular zum Übernehmen, alle optional; Befreiungsvorschrift und Leistungsort wählt der Nutzer */
 export const foreignInvoiceAngabenSchema = z.strictObject({
+  sentOn: versandDatumSchema
+    .optional()
+    .describe("Nur über die REST-API: Tag, an dem die Rechnung schon beim Kunden war; nach dem Übernehmen steht sie als versendet da"),
+  sentChannel: z.enum(["email", "post", "personal", "other"]).optional().describe("Nur zusammen mit sentOn: Weg dorthin, Vorgabe email"),
   number: gelieferteNummerSchema.optional().describe("Rechnungsnummer im Fremdsystem; sie bleibt bis auf unsichtbare Zeichen unverändert"),
   issueDate: z.iso.date().optional().describe("Rechnungsdatum"),
   dueDate: z.iso.date().optional().describe("Fällig am"),

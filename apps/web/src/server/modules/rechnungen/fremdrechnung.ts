@@ -274,8 +274,10 @@ export const readForeignFile = (file: { bytes: Uint8Array; filename: string; mim
 /** Wie foreignInvoiceProposal, mit der schon gelesenen E-Rechnung */
 export async function proposalOfRead(read: ForeignRead, angaben: Record<string, unknown> | null, startInHaben?: StartInHaben): Promise<ForeignInvoiceProposal> {
   const geparst = angaben ? foreignInvoiceAngabenSchema.safeParse(angaben).data : undefined;
-  const { kost1, kost2, number, ...rest } = geparst ?? {};
-  const gueltig = geparst ? { ...rest, ...(number ? { number: sichtbareNummer(number) } : {}) } : null;
+  // sentOn und sentChannel füllen kein Feld vor (#4536): Allein dürfen sie den Hinweis „von Hand eintragen“ nicht ändern
+  const { kost1, kost2, number, sentOn: _sentOn, sentChannel: _sentChannel, ...rest } = geparst ?? {};
+  const nurVersand = Object.keys(geparst ?? {}).every((feld) => feld === "sentOn" || feld === "sentChannel");
+  const gueltig = nurVersand ? null : { ...rest, ...(number ? { number: sichtbareNummer(number) } : {}) };
   const eRechnung = read && read !== "unlesbar" ? read : null;
   const invoice = eRechnung?.invoice ?? null;
   const datei = await proposalOfFile(read, startInHaben, gueltig?.art);

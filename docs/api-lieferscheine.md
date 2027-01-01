@@ -13,7 +13,7 @@ Eine Integration, die die Auslieferung führt, legt je Paket einen [Lieferschein
 
 - `orderConfirmationId`: die Auftragsbestätigung (ohne sie siehe [Zur Rechnung](#lieferschein-zur-rechnung) und [Ohne Auftragsbestätigung](#ohne-auftragsbestätigung)).
 - `lines`: je Position `position` (wie `lines[].position` aus `GET /auftragsbestaetigungen/{id}`), `quantity` in Tausendsteln und optional `detail`, ein Text, den Haben in einer neuen Zeile an den Positionstext der Bestätigung hängt, etwa Seriennummern. Nicht genannte Positionen stehen nicht auf dem Lieferschein. Ohne `lines` nimmt der Entwurf jede Position mit ihrer offenen Menge.
-- `deliveryDate`, `issueDate` und `note` (der Fußtext); ohne Angabe wie beim Anlegen in Haben.
+- `deliveryDate`, `issueDate`, `intro` (der Kopftext über den Positionen, höchstens 2000 Zeichen) und `note` (der Fußtext); ohne Angabe wie beim Anlegen in Haben.
 - `deliveryAddress` wie bei [Rechnungsentwürfen](api-rechnungen.md#referenznummern); fehlt das Feld, gilt die der Bestätigung, `null` heißt wie Rechnungsanschrift.
 - `externalSource` und `externalId`: Ein zweiter Aufruf mit derselben Kombination liefert den vorhandenen Lieferschein mit `200`, auch festgeschrieben.
 
@@ -35,7 +35,7 @@ Die externe Referenz bleibt am alten Lieferschein, die Korrektur hat keine. `POS
 
 `POST /lieferscheine` mit `invoiceId` legt einen Entwurf zu einer festgeschriebenen Rechnung an, wie **Lieferschein anlegen** an der Rechnung. Kunde, Lieferanschrift und Positionen kommen von ihr, `deliveryDate` ist das Ende ihres Leistungszeitraums.
 
-Eigene `lines` ersetzen die Positionen, aufgebaut wie [ohne Auftragsbestätigung](#ohne-auftragsbestätigung); `issueDate`, `deliveryDate`, `note`, `deliveryAddress` und die externe Referenz gehen wie oben. Mehrere Lieferscheine je Rechnung sind erlaubt. Eine unbekannte oder nicht festgeschriebene Rechnung, die ID eines Stornos oder einer Korrektur und `orderConfirmationId`, `contactId` oder `recipient` daneben ergeben `422`.
+Eigene `lines` ersetzen die Positionen, aufgebaut wie [ohne Auftragsbestätigung](#ohne-auftragsbestätigung); `issueDate`, `deliveryDate`, `intro`, `note`, `deliveryAddress` und die externe Referenz gehen wie oben. Mehrere Lieferscheine je Rechnung sind erlaubt. Eine unbekannte oder nicht festgeschriebene Rechnung, die ID eines Stornos oder einer Korrektur und `orderConfirmationId`, `contactId` oder `recipient` daneben ergeben `422`.
 
 `POST /lieferscheine/{id}/festschreiben` mit dem Body `{}` vergibt die Nummer und erzeugt das PDF, gebucht wird nichts. Das Token braucht `lieferscheine:festschreiben` mit der [Quelle des Dienstes](api.md#einrichten). Festgeschrieben wird nur ein Entwurf, der
 
@@ -58,7 +58,7 @@ Für ein Leih- oder Vorführgerät legt `POST /lieferscheine` ohne `orderConfirm
 
 - `contactId` (Kunde aus den Kontakten) oder `recipient` (Empfänger nur für diesen Lieferschein, Felder wie `deliveryAddress`), genau eins davon;
 - `lines`, Pflicht: je Position `description`, `quantity` in Tausendsteln (über 0), `unit` (eine Einheit aus Haben, siehe [Beispiele](api-beispiele.md#beispiele)), optional `itemNumber` (etwa aus `GET /artikel`) und `detail` als zweite Zeile, ohne `position`;
-- optional `issueDate` (fehlt = heute), `deliveryDate` (fehlt = `issueDate`), `note` (fehlt = der Standard-Textbaustein), `deliveryAddress` (fehlt = die des Empfängers) und die externe Referenz wie oben.
+- optional `issueDate` (fehlt = heute), `deliveryDate` (fehlt = `issueDate`), `intro` und `note` (fehlen = die Standard-Textbausteine), `deliveryAddress` (fehlt = die des Empfängers) und die externe Referenz wie oben.
 
 Felder der einen Art bei der anderen (`contactId` zur Auftragsbestätigung, `unit` an einer Position mit `position`) ergeben `422`, ebenso eine Menge `0`, eine unbekannte Einheit oder ein unbekannter Kontakt.
 

@@ -1,5 +1,5 @@
 {
-  "id": "6bf1c20e-e56e-4dde-910d-75c40c49a12a",
+  "id": "a3ff5e2a-36a5-46fa-8a1e-d3fddfb42a20",
   "prevId": "e6094acb-d5a5-4c24-a255-c0cbb5885f7b",
   "version": "7",
   "dialect": "postgresql",
@@ -9438,6 +9438,13 @@
           "type": "date",
           "primaryKey": false,
           "notNull": true
+        },
+        "intro": {
+          "name": "intro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
         },
         "note": {
           "name": "note",
@@ -31374,7 +31381,7 @@
         },
         "text_blocks_standard_passt": {
           "name": "text_blocks_standard_passt",
-          "value": "\"text_blocks\".\"standard_fuer\" is null or (\"text_blocks\".\"contact_id\" is null and not (\"text_blocks\".\"standard_fuer\" = 'lieferschein' and \"text_blocks\".\"kind\" = 'kopf'))"
+          "value": "\"text_blocks\".\"standard_fuer\" is null or \"text_blocks\".\"contact_id\" is null"
         },
         "text_blocks_markenprofil": {
           "name": "text_blocks_markenprofil",
@@ -32354,47 +32361,6 @@
           "value": "\"ustid_bestaetigungen\".\"art\" = 'einfach' or (\"ustid_bestaetigungen\".\"firmenname\" is not null and \"ustid_bestaetigungen\".\"ort\" is not null)"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.vat_extension_dismissals": {
-      "name": "vat_extension_dismissals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "frequency": {
-          "name": "frequency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "dismissed_at": {
-          "name": "dismissed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "vat_extension_dismissals_frequency_unique": {
-          "name": "vat_extension_dismissals_frequency_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "frequency"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.vat_extension_submissions": {

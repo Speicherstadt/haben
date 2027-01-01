@@ -145,3 +145,10 @@ describe("Einträge der Liste „Schrift“", () => {
     expect(html).not.toContain("letterhead-font-field");
   });
 });
+
+it("zeigt „Empfangsbestätigung auf Lieferscheinen“ in den Einstellungen, nicht neben dem Blatt", () => {
+  const html = (onPreview?: () => void) =>
+    renderToStaticMarkup(createElement(() => DesignOptionFields({ design: DEFAULT_DESIGN, onChange: () => {}, logoUpload: null, onPreview })));
+  expect(html()).toContain("Empfangsbestätigung auf Lieferscheinen");
+  expect(html(() => {})).not.toContain("Empfangsbestätigung auf Lieferscheinen");
+});

@@ -139,7 +139,7 @@ export async function deliveryNoteContent(
   q: Db | Tx,
   kind: "auftragsbestaetigung" | "rechnung" | null,
   base: Omit<DeliverySource, "number" | "issueDate"> & Partial<Pick<DeliverySource, "number" | "issueDate">>,
-  note: string,
+  { intro, note }: { intro: string; note: string },
 ) {
   const seller = withCurrentSeller(base.seller, await loadCompany(q));
   const buyer = await withCurrentBuyer(q, base.buyer, base.contactId);
@@ -154,6 +154,7 @@ export async function deliveryNoteContent(
     ...(base.groupedNumbering ? { groupedNumbering: true } : {}),
     references: base.references,
     ...documentDeliveryAddress(base),
+    ...(intro ? { intro } : {}),
     ...(note ? { note } : {}),
     lines: base.lines.map((l, i) => ({
       position: i + 1,
