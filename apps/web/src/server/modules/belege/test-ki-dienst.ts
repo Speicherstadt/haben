@@ -12,7 +12,8 @@ export interface RecordedRequest {
   body: Record<string, unknown>;
 }
 
-type Answer = { status?: number; body: unknown } | "nie";
+/** „nie“ lässt die Anfrage offen, „abbruch“ trennt die Verbindung mitten in der Antwort */
+type Answer = { status?: number; body: unknown } | "nie" | "abbruch";
 
 /** Mit einem Versprechen antwortet der Dienst erst, wenn es erfüllt ist: So geschieht im Test etwas, während die Anfrage läuft */
 export type Reply = (request: RecordedRequest, index: number) => Answer | Promise<Answer>;
@@ -42,6 +43,11 @@ export async function startTestService(initial: Reply): Promise<TestService> {
       const answer = await reply(recorded, requests.length - 1);
       if (answer === "nie") {
         hanging.add(res);
+        return;
+      }
+      if (answer === "abbruch") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.write('{"id":"x","content":[', () => res.destroy());
         return;
       }
       res.writeHead(answer.status ?? 200, { "content-type": "application/json" });

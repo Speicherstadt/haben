@@ -62,6 +62,18 @@ describe("Anthropic: „ausgelastet“ (HTTP 429)", () => {
   });
 });
 
+describe("Anthropic: Verbindung", () => {
+  // Seit SDK 1.17 schickt es eine Anfrage auch dann neu, wenn die Antwort mittendrin abreißt, außer ohne Wiederholungen
+  it("reißt sie mitten in der Antwort ab, fragt Haben nicht sofort erneut, sondern hält es für vorübergehend", async () => {
+    service.reply(() => "abbruch");
+    const vorher = service.requests.length;
+    const error = await extractWithAnthropic(CONFIG, JPEG, "jpeg").catch((e: unknown) => e);
+    expect(describeExtractionError(error)).toBe("Keine Verbindung zur KI. Bitte später erneut versuchen.");
+    expect(isTransient(error)).toBe(true);
+    expect(service.requests).toHaveLength(vorher + 1);
+  }, 20_000);
+});
+
 describe("Anthropic: Schlüssel", () => {
   it("nimmt nach einem Wechsel in den Einstellungen sofort den neuen, ohne Neustart (#4562)", async () => {
     for (const apiKey of ["alt", "neu"]) {
