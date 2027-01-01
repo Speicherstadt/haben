@@ -43,19 +43,33 @@ export async function sperreKorrekturen(tx: Tx, invoiceId: string): Promise<void
   );
 }
 
-/**
- * Was von der Rechnung durch Verrechnungen ausgeglichen ist (anderes Bezahltes ist Geld oder ausgebucht) und der späteste
- * Tag einer Verrechnung oder Aufhebung: Davor datiert, wäre die Rechnung an Tagen dazwischen doppelt ausgeglichen
- */
-async function verrechnet(invoiceId: string, q: Db | Tx) {
+/** Was von der Rechnung durch Verrechnungen ausgeglichen ist; anderes Bezahltes ist Geld oder ausgebucht */
+async function verrechnet(invoiceId: string, q: Db | Tx): Promise<number> {
   const [row] = await q
-    .select({
-      summe: sql`coalesce(sum(${schema.invoiceSettlements.amount}), 0)`.mapWith(Number),
-      letzte: sql<string | null>`max(${schema.invoiceSettlements.date})`,
-    })
+    .select({ summe: sql`coalesce(sum(${schema.invoiceSettlements.amount}), 0)`.mapWith(Number) })
     .from(schema.invoiceSettlements)
     .where(eq(schema.invoiceSettlements.invoiceId, invoiceId));
-  return { summe: row?.summe ?? 0, letzte: row?.letzte ?? null };
+  return row?.summe ?? 0;
+}
+
+/**
+ * Der späteste Tag, an dem sich am Ausgleich der Rechnung etwas geändert hat, Gegenzeilen eingeschlossen: Eine davor
+ * datierte Verrechnung glich die Rechnung an den Tagen dazwischen doppelt aus
+ */
+async function letzteBewegung(invoiceId: string, q: Db | Tx): Promise<string | null> {
+  const { allocations, bankTransactions, cashEntries, invoiceSettlements, invoices, writeOffs } = schema;
+  const [row] = await q
+    .select({
+      tag: sql<string | null>`greatest(
+        (select max(s.date) from ${invoiceSettlements} s where s.invoice_id = ${invoiceId}),
+        (select max(coalesce(a.date, b.booking_date)) from ${allocations} a
+          left join ${bankTransactions} b on b.id = a.transaction_id where a.invoice_id = ${invoiceId}),
+        (select max(w.date) from ${writeOffs} w where w.invoice_id = ${invoiceId}),
+        (select max(c.date) from ${cashEntries} c where c.invoice_id = ${invoiceId}))::text`,
+    })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId));
+  return row?.tag ?? null;
 }
 
 /**
@@ -67,8 +81,7 @@ export async function aufhebungDurch(original: Invoice, neu: NeueKorrektur, q: D
   const korrekturen = await festgeschriebeneKorrekturen(original.id, q);
   if (korrekturen.length === 0 || korrekturen.reduce((rest, k) => rest + k.net, original.net + neu.net) !== 0) return null;
   const [liste] = await listInvoices(today(), original.id, q);
-  const bisher = await verrechnet(original.id, q);
-  if (!liste || liste.paid !== bisher.summe) return null;
+  if (!liste || liste.paid !== (await verrechnet(original.id, q))) return null;
   const guthaben = new Map((await offeneKorrekturen(original.id, q)).map((k) => [k.id, -k.open]));
   const offene = [
     ...korrekturen.map((k) => ({ korrekturId: k.id as string | null, number: k.number!, guthaben: guthaben.get(k.id) ?? 0 })),
@@ -83,7 +96,8 @@ export async function aufhebungDurch(original: Invoice, neu: NeueKorrektur, q: D
     { rest: liste.open, schritte: [] as Aufhebung["schritte"] },
   );
   if (rest !== 0) return null;
-  const tage = [original.issueDate, neu.issueDate, ...korrekturen.map((k) => k.issueDate), ...(bisher.letzte ? [bisher.letzte] : [])];
+  const bewegt = await letzteBewegung(original.id, q);
+  const tage = [original.issueDate, neu.issueDate, ...korrekturen.map((k) => k.issueDate), ...(bewegt ? [bewegt] : [])];
   const date = tage.sort().at(-1)!;
   return { date, schritte };
 }

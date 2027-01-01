@@ -8,7 +8,7 @@ import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
 import { openBooks, post, reverseLinesIn } from "../buchhaltung/index.ts";
 import { listInvoices } from "./invoices.ts";
-import { withAdvanceVatChange } from "./advance-vat.ts";
+import { lockInvoices, withAdvanceVatChange } from "./advance-vat.ts";
 import { bucheVerrechnung } from "./verrechnung-buchen.ts";
 
 /*
@@ -57,9 +57,9 @@ export type InvoiceSettlementInput = z.input<typeof invoiceSettlementSchema>;
 
 export class InvoiceSettlementError extends UserError {}
 
-/** Eine Rechnung, wie Verrechnung und Aufhebung sie brauchen; `sperren` nimmt die Zeilensperre der Transaktion */
-async function rechnung(tx: Tx, id: string, sperren = false) {
-  const abfrage = tx
+/** Eine Rechnung, wie Verrechnung und Aufhebung sie brauchen */
+async function rechnung(tx: Tx, id: string) {
+  const [row] = await tx
     .select({
       id: schema.invoices.id,
       kind: schema.invoices.kind,
@@ -74,7 +74,6 @@ async function rechnung(tx: Tx, id: string, sperren = false) {
     })
     .from(schema.invoices)
     .where(eq(schema.invoices.id, id));
-  const [row] = sperren ? await abfrage.for("update") : await abfrage;
   if (!row) throw new InvoiceSettlementError("Rechnung nicht gefunden.");
   return row;
 }
@@ -93,12 +92,11 @@ export async function settleInvoices(actor: string, input: InvoiceSettlementInpu
   const parsed = invoiceSettlementSchema.parse(input);
   if (parsed.invoiceId === parsed.counterInvoiceId) throw new InvoiceSettlementError("Eine Rechnung lässt sich nicht mit sich selbst verrechnen.");
   return withActor(actor, async (tx) => {
-    // Sperre wie beim Bankabgleich, beide Zeilen in fester Reihenfolge: Zwei gleichzeitige Verrechnungen könnten denselben
-    // Rest sonst zweimal verbrauchen, und zwei Aufrufe mit vertauschten Rollen blockierten sich gegenseitig.
-    const gesperrt = new Map<string, Awaited<ReturnType<typeof rechnung>>>();
-    for (const id of [parsed.invoiceId, parsed.counterInvoiceId].sort()) gesperrt.set(id, await rechnung(tx, id, true));
-    const a = gesperrt.get(parsed.invoiceId)!;
-    const b = gesperrt.get(parsed.counterInvoiceId)!;
+    // Sperre wie beim Bankabgleich und bei der Übernahme (lockInvoices: erst Rechnung, dann Korrektur): Zwei gleichzeitige
+    // Verrechnungen könnten denselben Rest sonst zweimal verbrauchen, und eine andere Reihenfolge blockierte sich gegenseitig.
+    await lockInvoices(tx, [parsed.invoiceId, parsed.counterInvoiceId]);
+    const a = await rechnung(tx, parsed.invoiceId);
+    const b = await rechnung(tx, parsed.counterInvoiceId);
     // Reihenfolge unabhängig davon, von welcher Seite aus verrechnet wird
     const [ziel, korrektur] = a.kind === "korrektur" ? [b, a] : [a, b];
     if (ziel.kind !== "rechnung" || korrektur.kind !== "korrektur" || korrektur.correctsId !== ziel.id) {

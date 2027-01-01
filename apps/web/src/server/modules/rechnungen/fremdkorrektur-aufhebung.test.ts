@@ -228,6 +228,54 @@ describe.skipIf(!testDatabaseUrl)("Korrektur, die den Rest aufhebt (Postgres, #4
     await bank.allocate(actor, { kind: "invoice", transactionId: zeile!.id, invoiceId, amount: betrag });
   }
 
+  it("Zahlung zurückgenommen: die Verrechnung ist nicht davor datiert", async () => {
+    const id = await rechnung("SKR03", "ist");
+    await zahlen(id, 11_900);
+    const [zuordnung] = await sql`select id from allocations where invoice_id = ${id}`;
+    const { reverseAllocation } = await import("../bank/allocation-reversal.ts");
+    await reverseAllocation(actor, zuordnung!.id, "2026-10-20");
+    await uebernehmen(await erste());
+    await uebernehmen(await zweite());
+    expect(await stand()).toEqual(aufgehoben);
+    expect(await sql`select distinct date::text from invoice_settlements`).toEqual([{ date: "2026-10-20" }]);
+  }, 60_000);
+
+  it("gleichzeitige Verrechnung von Hand: kein Deadlock", async () => {
+    // Über Kreuz sperren konnten beide nur, wenn die Korrektur-ID vor der Rechnungs-ID liegt
+    let id = "";
+    let korrekturId = "";
+    for (let versuch = 0; versuch < 30; versuch++) {
+      id = await rechnung("SKR03", "soll");
+      korrekturId = (await uebernehmen(await erste())).id;
+      if (korrekturId < id) break;
+    }
+    expect(korrekturId < id).toBe(true);
+    const rest = await zweite();
+    const warte = async (anzahl: number) => {
+      for (let i = 0; i < 200; i++) {
+        const [zeile] = await sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`;
+        if (zeile!.n >= anzahl) return;
+        await new Promise((weiter) => setTimeout(weiter, 50));
+      }
+      throw new Error("niemand wartet");
+    };
+    const ergebnis = (lauf: Promise<unknown>) =>
+      lauf.then(
+        () => "ok",
+        (error) => String(error.cause?.message ?? error.message),
+      );
+    const laeufe: Promise<string>[] = [];
+    await sql.begin(async (halter) => {
+      await halter`select id from invoices where id = ${korrekturId} for update`;
+      const eingabe = { invoiceId: id, counterInvoiceId: korrekturId, amount: 5_950, date: "2026-10-10", note: "Teilretoure" };
+      laeufe.push(ergebnis(invoices.settleInvoices(actor, eingabe)));
+      await warte(1);
+      laeufe.push(ergebnis(uebernehmen(rest)));
+      await warte(2);
+    });
+    expect(await Promise.all(laeufe)).toEqual(["ok", "ok"]);
+  }, 60_000);
+
   it.each([
     ["ganz", 11_900],
     ["teilweise", 1_000],
