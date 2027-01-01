@@ -101,6 +101,13 @@ describe.skipIf(!testDatabaseUrl)("Beträge angelegter Belege im Plan (Postgres,
     return d!.id as string;
   }
   const januar = async () => (await dauerzeile())!.betraege[0];
+  /** Alte Belege halten nur fest, ob es einen Abzug gab, nicht den Anteil */
+  const alsAlterBeleg = (id: string) =>
+    ohneTrigger(sql, async (tx) => {
+      await tx`update documents set vorsteuer_anteil = null where id = ${id}`;
+      await tx`update document_amounts set vorsteuer_anteil = null where document_id = ${id}`;
+      await tx`update document_splits set vorsteuer_anteil = null where document_id = ${id}`;
+    });
 
   it("noch nicht gebucht: Die nicht abziehbare Steuer zählt mit, beim Kleinunternehmer ganz, sonst nach dem Anteil am Beleg oder am Satz", async () => {
     await januarbeleg({ kleinunternehmer: true });
@@ -116,13 +123,17 @@ describe.skipIf(!testDatabaseUrl)("Beträge angelegter Belege im Plan (Postgres,
     await belege.bookDocument(actor, id);
     await sql`update company set ohne_vorsteuerabzug = true`;
     expect((await dauerzeile())!.betraege.slice(0, 2)).toEqual([90_000, 97_640]);
-    // Alte Belege halten nur fest, ob es einen Abzug gab, nicht den Anteil
-    await ohneTrigger(sql, async (tx) => {
-      await tx`update documents set vorsteuer_anteil = null where id = ${id}`;
-      await tx`update document_amounts set vorsteuer_anteil = null where document_id = ${id}`;
-      await tx`update document_splits set vorsteuer_anteil = null where document_id = ${id}`;
-    });
+    await alsAlterBeleg(id);
     expect(await januar()).toBe(90_000);
+  }, 60_000);
+
+  it("gebucht ohne Abzug: Auch ein alter Beleg bleibt brutto, wenn die Firma heute abzieht", async () => {
+    const id = await januarbeleg({});
+    await sql`update company set ohne_vorsteuerabzug = true`;
+    await belege.bookDocument(actor, id);
+    await sql`update company set ohne_vorsteuerabzug = false`;
+    await alsAlterBeleg(id);
+    expect((await dauerzeile())!.betraege.slice(0, 2)).toEqual([107_100, 82_050]);
   }, 60_000);
 
   it("gebucht, mehrere Betriebe (#484): Jede Position zählt mit dem Abzug ihres Betriebs", async () => {

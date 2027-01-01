@@ -70,6 +70,25 @@ describe.skipIf(!testDatabaseUrl)("Direktbuchungen im Plan (Postgres, #1611)", (
     expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual([`raum vorjahr ${12 * 82_000}`, "raum dauerbeleg Büromiete 984600"]);
   }, 60_000);
 
+  it("nur eine Zahlung nennt die IBAN des Kontakts: Die übrigen unter demselben Namen gehören auch zu ihm", async () => {
+    await reset();
+    const iban = "DE02120300000000202051";
+    const kontakt = await lieferant("Hafen Immobilien", [{ iban, bevorzugt: true }]);
+    for (const monat of MONATE) await direkt(`2026-${monat}-03`, -82_000, "Hausverwaltung Nord", "miete", monat === "12" ? iban : null);
+    await vertrag({ nextDate: "2027-01-03", supplierContactId: kontakt });
+    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
+  }, 60_000);
+
+  it("Dauerbeleg ohne Kontakt: Die USt-ID verbindet ihn mit dem Kontakt der Zahlungen", async () => {
+    await reset();
+    const iban = "DE02120300000000202051";
+    const kontakt = await lieferant("Kaispeicher", [{ iban, bevorzugt: true }]);
+    await sql`update contacts set ust_id = 'DE136695976' where id = ${kontakt}`;
+    for (const monat of MONATE) await direkt(`2026-${monat}-03`, -82_000, "Hausverwaltung Nord", "miete", iban);
+    await vertrag({ nextDate: "2027-01-03", supplierUstId: "DE136695976" });
+    expect(kurz(zaehlt(await vorschlag(), "raum"))).toEqual(["raum dauerbeleg Büromiete 984600"]);
+  }, 60_000);
+
   it("ein Bankumsatz in zwei Teilen gebucht: Er ist eine Zahlung und belegt einen Termin", async () => {
     await reset();
     for (const monat of MONATE) {
