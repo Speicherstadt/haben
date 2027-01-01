@@ -331,7 +331,9 @@ export async function importVoucher(
     );
     if (!row) return false;
     progress.files += row.files;
-    if (replacesId) progress.files += await uebernimmXml(tx, replacesId, row.id, client.standVom !== undefined);
+    // Die API nennt alle Anhänge selbst. Fehlt einer Sicherung eine Datei, holt die API sie nur nach, solange ihre Kennung hier fehlt
+    const mitAnhang = client.standVom !== undefined && missing.length === 0;
+    if (replacesId) progress.files += await uebernimmXml(tx, replacesId, row.id, mitAnhang);
     await vermerkeFehlendeDateien(tx, row.id, missing, { actor, importId });
     return true;
   });

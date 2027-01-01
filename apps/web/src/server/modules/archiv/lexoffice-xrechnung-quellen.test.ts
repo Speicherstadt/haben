@@ -21,8 +21,10 @@ const actor = "test-user";
 const eingangId = PURCHASE.list.entityId as string;
 const ausgangId = SALES.list.entityId as string;
 
+/** `fehlt`: Die Sicherung nennt die Datei, enthält sie aber nicht */
+type Datei = { name: string; role: string; text: string; mimeType?: string; fehlt?: boolean };
 /** Sicherung mit der Eingangsrechnung und diesen Dateien */
-const sicherung = (files: { name: string; role: string; text: string }[], eingang: Obj = PURCHASE) => [
+const sicherung = (files: Datei[], eingang: Obj = PURCHASE) => [
   {
     name: "teil-01.zip",
     bytes: zipSync({
@@ -31,14 +33,14 @@ const sicherung = (files: { name: string; role: string; text: string }[], eingan
       "artikel.json": encode([]),
       [`belege/${eingangId}.json`]: encode({
         ...eingang,
-        files: files.map(({ name, role }) => ({
+        files: files.map(({ name, role, mimeType }) => ({
           path: `dateien/${eingangId}/${name}`,
           role,
-          mimeType: name.endsWith("xml") ? "application/xml" : "application/pdf",
+          mimeType: mimeType ?? (name.endsWith("xml") ? "application/xml" : "application/pdf"),
           filename: name,
         })),
       }),
-      ...Object.fromEntries(files.map(({ name, text }) => [`dateien/${eingangId}/${name}`, encode(text)])),
+      ...Object.fromEntries(files.filter((d) => !d.fehlt).map(({ name, text }) => [`dateien/${eingangId}/${name}`, encode(text)])),
     }),
   },
 ];
@@ -302,11 +304,11 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     expect((await archive.legacyVoucherDetail(neu.voucher.id))!.fileState).toMatchObject({ status: "vollstaendig", canAttachXml: false });
   });
 
-  /** Bucht den ungeprüften Beleg über eine Sicherung, die nur das PDF enthält; Ergebnis ist die gebuchte Fassung */
-  const gebucht = async (nummer?: string) => {
+  /** Bucht den ungeprüften Beleg über eine Sicherung, ohne Angabe nur mit dem PDF; Ergebnis ist die gebuchte Fassung */
+  const gebucht = async (nummer?: string, dateien: Datei[] = [PDF_DATEI]) => {
     const list = { ...PURCHASE.list, ...(nummer ? { identificationNumber: nummer } : {}) };
     const details = { ...PURCHASE.details, ...(nummer ? { identificationNumber: nummer } : {}) };
-    await lex.startWebImport(actor, sicherung([PDF_DATEI], { ...PURCHASE, list, details }), { wait: true });
+    await lex.startWebImport(actor, sicherung(dateien, { ...PURCHASE, list, details }), { wait: true });
     const [neu] = await sql`select id from lexoffice_vouchers where replaces_id is not null`;
     const { files, voucher } = (await archive.legacyVoucherDetail(neu!.id))!;
     return { nummer: voucher.number, rollen: files.map((f) => `${f.role} ${f.mimeType}`).toSorted() };
@@ -321,7 +323,9 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
   const ohneXml = (file: string, accept: string) => (accept === "application/xml" ? json({}, 404) : pdf(file));
   const reicheNach = async () => {
     const [alt] = await sql`select id, number from lexoffice_vouchers`;
-    await archive.attachLexofficeXml(actor, alt!.id, { filename: "r.xml", bytes: encode(UBL.replace(/(<cbc:ID>)[^<]*/, `$1${alt!.number}`)) });
+    const text = UBL.replace(/(<cbc:ID>)[^<]*/, `$1${alt!.number}`);
+    await archive.attachLexofficeXml(actor, alt!.id, { filename: "r.xml", bytes: encode(text) });
+    return text;
   };
 
   it("nimmt ein von Hand nachgereichtes XML in die gebuchte Fassung mit", async () => {
@@ -339,5 +343,23 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
   it("nimmt das XML der API mit, wenn die Sicherung zur gebuchten Fassung keins enthält", async () => {
     await ungeprueft(komplett);
     expect((await gebucht()).rollen).toEqual(["anhang application/pdf", "anhang application/xml"]);
+  });
+
+  it("lässt die API das XML nachladen, das in der Sicherung zur gebuchten Fassung fehlt", async () => {
+    await ungeprueft(komplett);
+    await gebucht(undefined, [PDF_DATEI, { ...XML_DATEI, fehlt: true }]);
+    await eingang(["a"]);
+    await lex.startImport(actor, { wait: true });
+    const [neu] = await sql`select id from lexoffice_vouchers where replaces_id is not null`;
+    const { files, fileState } = (await archive.legacyVoucherDetail(neu!.id))!;
+    expect(fileState.status).toBe("vollstaendig");
+    expect(files.map((f) => f.mimeType).toSorted()).toEqual(["application/pdf", "application/xml"]);
+  });
+
+  it("legt die gebuchte Fassung auch an, wenn sie das nachgereichte XML ohne passenden Dateityp mitbringt", async () => {
+    await ungeprueft(ohneXml);
+    const text = await reicheNach();
+    const gleich = { name: "2-b.xml", role: "xml", text, mimeType: "application/octet-stream" };
+    expect((await gebucht(undefined, [PDF_DATEI, gleich])).rollen).toHaveLength(2);
   });
 });
