@@ -105,8 +105,9 @@ export function letzteRechnungNachKuendigung(
   { nextDate, recurrence, anchorDay, servicePeriod, endDate }: Rechnungstakt & { endDate: string | null },
   vertragsende: string,
 ): LetzteRechnung {
-  // let: von Termin zu Termin, bis keiner mehr zählt; am Ende des Kalenders fehlt der Folgetermin
+  // let: der bisher letzte Termin, der noch zählt
   let letzte: LetzteRechnung = { bis: vertragsende, zeitraum: null };
+  // let: von Termin zu Termin, bis keiner mehr zählt; am Ende des Kalenders fehlt der Folgetermin
   let termin: string | null = nextDate;
   while (termin !== null) {
     const plan = invoiceRecurrenceSchedule(termin, recurrence, servicePeriod, anchorDay);
