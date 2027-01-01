@@ -96,7 +96,10 @@ belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
                          Konto, Beschreibung, Steuersatz, Netto, Steuer, Währung,
                          Netto in Währung und Kostenstellen; die Beleg-ID ist die ID
                          in belege.csv. Ein Privatanteil hat die Kategorie
-                         „privatentnahme“ und nennt die Position, zu der er gehört.
+                         „privatentnahme“ und nennt die Position, von der er
+                         abgeteilt ist. „Gehört zu Position“ bleibt leer bei einer
+                         eigenen privaten Position und wo ein älterer Beleg den
+                         Bezug nicht speichert.
                          Belege von vor den Positionen haben eine Zeile je Steuersatz
                          mit dem ganzen Betrag, ihr Privatanteil steht als
                          Prozentsatz in belege.csv. „Abrechnung“ steht auf ja bei
