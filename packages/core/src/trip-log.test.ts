@@ -49,7 +49,10 @@ describe("tripConflict: Kilometerstände und Tage folgen aufeinander", () => {
     expect(tripConflict(entries, trip(10_080, 10_100, "2026-01-06", "2026-01-10"))).toEqual({ reason: "date", entry: entries[2] });
   });
 
-  it("nennt bei mehreren Widersprüchen den Eintrag, der am Kilometerstand am nächsten liegt", () => {
+  it("nennt bei mehreren Widersprüchen zuerst einen mit denselben Kilometern, sonst den davor", () => {
+    const stored = [trip(10_000, 10_080, "2026-01-20"), trip(10_100, 10_200, "2026-02-07")];
+    expect(tripConflict(stored, trip(10_090, 10_150, "2026-01-04"))).toEqual({ reason: "km", entry: stored[1] });
+    expect(tripConflict(stored, trip(10_080, 10_100, "2026-01-04", "2026-02-10"))).toEqual({ reason: "date", entry: stored[0] });
     expect(tripConflict(entries, trip(10_300, 10_350, "2025-12-20"))).toEqual({ reason: "date", entry: entries[2] });
     expect(tripConflict(entries, trip(9_900, 9_950, "2026-01-20"))).toEqual({ reason: "date", entry: entries[0] });
     expect(tripConflict(entries, trip(10_010, 10_190, "2026-01-05", "2026-01-09"))).toEqual({ reason: "km", entry: entries[1] });

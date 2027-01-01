@@ -88,6 +88,26 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Fahrten (Postgres)", () => {
       expect(await spans(after)).toEqual([[200, 260]]);
     });
 
+    it("findet beides auch ohne Kennzeichen in der Datei und nennt eine andere Art beim archivierten Fahrzeug", async () => {
+      const before = await vehicle("Kombi privat", "XX-HB 123", "privat");
+      await run(file(...quarter.slice(0, 2)));
+      await logbook.archiveVehicle(actor, before, true);
+      const after = await vehicle("Kombi", "XX-HB 123");
+      const withoutPlate = new TextEncoder().encode("Datum;km von;km bis;Art\n08.01.25;180;200;Privat\n07.01.25;100;180;Arbeitsweg");
+
+      expect(await results(withoutPlate, { vehicleId: after })).toEqual([
+        [2, "dublette", "Gibt es schon (Fahrzeug Kombi privat, archiviert)"],
+        [3, "fehler", expect.stringMatching(/^Die Fahrt steht schon als „Betriebliche Fahrt“ .* bei „Kombi privat“\./)],
+      ]);
+    });
+
+    it("hält gleiche Kilometer an einem anderen Tag nicht für dieselbe Fahrt", async () => {
+      await vehicle("Kombi", "XX-HB 123");
+      await run(file("XX-HB 123;07.01.25;08.01.25;100;180;;Privat;;"));
+      const otherDays = ["08.01.25;08.01.25", "07.01.25;07.01.25"].map((days) => `XX-HB 123;${days};100;180;;Privat;;`);
+      for (const other of otherDays) expect(await results(file(other))).toEqual([[2, "fehler", expect.stringContaining("Die Kilometer überschneiden sich")]]);
+    });
+
     it("erkennt eine stornierte Fahrt nicht wieder", async () => {
       const kombi = await vehicle("Kombi", "XX-HB 123");
       await run(file(quarter[0]!));
@@ -169,6 +189,15 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Fahrten (Postgres)", () => {
       ]);
       await run(bytes);
       expect(await spans(kombi)).toEqual([[200, 240]]);
+    });
+
+    it("misst eine Zeile nicht an einer, die schon am Fahrtenbuch scheitert", async () => {
+      await vehicle("Kombi", "XX-HB 123");
+      await run(file(business("XX-HB 123", "07.01.25", 100, 180)));
+      expect(await results(file(personal("XX-HB 123", "07.01.25", 170, 200), personal("XX-HB 123", "07.01.25", 180, 220)))).toEqual([
+        [2, "fehler", expect.stringContaining("„Betriebliche Fahrt“ vom 07.01.2025")],
+        [3, "neu", null],
+      ]);
     });
   });
 
