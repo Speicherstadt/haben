@@ -46,9 +46,9 @@ export function selectionProblem(order: QuoteLine[], selection: SelectedQuantity
 }
 
 /** Die ausgewählten Positionen mit ihrer Menge; Überschrift und Zwischensumme einer abgewählten gehen weiter (#2084) */
-export function selectedLines(order: QuoteLine[], selection: SelectedQuantity[]): QuoteLine[] {
+export function selectedLines(quote: Pick<Quote, "groupedNumbering">, order: QuoteLine[], selection: SelectedQuantity[]): QuoteLine[] {
   const chosen = new Map(selection.map((s) => [s.position, s.quantity]));
-  return keepLayout(order, (line) => chosen.has(line.position)).map((line) => ({ ...line, quantity: chosen.get(line.position)! }));
+  return keepLayout(order, (line) => chosen.has(line.position), quote.groupedNumbering).map((line) => ({ ...line, quantity: chosen.get(line.position)! }));
 }
 
 interface ConfirmedLine {

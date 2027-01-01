@@ -33,7 +33,7 @@ export async function quoteTemplate(quoteId: string) {
       recurrence: quote.recurrence!,
       ...referenzWerte(quote),
       // Überschrift und Zwischensumme des Abschnitts wandern mit, wie bei den einmaligen Positionen (#2084)
-      lines: keepLayout(lines, (line) => Boolean(line.recurring)).map(positionAus),
+      lines: keepLayout(lines, (line) => Boolean(line.recurring), quote.groupedNumbering).map(positionAus),
     },
   };
 }

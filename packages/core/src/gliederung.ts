@@ -1,5 +1,6 @@
 // Gliederung der Positionen auf dem Blatt (#2084): Überschrift über einer Position, Zwischensumme danach
 import { alternativeMain, chosenLines, type QuoteLineKind } from "./angebotspositionen.ts";
+import { lineGroups } from "./positionsgruppen.ts";
 import { listBlocks } from "./reihenfolge.ts";
 
 /** Was eine Position zur Gliederung trägt; ausgeblendete Preise brauchen hier nichts */
@@ -15,6 +16,12 @@ export interface LineLayout {
 /** Eine Überschrift beginnt eine Gruppe, die einer Alternative nicht: Die gehört zur Gruppe ihrer Hauptposition (2.1a) */
 const startsGroup = (line: LineLayout): boolean => Boolean(line.heading?.trim()) && line.kind !== "alternative";
 
+/** Blöcke der Zwischensummen: Jede beendet ihren Block, gegliedert nummeriert beginnt auch eine Überschrift einen neuen */
+const subtotalBlocks = <L extends LineLayout>(lines: readonly L[], grouped: boolean): L[][] =>
+  listBlocks(lines.length, (i) => !lines[i - 1]!.subtotalAfter && !(grouped && startsGroup(lines[i]!))).map(({ start, length }) =>
+    lines.slice(start, start + length),
+  );
+
 /**
  * Zwischensummen: nach jeder Position mit subtotalAfter die Summe ihrer Beträge seit der vorigen Zwischensumme, sonst
  * seit der ersten Position, auch ausgeblendeter. amount nennt den Betrag, wie ihn die Spalte zeigt; counts lässt
@@ -27,10 +34,7 @@ export function lineSubtotals<L extends LineLayout>(
   counts: (line: L) => boolean = () => true,
   grouped = false,
 ): (number | null)[] {
-  // Ein Block endet mit seiner Zwischensumme, gegliedert beginnt auch eine Überschrift einen neuen
-  const blocks = listBlocks(lines.length, (i) => !lines[i - 1]!.subtotalAfter && !(grouped && startsGroup(lines[i]!)));
-  return blocks.flatMap(({ start, length }) => {
-    const block = lines.slice(start, start + length);
+  return subtotalBlocks(lines, grouped).flatMap((block) => {
     const sum = block.reduce((total, line) => (counts(line) ? total + amount(line) : total), 0);
     return block.map((line) => (line.subtotalAfter ? sum : null));
   });
@@ -74,8 +78,26 @@ export function priceBundles<L extends LineLayout & { taxRate: number; unitPrice
  * Positionen nach einer Auswahl, etwa der des Kunden im Angebot: Eine weggefallene Position gibt ihre Überschrift an die
  * nächste bleibende Position ihres Abschnitts weiter (bis zur nächsten Überschrift) und ihre Zwischensumme an die vorige
  * bleibende Position ihres Blocks (seit der vorigen Zwischensumme). Bleibt dort keine, fällt sie mit weg.
+ *
+ * Gegliedert nummeriert (#2259) reicht ein Abschnitt von seiner Überschrift bis zu seiner Zwischensumme; fällt er ganz weg,
+ * entfallen beide. Nur wenn danach eine Position der obersten Ebene in den noch offenen Abschnitt davor rutschte, schließt
+ * ihn eine Zwischensumme: Etwas anderes beendet einen Abschnitt ohne neue Überschrift nicht.
  */
-export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean): L[] {
+export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean, grouped: boolean): L[] {
+  if (!grouped) return keepInBlock(lines, kept);
+  const result: L[] = [];
+  for (const block of subtotalBlocks(lines, true)) {
+    const [first, ...rest] = keepInBlock(block, kept);
+    if (!first) continue;
+    const [before, own] = lineGroups([...result, first]).slice(-2);
+    if (typeof own === "number" && own === before) result.push({ ...result.pop()!, subtotalAfter: true });
+    result.push(first, ...rest);
+  }
+  return result;
+}
+
+/** keepLayout ohne Rücksicht auf die Nummerierung: über alle Positionen oder in einem gegliederten Abschnitt */
+function keepInBlock<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean): L[] {
   const result: L[] = [];
   let pendingHeading: string | null = null;
   // Letzte bleibende Position des laufenden Blocks; null nach einer Zwischensumme
@@ -105,7 +127,11 @@ export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (lin
  * nicht gewählten Positionen gilt keepLayout. Überall, wo Positionen nach der Auswahl wegfallen (Auftragsbestätigung,
  * Lieferschein, Rechnung).
  */
-export function chosenWithLayout<L extends LineLayout & { position: number; kind: QuoteLineKind | null }>(lines: L[], choices: number[]): L[] {
+export function chosenWithLayout<L extends LineLayout & { position: number; kind: QuoteLineKind | null }>(
+  lines: L[],
+  choices: number[],
+  grouped: boolean,
+): L[] {
   const chosen = new Set(chosenLines(lines, choices).map((line) => line.position));
   // Hauptposition → die gewählte Alternative, die an ihre Stelle tritt
   const replacedBy = new Map<number, number>();
@@ -115,10 +141,11 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
   }
   const mainOf = new Map([...replacedBy].map(([main, alternative]) => [alternative, lines.find((line) => line.position === main)!]));
   const handedOver = lines.map((line) => {
-    if (replacedBy.has(line.position)) return { ...line, heading: "", subtotalAfter: false };
+    // Die Überschrift bleibt auch hier stehen: An ihr beginnt der Abschnitt, in den die Alternative kommt
+    if (replacedBy.has(line.position)) return { ...line, subtotalAfter: false };
     const main = mainOf.get(line.position);
     if (!main) return line;
     return { ...line, heading: line.heading?.trim() ? line.heading : main.heading, subtotalAfter: Boolean(line.subtotalAfter || main.subtotalAfter) };
   });
-  return keepLayout(handedOver, (line) => chosen.has(line.position));
+  return keepLayout(handedOver, (line) => chosen.has(line.position), grouped);
 }

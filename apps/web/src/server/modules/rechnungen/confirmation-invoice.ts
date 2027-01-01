@@ -212,7 +212,7 @@ export async function confirmationToInvoice(actor: string, confirmationId: strin
     const t = texts(doc.language ?? "de");
     const lines = linesWithDetails(
       // Überschrift und Zwischensumme einer nicht berechneten Position gehen auf die übrigen über (#2084)
-      keepLayout(order, (line) => chosen.has(line.position)),
+      keepLayout(order, (line) => chosen.has(line.position), doc.groupedNumbering ?? false),
       options.lineDetails ?? [],
     );
     const contactPersonId =
