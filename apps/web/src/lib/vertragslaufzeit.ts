@@ -66,6 +66,7 @@ export function letzteRechnungHinweis({ bis, zeitraum }: LetzteRechnung, vertrag
   if (zeitraum === null) return null;
   const rechnung = `Die letzte Rechnung am ${formatDate(bis)} gilt für ${formatDate(zeitraum.from)} bis ${formatDate(zeitraum.to)}`;
   if (zeitraum.to === vertragsende) return `${rechnung}.`;
-  const pruefen = zeitraum.to > vertragsende ? "Prüfe auf dieser Rechnung Zeitraum und Betrag." : "Die Tage dazwischen rechnet die Vorlage nicht mehr ab.";
+  const pruefen =
+    zeitraum.to > vertragsende ? "Prüfe auf dieser Rechnung Zeitraum und Betrag." : "Die Tage danach bis zum Vertragsende rechnet die Vorlage nicht mehr ab.";
   return `${rechnung}, der Vertrag endet am ${formatDate(vertragsende)}. ${pruefen}`;
 }

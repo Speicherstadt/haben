@@ -54,7 +54,11 @@ describe("Hinweis zur letzten Rechnung nach der Kündigung (#4643)", () => {
   it.each([
     ["endet mit dem Vertrag", "2027-06-30", `${satz}.`],
     ["endet nach dem Vertrag", "2027-06-10", `${satz}, der Vertrag endet am 10.06.2027. Prüfe auf dieser Rechnung Zeitraum und Betrag.`],
-    ["endet vor dem Vertrag", "2027-07-10", `${satz}, der Vertrag endet am 10.07.2027. Die Tage dazwischen rechnet die Vorlage nicht mehr ab.`],
+    [
+      "endet vor dem Vertrag",
+      "2027-07-10",
+      `${satz}, der Vertrag endet am 10.07.2027. Die Tage danach bis zum Vertragsende rechnet die Vorlage nicht mehr ab.`,
+    ],
   ])("ihr Zeitraum %s", (_fall, vertragsende, hinweis) => {
     expect(letzteRechnungHinweis(juni, vertragsende)).toBe(hinweis);
   });
