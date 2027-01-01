@@ -1,3 +1,5 @@
+import { datumsfrage } from "../../lib/datumspruefung.ts";
+import { datumsstand } from "../modules/buchhaltung/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
@@ -110,7 +112,10 @@ const EINDEUTIGE = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
 export const checkInboxOutgoingUnambiguous = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(EINDEUTIGE)
-  .handler(({ data }) => eindeutigePruefen(data.ids));
+  .handler(async ({ data }) => {
+    const [eintraege, stand] = await Promise.all([eindeutigePruefen(data.ids), datumsstand()]);
+    return eintraege.map((e) => (e.eindeutig ? { ...e, datumsfrage: datumsfrage(e.datum, stand) } : e));
+  });
 
 /** Nach der Bestätigung: übernimmt die Einträge, die noch eindeutig sind, und nennt für die übrigen den Grund */
 export const adoptInboxOutgoingUnambiguous = createServerFn({ method: "POST" })

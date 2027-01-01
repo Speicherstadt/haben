@@ -1,5 +1,6 @@
 import { type Cents, formatEuro, germanDay, offeneZahllast, periodLabel, periodRange, periodsLabel, vatPostenFaelligkeit, type VatPeriod } from "@haben/core";
 import { daysUntil, formatLongDate, relativeDays } from "../lib/format.ts";
+import { bankstandText } from "../lib/letzter-bankstand.ts";
 import { type Todo, WEGEN_EIGENER_STEUER } from "./UebersichtAufgaben.tsx";
 import type { UebersichtDaten } from "./UebersichtKennzahlen.tsx";
 
@@ -116,7 +117,11 @@ export function umsatzsteuerAufgaben(
     todos.push({
       title: `Steuerkonto ${taxAccount.name} deckt die Zahllast nicht`,
       // Vor dem Start enthält der Fehlbetrag nur offene Voranmeldungen früherer Zeiträume, nicht den der Seite
-      detail: vorStart ? `Es fehlen ${formatEuro(taxShortfall)} für offene Voranmeldungen` : fehlbetragSatz(taxShortfall, [...unbezahlt, ...ohneAbgabeOffen]),
+      detail: [
+        vorStart ? `Es fehlen ${formatEuro(taxShortfall)} für offene Voranmeldungen` : fehlbetragSatz(taxShortfall, [...unbezahlt, ...ohneAbgabeOffen]),
+        // Eine Einzahlung nach dem fehlenden Auszug kennt Haben nicht (#4343)
+        ...(taxAccount.bankstand?.danach === "luecke" ? [bankstandText(taxAccount.bankstand)] : []),
+      ].join("; "),
       // Platzt die Lastschrift, gilt die Steuer nicht als am Fälligkeitstag entrichtet (§ 224 Abs. 2 Nr. 3 AO): Säumniszuschläge (§ 240 AO).
       // Überfällige abgegebene Voranmeldungen haben oben ihre eigene Aufgabe
       frist: vorStart ? undefined : fruehesteFaelligkeit([...unbezahlt.filter((p) => !ueberfaelligerPosten(p)), ...ohneAbgabeOffen]),

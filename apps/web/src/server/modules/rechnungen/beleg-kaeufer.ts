@@ -6,7 +6,7 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { ansprechpartnerSnapshot, type Company, type Contact, contactPersonProblem, getContact } from "../stammdaten/index.ts";
 import { buyerFrom } from "./invoice-document.ts";
 import type { Invoice } from "./invoices.ts";
-import { empfaengerAusXml, istUebernommen } from "./sammelkontakt-empfaenger.ts";
+import { gespeicherterEmpfaenger, istUebernommen } from "./sammelkontakt-empfaenger.ts";
 import { nachfolgeFormat } from "./fremdrechnung-original.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
 
@@ -52,11 +52,6 @@ async function vorgaengerKette(q: Db | Tx, id: string): Promise<Invoice[]> {
   if (!beleg) return [];
   const davor = beleg.correctsId ?? beleg.replacesInvoiceId;
   return [beleg, ...(davor ? await vorgaengerKette(q, davor) : [])];
-}
-
-/** Empfänger aus dem Käuferstand, vor #4484 aus der gespeicherten E-Rechnung; die festgeschriebene Zeile bleibt, wie sie ist */
-function gespeicherterEmpfaenger(beleg: Invoice): Empfaenger | undefined {
-  return beleg.buyer?.empfaenger ?? (istUebernommen(beleg) && beleg.xml ? empfaengerAusXml(beleg.xml) : undefined);
 }
 
 /** Empfänger des Vorgängers; ohne eigenen führt eine Korrektur oder Ersatzrechnung zu ihrer Rechnung zurück */

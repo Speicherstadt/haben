@@ -98,3 +98,10 @@ export const istUebernommen = (beleg: Pick<Invoice, "externalSource" | "lexoffic
 export function kaeuferLautBeleg(beleg: Invoice): Buyer | null {
   return beleg.buyer && !istUebernommen(beleg) ? kaeuferAusEmpfaenger(beleg.buyer, beleg, land.inland) : null;
 }
+
+export type EmpfaengerBeleg = Pick<Invoice, "buyer" | "xml" | "externalSource" | "lexofficeVoucherId">;
+
+/** Empfänger aus dem Käuferstand, vor #4484 aus der gespeicherten E-Rechnung; die festgeschriebene Zeile bleibt, wie sie ist */
+export function gespeicherterEmpfaenger(beleg: EmpfaengerBeleg): Empfaenger | undefined {
+  return beleg.buyer?.empfaenger ?? (istUebernommen(beleg) && beleg.xml ? empfaengerAusXml(beleg.xml) : undefined);
+}

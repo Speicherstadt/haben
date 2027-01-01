@@ -11,7 +11,7 @@ Diese Seite ist zum Nachschlagen, wenn du prüfst, warum Umsatz- oder Vorsteuer 
 
 ## Beim Buchen
 
-Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank-direkt-buchen.md) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht.
+Beim Buchen von Rechnung, Beleg, [Direktbuchung](bank-direkt-buchen.md), [manueller Buchung mit Steuerschlüssel](buchhaltung-manuell.md#freie-buchung-mit-steuerschlüssel) und Bareinnahme ohne Rechnung tragen die Umsatz- und Vorsteuerzeilen die KOST1 ihrer Erlös- oder Aufwandszeile, KOST2 nicht.
 
 - **Mehrere Kostenstellen:** Haben teilt die Umsatzsteuer eines Satzes im Verhältnis der Erlöse. Voranmeldung und EÜR ändern sich dadurch nicht.
 - **Anzahlungen bei Bilanzierung:** Die Steuer aus [Anzahlungsanforderungen vor Leistung](buchhaltung-anzahlungen.md) bleibt ohne Kostenstelle, die aus einer [Vorauszahlung auf eine normale Rechnung](rechnungen-abschlaege.md#vorauszahlung-auf-normale-rechnungen) nicht.

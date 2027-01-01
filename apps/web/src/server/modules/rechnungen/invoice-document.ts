@@ -151,8 +151,12 @@ export function withCurrentSeller(seller: Seller, company: Company): Seller {
  * (#914) und Anrede (#3847), Ansprechpartner und Kundennummer bleiben wie auf dem Beleg. Fehlt der Kontakt, gilt der Käufer
  * des Belegs. Die Kundenart (#781) hält nur das Angebot fest.
  */
-export async function withCurrentBuyer(q: Db | Tx, { kundenart: _kundenart, ...buyer }: Buyer, contactId: string | null): Promise<Buyer> {
+export async function withCurrentBuyer(q: Db | Tx, buyer: Buyer, contactId: string | null): Promise<Buyer> {
   const [contact] = contactId ? await q.select().from(schema.contacts).where(eq(schema.contacts.id, contactId)) : [];
+  return mitKontaktanschrift(buyer, contact);
+}
+
+export function mitKontaktanschrift({ kundenart: _kundenart, ...buyer }: Buyer, contact: Contact | undefined): Buyer {
   if (!contact) return buyer;
   const { name, adresszusatz, strasse, plz, ort, land, vatTerritory, anrede } = contact;
   // Der Zusatz vom Festschreiben gehört zur alten Anschrift, die Anrede zum alten Namen; beide fallen mit ihnen weg

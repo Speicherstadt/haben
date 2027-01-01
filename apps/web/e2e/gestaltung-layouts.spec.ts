@@ -386,7 +386,7 @@ test("Ein Layout, das sich selbst beschreibt: „Mitte“ ist aus, seine Option 
     await marke(panel(page), "Ohne").click();
     await expect.poll(() => gesetzt(page)).not.toContain("#ab12cd");
   } finally {
-    await page.goto(EINSTELLUNGEN);
+    await gehe(page, EINSTELLUNGEN);
     await loeschen(page, "Hausstil");
     await expect(kachel(page, "Klar").locator(".layout-kachel-aktuell")).toHaveText("Aktuell: alle Belegarten");
   }

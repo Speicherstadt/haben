@@ -1,17 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
+import { testClient } from "../src/server/test-db-client.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { kategorieFeld, nettoEintragen, positionHinzufuegen, umsatzsteuerWaehlen } from "./beleg-positionen.ts";
 import { vorsteuerPruefen } from "./belege-vorsteuer.ts";
 import { day, YEAR } from "./daten.ts";
-import type { Durchlauf } from "./durchlaeufe.ts";
-import { belegLoeschen, bestaetigen, durchlaufSeite, ohneAxeVerstoesse, weitereAngabenOeffnen } from "./einrichtung.ts";
+import { databaseUrlFuer, type Durchlauf } from "./durchlaeufe.ts";
+import { axeVerstoesse, belegLoeschen, bestaetigen, durchlaufSeite, ohneAxeVerstoesse, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { kategorieName, waehleEigenesKonto, waehleKategorie } from "./kategorie.ts";
 import { gehe, serverAufrufe, warteAufHydrierung } from "./warten.ts";
 
 /**
  * Abschnitt von belege-steuern (#1742) mit eigenem Server und eigener Datenbank, parallel zu den anderen Abschnitten:
- * „Ohne Vorsteuerabzug“, eigene Konten, Vorsteueranteile, Privatanteil, Leistungszeitraum und Teilleistungen. Beginnt mit
+ * „Ohne Vorsteuerabzug“, eigene Konten, Vorsteueranteile, Privatanteil, Leistungszeitraum, Teilleistungen und Buchen in eine abgegebene Voranmeldung. Beginnt mit
  * dem Abzug nach Einrichtung und Steuerdaten in belege-steuern.spec.ts (e2e/abzug.ts).
  */
 
@@ -290,6 +291,64 @@ test("Teilleistungen je Monat: Häkchen nur bei § 13b mit EU-Leistung über meh
   await weitereAngabenOeffnen(page);
   await expect(haekchen).toBeChecked();
   await expect(haekchen).toBeDisabled();
+});
+
+test("Buchen in eine abgegebene Voranmeldung: Haben fragt vorher, Abbrechen bucht nicht, danach führt ein Link zum Zeitraum (#4413)", async ({ browser }) => {
+  // Als in ELSTER abgegeben vermerkt, ohne den Beleg. Ein Monat vor allen Belegen dieses Abschnitts
+  const [jahr, monat] = [YEAR - 1, 10];
+  const zeitraum = `${jahr}-${monat}`;
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-test', true)`;
+      await tx`insert into vat_returns (year, month, status, source, sent_at, locked_at) values (${jahr}, ${monat}, 'sent', 'manuell', now(), now())`;
+    });
+  } finally {
+    await sql.end();
+  }
+
+  await go("/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "nachzuegler.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Papierhaus Nord") }]);
+  await expect(page.getByText("nachzuegler.jpg: abgelegt.")).toBeVisible();
+  await page
+    .getByRole("link", { name: /nachzuegler\.jpg/ })
+    .first()
+    .click();
+  await page.waitForURL(/belege\/[0-9a-f-]{36}$/);
+  await page.locator("#beleg-form").waitFor();
+  await page.getByLabel("Lieferant", { exact: true }).fill("Papierhaus Nord");
+  await page.getByLabel("Belegdatum").fill(`${zeitraum}-14`);
+  await waehleKategorie(kategorieFeld(page, 1), "buero");
+  await nettoEintragen(page, "100,00");
+
+  const buchen = page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true });
+  const frage = page.getByRole("dialog", { name: `Trotz abgegebener Voranmeldung Oktober ${jahr} buchen?` });
+  await buchen.click();
+  await bestaetigen(page, "Buchen");
+  await expect(frage).toContainText("+19,00 € Vorsteuer");
+  await expect(frage).toContainText("Kam die Rechnung erst nach dem Zeitraum an? Dann war die Voranmeldung richtig");
+  await expect(frage).toContainText("Lag die Rechnung schon vor? Dann kannst du die Voranmeldung berichtigen");
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  // Abbrechen bucht nicht und zeigt keinen Fehler
+  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(frage).toHaveCount(0);
+  await expect(buchen).toBeEnabled();
+  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await buchen.click();
+  await bestaetigen(page, "Buchen");
+  await frage.getByRole("button", { name: "Trotzdem buchen" }).click();
+  await expect(page.getByText(/Gebucht .*festgeschrieben/)).toBeVisible();
+  const hinweis = page.getByRole("status").filter({ hasText: "Das ändert die Kennzahlen der abgegebenen Voranmeldung" });
+  await hinweis.getByRole("link", { name: `Oktober ${jahr}` }).click();
+  await page.waitForURL(new RegExp(`/umsatzsteuer/${zeitraum}$`));
+  await expect(page.getByRole("button", { name: "Berichtigte Anmeldung anlegen" })).toBeVisible();
+  await hinweis.getByRole("button", { name: "Hinweis schließen" }).click();
+  await expect(hinweis).toHaveCount(0);
 });
 
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {

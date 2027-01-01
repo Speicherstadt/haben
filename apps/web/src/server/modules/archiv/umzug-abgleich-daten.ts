@@ -6,6 +6,7 @@ import {
   effectivePayDate,
   effectivePayment,
   effectiveStatus,
+  gueltigeFassung,
   effectiveTaxes,
   effectiveType,
   taxTypeOf,
@@ -61,7 +62,8 @@ export async function reconciliationVoucherRows() {
         // Spalte ausdrücklich qualifizieren: drizzle schreibt sonst nur "id", und das träfe f.id
         files: sql<number>`(select count(*)::int from lexoffice_voucher_files f where f.voucher_id = lexoffice_vouchers.id)`,
       })
-      .from(schema.lexofficeVouchers),
+      .from(schema.lexofficeVouchers)
+      .where(gueltigeFassung("lexoffice_vouchers")),
   );
 }
 

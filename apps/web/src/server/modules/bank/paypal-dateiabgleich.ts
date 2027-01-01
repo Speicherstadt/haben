@@ -3,32 +3,32 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { inBloecken } from "../../db/in-bloecken.ts";
 import { schema, type Tx } from "../../db/index.ts";
 
-/** Referenzen liefern Verdachtspaare; der Nutzer entscheidet auch bei gleichem Betrag und Tag. */
+/**
+ * Referenzen liefern Verdachtspaare; der Nutzer entscheidet auch bei gleichem Betrag und Tag. Gegen welche Umsätze des Kontos:
+ * `datei` gegen die aus dem Abruf, `abruf` gegen die aus Dateien, die noch zu keiner Bewegung gehören, `alle` gegen beide (#2504).
+ */
 export async function paypalDateiabgleich(
   tx: Tx,
   accountId: string,
   rows: ParsedTransaction[],
-  richtung: "datei" | "abruf",
+  richtung: "datei" | "abruf" | "alle",
 ): Promise<Map<ParsedTransaction, string[]>> {
   const referenceOf = (reference: string) => reference.replace(/\/T[0-9]{4}(?=-gebuehr$|$)/, "");
   const references = [...new Set(rows.flatMap((row) => (row.bankReference ? [referenceOf(row.bankReference)] : [])))];
   const t = schema.bankTransactions;
   const i = schema.bankImports;
+  const gegen = {
+    abruf: and(eq(i.format, "paypal-csv"), sql`not exists (select 1 from import_movements m where m.transaction_id = ${t.id})`),
+    datei: sql`(${i.format} = 'paypal-api' or exists (select 1 from import_movements m join import_sources s on s.id = m.source_id
+      where m.transaction_id = ${t.id} and s.provider = 'paypal'))`,
+    alle: undefined,
+  }[richtung];
   const candidates = await inBloecken(references, (block) =>
     tx
       .select({ id: t.id, reference: t.bankReference, amount: t.amount, currency: t.currency })
       .from(t)
       .innerJoin(i, eq(i.id, t.importId))
-      .where(
-        and(
-          eq(t.bankAccountId, accountId),
-          inArray(sql<string>`regexp_replace(${t.bankReference}, '/T[0-9]{4}(?=-gebuehr$|$)', '')`, block),
-          richtung === "abruf"
-            ? and(eq(i.format, "paypal-csv"), sql`not exists (select 1 from import_movements m where m.transaction_id = ${t.id})`)
-            : sql`(${i.format} = 'paypal-api' or exists (select 1 from import_movements m join import_sources s on s.id = m.source_id
-            where m.transaction_id = ${t.id} and s.provider = 'paypal'))`,
-        ),
-      ),
+      .where(and(eq(t.bankAccountId, accountId), inArray(sql<string>`regexp_replace(${t.bankReference}, '/T[0-9]{4}(?=-gebuehr$|$)', '')`, block), gegen)),
   );
   // Kandidaten vorab nach den exakten Vergleichsfeldern, in der Reihenfolge der Abfrage
   const schluessel = (reference: string, amount: number, currency: string) => JSON.stringify([referenceOf(reference), amount, currency]);

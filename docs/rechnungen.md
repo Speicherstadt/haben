@@ -41,7 +41,7 @@ Format, Zahlungsziel und Skonto kommen vom Kontakt, soweit dort eingetragen; hat
 
 ### Datum und Leistungszeitraum
 
-**Rechnungsdatum** eintragen, optional **Leistung von** und **Leistung bis**. Sind beide leer, gilt das Rechnungsdatum als Leistungsdatum. Bei einer Zahlung vor der Leistung zählt der eingetragene Tag, siehe [Vorauszahlung](rechnungen-abschlaege.md#vorauszahlung-auf-normale-rechnungen).
+Bei einem neuen Rechnungsentwurf setzt Haben das **Rechnungsdatum** beim Festschreiben auf den aktuellen Tag und berechnet die Fälligkeit anhand des Zahlungsziels. Wenn du das Datum im Entwurf änderst, bleibt deine Eingabe erhalten. Bereits vorhandene Entwürfe behalten beim Update ihr gespeichertes Rechnungsdatum. **Leistung von** und **Leistung bis** sind optional. Sind beide leer, gilt das Rechnungsdatum als Leistungsdatum. Bei einer Zahlung vor der Leistung zählt der eingetragene Tag, siehe [Vorauszahlung](rechnungen-abschlaege.md#vorauszahlung-auf-normale-rechnungen).
 
 ### Positionen
 

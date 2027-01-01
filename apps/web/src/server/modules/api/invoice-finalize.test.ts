@@ -1,6 +1,8 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+vi.mock("../../today.ts", () => ({ today: () => "2026-12-01" }));
 
 describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht je Quelle (#1918)", () => {
   let api: typeof import("./index.ts");
@@ -74,6 +76,15 @@ describe.skipIf(!testDatabaseUrl)("POST /rechnungen/{id}/festschreiben mit Recht
         body: JSON.stringify(body),
       }),
     );
+
+  it("schreibt einen Entwurf vom 1. Dezember 2027 nicht ohne Datumsprüfung fest (#4416)", async () => {
+    const created = await draft("ebay", "datum", "de", { issueDate: "2027-12-01" });
+    const { token } = await mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"], finalizeSource: "ebay" }, new Date(), actor);
+    const response = await post(token, created.id);
+    expect(await sql`select status from invoices where id = ${created.id}`).toEqual([{ status: "draft" }]);
+    expect(response.status).toBe(422);
+    expect(JSON.stringify(await response.json())).toContain("1. Dezember 2027");
+  });
 
   it("das Recht gilt nur mit einer Quelle, aus der es schon Rechnungen gibt", async () => {
     await expect(mcp.createMcpToken({ name: "eBay", days: 365, scopes: ["rechnungen:festschreiben"] }, new Date(), actor)).rejects.toThrow(/Quelle wählen/);

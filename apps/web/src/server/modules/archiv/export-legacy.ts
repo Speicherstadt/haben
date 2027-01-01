@@ -11,6 +11,7 @@ import {
   effectiveDirection,
   effectivePayment,
   effectiveStatus,
+  gueltigeFassung,
   effectiveTaxes,
   effectiveType,
 } from "../auswertungen/index.ts";
@@ -148,6 +149,7 @@ async function vouchersOfYear(year: number) {
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
         status: effectiveStatus("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
+        gueltig: gueltigeFassung("lexoffice_vouchers"),
       })
       .from(schema.lexofficeVouchers)
       .where(between(schema.lexofficeVouchers.date, yearStart(year), yearEnd(year)))
@@ -249,7 +251,7 @@ function voucherRow(
     money(voucher.tax),
     money(voucher.gross),
     voucher.currency,
-    voucher.status,
+    voucher.gueltig ? voucher.status : `${voucher.status} (abgelöst)`,
     voucher.dueDate,
     voucher.payment?.paidDate ?? "",
     json(voucher.taxes),

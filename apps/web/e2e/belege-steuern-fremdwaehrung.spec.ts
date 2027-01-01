@@ -93,6 +93,12 @@ test("Fremdwährung: Freigabe wartet auf den Kurs und wird nach Übernahme gebuc
     await expect(page.getByRole("dialog", { name: "Beleg buchen?" })).toContainText("Der Beleg wartet");
     await bestaetigen(page, "Buchen");
     await expect(page.getByText(/Haben bucht ihn dann so, wie du ihn freigegeben hast/)).toBeVisible();
+    // Ein wartender Beleg lässt sich noch ändern und erneut freigeben (#4416).
+    const datum = page.getByLabel("Belegdatum");
+    await datum.fill("2006-05-01");
+    await expect(page.getByText(/Stimmt das Datum.*1. Mai 2006/)).toBeVisible();
+    await datum.fill(`${YEAR}-01-15`);
+    await expect(page.getByText(/Stimmt das Datum.*1. Mai 2006/)).toHaveCount(0);
     await go("/belege");
     await expect(page.getByRole("link", { name: /Kurs Wartend GmbH/ })).toContainText("Wartend");
     expect(await sql`select id from journal_entries where source_type = 'document' and source_id = ${id}`).toHaveLength(0);

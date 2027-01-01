@@ -2352,6 +2352,7 @@ export const invoices = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     kind: invoiceKindEnum("kind").notNull().default("rechnung"),
     status: invoiceStatusEnum("status").notNull().default("draft"),
+    dateOnFinalize: boolean("date_on_finalize"),
     /** Erst beim Festschreiben vergeben */
     number: text("number").unique(),
     /** Vorbelegung neuer Rechnungspositionen. Die Buchung liest die tatsächliche Zuordnung an der Position. */
@@ -6234,6 +6235,10 @@ export type LexofficeImportProgress = {
   webOmitted?: WebOmittedCounts;
   /** Belege aus früheren Läufen, deren fehlende Datei in diesem Lauf doch noch ankam (#1504) */
   nachgeladen?: number;
+  /** Belege aus früheren Läufen, die einen neuen Zahlungsstand oder als bisher ungeprüfte ihre Beträge bekamen (#4516) */
+  nachgezogen?: number;
+  /** In Lexware Office geändert, in Haben schon gebucht oder mit anderem Betrag: nur genannt, nicht geändert (#4516) */
+  nurGenannt?: { lexofficeId: string; number: string; message: string }[];
   /** sevDesk: Vorlagen wiederkehrender Belege, in diesem Lauf als Dauerbelege übernommen */
   recurring?: number;
   /** sevDesk: Lauf aus einer Sicherung aus der Web-Oberfläche (#3629), mit dem Zeitpunkt der Sicherung */
@@ -6545,11 +6550,13 @@ export const lexofficeVouchers = pgTable(
   "lexoffice_vouchers",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    lexofficeId: text("lexoffice_id").notNull().unique(),
+    lexofficeId: text("lexoffice_id").notNull(),
     source: text("source", { enum: LEGACY_SOURCES }).notNull().default("lexoffice"),
     importId: uuid("import_id")
       .notNull()
       .references(() => lexofficeImports.id),
+    /** Bisher ungeprüfte Fassung desselben Belegs, die diese ablöst (#4516); sie bleibt stehen und zählt nicht mehr */
+    replacesId: uuid("replaces_id").references((): AnyPgColumn => lexofficeVouchers.id),
     type: text("type").notNull(),
     direction: text("direction", { enum: ["einnahme", "ausgabe"] }).notNull(),
     number: text("number").notNull().default(""),
@@ -6573,6 +6580,9 @@ export const lexofficeVouchers = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // Je Beleg der Quelle eine erste Fassung, je Fassung höchstens eine Ablösung
+    unique("lexoffice_vouchers_lexoffice_id_replaces_id_unique").on(t.lexofficeId, t.replacesId).nullsNotDistinct(),
+    uniqueIndex("lexoffice_vouchers_replaces").on(t.replacesId),
     index("lexoffice_vouchers_date").on(t.date),
     index("lexoffice_vouchers_number").on(t.number),
     // Belegnummer der DATEV-Buchung ohne Leerzeichen und führende Nullen (datevNormalisierteNummer in datev-belegnummer.ts),
@@ -6615,7 +6625,7 @@ export const legacyVoucherPayments = pgTable(
 );
 
 /**
- * Zahlungsstand eines archivierten sevDesk-Belegs aus einem späteren Abruf (#2645). Nur anhängen; es gilt der jüngste je Beleg,
+ * Zahlungsstand eines archivierten Belegs aus sevDesk oder Lexware Office aus einem späteren Abruf (#2645, #4516). Nur anhängen; es gilt der jüngste je Beleg,
  * ohne Nachtrag die Archivkopie in lexoffice_vouchers. Die Kopie bleibt unverändert.
  */
 export const legacyPaymentStates = pgTable(
@@ -6631,7 +6641,7 @@ export const legacyPaymentStates = pgTable(
     /** Zeitpunkt des Stands in der Quelle: Abruf der Belegliste, bei einer Sicherung aus der Web-Oberfläche ihr Beginn */
     asOf: timestamp("as_of", { withTimezone: true }).notNull(),
     status: text("status").notNull(),
-    /** Wie lexoffice_vouchers.payment ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
+    /** Wie lexoffice_vouchers.payment, bei sevDesk ohne Einzelzahlungen, gerechnet gegen den archivierten Betrag */
     payment: jsonb("payment").$type<LegacyPayment>().notNull(),
     /** external_id der Zeilen in legacy_voucher_payments, die laut Quelle zu diesem Stand gehören; aufgehobene fehlen */
     paymentIds: text("payment_ids").array().notNull(),

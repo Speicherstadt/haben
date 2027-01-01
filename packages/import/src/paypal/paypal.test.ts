@@ -5,8 +5,8 @@ import { isPayPalHeader, parsePayPal } from "../psp.ts";
 import { validateBatch } from "../importvertrag/index.ts";
 import { withDedupHashes } from "../dedup.ts";
 import { centsOf, PayPalClient, type PayPalTransaction } from "./client.ts";
-import { paypalBatch } from "./batch.ts";
-import { classify, localDay, type PayPalEntry, type PayPalWindow } from "./eintraege.ts";
+import { istBankgutschriftBewegung, paypalBatch } from "./batch.ts";
+import { classify, istBankgutschrift, localDay, type PayPalEntry, type PayPalWindow } from "./eintraege.ts";
 import { paypalEventOf, paypalStatement } from "./statement.ts";
 
 /*
@@ -64,6 +64,24 @@ describe("Tag in der Zeitzone des Kontos", () => {
 });
 
 describe("Einordnung der Zeilen", () => {
+  it("erkennt als Bankgutschrift nur T0300 mit positivem Betrag, keine Zahlung und keine Abbuchung (#2504)", () => {
+    expect(istBankgutschrift({ eventCode: "T0300", amount: 699 })).toBe(true);
+    expect(istBankgutschrift({ eventCode: "T0300", amount: -699 })).toBe(false);
+    for (const eventCode of ["T0003", "T0301", "T0400", "T0403", "", undefined]) expect(istBankgutschrift({ eventCode, amount: 699 })).toBe(false);
+    // In der Lieferung ist es nur der Hauptbetrag, nicht die Gebühr daran und keine andere Bewegung
+    const zeilen = [tx({ id: "GUT", eventCode: "T0300", amount: 699, fee: 25 }), tx({ id: "ZAHL", eventCode: "T0003", amount: 699, fee: -25 })];
+    const { movements } = paypalBatch({
+      externalAccountId: "BEISPIELHAENDLER1",
+      classified: classify(zeilen, window),
+      dateFrom: window.dateFrom,
+      dateTo: window.dateTo,
+      fetchedAt: "2026-11-07T10:00:00Z",
+      fetchId: "paypal-test",
+    });
+    expect(movements).toHaveLength(4);
+    expect(movements.filter(istBankgutschriftBewegung).map((m) => `${m.sourceEventId}/${m.component}`)).toEqual(["GUT/main"]);
+  });
+
   it("übernimmt eine Rückbuchung der Einbehaltung auch ohne die ursprüngliche Reservierung nicht", () => {
     const result = classify([tx({ eventCode: "T1105", amount: 4_500, fee: 0 })], window);
     expect(result.entries).toEqual([]);

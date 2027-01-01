@@ -1,7 +1,6 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import {
   formatEuro,
-  SACHENTNAHME_KONTEN,
   freieBuchungPosting,
   type FreierSteuerschluessel,
   gewinnermittlungImJahr,
@@ -23,10 +22,12 @@ import { useAction } from "../../../lib/use-action.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { createManualEntryFn, getManualEntryForm } from "../../../server/functions/journal.ts";
 import styles from "../../../styles/auswertungen.css?url";
+import erfassenStyles from "../../../styles/buchung-erfassen.css?url";
 import { Field } from "../../../components/Field.tsx";
 import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
-import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { buchungsdatumFehler, buchungsjahr, eroeffnungstag, journalMonat } from "./-buchungsdatum.ts";
+import { ArtDerBuchung, Buchungshinweise } from "./-buchungs-hinweise.tsx";
+import { gewaehlteKennungen, offeneKostenstellen } from "./-buchungs-kostenstellen.tsx";
 import { BuchungsZeile, SCHLUESSEL_NAME, sevdeskEroeffnungZeilen, useZeilen, type Zeilen } from "./-buchungs-zeile.tsx";
 import { buchungsFehler, buchungsMeldungen, zellenSchluessel } from "./-buchungs-pruefung.ts";
 import { DatumFeld } from "../../../components/DatumFeld.tsx";
@@ -34,7 +35,7 @@ import { AddButton } from "../../../components/AddButton.tsx";
 
 export const Route = createFileRoute("/_app/buchungen/neu")({
   loader: () => getManualEntryForm(),
-  head: () => ({ meta: [{ title: tabTitel("Buchung erfassen") }], links: [{ rel: "stylesheet", href: styles }] }),
+  head: () => ({ meta: [{ title: tabTitel("Buchung erfassen") }], links: [styles, erfassenStyles].map((href) => ({ rel: "stylesheet", href })) }),
   component: ManualEntryPage,
 });
 
@@ -57,6 +58,17 @@ function ManualEntryPage() {
     </>
   );
 }
+
+/** Die Zeilen, wie der Server sie annimmt: Kostenstellen mit ihrer id, er schreibt deren Kennung ins Journal */
+const eingabeZeilen = (lines: readonly ManualLine[], rows: Zeilen["rows"]) =>
+  lines.map(({ account, debit, credit, taxCode }, i) => ({
+    account,
+    debit,
+    credit,
+    taxCode: taxCode ?? null,
+    kost1Id: rows[i]!.kost1Id || null,
+    kost2Id: rows[i]!.kost2Id || null,
+  }));
 
 export type Data = Awaited<ReturnType<typeof getManualEntryForm>>;
 
@@ -102,6 +114,7 @@ function ZeilenTabelle({
   update: Zeilen["update"];
   entfernen: Zeilen["entfernen"];
 }) {
+  const kostenstellen = offeneKostenstellen(data.kostenstellen);
   // Am Handy steht jede Zeile als Karte (stack-table): In einer seitlich scrollenden Tabelle schnitte der Scrollbereich
   // die Trefferliste der Kontosuche ab. Relativ, damit die unsichtbaren Spaltennamen (visually-hidden, absolut) in der
   // Tabelle bleiben und die Seite nicht verbreitern
@@ -119,6 +132,7 @@ function ZeilenTabelle({
             Haben
           </th>
           {mitSchluesseln && <th scope="col">Steuerschlüssel</th>}
+          {kostenstellen && <th scope="col">Kostenstelle</th>}
           <th scope="col">
             <span className="visually-hidden">Entfernen</span>
           </th>
@@ -133,6 +147,8 @@ function ZeilenTabelle({
             accounts={data.accounts}
             kontenrahmen={data.kontenrahmen}
             mitSchluesseln={mitSchluesseln}
+            kostenstellen={kostenstellen}
+            spalten={5 + (mitSchluesseln ? 1 : 0) + (kostenstellen ? 1 : 0)}
             meldung={(field) => meldung(zellenSchluessel(r.key, field))}
             fehlerId={index === 0 ? fehlerId : null}
             entfernbar={rows.length > 2}
@@ -153,6 +169,7 @@ function ZeilenTabelle({
             {formatEuro(haben)}
           </td>
           {mitSchluesseln && <td />}
+          {kostenstellen && <td />}
           <td />
         </tr>
       </tfoot>
@@ -172,7 +189,22 @@ function GebuchtWird({ zeilen, accounts }: { zeilen: ReturnType<typeof freieBuch
           <li key={`${l.account}-${i}`}>
             <span className="mono">{l.account}</span> {accounts[l.account] ?? ""} · {l.debit > 0 ? "Soll" : "Haben"} {formatEuro(l.debit || l.credit)}
             {l.taxCode && ` · ${SCHLUESSEL_NAME[l.taxCode as FreierSteuerschluessel]}`}
+            {l.kost1 && ` · KOST1 ${l.kost1}`}
+            {l.kost2 && ` · KOST2 ${l.kost2}`}
           </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Was noch fehlt. Die id steht an der Liste selbst: Ein aria-label daran ersetzte für aria-describedby ihren Text */
+function NochNichtBuchbar({ id, texte, fehler }: { id: string; texte: string[]; fehler: boolean }) {
+  return (
+    <div role="status" aria-label="Noch nicht buchbar">
+      <ul id={id} className={fehler ? "small field-error" : "small"} style={{ margin: 0 }}>
+        {texte.map((text) => (
+          <li key={text}>{text}</li>
         ))}
       </ul>
     </div>
@@ -197,6 +229,7 @@ function ManualEntryForm({ data }: { data: Data }) {
     debit: amountOf(r.debit),
     credit: amountOf(r.credit),
     taxCode: mitSchluesseln && r.taxCode ? r.taxCode : null,
+    ...gewaehlteKennungen(r, data.kostenstellen),
   }));
   const mitSchluessel = lines.some((l) => l.taxCode);
   const gesellschafter = useGesellschafter(data, lines);
@@ -236,8 +269,7 @@ function ManualEntryForm({ data }: { data: Data }) {
     if (!check()) return;
     setVersucht(false);
     void run(async () => {
-      const buchungszeilen = lines.map((l) => ({ ...l, taxCode: l.taxCode ?? null }));
-      await create({ data: { kind, date, description, lines: buchungszeilen, partnerNumber: gesellschafter.partnerNumber } });
+      await create({ data: { kind, date, description, lines: eingabeZeilen(lines, rows), partnerNumber: gesellschafter.partnerNumber } });
       await navigate({ to: "/buchungen", search: journalMonat(date) });
     });
   }
@@ -301,71 +333,11 @@ function ManualEntryForm({ data }: { data: Data }) {
           </button>
         </div>
         {gebucht && <GebuchtWird zeilen={gebucht} accounts={data.accounts} />}
-        {(touched || buchungFehlt) && liste.length > 0 && (
-          // Die id an der Liste selbst: Ein aria-label daran ersetzte für aria-describedby ihren Text
-          <div role="status" aria-label="Noch nicht buchbar">
-            <ul id={buchungsFehlerId} className={buchungFehlt ? "small field-error" : "small"} style={{ margin: 0 }}>
-              {liste.map((text) => (
-                <li key={text}>{text}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {(touched || buchungFehlt) && liste.length > 0 && <NochNichtBuchbar id={buchungsFehlerId} texte={liste} fehler={buchungFehlt} />}
         <NoticeBanner notice={notice} />
       </form>
       {kind === "eroeffnung" && data.datevEroeffnung && <DatevEroeffnung data={data.datevEroeffnung} />}
       {kind === "eroeffnung" && data.sevdeskEroeffnung && <SevdeskEroeffnung data={data.sevdeskEroeffnung} onUebernehmen={uebernehmeSevdesk} />}
-    </>
-  );
-}
-
-function Buchungshinweise({
-  kontenrahmen,
-  gmbh,
-  bilanz,
-  mitSchluesseln,
-}: {
-  kontenrahmen: Awaited<ReturnType<typeof getManualEntryForm>>["kontenrahmen"];
-  gmbh: boolean;
-  bilanz: boolean;
-  mitSchluesseln: boolean;
-}) {
-  return (
-    <>
-      {!bilanz && (
-        <p className="muted small" style={{ margin: 0 }}>
-          <strong>Der Bank-Anfangsbestand braucht keine Buchung.</strong> Enthält der letzte Import oder Abruf einen Endsaldo, siehst du ihn unter{" "}
-          <Link to="/bank">Bank</Link>.
-        </p>
-      )}
-      <p className="muted small" style={{ margin: 0, maxWidth: 760 }}>
-        Soll an Haben auf frei gewählten Konten ({kontenrahmen}),{" "}
-        {gmbh ? "etwa das Stammkapital, ein Gesellschafterdarlehen oder eine falsche Kontierung" : "etwa eine Ausgabe ohne Beleg gegen Privat"}. Bank, Kasse,
-        offene Posten, Umsatzsteuer, Erlöse aus Rechnungen und Anlagen führen ihre eigenen Seiten und lassen sich hier nicht bebuchen.
-        {mitSchluesseln &&
-          ` Mit Steuerschlüssel bucht eine Zeile auf das Erlöskonto des Satzes, etwa eine Leistung für private Zwecke gegen ${gmbh ? "das Gesellschafter-Verrechnungskonto" : "Privat"}, oder als Sachentnahme auf ${SACHENTNAHME_KONTEN[kontenrahmen][1900]} (19 %) bzw. ${SACHENTNAHME_KONTEN[kontenrahmen][700]} (7 %), wenn Waren oder Gegenstände des Betriebs privat entnommen werden; der Betrag ist brutto, Haben teilt ihn in Netto und Umsatzsteuer. Vorsteuer gibt es nur mit Beleg.`}{" "}
-        Die Buchung ist sofort festgeschrieben; korrigiert wird per Storno.
-      </p>
-    </>
-  );
-}
-
-const ARTEN: { value: ManualKind; label: string }[] = [
-  { value: "umbuchung", label: "Umbuchung" },
-  { value: "eroeffnung", label: "Eröffnungsbuchung" },
-];
-
-/** Umbuchung oder Eröffnungsbuchung; die Wahl gibt es nur bei GmbH und UG */
-function ArtDerBuchung({ kind, onChange }: { kind: ManualKind; onChange: (kind: ManualKind) => void }) {
-  const hinweis = useId();
-  return (
-    <>
-      <Optionsfelder label="Art der Buchung" options={ARTEN} value={kind} onChange={onChange} describedBy={hinweis} />
-      <p id={hinweis} className="small muted" style={{ margin: 0 }}>
-        Eröffnungsbuchung: Salden aus der bisherigen Buchhaltung zum 1. Januar des ersten Jahres in Haben, Bestandskonten und der Kontostand der Bank gegen 9000
-        Saldenvorträge. Offene Rechnungen und Belege kommen einzeln über den Umzug, Anlagen über das Anlagenverzeichnis. Liegt der DATEV-Stapel der bisherigen
-        Buchhaltung im Archiv, schlägt Haben die ganze Eröffnung aus seiner Schlussbilanz vor (unter dem Formular).
-      </p>
     </>
   );
 }

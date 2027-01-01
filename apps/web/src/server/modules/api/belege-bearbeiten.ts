@@ -63,7 +63,12 @@ async function patchDocumentHandler(request: ApiRequest): Promise<ApiResult> {
 async function previewDocumentHandler(request: ApiRequest): Promise<ApiResult> {
   const vorschau = await belegBuchungsvorschau(request.params.id!);
   if (!vorschau) return notFound(NICHT_GEFUNDEN);
-  const kopf = { version: vorschau.version, duplicates: duplicatesOut(vorschau.gleicheNummer), hospitalityNotice: vorschau.bewirtung };
+  const kopf = {
+    version: vorschau.version,
+    dateWarning: vorschau.datumsfrage,
+    duplicates: duplicatesOut(vorschau.gleicheNummer),
+    hospitalityNotice: vorschau.bewirtung,
+  };
   if ("problem" in vorschau) return ok({ ...kopf, problem: vorschau.problem, chartOfAccounts: null, entries: [], hint: null } satisfies Vorschau);
   return ok({
     ...kopf,
@@ -78,10 +83,11 @@ async function bookDocumentHandler(request: ApiRequest): Promise<ApiResult> {
   const parsed = validate(documentBookSchema, request.body);
   if ("failure" in parsed) return parsed.failure;
   const id = request.params.id!;
-  const { version, gbrPartnerNumber, duplicateConfirmed } = parsed.data;
+  const { version, gbrPartnerNumber, duplicateConfirmed, confirmedDate } = parsed.data;
   const result = await belegMitVersionBuchen(request.actor, id, version, {
     ...(gbrPartnerNumber === undefined ? {} : { gbrPartnerNumber }),
     dubletteBestaetigt: duplicateConfirmed === true,
+    ...(confirmedDate ? { bestaetigtesDatum: confirmedDate } : {}),
   });
   if (!result.ok) return abgelehnt(result);
   const body = await documentBody(id, request);
@@ -133,12 +139,12 @@ export const DOCUMENT_EDIT_ROUTES: ApiRoute[] = [
     description:
       "Bucht wie „Buchen“ in Haben, mit denselben Prüfungen: Aufwand und Vorsteuer gegen Verbindlichkeiten (oder Kasse, Privat), danach ist der " +
       "Beleg festgeschrieben. Nur mit der version, die das Programm geprüft hat. Fehlt der USt-Kurs des Monats, wartet der Beleg (status wartend), mit gestattetem Tageskurs kommt 422. " +
-      "Gibt es vom selben Lieferanten einen Beleg mit derselben Rechnungsnummer, nur mit duplicateConfirmed: true. Idempotent: Ist der Beleg mit " +
+      "Ein auffälliges Belegdatum mit confirmedDate bestätigen. Gibt es vom selben Lieferanten einen Beleg mit derselben Rechnungsnummer, nur mit duplicateConfirmed: true. Idempotent: Ist der Beleg mit " +
       "diesem Stand schon gebucht oder freigegeben, kommt er mit bookedNow: false zurück, ohne zweite Buchung. Storno und Neuerfassung bleiben in Haben.",
     requestBody: "DocumentBook",
     responses: { 200: { schema: "DocumentBooked", description: "Gebucht (oder schon gebucht)" } },
     errors: {
-      409: "Der Beleg wird gerade ausgelesen, hat sich seit dem Lesen geändert oder ist mit einem anderen Stand gebucht (version), oder mögliche Dublette ohne duplicateConfirmed",
+      409: "Der Beleg wird gerade ausgelesen, hat sich seit dem Lesen geändert oder ist mit einem anderen Stand gebucht (version). Auch bei möglicher Dublette ohne duplicateConfirmed oder auffälligem Belegdatum ohne passendes confirmedDate",
       422: "Noch nicht bereit (issues nennt die Gründe einzeln mit ihrem Feld), gesperrter Zeitraum, Vorlagegrundlage oder eine Abrechnung über einen Zeitraum; nichts gebucht",
     },
     handler: bookDocumentHandler,

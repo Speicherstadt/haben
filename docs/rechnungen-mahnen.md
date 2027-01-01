@@ -98,7 +98,7 @@ Bei Kunden, die eine Rechnung gern übersehen, legt Haben dir die Zahlungserinne
 
 Gesendet wird die erste Stufe mit den Texten und der E-Mail-Vorlage der Zahlungserinnerung, ohne Gebühr, Verzugspauschale und Zinsen, mit der Zahlungsfrist aus den Einstellungen.
 
-Sie geht an die Adresse, an die Haben die Rechnung zuletzt geschickt hat.
+Sie geht an die Adresse, an die Haben die Rechnung zuletzt geschickt hat. Bei einem [Sammelkontakt](rechnungen-fremdsystem-kunden.md#buchung-und-mahnung) zählt nur die E-Mail-Adresse des Empfängers auf der Rechnung. Fehlt sie oder seine Anschrift, hält Haben die Erinnerung an.
 
 An der Rechnung steht sie wie jede andere, mit dem Zusatz „von Haben vorbereitet“. Alle weiteren Stufen erstellst du selbst.
 

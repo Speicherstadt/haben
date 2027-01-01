@@ -344,6 +344,7 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
       ...(await agreedOf(tx, quotes, free.length > 0, contactId)),
       letterheadProfileId,
       issueDate: today,
+      dateOnFinalize: true,
       serviceFrom: notes[0]!.document.deliveryDate,
       serviceTo: notes.at(-1)!.document.deliveryDate,
       ...zahlungsVorgabe(company, contact),

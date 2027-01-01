@@ -1,4 +1,4 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useState } from "react";
 import { meldungMitFokus } from "../lib/fokus-woanders.ts";
@@ -92,7 +92,7 @@ export function KontoStilllegenDialog({
 
 export type ClosedAccount = { id: string; name: string; iban: string | null; closedOn: string; transactionCount: number };
 
-/** Eingeklappte Liste der stillgelegten Konten zum Wiederaufnehmen; ohne stillgelegte Konten gibt es sie nicht */
+/** Umsätze stillgelegter Konten nachschlagen oder den Abruf wieder aufnehmen */
 export function StillgelegteKonten({
   accounts,
   melden,
@@ -121,10 +121,12 @@ export function StillgelegteKonten({
             <li
               key={account.id}
               className="table-row"
-              style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}
+              style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", overflowWrap: "anywhere" }}
             >
               <span>
-                {account.name}
+                <Link to="/bank" search={{ konto: account.id, filter: "alle" }}>
+                  Umsätze von {account.name}
+                </Link>
                 <span className="small muted">
                   {" "}
                   · {[iban(account.iban), `${account.transactionCount} ${account.transactionCount === 1 ? "Umsatz" : "Umsätze"}`].filter(Boolean).join(" · ")} ·

@@ -1,7 +1,13 @@
+import { invoiceDueDate, type Bundesland } from "@haben/core";
 import type { Invoice } from "./invoices.ts";
 import { exemptRule } from "./invoice-tax.ts";
 
 // Spalten, die das Festschreiben einer Rechnung setzt (invoice-finalize.ts)
+
+export function mitFestschreibdatum(invoice: Invoice, datum: string, bundesland: Bundesland | null): Invoice {
+  if (invoice.status !== "draft" || !invoice.dateOnFinalize) return invoice;
+  return { ...invoice, issueDate: datum, dueDate: invoiceDueDate(datum, invoice.paymentTermDays, bundesland) };
+}
 
 /**
  * Verfahrensspalten beim Festschreiben. Ab #853 mindern Storno und Korrektur bereits Vereinnahmtes erst mit der

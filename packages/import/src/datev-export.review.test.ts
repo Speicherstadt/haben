@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeCp1252 } from "./datev-export.ts";
+import { encodeCp1252 } from "./cp1252.ts";
 
 describe("encodeCp1252 (Review)", () => {
   it("kodiert alle in Windows-1252 darstellbaren Zeichen, nicht nur eine Auswahl", () => {

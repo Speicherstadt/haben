@@ -29,6 +29,7 @@ export function DocumentStatus({
   abgelegtGrund = null,
   inVorlage = false,
   kursMonat = null,
+  datumPruefen = false,
 }: {
   status: "neu" | "gebucht" | "wartend";
   extractionStatus: ExtractionStatus;
@@ -51,6 +52,7 @@ export function DocumentStatus({
   inVorlage?: boolean;
   /** Status „wartend“: Monat (JJJJ-MM), auf dessen USt-Umrechnungskurs der Beleg wartet */
   kursMonat?: string | null;
+  datumPruefen?: boolean;
 }) {
   const text = documentStatusText({ status, extractionStatus, cancelled, zahlung, keinBeleg, abgelegtAm, inVorlage });
   const zustand = belegZustand({ status, abgelegtAm, inVorlage });
@@ -104,7 +106,7 @@ export function DocumentStatus({
   // Der Eingang wartet auf dich, wie „3 zu prüfen“ im Seitenkopf
   return (
     <Status tone="warn" emphasis="notice" detail={uploadedAt ? `${ausDauerbeleg ? "angelegt" : "hochgeladen"} ${formatDayMonth(uploadedAt)}` : null}>
-      {text}
+      {datumPruefen ? "Datum prüfen" : text}
     </Status>
   );
 }

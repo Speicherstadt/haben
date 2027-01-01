@@ -43,7 +43,7 @@ function RatenPage() {
   return (
     <>
       <div className="page-head">
-        <div>
+        <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <div className="eyebrow">
             <Link to="/rechnungen">Rechnungen</Link> ›{" "}
             <Link to="/rechnungen/$id" params={{ id }}>

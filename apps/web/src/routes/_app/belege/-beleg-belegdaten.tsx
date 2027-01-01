@@ -18,7 +18,17 @@ import { BelegUmsatzsteuer } from "../../../components/BelegUmsatzsteuer.tsx";
  * Erste Karte des Belegformulars (#1975): Lieferant und Rechnungsnummer, Belegdatum und Leistung, Fälligkeit und Bezahlung,
  * Umsatzsteuer; die Kontierung steht in den Positionen, Seltenes in den Abschnitten darunter
  */
-export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data: Detail; onZuordnen?: (umsatz: UmsatzAmBeleg) => void }) {
+export function Belegdaten({
+  f,
+  data,
+  datum,
+  onZuordnen,
+}: {
+  f: DocumentFormState;
+  data: Detail;
+  datum: string | null;
+  onZuordnen?: (umsatz: UmsatzAmBeleg) => void;
+}) {
   const { fieldsDisabled, invoiceNumber, setInvoiceNumber, documentDate, setDocumentDate, touch } = f;
   return (
     <fieldset className="card" disabled={fieldsDisabled} style={{ margin: 0 }} aria-describedby={extractionSource(data, f.running) ? SOURCE_ID : undefined}>
@@ -54,6 +64,8 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
             </>
           }
           className="bd-datum"
+          hint={datum}
+          announceHint
         >
           {(control) => <DatumFeld {...control} data-fund="documentDate" value={documentDate} onChange={touch(setDocumentDate)} disabled={fieldsDisabled} />}
         </Field>

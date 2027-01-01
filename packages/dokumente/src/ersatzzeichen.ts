@@ -32,7 +32,8 @@ export const festesErsetzt = <T extends Beleg>(doc: T, felder: readonly (keyof T
 
 /**
  * Wie festesErsetzt für einen Brief zu einer Rechnung (Mahnung, Ratenzahlung, Lieferschein). Aus ihr stammen auch das Konto und vom
- * Kunden Nummer und Ansprechpartner; Namen und Anschriften sind die von heute (withCurrentSeller, withCurrentBuyer).
+ * Kunden Nummer und Ansprechpartner. Namen und Anschriften sind die von heute (withCurrentSeller, withCurrentBuyer); am
+ * Sammelkontakt ist es der Empfänger der Rechnung, den mahnanschrift in apps/web vorher auf druckbare Zeichen prüft.
  */
 export function briefMitErsatzzeichen<T extends Beleg & { buyer: Buyer }>(doc: T, felder: readonly (keyof T)[]): T {
   if (!doc.ersatzzeichen) return doc;

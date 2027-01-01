@@ -1,4 +1,5 @@
 import { daysUntil, formatDate, formatDayMonth, formatTime } from "./format.ts";
+import { AUSZUG_FEHLT, bankstandKurz, bankstandText, bankstandZeile, type LetzterBankstand } from "./letzter-bankstand.ts";
 import { istStore, ohneDateiImport } from "./psp-wege.ts";
 
 /*
@@ -59,6 +60,8 @@ export type KontoEingabe = {
   /** Dienstleister ohne Anfangsbestand: Tag des ersten Umsatzes, ab dem der Saldo zählt (#2503) */
   providerBalanceSince: string | null;
   lastImport: { format: string; createdAt: string | Date; closingBalance: number | null } | null;
+  /** Letzter Kontostand der Bank, wenn der neueste Import keinen nennt (#4343) */
+  letzterBankstand?: LetzterBankstand | null;
   /** Letzter Tag eines stillgelegten Kontos (#2899) */
   closedOn?: string | null;
 };
@@ -68,17 +71,20 @@ export type KartenStatus = { text: string; tone: "warn" | "danger"; emphasis: "n
 export type Kontokarte = {
   id: string;
   name: string;
+  closedOn: string | null;
   gruppe: "banken" | "zahlungsdienstleister";
-  /** Kontostand der letzten Datei; beim Dienstleister und ohne Salden im Auszug Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
+  /** `bankkontoStand`; beim Dienstleister Anfangsbestand plus Umsätze; null, wenn keiner bekannt ist */
   saldo: number | null;
   /** Beim Dienstleister ohne Anfangsbestand: Der Saldo ist nur die Summe der Umsätze seit diesem Tag */
   saldoSeit: string | null;
+  /** Nennt der neueste Import keinen Kontostand: von wann der Stand der Bank ist und was seitdem kam, ausgeschrieben (#4343) */
+  bankstand: string | null;
   offen: number;
   /** Leise Zeile im Normalfall: Weg und Zeit, etwa „FinTS · heute 06:00“ */
   quelle: string;
   /** Zeitpunkt der letzten Aktualisierung, kurz: heute die Uhrzeit, sonst der Tag; null ohne Import und stillgelegt */
   aktualisiert: string | null;
-  /** Steht auf der Karte vor dem Zeitpunkt, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stillgelegt seit …“ */
+  /** Steht auf der Karte statt des Zeitpunkts, weil der Saldo sonst täuscht: „Summe seit 02.12.“, „Stand 14.12.“ */
   vorbehalt: string | null;
   status: KartenStatus | null;
   /** Verbindung, die das Konto abruft; null bei einem Konto, das nur Dateien bekommt */
@@ -97,7 +103,7 @@ export type Kontokarte = {
 
 export type Kontenkarten = {
   karten: Kontokarte[];
-  /** Karte „Alle Konten“: Zahl der Konten, Summe der Salden (null, sobald einer fehlt oder nur eine Summe seit einem Tag ist), offene Umsätze und Konten mit Status */
+  /** Karte „Alle Konten“: Zahl der Konten, Summe der Salden (null, sobald einer fehlt oder unvollständig ist), offene Umsätze und Konten mit Status */
   alle: { konten: number; saldo: number | null; offen: number; mitStatus: number };
 };
 
@@ -118,11 +124,12 @@ export function importWeg(format: string): string {
 }
 
 /**
- * Kontostand eines Bankkontos für Karte, Liquidität und Übersicht: der Endsaldo des letzten Imports, ohne Salden im Auszug
- * der Anfangsbestand plus die Umsätze danach (#2735); null, wenn keiner bekannt ist
+ * Kontostand eines Bankkontos für Karte, Liquidität und Übersicht: der Endsaldo des letzten Imports; nennt er keinen, der letzte
+ * bekannte der Bank (#4343); ohne Salden im Auszug der Anfangsbestand plus die Umsätze danach (#2735); null, wenn keiner bekannt ist
  */
-export const bankkontoStand = (konto: Pick<KontoEingabe, "providerBalance"> & { lastImport: { closingBalance: number | null } | null }): number | null =>
-  konto.lastImport?.closingBalance ?? konto.providerBalance;
+export const bankkontoStand = (
+  konto: Pick<KontoEingabe, "providerBalance" | "letzterBankstand"> & { lastImport: { closingBalance: number | null } | null },
+): number | null => konto.lastImport?.closingBalance ?? konto.letzterBankstand?.stand ?? konto.providerBalance;
 
 /** Was der Saldo eines Dienstleisters ohne Anfangsbestand ist, auf Karte, unter Verbindungen und in der Liquidität (#2503) */
 export const saldoSeitText = (seit: string) => `Summe seit ${formatDayMonth(seit)}`;
@@ -138,8 +145,14 @@ const spaeter = (a: string | Date | null | undefined, b: string | Date | null | 
   return new Date(a).getTime() >= new Date(b).getTime() ? a : b;
 };
 
-/** Status bei Abweichung, das Dringendste zuerst: Fehlschlag, Ablauf der Zustimmung, Freigabe, Konflikt, bald Ablauf, veraltet */
-export function kartenStatus(zugang: KontoZugang | undefined, konflikte: number, letzterStand: string | Date | null, jetzt: Date): KartenStatus | null {
+/** Status bei Abweichung, das Dringendste zuerst: Fehlschlag, Ablauf der Zustimmung, Freigabe, Konflikt, bald Ablauf, fehlender Auszug, veraltet */
+export function kartenStatus(
+  zugang: KontoZugang | undefined,
+  konflikte: number,
+  letzterStand: string | Date | null,
+  jetzt: Date,
+  bankstand: LetzterBankstand | null = null,
+): KartenStatus | null {
   if (zugang?.fehler) return { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null };
   if (zugang?.abgelaufen) return { text: "Abgelaufen", tone: "warn", emphasis: "urgent", detail: null };
   if (zugang?.freigabe) return { text: "Freigabe nötig", tone: "warn", emphasis: "notice", detail: null };
@@ -149,10 +162,15 @@ export function kartenStatus(zugang: KontoZugang | undefined, konflikte: number,
     const detail = tage === 0 ? "heute" : `in ${tage} ${tage === 1 ? "Tag" : "Tagen"}`;
     return { text: "Läuft ab", tone: "warn", emphasis: tage <= DRINGEND_TAGE ? "urgent" : "notice", detail };
   }
+  if (bankstand?.danach === "luecke") return { text: AUSZUG_FEHLT, tone: "warn", emphasis: "notice", detail: bankstandKurz(bankstand) };
   if (letzterStand && -daysUntil(letzterStand, jetzt) > (zugang?.veraltetNachTagen ?? VERALTET_TAGE))
     return { text: "Veraltet", tone: "warn", emphasis: "notice", detail: formatDayMonth(letzterStand) };
   return null;
 }
+
+/** Ob der Saldo eines Kontos nicht der ganze Stand ist: nur die Summe seit einem Tag (#2503) oder ohne die Umsätze nach einem fehlenden Auszug (#4343) */
+const unvollstaendig = (a: KontoEingabe): boolean =>
+  (a.purpose === "zahlungsdienstleister" && a.providerBalanceSince !== null) || a.letzterBankstand?.danach === "luecke";
 
 /**
  * Eine Teilsumme sähe wie der ganze Bestand aus, darum nur mit dem vollständigen Saldo jedes Kontos, auch stillgelegt. Ein
@@ -161,7 +179,7 @@ export function kartenStatus(zugang: KontoZugang | undefined, konflikte: number,
 const summeSalden = (alle: readonly Kontokarte[], accounts: readonly KontoEingabe[]): number | null => {
   const ohneSaldo = new Set(accounts.filter((a) => a.purpose === "privat" && a.provider).map((a) => a.id));
   const karten = alle.filter((k) => !ohneSaldo.has(k.id));
-  return karten.length === 0 || karten.some((k) => k.saldo === null) || accounts.some((a) => a.purpose === "zahlungsdienstleister" && a.providerBalanceSince)
+  return karten.length === 0 || karten.some((k) => k.saldo === null) || accounts.some(unvollstaendig)
     ? null
     : karten.reduce((summe, k) => summe + (k.saldo ?? 0), 0);
 };
@@ -182,8 +200,7 @@ function einzurichten(account: KontoEingabe, accounts: readonly KontoEingabe[], 
 
 /**
  * Karten aller Konten, Banken vor Zahlungsdienstleistern, innerhalb der Gruppe in der Reihenfolge der Eingabe, stillgelegte
- * (#2899) zuletzt. Ein stillgelegtes Konto bleibt als Karte wählbar, damit seine Umsätze erreichbar sind, hat aber weder
- * Status noch Verbindung: Es wird nicht mehr abgerufen.
+ * (#2899) zuletzt. Ein stillgelegtes Konto braucht für seine Umsatzliste noch den Seitenkopf, aber keine Kachel.
  */
 export function kontenkarten(input: {
   accounts: readonly KontoEingabe[];
@@ -208,16 +225,18 @@ export function kontenkarten(input: {
     // Auch ein Privatkonto beim Anbieter (#2864) steht in dessen Gruppe; Saldo und „Summe seit“ gibt es nur beim betrieblichen
     const zahlungsdienstleister = account.purpose === "zahlungsdienstleister";
     const anbieter = account.provider ?? null;
-    // Stillgelegt nennt die leise Zeile den Tag (quelle); „Summe seit“ verdrängte ihn auf der Karte
     const saldoSeit = zahlungsdienstleister && !account.closedOn ? account.providerBalanceSince : null;
+    const bankstand = account.letzterBankstand ?? null;
     const testdaten = input.testkonten?.includes(account.id) ?? false;
     const externeQuelle = input.externe?.includes(account.id) ?? false;
     return {
       id: account.id,
       name: account.name,
+      closedOn: account.closedOn ?? null,
       gruppe: anbieter ? "zahlungsdienstleister" : "banken",
       saldo: zahlungsdienstleister ? account.providerBalance : bankkontoStand(account),
       saldoSeit,
+      bankstand: bankstand ? bankstandText(bankstand) : null,
       offen: account.openCount,
       quelle: account.closedOn
         ? `Stillgelegt seit ${formatDate(account.closedOn)}`
@@ -227,9 +246,9 @@ export function kontenkarten(input: {
             : weg
           : "Noch kein Import",
       aktualisiert: account.closedOn || !stand ? null : zeitText(stand, input.jetzt).replace("heute ", ""),
-      vorbehalt: account.closedOn ? `Stillgelegt seit ${formatDate(account.closedOn)}` : saldoSeit && saldoSeitText(saldoSeit),
+      vorbehalt: bankstand ? bankstandZeile(bankstand) : saldoSeit && saldoSeitText(saldoSeit),
       // Testdaten ohne Verbindung veralten nicht: Weder Datei noch Eintrag von Hand gehören dorthin (#4175)
-      status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt),
+      status: account.closedOn ? null : kartenStatus(zugang, konflikte, testdaten && !zugang ? null : stand, input.jetzt, bankstand),
       zugang: zugang ? { art: zugang.art, verbindungId: zugang.verbindungId, versuchtWieder: zugang.versuchtWieder } : null,
       fehler: zugang?.fehler ?? null,
       // In ein Konto mit Testdaten kommt keine Datei: Echte Umsätze ließen sich dort nicht mehr trennen (#4175)
@@ -239,10 +258,9 @@ export function kontenkarten(input: {
       testdaten,
     };
   });
-  const stillgelegt = new Set(input.accounts.filter((a) => a.closedOn).map((a) => a.id));
   const gruppe = (g: Kontokarte["gruppe"]) => {
     const dieser = karten.filter((k) => k.gruppe === g);
-    return [...dieser.filter((k) => !stillgelegt.has(k.id)), ...dieser.filter((k) => stillgelegt.has(k.id))];
+    return [...dieser.filter((k) => !k.closedOn), ...dieser.filter((k) => k.closedOn)];
   };
   const sortiert = [...gruppe("banken"), ...gruppe("zahlungsdienstleister")];
   return {

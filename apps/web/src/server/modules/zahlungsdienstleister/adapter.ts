@@ -114,6 +114,13 @@ export interface PspAdapter<Zugang = unknown, Config = unknown> {
   fenster(fetchFrom: string, now: Date): Fenster;
   /** Holt die Bewegungen eines Fensters beim Anbieter und macht daraus eine Lieferung */
   holen(zugang: Zugang, config: Config, fenster: Fenster & { accountId: string; now: Date }): Promise<Lieferung>;
+  /** Gutschriften vom Bankkonto für einen Zeitraum nachholen (#2504); fehlt bei Anbietern, die keine kennen */
+  bankgutschriften?: {
+    /** So viele Tage reichen die Umsätze beim Anbieter zurück */
+    rueckblickTage: number;
+    /** Wie `holen`, aber nur Bankgutschriften */
+    holen(zugang: Zugang, config: Config, fenster: Fenster & { accountId: string; now: Date }): Promise<Lieferung>;
+  };
   /** Erster Tag des nächsten Abrufs nach einem erfolgreichen; `fetchFrom` ist der Stand vor dem Abruf */
   naechsterStart(stand: Fenster & { fetchFrom: string }, now: Date, lieferung: Lieferung): string;
   /** Stand nach einem fehlgeschlagenen Abruf: der bisherige, oder der Beginn des Fensters */
