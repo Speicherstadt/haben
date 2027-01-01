@@ -1,5 +1,13 @@
 import { tabTitel } from "../../../../lib/tab-titel.ts";
-import { formatEuro, kuendigungstermin, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
+import {
+  formatEuro,
+  kuendigungstermin,
+  type LetzteRechnung,
+  letzteRechnungNachKuendigung,
+  type ServicePeriodMode,
+  type TaxTreatment,
+  type UnitLabel,
+} from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -198,13 +206,22 @@ const KUENDIGUNG_TEXTE = {
   fertig: "Bis dahin entsteht keine Rechnung mehr, die Vorlage wird inaktiv.",
 };
 
+/** Was nach der Kündigung noch abgerechnet wird; reicht der letzte Zeitraum über das Vertragsende hinaus, mit Hinweis (#4643) */
+function nochAbzurechnen({ bis, zeitraum }: LetzteRechnung, vertragsende: string): string {
+  if (!zeitraum) return KUENDIGUNG_TEXTE.laeuftNoch;
+  const rechnung = `Die letzte Rechnung am ${formatDate(bis)} gilt für ${formatDate(zeitraum.from)} bis ${formatDate(zeitraum.to)}`;
+  return zeitraum.to === vertragsende ? `${rechnung}.` : `${rechnung}, der Vertrag endet am ${formatDate(vertragsende)}. Prüfe dann Zeitraum und Betrag.`;
+}
+
 /** Kündigungstermin einer aktiven Vorlage mit Laufzeit (#4050) */
 function Kuendigung({ recurring, heute, busy, run }: { recurring: Vorlage; heute: string } & Pick<ReturnType<typeof useAction>, "busy" | "run">) {
   const abhaken = useServerFn(checkOffRecurringKuendigung);
   const oeffnen = useServerFn(reopenRecurringKuendigung);
   const termin = recurring.active ? kuendigungstermin(recurring, heute) : null;
   if (!termin) return null;
-  return <KuendigungKarte id={recurring.id} nextDate={recurring.nextDate} texte={KUENDIGUNG_TEXTE} {...{ termin, heute, busy, run, abhaken, oeffnen }} />;
+  const letzte = letzteRechnungNachKuendigung(recurring, termin.vertragsende);
+  const texte = { ...KUENDIGUNG_TEXTE, laeuftNoch: nochAbzurechnen(letzte, termin.vertragsende) };
+  return <KuendigungKarte id={recurring.id} ende={letzte.bis} nextDate={recurring.nextDate} {...{ texte, termin, heute, busy, run, abhaken, oeffnen }} />;
 }
 
 const SEV_STATUS: Record<string, string> = { "50": "deaktiviert", "100": "aktiv", "1000": "beendet" };
