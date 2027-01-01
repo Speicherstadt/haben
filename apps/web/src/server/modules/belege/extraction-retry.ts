@@ -1,4 +1,4 @@
-import { isTransientAnthropicError } from "./extraction-anthropic.ts";
+import { isTransientAnthropicError, SCHEMA_VERFEHLT } from "./extraction-anthropic.ts";
 import { ExtractionError } from "./extraction-schema.ts";
 
 /*
@@ -13,12 +13,12 @@ export interface RetrySettings {
   attempts: number;
 }
 
-/** Gründe des OpenAI-kompatiblen Wegs und des PDF-Lesers, nach denen ein zweiter Versuch helfen kann */
-const TRANSIENT_REASONS = new Set(["http-429", "zeitueberschreitung", "nicht-erreichbar", "pdf-ausgelastet"]);
+/** Gründe, nach denen ein zweiter Versuch helfen kann; Fehler des Anthropic-SDK prüft `isTransientAnthropicError` */
+const TRANSIENT_REASONS = new Set(["http-429", "zeitueberschreitung", "nicht-erreichbar", "pdf-ausgelastet", SCHEMA_VERFEHLT]);
 
 /**
- * Vorübergehend: ausgelastet, Zeitüberschreitung, nicht erreichbar, PDF-Leser ausgelastet, Fehler des Dienstes (5xx).
- * Ein abgelehnter Schlüssel, ein unbekanntes Modell, ein unlesbares PDF oder eine Grenze je Anfrage bleiben, wie sie sind.
+ * Vorübergehend: ausgelastet, Zeitüberschreitung, nicht erreichbar, PDF-Leser ausgelastet, Schema verfehlt, Fehler des
+ * Dienstes (5xx). Ein abgelehnter Schlüssel, ein unbekanntes Modell, ein unlesbares PDF oder eine Grenze je Anfrage bleiben, wie sie sind.
  */
 export function isTransient(error: unknown): boolean {
   if (error instanceof ExtractionError) return TRANSIENT_REASONS.has(error.reason) || /^http-5\d\d$/.test(error.reason);

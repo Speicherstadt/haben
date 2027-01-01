@@ -1,7 +1,7 @@
 import type { Env } from "../../env.ts";
 
-/** Modell für Anthropic; unverändert gegenüber der Auslesung vor den Anbietern */
-export const ANTHROPIC_MODEL = "claude-opus-5-5";
+/** Modell für Anthropic; fest, ohne Einstellung */
+export const ANTHROPIC_MODEL = "claude-opus-5-6";
 
 /**
  * Anbieter, deren Zugang in den Einstellungen liegen kann. OpenAI, OpenRouter und Ollama sprechen alle die

@@ -6,13 +6,12 @@ import { extractionSchema } from "./extraction-schema.ts";
  * Das gemeinsame Schema in der Form, die Anthropic annimmt (#3687). Die API übersetzt es in eine Grammatik und lehnt zu
  * große mit 400 ab („The compiled grammar is too large“). Teuer sind Felder mit Union, also auch jedes „Text oder null“:
  * Bis Claude 5.5 sind höchstens 16 erlaubt, daneben gilt eine Grenze ohne Zahl für die ganze Grammatik
- * (https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules#schema-complexity-limits).
+ * (https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models#complexity-limits).
  *
  * Deshalb fragt Haben diese Felder hier als Pflichttext ab und liest einen leeren Text als null. Auswahlen, Listen und
- * Objekte behalten ihr null. Die Antwort geht danach durch dasselbe Zod-Schema wie bei jedem Anbieter. Mit einem Modell
- * nach Claude 5.5 fällt die Grenze von 16 weg, und Anthropic rät dort zu null; dann kann der Umweg entfallen.
- *
- * Das Schema steht ohne `$ref` da: Daneben verwirft das SDK die Beschreibung eines Felds.
+ * Objekte behalten ihr null. Die Antwort geht danach durch dasselbe Zod-Schema wie bei jedem Anbieter. Claude 5.6 braucht
+ * den Umweg nicht, aber die Ersatzmodelle nach einer Ablehnung (`fallbacks`) reichen nur bis 5.5: Ist ihnen das Schema zu
+ * groß, springt ohne Meldung keines ein. Er kann entfallen, wenn alle Ersatzmodelle neuer sind.
  */
 
 type Schema = z.core.JSONSchema.JSONSchema;
@@ -44,7 +43,7 @@ function leerAlsNull(schema: Schema, wert: unknown): unknown {
   return Object.fromEntries(Object.entries(wert).map(([name, feld]) => [name, properties[name] ? leerAlsNull(properties[name] as Schema, feld) : feld]));
 }
 
-/** Ausgabeformat für `messages.parse`: gesendet wird das Schema mit Pflichttexten, geprüft gegen `extractionSchema` */
+/** Ausgabeformat für die Anfrage und `parse` für die Antwort: gesendet wird das Schema mit Pflichttexten, geprüft gegen `extractionSchema` */
 export const ANTHROPIC_FORMAT = {
   ...betaJSONSchemaOutputFormat(mitPflichttext(JSON_SCHEMA) as { type: "object" }),
   parse: (content: string) => extractionSchema.parse(leerAlsNull(JSON_SCHEMA, JSON.parse(content))),

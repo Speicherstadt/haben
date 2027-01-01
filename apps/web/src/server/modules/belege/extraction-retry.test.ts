@@ -12,9 +12,12 @@ const JETZT = new Date("2026-12-21T13:30:00Z");
 const RETRY = { minutes: 5, attempts: 3 };
 
 describe("isTransient", () => {
-  it.each(["http-429", "http-500", "http-502", "http-503", "zeitueberschreitung", "nicht-erreichbar", "pdf-ausgelastet"])("%s ist vorübergehend", (reason) => {
-    expect(isTransient(new ExtractionError("Meldung", reason))).toBe(true);
-  });
+  it.each(["http-429", "http-500", "http-502", "http-503", "zeitueberschreitung", "nicht-erreichbar", "pdf-ausgelastet", "schema-verfehlt"])(
+    "%s ist vorübergehend",
+    (reason) => {
+      expect(isTransient(new ExtractionError("Meldung", reason))).toBe(true);
+    },
+  );
 
   // Schlüssel, Modell, unlesbares PDF, Grenze je Anfrage: Ein zweiter Versuch ändert nichts
   it.each([
@@ -26,6 +29,7 @@ describe("isTransient", () => {
     "umleitung",
     "grenze",
     "schema",
+    "unvollstaendig",
     "abgelehnt",
     "pdf-zeitueberschreitung",
     "kein-text",

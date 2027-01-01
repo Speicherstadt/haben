@@ -9,7 +9,7 @@ describe("Anbieterwahl der Belegauslesung", () => {
   });
 
   it("nur Anthropic-Schlüssel: Anthropic wie bisher", () => {
-    expect(extractionConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-x" })).toEqual({ provider: "anthropic", model: "claude-opus-5-5", apiKey: "sk-ant-x" });
+    expect(extractionConfig({ ...base, ANTHROPIC_API_KEY: "sk-ant-x" })).toEqual({ provider: "anthropic", model: "claude-opus-5-6", apiKey: "sk-ant-x" });
   });
 
   it("eigener Dienst gewinnt, auch wenn zusätzlich ein Anthropic-Schlüssel gesetzt ist", () => {
@@ -101,7 +101,7 @@ describe("Anbieterwahl der Belegauslesung", () => {
 describe("Schlüssel aus den Einstellungen", () => {
   it("gilt ohne Anbieter in der Umgebung", () => {
     expect(storedKeyApplies(base)).toBe(true);
-    expect(extractionConfig(base, "sk-ant-gespeichert")).toEqual({ provider: "anthropic", model: "claude-opus-5-5", apiKey: "sk-ant-gespeichert" });
+    expect(extractionConfig(base, "sk-ant-gespeichert")).toEqual({ provider: "anthropic", model: "claude-opus-5-6", apiKey: "sk-ant-gespeichert" });
   });
 
   it("Umgebung gewinnt: ANTHROPIC_API_KEY, eigener Dienst oder ausdrücklicher Anbieter sperren ihn", () => {
