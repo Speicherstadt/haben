@@ -26,6 +26,31 @@ const ARCHIVE_ONLY_SOURCES = new Set<LegacySource>(["buchhaltungsbutler", "sevde
 
 export type ReconciliationCheck = { ok: boolean; label: string; detail: string };
 
+/** Jahre mit einer Karte im Abgleich: alles, wozu etwas vorliegt */
+async function jahreImAbgleich(d: {
+  versteuerung: Versteuerung;
+  voucherRows: { date: string }[];
+  businessRows: Parameters<typeof advanceVouchers>[0] & Parameters<typeof legacyPayments>[0][];
+  fastbillWaiting: Map<number, unknown>;
+  bookingRows: Map<number, unknown>;
+  papierkramBank: { year: number }[];
+  files: { year: number | null }[];
+}): Promise<Set<number>> {
+  const years = new Set<number>(d.fastbillWaiting.keys());
+  // Kalenderjahr: Jahre im fremden System
+  for (const v of d.voucherRows) years.add(kalenderjahr(v.date));
+  // Bei Soll zählen Abschläge aus Lexware Office nach der Zahlung, auch in einem Jahr ohne Belege (#4638)
+  const advances = d.versteuerung === "soll" ? advanceVouchers(d.businessRows) : new Set<string>();
+  for (const v of d.businessRows) if (advances.has(v.lexofficeId)) for (const p of legacyPayments(v)) years.add(kalenderjahr(p.date));
+  for (const year of d.bookingRows.keys()) years.add(year);
+  // Ein Papierkram-Jahr kann auch nur Bankumsätze enthalten.
+  for (const r of d.papierkramBank) years.add(r.year);
+  for (const f of d.files) if (f.year) years.add(f.year);
+  // Jahre mit aus sevDesk übernommenen Voranmeldungen, auch ohne Belege und ohne Protokoll (#472)
+  for (const r of await db.selectDistinct({ year: schema.legacyVatReports.year }).from(schema.legacyVatReports)) years.add(r.year);
+  return years;
+}
+
 async function reconciliationData() {
   const company = await loadCompany();
   const versteuerung: Versteuerung = company.versteuerung;
@@ -89,18 +114,7 @@ async function reconciliationData() {
   const mocoOverpaid = await mocoOverpaidByYear();
   const takenOverPaid = await takenOverPaidByYear();
   const papierkramBank = await papierkramBankSums();
-  const years = new Set<number>(fastbillWaiting.keys());
-  // Kalenderjahr: Jahre im fremden System
-  for (const v of voucherRows) years.add(kalenderjahr(v.date));
-  // Bei Soll zählen Abschläge aus Lexware Office nach der Zahlung, auch in einem Jahr ohne Belege (#4638)
-  const advances = versteuerung === "soll" ? advanceVouchers(businessRows) : new Set<string>();
-  for (const v of businessRows) if (advances.has(v.lexofficeId)) for (const p of legacyPayments(v)) years.add(kalenderjahr(p.date));
-  for (const year of bookingRows.keys()) years.add(year);
-  // Ein Papierkram-Jahr kann auch nur Bankumsätze enthalten.
-  for (const r of papierkramBank) years.add(r.year);
-  for (const f of files) if (f.year) years.add(f.year);
-  // Jahre mit aus sevDesk übernommenen Voranmeldungen, auch ohne Belege und ohne Protokoll (#472)
-  for (const r of await db.selectDistinct({ year: schema.legacyVatReports.year }).from(schema.legacyVatReports)) years.add(r.year);
+  const years = await jahreImAbgleich({ versteuerung, voucherRows, businessRows, fastbillWaiting, bookingRows, papierkramBank, files });
 
   return {
     company,
