@@ -341,6 +341,16 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     await buchhaltung.completeAsset(actor, id, FERTIG, "2027-02-15");
   });
 
+  it("lehnt beim Fertigstellen die AfA für Elektrofahrzeuge ab (§ 7 Abs. 2a EStG: nur angeschaffte)", async () => {
+    await reset();
+    const { id } = await imBau();
+    await expect(buchhaltung.completeAsset(actor, id, { ...FERTIG, kind: "kfz", method: "elektro", usefulLifeMonths: null }, SPAETER)).rejects.toThrow(
+      /§ 7 Abs\. 2a EStG\) gibt es nur für angeschaffte Fahrzeuge/,
+    );
+    expect((await zeileIm(id, 2027)).completionDate).toBeNull();
+    await buchhaltung.completeAsset(actor, id, { ...FERTIG, kind: "kfz", method: "degressiv", usefulLifeMonths: 72 }, SPAETER);
+  });
+
   it("lehnt die Fertigstellung ab, wenn der IAB nicht mehr passt", async () => {
     await reset();
     const { id } = await imBau();

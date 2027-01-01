@@ -72,6 +72,15 @@ describe("Anlage im Bau (#3466)", () => {
     ]);
   });
 
+  it("lehnt die AfA für Elektrofahrzeuge ab: § 7 Abs. 2a EStG nennt nur angeschaffte Fahrzeuge, nicht hergestellte", () => {
+    const basis = { heute: "2027-02-15", ersteKosten: "2026-03-05", additions: anlage.additions!, datum: "2027-02-15" };
+    expect(completionIssues({ ...basis, method: "elektro" })).toEqual([
+      "Die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG) gibt es nur für angeschaffte Fahrzeuge, eine Anlage im Bau ist hergestellt",
+    ]);
+    // § 7 Abs. 2 EStG nennt „angeschafft oder hergestellt“: degressiv bleibt wählbar, ebenso linear und die Nutzungsdauer von einem Jahr
+    for (const method of ["linear", "degressiv", "digital"] as const) expect(completionIssues({ ...basis, method })).toEqual([]);
+  });
+
   it("im Bau nur mit Konto im Bau und ohne Umbuchung; ein Konto im Bau aus dem anderen Kontenrahmen meldet sich", () => {
     expect(isUnderConstruction({ constructionAccount: "0498", completionEntryId: null })).toBe(true);
     expect(isUnderConstruction({ constructionAccount: "0498", completionEntryId: "e1" })).toBe(false);
