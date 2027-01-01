@@ -8,11 +8,13 @@ import {
   foreignInvoiceAngabenSchema,
   getInvoice,
   manualDispatchesFor,
+  meldungMarkieren,
   versandMeldungSchema,
   type ForeignInvoiceAngaben,
   zeichenProblem,
   zeichenVerhindern,
 } from "../rechnungen/index.ts";
+import { withActor } from "../../db/actor.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, issuesOnlyAt, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
@@ -240,6 +242,9 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
     return fail("unprocessable", issues.map(({ message }) => message).join(" "), { issues: benannt });
   }
   const { row, duplicate } = await einliefernAusgang(request.actor, file, { tokenName: request.tokenName, angaben: angaben.data });
+  // Wurde die Datei schon direkt hochgeladen und übernommen, gilt der gemeldete Versand sofort; eine Markierung bleibt
+  const invoiceId = !duplicate && angaben.data?.sentOn ? await rechnungZurDatei(row.sha256) : null;
+  if (invoiceId) await withActor(request.actor, (tx) => meldungMarkieren(tx, invoiceId, angaben.data!));
   // Bei einem gleichzeitigen Duplikat gelten die Angaben des ersten Einlieferns, nicht die geprüften
   return ok(await entryOut(row, request.baseUrl, duplicate ? undefined : check), duplicate ? 200 : 201, duplicate ? {} : { Location: location(row.id) });
 }

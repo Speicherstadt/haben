@@ -127,7 +127,7 @@ export const DISPATCH_ROUTES: ApiRoute[] = [
     requestBody: "InvoiceDispatchReport",
     responses: { 200: { schema: "ExternalInvoice", description: "Der Stand des Eintrags" } },
     errors: {
-      409: "Der Eintrag wurde nicht über die API eingeliefert, die Datei wurde verworfen, oder für die Rechnung steht eine geplante E-Mail aus",
+      409: "Der Eintrag wurde nicht über die API eingeliefert, die Datei wurde verworfen, direkt hochgeladen und dort mit Notiz markiert, oder für die Rechnung steht eine geplante E-Mail aus",
       422: "sentOn fehlt, ist kein Datum oder liegt in der Zukunft, oder Storno, Korrektur oder beim Umzug übernommen",
     },
     handler: entryHandler,

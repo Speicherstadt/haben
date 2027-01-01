@@ -388,6 +388,14 @@ describe.skipIf(!testDatabaseUrl)("REST-API: Versand melden (Postgres)", () => {
       expect(await markierungen()).toHaveLength(0);
     });
 
+    it("erst direkt hochgeladen, dann mit angaben.sentOn eingeliefert: Die Rechnung steht als versendet da", async () => {
+      const invoiceId = await uebernehmen(pdf("danach"), null);
+      const { status, json } = await einliefern(await shop(), pdf("danach"), { sentOn: "2026-09-26" });
+      expect(status).toBe(201);
+      expect(json).toMatchObject({ sentOn: "2026-09-26", sentChannel: "email" });
+      expect(await markierungen()).toEqual([{ invoice_id: invoiceId, sent_on: "2026-09-26", channel: "email" }]);
+    });
+
     it("ohne die Felder bleibt alles wie bisher: keine Markierung", async () => {
       const t = await shop();
       const { json } = await einliefern(t, pdf("ohne"), { number: "SHOP-1001" });
