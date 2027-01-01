@@ -87,9 +87,9 @@ Beim Ändern eines Zugangs in Haben bleibt der gespeicherte Schlüssel, wenn du 
 
 | | Claude (Anthropic-API) | OpenAI-kompatibel, selbst betrieben | OpenAI-kompatibel, in der Cloud |
 | --- | --- | --- | --- |
-| Beispiele | Claude-Modelle von Anthropic | Ollama, LM Studio, vLLM, `docker model run` | OpenRouter, OpenAI, andere Anbieter mit OpenAI-kompatibler API |
+| Beispiele | fest Claude Opus 5.6 | Ollama, LM Studio, vLLM, `docker model run` | OpenRouter, OpenAI, andere Anbieter mit OpenAI-kompatibler API |
 | Einschalten | Zugang unter **Einstellungen › KI-Assistenten und API** oder `ANTHROPIC_API_KEY` ([Anbindungen](installation-ki.md#ki-auslesung-anthropic)) | Zugang unter **Einstellungen › KI-Assistenten und API** oder `EXTRACTION_BASE_URL` und `EXTRACTION_MODEL` ([Anbindungen](installation-ki.md#ki-auslesung-über-openai-kompatible-schnittstelle)) | Zugang unter **Einstellungen › KI-Assistenten und API** oder `EXTRACTION_BASE_URL`, `EXTRACTION_MODEL` und `EXTRACTION_API_KEY` ([Anbindungen](installation-ki.md#ki-auslesung-über-openai-kompatible-schnittstelle)) |
-| Wohin der Beleg geht | an Anthropic | nur an deinen Dienst, er verlässt deinen Server nicht | nur an diesen Anbieter (bei OpenRouter auch an den Anbieter des Modells) |
+| Wohin der Beleg geht | an Anthropic, dort [30 Tage aufbewahrt](installation-ki.md#ki-auslesung-anthropic) | nur an deinen Dienst, er verlässt deinen Server nicht | nur an diesen Anbieter (bei OpenRouter auch an den Anbieter des Modells) |
 | PDFs | direkt | standardmäßig [Text und bis zu vier Seitenbilder](belege-ki.md) | standardmäßig [Text und bis zu vier Seitenbilder](belege-ki.md) |
 | Kosten | ein paar Cent je Beleg | Rechenzeit auf deinem Server, mit CPU leicht ein bis mehrere Minuten je Beleg | nach Preisliste des Anbieters und Modells |
 | Genauigkeit | sehr gut, auch bei Fotos und Kassenzetteln | gut bei sauberen PDFs, schwächer bei Fotos und Kassenzetteln | je nach gewähltem Vision-Modell |

@@ -9,7 +9,7 @@ description: >-
 
 ## KI-Auslesung (Anthropic)
 
-Optional. Ist `ANTHROPIC_API_KEY` gesetzt, liest Haben Belege, die keine E-Rechnung sind, mit Claude aus. Ohne die Variable trägst du den Schlüssel in Haben unter **Einstellungen › KI-Assistenten und API** ein ([Erste Schritte](einrichtung-vorgaben.md#ki-auslesung-von-belegen)); ist sie gesetzt, gilt nur sie. Mit Podman:
+Optional. Ist `ANTHROPIC_API_KEY` gesetzt, liest Haben Belege, die keine E-Rechnung sind, mit Claude Opus 5.6 aus. Ohne die Variable trägst du den Schlüssel in Haben unter **Einstellungen › KI-Assistenten und API** ein ([Erste Schritte](einrichtung-vorgaben.md#ki-auslesung-von-belegen)); ist sie gesetzt, gilt nur sie. Mit Podman:
 
 ```sh
 read -rs KEY   # Schlüssel einfügen, Enter; so landet er nicht in der Shell-Historie
@@ -19,6 +19,8 @@ systemctl --user daemon-reload && systemctl --user restart haben-app
 ```
 
 An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochladen oder mit „Mit KI neu auslesen“; E-Rechnungen liest Haben immer lokal. Was genau gesendet wird und zurückkommt, steht unter [KI-Auslesung](belege-ki.md).
+
+Anthropic bewahrt Anfragen und Antworten bei diesem Modell [30 Tage auf](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Hat deine Organisation vereinbart, dass Anthropic nichts aufbewahrt (Zero Data Retention), scheitert die Auslesung mit „… must have data retention enabled“. Dann schaltest du in der Claude Console [für einen Workspace die 30 Tage ein](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#enable-30-day-retention-for-a-workspace) und nimmst einen Schlüssel aus diesem Workspace, oder du wählst einen anderen Dienst.
 
 ## KI-Auslesung über OpenAI-kompatible Schnittstelle
 
