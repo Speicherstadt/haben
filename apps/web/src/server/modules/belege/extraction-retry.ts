@@ -1,4 +1,4 @@
-import { isTransientAnthropicError, SCHEMA_VERFEHLT } from "./extraction-anthropic.ts";
+import { isTransientAnthropicError } from "./extraction-anthropic.ts";
 import { ExtractionError } from "./extraction-schema.ts";
 
 /*
@@ -14,7 +14,7 @@ export interface RetrySettings {
 }
 
 /** Gründe, nach denen ein zweiter Versuch helfen kann; Fehler des Anthropic-SDK prüft `isTransientAnthropicError` */
-const TRANSIENT_REASONS = new Set(["http-429", "zeitueberschreitung", "nicht-erreichbar", "pdf-ausgelastet", SCHEMA_VERFEHLT]);
+const TRANSIENT_REASONS = new Set(["http-429", "zeitueberschreitung", "nicht-erreichbar", "pdf-ausgelastet", "schema-verfehlt"]);
 
 /**
  * Vorübergehend: ausgelastet, Zeitüberschreitung, nicht erreichbar, PDF-Leser ausgelastet, Schema verfehlt, Fehler des

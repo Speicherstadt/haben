@@ -20,7 +20,13 @@ systemctl --user daemon-reload && systemctl --user restart haben-app
 
 An Anthropic geht nur die Belegdatei mit einer festen Anweisung, nach dem Hochladen oder mit „Mit KI neu auslesen“; E-Rechnungen liest Haben immer lokal. Was genau gesendet wird und zurückkommt, steht unter [KI-Auslesung](belege-ki.md).
 
-Anthropic bewahrt Anfragen und Antworten bei diesem Modell [30 Tage auf](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Hat deine Organisation vereinbart, dass Anthropic nichts aufbewahrt (Zero Data Retention), scheitert die Auslesung mit „… must have data retention enabled“. Dann schaltest du in der Claude Console [für einen Workspace die 30 Tage ein](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#enable-30-day-retention-for-a-workspace) und nimmst einen Schlüssel aus diesem Workspace, oder du wählst einen anderen Dienst.
+Anthropic bewahrt Anfragen und Antworten bei diesem Modell [30 Tage auf](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Was seine Sicherheitssysteme markieren, behält es bei jedem Modell [bis zu zwei Jahre](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#retention-regardless-of-arrangement).
+
+Hat deine Organisation vereinbart, dass Anthropic nichts aufbewahrt (Zero Data Retention), kann die Auslesung mit „… must have data retention enabled“ scheitern. Dann hast du drei Wege:
+
+- in der Claude Console [für einen Workspace die 30 Tage einschalten](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#enable-30-day-retention-for-a-workspace) und einen Schlüssel aus diesem Workspace nehmen,
+- bei Anthropic [klären, ob das Modell für euch auch ohne Aufbewahrung geht](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#legacy-zdr-eligibility),
+- einen anderen Dienst wählen.
 
 ## KI-Auslesung über OpenAI-kompatible Schnittstelle
 

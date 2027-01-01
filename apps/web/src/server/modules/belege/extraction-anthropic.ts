@@ -9,9 +9,6 @@ import { pdfPageTexts } from "./pdf-seitentext.ts";
 
 type AnthropicConfig = Extract<ExtractionConfig, { provider: "anthropic" }>;
 
-/** Die Antwort traf das Schema nicht („schema_enforcement_failed“); dieselbe Anfrage kann beim nächsten Mal gelingen */
-export const SCHEMA_VERFEHLT = "schema-verfehlt";
-
 /** Liest einen Beleg (PDF oder Bild) mit Claude aus; PDFs nimmt die API direkt. */
 export async function extractWithAnthropic(
   config: AnthropicConfig,
@@ -45,13 +42,13 @@ export async function extractWithAnthropic(
   if (response.stop_reason === "refusal") {
     throw new ExtractionError("Die KI hat die Auslesung abgelehnt. Bitte die Felder von Hand ausfüllen.", "abgelehnt");
   }
-  // Der letzte Textblock: Davor kann der angefangene Text eines Modells stehen, das abgelehnt hat
+  // Der letzte Textblock: Ein früherer kann unfertiges JSON tragen, sagt die Anleitung von Anthropic zu 5.6
   const text = response.content.findLast((block) => block.type === "text")?.text;
   // Nur „end_turn“ hält das Schema ein, sonst zählt auch ein vollständiges JSON nicht
   if (response.stop_reason !== "end_turn" || !text) {
     throw new ExtractionError(
       "Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.",
-      response.stop_reason === "schema_enforcement_failed" ? SCHEMA_VERFEHLT : "unvollstaendig",
+      response.stop_reason === "schema_enforcement_failed" ? "schema-verfehlt" : "unvollstaendig",
     );
   }
   return { extraction: ANTHROPIC_FORMAT.parse(text), warnings: [] };

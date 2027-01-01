@@ -286,9 +286,9 @@ describe("Anthropic: Antwort, die nicht zu Ende kam (#4562)", () => {
     expect(describeExtractionError(error)).toBe("Die KI hat die Auslesung abgelehnt. Bitte die Felder von Hand ausfüllen.");
   });
 
-  it("liest nach einem Wechsel auf das Ersatzmodell dessen Antwort, nicht den angefangenen Text davor", async () => {
-    const wechsel = { type: "fallback", from: { model: "claude-test" }, to: { model: "claude-ersatz" }, trigger: { type: "refusal", category: null } };
-    service.reply(nachricht([UNFERTIG, wechsel, GANZ]));
+  // Nachgestellt nach https://platform.claude.com/docs/en/models/opus-5-6/migration-guide („Read a JSON output from the last text block“)
+  it("liest die Antwort aus dem letzten Textblock, nicht das unfertige JSON davor", async () => {
+    service.reply(nachricht([UNFERTIG, GANZ]));
     const { extraction } = await extractWithAnthropic(CONFIG, JPEG, "jpeg");
     expect(extraction.rechnungsnummer).toBe("R-1");
   });
