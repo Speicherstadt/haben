@@ -39,11 +39,14 @@ export function legacyTurnoverClassification(taxType: string | null): TurnoverCl
 
 /**
  * Nennt die Quelle den Tag des Ausgleichs selbst? Die Web-Sicherung aus Lexware Office (`webPayments`) und FastBill ohne
- * PAID_DATE nicht: Dort ist `paidDate` der Tag der letzten bekannten Einzelzahlung. Ein nachgetragener Stand (#4516) sagt
+ * PAID_DATE nicht: Dort ist `paidDate` der Tag der letzten bekannten Einzelzahlung. Auch ein PAID_DATE an einer
+ * Rechnung, die FastBill als unbezahlt führt, belegt keinen Ausgleich („Date of received payment“,
+ * https://apidocs.fastbill.com/fastbill/en/invoice.html). Ein nachgetragener Stand (#4516) sagt
  * nicht, ob er aus der API oder der Sicherung kommt, und gilt deshalb auch als abgeleitet.
  */
 const paidDateFromSource = sql<boolean>`case lexoffice_vouchers.source
   when 'fastbill' then coalesce(lexoffice_vouchers.raw->>'PAID_DATE', '') ~ '^[1-9]'
+    and lower(coalesce(lexoffice_vouchers.raw->>'STATE', '')) not in ('unpaid', 'overdue')
   when 'lexoffice' then lexoffice_vouchers.raw->>'quelle' is distinct from 'lexware-web'
     and not exists (select 1 from legacy_payment_states state where state.voucher_id = lexoffice_vouchers.id)
   else true end`;
@@ -102,7 +105,8 @@ const settlesPaidAmount = (v: Voucher, payment: NonNullable<Voucher["payment"]>)
  * Kann der Beleg mit unklarem Zahlungsstand ab `start` noch Entgelt gebracht haben? Es zählt im Jahr der Vereinnahmung
  * (§ 19 Abs. 2 UStG), also nicht mehr, wenn der Beleg vorher ausgeglichen war und auch keine Einzelzahlung (etwa eine
  * Rückbuchung) später liegt. `paidDate` ist laut Lexware „the date of the last payment“ (https://developers.lexware.io/docs/,
- * Payments). Nur „balanced“ genügt: Bei Accountable („paid“) steht ohne Zahlungsdatum das Belegdatum darin.
+ * Payments). Nur „balanced“ genügt: Ein bloßes „paid“ sagt nicht, woher das Datum kommt
+ * (Accountable setzt ersatzweise das Belegdatum ein, bisher nur bei Ausgaben).
  */
 function mayAffectFrom(v: Voucher, start: string): boolean {
   if (paymentHistoryIssue(v)) return unclearFrom(v, start);

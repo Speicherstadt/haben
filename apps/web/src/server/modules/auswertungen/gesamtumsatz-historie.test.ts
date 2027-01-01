@@ -136,7 +136,7 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: historische Zahlungsquellen (Po
     ["mit Einzelzahlung nach dem Zahldatum", "paid", balanced("2025-12-31", [payment("2025-12-31", 11_900), payment("2026-02-02", -11_900)])],
     ["mit undatierter Einzelzahlung", "paid", balanced("2025-12-31", [payment("", 5_950)])],
     ["mit offenem Rest", "paid", { ...balanced("2025-12-31"), openAmount: 5_950 }],
-    // Accountable: Fehlt das Zahlungsdatum, steht hier das Belegdatum
+    // Ein bloßes „paid“ kann ersatzweise das Belegdatum tragen (paymentOf in accountable-mapping.ts)
     ["nur mit Status bezahlt", "paid", { ...balanced("2025-10-01"), status: "paid" }],
   ])("hält eine unklare Altrechnung %s im Folgejahr ungeklärt", async (_, status, stand) => {
     await f.legacy(status, stand, { source: "lexoffice", date: "2025-10-01" });
@@ -145,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: historische Zahlungsquellen (Po
   const teil = [payment("2025-12-10", 5_950)];
   const voll = [payment("2025-11-03", 11_900), payment("2025-11-10", -11_900), payment("2025-12-10", 11_900)];
   const web = { source: "lexoffice", raw: JSON.stringify({ taxType: "net", quelle: "lexware-web" }) };
-  const fastbill = (PAID_DATE: string | null) => ({ source: "fastbill", raw: JSON.stringify({ PAID_DATE }) });
+  const fastbill = (PAID_DATE: string | null, STATE?: string) => ({ source: "fastbill", raw: JSON.stringify({ PAID_DATE, STATE }) });
   it.each([
     ["Lexware-Sicherung, Teilzahlung", web, teil, false],
     ["Lexware-Sicherung, voller Betrag", web, voll, true],
@@ -153,6 +153,11 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: historische Zahlungsquellen (Po
     ["FastBill mit leerem PAID_DATE, Teilzahlung", fastbill(null), teil, false],
     ["FastBill ohne PAID_DATE, voller Betrag", fastbill("0000-00-00 00:00:00"), voll, true],
     ["FastBill mit PAID_DATE, Teilzahlung", fastbill("2025-12-10 00:00:00"), teil, true],
+    ["FastBill bezahlt mit PAID_DATE, Teilzahlung", fastbill("2025-12-10 00:00:00", "paid"), teil, true],
+    ["FastBill unbezahlt mit PAID_DATE, Teilzahlung", fastbill("2025-12-10 00:00:00", "unpaid"), teil, false],
+    ["FastBill überfällig mit PAID_DATE, Teilzahlung", fastbill("2025-12-10 00:00:00", "Overdue"), teil, false],
+    ["Papierkram-Export mit Bezahldatum ohne Zahlungszeilen", { source: "papierkram-export" }, [], true],
+    ["Zuordnung über 0 € im Folgejahr", { source: "lexoffice" }, [...teil, payment("2026-01-15", 0)], true],
   ])("glaubt einem aus den Einzelzahlungen abgeleiteten Zahldatum nur bei vollem Betrag: %s", async (_, quelle, items, complete) => {
     await f.legacy("paid", balanced("2025-12-10", items), { ...quelle, date: "2025-10-01" });
     expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete });
