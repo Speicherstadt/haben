@@ -96,7 +96,7 @@ export function nextSlot(sent: readonly SentRequest[], now: number, tokens: numb
 
 /**
  * Wird vor jeder Anfrage an den KI-Dienst mit den geschätzten Tokens aufgerufen; wartet, bis sie gesendet werden darf.
- * null heißt, der ausgelastete PDF-Leser ließ keine Schätzung zu: Dann geht die Anfrage nur ohne Grenze für Tokens raus.
+ * null heißt, der ausgelastete PDF-Leser konnte die Seiten nicht zählen: Dann geht die Anfrage nur ohne Grenze für Tokens raus.
  */
 export type RequestGate = (tokens: number | null) => Promise<void>;
 

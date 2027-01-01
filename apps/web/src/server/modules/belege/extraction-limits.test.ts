@@ -111,4 +111,17 @@ describe("limitGate", () => {
     await expect(gate(101)).rejects.toThrow(/nicht gesendet/);
     expect(clock.slept).toEqual([]);
   });
+
+  it("ohne Schätzung: zählt bei den Anfragen pro Minute mit, wartet auf ihren Platz und lässt sich anhalten", async () => {
+    const clock = fakeClock();
+    const sent: SentRequest[] = [];
+    const gate = limitGate({ limits: limits({ requestsPerMinute: 1 }), sent, ...clock, paused: async () => clock.now() >= 63_000 });
+    await gate(null);
+    expect(sent.map((r) => r.at)).toEqual([0]);
+    await gate(null);
+    expect(sent.map((r) => r.at)).toEqual([60_000]);
+    const error = await gate(null).catch((e: unknown) => e);
+    expect(isPaused(error)).toBe(true);
+    expect(sent.map((r) => r.at)).toEqual([60_000]);
+  });
 });
