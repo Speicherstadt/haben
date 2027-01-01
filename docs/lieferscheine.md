@@ -19,8 +19,6 @@ Entwürfe legt auch eine Integration über die [REST-API](api-lieferscheine.md#l
     Überschriften und Textzeilen der Bestätigung kommen mit; du siehst sie in der Vorschau und änderst sie hier nicht.
 
     Datum, Lieferdatum, Lieferanschrift (ab Werk die der Bestätigung), Mengen, je Position mit **Beschreibung ergänzen** etwa Seriennummern und den Fußtext änderst du bis zum Festschreiben; eine Position mit Menge 0 steht nicht darauf. Mehr als offen geht, mit einem Hinweis.
-
-    Nennt die Bestätigung einen Leistungszeitraum, steht er auf dem Lieferschein, solange das Lieferdatum sein Ende ist. Mit einem anderen Lieferdatum steht nur dieses darauf.
 - **Entwurf speichern** und **Festschreiben** stehen im Seitenkopf, am Handy in der Leiste unten, **Entwurf löschen** im Menü **⋯** daneben.
 
     **Vorschau** zeigt den Lieferschein, wie du ihn gerade eingibst, angeheftet oder als Überblendung wie bei der [Rechnung](rechnungen-entwurf.md#vorschau), ohne Gestaltung. **Entwurf speichern** geht erst mit Änderungen. Bei [ungespeicherten Änderungen](rechnungen-entwurf.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach.
@@ -81,6 +79,7 @@ Das PDF zeigt Positionen mit Menge und Text, ohne Preise, und ein Feld für die 
 
 - der Bezug auf Auftragsbestätigung oder Rechnung und deren [Referenznummern](rechnungen-angaben.md#referenznummern) (beides entfällt ohne Bezug),
 - die [Lieferanschrift](rechnungen-angaben.md#lieferanschrift),
+- das Lieferdatum oder, solange es das Ende des Leistungszeitraums aus Auftragsbestätigung oder Rechnung ist, dieser Zeitraum,
 - bei einer Korrektur der ersetzte Lieferschein.
 
 Lieferscheine buchen nichts.
