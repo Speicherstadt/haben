@@ -1,0 +1,176 @@
+import { readFileSync } from "node:fs";
+import { zipSync } from "fflate";
+import type postgres from "postgres";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+
+/* XML von E-Rechnungen (#4515) über mehrere Läufe, auch im Wechsel zwischen Public API und Sicherung. Alle Daten erfunden. */
+type Obj = Record<string, unknown>;
+const packages = (path: string) => new URL(`../../../../../../packages/${path}`, import.meta.url);
+const fixture = (name: string) => JSON.parse(readFileSync(packages(`import/test-fixtures/lexoffice-web/${name}`), "utf8"));
+const PURCHASE = fixture("purchase-gross.json");
+const SALES = fixture("sales-invoice.json");
+const UBL = readFileSync(packages("dokumente/test-fixtures/e-rechnung/abschlag-xrechnung-ubl.xml"), "utf8");
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const pdfText = (name: string) => `%PDF-1.4\n% ${name}\n%%EOF\n`;
+const xmlText = (name: string) => `${UBL}<!-- ${name} -->`;
+const pdf = (name: string) => new Response(pdfText(name), { headers: { "content-type": "application/pdf" } });
+const xml = (name: string) => new Response(xmlText(name), { headers: { "content-type": "application/xml" } });
+const encode = (value: unknown) => new TextEncoder().encode(typeof value === "string" ? value : JSON.stringify(value));
+const actor = "test-user";
+const eingangId = PURCHASE.list.entityId as string;
+const ausgangId = SALES.list.entityId as string;
+
+/** Sicherung mit der Eingangsrechnung und diesen Dateien */
+const sicherung = (files: { name: string; role: string; text: string }[]) => [
+  {
+    name: "teil-01.zip",
+    bytes: zipSync({
+      "manifest.json": encode({ format: "haben-lexware-web", version: 3, part: 1, createdAt: new Date().toISOString(), vouchers: 1, failed: [] }),
+      "kontakte.json": encode([]),
+      "artikel.json": encode([]),
+      [`belege/${eingangId}.json`]: encode({
+        ...PURCHASE,
+        files: files.map(({ name, role }) => ({
+          path: `dateien/${eingangId}/${name}`,
+          role,
+          mimeType: name.endsWith("xml") ? "application/xml" : "application/pdf",
+          filename: name,
+        })),
+      }),
+      ...Object.fromEntries(files.map(({ name, text }) => [`dateien/${eingangId}/${name}`, encode(text)])),
+    }),
+  },
+];
+const PDF_DATEI = { name: "1-b.pdf", role: "anhang", text: pdfText("a") };
+const XML_DATEI = { name: "2-b.xml", role: "xml", text: xmlText("a") };
+
+describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und Quellen (Postgres)", () => {
+  let lex: typeof import("./lexoffice.ts");
+  let archive: typeof import("./index.ts");
+  let quelle: typeof import("@haben/import");
+  let sql: postgres.Sql;
+  let item: Obj = {};
+  let doc: Obj = {};
+  let asked: string[] = [];
+  let answer: (file: string, accept: string) => Response = (file) => pdf(file);
+
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const path = url.pathname.replace(/^\/v1/, "");
+    const accept = new Headers(init?.headers).get("accept") ?? "";
+    if (path === "/profile") return json({ organizationId: "o", companyName: "Testfirma" });
+    if (path === "/posting-categories") return json([]);
+    if (path === "/articles" || path === "/contacts") return json({ content: [], last: true });
+    if (path === "/voucherlist") {
+      const leer = url.searchParams.get("archived") === "true" || url.searchParams.get("voucherType")!.includes("quotation");
+      return json({ content: leer ? [] : [item], last: true });
+    }
+    if (path === `/vouchers/${eingangId}` || path === `/invoices/${ausgangId}`) return json(doc);
+    if (path === `/invoices/${ausgangId}/file`) return answer("ausgang", accept);
+    if (path.startsWith("/files/")) {
+      asked.push(path.slice("/files/".length));
+      return answer(path.slice("/files/".length), accept);
+    }
+    return json({ message: "not found" }, 404);
+  }) as typeof fetch;
+
+  const stand = async () => {
+    const [row] = await sql`select id from lexoffice_vouchers`;
+    const { fileState, files } = (await archive.legacyVoucherDetail(row!.id))!;
+    return { status: fileState.status, canAttachXml: fileState.canAttachXml, staende: fileState.history.length, rollen: files.map((f) => f.role) };
+  };
+  const api = async () => {
+    await lex.startImport(actor, { wait: true });
+    return stand();
+  };
+  const web = async (files: Parameters<typeof sicherung>[0]) => {
+    await lex.startWebImport(actor, sicherung(files), { wait: true });
+    return stand();
+  };
+  /** Derselbe Beleg, wie ihn die Public API nennt */
+  const eingang = async (files: string[]) => {
+    const { quelle: _quelle, web: _web, ...rest } = (await quelle.webExportSource(quelle.readWebExport(sicherung([]))).voucher(eingangId)) as Obj;
+    doc = { ...rest, files };
+    item = { id: eingangId, voucherType: "purchaseinvoice", voucherStatus: "open", voucherNumber: PURCHASE.list.identificationNumber };
+  };
+  const ohneAnsicht = (file: string, accept: string) => (accept === "application/pdf" ? json({}, 500) : xml(file));
+
+  beforeAll(async () => {
+    sql = await setupTestDb();
+    lex = await import("./lexoffice.ts");
+    archive = await import("./index.ts");
+    quelle = await import("@haben/import");
+    lex.setLexofficeClientFactory((o) => new quelle.LexofficeClient({ ...o, fetch: fetchFn, minIntervalMs: 0, maxRetries: 0, sleep: async () => {} }));
+  }, 60_000);
+  beforeEach(async () => {
+    await sql?.end();
+    sql = await setupTestDb();
+    asked = [];
+    await lex.saveApiKey(actor, "schluessel-1234567890-abcdefghij");
+  }, 60_000);
+  afterAll(async () => {
+    await sql?.end();
+  });
+
+  it.each([
+    ["zwei XML ohne Ansicht", ohneAnsicht],
+    ["ein XML ohne Ansicht neben einem fehlenden Anhang", (file: string, accept: string) => (file === "b" ? json({}, 500) : ohneAnsicht(file, accept))],
+  ])("%s: weitere Läufe schreiben keine neuen Stände", async (_fall, antwort) => {
+    await eingang(["a", "b"]);
+    answer = antwort;
+    const erster = await api();
+    await api();
+    expect(await api()).toEqual(erster);
+  });
+
+  it("die API öffnet einen Beleg nicht wieder, dessen fehlende Ansicht aus der Sicherung kam", async () => {
+    await eingang(["a"]);
+    answer = ohneAnsicht;
+    await api();
+    expect((await web([PDF_DATEI, XML_DATEI])).status).toBe("vollstaendig");
+    expect((await api()).status).toBe("vollstaendig");
+  });
+
+  it("behält das XML einer XRechnung, auch wenn ihr PDF nicht kommt, und nennt den Fehler", async () => {
+    doc = {
+      id: ausgangId,
+      voucherStatus: "open",
+      voucherNumber: "RE0042",
+      voucherDate: "2025-03-10T00:00:00.000+01:00",
+      address: { name: "Muster GmbH" },
+      totalPrice: { currency: "EUR", totalNetAmount: 100, totalGrossAmount: 119, totalTaxAmount: 19 },
+      taxAmounts: [{ taxRatePercentage: 19, taxAmount: 19, netAmount: 100 }],
+      taxConditions: { taxType: "net" },
+      electronicDocumentProfile: "XRechnung",
+    };
+    item = { id: ausgangId, voucherType: "invoice", voucherStatus: "open", voucherNumber: "RE0042" };
+    answer = () => json({}, 406);
+    expect((await api()).status).toBe("anhang_fehlt");
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : json({}, 500));
+    expect((await api()).rollen).toEqual(["xml"]);
+    expect((await lex.latestImport())!.progress).toMatchObject({ files: 1, failed: [{ number: "RE0042" }] });
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : pdf(file));
+    expect((await api()).rollen.toSorted()).toEqual(["pdf", "xml"]);
+  });
+
+  it("lässt das Nachreichen von Hand zu, auch wenn die API danach scheitert", async () => {
+    await eingang(["a"]);
+    expect(await web([PDF_DATEI])).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
+    answer = () => json({}, 500);
+    expect(await api()).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
+    answer = (file, accept) => (accept === "application/pdf" ? pdf(file) : xml(file));
+    expect(await api()).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
+
+  it("fragt die API nicht nach Dateien, die aus der Sicherung kamen", async () => {
+    await eingang(["a"]);
+    answer = () => json({}, 500);
+    await api();
+    await web([PDF_DATEI]);
+    await sql`update lexoffice_imports set progress = progress - 'xmlGefragt'`;
+    answer = (file, accept) => (accept === "application/xml" ? json({}, 404) : pdf(file));
+    await api();
+    expect(asked.filter((file) => file.includes("dateien"))).toEqual([]);
+  });
+});

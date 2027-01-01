@@ -2,7 +2,7 @@ import type { LexofficeSource } from "@haben/import";
 import { and, eq, ne, notExists, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { gueltigeFassung } from "../auswertungen/index.ts";
-import { isSalesType, type ListedVoucher, type OffeneDatei } from "./lexoffice-belege.ts";
+import { isSalesType, type ListedVoucher, nochOffen, type OffeneDatei, type VermerkteDatei } from "./lexoffice-belege.ts";
 import { storableText } from "./umzug-gemeinsam.ts";
 
 /*
@@ -57,16 +57,19 @@ async function erledigteDateien(voucherId: string): Promise<Set<string>> {
 export async function abzufragendeDateien(
   client: LexofficeSource,
   item: ListedVoucher,
-  offen: OffeneDatei[],
+  offen: VermerkteDatei[],
   ohneDateiId: string | undefined,
 ): Promise<OffeneDatei[]> {
   const voucherId = ohneDateiId ?? offen[0]?.voucherId;
   if (!voucherId) return [];
+  // Dem Beleg fehlt nur sein XML: Andere Anhänge der Quelle sind unter deren Kennung womöglich schon da (#4515)
+  if (!ohneDateiId && offen.every((o) => o.role === "xml")) return offen;
   const file = (role: OffeneDatei["role"], fileId: string | null): OffeneDatei =>
     offen.find((o) => o.role === role && o.fileId === fileId) ?? { voucherId, number: item.number, type: item.type, role, fileId, vermerkt: false };
   const done = await erledigteDateien(voucherId);
   // Ein XML und seine PDF-Ansicht teilen sich die Kennung: Fehlt laut Vermerk noch eine davon, zählt die andere nicht als erledigt (#4515)
-  const pending = (files: OffeneDatei[]) => files.filter((f) => f.vermerkt || !done.has(key(f)));
+  const stillOpen = new Set(offen.filter(await nochOffen(db, voucherId)).map(key));
+  const pending = (files: OffeneDatei[]) => files.filter((f) => stillOpen.has(key(f)) || !done.has(key(f)));
   if (isSalesType(item.type)) return ohneDateiId ? pending([file("pdf", null), file("xml", null)]) : offen;
   const named = storableText((await client.voucher(item.id)).files ?? []);
   if (named.length === 0) return offen;

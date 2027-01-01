@@ -34,7 +34,7 @@ export const IST_XRECHNUNG = sql<boolean>`coalesce(${schema.lexofficeVouchers.ra
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
 /** `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf */
 export type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null; vermerkt: boolean };
-type VermerkteDatei = OffeneDatei & { xrechnung: boolean; state: "abruf_fehlgeschlagen" | "anhang_fehlt"; message: string; createdAt: Date };
+export type VermerkteDatei = OffeneDatei & { xrechnung: boolean; state: "abruf_fehlgeschlagen" | "anhang_fehlt"; message: string; createdAt: Date };
 /** Eintrag der Belegliste, soweit der Lauf ihn braucht */
 export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
 export const listedVoucher = (item: LexVoucherListItem & { voucherType: string }): ListedVoucher => ({
@@ -126,6 +126,30 @@ async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; t
     throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
 }
 
+/** XML eines Buchhaltungsbelegs, dessen frühere Sicherung keins enthielt (#4515) */
+async function xmlEinesBelegs(client: LexofficeSource, id: string): Promise<LexFile | null> {
+  for (const fileId of (await client.voucher(id)).files ?? []) {
+    const file = await client.file(fileId);
+    if (file.mimeType.includes("xml")) return file;
+  }
+  return null;
+}
+
+/**
+ * Filter für Dateien, die noch fehlen. Jeder Lauf vermerkt sie nach dem Nachgeladenen erneut (gleiche Millisekunde zählt als offen);
+ * ein älterer Vermerk ist erledigt, etwa weil der Anhang in Lexware Office ersetzt wurde (#4520).
+ */
+export async function nochOffen(tx: Tx | typeof db, voucherId: string): Promise<(datei: VermerkteDatei) => boolean> {
+  const s = schema.legacyFileStates;
+  const [letzter] = await tx
+    .select({ createdAt: s.createdAt })
+    .from(s)
+    .where(and(eq(s.voucherId, voucherId), eq(s.state, "nachgeladen")))
+    .orderBy(desc(s.createdAt))
+    .limit(1);
+  return (datei) => !letzter || datei.createdAt >= letzter.createdAt;
+}
+
 /** Holt die offenen Dateien eines früheren Belegs nach; true, wenn mindestens eine ankam */
 export async function nachladenDateien(
   actor: string,
@@ -143,7 +167,10 @@ export async function nachladenDateien(
       if (eintrag.fileId !== null) anfragen.push(anhang(client, eintrag.fileId));
       continue;
     }
-    if (salesType === null) continue;
+    if (salesType === null) {
+      if (eintrag.role === "xml") anfragen.push({ role: "xml", fileId: null, laden: () => xmlEinesBelegs(client, item.id) });
+      continue;
+    }
     const role = eintrag.role;
     anfragen.push({
       role,
@@ -159,11 +186,13 @@ export async function nachladenDateien(
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
   const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
-  // Eine XRechnung hat ein XML; nennt die Quelle keins, fehlt es weiter (#4515)
-  const keinXml = ohneAnhang.length > 0 && istVermerkt("xml", null) && !offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
+  // Eine XRechnung hat ein XML, eine empfangene E-Rechnung mit diesem Vermerk auch; nennt die Quelle keins, fehlt es weiter (#4515)
+  const keinXml =
+    ohneAnhang.length > 0 && salesType !== null && istVermerkt("xml", null) && !offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
   // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
   const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
-  if (ohnePdf && weiterhin[0]) throw new LexofficeError(weiterhin[0].message);
+  const nurDieserLauf = ohnePdf ? weiterhin[0] : undefined;
+  if (nurDieserLauf && files.length === 0) throw new LexofficeError(nurDieserLauf.message);
   if (files.length === 0 && !keinXml && neu.length === 0) return false;
   // Ein XML und seine PDF-Ansicht teilen sich die Kennung: Fehlt eine davon weiter, ist die Datei nicht erledigt (#4515)
   const erledigt = files.filter((entry) => !weiterhin.some((datei) => datei.role === entry.role && datei.fileId === entry.lexofficeFileId));
@@ -204,7 +233,11 @@ export async function nachladenDateien(
   progress.files += angehaengt;
   // Was weiterhin fehlt, wird danach in einem eigenen Schritt vermerkt: mit dem jüngeren Zeitstempel bleibt der Beleg
   // offen, auch wenn eine der Dateien ankam (#1624)
-  if (weiterhin.length > 0) await withActor(actor, (tx) => vermerkeFehlendeDateien(tx, voucherId, weiterhin, { actor, importId }));
+  // Das XML ist gespeichert, der Fehler beim PDF gehört trotzdem in diesen Lauf (#4515)
+  if (nurDieserLauf) throw new LexofficeError(nurDieserLauf.message);
+  // Ohne neuen Stand gelten die früheren Vermerke weiter; sonst käme mit jedem Lauf einer dazu (#4515)
+  const zuVermerken = erledigt.length > 0 || keinXml ? weiterhin : neu;
+  if (zuVermerken.length > 0) await withActor(actor, (tx) => vermerkeFehlendeDateien(tx, voucherId, zuVermerken, { actor, importId }));
   return erledigt.length > 0 || angehaengt > 0;
 }
 /** Eine Datei, die der Beleg führt und die nicht kommt; sie wird am Beleg vermerkt, nicht als Grund, ihn wegzulassen (#1504) */
