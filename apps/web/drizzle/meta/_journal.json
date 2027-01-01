@@ -4992,6 +4992,20 @@
       "when": 1798792468470,
       "tag": "0712_lexware_serienvorlagen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1798798373878,
+      "tag": "0713_buchungsregeln",
+      "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1798798391655,
+      "tag": "0714_buchungsregeln_trigger",
+      "breakpoints": true
     }
   ]
 }
