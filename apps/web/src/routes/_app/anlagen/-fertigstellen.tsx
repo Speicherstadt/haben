@@ -78,17 +78,29 @@ export function CompletedCosts({ asset }: { asset: Asset }) {
   );
 }
 
-/** Wie kindPatch im AssetForm: Abschreibung und Nutzungsdauer laut AfA-Tabelle, nur mit Methoden, die die Fertigstellung anbietet */
 /**
  * Methoden der Fertigstellung: ohne GWG und Sammelposten, die die Belegbuchung festsetzt, und ohne die AfA für Elektrofahrzeuge,
  * die § 7 Abs. 2a EStG nur angeschafften gibt (completionIssues in @haben/core)
  */
 export const completionMethodChoices = (kind: AssetKind): AssetMethod[] => methodChoices(kind, true, false);
 
+/** Wie kindPatch im AssetForm: Abschreibung und Nutzungsdauer laut AfA-Tabelle, nur mit Methoden, die die Fertigstellung anbietet */
 export function completionKindPatch(kind: AssetKind): { kind: AssetKind; method: AssetMethod; years?: string } {
   const { method, years } = kindPatch(kind);
   const choices = completionMethodChoices(kind);
   return { kind, method: method && choices.includes(method) ? method : choices[0]!, ...(years === undefined ? {} : { years }) };
+}
+
+/**
+ * Vorbelegung des Formulars: Methode und Nutzungsdauer vom Beleg sind vorläufig. Bietet die Fertigstellung die Methode nicht an,
+ * kommen Methode und Jahre der Art (completionKindPatch)
+ */
+export function completionStart(asset: Pick<Asset, "kind" | "method" | "usefulLifeMonths">): { method: AssetMethod; years: string } {
+  if (completionMethodChoices(asset.kind).includes(asset.method)) {
+    return { method: asset.method, years: asset.usefulLifeMonths ? String(asset.usefulLifeMonths / 12) : "" };
+  }
+  const { method, years = "" } = completionKindPatch(asset.kind);
+  return { method, years };
 }
 
 /** Fehler am Tag der Fertigstellung, wie completionIssues auf dem Server: nicht vor den letzten Kosten, nicht nach heute */
@@ -120,11 +132,9 @@ export function CompleteAsset({
   const completeAsset = useServerFn(completeAssetFn);
   const [date, setDate] = useState("");
   const [kind, setKind] = useState<AssetKind>(asset.kind);
-  // Die Methode vom Beleg ist vorläufig; eine, die die Fertigstellung nicht anbietet, ersetzt die der Art
-  const [method, setMethod] = useState<AssetMethod>(
-    completionMethodChoices(asset.kind).includes(asset.method) ? asset.method : completionKindPatch(asset.kind).method,
-  );
-  const [years, setYears] = useState(asset.usefulLifeMonths ? String(asset.usefulLifeMonths / 12) : "");
+  const start = completionStart(asset);
+  const [method, setMethod] = useState<AssetMethod>(start.method);
+  const [years, setYears] = useState(start.years);
   const [fragen, setFragen] = useState(false);
   const usefulLifeMonths = usesUsefulLife(method) ? parseUsefulLifeMonths(years) : null;
   const letzteKosten = lastCostDate(asset.constructionStart!, asset.additions);
