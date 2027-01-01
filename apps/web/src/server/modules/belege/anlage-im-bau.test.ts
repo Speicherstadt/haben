@@ -174,6 +174,22 @@ describe.skipIf(!testDatabaseUrl)("Anlage im Bau (Postgres, #3466)", () => {
     },
   );
 
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)(
+    "%s, %s: Die Vorsteuer jedes Belegs steht in Kennzahl 66 der Voranmeldung seines Monats, die Fertigstellung ändert sie nicht",
+    async (kontenrahmen, art) => {
+      await reset(kontenrahmen, { art });
+      const { id } = await imBau();
+      await buchhaltung.completeAsset(actor, id, FERTIG, SPAETER);
+      const { computeVatFigures } = await import("../umsatzsteuer/vat-figures.ts");
+      const kz66 = async (year: number, month: number) => (await computeVatFigures({ year, month })).kz66;
+      // 19 % von 10.000 €, 5.000 € und 3.000 €
+      expect([await kz66(2026, 3), await kz66(2026, 6), await kz66(2026, 9), await kz66(2027, 2)]).toEqual([190_000, 95_000, 57_000, 0]);
+    },
+  );
+
   it("nimmt weitere Kosten bis zur Fertigstellung an, danach nur spätere; im Bau keine Sonder-AfA, kein Abgang, keine Privatnutzung", async () => {
     await reset();
     await expect(gebucht("2026-02-01", 50_000, { ...ANHAENGER, method: "gwg", usefulLifeMonths: null })).rejects.toThrow(/nicht als GWG/);
