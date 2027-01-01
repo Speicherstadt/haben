@@ -3,7 +3,7 @@ import { KI_NICHT_BEREIT } from "../../../lib/belegauslesung.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { endpointAllowedAtFetch } from "./extraction-endpunkt.ts";
 import { publicEndpoint, type ExtractionConfig } from "./extraction-config.ts";
-import { estimateTokens, openGate, type RequestGate } from "./extraction-limits.ts";
+import { estimateTokens, OPENAI_COMPATIBLE, openGate, type RequestGate } from "./extraction-limits.ts";
 import {
   EXTRACTION_INSTRUCTIONS,
   EXTRACTION_REQUEST,
@@ -122,7 +122,7 @@ async function modelInput(config: OpenAiConfig, bytes: Uint8Array, readable: Rea
 /** Geschätzte Tokens: der Text der Anfrage ohne die Bilder, die einzeln zählen */
 function requestTokens(body: unknown, images: string[]): number {
   const imageChars = images.reduce((sum, url) => sum + url.length, 0);
-  return estimateTokens({ textChars: JSON.stringify(body).length - imageChars, images: images.length });
+  return estimateTokens(OPENAI_COMPATIBLE, { textChars: JSON.stringify(body).length - imageChars, images: images.length });
 }
 
 function dataUrl(mediaType: string, bytes: Uint8Array): string {

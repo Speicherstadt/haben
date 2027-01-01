@@ -23,20 +23,35 @@ export interface SentRequest {
 
 export const WINDOW_MS = 60_000;
 
+/** Was ein Dienst für Text, ein Bild und die Antwort zählt; eher zu hoch als zu niedrig */
+export interface TokenRates {
+  charsPerToken: number;
+  perImage: number;
+  answer: number;
+}
+
 /**
- * Tokens je Bild: Claude rechnet Breite × Höhe / 750 und verkleinert auf rund 1,15 Megapixel, also höchstens etwa 1.600
- * (https://docs.claude.com/en/docs/build-with-claude/vision); OpenAI bei „high“ für eine A4-Seite aus pdf-pages.ts
- * 85 + 6 × 170 = 1.105 (https://platform.openai.com/docs/guides/images-vision). Die größere Zahl gilt.
+ * Claude, gemessen am 2027-01-01 mit Opus 5.6 an erfundenen Belegen: 2,0 Zeichen je Token in der Anweisung, 1,6 bis 2,2 im
+ * Text der Belege. Ab Claude 4.7 braucht derselbe Text rund 30 % mehr Tokens als vorher
+ * (https://platform.claude.com/docs/en/build-with-claude/token-counting). Antworten samt Denken: 1.000 bis 2.000 Tokens,
+ * bei 60 Positionen bis 4.527 (mit Opus 5.5).
  */
-export const TOKENS_PER_IMAGE = 1_600;
-/** Ein Token hat im Deutschen eher drei als vier Zeichen; die Schätzung soll eher zu hoch als zu niedrig liegen */
-const CHARS_PER_TOKEN = 3;
-/** Die Antwort: die Belegfelder als JSON, auch bei vielen Steuersätzen deutlich unter 1.000 Tokens */
-export const ANSWER_TOKENS = 1_000;
+const CLAUDE = { charsPerToken: 1.5, answer: 5_000 };
+/** Foto: Breite / 28 × Höhe / 28, höchstens 4.784 (https://platform.claude.com/docs/en/build-with-claude/vision#evaluate-image-size) */
+export const CLAUDE_PHOTO: TokenRates = { ...CLAUDE, perImage: 4_784 };
+/** PDF: je Seite ein Bild mit höchstens 1.568, dazu ihr Text (https://platform.claude.com/docs/en/build-with-claude/pdf-support) */
+export const CLAUDE_PDF: TokenRates = { ...CLAUDE, perImage: 1_568 };
+
+/**
+ * OpenAI-kompatibler Dienst: Eine A4-Seite aus pdf-pages.ts zählt mit GPT-4o bei „high“ 85 + 6 × 170 = 1.105 Tokens, ein Foto
+ * höchstens 85 + 8 × 170 = 1.445 (https://developers.openai.com/api/docs/guides/images-vision). Andere Modelle zählen anders.
+ * Ein Token hat im Deutschen eher drei als vier Zeichen. Die Antwort auf einen gewöhnlichen Beleg sind rund 1.300 Zeichen JSON.
+ */
+export const OPENAI_COMPATIBLE: TokenRates = { charsPerToken: 3, perImage: 1_600, answer: 1_000 };
 
 /** Geschätzte Tokens einer Anfrage aus ihrem Text und der Zahl der Bilder, samt Antwort */
-export function estimateTokens({ textChars, images }: { textChars: number; images: number }): number {
-  return Math.ceil(textChars / CHARS_PER_TOKEN) + images * TOKENS_PER_IMAGE + ANSWER_TOKENS;
+export function estimateTokens(rates: TokenRates, { textChars, images }: { textChars: number; images: number }): number {
+  return Math.ceil(textChars / rates.charsPerToken) + images * rates.perImage + rates.answer;
 }
 
 export type Slot = { kind: "jetzt" } | { kind: "warten"; ms: number } | { kind: "nie"; message: string };
