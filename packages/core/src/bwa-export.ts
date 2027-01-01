@@ -7,6 +7,7 @@ import { bwaKumuliertText, bwaZeitraumText, type Vergleich, type Zeitraum } from
 import type { KleinunternehmerImZeitraum } from "./kleinunternehmer-stand.ts";
 import type { Kontenrahmen, Versteuerung } from "./kontenplan.ts";
 import { toCsv, type BasisPoints, type Cents } from "./money.ts";
+import { datumText } from "./sv-meldeportal/typen.ts";
 
 /*
  * Export der BWA als CSV und PDF (#1635): genau die Ansicht der Seite (Zeitraum, Vergleich, leere Zeilen), dazu ein Kopf mit
@@ -67,19 +68,17 @@ export const BWA_ANTEIL: Record<BwaForm, string> = {
 
 export const BWA_AFA_ANTEILIG = "Abschreibungen anteilig aus dem Anlagenverzeichnis; gebucht wird zum Jahresende.";
 
-const GEWINNERMITTLUNG: Record<BwaForm, string> = {
+export const BWA_GEWINNERMITTLUNG: Record<BwaForm, string> = {
   form43: "Einnahmen-Überschuss-Rechnung (§ 4 Abs. 3 EStG)",
   form01: "Bilanzierung (§ 242 HGB)",
 };
 
 const KLEINUNTERNEHMER = "Kleinunternehmer (§ 19 UStG)";
 
-const datumText = (iso: string) => iso.split("-").reverse().join(".");
-
 const VERGLEICH: Record<Vergleich, string> = { vorjahr: "Vorjahreszeitraum", vorperiode: "Vorperiode", plan: "Plan", keiner: "Kein Vergleich" };
 
 /** Ein Zeitraum ausgeschrieben mit seinen Tagen, „März 2026 (01.03.2026–31.03.2026)“; von–bis nur einmal */
-function mitTagen(z: Zeitraum): string {
+export function zeitraumMitTagen(z: Zeitraum): string {
   const text = bwaZeitraumText(z);
   const tage = `${datumText(z.von)}–${datumText(z.bis)}`;
   return text === tage ? tage : `${text} (${tage})`;
@@ -94,7 +93,7 @@ function versteuerungText({ versteuerung, kleinunternehmer }: Pick<BwaExport, "v
 
 /** Vergleich im Kopf; entfällt der gewählte, sagen die Hinweise, warum */
 function vergleichText({ vergleichArt, vergleich }: BwaExport): string {
-  if (vergleich) return `${VERGLEICH[vergleichArt]}: ${mitTagen(vergleich)}`;
+  if (vergleich) return `${VERGLEICH[vergleichArt]}: ${zeitraumMitTagen(vergleich)}`;
   return vergleichArt === "keiner" ? VERGLEICH.keiner : `${VERGLEICH[vergleichArt]} entfällt, siehe Hinweise`;
 }
 
@@ -102,11 +101,11 @@ function vergleichText({ vergleichArt, vergleich }: BwaExport): string {
 export function bwaKopf(e: BwaExport): { label: string; wert: string }[] {
   return [
     { label: "Firma", wert: e.firma || "–" },
-    { label: "Gewinnermittlung", wert: GEWINNERMITTLUNG[e.form] },
+    { label: "Gewinnermittlung", wert: BWA_GEWINNERMITTLUNG[e.form] },
     { label: "Kontenrahmen", wert: e.kontenrahmen },
     { label: "Versteuerung", wert: versteuerungText(e) },
-    { label: "Zeitraum", wert: mitTagen(e.zeitraum) },
-    { label: "Kumuliert", wert: mitTagen(e.kumuliert) },
+    { label: "Zeitraum", wert: zeitraumMitTagen(e.zeitraum) },
+    { label: "Kumuliert", wert: zeitraumMitTagen(e.kumuliert) },
     { label: "Vergleich", wert: vergleichText(e) },
     { label: "Stand", wert: `${datumText(e.stand)}, vorläufig: spätere Buchungen ändern die Zahlen` },
   ];

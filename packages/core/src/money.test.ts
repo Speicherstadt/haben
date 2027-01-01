@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { amountError, formatCurrency, formatDeduction, formatEuro, formatEuroKurz, formatHundredths, parseEuro, prozentText, taxOf } from "./money.ts";
+import {
+  amountError,
+  formatCurrency,
+  formatDeduction,
+  formatEuro,
+  formatEuroKurz,
+  formatGanzeEuro,
+  formatHundredths,
+  formatTausendEuro,
+  parseEuro,
+  prozentText,
+  taxOf,
+} from "./money.ts";
 
 it("kürzt in Hinweisen nur volle Eurobeträge, ein Cent über der Grenze bleibt sichtbar", () => {
   expect(formatEuroKurz(900_000)).toBe("9.000\u00a0€");
@@ -11,6 +23,14 @@ describe("Hundertstel ohne Einheit", () => {
     expect(formatHundredths(1950)).toBe("19,50");
     expect(formatHundredths(-0)).toBe("0,00");
   });
+});
+
+it("rundet auf ganze Euro kaufmännisch, auch im Minus und ohne „-0“", () => {
+  expect([123_450, 123_449, -250, -49, 0].map(formatGanzeEuro)).toEqual(["1.235", "1.234", "-3", "0", "0"]);
+});
+
+it("rundet auf tausend Euro kaufmännisch, auch im Minus und ohne „-0“", () => {
+  expect([1_234_567_800, 1_234_450_000, 1_234_449_999, -50_000, -49_999].map(formatTausendEuro)).toEqual(["12.346", "12.345", "12.344", "-1", "0"]);
 });
 
 describe("parseEuro", () => {

@@ -70,6 +70,7 @@ export * from "./bwa-plan-ansicht.ts";
 export * from "./bwa-plan-bearbeiten.ts";
 export * from "./bwa-nachweis.ts";
 export * from "./bwa-export.ts";
+export * from "./bwa-plan-export.ts";
 export * from "./kostenstellen-export.ts";
 export * from "./wirtschaftsjahr.ts";
 export * from "./anlagedatum.ts";

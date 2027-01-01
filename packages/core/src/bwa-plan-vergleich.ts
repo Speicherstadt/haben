@@ -132,15 +132,18 @@ export interface PlanHerkunftBestandteil {
   betrag: Cents;
 }
 
+/** Woraus sich die Herkunft ergibt, auch für einen Vorschlag, der noch nicht gespeichert ist */
+export type PlanHerkunftBasis = Pick<PlanVergleichsbasis, "monate" | "zeilen" | "basis" | "regler" | "reglerJeKostenart">;
+
 /** Was feststeht, hat keine Basis. Übernommenes Geschätztes folgt beim Text den bisherigen Buchungen mit Zeitraum und Regler. */
-function herkunftText({ herkunft, kostenart, basis: basisDerZeile }: PlanZeile, { basis, regler, reglerJeKostenart }: PlanVergleichsbasis): string {
+function herkunftText({ herkunft, kostenart, basis: basisDerZeile }: PlanZeile, { basis, regler, reglerJeKostenart }: PlanHerkunftBasis): string {
   if (herkunft !== "vorjahr" && basisDerZeile === null) return HERKUNFT_TEXT[herkunft];
   const veraenderung = reglerJeKostenart[kostenart] ?? regler;
   return `${HERKUNFT_TEXT.vorjahr} ${bwaZeitraumText(basis, true)}${veraenderung === 0 ? "" : `, ${bwaAbweichungText(veraenderung)}`}`;
 }
 
 /** Woraus die Planbeträge im Zeitraum bestehen, je Zeile der Form die größten zuerst */
-export function planHerkunft(form: BwaForm, plan: PlanVergleichsbasis, zeitraum: Zeitraum): Record<string, PlanHerkunftBestandteil[]> {
+export function planHerkunft(form: BwaForm, plan: PlanHerkunftBasis, zeitraum: Zeitraum): Record<string, PlanHerkunftBestandteil[]> {
   const monate = new Set(planMonate(zeitraum));
   const jePlanzeile = new Map<PlanZeile, Cents>();
   for (const { monat, teile } of planTeile(plan.zeilen, plan.monate)) {
