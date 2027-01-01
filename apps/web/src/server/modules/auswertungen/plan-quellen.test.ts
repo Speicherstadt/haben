@@ -28,7 +28,7 @@ import {
 const uhr = vi.hoisted(() => ({ heute: "2027-01-20" }));
 vi.mock("../../today.ts", () => ({ today: () => uhr.heute }));
 
-/* alle vier Quellen zusammen, AfA, Darlehen, Fälligkeit und Ende (#1611). Alle Daten sind erfunden. */
+/* Alle vier Quellen zusammen, AfA, Darlehen, Fälligkeit und Ende (#1611). Alle Daten sind erfunden. */
 describe.skipIf(!testDatabaseUrl)("Bekannte Quellen des Plans (Postgres, #1611)", () => {
   planUmgebung(uhr);
 

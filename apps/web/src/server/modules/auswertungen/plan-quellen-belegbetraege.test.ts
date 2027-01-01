@@ -102,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)("Beträge angelegter Belege im Plan (Postgres,
   }
   const januar = async () => (await dauerzeile())!.betraege[0];
 
-  it("noch nicht gebucht: Ohne Vorsteuerabzug zählt der Beleg brutto, auch mit dem Anteil am Beleg oder am Satz", async () => {
+  it("noch nicht gebucht: Die nicht abziehbare Steuer zählt mit, beim Kleinunternehmer ganz, sonst nach dem Anteil am Beleg oder am Satz", async () => {
     await januarbeleg({ kleinunternehmer: true });
     expect(await januar()).toBe(107_100);
     await januarbeleg({}, { vorsteuerAnteil: 5_000 });
@@ -125,7 +125,7 @@ describe.skipIf(!testDatabaseUrl)("Beträge angelegter Belege im Plan (Postgres,
     expect(await januar()).toBe(90_000);
   }, 60_000);
 
-  it("mehrere Betriebe (#484): Jede Position zählt mit dem Abzug ihres Betriebs", async () => {
+  it("gebucht, mehrere Betriebe (#484): Jede Position zählt mit dem Abzug ihres Betriebs", async () => {
     await januarbeleg({});
     await sql`update company set mehrere_betriebe = true`;
     const kost = async (name: string, rueckfall: boolean, ohneAbzug: boolean) => {
