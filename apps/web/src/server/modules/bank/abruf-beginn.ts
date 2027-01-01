@@ -17,6 +17,11 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 }
 
+/** Vor diesen Tag fragt kein Folgeabruf zurück, und FinTS übernimmt nichts davor (#4626) */
+export function ersterTag({ fetchFrom, syncedFrom }: Pick<BankConnectionAccount, "fetchFrom" | "syncedFrom">): string | undefined {
+  return fetchFrom ?? syncedFrom;
+}
+
 /**
  * Beginn eines Folgeabrufs: sieben Tage vor dem letzten Abruf, aber nicht in Tage, die eine Datei schon abdeckt und
  * die lückenlos an den Abrufstand anschließen (`abgedecktBis`, #2413); Tage zwischen Abrufstand und einer späteren
@@ -61,12 +66,7 @@ export async function syncStart(
 ): Promise<{ from: string; fallback: string | null }> {
   if (account.syncedTo) {
     return {
-      from: followUpStart(
-        account.syncedTo,
-        await abgedecktBis(db, account.bankAccountId, format, account.syncedTo),
-        today,
-        account.fetchFrom ?? account.syncedFrom,
-      ),
+      from: followUpStart(account.syncedTo, await abgedecktBis(db, account.bankAccountId, format, account.syncedTo), today, ersterTag(account)),
       fallback: null,
     };
   }

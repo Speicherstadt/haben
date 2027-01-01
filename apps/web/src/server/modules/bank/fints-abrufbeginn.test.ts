@@ -81,8 +81,9 @@ describe.skipIf(!testDatabaseUrl)("Erster Tag eines Kontos bei FinTS (Postgres)"
     expect(await buchungstage()).toEqual([HEUTE]);
     expect(schritt.hinweise).toContain("Testbank Girokonto …2051: 2 Umsätze vor dem 01.01.2026 nicht übernommen.");
     // Absichtlich ausgelassen: Der Lauf ist nicht „teilweise“
-    const [lauf] = await sql`select ergebnis from abruf_laeufe order by gestartet_am desc limit 1`;
+    const [lauf] = await sql`select ergebnis, meldung from abruf_laeufe order by gestartet_am desc limit 1`;
     expect(lauf?.ergebnis).toBe("ok");
+    expect(lauf?.meldung).toContain("2 Umsätze vor dem 01.01.2026 nicht übernommen.");
     const [zeitraum] = await sql`select period_from::text as von from bank_imports`;
     expect(zeitraum?.von).toBe(HEUTE);
   });
@@ -93,6 +94,17 @@ describe.skipIf(!testDatabaseUrl)("Erster Tag eines Kontos bei FinTS (Postgres)"
     await verbinden(FOLGETAG);
     await abrufen("2026-01-20");
     expect(await buchungstage()).toEqual([HEUTE]);
+  });
+
+  it("nimmt nach Trennen und neu Verbinden eine spät gebuchte Zahlung an", async () => {
+    await verbinden();
+    bestand.push({ tag: "2026-01-19", betrag: "5,00", name: "Bank", zweck: "Gutschrift", ref: "N4" });
+    await abrufen("2026-01-20");
+    await sql`delete from fints_connections`;
+    await verbinden("2026-01-22");
+    bestand.push({ tag: "2026-01-18", betrag: "9,00", name: "Bank", zweck: "Nachbuchung", ref: "N3" });
+    await abrufen("2026-01-23");
+    expect(await buchungstage()).toEqual([HEUTE, "2026-01-18", "2026-01-19"]);
   });
 
   it("nimmt eine spät gebuchte Zahlung zwischen erstem Tag und Beginn des Folgeabrufs an", async () => {

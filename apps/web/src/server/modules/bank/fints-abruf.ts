@@ -8,7 +8,7 @@ import { BankError } from "./bank-error.ts";
 import { kontoFehler } from "./eb-abrufstand.ts";
 import { storeStatement } from "./statement-import.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
-import { syncStart } from "./abruf-beginn.ts";
+import { ersterTag, syncStart } from "./abruf-beginn.ts";
 import { mitAbrufstand } from "./konto-uebernahme.ts";
 import { fintsGeheimnisLesen, fintsGeheimnisVerschluesseln } from "./fints-geheim.ts";
 import { fintsConfigured, fintsProduktOderFehler } from "./fints-produkt.ts";
@@ -139,8 +139,8 @@ async function assertVerbunden(a: Abruf, q: Db | Tx): Promise<void> {
 async function speichern(a: Abruf, index: number, konto: FintsKonto, statements: Parameters<typeof fintsStatement>[0]["statements"], von: string) {
   const account = a.accounts[index]!;
   // Beim ersten Abruf der angefragte Beginn; ein schon vor #4626 abgerufenes Konto hat höchstens den gewählten Tag
-  const ersterTag = account.syncedTo ? (account.syncedFrom ?? account.fetchFrom) : von;
-  const statement = fintsStatement({ iban: account.iban, accountName: konto.product, statements, dateFrom: von, dateTo: a.today, notBefore: ersterTag });
+  const notBefore = account.syncedTo ? ersterTag(account) : von;
+  const statement = fintsStatement({ iban: account.iban, accountName: konto.product, statements, dateFrom: von, dateTo: a.today, notBefore });
   const stored = await speichernMitVormerkungen(a.actor, account.bankAccountId, fintsVormerkungen(statements), async (tx) => {
     await assertVerbunden(a, tx);
     return storeStatement(
@@ -168,14 +168,14 @@ async function speichern(a: Abruf, index: number, konto: FintsKonto, statements:
     a.hinweise.push(...statement.warnings);
     a.unvollstaendig = true;
   }
-  if (ersterTag && statement.beforeStart > 0) {
+  if (notBefore && statement.beforeStart > 0) {
     const anzahl = statement.beforeStart === 1 ? "1 Umsatz" : `${statement.beforeStart} Umsätze`;
-    a.hinweise.push(`${account.name}: ${anzahl} vor dem ${formatDate(ersterTag)} nicht übernommen.`);
+    a.hinweise.push(`${account.name}: ${anzahl} vor dem ${formatDate(notBefore)} nicht übernommen.`);
   }
   if (stored.quelle) a.hinweise.push(stored.quelle);
   if (statements.some((s) => s.vorgemerktUnlesbar))
     a.hinweise.push(`${account.name}: Vorgemerkte Umsätze der Bank konnte Haben nicht lesen, die gebuchten sind da.`);
-  a.accounts[index] = { ...account, ...(ersterTag && { syncedFrom: ersterTag }), syncedTo: a.today };
+  a.accounts[index] = { ...account, ...(!account.syncedTo && { syncedFrom: von }), syncedTo: a.today };
 }
 
 /** Ruft die Konten ab index ab, eines nach dem anderen; nach einer TAN geht es beim selben Konto weiter */
