@@ -327,6 +327,7 @@ export {
 } from "./fremdkorrektur-vor-start.ts";
 export { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur } from "./fremdkorrektur-pruefung.ts";
 export { looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+export { leseFremdeERechnung, nummerGleich, nummerVergeben, zeichenProblem, zeichenVerhindern } from "./fremdrechnung-zeichen.ts";
 export { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 export { foreignInvoiceAngabenSchema, type ForeignInvoiceAngaben } from "./fremdrechnung-angaben.ts";
 export { eindeutigeFremdrechnung } from "./fremdrechnung-eindeutig-datei.ts";

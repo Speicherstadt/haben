@@ -144,6 +144,7 @@ function api(b: Beleg): typeof fetch {
   const antworten: Record<string, unknown> = {
     "/profile": { organizationId: uuid(900), companyName: "Nordlicht" },
     "/articles": { content: [], last: true },
+    "/recurring-templates": { content: [], last: true },
     "/posting-categories": b.positions.map((p) => ({ id: `cat-${p.category}`, name: p.category, type: "outgo" })),
     "/contacts": page([]),
     "/voucherlist": page([

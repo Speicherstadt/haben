@@ -48,7 +48,7 @@ export interface SteuerRuecklageBericht {
   /** Angemeldet, noch nicht gezahlt; in der Zahllast der Übersicht steht sie nicht */
   sondervorauszahlungen: { jahr: number; betrag: Cents }[];
   /** Steuer- und Rücklagekonten */
-  konten: Pick<Kontostand, "id" | "name" | "stand" | "datum">[];
+  konten: Pick<Kontostand, "id" | "name" | "stand" | "datum" | "bankstand">[];
   /** Summe ihrer bekannten Stände; null, wenn keiner bekannt ist */
   vorhanden: Cents | null;
   /** null ohne Prozentsatz */
@@ -105,7 +105,7 @@ export async function steuerRuecklageBericht(heute: string): Promise<SteuerRueck
     gewerbe,
     umsatzsteuer,
     sondervorauszahlungen,
-    konten: konten.map(({ id, name, stand, datum }) => ({ id, name, stand, datum })),
+    konten: konten.map(({ id, name, stand, datum, bankstand }) => ({ id, name, stand, datum, bankstand })),
     vorhanden,
     ergebnis:
       satz === null

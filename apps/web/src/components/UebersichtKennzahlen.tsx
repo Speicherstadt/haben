@@ -1,6 +1,7 @@
 import { formatEuro, periodLabel } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { formatDate, formatDayMonth } from "../lib/format.ts";
+import { bankstandZeile } from "../lib/letzter-bankstand.ts";
 import type { getInvoiceSummary } from "../server/functions/invoices.ts";
 import type { getOverview } from "../server/functions/vat.ts";
 import type { VoranmeldungStand } from "./uebersicht-umsatzsteuer.ts";
@@ -18,6 +19,13 @@ export const ohneKennzahlen = (data: UebersichtDaten, vorStart: boolean) =>
   data.current === null &&
   // Das Steuerkonto zeigt die Reihe beim Kleinunternehmer nicht
   data.invoices.bank.every((a) => a.balance === null || (data.kleinunternehmer && a.purpose === "steuer"));
+
+/** Woher der Kontostand auf der Karte kommt */
+function standText({ bankstand, balanceFromOpening, balanceDate }: Rechnungen["bank"][number]): string {
+  if (bankstand) return bankstandZeile(bankstand);
+  if (balanceFromOpening) return "Anfangsbestand plus Umsätze";
+  return balanceDate ? `Stand letzter Import ${formatDate(balanceDate)}` : "Stand letzter Import";
+}
 
 /** Die Kennzahlenreihe der Übersicht: nur Zahlen, jede Karte mit der Frage, die man beim Draufschauen hat */
 export function UebersichtKennzahlen({ data, stand }: { data: UebersichtDaten; stand: VoranmeldungStand }) {
@@ -80,6 +88,7 @@ export function UebersichtKennzahlen({ data, stand }: { data: UebersichtDaten; s
                   ? `offene Zahllast ${formatEuro(zahllastOffen)} – es fehlen ${formatEuro(taxShortfall)}`
                   : `offene Zahllast ${formatEuro(zahllastOffen)} – gedeckt`}
           </div>
+          {taxAccount.bankstand && <div className="small muted">{bankstandZeile(taxAccount.bankstand)}</div>}
         </div>
       )}
       {[
@@ -91,13 +100,7 @@ export function UebersichtKennzahlen({ data, stand }: { data: UebersichtDaten; s
           <div className="card" key={a.id}>
             <div className="kpi-label">Kontostand {a.name}</div>
             <div className="kpi-value">{formatEuro(a.balance!)}</div>
-            <div className="small muted">
-              {a.balanceFromOpening
-                ? "Anfangsbestand plus Umsätze"
-                : a.balanceDate
-                  ? `Stand letzter Import ${formatDate(a.balanceDate)}`
-                  : "Stand letzter Import"}
-            </div>
+            <div className="small muted">{standText(a)}</div>
           </div>
         ))}
     </div>

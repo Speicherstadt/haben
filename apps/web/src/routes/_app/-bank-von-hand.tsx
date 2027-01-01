@@ -17,6 +17,8 @@ import type { Zuordnung } from "./-bank-zuordnung-zustand.ts";
 import { DatumFeld } from "../../components/DatumFeld.tsx";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 import { type VonHandTexte, vonHandTexte, vorgewaehltesKonto } from "../../lib/von-hand.ts";
+import { BUCHUNG_ABGEBROCHEN } from "../../lib/use-action.ts";
+import { mitVoranmeldungFrage } from "../../lib/voranmeldung-rueckfrage.ts";
 
 /*
  * Umsätze von Hand (#1867): der Dialog „Umsatz eintragen“ für ein Konto ohne Abruf und ohne externe Quelle, beim Bankkonto
@@ -73,7 +75,7 @@ function UmsatzEintragenDialog({
 }) {
   const router = useRouter();
   const navigate = useNavigate({ from: "/bank" });
-  const eintragen = useServerFn(umsatzEintragenFn);
+  const eintragen = mitVoranmeldungFrage(useServerFn(umsatzEintragenFn));
   // Je geöffnetem Dialog eine Kennung: Ein zweiter Klick auf „Eintragen“ legt nichts doppelt an
   const [id] = useState(() => crypto.randomUUID());
   const [kontoWahl, setKontoWahl] = useState(kontoId);
@@ -114,7 +116,7 @@ function UmsatzEintragenDialog({
       });
       await router.invalidate();
     } catch (error) {
-      setFehler({ server: errorMessage(error) });
+      if (error !== BUCHUNG_ABGEBROCHEN) setFehler({ server: errorMessage(error) });
     } finally {
       setBusy(false);
     }

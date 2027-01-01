@@ -30,7 +30,9 @@ curl -s -X POST "$HABEN/rechnungen/extern" -H "Authorization: Bearer $TOKEN" -F 
     - `euConsumer` bei einem Kunden in einem anderen EU-Land, wie in [`taxDetails` eines Entwurfs](api-rechnungen.md#umsatzsteuer-und-gesamtumsatz);
     - `kost1` und `kost2`: Kennung einer [Kostenstelle](buchhaltung-kostenstellen.md) für die ganze Rechnung, etwa `PV_1`. Groß- und Kleinschreibung zählt, ein leeres Feld gilt wie keins. Unbekannt oder archiviert ergibt `422` mit `angaben.kost1` bzw. `angaben.kost2` in `issues`, es wird nichts abgelegt.
 
-    Unbekannte Felder oder ungültige Werte ergeben `400`, ein unbekannter Kunde `422` wie bei Entwürfen. Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck, Verkauf aus dem Anlagevermögen, Privatkunde im EU-Ausland, Kostenstellen), kommt aus den Angaben. Die übrigen [Referenznummern](api-rechnungen.md#referenznummern) kommen nur aus der Datei. Was die Angaben anders nennen, steht in `hinweise`.
+    Unbekannte Felder oder ungültige Werte ergeben `400`, auch ein [nicht druckbares Zeichen](rechnungen-fremdsystem.md#zeichen-die-haben-nicht-drucken-kann) in `number`, `buyerOrderReference` oder `sellerOrderReference`, solange du keine eigenen Schriften hochgeladen hast; ein unbekannter Kunde `422` wie bei Entwürfen.
+
+    Bei einer E-Rechnung gilt die Datei; was sie nicht nennt (Fälligkeit, Leistungszeitraum, ein Kunde, der zu einem Kontakt passt, Bestell- und Auftragsnummer, Verwendungszweck, Verkauf aus dem Anlagevermögen, Privatkunde im EU-Ausland, Kostenstellen), kommt aus den Angaben. Die übrigen [Referenznummern](api-rechnungen.md#referenznummern) kommen nur aus der Datei. Was die Angaben anders nennen, steht in `hinweise`, ebenso aus der Nummer entfernte unsichtbare Zeichen und nicht druckbare Zeichen in der E-Rechnung oder im Kundennamen.
 
 - **Storno und Korrektur:** Ein Storno oder eine Rechnungskorrektur zu einer übernommenen Rechnung kommt auf demselben Weg, als E-Rechnung mit Bezug auf die Rechnung (BT-25) und ohne `angaben` (sonst `422`).
 

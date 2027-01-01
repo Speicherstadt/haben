@@ -227,6 +227,17 @@ describe("Sicherung lesen", () => {
     expect(listed).toEqual([FINANCIAL.list.entityId]);
   });
 
+  it("nimmt aus mehreren Sicherungen je Beleg die jüngste, egal in welcher Reihenfolge die Teile kommen (#4516)", async () => {
+    const teil = (createdAt: string, billingStatus: string) => ({
+      name: `${billingStatus}.zip`,
+      bytes: part({ manifest: { createdAt }, entries: { [PURCHASE.list.entityId]: { ...PURCHASE, list: { ...PURCHASE.list, billingStatus }, files: [] } } }),
+    });
+    const quelle = webExportSource(readWebExport([teil("2026-11-02T10:00:00.000Z", "paid"), teil("2026-11-01T10:00:00.000Z", "open")]));
+    const id = PURCHASE.list.entityId;
+    expect((await quelle.payments(id))!.voucherStatus).toBe("paid");
+    expect(quelle.standVom!(id)).toBe("2026-11-02T10:00:00.000Z");
+  });
+
   it("meldet einen ungültigen Zähler im Manifest", () => {
     const bytes = part({ manifest: { omitted: { ...omitted, drafts: -1 } } });
     expect(() => readWebExport([{ name: "teil-01.zip", bytes }])).toThrow(/manifest.json hat ein unerwartetes Format/);

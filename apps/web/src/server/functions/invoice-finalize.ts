@@ -5,7 +5,8 @@ import { authMiddleware } from "../middleware.ts";
 import { deliverSoon } from "../modules/ablage/index.ts";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import { EuSchwelleError, finalizeInvoice, NullsatzError, UmsatzgrenzeError } from "../modules/rechnungen/index.ts";
-import { draftVersionSchema } from "./schemas.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
+import { draftVersionSchema, voranmeldungenSchema } from "./schemas.ts";
 
 const bestaetigungSchema = z.object({
   umsatzgrenze: z
@@ -19,7 +20,7 @@ const bestaetigungSchema = z.object({
 export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(
-    z.object({
+    voranmeldungenSchema.extend({
       id: z.uuid(),
       /** Stand, den der Editor gespeichert oder geladen hat (draft-version.ts) */
       version: draftVersionSchema,
@@ -28,9 +29,12 @@ export const finalizeInvoiceDraft = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     try {
-      const invoice = await finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt, data.version);
+      const ergebnis = await mitVoranmeldungFrage(data.voranmeldungen, () =>
+        finalizeInvoice(context.user.id, data.id, kleinunternehmerStand, data.bestaetigt, data.version),
+      );
+      if (ergebnis.status === "voranmeldung") return ergebnis;
       deliverSoon();
-      return { status: "final" as const, id: invoice.id };
+      return { status: "final" as const, id: ergebnis.id };
     } catch (error) {
       if (error instanceof NullsatzError) return { status: "nullsatz" as const, id: data.id, netto: error.netto };
       if (error instanceof EuSchwelleError) {

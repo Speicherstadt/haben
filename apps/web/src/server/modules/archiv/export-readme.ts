@@ -241,7 +241,7 @@ lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege
                          bei FastBill und MOCO mit Präfix, z. B. fastbill/invoice/123) mit
                          Originaldateien und Dateistand (belege.csv), Einzelzahlungen aus
                          sevDesk (zahlungen.csv), später nachgetragene Zahlungsstände aus
-                         sevDesk (zahlungsstand.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
+                         sevDesk und Lexware Office (zahlungsstand.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
                          ohne Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in
                          Haben für dasselbe Konto abdeckt), was an Dateien fehlte oder nachkam
                          (dateistand.csv), die Zeilen des

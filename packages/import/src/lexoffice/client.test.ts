@@ -348,3 +348,24 @@ describe("Dateien", () => {
     expect(calls.map((c) => c.headers.accept)).toEqual(["application/pdf, image/*, application/xml, */*", "*/*"]);
   });
 });
+
+describe("Serienvorlagen", () => {
+  it("liest alle Seiten der Liste und die Vorlage einzeln; die Einstellungen aus der Liste füllen eine Lücke", async () => {
+    const template = fixture("recurring-template.json") as Record<string, unknown>;
+    const { recurringTemplateSettings, ...detail } = template;
+    const entry = (id: string) => ({ id, title: "Wartungsvertrag", recurringTemplateSettings });
+    const { client, calls } = setup((url) => {
+      if (url.pathname === "/v1/recurring-templates") {
+        const page = Number(url.searchParams.get("page"));
+        return json({ content: page === 0 ? [entry("a"), entry("b")] : [entry("b"), entry("c")], last: page === 1, totalPages: 2 });
+      }
+      return json(detail);
+    });
+    const listed = await collect(client.recurringTemplates());
+    expect(listed.map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect(calls[0]!.url.searchParams.get("size")).toBe("250");
+    const full = await client.recurringTemplate(listed[0]!);
+    expect(calls.at(-1)!.url.pathname).toBe("/v1/recurring-templates/a");
+    expect(full).toMatchObject({ title: "Wartungsvertrag", recurringTemplateSettings: { executionInterval: "MONTHLY" } });
+  });
+});

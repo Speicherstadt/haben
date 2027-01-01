@@ -283,6 +283,42 @@ export const lexSalesDocumentSchema = z.looseObject({
 });
 export type LexSalesDocument = z.infer<typeof lexSalesDocumentSchema>;
 
+/** Termine und Ausführung einer Serienvorlage; Felder und Werte: developers.lexware.io, Recurring Templates Endpoint */
+const recurringSettingsSchema = z.looseObject({
+  startDate: str,
+  endDate: str,
+  /** true: Lexware Office schreibt die Rechnung fest und verschickt sie per E-Mail */
+  finalize: bool,
+  shippingType: str,
+  /** Leistungszeitraum vor statt ab dem Rechnungsdatum */
+  retroactiveInvoice: bool,
+  /** WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, BIANNUALLY, ANNUALLY */
+  executionInterval: str,
+  nextExecutionDate: str,
+  lastExecutionDate: str,
+  lastExecutionFailed: bool,
+  /** ACTIVE, PAUSED, ENDED */
+  executionStatus: str,
+});
+
+/** Eintrag der Liste: ohne Positionen und Steuerart */
+export const lexRecurringListItemSchema = z.looseObject({
+  id: z.string(),
+  title: str,
+  address: z.looseObject({ name: str }).nullish(),
+  recurringTemplateSettings: recurringSettingsSchema.nullish(),
+});
+export type LexRecurringListItem = z.infer<typeof lexRecurringListItemSchema>;
+
+/** Serienvorlage: eine Rechnung ohne Nummer und Belegdatum, dazu Skonto und Termine */
+export const lexRecurringTemplateSchema = lexSalesDocumentSchema.omit({ voucherDate: true, paymentConditions: true }).extend({
+  paymentConditions: z
+    .looseObject({ paymentTermDuration: num, paymentDiscountConditions: z.looseObject({ discountPercentage: num, discountRange: num }).nullish() })
+    .nullish(),
+  recurringTemplateSettings: recurringSettingsSchema.nullish(),
+});
+export type LexRecurringTemplate = z.infer<typeof lexRecurringTemplateSchema>;
+
 export const lexDocumentFileSchema = z.looseObject({ documentFileId: z.string() });
 
 // ---------------------------------------------------------------- Buchhaltungsbelege

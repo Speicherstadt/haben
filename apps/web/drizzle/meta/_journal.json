@@ -4975,15 +4975,36 @@
     {
       "idx": 710,
       "version": "7",
-      "when": 1798762234241,
-      "tag": "0710_dauerfrist_vorschlag",
+      "when": 1798761835418,
+      "tag": "0710_lexware_beleg_abloesung",
       "breakpoints": true
     },
     {
       "idx": 711,
       "version": "7",
-      "when": 1798762240783,
-      "tag": "0711_dauerfrist_vorschlag_trigger",
+      "when": 1798792460880,
+      "tag": "0711_lexware_serienvorlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 712,
+      "version": "7",
+      "when": 1798792468470,
+      "tag": "0712_lexware_serienvorlagen_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1798804150574,
+      "tag": "0713_dauerfrist_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1798804156249,
+      "tag": "0714_dauerfrist_vorschlag_trigger",
       "breakpoints": true
     }
   ]

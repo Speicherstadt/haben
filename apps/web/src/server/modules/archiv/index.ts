@@ -46,6 +46,7 @@ export { startSevdeskWebImport } from "./sevdesk-web.ts";
 export { sevdeskPlaceholders, sevdeskRecurringOrigin } from "./sevdesk-vorlagen.ts";
 export { fastbillRecurringOrigin } from "./fastbill-vorlagen.ts";
 export { mocoRecurringOrigin } from "./moco-vorlagen.ts";
+export { lexofficeRecurringOrigin } from "./lexoffice-vorlagen.ts";
 export { decideAccountingType } from "./sevdesk-kontoart-hand.ts";
 export { previewSevdeskAssets, takeOverSevdeskAssets, type SevdeskAssetPreview } from "./sevdesk-anlagen.ts";
 export { previewSevdeskTextBlocks, takeOverSevdeskTextBlocks } from "./sevdesk-textbausteine.ts";

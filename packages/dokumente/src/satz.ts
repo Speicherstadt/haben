@@ -46,18 +46,36 @@ export function setzeVorlage(template: string, data: unknown, date: string, labe
   return mitMeldung(label, () => setze(template, data, date, files));
 }
 
-/** Ob Typst das Bild in ein PDF/A einbetten kann; CMYK und beschädigte Dateien scheitern erst dabei und verhinderten sonst jedes spätere PDF */
-export async function embedsInPdf({ data, format }: Logo): Promise<boolean> {
-  const file = `bildprobe.${format}`;
+/** Ob Typst eine Vorlage zur Probe setzt. Endete der Prozess, etwa aus Speichermangel, sagt das nichts über den Inhalt */
+async function setztProbe(label: string, setzen: () => Promise<unknown>, meldung: (ursache: string) => string): Promise<boolean> {
   try {
-    await setze("bildprobe.typ", { file }, "2026-01-01", [{ name: file, base64: Buffer.from(data).toString("base64") }]);
+    await setzen();
     return true;
   } catch (error) {
-    // Endete der Prozess, etwa aus Speichermangel, sagt das nichts über die Datei
     if (!(error instanceof RenderProcessError)) return false;
-    warne("Die Bildprobe", error);
-    throw new RenderProcessError(`Das Bild ließ sich nicht prüfen: ${error.message} Bitte noch einmal versuchen oder ein kleineres Bild nehmen.`, {
-      cause: error,
-    });
+    warne(label, error);
+    throw new RenderProcessError(meldung(error.message), { cause: error });
   }
+}
+
+/** Ob Typst das Bild in ein PDF/A einbetten kann; CMYK und beschädigte Dateien scheitern erst dabei und verhinderten sonst jedes spätere PDF */
+export function embedsInPdf({ data, format }: Logo): Promise<boolean> {
+  const file = `bildprobe.${format}`;
+  return setztProbe(
+    "Die Bildprobe",
+    () => setze("bildprobe.typ", { file }, "2026-01-01", [{ name: file, base64: Buffer.from(data).toString("base64") }]),
+    (ursache) => `Das Bild ließ sich nicht prüfen: ${ursache} Bitte noch einmal versuchen oder ein kleineres Bild nehmen.`,
+  );
+}
+
+/**
+ * Ob Typst dieses eine Zeichen setzt, wenn nötig aus einer anderen Schrift; eine fehlende Glyphe fällt ihm erst beim Schreiben
+ * des PDF/A auf. Nur für einzelne Zeichen: Fremden Text setzt erst der Beleg, nicht schon eine Prüfung davor.
+ */
+export function characterInPdf(character: string): Promise<boolean> {
+  return setztProbe(
+    "Die Zeichenprobe",
+    () => setze("zeichenprobe.typ", { character }, "2026-01-01", []),
+    (ursache) => `Ob Haben alle Zeichen drucken kann, ließ sich nicht prüfen: ${ursache} Bitte noch einmal versuchen.`,
+  );
 }

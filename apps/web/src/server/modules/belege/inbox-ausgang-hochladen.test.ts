@@ -116,6 +116,13 @@ describe.skipIf(!testDatabaseUrl)("Mehrere Ausgangsrechnungen hochladen (Postgre
     expect(await anzahl("invoices")).toBe(1);
   });
 
+  it("unsichtbare Zeichen machen aus einer vergebenen Nummer keine freie (#4418)", async () => {
+    await uebernommen("SHOP-4", ohneERechnung("altes-original").bytes);
+    const { xml } = await buildEInvoice(sampleDocument({ number: "SHOP-4" }));
+    const [ergebnis] = await hochladen({ bytes: new TextEncoder().encode(xml.replaceAll("SHOP-4", "SHOP-4\u200b")), filename: "SHOP-4.xml" });
+    expect(ergebnis).toMatchObject({ stand: "neu", nummer: "SHOP-4", nummerVergeben: true });
+  });
+
   it("das Original einer schon übernommenen Rechnung wird nicht noch einmal abgelegt", async () => {
     const file = ohneERechnung("original");
     await uebernommen("SHOP-5", file.bytes);

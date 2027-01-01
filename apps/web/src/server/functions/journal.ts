@@ -13,6 +13,7 @@ import {
 } from "../modules/buchhaltung/index.ts";
 import { bookDatevEroeffnung, datevEroeffnung, datevEroeffnungSchema, eroeffnungAusSevdesk } from "../modules/archiv/index.ts";
 import { checkCashReversal } from "../modules/bank/index.ts";
+import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
@@ -46,6 +47,7 @@ export const getManualEntryForm = createServerFn({ method: "GET" })
       // GbR: Gesellschafter einer Buchung auf ein Privatkonto (#2540)
       gbrPartners: company.rechtsform === "gbr" ? await listGbrPartners() : null,
       accounts: await kontenZurAuswahl(company.kontenrahmen),
+      kostenstellen: await kostenstellenZurWahl(),
       datevEroeffnung: await datevEroeffnung(today()),
       sevdeskEroeffnung: await eroeffnungAusSevdesk(),
     };

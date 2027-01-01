@@ -4,6 +4,7 @@ import { type Ref, useImperativeHandle, useState } from "react";
 import { istVorlagegrundlage } from "../../../lib/belegliste.ts";
 import { BELEG_BUCHEN_GRUPPE } from "../../../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../../../lib/use-tastenkuerzel.ts";
+import { mitVoranmeldungFrage } from "../../../lib/voranmeldung-rueckfrage.ts";
 import { alsGutschriftUebernehmenFn } from "../../../server/functions/beleg-gutschrift.ts";
 import { ablegenDocumentFn, ablegenZuruecknehmenFn } from "../../../server/functions/beleg-vorlage.ts";
 import { bookDocumentFn, bookDocumentWithTransactionFn, deleteDocumentFn, reextractDocument } from "../../../server/functions/documents.ts";
@@ -21,8 +22,8 @@ export function useBelegAktionen(f: DocumentFormState, data: Detail) {
   const { document: doc, navigation } = data;
   const router = useRouter();
   const navigate = useNavigate();
-  const book = useServerFn(bookDocumentFn);
-  const bookMitUmsatz = useServerFn(bookDocumentWithTransactionFn);
+  const book = mitVoranmeldungFrage(useServerFn(bookDocumentFn));
+  const bookMitUmsatz = mitVoranmeldungFrage(useServerFn(bookDocumentWithTransactionFn));
   const remove = useServerFn(deleteDocumentFn);
   const reextract = useServerFn(reextractDocument);
   const ablegen = useServerFn(ablegenDocumentFn);
