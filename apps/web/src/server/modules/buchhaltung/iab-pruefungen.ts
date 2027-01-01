@@ -1,5 +1,5 @@
 import { betriebeAktiv, germanDay, wirtschaftsjahrZu } from "@haben/core";
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { z } from "zod";
 import { type Db, schema, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
@@ -35,7 +35,9 @@ export async function iabFrei(tx: Tx, quelle: { id: string; betrag: number; korr
     })
     .from(schema.iabZuordnungen)
     .innerJoin(schema.assets, eq(schema.assets.id, schema.iabZuordnungen.assetId))
-    .where(eq(schema.iabZuordnungen.iabId, quelle.id));
+    .where(eq(schema.iabZuordnungen.iabId, quelle.id))
+    // Die Meldung nennt die Anlagen im Bau in fester Reihenfolge
+    .orderBy(asc(schema.assets.name), asc(schema.assets.id));
   const frei = quelle.betrag - quelle.korrektur - rows.reduce((summe, row) => summe + row.hinzurechnung, 0);
   const imBau = rows.filter((row) => row.imBau).map((row) => row.name);
   if (hinzurechnung > frei && imBau.length > 0) {
