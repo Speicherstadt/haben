@@ -1,4 +1,4 @@
-import { wertgrenzenIssues } from "@haben/core";
+import { isUnderConstruction, wertgrenzenIssues } from "@haben/core";
 import { asc, between } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
@@ -10,7 +10,9 @@ import { iabHerabsetzungen } from "./iab.ts";
  * Anlagen, die im Wirtschaftsjahr angeschafft und in Haben geführt sind und nach ihrem Wert in einen Sammelposten passen,
  * ob sie darin stehen oder nicht (#3923); leer, wenn es im Jahr keinen gibt. Nicht dabei sind:
  * - übernommene Anlagen aus einem früheren Jahr: Über die Wahl entschied die Buchhaltung davor;
- * - was im selben Jahr wieder abging: Es gehört nicht in den Sammelposten (BMF vom 30.09.2010, Rn. 10).
+ * - was im selben Jahr wieder abging: Es gehört nicht in den Sammelposten (BMF vom 30.09.2010, Rn. 10);
+ * - eine Anlage im Bau: Ihr Datum ist bis zur Fertigstellung der Tag der ersten Kosten, hergestellt ist sie erst im Jahr der
+ *   Fertigstellung (§ 6 Abs. 2a Satz 1 EStG, § 9a EStDV), und Sammelposten wird sie in Haben nicht (#3466).
  */
 export async function sammelpostenAnschaffungen(year: number, q: Db | Tx = db): Promise<Pick<Asset, "name" | "method" | "kost1Id">[]> {
   const company = await loadCompany(q);
@@ -22,7 +24,7 @@ export async function sammelpostenAnschaffungen(year: number, q: Db | Tx = db): 
     .where(between(a.acquisitionDate, von, bis))
     .orderBy(asc(a.acquisitionDate), asc(a.name), asc(a.id));
   const imJahr = (await withAdditions(q, rows)).filter(
-    (asset) => (!asset.openingDate || asset.openingDate <= bis) && !(asset.disposalDate && asset.disposalDate <= bis),
+    (asset) => (!asset.openingDate || asset.openingDate <= bis) && !(asset.disposalDate && asset.disposalDate <= bis) && !isUnderConstruction(asset),
   );
   if (!imJahr.some((asset) => asset.method === "sammelposten")) return [];
   const minderungen = await iabHerabsetzungen(
