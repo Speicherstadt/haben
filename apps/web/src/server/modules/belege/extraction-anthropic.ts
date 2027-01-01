@@ -6,7 +6,7 @@ import type { DocumentKind } from "../../storage.ts";
 import { ANTHROPIC_FORMAT } from "./extraction-anthropic-format.ts";
 import type { ExtractionConfig } from "./extraction-config.ts";
 import { CLAUDE_PDF, CLAUDE_PHOTO, estimateTokens, openGate, type RequestGate } from "./extraction-limits.ts";
-import { EXTRACTION_INSTRUCTIONS, EXTRACTION_REQUEST, ExtractionError, pdfReaderBusy, readableKind, type ProviderResult } from "./extraction-schema.ts";
+import { EXTRACTION_INSTRUCTIONS, EXTRACTION_REQUEST, ExtractionError, readableKind, type ProviderResult } from "./extraction-schema.ts";
 import { pdfPageTexts } from "./pdf-seitentext.ts";
 
 type AnthropicConfig = Extract<ExtractionConfig, { provider: "anthropic" }>;
@@ -62,29 +62,28 @@ const MAX_PDF_PAGES = 600;
 const DENSE_PAGE_CHARS = 3_000 * CLAUDE_PDF.charsPerToken;
 const PAGE_COUNT_TIMEOUT_MS = 30_000;
 
-/** Geschätzte Tokens: Die API liest jede Seite eines PDFs als Text und als Bild. */
-async function requestTokens(bytes: Uint8Array, pdf: boolean, schemaChars: number): Promise<number> {
+/** Geschätzte Tokens: Die API liest jede Seite eines PDFs als Text und als Bild. null, wenn sich die Seiten nicht zählen ließen. */
+async function requestTokens(bytes: Uint8Array, pdf: boolean, schemaChars: number): Promise<number | null> {
   const fixedChars = EXTRACTION_INSTRUCTIONS.length + EXTRACTION_REQUEST.length + schemaChars;
   if (!pdf) return estimateTokens(CLAUDE_PHOTO, { textChars: fixedChars, images: 1 });
-  const { pages, textChars } = await pdfSize(bytes);
-  return estimateTokens(CLAUDE_PDF, { textChars: fixedChars + textChars, images: pages });
+  const size = await pdfSize(bytes);
+  return size && estimateTokens(CLAUDE_PDF, { textChars: fixedChars + size.textChars, images: size.pages });
 }
 
 /** Seiten und Zeichen eines PDFs. Ließ sich der Text nicht rechtzeitig lesen, gilt jede Seite als dicht. */
-async function pdfSize(bytes: Uint8Array): Promise<{ pages: number; textChars: number }> {
+async function pdfSize(bytes: Uint8Array): Promise<{ pages: number; textChars: number } | null> {
   const texts = await pdfPageTexts(bytes, MAX_PDF_PAGES);
   if (texts) return { pages: texts.pages.length, textChars: texts.pages.reduce((sum, page) => sum + page.length, 0) };
   const pages = await pageCount(bytes);
-  return { pages, textChars: pages * DENSE_PAGE_CHARS };
+  return pages === null ? null : { pages, textChars: pages * DENSE_PAGE_CHARS };
 }
 
-/** Ein kaputtes PDF gilt als eine Seite. Ist der PDF-Leser ausgelastet, endet die Auslesung, statt zu niedrig zu schätzen. */
-async function pageCount(bytes: Uint8Array): Promise<number> {
+/** Ein kaputtes PDF gilt als eine Seite; null, wenn der PDF-Leser ausgelastet ist. */
+async function pageCount(bytes: Uint8Array): Promise<number | null> {
   try {
     return await mitPdf(bytes, PAGE_COUNT_TIMEOUT_MS, (reader, source, signal) => reader.pageCount(source, { signal }));
   } catch (error) {
-    if (isPdfError(error) && (error.code === "busy" || error.code === "timeout")) throw pdfReaderBusy();
-    return 1;
+    return isPdfError(error) && (error.code === "busy" || error.code === "timeout") ? null : 1;
   }
 }
 

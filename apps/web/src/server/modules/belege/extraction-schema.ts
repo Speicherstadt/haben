@@ -166,7 +166,7 @@ export class ExtractionError extends UserError {
   }
 }
 
-/** Vorübergehend, Haben liest den Beleg später von selbst noch einmal aus (extraction-retry.ts) */
+/** Ein vorübergehender Grund: Ist „Erneut auslesen nach“ gesetzt, liest Haben den Beleg selbst noch einmal aus (extraction-retry.ts) */
 export const pdfReaderBusy = () => new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
 
 const CATEGORY_LIST = BELEGKATEGORIEN.map((key) => `- ${key}: ${EXPENSE_CATEGORIES[key].label}`).join("\n");

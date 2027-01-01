@@ -1,4 +1,4 @@
-import { ExtractionError } from "./extraction-schema.ts";
+import { ExtractionError, pdfReaderBusy } from "./extraction-schema.ts";
 
 /*
  * Grenzen des KI-Dienstes (#1735): höchstens so viele Tokens je Anfrage, Anfragen und Tokens pro Minute, wie unter
@@ -94,8 +94,11 @@ export function nextSlot(sent: readonly SentRequest[], now: number, tokens: numb
   return ms <= 0 ? { kind: "jetzt" } : { kind: "warten", ms };
 }
 
-/** Wird vor jeder Anfrage an den KI-Dienst mit den geschätzten Tokens aufgerufen; wartet, bis sie gesendet werden darf */
-export type RequestGate = (tokens: number) => Promise<void>;
+/**
+ * Wird vor jeder Anfrage an den KI-Dienst mit den geschätzten Tokens aufgerufen; wartet, bis sie gesendet werden darf.
+ * null heißt, der ausgelastete PDF-Leser ließ keine Schätzung zu: Dann geht die Anfrage nur ohne Grenze für Tokens raus.
+ */
+export type RequestGate = (tokens: number | null) => Promise<void>;
 
 /** Ohne Grenzen: sofort */
 export const openGate: RequestGate = async () => {};
@@ -119,7 +122,9 @@ export interface GateDeps {
 const POLL_MS = 1_000;
 
 export function limitGate(deps: GateDeps): RequestGate {
-  return async (tokens) => {
+  return async (estimated) => {
+    if (estimated === null && (deps.limits.maxTokensPerRequest !== null || deps.limits.tokensPerMinute !== null)) throw pdfReaderBusy();
+    const tokens = estimated ?? 0;
     for (;;) {
       const slot = nextSlot(deps.sent, deps.now(), tokens, deps.limits);
       if (slot.kind === "nie") throw new ExtractionError(slot.message, "grenze");
