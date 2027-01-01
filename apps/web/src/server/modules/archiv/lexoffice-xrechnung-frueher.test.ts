@@ -32,7 +32,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML früherer Belege nachlade
     const accept = new Headers(init?.headers).get("accept") ?? "";
     if (path === "/profile") return json({ organizationId: "o", companyName: "Testfirma" });
     if (path === "/posting-categories") return json([]);
-    if (path === "/articles" || path === "/contacts") return json({ content: [], last: true });
+    if (path === "/articles" || path === "/contacts" || path === "/recurring-templates") return json({ content: [], last: true });
     if (path === "/voucherlist") {
       if (url.searchParams.get("voucherType")!.includes("quotation")) {
         await onOrders();

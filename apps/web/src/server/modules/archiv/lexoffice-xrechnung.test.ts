@@ -35,7 +35,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office, Public API: XML von XRechnung
     const accept = new Headers(init?.headers).get("accept") ?? "";
     if (path === "/profile") return json({ organizationId: "o", companyName: "Testfirma" });
     if (path === "/posting-categories") return json([]);
-    if (path === "/articles" || path === "/contacts") return json({ content: [], last: true });
+    if (path === "/articles" || path === "/contacts" || path === "/recurring-templates") return json({ content: [], last: true });
     if (path === "/voucherlist") return json({ content: url.searchParams.get("archived") === "true" ? [] : state.list, last: true });
     if (path === `/vouchers/${VOUCHER.id}`) return json({ ...VOUCHER, files: ["datei-1"] });
     if (path === `/invoices/${INVOICE.id}`) return json({ ...INVOICE, electronicDocumentProfile: "XRechnung" });
