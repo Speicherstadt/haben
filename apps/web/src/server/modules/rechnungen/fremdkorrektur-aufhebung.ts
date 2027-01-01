@@ -53,22 +53,26 @@ async function verrechnet(invoiceId: string, q: Db | Tx): Promise<number> {
 }
 
 /**
- * Der späteste Tag, an dem sich am Ausgleich der Rechnung etwas geändert hat, Gegenzeilen eingeschlossen: Eine davor
- * datierte Verrechnung glich die Rechnung an den Tagen dazwischen doppelt aus
+ * Der späteste Tag, an dem sich am Ausgleich der Rechnung oder einer ihrer Korrekturen etwas geändert hat, Gegenzeilen
+ * eingeschlossen: Eine davor datierte Verrechnung glich an den Tagen dazwischen doppelt aus
  */
-async function letzteBewegung(invoiceId: string, q: Db | Tx): Promise<string | null> {
+async function letzteBewegung(ids: string[], q: Db | Tx): Promise<string | null> {
   const { allocations, bankTransactions, cashEntries, invoiceSettlements, invoices, writeOffs } = schema;
+  const belege = sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  );
   const [row] = await q
     .select({
       tag: sql<string | null>`greatest(
-        (select max(s.date) from ${invoiceSettlements} s where s.invoice_id = ${invoiceId}),
+        (select max(s.date) from ${invoiceSettlements} s where s.invoice_id in (${belege})),
         (select max(coalesce(a.date, b.booking_date)) from ${allocations} a
-          left join ${bankTransactions} b on b.id = a.transaction_id where a.invoice_id = ${invoiceId}),
-        (select max(w.date) from ${writeOffs} w where w.invoice_id = ${invoiceId}),
-        (select max(c.date) from ${cashEntries} c where c.invoice_id = ${invoiceId}))::text`,
+          left join ${bankTransactions} b on b.id = a.transaction_id where a.invoice_id in (${belege})),
+        (select max(w.date) from ${writeOffs} w where w.invoice_id in (${belege})),
+        (select max(c.date) from ${cashEntries} c where c.invoice_id in (${belege})))::text`,
     })
     .from(invoices)
-    .where(eq(invoices.id, invoiceId));
+    .where(eq(invoices.id, ids[0]!));
   return row?.tag ?? null;
 }
 
@@ -96,7 +100,7 @@ export async function aufhebungDurch(original: Invoice, neu: NeueKorrektur, q: D
     { rest: liste.open, schritte: [] as Aufhebung["schritte"] },
   );
   if (rest !== 0) return null;
-  const bewegt = await letzteBewegung(original.id, q);
+  const bewegt = await letzteBewegung([original.id, ...korrekturen.map((k) => k.id)], q);
   const tage = [original.issueDate, neu.issueDate, ...korrekturen.map((k) => k.issueDate), ...(bewegt ? [bewegt] : [])];
   const date = tage.sort().at(-1)!;
   return { date, schritte };

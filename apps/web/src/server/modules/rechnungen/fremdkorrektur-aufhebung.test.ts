@@ -218,7 +218,7 @@ describe.skipIf(!testDatabaseUrl)("Korrektur, die den Rest aufhebt (Postgres, #4
     await expect(uebernehmen(await gutschrift("SHOP-G-0079", "2026-10-13", [artikel("Artikel A", 100)]))).rejects.toThrow(/unter 0/);
   }, 60_000);
 
-  /** Zahlungseingang am Bankkonto, der Rechnung zugeordnet */
+  /** Zahlungseingang am Bankkonto, der Rechnung zugeordnet; negativ eine Erstattung auf eine Korrektur */
   async function zahlen(invoiceId: string, betrag: number) {
     const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft') returning id`;
     const [imp] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
@@ -238,6 +238,31 @@ describe.skipIf(!testDatabaseUrl)("Korrektur, die den Rest aufhebt (Postgres, #4
     await uebernehmen(await zweite());
     expect(await stand()).toEqual(aufgehoben);
     expect(await sql`select distinct date::text from invoice_settlements`).toEqual([{ date: "2026-10-20" }]);
+  }, 60_000);
+
+  it("Erstattung auf eine frühere Korrektur zurückgenommen: die Verrechnung ist nicht davor datiert", async () => {
+    await rechnung("SKR03", "ist");
+    const erster = await uebernehmen(await erste());
+    await zahlen(erster.id, -5_950);
+    const [zuordnung] = await sql`select id from allocations where invoice_id = ${erster.id}`;
+    const { reverseAllocation } = await import("../bank/allocation-reversal.ts");
+    await reverseAllocation(actor, zuordnung!.id, "2026-10-20");
+    await uebernehmen(await zweite());
+    expect(await stand()).toEqual(aufgehoben);
+    expect(await sql`select distinct date::text from invoice_settlements`).toEqual([{ date: "2026-10-20" }]);
+  }, 60_000);
+
+  it("Stand zum Stichtag: damals bezahlt ist nicht aufgehoben", async () => {
+    const id = await rechnung("SKR03", "ist");
+    await zahlen(id, 11_900);
+    const [zuordnung] = await sql`select id from allocations where invoice_id = ${id}`;
+    const { reverseAllocation } = await import("../bank/allocation-reversal.ts");
+    await reverseAllocation(actor, zuordnung!.id, "2026-10-20");
+    await uebernehmen(await erste());
+    await uebernehmen(await zweite());
+    const zum = async (bis: string) => (await invoices.listInvoices("2026-12-01", id, undefined, bis))[0]!.listStatus;
+    expect(await zum("2026-10-15")).toBe("bezahlt");
+    expect(await zum("2026-10-20")).toBe("aufgehoben");
   }, 60_000);
 
   it("gleichzeitige Verrechnung von Hand: kein Deadlock", async () => {
