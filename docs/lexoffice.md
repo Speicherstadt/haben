@@ -127,7 +127,7 @@ Woran die Web-Oberfläche eine XRechnung kennzeichnet, ist nicht dokumentiert un
 
 - :material-chart-box-outline: **[Abgleich](lexoffice-abgleich.md)**
 
-    Steuerarten, GmbH und UG, §13b.
+    Steuerarten, GmbH und UG, §13b, Einfuhrumsatzsteuer.
 
 </div>
 

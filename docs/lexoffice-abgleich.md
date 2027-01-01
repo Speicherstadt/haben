@@ -43,7 +43,7 @@ Die Steuerart einer Rechnung kommt aus Lexware Office, auch für schon abgerufen
 
 Kz 45 meldet Haben [mit der Rechnung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60); hat Lexware Office sie mit der Zahlung gemeldet, weicht Kz 45 zwischen dem Monat der Rechnung und dem der Zahlung ab.
 
-Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weicht Kz 66 ab. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
+Berichtigungen nach § 17 und von Hand geänderte Voranmeldungen rechnet Haben nicht nach. Fehlen [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg), weichen die Kennzahlen der Ausgaben ab, etwa Kz 66. Mit einem [KI-Assistenten](ki-assistenten-aufgaben.md#voranmeldungen-aus-lexware-office-vergleichen) vergleichst du die Voranmeldungen auch im Gespräch.
 
 ## Eingangsbelege nach § 13b und EU-Erwerbe
 

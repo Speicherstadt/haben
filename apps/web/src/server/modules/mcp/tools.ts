@@ -264,7 +264,7 @@ export const MCP_TOOLS: McpTool[] = [
         hinweis:
           versteuerung === "ist"
             ? "Ist-Versteuerung: Einnahmen nach Datum der Zahlungen (Skonto, Mahnkosten, Kursdifferenzen und Forderungsausfälle zählen nicht), " +
-              "Kz 21, 41 und 60 nach Belegdatum, Vorsteuer nach Belegdatum."
+              "Kz 21, 41, 45 und 60 nach Belegdatum, Vorsteuer nach Belegdatum."
             : "Soll-Versteuerung: Einnahmen und Vorsteuer nach Belegdatum.",
         jahre: years
           .filter((y) => jahr === undefined || y.year === jahr)

@@ -411,6 +411,17 @@ describe.skipIf(!testDatabaseUrl)("Eingangsbelege nach § 13b und Erwerbe aus Le
     expect(year.ausgaben).toEqual({ count: 3, net: 37_700, tax: 1_900, gross: 39_600 });
   });
 
+  it("Einfuhrumsatzsteuer: gleichnamige Kategorie aus einer anderen Quelle zählt nicht in Kz 62", async () => {
+    await umzug([{ id: 1, date: "2026-02-10", total: 119, positions: [{ category: "Bürobedarf", amount: 119 }] }]);
+    await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      select 'fastbill/1', 'fastbill', import_id, type, direction, 'F-1', date, 'paid', 9500, 0, 9500, '[{"rate":0,"net":9500,"tax":0}]'::jsonb,
+        '[{"categoryId":"Einfuhrumsatzsteuer","name":"Einfuhrumsatzsteuer","rate":0,"net":9500,"tax":0}]'::jsonb, '{}'::jsonb
+      from lexoffice_vouchers`;
+    const year = await jahr();
+    expect(year.ausgaben).toEqual({ count: 2, net: 19_500, tax: 1_900, gross: 21_400 });
+    expect(year.vat[0]).toMatchObject({ kz66: 1_900, kz62: 0 });
+  });
+
   it("netto erfasster Beleg: der Betrag ist auch dort die Bemessungsgrundlage", async () => {
     await umzug([
       {
