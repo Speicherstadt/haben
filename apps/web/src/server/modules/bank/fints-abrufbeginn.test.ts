@@ -116,4 +116,13 @@ describe.skipIf(!testDatabaseUrl)("Erster Tag eines Kontos bei FinTS (Postgres)"
     expect(angefragtAb()).toBe("2026-01-13");
     expect(await buchungstage()).toEqual([HEUTE, "2026-01-05"]);
   });
+
+  it("verschiebt den ersten Tag nicht mit den Folgeabrufen", async () => {
+    await verbinden();
+    for (const tag of ["2026-01-20", "2026-01-30", "2026-02-09"]) await abrufen(tag);
+    bank.zustand.liefertAlles = true;
+    bestand.push({ tag: "2026-01-05", betrag: "7,00", name: "Bank", zweck: "Nachbuchung", ref: "N2" });
+    await abrufen("2026-02-10");
+    expect(await buchungstage()).toEqual([HEUTE, "2026-01-05"]);
+  });
 });

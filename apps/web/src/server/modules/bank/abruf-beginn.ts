@@ -26,9 +26,10 @@ export function ersterTag({ fetchFrom, syncedFrom }: Pick<BankConnectionAccount,
  * Beginn eines Folgeabrufs: sieben Tage vor dem letzten Abruf, aber nicht in Tage, die eine Datei schon abdeckt und
  * die lückenlos an den Abrufstand anschließen (`abgedecktBis`, #2413); Tage zwischen Abrufstand und einer späteren
  * Datei holt der Abruf. Sonst kämen die Umsätze der Datei mit dem anders formatierten Verwendungszweck der API ein
- * zweites Mal (wie beim ersten Abruf, siehe syncStart). Reicht die Datei über heute hinaus, ab heute. Nie vor dem ersten Tag des Kontos („Umsätze abrufen ab“, bei FinTS auch der Beginn des ersten Abrufs, #4626):
- * Beim Umzug unter dem Jahr stehen die Tage davor in der alten Buchhaltung, und die Überlappung holte sie sonst
- * mit dem zweiten Abruf doch noch (z. B. erster Abruf ab 01.11., zweiter am 02.11. ab 26.10.).
+ * zweites Mal (wie beim ersten Abruf, siehe syncStart). Reicht die Datei über heute hinaus, ab heute. Nie vor dem
+ * ersten Tag des Kontos („Umsätze abrufen ab“, bei FinTS auch der Beginn des ersten Abrufs, #4626): Beim Umzug unter
+ * dem Jahr stehen die Tage davor in der alten Buchhaltung, und die Überlappung holte sie sonst mit dem zweiten Abruf
+ * doch noch (z. B. erster Abruf ab 01.11., zweiter am 02.11. ab 26.10.).
  */
 export function followUpStart(syncedTo: string, coveredTo: string | null, today: string, fetchFrom?: string): string {
   const overlap = addDays(syncedTo, -OVERLAP_DAYS);
