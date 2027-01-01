@@ -2597,7 +2597,8 @@ fieldset.beleg-weitere-felder { border: 0; padding: 0; margin: 0; min-width: 0; 
 /* Bank */
 /* Chips gibt es als Link und als Knopf; der Knopf nähme ohne font: inherit die Systemschrift */
 .chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; }
-.chip:hover:not(:disabled, .active) { color: var(--ink); background: var(--hover); }
+.chip:hover:not(:disabled, .active) { color: var(--ink); }
+@media (hover: hover) { .chip:hover:not(:disabled, .active) { background: var(--hover); } }
 .chip:disabled { cursor: default; }
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
 /* Ältere Filterzeile über Listen, gilt auf allen Seiten; neue Listen nehmen `.filter-leiste` (DESIGN.md › Bekannte Abweichungen) */
