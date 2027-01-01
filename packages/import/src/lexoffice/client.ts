@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { parseContentDispositionFilename } from "../dateiname.ts";
 import { narrowByCreation, SearchWindowError, VOUCHERLIST_LIMIT } from "./belegliste.ts";
-import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
+import { abortableSleep, backoff, isAbortError, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
 import {
   lexArticleSchema,
@@ -393,22 +393,3 @@ function enc(id: string): string {
 }
 
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
-
-function isAbortError(e: unknown): boolean {
-  return e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
-}
-
-function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const t = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(t);
-      reject(signal!.reason);
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}

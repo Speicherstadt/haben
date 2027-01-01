@@ -150,6 +150,7 @@ describe.skipIf(!testDatabaseUrl)("Serienvorlagen aus Lexware Office (Postgres)"
         articles: [],
         articlesProblem: null,
         entries: new Map(),
+        entryDates: new Map(),
         files: new Map(),
         failures: new Map(),
       });

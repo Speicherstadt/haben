@@ -17,3 +17,24 @@ export function parseRetryAfter(value: string | null, now: number): number | nul
   if (Number.isNaN(date)) return null;
   return Math.min(Math.max(date - now, 0), MAX_RETRY_AFTER_MS);
 }
+
+/** Abbruch über das Signal oder Zeitüberschreitung von fetch */
+export function isAbortError(e: unknown): boolean {
+  return e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
+}
+
+/** Warten, das ein Abbruch sofort beendet */
+export function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const t = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(signal!.reason);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
