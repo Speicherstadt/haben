@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../server/functions/assets.ts", () => ({ completeAssetFn: null, getAssetDetail: null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-import { completionDateError, completionKindPatch, completionMethodChoices } from "./-fertigstellen.tsx";
+import { completionDateError, completionKindPatch, completionMethodChoices, completionStart } from "./-fertigstellen.tsx";
 
 /*
  * Formular „Fertigstellen“ (#3466): Ein Wechsel der Art zieht Abschreibung und Nutzungsdauer nach wie im AssetForm (kindPatch),
@@ -25,6 +25,13 @@ describe("Fertigstellen: Wechsel der Art", () => {
 describe("Fertigstellen: Methoden", () => {
   it("bietet die AfA für Elektrofahrzeuge nicht an: § 7 Abs. 2a EStG gilt nur für angeschaffte, eine Anlage im Bau ist hergestellt", () => {
     expect(completionMethodChoices("kfz")).toEqual(["linear", "degressiv", "digital"]);
+  });
+});
+
+describe("Fertigstellen: Vorbelegung", () => {
+  it("übernimmt Methode und Nutzungsdauer vom Beleg, ersetzt Elektro durch Methode und Jahre der Art", () => {
+    expect(completionStart({ kind: "transport", method: "degressiv", usefulLifeMonths: 132 })).toEqual({ method: "degressiv", years: "11" });
+    expect(completionStart({ kind: "kfz", method: "elektro", usefulLifeMonths: null })).toEqual({ method: "linear", years: "6" });
   });
 });
 
