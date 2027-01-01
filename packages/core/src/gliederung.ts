@@ -89,7 +89,8 @@ export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (lin
   for (const block of subtotalBlocks(lines, true)) {
     const remaining = keepInBlock(block, kept);
     if (remaining.length === 0) continue;
-    const [before, own] = lineGroups([...result, remaining[0]!]).slice(-2);
+    const withNext = [...result, remaining[0]!].map((line) => (startsGroup(line) ? line : { ...line, heading: "" }));
+    const [before, own] = lineGroups(withNext).slice(-2);
     // Gleiche Gruppe heißt: kein neuer Abschnitt; null ist die oberste Ebene
     const needsBoundary = own === before && (own !== null || remaining.at(-1)!.subtotalAfter);
     if (needsBoundary) result.push({ ...result.pop()!, subtotalAfter: true });
@@ -149,7 +150,13 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
     if (replacedBy.has(line.position)) return { ...line, subtotalAfter: false };
     const main = mainOf.get(line.position);
     if (!main) return line;
-    return { ...line, heading: line.heading?.trim() ? line.heading : main.heading, subtotalAfter: Boolean(line.subtotalAfter || main.subtotalAfter) };
+    // Als normale Position: Ihre Überschrift beginnt jetzt einen Abschnitt
+    return {
+      ...line,
+      kind: null,
+      heading: line.heading?.trim() ? line.heading : main.heading,
+      subtotalAfter: Boolean(line.subtotalAfter || main.subtotalAfter),
+    };
   });
   return keepLayout(handedOver, (line) => chosen.has(line.position) && kept(line), grouped);
 }

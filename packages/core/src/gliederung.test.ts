@@ -165,6 +165,11 @@ describe("Gliederung nach einer Auswahl, gegliedert nummeriert", () => {
     expect(nachAuswahl(lines)).toEqual(["(Keller) A", "Abschlag"]);
   });
 
+  it("schließt nichts hinter einer Alternative mit eigener Überschrift, sie steht bei ihrer Hauptposition", () => {
+    const alternative = pos("A, groß", { kind: "alternative", heading: "Variante" });
+    expect(nachAuswahl([pos("A"), alternative, weg("B", { heading: "Bad", subtotalAfter: true }), pos("C")])).toEqual(["A", "(Variante) A, groß", "C"]);
+  });
+
   it("zählt die Überschrift einer Alternative nicht als Abschnitt", () => {
     const lines = [pos("A", { heading: "Keller" }), weg("A, groß", { kind: "alternative", heading: "Variante", subtotalAfter: true })];
     expect(nachAuswahl(lines)).toEqual(["(Keller) A ="]);
@@ -208,6 +213,14 @@ describe("Auswahl des Kunden im Angebot (#2084)", () => {
     expect(auftrag(lines, [4], true)).toEqual([
       { position: 1, heading: "Keller", subtotalAfter: false },
       { position: 4, heading: "Bad", subtotalAfter: false },
+    ]);
+  });
+
+  it("gegliedert: die Überschrift der gewählten Alternative beginnt einen Abschnitt, den die nächste Position nicht fortsetzt", () => {
+    const lines = [z(1, null), z(2, "alternative", { heading: "Variante" }), z(3, "optional", { heading: "Bad", subtotalAfter: true }), z(4, null)];
+    expect(auftrag(lines, [2], true)).toEqual([
+      { position: 2, heading: "Variante", subtotalAfter: true },
+      { position: 4, heading: "", subtotalAfter: false },
     ]);
   });
 
