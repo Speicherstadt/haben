@@ -23,7 +23,7 @@ Ein Klick auf eine Position zeigt, woraus sie besteht, bei mehreren Kostenarten 
 
 ## Bearbeiten und neu vorbelegen
 
-Im gespeicherten Plan öffnest du eine Position und bearbeitest dort die Monatswerte **je enthaltener Kostenart**. Ein geänderter Monat gilt von Hand und ersetzt die Vorbelegung nur in diesem Monat und dieser Kostenart; die übrigen Werte bleiben stehen. Eine eingetippte **0** ist ein echter Hand-Wert. Machst du das Feld leer, geht der Monat mit `null` zurück zur Vorbelegung.
+Im gespeicherten Plan öffnest du eine Position und bearbeitest dort die Monatswerte **je enthaltener Kostenart**. Ein geänderter Monat gilt von Hand und ersetzt die Vorbelegung nur in diesem Monat und dieser Kostenart; die übrigen Werte bleiben stehen. Eine eingetippte **0** ist ein echter Hand-Wert. Machst du das Feld leer, geht der Monat zurück zur Vorbelegung.
 
 Auch **Veränderung in %** gibt es je Kostenart. Sie wirkt wie bisher nur auf geschätzte und übernommene Werte, nicht auf weiterlaufende Verträge, Abschreibungen, Zinsen oder Hand-Monate. Ohne eigenen Regler einer Kostenart gilt die allgemeine Veränderung des Plans.
 
