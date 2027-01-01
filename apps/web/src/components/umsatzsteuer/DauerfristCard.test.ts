@@ -27,6 +27,7 @@ const karte = (vorschlag: Vorschlag | null, angaben: Partial<Overview> = {}) =>
         own: null,
         sent: false,
         vorschlag,
+        anbieten: false,
         submissions: [],
         unklar: null,
         ...angaben,

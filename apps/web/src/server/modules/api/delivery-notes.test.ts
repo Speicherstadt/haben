@@ -467,6 +467,23 @@ describe.skipIf(!testDatabaseUrl)("REST-API für Lieferscheine (Postgres)", () =
     expect(kunde).toMatchObject({ note: "Bitte klingeln", deliveryAddress: null });
   });
 
+  it("Einleitung: anlegen, ändern, lesen und in die Korrektur übernehmen; ohne Angabe bleibt sie", async () => {
+    const ab = await bestaetigung();
+    const angelegt = await (await call("POST", "/lieferscheine", { orderConfirmationId: ab.id, intro: "Ihr Abruf 4711" })).json();
+    expect(angelegt).toMatchObject({ intro: "Ihr Abruf 4711", note: "" });
+    expect(await (await call("PATCH", `/lieferscheine/${angelegt.id}`, { note: "Bitte klingeln" })).json()).toMatchObject({ intro: "Ihr Abruf 4711" });
+    expect(await (await call("PATCH", `/lieferscheine/${angelegt.id}`, { intro: "Ihr Abruf 4712" })).json()).toMatchObject({ intro: "Ihr Abruf 4712" });
+    // Zu lang weist schon das Schema ab
+    expect((await call("PATCH", `/lieferscheine/${angelegt.id}`, { intro: "x".repeat(2001) })).status).toBe(400);
+    await rechnungen.finalizeDeliveryNote(actor, angelegt.id);
+    expect(await (await call("GET", `/lieferscheine/${angelegt.id}`, undefined, reader)).json()).toMatchObject({ status: "final", intro: "Ihr Abruf 4712" });
+    const korrektur = await rechnungen.correctDeliveryNote(actor, angelegt.id, "2026-10-08");
+    expect(await (await call("GET", `/lieferscheine/${korrektur.id}`, undefined, reader)).json()).toMatchObject({ intro: "Ihr Abruf 4712" });
+    const frei = await call("POST", "/lieferscheine", { recipient: gamma, lines: [leihgeraet], intro: "Leihgerät zum Test" });
+    const { id } = await frei.json();
+    expect(await (await call("PATCH", `/lieferscheine/${id}`, { note: "Neu" })).json()).toMatchObject({ intro: "Leihgerät zum Test", note: "Neu" });
+  });
+
   it("nennt Storno und Korrektur einzeln und in der Liste: cancelledOn, replacedById, replacesId (#4483)", async () => {
     const ab = await bestaetigung();
     const paket = (externalId: string) => ({

@@ -262,6 +262,16 @@ export function deliveryAddressOf(row: { deliveryAddress: DeliveryAddress | null
 
 const LIST_STATUS = ["entwurf", "offen", "teilbezahlt", "bezahlt", "ausgebucht", "ueberfaellig", "storniert", "storno", "korrektur"] as const;
 
+/** Nur die Markierung „als versendet“ (#4488, #4536), nicht die E-Mails aus Haben */
+export const versandAusgabe = {
+  sentOn: isoDate
+    .nullable()
+    .describe(
+      "Von Hand oder über die API als versendet markiert: an welchem Tag; null = keine Markierung. E-Mails, die Haben selbst verschickt, stehen hier nicht",
+    ),
+  sentChannel: z.enum(["email", "post", "personal", "other"]).nullable().describe("Weg zur Markierung; null = keine"),
+};
+
 const invoiceSummaryShape = {
   id: z.uuid(),
   kind: z.enum(["rechnung", "storno", "korrektur"]),
@@ -271,6 +281,7 @@ const invoiceSummaryShape = {
     .describe("gutschrift = vom Kunden im Gutschriftverfahren ausgestellt, gebucht wie eine Rechnung; null = heißt nach kind"),
   status: z.enum(["draft", "final"]).describe("draft = Entwurf, änderbar; final = festgeschrieben, unveränderlich"),
   listStatus: z.enum(LIST_STATUS).describe("Stand wie in der Rechnungsliste von Haben"),
+  ...versandAusgabe,
   number: z.string().nullable().describe("Rechnungsnummer, erst ab dem Festschreiben"),
   contactId: z.uuid().nullable(),
   customer: z.string().describe("Name des Kunden"),

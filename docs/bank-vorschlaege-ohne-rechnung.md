@@ -9,6 +9,8 @@ description: >-
 
 Gibt es keinen passenden offenen Posten oder steht er schon bei einem anderen Umsatz, schlägt Haben anhand der Kontozwecke eine Buchung ohne Rechnung vor, unter **Direkt buchen** als **Vorschlag**, mit der Begründung hinter dem Fragezeichen. Der Umsatz steht dann in der Liste auf „Vorschlag“.
 
+Eigene [Buchungsregeln](bank-buchungsregeln.md) gelten nach den festen Vorschlägen aus den Kontozwecken und vor dem Gelernten.
+
 ## Regeln
 
 - **Gegenkonto ist ein eigenes Konto** (Gegen-IBAN gehört zu einem deiner Konten): Geldtransit; ist das Gegenkonto ein Privatkonto, Privat (auf dem Privatkonto selbst gibt es keinen Vorschlag). Das [private Konto eines Zahlungsdienstleisters](bank-dienstleister-privat.md) hat keine IBAN; dort zählen Name des Anbieters und Gegenbetrag.
@@ -44,6 +46,8 @@ So gelernt werden:
 - [Einnahmen und Ausgaben auf eine Kategorie](bank-kategorie.md), jede Kategorie und jeder Steuersatz für sich, auch mit eigenem Konto: Hast du die Gebühr eines Anbieters zweimal als Telefon gebucht, steht beim dritten Mal „Ausgabe: Telefon (4920)“ (SKR03; in SKR04 „Telefon (6805)“) als Vorschlag da.
 
     Eine Kategorie, die am Tag des Umsatzes nicht buchbar wäre, schlägt Haben nicht vor.
+
+KOST1 und KOST2 kommen aus denselben Buchungen auf diesem Bankkonto, wenn sie dort immer gleich sind. Buchungen ohne Kostenstelle aus der Zeit, bevor es sie gab, und archivierte Kostenstellen zählen nicht mit. Hast du gewechselt, ohne Kostenstelle oder auf diesem Konto noch nicht so gebucht, gilt die [Vorbelegung des Kontos](bank-direkt-buchen.md#kostenstellen-und-sphären). Mit Sphären buchst du nach einem Wechsel der KOST1 [einzeln](bank-umsatzliste.md#was-sich-bestätigen-lässt).
 
 Nie gelernt werden Geldtransit, alles mit dem Finanzamt, Lohn, Sozialversicherung, Steuerzahlungen und Darlehen.
 

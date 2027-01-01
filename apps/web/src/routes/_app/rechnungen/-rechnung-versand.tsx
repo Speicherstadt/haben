@@ -35,7 +35,7 @@ function Markierung({ data, inhaber, onNotice }: { data: Detail; inhaber: boolea
         <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           {titleOf(invoice)} {versandwegText(manualDispatch)}
           <span className="small muted" style={{ display: "block" }}>
-            Von Hand markiert{manualDispatch.note && ` · ${manualDispatch.note}`}
+            Als versendet markiert{manualDispatch.note && ` · ${manualDispatch.note}`}
           </span>
         </div>
         {inhaber && (

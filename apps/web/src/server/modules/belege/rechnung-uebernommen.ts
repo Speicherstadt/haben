@@ -1,8 +1,8 @@
-import { and, eq, isNotNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNotNull, ne, or } from "drizzle-orm";
 import { documentNotCancelled } from "../../db/document-cancelled.ts";
-import { schema, type Tx } from "../../db/index.ts";
+import { db, schema, type Tx } from "../../db/index.ts";
 import { originalSha256 } from "../../db/invoice-original.ts";
-import type { ForeignArt, NachDemBuchen } from "../rechnungen/index.ts";
+import { type ForeignArt, meldungMarkieren, type NachDemBuchen } from "../rechnungen/index.ts";
 import { belegeDerDateiAblegen } from "./ablegen.ts";
 import { DocumentError } from "./document-error.ts";
 import { markOutgoingAdopted } from "./inbox-ausgang.ts";
@@ -14,6 +14,7 @@ import { AUSGANGSRECHNUNG_GRUND, GUTSCHRIFT_GRUND } from "./vorlagegrundlage.ts"
  * offene Beleg abgelegt, gleich auf welchem Weg die Rechnung kam; sonst ließe er sich noch als Ausgabe buchen (#3543).
  * Derselbe Geschäftsvorfall darf nicht mehrfach aufgezeichnet werden (GoBD vom 28.11.2019, Rz. 41), und Vorsteuer gibt es
  * nur aus der Leistung eines anderen Unternehmers (§ 15 Abs. 1 Satz 1 Nr. 1 UStG), nicht aus der eigenen.
+ * Eine über die REST-API gemeldete E-Mail wird zur Markierung „als versendet“ (#4536).
  */
 export function rechnungUebernommen(actor: string, { postfach, art = "rechnung" }: { postfach: string | null; art?: ForeignArt }): NachDemBuchen {
   return async (tx, invoiceId) => {
@@ -23,7 +24,34 @@ export function rechnungUebernommen(actor: string, { postfach, art = "rechnung" 
     }
     const [rechnung] = await tx.select({ sha256: originalSha256 }).from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
     if (rechnung?.sha256) await belegeDerDateiAblegen(tx, rechnung.sha256, art === "gutschrift" ? GUTSCHRIFT_GRUND : AUSGANGSRECHNUNG_GRUND);
+    await meldungMarkieren(tx, invoiceId, await wartendeAngaben(tx, postfach, rechnung?.sha256 ?? null));
   };
+}
+
+/**
+ * Die Fremdrechnung zu dieser Datei, etwa wenn sie direkt hochgeladen wurde und ihr Eintrag noch wartet; null = keine.
+ * Nie eine in Haben geschriebene: Ihr PDF einzuliefern, gäbe sonst Zugriff auf ihre Markierung.
+ */
+export async function rechnungZurDatei(sha256: string): Promise<string | null> {
+  const { invoices } = schema;
+  const [row] = await db
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(originalSha256, sha256), eq(invoices.externalSource, schema.FREMDSYSTEM), eq(invoices.kind, "rechnung"), eq(invoices.status, "final")))
+    .orderBy(desc(invoices.createdAt))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/** Die Angaben des Eintrags; wurde dieselbe Datei direkt hochgeladen, die des noch wartenden */
+async function wartendeAngaben(tx: Tx, postfach: string | null, sha256: string | null): Promise<Record<string, unknown> | null> {
+  const { inboxOutgoing } = schema;
+  if (!postfach && !sha256) return null;
+  const [row] = await tx
+    .select({ angaben: inboxOutgoing.angaben })
+    .from(inboxOutgoing)
+    .where(postfach ? eq(inboxOutgoing.id, postfach) : and(eq(inboxOutgoing.sha256, sha256!), eq(inboxOutgoing.status, "offen")));
+  return row?.angaben ?? null;
 }
 
 /**

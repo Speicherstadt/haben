@@ -74,7 +74,7 @@ Statt des Knopfs steht der Grund da. Eine Gutschrift an einen Kunden wird Korrek
 | Ganz nicht abzugsfähige Bewirtung, Bewirtung unklar oder mehr als 30 % auf dem Konto der nicht abzugsfähigen (sevDesk, bei EÜR) | Eine Position steht auf dem Konto der nicht abzugsfähigen Bewirtung, ohne abzugsfähige daneben oder mit mehr als 30 % der Bewirtung (ohne Trinkgeld). Haben zieht von Bewirtung immer 70 % ab, auch wenn nichts abziehbar ist, etwa ohne Nachweis ([§ 4 Abs. 5 Satz 1 Nr. 2 EStG](https://www.gesetze-im-internet.de/estg/__4.html)). Das Konto in sevDesk prüfen: Ist sie doch abziehbar, von Hand erfassen, sonst die Buchung mit der Steuerberatung klären |
 | Kategorien der Positionen passen nicht zu Netto und Steuersatz (bei EÜR) | Der Beleg hat mehrere Kategorien, aber ihre Beträge ergeben nicht die des Belegs, oder Plus und Minus stehen im selben Steuersatz. Im alten Programm prüfen und von Hand erfassen. Ein übernommener Beleg ließe sich nicht mehr ändern |
 | Mehrere Kategorien ohne Betrag je Kategorie (Papierkram-ZIP und FastBill, bei EÜR) | Haben kann den Betrag nicht aufteilen. Von Hand erfassen, mit einer Position je Kategorie |
-| Datei fehlt, Abruf fehlgeschlagen oder XML der E-Rechnung fehlt | Datei im alten Programm anhängen und **Erneut abrufen**; bei einer Sicherung oder einem Export die neue Datei hochladen |
+| Datei fehlt, Abruf fehlgeschlagen oder XML der E-Rechnung fehlt | Datei im alten Programm anhängen und **Erneut abrufen**; bei einer Sicherung oder einem Export die neue Datei hochladen. Bringt eine neue Sicherung aus Lexware Office das XML nicht mit, kannst du es [nachreichen](lexoffice.md#xml-von-xrechnungen) |
 
 So erkennt Haben Privates, Darlehen, Steuern vom Einkommen und Anlagegüter:
 

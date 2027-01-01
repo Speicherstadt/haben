@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { buchungsabruf, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
+import { buchungsabruf, direktBuchen, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
 
 /* Daten und Schritte zu bank-bestaetigen.spec.ts; die Umgebung (Datenbank, Schlüssel) setzt der Test, bevor er sie aufruft */
@@ -212,4 +212,61 @@ export async function zeileBestaetigen(page: Page, actor: string) {
   await page.keyboard.press("Enter");
   await expect(zeile("Wartung sechs")).toHaveCount(0);
   await expect(gebucht).toBeFocused();
+}
+
+/** Gelernte KOST1 und KOST2 (#4522): Die Zeile nennt sie, das Panel hat sie gewählt, und Bestätigen bucht sie */
+export async function kostenstellenGelernt(page: Page, actor: string) {
+  const bank = await import("../src/server/modules/bank/index.ts");
+  const { createCostCenter } = await import("../src/server/modules/kostenstellen/index.ts");
+  const client = (await import("../src/server/db/index.ts")).db.$client;
+  const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "LADEN", name: "Ladengeschäft", sphaere: null });
+  const kost2Id = await createCostCenter(actor, { dimension: "kost2", code: "P1", name: "Umbau", sphaere: null });
+  await bank.importStatement(
+    actor,
+    dkbCsv([
+      ["01.10.26", "Nordwind KG", "Wartungsvertrag eins", "119,00"],
+      ["02.10.26", "Nordwind KG", "Wartungsvertrag zwei", "119,00"],
+      ["03.10.26", "Nordwind KG", "Wartungsvertrag drei", "119,00"],
+    ]),
+    null,
+  );
+  const umsaetze = await client<{ id: string; purpose: string }[]>`select id, purpose from bank_transactions where counterparty_name = 'Nordwind KG'`;
+  for (const { id } of umsaetze.filter((u) => u.purpose !== "Wartungsvertrag drei"))
+    await bank.allocate(actor, {
+      kind: "kategorie",
+      transactionId: id,
+      amount: 119_00,
+      kategorie: { kategorie: "erloese", steuersatz: 1900 },
+      kost1Id,
+      kost2Id,
+    });
+
+  await gehe(page, "/bank?filter=alle&suche=Wartungsvertrag");
+  const zeile = page.locator(".tx-wrap").filter({ hasText: "Wartungsvertrag drei" });
+  await expect(zeile).toContainText("Vorschlag: Erlöse 19 % KOST1 LADEN · KOST2 P1");
+  // Auch am Handy stehen beide Kostenstellen ganz da und lassen Platz für die Gegenpartei
+  const breite = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await zeile.locator(".tx-name").evaluate((e) => e.clientWidth)).toBeGreaterThan(100);
+  expect(await zeile.locator(".status-detail").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  if (breite) await page.setViewportSize(breite);
+
+  await umsatzWaehlen(zeile.getByRole("link"));
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
+  await expect(panel.getByLabel("KOST1", { exact: true })).toHaveText("LADEN Ladengeschäft");
+  await expect(panel.getByLabel("KOST2", { exact: true })).toHaveText("P1 Umbau");
+
+  await zeile.getByRole("button", { name: /^Bestätigen: Nordwind KG, / }).click();
+  await expect(zeile).toContainText("Zugeordnet");
+  // Die Erlöszeile trägt beide, die Umsatzsteuer nur die KOST1
+  expect(
+    await client`select l.kost1, l.kost2 from journal_lines l join journal_entries e on e.id = l.entry_id
+      join allocations a on a.id = e.source_id join bank_transactions t on t.id = a.transaction_id
+     where t.purpose = 'Wartungsvertrag drei' and l.kost1 is not null order by l.kost2 nulls last`,
+  ).toEqual([
+    { kost1: "LADEN", kost2: "P1" },
+    { kost1: "LADEN", kost2: null },
+  ]);
 }

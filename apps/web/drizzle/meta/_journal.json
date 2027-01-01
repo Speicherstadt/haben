@@ -4996,8 +4996,43 @@
     {
       "idx": 713,
       "version": "7",
-      "when": 1798804268602,
-      "tag": "0713_mail_auftragsbestaetigung",
+      "when": 1798798373878,
+      "tag": "0713_buchungsregeln",
+      "breakpoints": true
+    },
+    {
+      "idx": 714,
+      "version": "7",
+      "when": 1798798391655,
+      "tag": "0714_buchungsregeln_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 715,
+      "version": "7",
+      "when": 1798809213386,
+      "tag": "0715_lieferschein_einleitung",
+      "breakpoints": true
+    },
+    {
+      "idx": 716,
+      "version": "7",
+      "when": 1798810374773,
+      "tag": "0716_dauerfrist_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 717,
+      "version": "7",
+      "when": 1798810382309,
+      "tag": "0717_dauerfrist_vorschlag_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 718,
+      "version": "7",
+      "when": 1798822804216,
+      "tag": "0718_mail_auftragsbestaetigung",
       "breakpoints": true
     }
   ]

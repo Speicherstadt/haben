@@ -38,12 +38,15 @@ const id = "31190000-0000-4000-8000-000000000001";
 
 beforeEach(() => vi.clearAllMocks());
 
-it("liefert im Entwurf zur Auftragsbestätigung deren Kunden und nur Fußtext-Bausteine", async () => {
+it("liefert im Entwurf zur Auftragsbestätigung deren Kunden und die Bausteine für Kopf- und Fußtext", async () => {
   vi.mocked(getDeliveryNote).mockResolvedValue({ status: "draft", confirmation: { id: "ab-1" }, contactId: null } as never);
   vi.mocked(getOrderConfirmation).mockResolvedValue({ contactId: "k-77" } as never);
   const r = await detail({ data: { id } });
   expect(r.customerContactId).toBe("k-77");
-  expect(r.textBlocks).toEqual([{ id: "b2", name: "Fuß Kunde", kind: "fuss", text: "Danke", contactId: "k-77" }]);
+  expect(r.textBlocks).toEqual([
+    { id: "b1", name: "Kopf", kind: "kopf", text: "Hallo", contactId: null },
+    { id: "b2", name: "Fuß Kunde", kind: "fuss", text: "Danke", contactId: "k-77" },
+  ]);
   expect(getContact).toHaveBeenCalledWith("k-77");
   // Mit diesem Stand schreibt das Formular fest (draft-version.ts)
   expect(r.version).toBe("stand-1");

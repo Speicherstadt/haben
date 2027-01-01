@@ -221,7 +221,7 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Stand des Umzugs aus Lexware Office (Lexoffice): Verbindung, letzter Abruf mit fehlgeschlagenen Belegen, und je Geschäftsjahr " +
       "die Prüfungen vor der Kündigung, Summen der Einnahmen und Ausgaben, Steuerarten und die Umsatzsteuer je Monat, nachgerechnet " +
-      "aus den abgerufenen Belegen (Kz 81, 86, 66 und Sonderfälle wie Kz 21, 41, 43, 45, 60, 87). Zum Vergleich mit den in Lexware " +
+      "aus den abgerufenen Belegen (Kz 81, 86, 66 und Sonderfälle wie Kz 21, 41, 43, 45, 60, 62, 87). Zum Vergleich mit den in Lexware " +
       "Office abgegebenen Voranmeldungen; ELSTER meldet Bemessungsgrundlagen in vollen Euro. Der Altbestand zählt nicht in Habens eigene " +
       "Voranmeldung. Was weder Einnahme noch Ausgabe ist, steht je Jahr unter nichtEinnahmeOderAusgabe: im Einzelunternehmen Privates " +
       "und Geldtransit, bei GmbH und UG Gesellschafter-Verrechnung, Stammkapital, Darlehen sowie Körperschaft- und Gewerbesteuer " +
@@ -264,7 +264,7 @@ export const MCP_TOOLS: McpTool[] = [
         hinweis:
           versteuerung === "ist"
             ? "Ist-Versteuerung: Einnahmen nach Datum der Zahlungen (Skonto, Mahnkosten, Kursdifferenzen und Forderungsausfälle zählen nicht), " +
-              "Kz 21, 41 und 60 nach Belegdatum, Vorsteuer nach Belegdatum."
+              "Kz 21, 41, 45 und 60 nach Belegdatum, Vorsteuer nach Belegdatum."
             : "Soll-Versteuerung: Einnahmen und Vorsteuer nach Belegdatum.",
         jahre: years
           .filter((y) => jahr === undefined || y.year === jahr)

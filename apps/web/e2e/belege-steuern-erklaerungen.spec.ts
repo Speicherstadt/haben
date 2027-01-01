@@ -336,6 +336,27 @@ test("Befreit: Zusammenfassende Meldung jährlich einstellen, die Seite zeigt da
   await expect(card).toContainText("Eingestellt: monatlich");
 });
 
+test("Dauerfristverlängerung vorschlagen: Der Hinweis führt zum Antrag und lässt sich abstellen (#4345)", async () => {
+  await go(`/umsatzsteuer/${YEAR + 1}-01`);
+  const hinweis = page.getByRole("region", { name: "Vorschlag Dauerfristverlängerung" });
+  await expect(hinweis).toContainText("Dafür zahlst du einmal im Jahr eine Sondervorauszahlung");
+  await hinweis.getByRole("button", { name: "Zum Antrag" }).click();
+  await expect(page.getByRole("heading", { name: `Dauerfristverlängerung ${YEAR + 1}` })).toBeFocused();
+  await expect(page.getByRole("region", { name: `Dauerfristverlängerung ${YEAR + 1}` })).toBeInViewport();
+
+  await hinweis.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  const frage = page.getByRole("dialog", { name: "Dauerfristverlängerung nicht mehr vorschlagen?" });
+  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(hinweis).toBeVisible();
+  await hinweis.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await frage.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Haben schlägt die Dauerfristverlängerung nicht mehr vor." })).toBeFocused();
+  await expect(hinweis).toBeHidden();
+  await go(`/umsatzsteuer/${YEAR + 1}-02`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Februar ${YEAR + 1}`);
+  await expect(hinweis).toBeHidden();
+});
+
 test("Dauerfristverlängerung: Sondervorauszahlung prüfen und testweise senden, Kz 39 im Dezember", async () => {
   // Im Folgejahr, damit die übrigen Seiten und Bilder ohne Dauerfristverlängerung bleiben
   const next = YEAR + 1;

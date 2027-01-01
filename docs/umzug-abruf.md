@@ -45,7 +45,7 @@ Fehlt einem Beleg eine Datei, hält Haben fest, warum. Belegansicht, Abgleich un
 | Stand | Wann | Was du tust |
 | --- | --- | --- |
 | Abruf fehlgeschlagen | Das alte Programm nennt eine Datei, gibt sie aber nicht heraus | **Erneut abrufen** |
-| Anhang fehlt | Das PDF ist da, das XML der E-Rechnung kam mit Fehler | **Erneut abrufen** |
+| Anhang fehlt | Das PDF ist da, das XML der E-Rechnung fehlt | **Erneut abrufen**. Bei Lexware Office kannst du das XML auch [nachreichen](lexoffice.md#xml-von-xrechnungen); bei eigenen XRechnungen aus einer Sicherung geht nur das |
 | Ohne Datei | Der Beleg kam ohne Datei | Datei im alten Programm anhängen und **Erneut abrufen**, bei einem Export neu hochladen; bestätigen lässt sich das nicht |
 | Ohne Datei, zu prüfen | sevDesk nennt am Beleg keine Datei | In sevDesk nachsehen; gibt es wirklich keine, in der Belegansicht bestätigen |
 | Ohne Datei, bestätigt | Du hast es bestätigt | Nichts; zählt im Abgleich getrennt |

@@ -12,6 +12,7 @@ import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
  */
 
 const ERWERB = "Innergemeinschaftlicher Erwerb";
+const EINFUHR = "Einfuhrumsatzsteuer";
 
 interface Position {
   category: string;
@@ -378,6 +379,47 @@ describe.skipIf(!testDatabaseUrl)("Eingangsbelege nach § 13b und Erwerbe aus Le
     const check = kategorieCheck(year.checks);
     expect(check).toMatchObject({ ok: false, detail: expect.stringMatching(/^3 Ausgaben unter „Andere Bezüge“: /) });
     for (const rate of ["16", "5", "0"]) expect(check).toMatchObject({ detail: expect.stringContaining(`„${ERWERB}, ${rate}\u00a0%“`) });
+  });
+
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("Einfuhrumsatzsteuer: der Betrag zählt im Belegmonat in Kz 62, auch neben anderen Positionen (%s, %s)", async (kontenrahmen, versteuerung) => {
+    await umzug(
+      [
+        { id: 1, date: "2026-02-10", total: 190, positions: [{ category: EINFUHR, amount: 190, calcPercent: 0 }] },
+        {
+          id: 2,
+          date: "2026-03-05",
+          total: 226,
+          positions: [
+            { category: EINFUHR, amount: 95, calcPercent: 0 },
+            { category: "Bezugsnebenkosten", amount: 119 },
+            { category: "Bezugsnebenkosten", amount: 12, calcPercent: 0 },
+          ],
+        },
+        { id: 3, date: "2026-03-20", total: 20, creditNote: true, positions: [{ category: EINFUHR, amount: 20, calcPercent: 0 }] },
+      ],
+      kontenrahmen,
+      versteuerung,
+    );
+    const year = await jahr();
+    expect(year.vat).toHaveLength(2);
+    expect(year.vat[0]).toMatchObject({ month: "2026-02", kz62: 19_000, kz66: 0, otherPurchases: 0 });
+    expect(year.vat[1]).toMatchObject({ month: "2026-03", kz62: 7_500, kz66: 1_900, otherPurchases: 0 });
+    // Die Summen des Jahres bleiben, wie Lexware Office sie am Beleg nennt
+    expect(year.ausgaben).toEqual({ count: 3, net: 37_700, tax: 1_900, gross: 39_600 });
+  });
+
+  it("Einfuhrumsatzsteuer: gleichnamige Kategorie aus einer anderen Quelle zählt nicht in Kz 62", async () => {
+    await umzug([{ id: 1, date: "2026-02-10", total: 119, positions: [{ category: "Bürobedarf", amount: 119 }] }]);
+    await sql`insert into lexoffice_vouchers (lexoffice_id, source, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      select 'fastbill/1', 'fastbill', import_id, type, direction, 'F-1', date, 'paid', 9500, 0, 9500, '[{"rate":0,"net":9500,"tax":0}]'::jsonb,
+        '[{"categoryId":"Einfuhrumsatzsteuer","name":"Einfuhrumsatzsteuer","rate":0,"net":9500,"tax":0}]'::jsonb, '{}'::jsonb
+      from lexoffice_vouchers`;
+    const year = await jahr();
+    expect(year.ausgaben).toEqual({ count: 2, net: 19_500, tax: 1_900, gross: 21_400 });
+    expect(year.vat[0]).toMatchObject({ kz66: 1_900, kz62: 0 });
   });
 
   it("netto erfasster Beleg: der Betrag ist auch dort die Bemessungsgrundlage", async () => {

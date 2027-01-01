@@ -22,6 +22,7 @@ const abJuni = {
   own: null,
   sent: false,
   vorschlag: null,
+  anbieten: false,
   submissions: [],
   unklar: null,
 } satisfies Overview;

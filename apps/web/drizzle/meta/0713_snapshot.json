@@ -1,5 +1,5 @@
 {
-  "id": "4eec9a28-4af7-46b3-a3f0-9a598e5246e8",
+  "id": "1c9d247b-b1bd-4e69-9d01-224a06b73a24",
   "prevId": "9096738c-9a56-4742-a031-1db13e0f8460",
   "version": "7",
   "dialect": "postgresql",
@@ -5712,6 +5712,184 @@
         "betriebe_w_idnr": {
           "name": "betriebe_w_idnr",
           "value": "\"betriebe\".\"w_idnr\" is null or (\"betriebe\".\"w_idnr\" ~ '^DE[0-9]{9}-[0-9]{5}$' and \"betriebe\".\"w_idnr\" !~ '-00000$')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bank_booking_rule_accounts": {
+      "name": "bank_booking_rule_accounts",
+      "schema": "",
+      "columns": {
+        "rule_id": {
+          "name": "rule_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bank_account_id": {
+          "name": "bank_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bank_booking_rule_accounts_rule_id_bank_booking_rules_id_fk": {
+          "name": "bank_booking_rule_accounts_rule_id_bank_booking_rules_id_fk",
+          "tableFrom": "bank_booking_rule_accounts",
+          "tableTo": "bank_booking_rules",
+          "columnsFrom": [
+            "rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bank_booking_rule_accounts_bank_account_id_bank_accounts_id_fk": {
+          "name": "bank_booking_rule_accounts_bank_account_id_bank_accounts_id_fk",
+          "tableFrom": "bank_booking_rule_accounts",
+          "tableTo": "bank_accounts",
+          "columnsFrom": [
+            "bank_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bank_booking_rule_accounts_rule_id_bank_account_id_pk": {
+          "name": "bank_booking_rule_accounts_rule_id_bank_account_id_pk",
+          "columns": [
+            "rule_id",
+            "bank_account_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bank_booking_rules": {
+      "name": "bank_booking_rules",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "match_all": {
+          "name": "match_all",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "all_accounts": {
+          "name": "all_accounts",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tax_rate": {
+          "name": "tax_rate",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "own_account_id": {
+          "name": "own_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "conditions": {
+          "name": "conditions",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bank_booking_rules_own_account_id_own_accounts_id_fk": {
+          "name": "bank_booking_rules_own_account_id_own_accounts_id_fk",
+          "tableFrom": "bank_booking_rules",
+          "tableTo": "own_accounts",
+          "columnsFrom": [
+            "own_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "bank_booking_rules_position": {
+          "name": "bank_booking_rules_position",
+          "value": "\"bank_booking_rules\".\"position\" >= 0"
+        },
+        "bank_booking_rules_tax_rate": {
+          "name": "bank_booking_rules_tax_rate",
+          "value": "\"bank_booking_rules\".\"tax_rate\" in (0, 700, 1900)"
+        },
+        "bank_booking_rules_conditions": {
+          "name": "bank_booking_rules_conditions",
+          "value": "jsonb_typeof(\"bank_booking_rules\".\"conditions\") = 'array' and jsonb_array_length(\"bank_booking_rules\".\"conditions\") >= 1"
         }
       },
       "isRLSEnabled": false
@@ -22641,12 +22819,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "order_confirmation_id": {
-          "name": "order_confirmation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "contact_id": {
           "name": "contact_id",
           "type": "uuid",
@@ -22745,19 +22917,6 @@
           "tableTo": "quotes",
           "columnsFrom": [
             "quote_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "mail_log_order_confirmation_id_order_confirmations_id_fk": {
-          "name": "mail_log_order_confirmation_id_order_confirmations_id_fk",
-          "tableFrom": "mail_log",
-          "tableTo": "order_confirmations",
-          "columnsFrom": [
-            "order_confirmation_id"
           ],
           "columnsTo": [
             "id"

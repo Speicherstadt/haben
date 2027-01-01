@@ -285,6 +285,11 @@ export function webExportSource(data: WebExport): LexofficeSource {
       return fileOf(id, path);
     },
 
+    /** Die Sicherung führt PDF und XML eines Belegs als eigene Dateien */
+    async filePreview() {
+      return null;
+    },
+
     async payments(id) {
       return webPayments(entry(id));
     },

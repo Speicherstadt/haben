@@ -105,6 +105,7 @@ async function filesOfVoucher(voucherId: string) {
       size: schema.lexofficeVoucherFiles.size,
       sha256: schema.lexofficeVoucherFiles.sha256,
       lexofficeFileId: schema.lexofficeVoucherFiles.lexofficeFileId,
+      createdAt: schema.lexofficeVoucherFiles.createdAt,
     })
     .from(schema.lexofficeVoucherFiles)
     .where(eq(schema.lexofficeVoucherFiles.voucherId, voucherId))
@@ -162,7 +163,12 @@ export async function legacyVoucherDetail(id: string) {
   const tagKey = voucher.source === "sevdesk" ? sevObjectKeyOfVoucher(voucher.lexofficeId) : null;
   const tags = tagKey ? await legacyTagsOf(tagKey.slice(0, tagKey.indexOf("/")), tagKey.slice(tagKey.indexOf("/") + 1)) : [];
   const { positionAccounts, rawQuelle, papierkramLines, ...shown } = voucher;
-  const fileState = await legacyVoucherFileState(shown, files.length, rawQuelle);
+  const fileState = await legacyVoucherFileState(
+    shown,
+    files.length,
+    rawQuelle,
+    files.some((f) => f.mimeType.endsWith("xml")),
+  );
   const categories = positionAccounts ? sevdeskCategories(voucher.categories, positionAccounts, await loadSevdeskAccountCategories()) : voucher.categories;
   return {
     voucher: {
@@ -175,12 +181,15 @@ export async function legacyVoucherDetail(id: string) {
       accountingTypeDecidable: accountingTypeDecidable(voucher.accountingType),
       tags,
     },
-    // Von einem späteren Abruf angehängt: Zeitpunkt des Stands „nachgeladen“ zu Rolle und Quell-ID der Datei
-    files: files.map((f) => ({
+    // Von einem späteren Abruf angehängt: Ein Stand „nachgeladen“ nennt Rolle und Quell-ID. PDF und XML eines Anhangs teilen sich
+    // beides, deshalb gilt der Zeitpunkt der Datei und nicht der des Stands
+    files: files.map(({ createdAt, ...f }) => ({
       ...f,
       reloadedAt:
-        fileState.history.find((s) => s.state === "nachgeladen" && s.role === f.role && s.sourceFileId === (f.role === "anhang" ? f.lexofficeFileId : null))
-          ?.createdAt ?? null,
+        createdAt > voucher.createdAt &&
+        fileState.history.some((s) => s.state === "nachgeladen" && s.role === f.role && s.sourceFileId === (f.role === "anhang" ? f.lexofficeFileId : null))
+          ? createdAt
+          : null,
     })),
     dunnings,
     fileState,

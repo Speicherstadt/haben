@@ -71,7 +71,7 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 }
 
 /* Jeder Umsatz eine Zeile, jede Angabe in ihrer Spalte */
-.card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 4fr) minmax(0, 5fr) 104px 156px; }
+.card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 4fr) minmax(0, 5fr) 104px 172px; }
 .card.tx-karte:has(.tx-row) :is(.tx-wrap:not(.tx-kopf), .tx-row) { border-top: 0; }
 .card.tx-karte .tx-row.tx-cols { min-height: 40px; align-items: center; padding-top: 4px; padding-bottom: 4px; font-size: 14px; }
 .card.tx-karte .tx-row .status { min-height: 0; vertical-align: middle; }
@@ -91,13 +91,21 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
    her: Beide sind dann gleich breit statt 4 zu 5 */
 .card.tx-karte:has(.tx-check) .tx-wrap { grid-template-columns: calc(var(--card-pad) + var(--check-spalte)) minmax(0, 1fr) 44px; }
 .card.tx-karte:has(.tx-check) .tx-wrap .tx-cols { padding-right: 4px; }
+/* Eine Rechnungsnummer passt in die Spalte, ein längeres Wort endet mit „…“, sonst stünde der Knopf „Bestätigen“ darauf; Kennungen einer Kostenstelle haben bis zu
+   36 Zeichen ohne Leerzeichen und brechen um (#4522) */
+.card.tx-karte .tx-row :is(.status, .status-label) { max-width: 100%; min-width: 0; }
+.card.tx-karte .status-detail { overflow-wrap: anywhere; }
+/* Bei einer Buchungsregel (#4497) endet nur das Ziel mit „…“, das Merkmal „Regel“ dahinter bleibt stehen */
+.tx-row .status-text:has(> .regel-ziel) { display: flex; align-items: center; gap: 4px; }
+.regel-ziel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.regel-ziel + .trait { flex: none; }
 .card.tx-karte:has(.tx-check) .tx-kopf > :last-child { grid-column: 2; }
 .card.tx-karte:has(.tx-check) .tx-kopf > .tx-confirm-bar { grid-column: 2 / -1; }
 .tx-bestaetigen { grid-column: 3; grid-row: 1; align-self: center; }
 /* Mit Rahmen, sonst liest sich der Haken wie „erledigt“; mit der Maus niedriger als die Zeile, damit die Knöpfe nicht aneinanderstoßen */
 @media (pointer: fine) { .tx-bestaetigen > .btn { width: 32px; min-height: 28px; } }
 @container (min-width: 901px) {
-  .card.tx-karte:has(.tx-check) .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr) 104px 156px; }
+  .card.tx-karte:has(.tx-check) .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr) 104px 172px; }
 }
 
 /* Liste und Panel; das Panel bleibt beim Rollen der Liste stehen und rollt in sich, wenn es höher ist als das Fenster */
@@ -162,22 +170,23 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 /* Neben dem Panel ist kein Platz für zwei Textspalten: Der Zweck steht unter dem Namen, beide ungekürzt so weit es geht */
 .tx-karte { container-type: inline-size; }
 @container (min-width: 641px) and (max-width: 900px) {
-  .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) 104px 148px; row-gap: 0; }
+  .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) 104px 172px; row-gap: 0; }
   .card.tx-karte .head.tx-cols > :nth-child(3) { display: none; }
   .card.tx-karte .tx-row.tx-cols > :is(:nth-child(1), :nth-child(4), :nth-child(5)) { grid-row: 1 / 3; }
-  .card.tx-karte .tx-row > .tx-name { grid-area: 1 / 2; }
-  .card.tx-karte .tx-row > .tx-zweck { grid-area: 2 / 2; }
+  /* Mit Kostenstellen unter dem Status (#4522) ist die Zeile höher; Name und Zweck bleiben beieinander */
+  .card.tx-karte .tx-row > .tx-name { grid-area: 1 / 2; align-self: end; }
+  .card.tx-karte .tx-row > .tx-zweck { grid-area: 2 / 2; align-self: start; }
 }
 /* Schmaler steht der Status unter dem Betrag */
 @container (max-width: 640px) {
-  /* Ein langer Status endet mit „…“, statt den Namen zu verdrängen */
   .card.tx-karte .tx-cols.tx-cols { grid-template-columns: 84px minmax(0, 1fr) fit-content(50%); gap: 0 12px; }
-  .card.tx-karte .tx-row :is(.status, .status-label) { max-width: 100%; min-width: 0; }
   .card.tx-karte .tx-cols > * { display: block; margin: 0; }
   .card.tx-karte .head.tx-cols > :nth-child(3) { display: none; }
   .card.tx-karte .tx-row > :nth-child(1) { grid-area: 1 / 1; }
   .card.tx-karte .tx-row > .tx-name { grid-area: 1 / 2; }
-  .card.tx-karte .tx-row > .tx-zweck { grid-area: 2 / 2; }
+  /* Mit Kostenstellen unter dem Status (#4522) bleibt der Zweck beim Namen und das Wort rechts an der Kante */
+  .card.tx-karte .tx-row > .tx-zweck { grid-area: 2 / 2; align-self: start; }
+  .card.tx-karte .tx-row .status { align-items: flex-end; text-align: right; }
   .card.tx-karte .tx-row > :nth-child(4) { grid-area: 1 / 3; text-align: right; }
   .card.tx-karte .tx-row > :nth-child(5) { grid-area: 2 / 3; justify-self: end; min-width: 0; max-width: 100%; overflow: hidden; }
   /* Die Köpfe stehen wie die Zeilen: Betrag über Status, je 24px hoch zum Antippen (WCAG 2.5.8) */
