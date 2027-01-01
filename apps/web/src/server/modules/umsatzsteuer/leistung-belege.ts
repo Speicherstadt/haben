@@ -1,6 +1,7 @@
 import { kost1Zuwachs, nachKost1, periodRange, type AdvanceVatChange, type Kost1Betrag, type TaxTreatment, type VatPeriod, kaeuferAnzeige } from "@haben/core";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { invoiceNotWithdrawn } from "../../db/invoice-withdrawn.ts";
 import { advancePayments, anzahlungenImStorno, anzahlungsAbzuege, invoiceTaxReader, invoiceTotalsById, rechnungKost1Gewichte } from "../rechnungen/index.ts";
 import type { RevenueSource } from "./vat-figures.ts";
 
@@ -39,6 +40,7 @@ export async function rechnungenNachLeistung(period: VatPeriod, behandlungen: re
     .where(
       and(
         eq(i.status, "final"),
+        invoiceNotWithdrawn(i.id),
         inArray(i.taxTreatment, [...behandlungen]),
         // aus Lexoffice übernommen: dort schon gemeldet
         isNull(i.lexofficeVoucherId),

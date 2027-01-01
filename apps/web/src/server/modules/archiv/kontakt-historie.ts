@@ -30,6 +30,7 @@ export type ContactHistoryRow = ContactHistoryEntry &
           open: number;
           settledOn: string | null;
           cancelledBy: string | null;
+          withdrawn: boolean;
           correctsNumber: string | null;
           /** Ratenzahlung (#4065); null ohne */
           raten: { stand: OffeneRate[] } | null;
@@ -104,6 +105,7 @@ export async function contactHistory(
         open: i.open,
         settledOn: i.settledOn,
         cancelledBy: i.cancelledBy,
+        withdrawn: i.withdrawn,
         correctsNumber: i.correctsNumber,
         raten: i.raten && { stand: i.raten.stand },
       },

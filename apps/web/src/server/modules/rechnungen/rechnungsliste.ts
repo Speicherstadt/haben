@@ -55,6 +55,7 @@ const zeile = (r: Rechnung, mailed: boolean, dispatch: ManualDispatch | undefine
   open: r.open,
   settledOn: r.settledOn,
   cancelledBy: r.cancelledBy,
+  withdrawn: r.withdrawn,
   correctsNumber: r.correctsNumber,
   mailed,
   /** Von Hand als versendet markiert (#4488) */

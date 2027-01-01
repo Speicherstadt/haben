@@ -351,7 +351,7 @@ export async function advanceVatPlans(q: Db | Tx, year: number, taxes = invoiceT
     select id, corrects_id from invoices where reduction_rule is not null and status = 'final' and lexoffice_voucher_id is null
     union select i.id, coalesce(i.corrects_id, case when i.variant is null then i.replaces_invoice_id end) from up join invoices i on i.id = up.parent
   ), family(root_id, id) as (
-    select id, id from invoices where status = 'final' and (
+    select id, id from invoices where status = 'final' and id not in (select invoice_id from invoice_withdrawals) and (
       (advance_type = 'anzahlung' and (tax_treatment in ('regulaer', 'steuerfrei', 'ausfuhr', 'steuerfrei_vorsteuer')
         or ig_advance_on_delivery or (advance_accounting = 'deferred' and tax_treatment in ('reverse_charge', 'ig_lieferung', 'drittland'))))
       or (variant is null and corrects_id is null and replaces_invoice_id is null and advance_accounting = 'deferred')

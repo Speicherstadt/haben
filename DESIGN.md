@@ -91,7 +91,7 @@ Die Knopfarten (#30, `styles.css`):
 | --- | --- |
 | `btn btn-primary` | Eine Hauptaktion je Karte bzw. Kopf. An der festgeschriebenen Rechnung nur der nächste Schritt (`naechsterSchritt`, [Festgeschriebene Rechnung](docs/rechnungen-liste.md#festgeschriebene-rechnung)). |
 | `btn` | Alle übrigen Aktionen. |
-| `btn btn-danger` | Löschen, Entfernen, Stornieren, Widerrufen, Abo beenden, Ausschalten. |
+| `btn btn-danger` | Löschen, Entfernen, Stornieren, Zurücknehmen (#3969), Widerrufen, Abo beenden, Ausschalten. |
 | `btn btn-destructive` | Bestätigung von Unumkehrbarem im `ConfirmDialog` (`danger`): voll in Rot. |
 | `btn btn-ghost` | Nebenaktion in einer Werkzeugleiste, etwa Blättern oder Vergrößern und Ausblenden der Vorschau, als Nebenlink im Seitenkopf (Voranmeldung und „Anpassen“ auf der Übersicht) oder „Zurücksetzen“ links in der Knopfzeile eines Fensters: ohne Rahmen, Fläche erst beim Überfahren. Nie für die Hauptaktion. |
 | `btn-icon` | Quadratischer Knopf nur mit Symbol aus `Icon`, mit `aria-label`; ist das Symbol nicht selbsterklärend, zeigt `ButtonTip` im Knopf seinen Namen beim Überfahren und mit Fokus, kein `title`; zusammen mit `btn-ghost` (so groß wie `--control-h`) oder `btn-sm`. Neutral; nur wer etwas entfernt, etwa eine Zeile im Formular, trägt dazu `btn-danger`: roter Mülleimer (`trash`), ohne Rahmen; das Kreuz (`close`) schließt nur, etwa einen Dialog oder ein Blatt. Die Aufteilung im Bankabgleich zeigt beim Entfernen noch das Kreuz und zieht nach (#1975). |
@@ -341,7 +341,7 @@ Den Zustand eines Objekts (Rechnung, Angebot, Beleg, Umsatz, Bankverbindung, Fri
 | `ok` | Erledigt, gültig, angenommen | Bezahlt, Gebucht, Aktiv, Gesendet, OK |
 | `info` | Läuft oder ist zur Hälfte da, auch was ohne dein Zutun gleich weitergeht; dazu eine Fassung, an deren Stelle eine neuere getreten ist | Teilbezahlt, Wird ausgelesen, Wartend, Vorschlag, Hinweis, Ersetzt |
 | `warn` | Etwas fehlt oder ist abgelaufen | Überfällig, Beleg fehlt, Zu prüfen, Abgelaufen, Prüfen |
-| `danger` | Aufgehoben oder fehlgeschlagen | Storniert, Abgelehnt, Fehler, Fehlgeschlagen |
+| `danger` | Aufgehoben oder fehlgeschlagen | Storniert, Zurückgenommen, Abgelehnt, Fehler, Fehlgeschlagen |
 
 **Läuft gerade (`pulse`):** Der Punkt pulsiert, solange etwas im Hintergrund passiert, auf das man schaut, etwa „Wird ausgelesen“ an Belegen. So sieht man in einer langen Liste auf einen Blick, wo gerade gearbeitet wird. Was nur wartet („Wartet auf Auslesung“), pulsiert nicht. Mit „Bewegung reduzieren“ steht der Punkt still; das Wort trägt die Bedeutung.
 

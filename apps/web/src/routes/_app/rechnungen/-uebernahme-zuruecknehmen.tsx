@@ -1,0 +1,151 @@
+import { belegartWorte, formatEuro, kaeuferAnzeige, periodKey, periodLabel, periodsLabel, type VatPeriod } from "@haben/core";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Fragment, useRef, useState } from "react";
+import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
+import { Field } from "../../../components/Field.tsx";
+import { Icon } from "../../../components/Icon.tsx";
+import { formatDate } from "../../../lib/format.ts";
+import type { useAction } from "../../../lib/use-action.ts";
+import { mitVoranmeldungFrage } from "../../../lib/voranmeldung-rueckfrage.ts";
+import { getRuecknahmeFolgen, withdrawForeignInvoiceFn } from "../../../server/functions/fremdrechnung-ruecknahme.ts";
+import type { Detail } from "./-rechnung-daten.ts";
+
+type Folgen = Awaited<ReturnType<typeof getRuecknahmeFolgen>>;
+
+/** Was vor der Rücknahme zu wissen ist, je Punkt ein Satz mit der Folge zuerst; leer ohne Besonderheit */
+export function ruecknahmeHinweise({ voranmeldungen, zm }: Folgen, gemahnt: boolean): string[] {
+  return [
+    ...(zm.length > 0
+      ? [
+          `Die abgegebene Zusammenfassende Meldung ${periodsLabel(zm)} nennt diesen Kunden. War er falsch, berichtige sie nach der neuen Übernahme innerhalb eines Monats (§ 18a Abs. 10 UStG).`,
+        ]
+      : []),
+    ...(voranmeldungen.length > 0
+      ? [
+          `Die Voranmeldung ${periodsLabel(voranmeldungen)} ist schon abgegeben. Sie stimmt wieder, sobald du die Rechnung mit denselben Beträgen neu übernimmst. Waren die Beträge falsch, berichtige sie (§ 153 Abs. 1 AO).`,
+        ]
+      : []),
+    ...(gemahnt ? ["Zu dieser Rechnung gibt es schon eine Mahnung. Sag dem Empfänger Bescheid, falls sie an den falschen Kunden ging."] : []),
+  ];
+}
+
+/** Dritter Weg unter „Korrigieren“ (#3969): eine falsch erfasste Übernahme zurücknehmen, ohne Stornorechnung und ohne neue Nummer */
+export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action: Pick<ReturnType<typeof useAction>, "busy" | "run"> }) {
+  const { invoice, uebernahme } = data;
+  const { wort } = belegartWorte(invoice.documentType);
+  const router = useRouter();
+  const pruefen = useServerFn(getRuecknahmeFolgen);
+  const zuruecknehmen = useServerFn(withdrawForeignInvoiceFn);
+  const knopf = useRef<HTMLButtonElement>(null);
+  const [folgen, setFolgen] = useState<Folgen | null>(null);
+  const [grund, setGrund] = useState("");
+  if (!uebernahme || uebernahme.zurueckgenommen) return null;
+  const oeffnen = () =>
+    void action.run(async () => {
+      const ergebnis = await pruefen({ data: invoice.id });
+      setGrund("");
+      setFolgen(ergebnis);
+    });
+  const bestaetigt = (voranmeldungen: string[]) =>
+    void action.run(async () => {
+      // Die Voranmeldungen standen schon im Dialog; nur eine inzwischen abgegebene fragt noch einmal
+      await mitVoranmeldungFrage((optionen: { data: { id: string; grund: string; voranmeldungen?: string[] } }) =>
+        zuruecknehmen({ data: { ...optionen.data, voranmeldungen: [...voranmeldungen, ...(optionen.data.voranmeldungen ?? [])] } }),
+      )({ data: { id: invoice.id, grund } });
+      await router.invalidate({ sync: true });
+    });
+  const buyer = invoice.buyer as { name: string } | null;
+  return (
+    <div className="korrektur-aktion">
+      <button
+        ref={knopf}
+        type="button"
+        className="btn btn-danger"
+        onClick={oeffnen}
+        disabled={action.busy || uebernahme.problem !== null}
+        aria-describedby="amend-withdraw-hint"
+      >
+        Übernahme zurücknehmen
+      </button>
+      <p id="amend-withdraw-hint" className="field-hint">
+        {uebernahme.problem ?? `Nur wenn du die ${wort} falsch übernommen hast, etwa beim falschen Kunden. Danach übernimmst du dieselbe Datei neu.`}
+      </p>
+      <ConfirmDialog
+        open={folgen !== null}
+        title="Übernahme zurücknehmen?"
+        facts={[
+          { label: "Nummer", value: invoice.number ?? "–" },
+          ...(buyer ? [{ label: "Kunde", value: kaeuferAnzeige(buyer) }] : []),
+          { label: "Betrag", value: formatEuro(invoice.gross), strong: true },
+        ]}
+        confirmLabel="Zurücknehmen"
+        danger
+        fokusDanach={knopf}
+        onConfirm={() => bestaetigt((folgen?.voranmeldungen ?? []).map(periodKey))}
+        onClose={() => setFolgen(null)}
+      >
+        <p>
+          Nur für Fehler beim Übernehmen. Ist die {wort} selbst falsch oder das Geschäft nicht zustande gekommen, brauchst du ein Storno oder eine Korrektur.
+        </p>
+        <p>
+          Haben bucht sie am Tag der ursprünglichen Buchung zurück, ohne Stornorechnung. Die Nummer ist danach wieder frei; die zurückgenommene {wort} bleibt in
+          der Liste.
+        </p>
+        {folgen &&
+          ruecknahmeHinweise(folgen, data.dunnings.length > 0).map((text) => (
+            <div key={text} className="banner banner-warn" role="status">
+              <Icon name="alert" />
+              <span>{text}</span>
+            </div>
+          ))}
+        <Field label="Grund (optional)">
+          {(control) => <input {...control} value={grund} maxLength={500} onChange={(e) => setGrund(e.target.value)} placeholder="z. B. falscher Kunde" />}
+        </Field>
+      </ConfirmDialog>
+    </div>
+  );
+}
+
+function ZmLinks({ zeitraeume }: { zeitraeume: readonly VatPeriod[] }) {
+  return zeitraeume.map((zeitraum, index) => (
+    <Fragment key={periodKey(zeitraum)}>
+      {index > 0 && ", "}
+      <Link to="/umsatzsteuer/zm/$quartal" params={{ quartal: periodKey(zeitraum) }}>
+        {periodLabel(zeitraum)}
+      </Link>
+    </Fragment>
+  ));
+}
+
+/** Im Kopf der zurückgenommenen Rechnung: wann, warum und wie es weitergeht; dazu die ZM, solange sie den alten Kunden nennt */
+export function UebernahmeZurueckgenommen({ data, inhaber }: { data: Detail; inhaber: boolean }) {
+  const stand = data.uebernahme?.zurueckgenommen;
+  if (!stand) return null;
+  return (
+    <>
+      <div className="banner banner-danger" role="status">
+        <Icon name="alert" />
+        <span>
+          Übernahme zurückgenommen am {formatDate(stand.am)}.{stand.grund ? ` Grund: ${stand.grund}` : ""}
+          {inhaber && (
+            <>
+              {" "}
+              {stand.wartet ? "Die Datei wartet wieder unter „Zu übernehmen“ auf der Seite " : "Neu übernehmen kannst du die Datei auf der Seite "}
+              <Link to="/rechnungen">Rechnungen</Link>.
+            </>
+          )}
+        </span>
+      </div>
+      {stand.zm.length > 0 && (
+        <div className="banner banner-warn" role="status">
+          <Icon name="alert" />
+          <span>
+            Die abgegebene Zusammenfassende Meldung stimmt für diesen Kunden nicht mehr. Berichtige sie innerhalb eines Monats (§ 18a Abs. 10 UStG):{" "}
+            <ZmLinks zeitraeume={stand.zm} />.
+          </span>
+        </div>
+      )}
+    </>
+  );
+}

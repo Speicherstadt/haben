@@ -88,6 +88,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
             open,
             settledOn,
             cancelledBy,
+            withdrawn,
             correctsNumber,
           }) => {
             const [dunning] = geltendeMahnungen(
@@ -110,6 +111,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
               open,
               settledOn,
               cancelledBy,
+              withdrawn,
               correctsNumber,
               dunning: dunning ? { level: dunning.level, dueDate: dunning.dueDate } : null,
               /** Wo der Treffer passt, wenn nur über Position oder Text, etwa „Position: Wartung Objekt Nord“ */

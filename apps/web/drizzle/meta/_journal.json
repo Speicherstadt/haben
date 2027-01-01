@@ -5034,6 +5034,20 @@
       "when": 1798822804216,
       "tag": "0718_mail_auftragsbestaetigung",
       "breakpoints": true
+    },
+    {
+      "idx": 719,
+      "version": "7",
+      "when": 1798827729521,
+      "tag": "0719_fremdrechnung_ruecknahme",
+      "breakpoints": true
+    },
+    {
+      "idx": 720,
+      "version": "7",
+      "when": 1798827741793,
+      "tag": "0720_fremdrechnung_ruecknahme_trigger",
+      "breakpoints": true
     }
   ]
 }

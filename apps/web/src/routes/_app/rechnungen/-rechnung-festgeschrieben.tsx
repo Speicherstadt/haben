@@ -23,6 +23,7 @@ import { VersandKarte } from "./-rechnung-versand.tsx";
 import { RechnungWeiteres } from "./-rechnung-weiteres.tsx";
 import { Mahnverlauf } from "./-rechnung-mahnungen.tsx";
 import { Ratenzahlung } from "./-rechnung-raten.tsx";
+import { UebernahmeZuruecknehmen } from "./-uebernahme-zuruecknehmen.tsx";
 
 const route = getRouteApi("/_app/rechnungen/$id");
 
@@ -52,7 +53,7 @@ export function FinalInvoice({ data }: { data: Detail }) {
     setMailNotice({ tone: "ok", text: message, fokus: true });
   };
   const cancelled = correctedBy.find((c) => c.kind === "storno" && c.status === "final");
-  const canAmend = inhaber && invoice.kind === "rechnung" && !cancelled;
+  const canAmend = inhaber && invoice.kind === "rechnung" && !cancelled && !data.uebernahme?.zurueckgenommen;
   // Die Steuerberatung hat keinen nächsten Schritt: Sie sendet und mahnt nicht
   const schritt = inhaber
     ? naechsterSchritt({ listStatus: data.listStatus, beimKunden: beimKunden(data), mahnwesen: mahnwesen && !invoice.factoring && !data.dunningHold })
@@ -199,6 +200,11 @@ function Korrigieren({ data, action }: { data: Detail; action: Pick<ReturnType<t
         onCancel={() => setConfirming(true)}
         onCorrect={onCorrect}
       />
+      {data.uebernahme && (
+        <div className="actions">
+          <UebernahmeZuruecknehmen data={data} action={action} />
+        </div>
+      )}
     </section>
   );
 }

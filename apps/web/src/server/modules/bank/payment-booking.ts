@@ -16,7 +16,7 @@ import {
   type Kontenrahmen,
   type TaxShare,
 } from "@haben/core";
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
@@ -30,6 +30,7 @@ import {
   paperCancellationIds,
   paymentProcedure,
   zeilenZurRechnung,
+  cancelledIds,
 } from "../rechnungen/index.ts";
 import { setContactIbanIfEmpty } from "../stammdaten/index.ts";
 import { belegTotals } from "../umsatzsteuer/index.ts";
@@ -236,7 +237,7 @@ export async function invoiceBooking(
     const [storno] = await tx
       .select({ id: schema.invoices.id })
       .from(schema.invoices)
-      .where(and(eq(schema.invoices.correctsId, invoice.id), eq(schema.invoices.kind, "storno"), eq(schema.invoices.status, "final")));
+      .where(and(eq(schema.invoices.id, invoice.id), sql`${schema.invoices.id} in (${cancelledIds})`));
     if (storno) throw new BankError(`Rechnung ${invoice.number} ist storniert; eine Erstattung gehört zur Stornorechnung.`);
     open = invoiceOpen({ ...invoice, paid: await paidOn(invoice.id), cancelled: false });
   }

@@ -5,7 +5,7 @@ import type { Db, Tx } from "../../db/index.ts";
 /** Nur die betroffenen Familien samt Schlussbelegen laden, keine vollständige Rechnungshistorie je OPOS-Abfrage. */
 export async function advanceScopeIds(q: Db | Tx, legacyBefore: string | null): Promise<string[]> {
   const rows = await q.execute<{ id: string }>(sql`with recursive scope(id) as (
-  select i.id from invoices i where i.status='final' and (
+  select i.id from invoices i where i.status='final' and not exists (select 1 from invoice_withdrawals w where w.invoice_id=i.id) and (
    i.advance_accounting='deferred' or (${legacyBefore !== null} and i.advance_type='anzahlung' and i.advance_accounting is null and i.issue_date < ${legacyBefore ?? "2000-01-01"}::date)
   )
   union
