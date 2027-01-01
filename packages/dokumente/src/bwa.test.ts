@@ -102,7 +102,7 @@ describe("BWA als PDF", () => {
     expect(data.kopf.find((k) => k.label === "Firma")?.wert).toBe("Nordlicht Software GmbH");
   });
 
-  it("mit dem Plan: Richtung mit sichtbarer Bewertung und „Noch offen im Jahr“, nicht geplante Zeilen mit „–“", () => {
+  it("mit dem Plan: Richtung mit sichtbarer Bewertung und „Noch offen im Jahr“, nicht geplante Zeilen mit „–“", async () => {
     const [umsatz, bestand] = beispiel.zeilen;
     const mitPlan: BwaExport = {
       ...beispiel,
@@ -133,7 +133,7 @@ describe("BWA als PDF", () => {
       ["Bestandsveränderungen", "50,00", "0,0\u00a0%", "–", "–", "–", "–", "0,00", "–", "–"],
     ]);
     expect(data.hinweise[0]).toBe("Hinweis zum Plan");
-    const pdf = buildBwaPdf(mitPlan);
+    const pdf = await buildBwaPdf(mitPlan);
     expect(pdf.length).toBeGreaterThan(1_000);
     const worte = worteErsteSeite(pdf);
     const label = worte.find((wort) => wort.text === "Umsatzerlöse");
@@ -192,8 +192,8 @@ describe("BWA als PDF", () => {
     expect(bwaPdfData({ ...beispiel, planHerkunft })).toMatchObject({ planHerkunft: [] });
   });
 
-  it("Planherkunft: PDF-Text mit eindeutiger Zeilen zuordnung", () => {
-    const result = spawnSync("pdftotext", ["-layout", "-", "-"], { input: buildBwaPdf(mitHerkunft), encoding: "utf8" });
+  it("Planherkunft: PDF-Text mit eindeutiger Zeilen zuordnung", async () => {
+    const result = spawnSync("pdftotext", ["-layout", "-", "-"], { input: await buildBwaPdf(mitHerkunft), encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
     const text = result.stdout.replace(/\s+/g, " ");
     expect(text).toContain("Planherkunft");
@@ -202,15 +202,15 @@ describe("BWA als PDF", () => {
     expect(text).toMatch(/Umsatzerlöse Dauerbelege Wartungsvertrag 3\.000,00/);
     expect(text).toMatch(/Raumkosten Von Hand – 500,00/);
     expect(text.indexOf("Umsatzerlöse Bisherige Buchungen 2025")).toBeLessThan(text.indexOf("Raumkosten Von Hand"));
-    expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain(
+    expect(spawnSync("pdftotext", ["-raw", "-", "-"], { input: await buildBwaPdf({ ...beispiel, planHerkunft }), encoding: "utf8" }).stdout).not.toContain(
       "Planherkunft",
     );
   });
 
-  it("Planherkunft: ein langes Wort bricht in seiner Spalte um, statt den Betrag zu überdecken", () => {
+  it("Planherkunft: ein langes Wort bricht in seiner Spalte um, statt den Betrag zu überdecken", async () => {
     const lang = "X".repeat(160);
     const worte = worteErsteSeite(
-      buildBwaPdf({
+      await buildBwaPdf({
         ...mitHerkunft,
         planHerkunft: {
           raum: [{ herkunft: "Von Hand", bezeichnung: lang, betrag: 50_000 }],
