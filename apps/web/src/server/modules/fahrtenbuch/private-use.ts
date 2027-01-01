@@ -81,6 +81,10 @@ async function assetCosts(q: Db | Tx, vehicle: Vehicle, input: PrivateUseInput, 
   if (!vehicle.assetId) return { depreciation: 0, acquisition: 0 };
   await assertOnlyVehicleOfAsset(q, vehicle.id, vehicle.assetId, input.year);
   const asset = (await listAssets(input.year, q)).find((a) => a.id === vehicle.assetId)!;
+  // Eine Anlage im Bau hat bis zur Fertigstellung weder AfA noch Privatnutzung (updateAsset); das Jahr davor bleibt ohne (#3466)
+  if (asset.construction) {
+    throw new TripLogError(`„${asset.name}“ ist ${input.year} noch im Bau. Einen Privatanteil mit der Anlage gibt es erst ab dem Jahr der Fertigstellung.`);
+  }
   if (asset.afaPlanFehler) throw new TripLogError(`Die AfA von „${asset.name}“ lässt sich nicht rechnen: ${asset.afaPlanFehler}`);
   if (input.costShare !== 10_000 && !reducedCostsPossible(asset.acquisitionDate)) {
     throw new TripLogError("Die Hälfte oder ein Viertel zählt nur bei Fahrzeugen, die 2019 bis 2030 angeschafft sind.");
