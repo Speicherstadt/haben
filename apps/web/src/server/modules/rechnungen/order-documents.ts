@@ -72,8 +72,8 @@ export async function confirmationQuoteDocument(q: Db | Tx, { quote, lines, choi
   });
 }
 
-/** Auftragsbestätigung auf Abruf zum angenommenen Angebot, datiert auf die Annahme */
-export async function confirmationPdf(quoteId: string) {
+/** Inhalt der Auftragsbestätigung auf Abruf zum angenommenen Angebot, datiert auf die Annahme */
+export async function abrufbestaetigung(quoteId: string) {
   const accepted = await acceptedQuote(quoteId);
   const { quote } = accepted;
   if (orderLines(accepted.lines, accepted.choices).length === 0)
@@ -86,13 +86,19 @@ export async function confirmationPdf(quoteId: string) {
   const doc = abrufbestaetigungMitPlatzhaltern(inhalt, await belegSaetze(db, company, quote), datum);
   // Wie beim Festschreiben (order-confirmations.ts): Das Angebot geht ohne die Nummern, die Bestätigung nicht (#3831)
   if (!doc.seller.steuernummer && !doc.seller.ustId) throw new OrderDocumentError("Firmendaten: Steuernummer oder USt-IdNr. fehlt.");
-  const pdf = await withCustomLayout("auftragsbestaetigung", await loadLetterhead(db, quote.seller.profil?.id), (letterhead) =>
+  const filename = companyFilename(`${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}`, doc.seller.name, "pdf");
+  return { quote, doc, datum, filename };
+}
+
+export async function abrufbestaetigungPdf({ quote, doc, datum }: Awaited<ReturnType<typeof abrufbestaetigung>>) {
+  return withCustomLayout("auftragsbestaetigung", await loadLetterhead(db, quote.seller.profil?.id), (letterhead) =>
     buildConfirmationPdf({ ...doc, ...letterhead }, datum),
   );
-  return {
-    pdf,
-    filename: companyFilename(`${quote.language === "en" ? "Order-confirmation" : "Auftragsbestaetigung"}-${quote.number}`, doc.seller.name, "pdf"),
-  };
+}
+
+export async function confirmationPdf(quoteId: string) {
+  const bestaetigung = await abrufbestaetigung(quoteId);
+  return { pdf: await abrufbestaetigungPdf(bestaetigung), filename: bestaetigung.filename };
 }
 
 export interface DeliverySource {
@@ -100,8 +106,9 @@ export interface DeliverySource {
   issueDate: string;
   date: string;
   deliveryDate: string;
-  /** Beginn des Leistungszeitraums; das Ende ist `deliveryDate` */
+  /** Leistungszeitraum des Belegs (#1865) */
   serviceFrom: string | null;
+  serviceTo: string | null;
   seller: Seller;
   buyer: Buyer;
   contactId: string | null;
@@ -139,14 +146,15 @@ export async function deliveryNoteContent(
   q: Db | Tx,
   kind: "auftragsbestaetigung" | "rechnung" | null,
   base: Omit<DeliverySource, "number" | "issueDate"> & Partial<Pick<DeliverySource, "number" | "issueDate">>,
-  note: string,
+  { intro, note }: { intro: string; note: string },
 ) {
   const seller = withCurrentSeller(base.seller, await loadCompany(q));
   const buyer = await withCurrentBuyer(q, base.buyer, base.contactId);
   return {
     ...(kind && base.number && base.issueDate ? { reference: { kind, number: base.number, issueDate: base.issueDate } } : {}),
     deliveryDate: base.deliveryDate,
-    ...(base.serviceFrom ? { serviceFrom: base.serviceFrom } : {}),
+    // Der Zeitraum endet im Dokument mit deliveryDate; ein eigenes Lieferdatum steht deshalb allein
+    ...(base.serviceFrom && base.deliveryDate === base.serviceTo ? { serviceFrom: base.serviceFrom } : {}),
     date: base.date,
     seller,
     buyer,
@@ -154,6 +162,7 @@ export async function deliveryNoteContent(
     ...(base.groupedNumbering ? { groupedNumbering: true } : {}),
     references: base.references,
     ...documentDeliveryAddress(base),
+    ...(intro ? { intro } : {}),
     ...(note ? { note } : {}),
     lines: base.lines.map((l, i) => ({
       position: i + 1,

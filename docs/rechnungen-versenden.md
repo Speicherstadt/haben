@@ -51,7 +51,7 @@ Das XML darf höchstens 10 MB groß werden, so viel nimmt die Plattform des Bund
 
 ## Per E-Mail versenden
 
-Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-raten.md#ratenzahlung), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Versand**:
+Mit einem E-Mail-Zugang ([Einstellungen › E-Mail › E-Mail-Versand](einrichtung-email.md)) verschickt Haben festgeschriebene Rechnungen, Stornos, Korrekturen, Mahnungen und Vereinbarungen über [Raten](rechnungen-raten.md#ratenzahlung), dazu [Angebote](angebote-versenden.md#per-e-mail-senden) und [Auftragsbestätigungen](auftragsbestaetigungen.md#per-e-mail-senden), vom Kontakt aus auch [Übersichten offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden). Auf der Seite der Rechnung unter **Versand**:
 
 1. **Rechnung senden** (nach einem Versand **Erneut senden**) öffnet das Formular.
 2. Empfänger, Betreff und Text prüfen. Vorbelegt sind der Empfänger aus dem Kontakt (die Adressen der Stufe für die Belegart, siehe [Kontakte](kontakte-felder.md#e-mail)) und Betreff und Text aus der Vorlage. Nennt die Rechnung den [Empfänger hinter einem Sammelkontakt](rechnungen-fremdsystem-kunden.md#storno-korrektur-und-ersatzrechnung-aus-haben), ist nur dessen Adresse vorbelegt.
@@ -73,7 +73,7 @@ Mit dem Klick speichert Haben sie dauerhaft an der Rechnung, auch wenn du den ge
 
 ### Kopien
 
-- **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Nennt die Rechnung den Empfänger hinter einem Sammelkontakt, gibt es dessen Ansprechpartner dort nicht. Beim Angebot entfällt sie, weil er dort schon der Empfänger ist.
+- **Kopie an …** schickt eine Kopie an den Ansprechpartner am Beleg; ohne Haken geht sie nicht mit. Nennt die Rechnung den Empfänger hinter einem Sammelkontakt, gibt es dessen Ansprechpartner dort nicht. Bei Angebot und Auftragsbestätigung entfällt sie, weil er dort schon der Empfänger ist.
 - **Blindkopie an mich** schickt eine Kopie an den Absender aus den Einstellungen, bei einer Marke mit eigenem [Absender](einrichtung-email.md#absender-je-marke) an diesen.
 
 Bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz) geht die Blindkopie an die Antwortadresse der Marke oder deine, ohne beide an den Empfänger der Erinnerungen, sonst an den lokalen Inhaber, bei mehreren an den mit dem ältesten Zugang, der nicht gesperrt ist.
@@ -88,6 +88,7 @@ Bei SSO entfällt die Auswahl, solange keine dieser Adressen eingetragen ist.
 | XRechnung | `<Belegart>-<Nummer>-<Betrieb>.pdf` zur Ansicht und `<Belegart>-<Nummer>-cii-<Betrieb>.xml` bzw. mit `-ubl-` als E-Rechnung; bei einer ohne PDF übernommenen Rechnung nur das XML |
 | Mahnung | das PDF der Mahnung, z. B. `Zahlungserinnerung-<Nummer>-<Betrieb>.pdf`, mit dem heutigen Firmennamen |
 | [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) | `Offene-Rechnungen-<Datum>-<Betrieb>.pdf`, dazu die gewählten Rechnungen |
+| [Auftragsbestätigung](auftragsbestaetigungen.md#per-e-mail-senden) | ihr PDF, `Auftragsbestaetigung-<Nummer>-<Betrieb>.pdf`, auf Englisch `Order-confirmation-…` |
 | Ratenzahlung | das PDF der Vereinbarung, `Ratenzahlung-<Nummer>-<Betrieb>.pdf`, bei englischen Rechnungen `Instalment-agreement-…` |
 
 Jeder Versand steht mit Zeitpunkt, Empfänger und Anhängen unter **Versand**, auch fehlgeschlagene mit der Meldung des Servers (nicht bei einem [Zugang der Instanz](einrichtung-email.md#zugang-der-instanz)) und der [Ablage im Postfach](einrichtung-email.md#e-mail-versand). Das Protokoll ist unveränderlich.
@@ -99,9 +100,11 @@ Ging eine Rechnung mit deinem eigenen Mailprogramm, per Post oder persönlich zu
 1. Auf der Seite der Rechnung unter **Versand** den Pfeil neben **Rechnung senden** öffnen und **Als versendet markieren …** wählen.
 2. Datum (vorgeschlagen ist heute) und Weg wählen, auf Wunsch eine interne Notiz wie „Einschreiben“.
 
+Verschickt ein anderes Programm deine Rechnungen, kann es das [über die REST-API melden](api-festschreiben.md#versand-melden).
+
 Danach ist **Rechnung senden** nicht mehr der [nächste Schritt](rechnungen-liste.md#der-nächste-schritt), und die Liste zeigt einen Papierflieger mit Weg und Datum. **Markierung aufheben** nimmt sie jederzeit zurück; beides steht im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll).
 
-Das geht nur bei festgeschriebenen Rechnungen, die Haben noch nicht per E-Mail gesendet hat, auch bei denen [aus einem Fremdsystem](rechnungen-fremdsystem.md), nicht bei [aus dem Umzug übernommenen](rechnungen-fremdsystem.md#übernommene-rechnungen-aus-dem-umzug) und nicht bei Angebot, Storno, Korrektur und Mahnung. Ist noch eine E-Mail [geplant](#später-senden), nimm sie zuerst mit **Versand zurücknehmen** zurück; ging die geplante nicht hinaus, klick zuerst auf **Meldung verwerfen**.
+In Haben geht das nur bei festgeschriebenen Rechnungen, die Haben noch nicht per E-Mail gesendet hat, auch bei denen [aus einem Fremdsystem](rechnungen-fremdsystem.md), nicht bei [aus dem Umzug übernommenen](rechnungen-fremdsystem.md#übernommene-rechnungen-aus-dem-umzug) und nicht bei Angebot, Storno, Korrektur und Mahnung. Ist noch eine E-Mail [geplant](#später-senden), nimm sie zuerst mit **Versand zurücknehmen** zurück; ging die geplante nicht hinaus, klick zuerst auf **Meldung verwerfen**.
 
 ## Später senden
 
@@ -122,17 +125,18 @@ Am Beleg sendest oder planst du eine nicht gesendete E-Mail mit **Neu senden** o
 
 ### Was sich planen lässt
 
-Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote-versenden.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind. Entwürfe, Mahnungen, das [Nachfassen](angebote-versenden.md#nachfassen) und die Übersicht offener Rechnungen lassen sich nicht planen.
+Planen lassen sich festgeschriebene Rechnungen, Stornos, Korrekturen und [Angebote](angebote-versenden.md#per-e-mail-senden), je Beleg eine E-Mail, solange sie nicht storniert, korrigiert, ersetzt oder beantwortet sind. Entwürfe, Auftragsbestätigungen, Mahnungen, das [Nachfassen](angebote-versenden.md#nachfassen) und die Übersicht offener Rechnungen lassen sich nicht planen.
 
 ## Nicht zugestellt
 
-Haben kann [unzustellbare E-Mails melden](einrichtung-email.md#unzustellbare-e-mails), ab Werk ist das aus. An der Rechnung steht dann „Rechnung nicht zugestellt an …“ mit dem Tag des Berichts, bei mehreren Empfängern nur mit den betroffenen Adressen, auf der Übersicht ein Eintrag unter **Zu erledigen**. Ebenso bei Mahnung, Ratenzahlung und [Angebot](angebote-versenden.md#per-e-mail-senden), nicht bei der [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden).
+Haben kann [unzustellbare E-Mails melden](einrichtung-email.md#unzustellbare-e-mails), ab Werk ist das aus. An der Rechnung steht dann „Rechnung nicht zugestellt an …“ mit dem Tag des Berichts, bei mehreren Empfängern nur mit den betroffenen Adressen, auf der Übersicht ein Eintrag unter **Zu erledigen**. Ebenso bei Mahnung, Ratenzahlung, [Angebot](angebote-versenden.md#per-e-mail-senden) und [Auftragsbestätigung](auftragsbestaetigungen.md#per-e-mail-senden), nicht bei der [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden).
 
 Der Hinweis verschwindet, sobald
 
 - dieselbe E-Mail erneut hinausgeht, bei Mahnungen dieselbe Stufe,
 - du auf **Abhaken** klickst,
-- die Rechnung storniert oder das Angebot ersetzt oder beantwortet ist.
+- die Rechnung storniert oder das Angebot ersetzt oder beantwortet ist,
+- bei der Auftragsbestätigung auf Abruf die Annahme zurückgenommen ist oder eine festgeschriebene hinausging.
 
 Im Verlauf bleibt die E-Mail „Gesendet“. [Ohne Hinweis heißt nicht „angekommen“](einrichtung-email.md#unzustellbare-e-mails).
 
@@ -146,12 +150,13 @@ Betreff und Text stellst du unter **Einstellungen › E-Mail** in der Karte **E-
 | Abschlagsrechnung, Schlussrechnung, Stornorechnung, Rechnungskorrektur | diese Art | Vorlage Rechnung, sonst Standardtext |
 | Angebot | Angebote | Standardtext |
 | Angebot nachfassen | [Nachfassen](angebote-versenden.md#nachfassen) vor dem Ablauf | Standardtext |
+| Auftragsbestätigung | [Auftragsbestätigungen](auftragsbestaetigungen.md#per-e-mail-senden), festgeschrieben und auf Abruf | Standardtext |
 | Mahnung (allgemein) | alle Mahnstufen ohne eigene Vorlage | Standardtext |
 | Zahlungserinnerung, 1. Mahnung, Letzte Mahnung | diese Stufe | Vorlage Mahnung, sonst Standardtext |
 | Übersicht offener Rechnungen | [Offene Rechnungen senden](rechnungen-raten.md#offene-rechnungen-senden) am Kunden | Standardtext |
 | Ratenzahlung | Vereinbarung über Raten | Standardtext |
 
-- **Sprache:** Es gilt die Sprache der Rechnung bzw. des Angebots, bei der Übersicht die des Kontakts; Mahnungen sind immer deutsch.
+- **Sprache:** Es gilt die Sprache des Belegs, bei der Übersicht die des Kontakts; Mahnungen sind immer deutsch.
 - **Leere Felder:** Betreff und Text fallen einzeln zurück; unter dem Feld steht, was gilt, wenn es leer bleibt.
 - **Eigene Vorlagen:** **Vorlage hinzufügen** legt neben **Standard** weitere Vorlagen mit eigenem Namen an, etwa je Leistung; beim Versand wählst du zwischen ihnen.
 - **Platzhalter:** Welche gelten, steht unter [Platzhalter](rechnungen-platzhalter.md#platzhalter).

@@ -7,6 +7,7 @@ import { einzigePosition, istEntnahme, positionenJeBeleg, type Belegposition } f
 import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { csv, type CsvValue, iso, money } from "./csv.ts";
+import { positionenDatei, privatanteilSpalte } from "./export-belegpositionen.ts";
 import { hospitalityFiles, type BelegImArchiv } from "./export-bewirtung.ts";
 import { EXTENSIONS, safeName, uniquePath } from "./export-paths.ts";
 import { RECHNUNGSVERRECHNUNGEN_HEADER, rechnungsVerrechnungenFuerArchiv, VERRECHNUNGEN_HEADER, verrechnungenFuerArchiv } from "./export-verrechnung.ts";
@@ -17,6 +18,42 @@ import { yearEnd, yearStart } from "./jahr.ts";
 // Belege des Jahresarchivs und die Verrechnungen von Belegen und Rechnungen
 
 type ArchiveDocument = Awaited<ReturnType<typeof documentsOfYear>>[number];
+
+const BELEGE_HEADER = [
+  "Datum",
+  "Lieferant",
+  "USt-IdNr.",
+  "Rechnungsnummer",
+  "Kategorie",
+  "Eigenes Konto",
+  "Netto 19 %",
+  "Vorsteuer 19 %",
+  "Netto 7 %",
+  "Vorsteuer 7 %",
+  "Netto 0 %",
+  "Netto",
+  "Vorsteuer",
+  "Brutto",
+  "Privatanteil %",
+  "Währung",
+  "Kurs (1 EUR =)",
+  "Brutto in Währung",
+  "Zahlung",
+  "Status",
+  "Gebucht am",
+  "Storniert am",
+  "Storno-Grund",
+  "Quelle",
+  "Fällig",
+  "Notiz",
+  "SHA-256",
+  "Originaldateiname",
+  "Datei im Archiv",
+  "Hochgeladen",
+  "ID",
+  "Abgelegt am",
+  "Abgelegt Grund",
+];
 
 /** Belegdatum, ohne Datum der Tag des Hochladens */
 const documentDaySql = () => sql<string>`coalesce(${schema.documents.documentDate}, (${schema.documents.uploadedAt} at time zone 'Europe/Berlin')::date)::text`;
@@ -69,46 +106,10 @@ export async function* documentFiles(
   }
   yield {
     path: "belege/belege.csv",
-    content: csv(
-      [
-        "Datum",
-        "Lieferant",
-        "USt-IdNr.",
-        "Rechnungsnummer",
-        "Kategorie",
-        "Eigenes Konto",
-        "Netto 19 %",
-        "Vorsteuer 19 %",
-        "Netto 7 %",
-        "Vorsteuer 7 %",
-        "Netto 0 %",
-        "Netto",
-        "Vorsteuer",
-        "Brutto",
-        "Privatanteil %",
-        "Währung",
-        "Kurs (1 EUR =)",
-        "Brutto in Währung",
-        "Zahlung",
-        "Status",
-        "Gebucht am",
-        "Storniert am",
-        "Storno-Grund",
-        "Quelle",
-        "Fällig",
-        "Notiz",
-        "SHA-256",
-        "Originaldateiname",
-        "Datei im Archiv",
-        "Hochgeladen",
-        "ID",
-        "Abgelegt am",
-        "Abgelegt Grund",
-      ],
-      documentRows,
-    ),
+    content: csv(BELEGE_HEADER, documentRows),
     compress: true,
   };
+  yield await positionenDatei(documents, splits, amountsByDocument, ownNumbers);
   yield* hospitalityFiles(imArchiv, problems);
   yield* settlementFiles(year, documentPaths, invoiceNumbers);
   return documentPaths;
@@ -144,6 +145,7 @@ async function documentsOfYear(year: number) {
       tax: schema.documents.tax,
       gross: schema.documents.gross,
       privateShare: schema.documents.privateShare,
+      abrechnung: schema.documents.abrechnung,
       lockedAt: schema.documents.lockedAt,
       uploadedAt: schema.documents.uploadedAt,
       // Storno (#237): der Beleg bleibt gebucht, die Gegenbuchung steht im Journal
@@ -186,7 +188,7 @@ function documentRow(
     money(doc.net),
     money(doc.tax),
     money(doc.gross),
-    doc.privateShare,
+    privatanteilSpalte(doc, positionen),
     doc.currency,
     // Fremdwährung: Kurs (1 EUR = …) und Bruttobetrag laut Beleg; die Beträge davor sind in Euro umgerechnet
     doc.exchangeRate ? formatExchangeRate(doc.exchangeRate) : null,

@@ -1,7 +1,7 @@
 ---
 title: "Auftragsbestätigungen schreiben und abrechnen"
 description: >-
-  Auftragsbestätigungen direkt oder aus einem Angebot anlegen, in Teilmengen bestätigen und daraus Rechnungen erstellen.
+  Auftragsbestätigungen direkt oder aus einem Angebot anlegen, per E-Mail senden, in Teilmengen bestätigen und daraus Rechnungen erstellen.
 ---
 
 # Auftragsbestätigungen
@@ -31,6 +31,18 @@ Außerdem gibt es bei einem angenommenen Angebot die **Auftragsbestätigung (PDF
 Sie entsteht bei jedem Abruf neu, bucht nichts und nimmt Firma und Kunde aus dem aktuellen Stand ([Pflichtangaben](rechnungen-festschreiben.md#pflichtangaben-einer-gmbh-oder-ug)).
 
 In der Liste haben Auftragsbestätigungen **PDF herunterladen**, **Drucken** und, wo der Browser es kann, [**Teilen**](rechnungen-liste.md#teilen).
+
+## Per E-Mail senden
+
+**Auftragsbestätigung senden** schickt das PDF über deinen [E-Mail-Zugang](einrichtung-email.md), mit Betreff und Text aus der [Vorlage](rechnungen-versenden.md#vorlagen) **Auftragsbestätigung**. Empfänger ist wie beim Angebot der Ansprechpartner am Beleg, sonst die [Adresse des Kontakts](kontakte-felder.md#e-mail). Planen lässt sich der Versand nicht.
+
+- Die **festgeschriebene** sendest du auf ihrer Seite unter **Per E-Mail**. Dort steht auch jeder Versand; ✉ in der Liste markiert versendete.
+- Die **auf Abruf** sendest du am angenommenen Angebot unter **Per E-Mail**, solange es dazu keine festgeschriebene gibt. Der Versand steht beim Angebot.
+
+> [!NOTE]
+> Haben speichert das PDF auf Abruf nicht. Eine versendete Auftragsbestätigung ist ein Handels- oder Geschäftsbrief und sechs Jahre aufzubewahren (§ 147 Abs. 1 Nr. 3 AO, § 257 Abs. 1 Nr. 3 HGB): Schreib sie vor dem Senden fest, oder wähle **Blindkopie an mich** und hebe die Kopie auf.
+
+Kam die E-Mail nicht an, kann Haben das [an der Bestätigung melden](rechnungen-versenden.md#nicht-zugestellt), auf Abruf am Angebot.
 
 ## Positionen und Teilmengen bestätigen
 

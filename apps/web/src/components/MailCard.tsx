@@ -64,8 +64,8 @@ export function MailCard({ data, marken }: { data: Data; marken: boolean }) {
       </p>
       {!s && data.systemRecipient && (
         <p className="small" style={{ margin: 0 }}>
-          Dein Betreiber sendet Prüfwert, Fristen und Test-Mail an {data.systemRecipient}. Für Rechnungen, Angebote und Mahnungen brauchst du einen eigenen
-          Zugang. Sobald du ihn speicherst, laufen alle Mails darüber.
+          Dein Betreiber sendet Prüfwert, Fristen und Test-Mail an {data.systemRecipient}. Für Rechnungen, Angebote, Auftragsbestätigungen und Mahnungen
+          brauchst du einen eigenen Zugang. Sobald du ihn speicherst, laufen alle Mails darüber.
         </p>
       )}
       <Field label="Versandweg">

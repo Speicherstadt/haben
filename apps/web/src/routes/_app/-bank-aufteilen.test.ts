@@ -31,6 +31,10 @@ describe("Wahl der Kostenstellen in einer Zeile (#3672)", () => {
     ["darlehen", { darlehen: darlehen("b") }, {}],
     ["darlehen", { darlehen: { ...darlehen("a"), part: "tilgung" as const } }, wahl],
     ["gebuehren", { target: "kategorie" }, wahl],
+    ["gebuehren", { target: "privat" }, {}],
+    ["privat", { target: "gebuehren" }, {}],
+    ["privat", { target: "darlehen" }, {}],
+    ["privat", { amount: "-11,00" }, wahl],
     ["darlehen", { amount: "-11,00" }, wahl],
   ])("%s, geändert %j", (target, patch, erwartet) => {
     expect(zeileGeaendert(row(target), patch).kostenwahl).toEqual(erwartet);

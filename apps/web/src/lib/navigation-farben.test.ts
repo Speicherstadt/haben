@@ -9,7 +9,7 @@ const SRC = new URL("../", import.meta.url);
 const DATEIEN = readdirSync(SRC, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".css"));
 const NAVIGATION = /\.(?:nav|brand|firma-(?:dropdown|kachel|leer|liste|portal|suche|wechsler)|theme-(?:picker|sheet))(?![a-z0-9])/;
 /** Die Schriftfarbe und die Variablen, über die das Blatt „Darstellung“ am Handy sie an seine Bauteile gibt */
-const SCHRIFT = /(?:^|;)\s*(color|--(?:ink|ink-2|muted|accent-ink))\s*:([^;]+)/gi;
+const SCHRIFT = /(?:^|;)\s*(color|--(?:ink|muted|accent-ink))\s*:([^;]+)/gi;
 /** Erlaubt sind Variablen ohne Rückfallwert, vererbte Werte und Mischungen daraus; was übrig bleibt, ist eine feste Farbe */
 const OHNE_FESTE_FARBE = /var\(--[\w-]+\)|color-mix\(in [\w-]+|\b(?:inherit|currentcolor|transparent|unset)\b|!important|[\d.]+%|[\s,()]/gi;
 

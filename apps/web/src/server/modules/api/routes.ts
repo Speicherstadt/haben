@@ -20,6 +20,7 @@ import { MANDATE_ROUTES } from "./mandate.ts";
 import { NUMBERING_ROUTES } from "./nummernkreise.ts";
 import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
+import { DISPATCH_ROUTES } from "./versendet.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
 import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
 import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
@@ -177,6 +178,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...INVOICE_FINALIZE_ROUTES,
   ...INVOICE_DUNNING_ROUTES,
   ...EXTERNAL_INVOICE_ROUTES,
+  ...DISPATCH_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
   ...ORDER_CONFIRMATION_ROUTES,

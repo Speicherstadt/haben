@@ -39,6 +39,12 @@ describe("loesungFuer", () => {
     expect(loesungFuer({ status: status("Veraltet"), zugang: null })).toEqual({ art: "datei", label: "Datei importieren" });
   });
 
+  it("fehlender Auszug: Datei importieren, auch mit Verbindung, denn ein Abruf reicht nicht so weit zurück (#4343)", () => {
+    for (const zugang of [fints, null]) expect(loesungFuer({ status: status("Auszug fehlt"), zugang })?.label).toBe("Datei importieren");
+    expect(loesungFuer({ status: status("Auszug fehlt"), zugang: null, externeQuelle: true })).toBeNull();
+    expect(loesungFuer({ status: status("Auszug fehlt"), zugang: null, ohneDatei: true })).toBeNull();
+  });
+
   it("offene Wahl nach der Rückleitung der Bank: Konten wählen (#2168)", () => {
     expect(loesungFuer({ status: status(WAHL_OFFEN), zugang: bank })).toEqual({ art: "waehlen", label: "Konten wählen" });
   });
@@ -86,6 +92,16 @@ describe("hinweisText", () => {
     expect(hinweisText({ ...karte, zugang: null, status: status("Veraltet", { detail: "13.11." }) })).toBe(
       "Der letzte Stand ist vom 13.11. Importiere eine neuere Datei oder verbinde das Konto.",
     );
+  });
+
+  it("fehlender Auszug: sagt, was dem Kontostand fehlt und wer ihn ergänzt (#4343)", () => {
+    const text = (teil: object) => hinweisText({ ...karte, ...teil, status: status("Auszug fehlt", { detail: "Stand 14.12." }) });
+    const satz = "Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn";
+    // Bei einem Konto mit Abruf überspringt der Import Tage, die der Abruf schon kennt
+    expect(text({})).toBe(`${satz} du ihn importierst. Nimm nur die fehlenden Tage; überspringt Haben sie, wähle in der Meldung „Trotzdem übernehmen“.`);
+    expect(text({ zugang: null })).toBe(`${satz} du ihn importierst.`);
+    expect(text({ externeQuelle: true })).toBe(`${satz} die externe Quelle ihn nachliefert.`);
+    expect(text({ zugang: null, ohneDatei: true })).toBe(`${satz} ein Abruf ihn nachliefert.`);
   });
 
   it("offene Wahl: Haben ruft erst nach der Wahl ab", () => {

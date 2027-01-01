@@ -293,6 +293,11 @@ export function zugaenge(s: InstanzStand, fuerSteuerberatung: boolean): Verfahre
             "Mahnen über die API: Ein Token mit rechnungen:mahnen mahnt überfällige Rechnungen seiner einen Quelle wie unter Mahnwesen (Stufe, Frist, Gebühr und Texte aus den Einstellungen, PDF, auf Wunsch per E-Mail) und bucht nichts. Liegt im Bankabgleich ein noch nicht zugeordneter Eingang mit der Rechnungsnummer im Verwendungszweck oder genau dem offenen Betrag, mahnt es nicht.",
           ]
         : []),
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:versand-melden") || t.scopes.includes("rechnungen:extern"))
+        ? [
+            "Versand über die API melden: Ein Token mit rechnungen:versand-melden oder, für eingelieferte Fremdrechnungen, mit rechnungen:extern markiert eine Rechnung als versendet, wenn ein anderes Programm sie verschickt hat. Haben sendet und bucht dabei nichts; Setzen und Ersetzen stehen mit dem Token bzw. beim Übernehmen mit dem Konto im Änderungsprotokoll.",
+          ]
+        : []),
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("belege:buchen"))
         ? [
             "Buchen von Belegen über die API: Ein Token mit belege:buchen bucht Eingangsbelege ohne Klick, auf demselben Weg wie von Hand und mit denselben Prüfungen, nur in der Version, die das Programm gelesen hat; die USt-IdNr. des Lieferanten fragt Haben dabei nicht beim BZSt ab. Das Änderungsprotokoll nennt diese Version und das Token als Akteur; Storno und Neuerfassung bleiben in Haben.",

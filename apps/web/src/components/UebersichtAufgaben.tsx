@@ -33,12 +33,13 @@ export interface Todo {
     | "/ueberweisungen"
     | "/rechnungen/$id"
     | "/angebote"
-    | "/angebote/$id";
+    | "/angebote/$id"
+    | "/auftragsbestaetigungen/$id";
   /** Bereich der Einstellungen, wenn to „/einstellungen“ ist */
   bereich?: SettingsArea;
   /** Der Kontakt, wenn to „/kontakte/$id“ ist */
   kontakt?: string;
-  /** Der Beleg, wenn to „/rechnungen/$id“ oder „/angebote/$id“ ist; der Link führt zur Karte mit dem Versand */
+  /** Der Beleg, wenn to „/rechnungen/$id“, „/angebote/$id“ oder „/auftragsbestaetigungen/$id“ ist; der Link führt zur Karte mit dem Versand */
   beleg?: string;
   /** Das Konto, wenn to „/bank“ ist; ohne Angabe alle, das Standardkonto versteckte sonst offene Umsätze anderer */
   konto?: string;
@@ -131,11 +132,23 @@ export function mailAufgaben(mails: UnsentMail[]): Todo[] {
   }));
 }
 
-const UNDELIVERED_TITLE = { rechnung: "Rechnung", mahnung: "Mahnung zu", ratenzahlung: "Ratenzahlung zu", angebot: "Angebot" };
+const UNDELIVERED_TITLE = {
+  rechnung: "Rechnung",
+  mahnung: "Mahnung zu",
+  ratenzahlung: "Ratenzahlung zu",
+  angebot: "Angebot",
+  auftragsbestaetigung: "Auftragsbestätigung",
+};
+const UNDELIVERED_TO = { rechnung: "/rechnungen/$id", angebot: "/angebote/$id", auftragsbestaetigung: "/auftragsbestaetigungen/$id" } as const;
 
 /** Mails, die laut Zustellbericht nicht ankamen (#4222) */
 export function undeliveredAufgaben(
-  mails: (Pick<UnsentMail, "kind" | "id" | "number"> & { mail: keyof typeof UNDELIVERED_TITLE; recipients: string[]; reportedAt: Date })[],
+  mails: (Pick<UnsentMail, "id" | "number"> & {
+    kind: keyof typeof UNDELIVERED_TO;
+    mail: keyof typeof UNDELIVERED_TITLE;
+    recipients: string[];
+    reportedAt: Date;
+  })[],
 ): Todo[] {
   return mails.map((m) => ({
     id: `undelivered-${m.mail}-${m.id}`,
@@ -143,7 +156,7 @@ export function undeliveredAufgaben(
     detail: `Nicht erreicht: ${m.recipients.join(", ")}, Zustellbericht vom ${formatDate(m.reportedAt)}`,
     action: "Öffnen",
     tone: "warn",
-    to: m.kind === "angebot" ? "/angebote/$id" : "/rechnungen/$id",
+    to: UNDELIVERED_TO[m.kind],
     beleg: m.id,
   }));
 }
@@ -289,7 +302,7 @@ function Eintrag({ todo, zeitraum, onErledigen }: { todo: Todo; zeitraum: string
     <Link to="/kontakte/$id" params={{ id: todo.kontakt ?? "" }} className="todo">
       {inhalt}
     </Link>
-  ) : todo.to === "/rechnungen/$id" || todo.to === "/angebote/$id" ? (
+  ) : todo.to === "/rechnungen/$id" || todo.to === "/angebote/$id" || todo.to === "/auftragsbestaetigungen/$id" ? (
     <Link to={todo.to} params={{ id: todo.beleg ?? "" }} hash="mail-heading" className="todo">
       {inhalt}
     </Link>

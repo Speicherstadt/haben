@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocumentStatus } from "./DocumentStatus.tsx";
 import { invoiceStatusDetail } from "./InvoiceStatus.tsx";
 import { quoteStatusDetail } from "./QuoteStatus.tsx";
-import { OutcomeStatus, Status, Trait } from "./Status.tsx";
+import { OutcomeStatus, Status, Badge } from "./Status.tsx";
 
 const html = (element: ReturnType<typeof createElement>) => renderToStaticMarkup(element);
 /** Element mit Text als Kind; createElement verlangt children sonst in den Props */
@@ -50,7 +50,7 @@ describe("Status", () => {
   });
 
   it("Merkmal ohne Punkt und Ton", () => {
-    expect(html(el(Trait, {}, "Lieferant"))).toBe('<span class="trait">Lieferant</span>');
+    expect(html(el(Badge, {}, "Lieferant"))).toBe('<span class="badge">Lieferant</span>');
   });
 });
 
@@ -100,6 +100,7 @@ describe("Auskunft unter dem Status", () => {
     expect(invoiceStatusDetail({ ...invoice, listStatus: "storniert", cancelledBy: "2026-011" })).toBe("durch 2026-011");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "storno", correctsNumber: "2026-010" })).toBe("zu 2026-010");
     expect(invoiceStatusDetail({ ...invoice, listStatus: "korrektur", correctsNumber: null })).toBeNull();
+    expect(invoiceStatusDetail({ ...invoice, listStatus: "aufgehoben", aufgehobenDurch: "SHOP-G-0078" })).toBe("durch SHOP-G-0078");
   });
 
   it("Angebot: Restlaufzeit statt des Datums, das in der Spalte daneben steht", () => {

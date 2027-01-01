@@ -52,6 +52,8 @@ Auch ein offener IAB (ungeprüft oder mit abgelaufener Frist) hält den Betrieb 
 
 Es ist dieselbe Rechnung wie bei der Meldung „Keine Betriebseinnahmen und -ausgaben im Jahr“: Ein Betrieb ohne Werte bekommt keine Abgabe angeboten.
 
+Entnahmen und Einlagen allein zählen nicht als Werte. Trägt eine Entnahme die KOST1 eines Betriebs, der in dem Jahr sonst nichts gebucht hat, steht sie in keiner Anlage EÜR.
+
 Eine Anlage im Bestand zählt nur mit, wenn sie im Jahr Abschreibung oder Privatnutzung bucht. Die Gewerbesteuer allein gibt keine Werte, weil sie keine Betriebsausgabe ist.
 
 Ihre Erstattungszinsen (§ 233a AO) sind Betriebseinnahmen und gehören wie die Gewerbesteuer zum einzigen Gewerbebetrieb, sonst zum Betrieb für Buchungen ohne KOST1.

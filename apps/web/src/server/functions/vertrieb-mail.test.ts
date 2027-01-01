@@ -18,11 +18,13 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   sendOffeneRechnungenMail: send,
   sendQuoteReminderMail: sendReminder,
   sendRatenzahlungMail: send,
+  sendBestaetigungMail: send,
   invoiceMailDraft: send,
   quoteMailDraft: send,
   dunningMailDraft: send,
   offeneRechnungenMailDraft: send,
   ratenzahlungMailDraft: send,
+  bestaetigungMailDraft: send,
   scheduleDraft: send,
   planMail: send,
   cancelScheduledMail: send,
@@ -30,15 +32,16 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   invoiceMailSchema: (await import("zod")).z.any(),
   outgoingMailSchema: (await import("zod")).z.any(),
   uebersichtMailSchema: (await import("zod")).z.any(),
+  bestaetigungMailSchema: (await import("zod")).z.any(),
   manualDispatchSchema: (await import("zod")).z.any(),
 }));
 const mail = await import("../functions/invoice-mail.ts");
-const call = (fn: unknown, data: unknown) =>
-  Promise.resolve().then(() => (fn as (a: unknown) => unknown)({ data, context: { user: { id: "u", role: "vertrieb", name: "V" } } }));
+const call = (fn: unknown, data: unknown, role = "vertrieb") =>
+  Promise.resolve().then(() => (fn as (a: unknown) => unknown)({ data, context: { user: { id: "u", role, name: "V" } } }));
 
 describe("Belegversand durch „vertrieb“ (#607)", () => {
   beforeEach(() => vi.clearAllMocks());
-  it.each(["rechnung", "mahnung", "uebersicht", "ratenzahlung"])("„vertrieb“ versendet keine %s", async (kind) => {
+  it.each(["rechnung", "mahnung", "uebersicht", "ratenzahlung", "auftragsbestaetigung", "abrufbestaetigung"])("„vertrieb“ versendet keine %s", async (kind) => {
     await expect(call(mail.sendDocumentMail, { kind, id: "x", mail: {} })).rejects.toThrow("versendet der Inhaber");
     await expect(call(mail.getMailDraft, { kind, id: "x" })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
@@ -55,10 +58,14 @@ describe("Belegversand durch „vertrieb“ (#607)", () => {
 
   it("„vertrieb“ hakt Hinweise auf unzustellbare Angebote ab, nicht auf Rechnungen (#4222)", async () => {
     const bounceIds = ["b"];
-    await expect(call(mail.dismissUndeliveredMail, { kind: "rechnung", id: "x", bounceIds })).rejects.toThrow("versendet der Inhaber");
+    for (const kind of ["rechnung", "auftragsbestaetigung"])
+      await expect(call(mail.dismissUndeliveredMail, { kind, id: "x", bounceIds })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
     await call(mail.dismissUndeliveredMail, { kind: "angebot", id: "x", bounceIds });
-    expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds);
+    // Am Angebot steht auch der Hinweis zur Auftragsbestätigung auf Abruf, den hakt nur der Inhaber ab (#4386)
+    expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds, { ohneBestaetigungen: true });
+    await call(mail.dismissUndeliveredMail, { kind: "angebot", id: "x", bounceIds }, "inhaber");
+    expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds, { ohneBestaetigungen: false });
   });
 
   it.each([

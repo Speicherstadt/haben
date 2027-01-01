@@ -5,7 +5,7 @@ import { FORMAT_LABEL, type InvoiceFormat } from "../../../lib/invoice.ts";
 import { getContacts } from "../../../server/functions/contacts.ts";
 import { FilterLeiste, FilterSuche, useTextInAdresse, zaehlerText } from "../../../components/ListenFilter.tsx";
 import { textInAdresse } from "../../../lib/text-in-adresse.ts";
-import { Trait } from "../../../components/Status.tsx";
+import { Badge } from "../../../components/Status.tsx";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { MoreActionsMenu } from "../../../components/MoreActionsMenu.tsx";
 import { Field } from "../../../components/Field.tsx";
@@ -109,7 +109,7 @@ function KontaktTabelle() {
       {sorted.map((contact) => (
         <Link key={contact.id} to="/kontakte/$id" params={{ id: contact.id }} className="table-row contact-cols">
           <div style={{ minWidth: 0 }}>
-            <span className="row-title">{contact.name}</span> <Trait>{rolleText(contact)}</Trait> {contact.archivedAt && <Trait>archiviert</Trait>}
+            <span className="row-title">{contact.name}</span> <Badge>{rolleText(contact)}</Badge> {contact.archivedAt && <Badge>archiviert</Badge>}
             <NummerUndTags kundennummer={contact.kundennummer} tags={contact.tags} />
           </div>
           <div className="small muted ellipsis">

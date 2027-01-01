@@ -1,5 +1,5 @@
 import type { LayoutAngabe, LayoutDocumentType } from "@haben/core";
-import { kenntPflichtangabenFelder, type Letterhead, type PdfRequest } from "@haben/dokumente";
+import { kenntPflichtangabenFelder, type Letterhead, type PdfRequest, ZeichenFehler, zeichenFehler } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { mitBriefpapier } from "./briefpapier.ts";
@@ -83,18 +83,36 @@ async function eigenesPdf(layout: typeof schema.belegLayouts.$inferSelect, lette
     const briefkopf = { ...letterhead, ...(bilder ? { bilder } : {}) };
     return await renderer.renderPdf(await customLayoutJob(layout, dataForVersion(layout.schemaVersion, data), briefkopf, await fontsForRender(q)), date);
   } catch (error) {
-    throw new LayoutRenderError(
-      `Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}. Bitte unter Einstellungen › Beleggestaltung ein anderes wählen.`,
-    );
+    const meldung = `Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}. Bitte unter Einstellungen › Beleggestaltung ein anderes wählen.`;
+    throw zeichenFehler(error, data) ?? new LayoutRenderError(meldung);
   }
 }
 
 /**
- * Erzeugt ein PDF mit dem Layout der Belegart. build ist der Aufruf aus @haben/dokumente (etwa buildEInvoice); bei einem
- * eigenen Layout ruft es ihn zweimal: Der erste
- * Aufruf liefert die Daten (datenAbfangen), der zweite bekommt das PDF aus dem Render-Prozess.
+ * Setzt einen Beleg und versucht es einmal mit Ersatzzeichen, wenn eine Glyphe fehlt: Sie stehen nur für Texte, die niemand
+ * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente). Scheitert auch das, gilt dieser Fehler: Er nennt, was noch im
+ * Weg steht, etwa ein Zeichen in einem Text, der sich ändern lässt (#4573).
  */
+export async function mitErsatzversuch<Doc extends Letterhead, T>(doc: Doc, build: (doc: Doc) => T): Promise<Awaited<T>> {
+  try {
+    return await build(doc);
+  } catch (error) {
+    if (!(error instanceof ZeichenFehler)) throw error;
+    return await build({ ...doc, ersatzzeichen: true });
+  }
+}
+
+/** Setzt einen Beleg mit dem Layout der Belegart (setze), wenn nötig mit Ersatzzeichen (mitErsatzversuch) */
 export async function withCustomLayout<T>(type: LayoutDocumentType, letterhead: Letterhead, build: (letterhead: Letterhead) => T, q: Db | Tx = db): Promise<T> {
+  return mitErsatzversuch(letterhead, (briefkopf) => setze(type, briefkopf, build, q));
+}
+
+/**
+ * Erzeugt ein PDF mit dem Layout der Belegart. build ist der Aufruf aus @haben/dokumente (etwa buildEInvoice); bei einem
+ * eigenen Layout ruft setze es zweimal: Der erste Aufruf liefert die Daten (datenAbfangen), der zweite bekommt das PDF aus
+ * dem Render-Prozess.
+ */
+async function setze<T>(type: LayoutDocumentType, letterhead: Letterhead, build: (letterhead: Letterhead) => T, q: Db | Tx): Promise<Awaited<T>> {
   const layout = await customLayoutFor(type, letterhead.profil, q);
   if (!layout) {
     const mitLayout = await mitEingebautemLayout(type, letterhead, undefined, q);

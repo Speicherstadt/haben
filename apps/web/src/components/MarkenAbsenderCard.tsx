@@ -10,7 +10,7 @@ import { saveMarkenAbsender } from "../server/functions/markenprofile.ts";
 import { Field } from "./Field.tsx";
 import type { MarkenprofilOption } from "./MarkenprofilWahl.tsx";
 import { NoticeBanner } from "./NoticeBanner.tsx";
-import { Trait } from "./Status.tsx";
+import { Badge } from "./Status.tsx";
 
 interface Absender {
   mailFromAddress: string;
@@ -53,11 +53,11 @@ const HINWEISE = {
 
 const einleitung = (zugang: Zugang) =>
   zugang.managed
-    ? "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus. Die Absenderadresse gibt die Konfiguration der Instanz vor. Erinnerungen an Fristen behalten den Absender der Instanz."
-    : "Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Absender hinaus, über den Zugang oben. Erinnerungen an Fristen behalten den Absender von oben.";
+    ? "Rechnungen, Angebote, Auftragsbestätigungen und Mahnungen einer Marke gehen unter ihrem Namen hinaus. Die Absenderadresse gibt die Konfiguration der Instanz vor. Erinnerungen an Fristen behalten den Absender der Instanz."
+    : "Rechnungen, Angebote, Auftragsbestätigungen und Mahnungen einer Marke gehen unter ihrem Absender hinaus, über den Zugang oben. Erinnerungen an Fristen behalten den Absender von oben.";
 
 /**
- * Absender je Markenprofil (#245): Rechnungen, Angebote und Mahnungen einer Marke gehen unter ihrem Namen hinaus, über
+ * Absender je Markenprofil (#245): Rechnungen, Angebote, Auftragsbestätigungen und Mahnungen einer Marke gehen unter ihrem Namen hinaus, über
  * denselben Zugang. Die Karte steht erst da, wenn es mehrere Profile gibt oder eines schon einen eigenen Absender hat.
  */
 export function MarkenAbsenderCard({ profile, zugang, companyName }: { profile: Zeile[]; zugang: Zugang | null; companyName: string }) {
@@ -154,7 +154,7 @@ function AbsenderTabelle({
         {profile.map((row) => (
           <tr key={row.id}>
             <td>
-              {row.name} {row.isDefault && <Trait>Standard</Trait>}
+              {row.name} {row.isDefault && <Badge>Standard</Badge>}
               <div className="small muted" style={{ overflowWrap: "anywhere" }}>
                 {absenderText(row, firma)}
               </div>

@@ -30,6 +30,8 @@ export interface LegacyVatVoucher {
    * fehlt (Steuerarten nicht abgerufen, Kategorie unbekannt).
    */
   vatFields?: LegacyVatFields | null;
+  /** Einfuhrumsatzsteuer einer Ausgabe (Lexware Office, legacy-einfuhr.ts); steht ohne Steuer im Netto */
+  importVat?: Cents;
 }
 
 /** Kennzahlen einer eigenen Steuerart: Bemessungsgrundlage, Steuer (oft Steuer und Vorsteuer, z. B. Kz 47 und 67) und Satz */
@@ -76,6 +78,8 @@ export interface LegacyVatMonth {
   kz89: Cents;
   kz93: Cents;
   kz61: Cents;
+  /** Entstandene Einfuhrumsatzsteuer */
+  kz62: Cents;
   /** Ausgaben mit eigener Steuerart, § 13b oder innergemeinschaftlichem Erwerb, deren Kennzahlen Haben nicht kennt oder nicht abgerufen hat: netto, nur zur Information */
   otherPurchases: Cents;
 }
@@ -182,6 +186,7 @@ function emptyMonth(month: string): LegacyVatMonth {
     kz89: 0,
     kz93: 0,
     kz61: 0,
+    kz62: 0,
     otherPurchases: 0,
   };
 }
@@ -228,7 +233,10 @@ export function legacyVatByMonth(vouchers: LegacyVatVoucher[], versteuerung: Ver
     };
     const reductions = (voucher.reductions ?? []).map((r) => ({ date: r.date, shares: paidTaxShares(totals, -r.amount) }));
     if (voucher.direction === "ausgabe") {
-      addPurchase(at(voucher.date), voucher);
+      const month = at(voucher.date);
+      addPurchase(month, voucher);
+      // Nicht in addPurchase: Eine Minderung des Entgelts ändert die Steuer an den Zoll nicht
+      month.kz62 += voucher.importVat ?? 0;
       for (const r of reductions) {
         const net = r.shares.reduce((s, x) => s + x.base, 0);
         addPurchase(at(r.date), { ...voucher, net, tax: r.shares.reduce((s, x) => s + x.tax, 0) });

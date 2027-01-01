@@ -1,0 +1,2 @@
+ALTER TABLE "mail_log" ADD COLUMN "order_confirmation_id" uuid;--> statement-breakpoint
+ALTER TABLE "mail_log" ADD CONSTRAINT "mail_log_order_confirmation_id_order_confirmations_id_fk" FOREIGN KEY ("order_confirmation_id") REFERENCES "public"."order_confirmations"("id") ON DELETE no action ON UPDATE no action;

@@ -2,6 +2,7 @@ import { tabTitel } from "../../../lib/tab-titel.ts";
 import { deliveryStatus, formatCurrency } from "@haben/core";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ConfirmationInvoicesCard } from "../../../components/ConfirmationInvoicesCard.tsx";
+import { ConfirmationMailCard } from "../../../components/ConfirmationMailCard.tsx";
 import { DeliveryNotesCard } from "../../../components/DeliveryNotesCard.tsx";
 import { DeliveryStateCard } from "../../../components/DeliveryStateCard.tsx";
 import { DeliveryStatus } from "../../../components/DeliveryStatus.tsx";
@@ -13,7 +14,7 @@ import { useBereichAktiv } from "../../../lib/use-bereich.ts";
 import { getOrderConfirmationDetail } from "../../../server/functions/order-confirmations.ts";
 import auswertungenStyles from "../../../styles/auswertungen.css?url";
 
-/** Festgeschriebene Auftragsbestätigung mit ihren Lieferscheinen (#2479) und Rechnungen (#2828) */
+/** Festgeschriebene Auftragsbestätigung mit ihren Lieferscheinen (#2479), Rechnungen (#2828) und E-Mails (#4386) */
 export const Route = createFileRoute("/_app/auftragsbestaetigungen/$id")({
   loader: ({ params }) => getOrderConfirmationDetail({ data: params.id }),
   head: ({ loaderData }) => ({
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/_app/auftragsbestaetigungen/$id")({
 });
 
 function OrderConfirmationPage() {
-  const { confirmation, deliveryNotes, lines, invoices, blocked } = Route.useLoaderData();
+  const { confirmation, deliveryNotes, lines, invoices, blocked, mails, undelivered } = Route.useLoaderData();
   const schreiben = useBereichAktiv("rechnungserstellung");
   // Ausgeblendete Lieferscheine (Einstellungen › Bereiche) nehmen den Knopf mit; vorhandene bleiben sichtbar
   const lieferscheine = useBereichAktiv("/lieferscheine");
@@ -84,6 +85,7 @@ function OrderConfirmationPage() {
           </section>
           {lieferstand && <DeliveryNotesCard notes={deliveryNotes} quelle={{ confirmationId: confirmation.id }} canCreate={schreiben && lieferscheine} />}
           <ConfirmationInvoicesCard confirmationId={confirmation.id} lines={lines} invoices={invoices} canCreate={schreiben} blocked={blocked} />
+          <ConfirmationMailCard id={confirmation.id} mails={mails} undelivered={undelivered} />
         </div>
       </div>
       {/* Volle Breite: Neben dem PDF liefen lange Mengen und Einheiten aus der Karte */}

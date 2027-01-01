@@ -95,8 +95,8 @@ function unterGrenze(t: Record<string, string>, paare: [string, string[]][], gre
 const FLAECHEN = ["--ground", "--surface"];
 /** Schrift → Flächen, auf denen sie steht; jedes Paar braucht 4,5 : 1 */
 const PAARE: [string, string[]][] = [
-  ["--ink", [...FLAECHEN, "--accent-soft", "--accent-tint"]],
-  ["--ink-2", FLAECHEN],
+  // --hover: Filter-Chip unter dem Zeiger
+  ["--ink", [...FLAECHEN, "--accent-soft", "--accent-tint", "--hover"]],
   // --accent-soft: Nebentexte der gewählten Kontokachel
   ["--muted", [...FLAECHEN, "--accent-soft"]],
   ["--link", FLAECHEN],
@@ -164,6 +164,15 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
   it("Überfahren zeigt in Auswahl und Combobox dieselbe Fläche wie der aktive Eintrag", () => {
     const hover = css.match(/@media \(hover: hover\) \{ \.combobox-option:hover \{ background: ([^;]+); \} \}/)?.[1];
     expect(hover).toBe(block(".combobox-option.active").background);
+  });
+
+  // Als Link nähme ein Chip sonst unter dem Zeiger die Farbe von a:hover an
+  it("Filter-Chips behalten unter dem Zeiger ihre Schriftfarbe", () => {
+    expect(block(".chip:hover:not(:disabled, .active)").color).toBe(block(".chip").color);
+  });
+
+  it("Filter-Chips zeigen das Überfahren nur mit Maus, auf Touchgeräten bliebe die Fläche nach dem Tippen stehen", () => {
+    expect(css).toContain("@media (hover: hover) { .chip:hover:not(:disabled, .active) { background: var(--hover); } }");
   });
 
   it("erzwungene Farben: Der aktive Eintrag einer Auswahlliste behält eine Kontur", () => {

@@ -265,6 +265,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv (Postgres)", () => {
         "rechnungen/rechnungen.csv",
         `belege/2026-09-29_Mueller-Buero-GmbH-Filiale_${documentId.slice(0, 8)}.jpg`,
         "belege/belege.csv",
+        "belege/positionen.csv",
         "buchungen/journal.csv",
         "anlagen/anlagenverzeichnis.csv",
         "kasse/kassenbuch.csv",

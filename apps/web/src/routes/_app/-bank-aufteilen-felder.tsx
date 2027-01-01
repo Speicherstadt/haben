@@ -1,4 +1,4 @@
-import { direktMitKostenstelle, formatDecimal, NOTIZ_MAX_ZEICHEN, kontaktMitEmpfaenger } from "@haben/core";
+import { direktKostenstelleWaehlbar, formatDecimal, NOTIZ_MAX_ZEICHEN, kontaktMitEmpfaenger } from "@haben/core";
 import { DarlehenFelder, type DarlehenOptionen } from "../../components/DarlehenFelder.tsx";
 import { Field } from "../../components/Field.tsx";
 import { KategorieFelder, type KategorieOptionen } from "../../components/KategorieFelder.tsx";
@@ -81,6 +81,12 @@ export function TeilNotiz({ row, index, update }: { row: SplitRow; index: number
   );
 }
 
+/** Vorbelegung einer Zeile: beim Darlehen die des Darlehens, bei Privatem keine (#4523), sonst die des Kontos */
+export function vorgabeZu(row: SplitRow, kostenstellen: Data["kostenstellen"], darlehen: DarlehenOptionen, kostenVorgabe: BankKostenwahl) {
+  if (row.target === "darlehen") return darlehenVorgabe(kostenstellen, darlehen.loans, row.darlehen.loanId);
+  return row.target === "privat" ? {} : kostenVorgabe;
+}
+
 /** Weitere Angaben eines Teils je nach Ziel: Steuerart und Jahr, Darlehen oder Kategorie; über die ganze Breite der Zeile */
 export function ZielFelder({
   row,
@@ -104,6 +110,7 @@ export function ZielFelder({
   error: (feld: string) => string | undefined;
   update: (patch: Partial<SplitRow>) => void;
 }) {
+  const vorgabe = vorgabeZu(row, optionen.kostenstellen, optionen.darlehen, optionen.kostenVorgabe);
   if (row.target === "steuer")
     return (
       <div style={{ gridColumn: "1 / -1" }}>
@@ -120,7 +127,7 @@ export function ZielFelder({
           <BankKostenstellenWahl
             key={row.darlehen.loanId}
             kostenstellen={optionen.kostenstellen}
-            vorgabe={darlehenVorgabe(optionen.kostenstellen, optionen.darlehen.loans, row.darlehen.loanId)}
+            vorgabe={vorgabe}
             wert={row.kostenwahl ?? {}}
             onChange={(kostenwahl) => update({ kostenwahl })}
           />
@@ -145,10 +152,10 @@ export function ZielFelder({
         </div>
       )}
       <DirektkontoWahl konto={direktkonto(row, amount, optionen.konten)} onChange={(ownAccountId) => update({ ownAccountId })} />
-      {direktMitKostenstelle(row.target) && (
+      {direktKostenstelleWaehlbar(row.target) && (
         <BankKostenstellenWahl
           kostenstellen={optionen.kostenstellen}
-          vorgabe={optionen.kostenVorgabe}
+          vorgabe={vorgabe}
           wert={row.kostenwahl ?? {}}
           onChange={(kostenwahl) => update({ kostenwahl })}
         />

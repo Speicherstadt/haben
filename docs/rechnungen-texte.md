@@ -48,7 +48,7 @@ Rechnungen und Auftragsbestätigungen aus einem Angebot, einer Bestätigung oder
 | Rechnung, Angebot | Kopftext des neuen Entwurfs | Fußtext des neuen Entwurfs |
 | Mahnung, je Stufe (Zahlungserinnerung, 1. Mahnung, letzte Mahnung) | Einleitung der Stufe, mit Anrede | Schluss der Stufe |
 | Auftragsbestätigung | Kopftext im Formular und aus einem Angebot | Fußtext im Formular und aus einem Angebot |
-| Lieferschein | – | Fußtext des neuen Entwurfs |
+| Lieferschein | Kopftext des neuen Entwurfs | Fußtext des neuen Entwurfs |
 
 - Je Belegart und Art gibt es einen Standard, bei der Mahnung je Stufe. Ein neuer Standard löst den bisherigen ab; ein archivierter Baustein ist keiner mehr.
 - Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) wählst du unter **Markenprofil**, ob der Standard für alle Marken oder nur für ein Profil gilt.

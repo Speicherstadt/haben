@@ -51,6 +51,16 @@ describe.skipIf(!testDatabaseUrl)("Als versendet markieren (Postgres)", () => {
     expect(await markierung()).toMatchObject({ channel: "post" });
   });
 
+  it.each([
+    ["sending", null, /gerade gesendet/],
+    ["unresolved", "offen", /ungeklärt/],
+  ] as const)("bei %s nennt der Konflikt den Grund", async (status, note, meldung) => {
+    await planen();
+    await u.sql`update scheduled_mails set status = ${status}, note = ${note}`;
+    await expect(markieren()).rejects.toMatchObject({ code: "conflict", message: expect.stringMatching(meldung) });
+    expect(await markierung()).toBeUndefined();
+  });
+
   it("weist ein Datum in der Zukunft, Entwürfe und Stornos ab", async () => {
     await expect(markieren({ sentOn: "2026-05-16" })).rejects.toThrow(/Zukunft/);
     const entwurf = await u.rechnungen.createDraft(actor, {

@@ -119,7 +119,7 @@ export {
   type ManualEntryInput,
 } from "./manual.ts";
 export { bucheBargruendung, gebuchteBargruendung, hatBuchungen, offeneEinlage } from "./gruendung.ts";
-export { periodReported, vatPeriodsOf } from "./gemeldet.ts";
+export { periodReported, vatPeriodsOf, VoranmeldungFrage } from "./gemeldet.ts";
 export { createPauschale, listPauschalen, pauschaleInputSchema, reversePauschale } from "./pauschalen.ts";
 export { jahrespauschaleBetrag, kost1DerPauschale, tagespauschaleAusschluss } from "./pauschalen-ausschluss.ts";
 export {

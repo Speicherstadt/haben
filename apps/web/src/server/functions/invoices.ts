@@ -130,7 +130,9 @@ export const getInvoiceSummary = createServerFn({ method: "GET" })
         // Ein Zahlungsdienstleister steht hier weiter ohne Stand; ein Bankkonto wie auf seiner Karte (#2735)
         balance: a.purpose === "zahlungsdienstleister" ? (a.lastImport?.closingBalance ?? null) : bankkontoStand(a),
         balanceDate: a.lastImport?.periodTo ?? null,
-        /** Der Stand ist kein Endsaldo eines Imports, sondern Anfangsbestand plus Umsätze (#2735) */
+        /** Nennt der neueste Import keinen Kontostand: woher der Stand kommt (#4343) */
+        bankstand: a.letzterBankstand,
+        /** Der Stand ist kein Endsaldo der Bank, sondern Anfangsbestand plus Umsätze (#2735) */
         balanceFromOpening: a.lastImport?.closingBalance == null && a.providerOpening !== null,
       })),
     };
@@ -245,6 +247,7 @@ export const getInvoiceDetail = createServerFn({ method: "GET" })
             open: listed.open,
             settledOn: listed.settledOn,
             cancelledBy: listed.cancelledBy,
+            aufgehobenDurch: listed.aufgehobenDurch,
             correctsNumber: listed.correctsNumber,
             raten: listed.raten,
           }

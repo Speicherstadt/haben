@@ -278,7 +278,7 @@ test("Umzug: laufenden Abruf abbrechen und Verbindung entfernen fragen nach", as
   const abbruch = page.getByRole("button", { name: "Abbrechen", exact: true });
   await abbruch.click();
   await expect(rueckfrage("Abruf abbrechen?")).toContainText("neu starten");
-  await expect(rueckfrage("Abruf abbrechen?")).toContainText("übersprungen");
+  await expect(rueckfrage("Abruf abbrechen?")).toContainText("Schon Übernommenes bleibt");
   let abgebrochen = false;
   page.on("request", (anfrage) => {
     if (anfrage.method() === "POST" && anfrage.url().includes("_serverFn") && anfrage.postData()?.includes(lauf!.id)) abgebrochen = true;

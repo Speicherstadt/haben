@@ -45,6 +45,7 @@ Unter **Einstellungen › Beleggestaltung › Logo und Blatt** oder über das Za
 | Kundennummer | Nur auf dem Blatt; das XML der E-Rechnung nennt sie weiter |
 | Artikelnummer | Spalte „Art.-Nr.“, sobald eine Position eine Nummer hat; nur auf dem Blatt, das XML der E-Rechnung nennt sie weiter (bei einer Position ohne Preis in der Beschreibung ihrer Pauschale) |
 | Spalte USt je Position | Entfällt nur, wenn alle Positionen denselben Steuersatz haben; bei mehreren Sätzen bleibt sie stehen |
+| Empfangsbestätigung auf Lieferscheinen | Satz und Linie für Datum und Unterschrift unter den Positionen, ab Werk an; nur unter **Einstellungen**, nicht in der Vorschau |
 
 In den eingebauten Layouts bleiben lange Bezeichnungen und Beschreibungen in der Positionsspalte. URLs und Dateinamen brechen bevorzugt nach Punkten, Schrägstrichen, Bindestrichen oder dem @-Zeichen um. Nur wenn ein Teil allein zu breit ist, wird er innerhalb des Teils umgebrochen.
 

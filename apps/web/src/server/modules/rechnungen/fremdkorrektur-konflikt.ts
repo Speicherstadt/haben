@@ -1,5 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
+import { nummerGleich } from "./fremdrechnung-zeichen.ts";
 
 /**
  * Was in Haben gegen einen Storno oder eine Korrektur zu einer Rechnung vor dem Start spricht (#2911): Die Nummer der
@@ -9,7 +10,7 @@ import { schema, type Db, type Tx } from "../../db/index.ts";
  */
 export async function korrekturVorStartKonflikt(q: Db | Tx, nummer: string, rechnungNummer: string): Promise<string | null> {
   const inv = schema.invoices;
-  const vorhanden = (n: string) => or(eq(inv.number, n), and(eq(inv.externalSource, schema.FREMDSYSTEM), eq(inv.externalId, n)));
+  const vorhanden = (n: string) => or(nummerGleich(inv.number, [n]), and(eq(inv.externalSource, schema.FREMDSYSTEM), nummerGleich(inv.externalId, [n])));
   const [schonDa] = await q.select({ id: inv.id }).from(inv).where(vorhanden(nummer)).limit(1);
   if (schonDa) return `Die Nummer ${nummer} gibt es in Haben schon.`;
   const [rechnung] = await q

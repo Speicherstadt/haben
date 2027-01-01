@@ -93,7 +93,8 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Personenkonten aus Kunden- und Lieferan
     await anlegen("Später GmbH", { isSupplier: true, lieferantennummer: "99999" });
     const id = await anlegen("Ohne GmbH", { isSupplier: true });
     expect(await nummern(kreditor(id))).toEqual([99999]);
-  });
+    // Fast 30.000 belegte Nummern: auf einem langsamen CI-Rechner reichen 5 s nicht
+  }, 30_000);
 
   it("lässt schon vergebene Nummern stehen", async () => {
     const id = await anlegen("Muster GmbH", { kundennummer: "10023", debitorNr: 10001 });

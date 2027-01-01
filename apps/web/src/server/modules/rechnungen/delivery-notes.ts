@@ -1,4 +1,4 @@
-import { DELIVERY_NOTE_FOOTER_MAX, type Delivery, deliveryRemainder, inMillis, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
+import { DELIVERY_NOTE_FOOTER_MAX, DELIVERY_NOTE_INTRO_MAX, type Delivery, deliveryRemainder, inMillis, LINE_DETAIL_MAX, LINE_QUANTITY_MAX } from "@haben/core";
 import { buildDeliveryNotePdf } from "@haben/dokumente";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -39,6 +39,8 @@ const lineSchema = z.strictObject({
 export const deliveryNoteDraftSchema = z.strictObject({
   issueDate: date,
   deliveryDate: date,
+  /** Kopftext über den Positionen; fehlt = bleibt, neu der Standard-Textbaustein */
+  intro: z.string().max(DELIVERY_NOTE_INTRO_MAX).optional(),
   note: z.string().max(DELIVERY_NOTE_FOOTER_MAX),
   /** fehlt = bleibt, null = die des Kunden */
   deliveryAddress: deliveryAddressSchema.nullable().optional(),
@@ -134,6 +136,7 @@ export const withDetail = (text: string, added: string | undefined) => (added ? 
 export interface NewDeliveryNote {
   issueDate?: string;
   deliveryDate?: string;
+  intro?: string;
   note?: string;
   /** fehlt = die der Bestätigung, null = die des Kunden */
   deliveryAddress?: z.output<typeof deliveryAddressSchema> | null;
@@ -159,7 +162,7 @@ export async function createDeliveryNoteDraft(
     if (existing) return { id: existing, created: false };
     const { confirmation, order } = await orderState(tx, confirmationId);
     if (input.lines) checkLines(order, input.lines);
-    const { fuss } = await standardTexte("lieferschein", confirmation.document.seller.profil?.id, tx);
+    const { kopf, fuss } = await standardTexte("lieferschein", confirmation.document.seller.profil?.id, tx);
     const doc = confirmation.document;
     const [row] = await tx
       .insert(drafts)
@@ -167,6 +170,7 @@ export async function createDeliveryNoteDraft(
         orderConfirmationId: confirmationId,
         issueDate: input.issueDate ?? today,
         deliveryDate: input.deliveryDate ?? doc.serviceTo ?? doc.serviceFrom ?? today,
+        intro: input.intro ?? kopf,
         note: input.note ?? fuss,
         lines: input.lines ?? order.map((line) => ({ position: line.position, quantity: deliveryRemainder(line.quantity, line.delivered) })),
         deliveryAddress: input.deliveryAddress === undefined ? (doc.deliveryAddress ?? null) : input.deliveryAddress,
@@ -216,10 +220,11 @@ export async function createFreeDeliveryNoteDraft(
   return withActor(actor, async (tx) => {
     const existing = await vorhandenZurReferenz(tx, reference);
     if (existing) return { id: existing, created: false };
-    const { fuss } = await standardTexte("lieferschein", null, tx);
+    const { kopf, fuss } = await standardTexte("lieferschein", null, tx);
     const { lines, ...values } = freeDeliveryNoteDraftSchema.parse({
       issueDate: today,
       deliveryDate: today,
+      intro: kopf,
       note: fuss,
       deliveryAddress: null,
       contactId: null,
@@ -286,6 +291,7 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
     date: draft.issueDate,
     deliveryDate: draft.deliveryDate,
     serviceFrom: doc.serviceFrom ?? null,
+    serviceTo: doc.serviceTo ?? null,
     seller: doc.seller,
     buyer: doc.buyer,
     contactId: confirmation.contactId,
@@ -302,7 +308,7 @@ export async function draftContent(q: Db | Tx, draft: Draft) {
       subtotalAfter: line.subtotalAfter ?? false,
     })),
   };
-  const content = await deliveryNoteContent(q, "auftragsbestaetigung", base, draft.note);
+  const content = await deliveryNoteContent(q, "auftragsbestaetigung", base, draft);
   // Die Positionen behalten die Nummer der Bestätigung; über sie zählt die Lieferung
   // Den angehängten Text behält die Zeile auch für sich, damit die REST-API zeigt, was sie angehängt hat
   const lineOf = (i: number) => {

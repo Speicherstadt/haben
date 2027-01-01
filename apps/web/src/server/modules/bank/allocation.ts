@@ -12,7 +12,6 @@ import {
   type LohnZahlung,
   lohnZahlungKonto,
   directPosting,
-  direktMitKostenstelle,
   privatKontoPosting,
   exchangeDifferenceBankPosting,
   directBookingText,
@@ -28,7 +27,6 @@ import { withActor } from "../../db/actor.ts";
 import { openBooks, post } from "../buchhaltung/index.ts";
 import type { Tx } from "../../db/index.ts";
 import { offeneLohnverbindlichkeit, sperreLohnzahlung } from "../lohn/index.ts";
-import { loadCostCenterCodes, ohneSphaere, SPHAERE_ANLEGEN } from "../kostenstellen/index.ts";
 import { assertUstvaOffen, freigabeNachziehen } from "../umsatzsteuer/index.ts";
 import { kontierungSteuerzahlung, sperreSteuerrueckstellung, steuerangabeSchema, steuerbuchung } from "./steuerzahlung.ts";
 import { darlehenBuchung, loanPartSchema } from "./darlehen.ts";
@@ -46,7 +44,9 @@ import {
   type Zuordnungsziel,
 } from "./payment-booking.ts";
 import { addNote, noteSchema } from "./allocation-notes.ts";
+import { buchungsKostenstellen, pruefeSphaere } from "./allocation-kostenstellen.ts";
 import { reassignmentSource } from "./allocation-reassignment.ts";
+import { stammtAusBuchungsregel } from "./regel-herkunft.ts";
 
 /**
  * Buchungszeilen eines Umsatzes auf das Geldkonto seines Kontos (geldkonto): die Bank (1200/1800), ein eigenes
@@ -107,8 +107,8 @@ async function assertLohnOffen(tx: Tx, kind: LohnZahlung, amount: Cents, kontenr
     `Auf Konto ${konto} ist nichts offen. Lohnzahlungen lassen sich erst zuordnen, wenn eine Lohnabrechnung festgeschrieben ist (Personal › Lohn).`,
   );
 }
-
 const allocationOptionsSchema = z.object({
+  regelId: z.uuid().nullish(),
   reassignsId: z.uuid().nullish(),
   partnerNumber: gbrPartnerNumberSchema.optional(),
   kost1Id: z.uuid().nullish(),
@@ -195,33 +195,6 @@ export const PRIVAT_NICHT_BUCHBAR =
 const AUFLADUNG_NICHT_BUCHBAR =
   "In GmbH und UG ist eine Aufladung kein Aufwand, sondern eine Forderung an den Anbieter; die Zuordnungsart ist dort nicht möglich.";
 
-async function buchungsKostenstellen(tx: Tx, bank: LockedTransaction, { kind, kost1Id, kost2Id }: Part & z.infer<typeof allocationOptionsSchema>) {
-  // Beim Darlehen gilt die Vorgabe des Darlehens statt der des Kontos (darlehenBuchung, #3672)
-  if (kind === "darlehen") return undefined;
-  if (!direktMitKostenstelle(kind)) {
-    if (kost1Id || kost2Id) throw new BankError("Kostenstellen sind hier nur für direkt gebuchte Einnahmen und Ausgaben möglich.");
-    return undefined;
-  }
-  const auswahl = await loadCostCenterCodes(tx, { kost1Id, kost2Id });
-  const kost1 = kost1Id === undefined ? bank.standardKost1 : auswahl.kost1;
-  const kost2 = kost2Id === undefined ? bank.standardKost2 : auswahl.kost2;
-  return kost1 || kost2 ? { kost1, kost2 } : undefined;
-}
-
-/** Direkt gebuchter Aufwand und Ertrag braucht eine Sphäre (#3325), gewählt oder als Vorgabe am Konto */
-async function pruefeSphaere(
-  tx: Tx,
-  company: Awaited<ReturnType<typeof openBooks>>,
-  bank: LockedTransaction,
-  { kind, kost1Id }: Part & z.infer<typeof allocationOptionsSchema>,
-  teil?: number,
-) {
-  if (!direktMitKostenstelle(kind)) return;
-  const ort = `${teil ? `Teil ${teil}: ` : ""}${kind === "gebuehren" ? "Gebühr" : "Direktbuchung"}`;
-  const problem = await ohneSphaere(tx, company, [{ ort, kost1Id: kost1Id === undefined ? bank.standardKost1Id : kost1Id }]);
-  if (problem) throw new BankError(`${problem}. Wähle eine KOST1 mit Sphäre oder hinterlege sie am Bankkonto unter „Name und Zweck“. ${SPHAERE_ANLEGEN}.`);
-}
-
 /**
  * Bucht einen Teil eines Umsatzes auf Rechnung, Beleg oder eine Buchung ohne Beleg. Der Betrag trägt das Vorzeichen,
  * mit dem er das Konto bewegt; geprüft wird hier nur gegen das Ziel (offener Betrag der Rechnung bzw. des Belegs).
@@ -293,6 +266,7 @@ export async function bookPart(
   if (bank.purpose === "privat") lines = privatKontoPosting(lines, part.amount, company.kontenrahmen, company.rechtsform);
 
   const kind = part.kind === "ustva" ? "ustVorauszahlung" : part.kind === "ruecklastschrift" ? "invoice" : part.kind;
+  const fromRule = part.kind === "kategorie" && (optionen.fromRule ?? (await stammtAusBuchungsregel(tx, bank, part.amount, part.kategorie, part.regelId)));
   const [allocation] = await insertAllocation(
     tx,
     {
@@ -302,6 +276,7 @@ export async function bookPart(
       splitId,
       date: source?.date,
       reassignsId: source?.id,
+      fromRule,
       ...target,
     },
     optionen.ausfall,

@@ -54,6 +54,20 @@ Trägt die Rechnung eine Nummer in deinem [Nummernformat](einrichtung-nummern.md
 
 Die Nummer bleibt, wie sie auf der Rechnung steht, auch mit `/` oder `\` (`RE-2026/0042`). In Dateinamen von Download, E-Mail-Anhang und Jahresarchiv wird daraus `-` (`RE-2026-0042`).
 
+Nur unsichtbare Zeichen nimmt Haben heraus und weist darauf hin: `2026-007` mit einem Leerzeichen ohne Breite dahinter ist dieselbe Nummer wie `2026-007`.
+
+### Zeichen, die Haben nicht drucken kann
+
+Steht ein [Zeichen, das Haben nicht drucken kann](rechnungen-festschreiben.md#zeichen-die-haben-nicht-drucken-kann), etwa ein chinesisches, in Rechnungsnummer, Bestellnummer, Auftragsnummer oder Kundenname, nennt Haben beides und übernimmt die Rechnung erst, wenn du es geändert hast. Mit [eigenen Schriften](belegvorlagen-hochladen.md#eigene-schriften) kannst du trotzdem übernehmen, denn eine davon kann das Zeichen enthalten.
+
+Ein Storno oder eine Korrektur aus dem Fremdsystem übernimmt Haben auch mit solchen Zeichen, sonst ließe sich die Rechnung nicht aufheben.
+
+Eine früher so übernommene Rechnung lässt sich in Haben stornieren: Im PDF des Stornos steht `□` für jedes Zeichen, das der Schrift IBM Plex Sans fehlt, die E-Rechnung darin nennt den genauen Text. Bei einer Korrektur gilt das für Nummer und Kunde der Rechnung; Positionen und Bestellnummer änderst du im Entwurf.
+
+[Mahnung](rechnungen-mahnen.md), [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden), [Vereinbarung über Ratenzahlung](rechnungen-raten.md#ratenzahlung) und [Lieferschein](lieferscheine.md#aus-einer-rechnung) nennen eine solche Rechnung ebenfalls mit `□`, auch eine aus dem [Umzug](#übernommene-rechnungen-aus-dem-umzug); der GiroCode der Mahnung enthält die genaue Nummer.
+
+Steht das Zeichen in Name oder Anschrift des Kontakts, in Einleitung oder Schluss der Mahnung oder in einer Position des Lieferscheins, entsteht der Beleg nicht, und Haben nennt Zeichen und Stelle. Ändere es dort.
+
 ## Mehrere auf einmal
 
 Unter **Ausgangsrechnung hochladen** wählst du bis zu 50 Dateien (PDF oder XML) oder ziehst sie auf die Dateiauswahl.
@@ -137,7 +151,7 @@ Eine eingebettete E-Rechnung muss zu deinen Angaben passen.
 | Fremdwährung, Anzahlungsrechnung (ohne E-Rechnung musst du sie selbst erkennen), Betrag 0 € oder Steuersätze außer 19 %, 7 % und 0 % | von Hand im Editor erfassen |
 | Margenbesteuerung (§ 25 UStG), Dreiecksgeschäft, § 13b außer Bauleistung, steuerpflichtige und steuerfreie Positionen auf einer Rechnung | von Hand im Editor erfassen |
 | Steuer lässt sich nicht centgenau aus Netto je Satz nachbilden | Beträge wie auf der Rechnung prüfen; sonst von Hand erfassen |
-| Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen | Nummer im Fremdsystem ändern |
+| Nummer gibt es schon, eigene oder fremde, oder sie enthält Steuerzeichen oder [nicht druckbare Zeichen](#zeichen-die-haben-nicht-drucken-kann) | Nummer im Fremdsystem ändern |
 | Zahlungsziel über 365 Tage oder Datei über 20 MB | Angaben bzw. Datei anpassen |
 | Mit Sphären keine KOST1 mit Sphäre | unter **Kostenstellen** wählen, vorher bei Bedarf anlegen |
 

@@ -423,12 +423,16 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   const fusstext = entwurf.getByLabel("Fußtext unter den Positionen");
   if (!(await fusstext.isVisible())) await entwurf.getByRole("button", { name: "Fußtext hinzufügen" }).click();
   await fusstext.fill("Bitte nach dem Test zurücksenden.");
+  const kopftext = entwurf.getByLabel("Kopftext über den Positionen");
+  if (!(await kopftext.isVisible())) await entwurf.getByRole("button", { name: "Kopftext hinzufügen" }).click();
+  await kopftext.fill("Ihr Abruf 4711");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await gehe(page, new URL(page.url()).pathname);
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Hannover");
   await expect(entwurf.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Seriennummer 4711\nRückgabe bis Monatsende");
   await expect(fusstext).toHaveValue("Bitte nach dem Test zurücksenden.");
+  await expect(kopftext).toHaveValue("Ihr Abruf 4711");
   const pdf = await page.request.get(`${new URL(page.url()).pathname.replace("/lieferscheine/", "/api/dokument/lieferschein/")}`);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);

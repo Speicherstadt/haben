@@ -7,7 +7,7 @@ description: >-
 
 # E-Mail-Versand
 
-Für [Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen per E-Mail](rechnungen-versenden.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](einrichtung-email-microsoft.md#e-mail-über-microsoft-365).
+Für [Rechnungen, Angebote, Auftragsbestätigungen, Mahnungen und Übersichten offener Rechnungen per E-Mail](rechnungen-versenden.md#per-e-mail-versenden) braucht Haben einen E-Mail-Zugang über SMTP oder, für Postfächer in Microsoft 365, über [Microsoft Graph](einrichtung-email-microsoft.md#e-mail-über-microsoft-365).
 
 Wenn die Instanz den Zugang nicht [vorgibt](#zugang-der-instanz), trägst du ihn unter **Einstellungen › E-Mail › E-Mail-Versand** ein:
 
@@ -43,7 +43,7 @@ Tenant, Client, Fingerabdruck und Postfach stehen im Audit-Log, sie sind keine G
 
 ## Signatur
 
-In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot (auch beim Nachfassen), Mahnung, [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) oder [Ratenzahlung](rechnungen-raten.md#ratenzahlung) steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe.
+In der Karte **Signatur** hinterlegst du einmal, was unter jeder E-Mail mit Rechnung, Angebot (auch beim Nachfassen), Auftragsbestätigung, Mahnung, [Übersicht offener Rechnungen](rechnungen-raten.md#offene-rechnungen-senden) oder [Ratenzahlung](rechnungen-raten.md#ratenzahlung) steht, etwa Name, Telefon und Website. Es ist reiner Text ohne Platzhalter, für deutsche und englische E-Mails derselbe.
 
 Was du dort einträgst, nimm aus den **E-Mail-Vorlagen** heraus, sonst steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen; steht der in der Signatur, leg eine eigene Vorlage ohne ihn an.
 
@@ -82,7 +82,7 @@ Bei SSO trägst du den Empfänger vor dem ersten Test ein. Fristerinnerungen und
 
 ## Absender je Marke
 
-Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) gehen Rechnungen, Angebote, Mahnungen und Übersichten offener Rechnungen unter dem Absender ihrer Marke hinaus, über denselben Zugang.
+Mit mehreren [Markenprofilen](beleggestaltung-marken.md#markenprofile) gehen Rechnungen, Angebote, Auftragsbestätigungen, Mahnungen und Übersichten offener Rechnungen unter dem Absender ihrer Marke hinaus, über denselben Zugang.
 
 In der Karte **Absender je Markenprofil** trägst du je Profil **Absender**, **Absendername** und **Antworten an** ein; was leer bleibt, kommt aus dem E-Mail-Versand. Das Versandformular nennt den Absender der Marke, die **Blindkopie an mich** geht an ihn.
 

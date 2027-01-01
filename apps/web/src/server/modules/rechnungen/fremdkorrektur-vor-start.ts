@@ -1,6 +1,6 @@
 import { land } from "../../../lib/land.ts";
 import { formatEuro, kalenderjahr, leistungsdatum, outgoingTaxIssues, type Versteuerung } from "@haben/core";
-import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
+import type { IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -11,6 +11,7 @@ import { sellerIssues, versteuerungForYear, type Company } from "../stammdaten/i
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
 import { referenzenDerDatei, weitereReferenzenDerDatei } from "./fremdrechnung-referenzen.ts";
 import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
+import { leseFremdeERechnung } from "./fremdrechnung-zeichen.ts";
 import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 import { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur, type KorrekturBehandlung } from "./fremdkorrektur-pruefung.ts";
@@ -41,7 +42,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 export const korrekturVorStartSchema = z.object({
   contactId: z.uuid(),
-  /** Nummer der Korrektur im Fremdsystem; sie bleibt unverändert */
+  /** Nummer der Korrektur im Fremdsystem */
   number: fremdNummerSchema,
   issueDate: z.iso.date(),
   /** Im alten Programm bezahlt: Nur dann bucht Haben, sonst lehnt es ab (ablegen statt übernehmen) */
@@ -112,7 +113,7 @@ export async function korrekturVorStartVorschlag(xml: IncomingInvoice, company: 
 /** Die E-Rechnung; ohne lesbare lehnt Haben ab: Nur sie belegt Bezug (BT-25, BT-26), Steuerkategorie und Beträge */
 export async function leseKorrekturVorStart(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
   assertOriginal(file.bytes);
-  const read = await readEInvoice(file).catch(() => null);
+  const read = await leseFremdeERechnung(file).catch(() => null);
   if (!read)
     throw new InvoiceError(
       "Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei).",

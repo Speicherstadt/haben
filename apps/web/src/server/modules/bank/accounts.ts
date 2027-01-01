@@ -19,6 +19,7 @@ import { type Db, db, schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql, echterImport } from "../../db/bank-open.ts";
 import { today } from "../../today.ts";
 import { anfangsbestandEintragen, anfangsbestandMoeglich, anfangsbestandSchema, saldoAngaben } from "./dienstleister-saldo.ts";
+import { letzterBankstand } from "./letzter-bankstand.ts";
 import { nichtPrivat, zaehlePrivat } from "./privat-kennzeichnung.ts";
 import { bankLedgerIndexSchema, freierLedgerIndex, geldkontoAendern, geldkontoFest, neuesGeldkonto, neuesSachkontoPruefen } from "./sachkonto.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -96,6 +97,8 @@ export async function listAccounts() {
       return {
         ...account,
         lastImport: last ?? null,
+        /** Nur wenn der neueste Import keinen Kontostand nennt (#4343) */
+        letzterBankstand: last?.closingBalance === null && !dienstleister ? await letzterBankstand(account.id) : null,
         openCount,
         privateCount,
         hasTransactions: (gesamt?.n ?? 0) > 0,

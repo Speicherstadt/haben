@@ -25,6 +25,7 @@ const data = {
   number: null,
   issueDate: "2026-10-06",
   deliveryDate: "2026-10-07",
+  intro: "",
   note: "",
   contactId: "00000000-0000-4000-8000-000000000002",
   customer: "Bodenseewerft Bregenz GmbH",
@@ -53,9 +54,9 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
   expect(html).not.toContain("der Kunde sitzt in");
   expect(html).toContain('value="Bodenseewerft Bregenz GmbH"');
   expect(html).not.toContain("Bodenseewerft Bregenz GmbH bearbeiten");
-  // Fußtext wie in der Rechnung (#3119): leer hinter dem leisen Knopf, einen Kopftext gibt es nicht
+  // Kopf- und Fußtext wie in der Rechnung (#3119): leer hinter dem leisen Knopf
   expect(html).toContain("Fußtext hinzufügen");
-  expect(html).not.toContain("Kopftext");
+  expect(html).toContain("Kopftext hinzufügen");
   expect(html).not.toContain("Hinweis auf dem Lieferschein");
 });
 

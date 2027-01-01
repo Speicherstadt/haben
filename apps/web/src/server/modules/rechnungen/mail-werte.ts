@@ -11,15 +11,15 @@ import {
   zahlungslinkAdresse,
   recurrenceParts,
 } from "@haben/core";
-import { invoiceKindTitle, type Language, texts } from "@haben/dokumente";
+import { invoiceKindTitle, type Language, type NumberedConfirmationDocument, texts } from "@haben/dokumente";
 import type { schema } from "../../db/index.ts";
 import { kundenNamen } from "./beleg-platzhalter.ts";
 import { kaeuferLautBeleg } from "./sammelkontakt-empfaenger.ts";
 import { invoiceTitle } from "./invoice-document.ts";
 import { invoiceDocumentTotals } from "./invoice-taxes.ts";
 
-/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung, Angebot, Übersicht und Ratenzahlung, für den Versand (invoice-mail.ts, offene-rechnungen-mail.ts,
- * ratenzahlung-mail.ts) */
+/** Werte der Platzhalter in den E-Mail-Vorlagen von Rechnung, Mahnung, Angebot, Auftragsbestätigung, Übersicht und Ratenzahlung, für den Versand (invoice-mail.ts,
+ * order-confirmation-mail.ts, offene-rechnungen-mail.ts, ratenzahlung-mail.ts) */
 
 /** Gesamtbetrag in der Währung der Rechnung, wie auf dem PDF */
 export async function documentGross(invoice: typeof schema.invoices.$inferSelect): Promise<Cents> {
@@ -117,6 +117,24 @@ export function quoteValues(quote: typeof schema.quotes.$inferSelect): MailValue
     // Nur laufende Positionen (#4218): statt „0,00 €“ deren Bezeichnung mit Intervall
     betrag: quote.gross === 0 && quote.recurrence ? t.recurring.title(intervall(quote.recurrence, t)) : t.money(quote.gross),
     ...kundenNamen(quote.buyer),
+  };
+}
+
+/**
+ * Auftragsbestätigung (#4386) wie auf ihrem PDF: festgeschrieben mit eigener Nummer, auf Abruf mit der des Angebots und dem Tag der
+ * Annahme. Ohne Angebot bleiben dessen Nummer und Datum leer
+ */
+export function bestaetigungValues(
+  doc: Pick<NumberedConfirmationDocument, "number" | "issueDate" | "quoteReference" | "buyer" | "totals" | "language" | "currency">,
+): MailValues<"auftragsbestaetigung"> {
+  const t = texts(doc.language, doc.currency);
+  return {
+    nummer: doc.number,
+    datum: t.date(doc.issueDate),
+    betrag: t.money(doc.totals.gross),
+    angebotsnummer: doc.quoteReference?.number ?? "",
+    angebotsdatum: doc.quoteReference ? t.date(doc.quoteReference.issueDate) : "",
+    ...kundenNamen(doc.buyer),
   };
 }
 

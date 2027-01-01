@@ -1,4 +1,4 @@
-import { legacyNeutralSums, legacyVatByMonth } from "@haben/core";
+import { legacyNeutralSums, legacyVatByMonth, lexwareImportVat } from "@haben/core";
 import { datevYearSums } from "@haben/import";
 import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
@@ -164,6 +164,7 @@ function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets 
           taxType: v.taxType,
           taxSubType: v.taxSubType,
           vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),
+          importVat: v.source === "lexoffice" ? lexwareImportVat(v.categories) : 0,
         },
         ...lexware13bVouchers(v),
       ]),

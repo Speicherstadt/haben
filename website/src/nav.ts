@@ -475,6 +475,7 @@ export const nav: Nav = [
           ["bank-skonto", "Skonto und Restbeträge"],
           ["bank-vorschlaege", "Vorschläge"],
           ["bank-vorschlaege-ohne-rechnung", "Ohne Rechnung"],
+          ["bank-buchungsregeln", "Buchungsregeln"],
           ["bank-automatik", "Automatisch zuordnen"],
           ["bank-dauerbelege", "Dauerbelege und Abos"],
           ["bank-lastschriften", "Lastschriften"],
