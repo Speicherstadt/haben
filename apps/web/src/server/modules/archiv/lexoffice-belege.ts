@@ -32,8 +32,19 @@ export const IST_XRECHNUNG = sql<boolean>`coalesce(${schema.lexofficeVouchers.ra
   ${schema.lexofficeVouchers.raw}#>>'{web,document,voucher,electronicDocumentProfile}', '') ilike '%xrechnung%'`;
 
 type DateiEintrag = { role: "pdf" | "xml" | "anhang"; lexofficeFileId: string | null; file: LexFile };
-/** `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf */
-export type OffeneDatei = { voucherId: string; number: string; type: string; role: "pdf" | "xml" | "anhang"; fileId: string | null; vermerkt: boolean };
+/**
+ * `vermerkt`: Der Beleg trägt dazu schon einen Dateistand; sonst fällt sie bei diesem Lauf zum ersten Mal auf. `erledigt`: Der Beleg
+ * ist auch ohne sie vollständig, ein Fehler beim Nachfragen öffnet ihn nicht wieder (#4515).
+ */
+export type OffeneDatei = {
+  voucherId: string;
+  number: string;
+  type: string;
+  role: "pdf" | "xml" | "anhang";
+  fileId: string | null;
+  vermerkt: boolean;
+  erledigt?: boolean;
+};
 export type VermerkteDatei = OffeneDatei & { xrechnung: boolean; state: "abruf_fehlgeschlagen" | "anhang_fehlt"; message: string; createdAt: Date };
 /** Eintrag der Belegliste, soweit der Lauf ihn braucht */
 export type ListedVoucher = { id: string; type: string; number: string; contactName: string };
@@ -126,12 +137,23 @@ async function pruefeUnveraendert(client: LexofficeSource, item: { id: string; t
     throw new LexofficeError("Seit der Archivierung in Lexware Office geändert. Datei nach Prüfung von Hand nachreichen.");
 }
 
-/** XML eines Buchhaltungsbelegs, dessen frühere Sicherung keins enthielt (#4515) */
+/** Ungültiger Schlüssel und Abbruch gelten für den ganzen Lauf; den Abbruch meldet der Client mit Status 0 */
+const giltFuerDenLauf = (error: unknown) =>
+  (error instanceof LexofficeApiError && [0, 401, 403].includes(error.status)) || (error instanceof Error && error.name === "AbortError");
+
+/** XML eines Buchhaltungsbelegs, dessen frühere Sicherung keins enthielt (#4515); ein anderer Anhang, der nicht kommt, hält die Suche nicht auf */
 async function xmlEinesBelegs(client: LexofficeSource, id: string): Promise<LexFile | null> {
+  const fehler: unknown[] = [];
   for (const fileId of (await client.voucher(id)).files ?? []) {
-    const file = await client.file(fileId);
-    if (file.mimeType.includes("xml")) return file;
+    try {
+      const file = await client.file(fileId);
+      if (file.mimeType.includes("xml")) return file;
+    } catch (error) {
+      if (giltFuerDenLauf(error)) throw error;
+      fehler.push(error);
+    }
   }
+  if (fehler.length > 0) throw fehler[0];
   return null;
 }
 
@@ -187,12 +209,13 @@ export async function nachladenDateien(
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
   const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
   // Eine XRechnung hat ein XML, eine empfangene E-Rechnung mit diesem Vermerk auch; nennt die Quelle keins, fehlt es weiter (#4515)
-  const keinXml =
-    ohneAnhang.length > 0 && salesType !== null && istVermerkt("xml", null) && !offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
+  const xrechnung = offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
+  const keinXml = ohneAnhang.length > 0 && salesType !== null && istVermerkt("xml", null) && !xrechnung;
   // Ohne PDF hat die Quelle nie eine Datei der Rechnung genannt: Der Fehler gilt nur für diesen Lauf, der nächste fragt wieder
   const ohnePdf = offen.some((o) => o.role === "pdf" && !o.vermerkt) && !files.some((entry) => entry.role === "pdf");
   const nurDieserLauf = ohnePdf ? weiterhin[0] : undefined;
-  if (nurDieserLauf && files.length === 0) throw new LexofficeError(nurDieserLauf.message);
+  // Bei einer XRechnung ist das XML das Original und wird trotzdem gespeichert (#4515)
+  if (nurDieserLauf && !(xrechnung && files.length > 0)) throw new LexofficeError(nurDieserLauf.message);
   if (files.length === 0 && !keinXml && neu.length === 0) return false;
   // Ein XML und seine PDF-Ansicht teilen sich die Kennung: Fehlt eine davon weiter, ist die Datei nicht erledigt (#4515)
   const erledigt = files.filter((entry) => !weiterhin.some((datei) => datei.role === entry.role && datei.fileId === entry.lexofficeFileId));
@@ -233,10 +256,10 @@ export async function nachladenDateien(
   progress.files += angehaengt;
   // Was weiterhin fehlt, wird danach in einem eigenen Schritt vermerkt: mit dem jüngeren Zeitstempel bleibt der Beleg
   // offen, auch wenn eine der Dateien ankam (#1624)
-  // Das XML ist gespeichert, der Fehler beim PDF gehört trotzdem in diesen Lauf (#4515)
   if (nurDieserLauf) throw new LexofficeError(nurDieserLauf.message);
   // Ohne neuen Stand gelten die früheren Vermerke weiter; sonst käme mit jedem Lauf einer dazu (#4515)
-  const zuVermerken = erledigt.length > 0 || keinXml ? weiterhin : neu;
+  const istErledigt = (w: FehlendeDatei) => offen.some((o) => o.erledigt && o.role === w.role && o.fileId === w.fileId);
+  const zuVermerken = erledigt.length > 0 || keinXml ? weiterhin.filter((w) => !istErledigt(w)) : neu;
   if (zuVermerken.length > 0) await withActor(actor, (tx) => vermerkeFehlendeDateien(tx, voucherId, zuVermerken, { actor, importId }));
   return erledigt.length > 0 || angehaengt > 0;
 }
@@ -263,9 +286,7 @@ async function ladeDateien(
       // Eine Rechnung ohne E-Rechnung (406): nichts, was ein weiterer Abruf je nachholen könnte
       if (!file && role === "xml") ohneAnhang.push(role);
     } catch (error) {
-      // Ungültiger Schlüssel und Abbruch gelten für den ganzen Lauf; den Abbruch meldet der Client mit Status 0
-      if (error instanceof LexofficeApiError && [0, 401, 403].includes(error.status)) throw error;
-      if (error instanceof Error && error.name === "AbortError") throw error;
+      if (giltFuerDenLauf(error)) throw error;
       missing.push({ role, fileId, message: progressMessage(error) });
     }
   }

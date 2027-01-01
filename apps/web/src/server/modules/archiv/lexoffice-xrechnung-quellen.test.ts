@@ -94,6 +94,21 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     doc = { ...rest, files };
     item = { id: eingangId, voucherType: "purchaseinvoice", voucherStatus: "open", voucherNumber: PURCHASE.list.identificationNumber };
   };
+  const ausgang = (profil: string) => {
+    doc = {
+      id: ausgangId,
+      voucherStatus: "open",
+      voucherNumber: "RE0042",
+      voucherDate: "2025-03-10T00:00:00.000+01:00",
+      address: { name: "Muster GmbH" },
+      totalPrice: { currency: "EUR", totalNetAmount: 100, totalGrossAmount: 119, totalTaxAmount: 19 },
+      taxAmounts: [{ taxRatePercentage: 19, taxAmount: 19, netAmount: 100 }],
+      taxConditions: { taxType: "net" },
+      electronicDocumentProfile: profil,
+    };
+    item = { id: ausgangId, voucherType: "invoice", voucherStatus: "open", voucherNumber: "RE0042" };
+  };
+  const komplett = (file: string, accept: string) => (accept === "application/pdf" ? pdf(file) : xml(file));
   const ohneAnsicht = (file: string, accept: string) => (accept === "application/pdf" ? json({}, 500) : xml(file));
 
   beforeAll(async () => {
@@ -133,18 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
   });
 
   it("behält das XML einer XRechnung, auch wenn ihr PDF nicht kommt, und nennt den Fehler", async () => {
-    doc = {
-      id: ausgangId,
-      voucherStatus: "open",
-      voucherNumber: "RE0042",
-      voucherDate: "2025-03-10T00:00:00.000+01:00",
-      address: { name: "Muster GmbH" },
-      totalPrice: { currency: "EUR", totalNetAmount: 100, totalGrossAmount: 119, totalTaxAmount: 19 },
-      taxAmounts: [{ taxRatePercentage: 19, taxAmount: 19, netAmount: 100 }],
-      taxConditions: { taxType: "net" },
-      electronicDocumentProfile: "XRechnung",
-    };
-    item = { id: ausgangId, voucherType: "invoice", voucherStatus: "open", voucherNumber: "RE0042" };
+    ausgang("XRechnung");
     answer = () => json({}, 406);
     expect((await api()).status).toBe("anhang_fehlt");
     answer = (file, accept) => (accept === "application/xml" ? xml(file) : json({}, 500));
@@ -161,6 +165,52 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     expect(await api()).toMatchObject({ status: "anhang_fehlt", canAttachXml: true });
     answer = (file, accept) => (accept === "application/pdf" ? pdf(file) : xml(file));
     expect(await api()).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
+
+  it("fragt nach dem XML auch die übrigen Anhänge, wenn einer nicht kommt", async () => {
+    await eingang(["x", "a"]);
+    await web([PDF_DATEI]);
+    answer = (file, accept) => (file === "x" ? json({}, 500) : komplett(file, accept));
+    expect(await api()).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
+
+  it("fragt nicht weiter, wenn das fehlende XML als Anhang ankam", async () => {
+    await eingang(["a"]);
+    await web([]);
+    answer = komplett;
+    const fertig = await api();
+    expect(fertig.status).toBe("vollstaendig");
+    doc = { ...doc, voucherNumber: "GEÄNDERT" };
+    expect(await api()).toEqual(fertig);
+    expect((await lex.latestImport())!.progress).toMatchObject({ skipped: 1, failed: [] });
+  });
+
+  it("holt eine fehlende Ansicht auch nach, wenn eine Sicherung den Beleg inzwischen vervollständigt hat", async () => {
+    await eingang(["a", "c"]);
+    answer = (file, accept) => (file === "c" ? pdf(file) : ohneAnsicht(file, accept));
+    await api();
+    expect((await web([{ ...PDF_DATEI, text: pdfText("c") }, XML_DATEI])).status).toBe("vollstaendig");
+    answer = (file, accept) => (file === "c" ? pdf(file) : komplett(file, accept));
+    expect((await api()).rollen).toHaveLength(3);
+  });
+
+  it("vermerkt eine fehlende Ansicht neu, wenn der frühere Vermerk schon erledigt war", async () => {
+    await eingang(["a", "b"]);
+    answer = (file) => (file === "b" ? json({}, 500) : pdf(file));
+    await api();
+    await web([PDF_DATEI]);
+    answer = (file, accept) => (file === "a" ? pdf(file) : ohneAnsicht(file, accept));
+    expect((await api()).status).toBe("abruf_fehlgeschlagen");
+    answer = (file, accept) => (file === "a" ? pdf(file) : komplett(file, accept));
+    expect(await api()).toMatchObject({ status: "vollstaendig", rollen: ["anhang", "anhang", "anhang"] });
+  });
+
+  it("nennt eine Rechnung ohne Profil XRechnung nicht vollständig, wenn nur ihr XML kommt und das PDF scheitert", async () => {
+    ausgang("EN16931");
+    answer = () => json({}, 406);
+    await api();
+    answer = (file, accept) => (accept === "application/xml" ? xml(file) : json({}, 500));
+    expect((await api()).status).toBe("ohne_datei");
   });
 
   it("fragt die API nicht nach Dateien, die aus der Sicherung kamen", async () => {

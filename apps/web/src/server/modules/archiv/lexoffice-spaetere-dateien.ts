@@ -37,41 +37,50 @@ const key = (file: { role: string | null; fileId: string | null }) => `${file.ro
 
 /**
  * Was am Beleg hängt oder schon nachgeladen ist. Der Stand zählt mit, weil Sicherung und API dieselbe Datei verschieden nennen: Mit
- * gleichem Inhalt bekommt sie unter der zweiten Kennung keine eigene Zeile und käme sonst bei jedem Lauf erneut
+ * gleichem Inhalt bekommt sie unter der zweiten Kennung keine eigene Zeile und käme sonst bei jedem Lauf erneut. `nurXml`: Ein XML und
+ * seine PDF-Ansicht teilen sich die Kennung, hier ist bisher nur das XML da (#4515)
  */
-async function erledigteDateien(voucherId: string): Promise<Set<string>> {
+async function vorhandeneDateien(voucherId: string): Promise<{ done: Set<string>; nurXml: (k: string) => boolean }> {
   const { lexofficeVoucherFiles: f, legacyFileStates: s } = schema;
-  const attached = await db.select({ role: f.role, fileId: f.lexofficeFileId }).from(f).where(eq(f.voucherId, voucherId));
+  const attached = await db.select({ role: f.role, fileId: f.lexofficeFileId, mimeType: f.mimeType }).from(f).where(eq(f.voucherId, voucherId));
   const loaded = await db
     .select({ role: s.role, fileId: s.sourceFileId })
     .from(s)
     .where(and(eq(s.voucherId, voucherId), eq(s.state, "nachgeladen")));
-  return new Set([...attached, ...loaded].map(key));
+  const mitAnsicht = new Set([...attached.filter((a) => !a.mimeType.includes("xml")), ...loaded].map(key));
+  const done = new Set([...attached, ...loaded].map(key));
+  return { done, nurXml: (k) => done.has(k) && !mitAnsicht.has(k) };
 }
 
 /**
- * Was bei einem schon übernommenen Beleg abzufragen ist, `offen` sind die vermerkten Fehler, `ohneDateiId` hat ein Beleg ganz ohne
+ * Was bei einem schon übernommenen Beleg abzufragen ist, `vermerkt` sind die vermerkten Fehler, `ohneDateiId` hat ein Beleg ganz ohne
  * Datei. Rechnungen: PDF und XML. Sonst die Anhänge, die die Quelle heute nennt und die noch nicht am Beleg hängen; ein dort
  * ersetzter fällt damit weg.
  */
 export async function abzufragendeDateien(
   client: LexofficeSource,
   item: ListedVoucher,
-  offen: VermerkteDatei[],
+  vermerkt: VermerkteDatei[],
   ohneDateiId: string | undefined,
 ): Promise<OffeneDatei[]> {
-  const voucherId = ohneDateiId ?? offen[0]?.voucherId;
+  const voucherId = ohneDateiId ?? vermerkt[0]?.voucherId;
   if (!voucherId) return [];
+  const sales = isSalesType(item.type);
+  if (sales && !ohneDateiId) return vermerkt;
+  const offen = vermerkt.filter(await nochOffen(db, voucherId));
   // Dem Beleg fehlt nur sein XML: Andere Anhänge der Quelle sind unter deren Kennung womöglich schon da (#4515)
-  if (!ohneDateiId && offen.every((o) => o.role === "xml")) return offen;
-  const file = (role: OffeneDatei["role"], fileId: string | null): OffeneDatei =>
-    offen.find((o) => o.role === role && o.fileId === fileId) ?? { voucherId, number: item.number, type: item.type, role, fileId, vermerkt: false };
-  const done = await erledigteDateien(voucherId);
-  // Ein XML und seine PDF-Ansicht teilen sich die Kennung: Fehlt laut Vermerk noch eine davon, zählt die andere nicht als erledigt (#4515)
-  const stillOpen = new Set(offen.filter(await nochOffen(db, voucherId)).map(key));
-  const pending = (files: OffeneDatei[]) => files.filter((f) => stillOpen.has(key(f)) || !done.has(key(f)));
-  if (isSalesType(item.type)) return ohneDateiId ? pending([file("pdf", null), file("xml", null)]) : offen;
-  const named = storableText((await client.voucher(item.id)).files ?? []);
-  if (named.length === 0) return offen;
-  return pending(named.map((fileId) => file("anhang", fileId)));
+  if (!ohneDateiId && offen.length > 0 && offen.every((o) => o.role === "xml")) return offen;
+  const named = sales ? [] : storableText((await client.voucher(item.id)).files ?? []);
+  if (!sales && named.length === 0) return offen;
+  const { done, nurXml } = await vorhandeneDateien(voucherId);
+  const abfrage = (role: OffeneDatei["role"], fileId: string | null): OffeneDatei[] => {
+    const k = key({ role, fileId });
+    const fehlt = offen.find((o) => key(o) === k);
+    if (fehlt) return [fehlt];
+    if (!done.has(k)) return [{ voucherId, number: item.number, type: item.type, role, fileId, vermerkt: false }];
+    // Die Ansicht kam nie, der Beleg ist aber über eine andere Quelle vollständig: nur noch nachfragen
+    const frueher = role === "anhang" && nurXml(k) ? vermerkt.find((v) => key(v) === k) : undefined;
+    return frueher ? [{ ...frueher, erledigt: true }] : [];
+  };
+  return sales ? [...abfrage("pdf", null), ...abfrage("xml", null)] : named.flatMap((fileId) => abfrage("anhang", fileId));
 }
