@@ -24,7 +24,7 @@ const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(String(input));
   const [resource = "", id = "", sub] = url.pathname.replace(/^\/v1\//, "").split("/");
   if (resource === "profile") return json({ organizationId: "o", companyName: "Testfirma" });
-  if (resource === "articles") return json({ content: [], last: true });
+  if (resource === "articles" || resource === "recurring-templates") return json({ content: [], last: true });
   if (resource === "posting-categories") return json(account.categories);
   if (resource === "contacts") return json({ content: account.contacts, last: true });
   if (resource === "voucherlist") return json({ content: url.searchParams.get("archived") === "false" ? account.list : [], last: true });
