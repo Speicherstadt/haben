@@ -77,8 +77,9 @@ export async function removeApiKey(actor: string) {
   await withActor(actor, (tx) => tx.delete(schema.lexofficeConnection).where(eq(schema.lexofficeConnection.id, 1)));
 }
 /**
- * Startet den Abruf über die Public API im Hintergrund. Schon übernommene Belege werden übersprungen, ein neuer Lauf
- * setzt also nach einem Abbruch fort. Gibt die ID des Laufs zurück; den Fortschritt liefert latestImport().
+ * Startet den Abruf über die Public API im Hintergrund. Ein neuer Lauf setzt nach einem Abbruch fort und zieht bei
+ * archivierten Belegen Änderungen nach (lexoffice-nachziehen.ts). Gibt die ID des Laufs zurück; den Fortschritt
+ * liefert latestImport().
  */
 export async function startImport(actor: string, options: { wait?: boolean } = {}): Promise<string> {
   const key = await apiKey();
@@ -88,8 +89,8 @@ export async function startImport(actor: string, options: { wait?: boolean } = {
 
 /**
  * Übernimmt eine Sicherung aus der Web-Oberfläche (Skript lexware-sicherung.js, für Tarife ohne Public API).
- * Derselbe Ablauf wie beim Abruf über die API: Kontakte, Belege mit Zahlungen und Dateien; Vorhandenes wird
- * übersprungen, Teile dürfen nacheinander kommen.
+ * Derselbe Ablauf wie beim Abruf über die API: Kontakte, Belege mit Zahlungen und Dateien, samt Nachziehen bei
+ * archivierten Belegen; Teile dürfen nacheinander kommen.
  */
 export async function startWebImport(actor: string, parts: { name: string; bytes: Uint8Array }[], options: { wait?: boolean } = {}): Promise<string> {
   const backup = readWebExport(parts);
