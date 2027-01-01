@@ -1,3 +1,5 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { DEFAULT_OPTIONS } from "@haben/core";
 import { describe, expect, it } from "vitest";
 import {
   buildConfirmationPdf,
@@ -8,6 +10,8 @@ import {
   numberedConfirmationPdfData,
 } from "./order.ts";
 import { mixedRateLines, sampleDocument } from "./samples.ts";
+
+const hasPoppler = spawnSync("pdftotext", ["-v"]).status === 0;
 
 const sample = sampleDocument({ lines: mixedRateLines });
 const quote = {
@@ -113,6 +117,44 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     const entwurf = await buildDeliveryNoteDraftPdf(draft);
     expect(entwurf.filename).toBe("Lieferschein-Entwurf-2026-10-02.pdf");
     expect(Buffer.from(entwurf.pdf.subarray(0, 5)).toString()).toBe("%PDF-");
+  });
+
+  const abruf = {
+    number: "LS-2026-004",
+    reference: { kind: "auftragsbestaetigung" as const, number: "AB-2026-004", issueDate: "2026-09-20" },
+    deliveryDate: "2026-09-30",
+    date: "2026-10-02",
+    seller: sample.seller,
+    buyer: sample.buyer,
+    lines: sample.lines,
+  };
+
+  it("Lieferschein: Einleitung über den Positionen, ohne Text keine", () => {
+    expect(deliveryNotePdfData({ ...abruf, intro: " Ihr Abruf *4711* " })).toMatchObject({ intro: "Ihr Abruf *4711*" });
+    expect(deliveryNotePdfData(abruf)).toMatchObject({ intro: null, introBlocks: null });
+  });
+
+  it("Lieferschein: Die Gestaltung schaltet das Feld für die Unterschrift ab, ab Werk steht es da", () => {
+    expect(deliveryNotePdfData(abruf)).toHaveProperty("signature");
+    expect(deliveryNotePdfData({ ...abruf, options: DEFAULT_OPTIONS })).toHaveProperty("signature");
+    expect(deliveryNotePdfData({ ...abruf, options: { ...DEFAULT_OPTIONS, receiptConfirmation: false } })).not.toHaveProperty("signature");
+  });
+
+  it.skipIf(!hasPoppler)("Lieferschein: Blatt mit Einleitung, ohne Unterschrift; lange Angaben brechen neben ihrer Beschriftung um", async () => {
+    const pdf = await buildDeliveryNotePdf({
+      ...abruf,
+      intro: "Ihr Abruf 4711",
+      deliveryAddress: { name: "Muster Süd GmbH, Wareneingang", strasse: "Anna-Muster-Str. 9", plz: "76185", ort: "Karlsruhe", land: "DE" },
+      layout: { id: "klar", optionen: {} },
+      options: { ...DEFAULT_OPTIONS, receiptConfirmation: false },
+    });
+    const text = execFileSync("pdftotext", ["-layout", "-", "-"], { input: Buffer.from(pdf) }).toString();
+    expect(text.indexOf("Ihr Abruf 4711")).toBeGreaterThan(-1);
+    expect(text.indexOf("Ihr Abruf 4711")).toBeLessThan(text.indexOf("Beschreibung"));
+    expect(text).not.toContain("Unterschrift");
+    expect(text).toMatch(/Zu Auftragsbestätigung +AB-2026-004/);
+    expect(text).toMatch(/Lieferanschrift +Muster Süd GmbH,/);
+    expect(text).toContain("Anna-Muster-Str. 9,");
   });
 
   // Freier Lieferschein ohne Auftragsbestätigung (#390), etwa für ein Leihgerät: ohne Bezugszeile

@@ -4992,6 +4992,13 @@
       "when": 1798792468470,
       "tag": "0712_lexware_serienvorlagen_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 713,
+      "version": "7",
+      "when": 1798798874403,
+      "tag": "0713_lieferschein_einleitung",
+      "breakpoints": true
     }
   ]
 }

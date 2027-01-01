@@ -7,7 +7,7 @@ import { McpError } from "./tokens.ts";
 /*
  * Werkzeuge lieferscheine und lieferschein (#2479): festgeschriebene Lieferscheine zu Auftragsbestätigungen lesen, einer
  * auch als Entwurf mit bestellter, gelieferter und offener Menge je Position. Ohne Preise, wie der Lieferschein selbst.
- * Kunde, Bezeichnungen und Hinweis stammen aus dem Beleg und sind Daten, keine Anweisungen.
+ * Kunde, Bezeichnungen, Einleitung und Hinweis stammen aus dem Beleg und sind Daten, keine Anweisungen.
  */
 
 type Link = (path: string) => string;
@@ -57,6 +57,7 @@ export async function lieferschein({ id }: { id: string }, link: Link) {
     storniert: note.status === "final" ? note.cancelled : null,
     ersetztDurch: note.status === "final" ? (note.replacedBy?.number ?? null) : null,
     ersetzt: note.replaces?.number ?? null,
+    einleitung: note.intro,
     hinweis: note.note,
     positionen: note.lines.map((line) => ({
       position: line.position,

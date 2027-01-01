@@ -167,6 +167,7 @@ export function layoutBeispiele(): LayoutBeispiel[] {
     seller: sampleSeller,
     buyer: sampleBuyer,
     lines: sampleDocument({}).lines,
+    intro: "Ihr Abruf *4711* zur Rahmenbestellung 2026-18",
     note: "Ware *geprüft*",
     ...briefkopf(),
   };

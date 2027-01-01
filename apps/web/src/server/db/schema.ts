@@ -2975,6 +2975,8 @@ export const deliveryNoteDrafts = pgTable(
     replacesId: uuid("replaces_id").references((): AnyPgColumn => deliveryNotes.id),
     issueDate: date("issue_date", { mode: "string" }).notNull(),
     deliveryDate: date("delivery_date", { mode: "string" }).notNull(),
+    /** Kopftext über den Positionen, etwa der Bezug auf einen Abruf */
+    intro: text("intro").notNull().default(""),
     note: text("note").notNull().default(""),
     lines: jsonb("lines").$type<DeliveryNoteLineRef[]>().notNull(),
     /** Lieferanschrift dieses Lieferscheins (#2433), beim Anlegen die der Bestätigung; null = die des Kunden */
@@ -3418,11 +3420,8 @@ export const textBlocks = pgTable(
       "text_blocks_standard_fuer",
       sql`${t.standardFuer} is null or ${t.standardFuer} in ('rechnung', 'angebot', 'auftragsbestaetigung', 'lieferschein', 'mahnstufe_1', 'mahnstufe_2', 'mahnstufe_3')`,
     ),
-    // Der Lieferschein hat nur einen Hinweis; ein Standard gilt für alle Kunden
-    check(
-      "text_blocks_standard_passt",
-      sql`${t.standardFuer} is null or (${t.contactId} is null and not (${t.standardFuer} = 'lieferschein' and ${t.kind} = 'kopf'))`,
-    ),
+    // Ein Standard gilt für alle Kunden
+    check("text_blocks_standard_passt", sql`${t.standardFuer} is null or ${t.contactId} is null`),
     check("text_blocks_markenprofil", sql`${t.letterheadProfileId} is null or ${t.standardFuer} is not null`),
     uniqueIndex("text_blocks_standard")
       .on(t.standardFuer, t.kind)
