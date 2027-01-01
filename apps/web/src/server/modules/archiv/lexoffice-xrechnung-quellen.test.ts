@@ -22,7 +22,7 @@ const eingangId = PURCHASE.list.entityId as string;
 const ausgangId = SALES.list.entityId as string;
 
 /** Sicherung mit der Eingangsrechnung und diesen Dateien */
-const sicherung = (files: { name: string; role: string; text: string }[]) => [
+const sicherung = (files: { name: string; role: string; text: string }[], eingang: Obj = PURCHASE) => [
   {
     name: "teil-01.zip",
     bytes: zipSync({
@@ -30,7 +30,7 @@ const sicherung = (files: { name: string; role: string; text: string }[]) => [
       "kontakte.json": encode([]),
       "artikel.json": encode([]),
       [`belege/${eingangId}.json`]: encode({
-        ...PURCHASE,
+        ...eingang,
         files: files.map(({ name, role }) => ({
           path: `dateien/${eingangId}/${name}`,
           role,
@@ -300,5 +300,44 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     await expect(archive.attachLexofficeXml(actor, altId, { filename: "r.xml", bytes })).rejects.toThrow("abgelöst");
     await archive.attachLexofficeXml(actor, neu.voucher.id, { filename: "r.xml", bytes });
     expect((await archive.legacyVoucherDetail(neu.voucher.id))!.fileState).toMatchObject({ status: "vollstaendig", canAttachXml: false });
+  });
+
+  /** Bucht den ungeprüften Beleg über eine Sicherung, die nur das PDF enthält; Ergebnis ist die gebuchte Fassung */
+  const gebucht = async (nummer?: string) => {
+    const list = { ...PURCHASE.list, ...(nummer ? { identificationNumber: nummer } : {}) };
+    const details = { ...PURCHASE.details, ...(nummer ? { identificationNumber: nummer } : {}) };
+    await lex.startWebImport(actor, sicherung([PDF_DATEI], { ...PURCHASE, list, details }), { wait: true });
+    const [neu] = await sql`select id from lexoffice_vouchers where replaces_id is not null`;
+    const { files, voucher } = (await archive.legacyVoucherDetail(neu!.id))!;
+    return { nummer: voucher.number, rollen: files.map((f) => `${f.role} ${f.mimeType}`).toSorted() };
+  };
+  const ungeprueft = async (antwort: typeof answer) => {
+    await eingang(["a"]);
+    doc = { ...doc, voucherStatus: "unchecked" };
+    item = { ...item, voucherStatus: "unchecked" };
+    answer = antwort;
+    await api();
+  };
+  const ohneXml = (file: string, accept: string) => (accept === "application/xml" ? json({}, 404) : pdf(file));
+  const reicheNach = async () => {
+    const [alt] = await sql`select id, number from lexoffice_vouchers`;
+    await archive.attachLexofficeXml(actor, alt!.id, { filename: "r.xml", bytes: encode(UBL.replace(/(<cbc:ID>)[^<]*/, `$1${alt!.number}`)) });
+  };
+
+  it("nimmt ein von Hand nachgereichtes XML in die gebuchte Fassung mit", async () => {
+    await ungeprueft(ohneXml);
+    await reicheNach();
+    expect((await gebucht()).rollen).toEqual(["anhang application/pdf", "xml application/xml"]);
+  });
+
+  it("nimmt ein nachgereichtes XML nicht mit, wenn der gebuchte Beleg eine andere Nummer hat", async () => {
+    await ungeprueft(ohneXml);
+    await reicheNach();
+    expect(await gebucht("ANDERE-1")).toEqual({ nummer: "ANDERE-1", rollen: ["anhang application/pdf"] });
+  });
+
+  it("nimmt das XML der API mit, wenn die Sicherung zur gebuchten Fassung keins enthält", async () => {
+    await ungeprueft(komplett);
+    expect((await gebucht()).rollen).toEqual(["anhang application/pdf", "anhang application/xml"]);
   });
 });

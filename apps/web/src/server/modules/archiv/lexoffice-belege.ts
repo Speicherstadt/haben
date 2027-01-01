@@ -15,6 +15,7 @@ import type { LexofficeImportProgress } from "../../db/schema.ts";
 import { recordFileState } from "./dateistand.ts";
 import { attachVoucherFiles, storeLegacyVoucher } from "./legacy-store.ts";
 import type { OffeneDatei } from "./lexoffice-offene-dateien.ts";
+import { uebernimmXml } from "./lexoffice-xrechnung.ts";
 import { fallbackName, LexofficeError, progressMessage, storableText } from "./umzug-gemeinsam.ts";
 
 export const SALES_TYPES = ["invoice", "creditnote", "downpaymentinvoice"] as const;
@@ -330,6 +331,7 @@ export async function importVoucher(
     );
     if (!row) return false;
     progress.files += row.files;
+    if (replacesId) progress.files += await uebernimmXml(tx, replacesId, row.id, client.standVom !== undefined);
     await vermerkeFehlendeDateien(tx, row.id, missing, { actor, importId });
     return true;
   });

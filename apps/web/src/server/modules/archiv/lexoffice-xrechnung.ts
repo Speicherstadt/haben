@@ -89,6 +89,29 @@ export async function vermerkeFehlendeXrechnungen(actor: string, importId: strin
   }
 }
 
+/**
+ * Eine gebuchte Fassung bringt nur die Dateien ihrer Quelle mit (#4516). Ein XML der abgelösten ungeprüften Fassung ginge dabei
+ * verloren: das von Hand nachgereichte, das wie beim Nachreichen nur bei gleicher Nummer gilt, und bei einer Sicherung auch das aus
+ * der API. Die API nennt selbst alle Anhänge. Gibt die Zahl der übernommenen Dateien zurück.
+ */
+export async function uebernimmXml(tx: Tx, altId: string, neuId: string, ausSicherung: boolean): Promise<number> {
+  if ((await xmlVon(tx, neuId)).length > 0) return 0;
+  const { lexofficeVouchers: v, lexofficeVoucherFiles: f } = schema;
+  const nummer = (id: string) => sql`(select trim(${v.number}) from ${v} where ${v.id} = ${id})`;
+  const files = await tx
+    .select({ role: f.role, lexofficeFileId: f.lexofficeFileId, filename: f.filename, mimeType: f.mimeType, sha256: f.sha256, size: f.size })
+    .from(f)
+    .where(
+      and(
+        eq(f.voucherId, altId),
+        IST_XML,
+        or(and(eq(f.role, "xml"), sql`${nummer(altId)} = ${nummer(neuId)}`), ausSicherung ? eq(f.role, "anhang") : undefined),
+      ),
+    );
+  if (files.length > 0) await tx.insert(f).values(files.map((file) => ({ ...file, voucherId: neuId })));
+  return files.length;
+}
+
 async function schonNachgeladen(tx: Tx, voucherId: string, importId: string): Promise<boolean> {
   const s = schema.legacyFileStates;
   const stand = and(eq(s.voucherId, voucherId), eq(s.importId, importId), eq(s.state, "nachgeladen"));

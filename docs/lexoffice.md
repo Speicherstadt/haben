@@ -103,7 +103,7 @@ Bei einer XRechnung ist das XML das Original; das PDF dazu erzeugt Lexware Offic
 - **Public API:** Das XML kommt mit, dazu die PDF-Ansicht. Liegt von einer früher übernommenen Eingangsrechnung nur die Ansicht im Archiv, lädt der nächste Abruf das XML nach.
 - **Sicherung aus der Web-Oberfläche:** Bei empfangenen E-Rechnungen kommt das XML mit, wenn Lexware Office es herausgibt, bei deinen eigenen XRechnungen nicht. Erkennt Haben, dass es fehlt, steht am Beleg „Anhang fehlt“, der Abgleich zählt ihn mit, und als offener Posten lässt er sich erst mit dem XML übernehmen.
 
-Fehlt ein XML, lade es in Lexware Office herunter und reiche es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Die Rechnungsnummer muss übereinstimmen.
+Fehlt ein XML, lade es in Lexware Office herunter und reiche es in der Belegansicht unter **Dateistand** mit **XML nachreichen** nach. Die Rechnungsnummer muss übereinstimmen. Hast du das bei einem ungeprüften Beleg getan, gilt das XML nach dem Buchen in Lexware Office weiter, solange die Nummer dieselbe ist.
 
 Woran die Web-Oberfläche eine XRechnung kennzeichnet, ist nicht dokumentiert und an keinem echten Konto geprüft. Sieh deshalb vor der Kündigung selbst nach, ob zu jeder XRechnung das XML im Archiv liegt.
 
