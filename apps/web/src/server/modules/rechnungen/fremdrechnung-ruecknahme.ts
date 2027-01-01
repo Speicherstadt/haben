@@ -15,7 +15,7 @@ import type { Invoice } from "./invoices.ts";
  * dieselbe Datei lässt sich mit derselben Nummer neu übernehmen.
  *
  * Ein gemeldeter Zeitraum sperrt nicht: War nur der Kunde falsch, stimmt die Voranmeldung nach der neuen Übernahme wieder;
- * waren Beträge falsch, ist sie zu berichtigen (§ 153 AO). Ein abgeschlossenes Jahr lehnt das Hauptbuch ab.
+ * waren Beträge, Datum oder Steuerfall falsch, ist sie zu berichtigen (§ 153 AO). Ein abgeschlossenes Jahr lehnt das Hauptbuch ab.
  * https://www.gesetze-im-internet.de/ao_1977/__146.html
  */
 
@@ -45,6 +45,9 @@ async function ausgleichProblem(q: Db | Tx, id: string): Promise<string | null> 
   return null;
 }
 
+/** Eine zurückgenommene Rechnung ging an den falschen Kunden oder mit falschen Angaben; Haben verschickt sie nicht mehr */
+export const UEBERNAHME_ZURUECKGENOMMEN = "Die Übernahme der Rechnung ist zurückgenommen.";
+
 /** Wann und warum die Übernahme zurückgenommen wurde; null, solange sie gilt */
 export async function ruecknahmeVon(id: string, q: Db | Tx = db) {
   const w = schema.invoiceWithdrawals;
@@ -58,7 +61,7 @@ export async function ruecknahmeProblem(
   q: Db | Tx = db,
 ): Promise<string | null> {
   if (invoice.status !== "final") return "Die Rechnung ist noch ein Entwurf.";
-  if (invoice.lexofficeVoucherId) return "Die Rechnung ist beim Umzug als offener Posten übernommen; korrigiere sie im bisherigen Programm.";
+  if (invoice.lexofficeVoucherId) return "Die Rechnung ist beim Umzug als offener Posten übernommen; storniere oder korrigiere sie stattdessen.";
   if (invoice.externalSource !== schema.FREMDSYSTEM) return "Die Rechnung ist in Haben geschrieben; storniere sie stattdessen.";
   if (invoice.kind !== "rechnung") return "Zurücknehmen lässt sich nur die Übernahme einer Rechnung, nicht die eines Stornos oder einer Korrektur.";
   if (await ruecknahmeVon(invoice.id, q)) return "Die Übernahme ist bereits zurückgenommen.";

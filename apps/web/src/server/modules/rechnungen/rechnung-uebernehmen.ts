@@ -151,8 +151,8 @@ async function festschreibung(tx: Tx, p: TakenOverInvoice, entwurf: Invoice, dat
   return { werte, erloese };
 }
 
-async function pruefeNummerFrei(tx: Tx, { number, documentType }: TakenOverInvoice, numberTaken: FehlerNummerVergeben) {
-  if (await nummerVergeben(tx, number)) throw numberTaken(number, documentType);
+async function pruefeNummerFrei(tx: Tx, { number, documentType, origin }: TakenOverInvoice, numberTaken: FehlerNummerVergeben) {
+  if (await nummerVergeben(tx, number, !("externalSource" in origin))) throw numberTaken(number, documentType);
 }
 
 type FehlerNummerVergeben = (number: string, documentType?: InvoiceDocumentType | null) => Error;

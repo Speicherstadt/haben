@@ -58,7 +58,7 @@ function section(rows: ContactHistoryRow[], requested?: number): ContactHistoryS
 /**
  * Rechnungen (Kunde) und Belege (Lieferant) eines Kontakts mit Summen je Jahr, aus Haben und aus dem Altbestand.
  * Nur lesend; zugeordnet wird allein über die Kontakt-ID. Rechnungen zählen festgeschrieben, Storno und Korrektur
- * negativ im Jahr ihres Datums; Belege gebucht, ein stornierter steht da, zählt aber nicht. Der Altbestand rechnet wie
+ * negativ im Jahr ihres Datums; eine zurückgenommene Übernahme (#3969) steht da, zählt aber nicht; Belege gebucht, ein stornierter steht da, zählt aber nicht. Der Altbestand rechnet wie
  * Archiv › Belege.
  */
 export async function contactHistory(
@@ -93,7 +93,7 @@ export async function contactHistory(
       archive: false,
       net: i.net,
       gross: i.gross,
-      counts: true,
+      counts: !i.withdrawn,
       invoiceKind: i.kind,
       variant: i.variant,
       documentType: i.documentType,

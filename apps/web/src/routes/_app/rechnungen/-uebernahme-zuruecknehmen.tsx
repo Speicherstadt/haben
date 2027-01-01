@@ -18,12 +18,12 @@ export function ruecknahmeHinweise({ voranmeldungen, zm }: Folgen, gemahnt: bool
   return [
     ...(zm.length > 0
       ? [
-          `Die abgegebene Zusammenfassende Meldung ${periodsLabel(zm)} nennt diesen Kunden. War er falsch, berichtige sie nach der neuen Übernahme innerhalb eines Monats (§ 18a Abs. 10 UStG).`,
+          `Die abgegebene Zusammenfassende Meldung ${periodsLabel(zm)} nennt diesen Kunden. Waren Kunde, Betrag oder Steuerfall falsch, berichtige sie innerhalb eines Monats, nachdem du den Fehler erkannt hast (§ 18a Abs. 10 UStG).`,
         ]
       : []),
     ...(voranmeldungen.length > 0
       ? [
-          `Die Voranmeldung ${periodsLabel(voranmeldungen)} ist schon abgegeben. Sie stimmt wieder, sobald du die Rechnung mit denselben Beträgen neu übernimmst. Waren die Beträge falsch, berichtige sie (§ 153 Abs. 1 AO).`,
+          `Die Voranmeldung ${periodsLabel(voranmeldungen)} ist schon abgegeben. War nur der Kunde falsch, stimmt sie nach der neuen Übernahme wieder. Waren Beträge, Datum oder Steuerfall falsch, berichtige sie (§ 153 Abs. 1 AO).`,
         ]
       : []),
     ...(gemahnt ? ["Zu dieser Rechnung gibt es schon eine Mahnung. Sag dem Empfänger Bescheid, falls sie an den falschen Kunden ging."] : []),
@@ -89,8 +89,8 @@ export function UebernahmeZuruecknehmen({ data, action }: { data: Detail; action
           Nur für Fehler beim Übernehmen. Ist die {wort} selbst falsch oder das Geschäft nicht zustande gekommen, brauchst du ein Storno oder eine Korrektur.
         </p>
         <p>
-          Haben bucht sie am Tag der ursprünglichen Buchung zurück, ohne Stornorechnung. Die Nummer ist danach wieder frei; die zurückgenommene {wort} bleibt in
-          der Liste.
+          Haben bucht sie am Tag der ursprünglichen Buchung zurück, ohne Stornorechnung. Ihre Nummer ist danach für die neue Übernahme frei; die zurückgenommene{" "}
+          {wort} bleibt in der Liste.
         </p>
         {folgen &&
           ruecknahmeHinweise(folgen, data.dunnings.length > 0).map((text) => (

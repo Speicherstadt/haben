@@ -17,7 +17,7 @@ export const getRuecknahmeFolgen = createServerFn({ method: "POST" })
   .validator(z.uuid())
   .handler(async ({ data, context }) => {
     const [invoice] = await db
-      .select({ id: schema.invoices.id, taxTreatment: schema.invoices.taxTreatment })
+      .select({ id: schema.invoices.id, taxTreatment: schema.invoices.taxTreatment, buyer: schema.invoices.buyer })
       .from(schema.invoices)
       .where(eq(schema.invoices.id, data));
     if (!invoice) throw new UserError("Rechnung nicht gefunden.");

@@ -28,7 +28,7 @@ describe("Hinweise vor der Rücknahme", () => {
     const [text, ...rest] = ruecknahmeHinweise({ voranmeldungen: [juni], zm: [] }, false);
     expect(rest).toEqual([]);
     expect(text).toContain("Juni 2026");
-    expect(text).toContain("denselben Beträgen");
+    expect(text).toContain("War nur der Kunde falsch");
     expect(text).toContain("§ 153 Abs. 1 AO");
   });
   it("nennt die ZM zuerst, samt Frist, und die Mahnung zuletzt", () => {

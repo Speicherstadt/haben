@@ -9,3 +9,6 @@ export const withdrawnIds = sql`select invoice_id from invoice_withdrawals`;
 
 /** Bedingung: Die Übernahme dieser Rechnung ist nicht zurückgenommen */
 export const invoiceNotWithdrawn = (invoiceId: SQLWrapper): SQL => sql`not exists (select 1 from invoice_withdrawals w where w.invoice_id = ${invoiceId})`;
+
+/** In dieser Transaktion zurückgenommen: now() ist ihr Beginn und zugleich der Standardwert von created_at */
+export const withdrawnNowIds = sql`select invoice_id from invoice_withdrawals where created_at = now()`;

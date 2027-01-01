@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { MailError, MailUnresolvedError } from "../mail/index.ts";
-import { ruecknahmeVon } from "./fremdrechnung-ruecknahme.ts";
+import { ruecknahmeVon, UEBERNAHME_ZURUECKGENOMMEN } from "./fremdrechnung-ruecknahme.ts";
 import { replacedByNumber } from "./quote-revision.ts";
 
 /*
@@ -76,7 +76,7 @@ export async function dropReason(doc: MailDocument): Promise<string | null> {
     .orderBy(desc(eq(invoices.kind, "storno")), invoices.createdAt)
     .limit(1);
   if (successor) return `Die Rechnung ist ${successor.kind === "storno" ? "storniert" : "korrigiert"} mit ${successor.number}.`;
-  return (await ruecknahmeVon(doc.id)) ? "Die Übernahme der Rechnung ist zurückgenommen." : null;
+  return (await ruecknahmeVon(doc.id)) ? UEBERNAHME_ZURUECKGENOMMEN : null;
 }
 
 /** Dieser Server sendet nichts Geplantes (scheduler.ts). Planen geht trotzdem: Auf derselben Datenbank kann eine andere Instanz senden */

@@ -2720,14 +2720,14 @@
       "table": "public.invoices",
       "name": "invoices_reused_number",
       "enabled": "O",
-      "definition": "CREATE TRIGGER invoices_reused_number BEFORE UPDATE OF number, external_source, external_sequence ON public.invoices FOR EACH ROW WHEN (((new.external_source = 'fremdsystem'::text) AND (new.external_sequence > 0) AND (new.number IS NOT NULL) AND (old.locked_at IS NULL))) EXECUTE FUNCTION public.haben_check_reused_invoice_number()",
+      "definition": "CREATE TRIGGER invoices_reused_number BEFORE UPDATE OF number, external_source, external_sequence ON public.invoices FOR EACH ROW WHEN (((new.external_source = 'fremdsystem'::text) AND (new.external_sequence <> 0) AND (new.number IS NOT NULL) AND (old.locked_at IS NULL))) EXECUTE FUNCTION public.haben_check_reused_invoice_number()",
       "function": "public.haben_check_reused_invoice_number()"
     },
     {
       "table": "public.invoices",
       "name": "invoices_reused_number_insert",
       "enabled": "O",
-      "definition": "CREATE TRIGGER invoices_reused_number_insert BEFORE INSERT ON public.invoices FOR EACH ROW WHEN (((new.external_source = 'fremdsystem'::text) AND (new.external_sequence > 0) AND (new.number IS NOT NULL))) EXECUTE FUNCTION public.haben_check_reused_invoice_number()",
+      "definition": "CREATE TRIGGER invoices_reused_number_insert BEFORE INSERT ON public.invoices FOR EACH ROW WHEN (((new.external_source = 'fremdsystem'::text) AND (new.external_sequence <> 0) AND (new.number IS NOT NULL))) EXECUTE FUNCTION public.haben_check_reused_invoice_number()",
       "function": "public.haben_check_reused_invoice_number()"
     },
     {
@@ -6657,8 +6657,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "sql",
       "securityDefiner": false,
-      "sourceHash": "f3920f3f4200b78a9e5268e22bf308336cf3af148bfaf79d7b3778330114428d",
-      "definitionHash": "d0b6d33cb71eeb57c476629ef9192d578a574d1fa5ed67f068ae1c9b7cb5d8a8"
+      "sourceHash": "cfc1ce43949c004c73b3b8cae67e0137747db149f142ceff5c0c7b30446c5411",
+      "definitionHash": "a6a68e9b90fe9b145ae97beea86eb3e87f1d57e11fce5d559f60b9c95447d929"
     },
     {
       "name": "public.haben_reject_billed_document_recharge()",

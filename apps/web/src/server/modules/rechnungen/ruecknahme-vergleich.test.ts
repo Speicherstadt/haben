@@ -31,6 +31,7 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen nach zurückgenommener Übernahm
     m.abgl = await import("../auswertungen/abgleich.ts");
     m.vert = await import("../auswertungen/vertipptes-jahr.ts");
     m.dun = await import("./dunning.ts");
+    m.historie = await import("../archiv/kontakt-historie.ts");
     m.choices = await import("../stammdaten/contact-choices.ts");
   }, 60_000);
   afterAll(async () => {
@@ -157,6 +158,7 @@ describe.skipIf(!testDatabaseUrl)("Auswertungen nach zurückgenommener Übernahm
       },
       ueberfaellig: () => m.dun.overdueInvoices(heute),
       restlaufzeit: () => m.rest.restlaufzeitenAnsicht(2026),
+      kontakt: async () => (await m.historie.contactHistory(ids.kunde, heute)).sales.years,
       euSchwelle: () => m.eu.euSchwellenStand(2026),
       vertippt: () => m.vert.vertipptesJahrHinweis(false),
     };
