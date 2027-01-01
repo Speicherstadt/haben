@@ -15,7 +15,7 @@ const STATUS: Record<Row["status"], StatusLook> = {
   neu: { text: "Neu", tone: "ok" },
   zuordnen: { text: "Vorschlag", tone: "info", emphasis: "notice" },
   dublette: { text: "Dublette", tone: "info" },
-  uebersprungen: { text: "Ohne Fahrt", tone: "info" },
+  uebersprungen: { text: "Ohne Eintrag", tone: "info" },
   geaendert: { text: "Geändert", tone: "warn", emphasis: "notice" },
   unveraendert: { text: "Unverändert", tone: "info" },
   fehler: { text: "Fehler", tone: "danger", emphasis: "urgent" },
@@ -49,7 +49,7 @@ function PreviewSummary({ preview, shared }: { preview: Preview; shared: number 
       {counts.neu} neu, {changed > 0 && `${changed} geändert, `}
       {unchanged > 0 && `${unchanged} unverändert, `}
       {proposals > 0 && `${proposals} ${proposals === 1 ? "Vorschlag" : "Vorschläge"} zum Bestätigen, `}
-      {counts.dublette} {counts.dublette === 1 ? "Dublette" : "Dubletten"}, {skipped > 0 && `${skipped} ohne Fahrt, `}
+      {counts.dublette} {counts.dublette === 1 ? "Dublette" : "Dubletten"}, {skipped > 0 && `${skipped} ohne Eintrag, `}
       {counts.fehler} mit Fehlern. Übernommen werden die neuen
       {changed > 0 && " und die geänderten Artikel"}
       {proposals > 0 && " und die bestätigten Vorschläge"}
@@ -155,11 +155,14 @@ export function PreviewCard({
   busy,
   meta,
   onImport,
+  vehicleId,
   choices,
   onChoose,
 }: {
   preview: Preview;
   busy: boolean;
+  /** Fahrzeug, das das Fahrtenbuch beim Zurückgehen zeigt */
+  vehicleId: string | null;
   meta: { list: "/kontakte" | "/artikel" | "/anlagen" | "/fahrtenbuch"; back: string; singular: string; plural: string };
   onImport: () => void;
   choices: Choices;
@@ -191,7 +194,7 @@ export function PreviewCard({
         </p>
       )}
       <div className="actions">
-        <Link to={meta.list} className="btn">
+        <Link to={meta.list} search={vehicleId ? { fahrzeug: vehicleId } : {}} className="btn">
           {meta.back}
         </Link>
         <button type="button" className="btn btn-primary" disabled={busy || taken === 0 || preview.problem !== null} onClick={onImport}>

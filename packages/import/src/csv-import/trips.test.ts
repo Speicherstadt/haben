@@ -118,7 +118,14 @@ describe("Werte", () => {
   });
 });
 
-describe("Zeilen ohne Fahrt", () => {
+it("liest einen Kilometerstand mit sehr viel Leerraum ohne Wartezeit (Bun antwortet solange niemandem)", () => {
+  const start = performance.now();
+  expect(row({ "km bis": `4${" ".repeat(100_000)}8254` }).errors).toEqual([expect.stringContaining("ist kein Kilometerstand")]);
+  expect(row({ "km bis": `48254${" ".repeat(100_000)}km` }).value).toMatchObject({ endKm: 48_254 });
+  expect(performance.now() - start).toBeLessThan(500);
+});
+
+describe("Zeilen ohne Eintrag", () => {
   it("überspringt 0 km mit Grund, auch wenn der Zweck fehlt, nicht aber einen Kilometerstand", () => {
     const none = { "km bis": "48200", Zweck: "" };
     expect(row(none)).toMatchObject({ value: null, errors: [], skip: "0 km: Am Kilometerstand ändert sich nichts" });

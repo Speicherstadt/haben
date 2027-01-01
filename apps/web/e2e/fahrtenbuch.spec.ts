@@ -219,6 +219,12 @@ test("Fahrtenbuch: Privatanteil berechnen, buchen und stornieren", async ({ page
   await fokusAuf(page, page.getByRole("status").filter({ hasText: /^Privatanteil für .* storniert\.$/ }));
 });
 
+async function csvVorschau(page: Page, ...zeilen: string[]) {
+  const buffer = Buffer.from(["Datum;km von;km bis;Fahrtart;Ziel;Zweck", ...zeilen].join("\r\n"));
+  await page.getByLabel("CSV-Datei").setInputFiles({ name: "fahrten.csv", mimeType: "text/csv", buffer });
+  await page.getByRole("button", { name: "Vorschau", exact: true }).click();
+}
+
 test("Fahrtenbuch: Fahrten aus CSV übernehmen, beim zweiten Mal nur die neuen", async ({ page }, testInfo) => {
   const name = `E2E Import ${testInfo.retry + 1}`;
   await gehe(page, SEITE);
@@ -234,28 +240,48 @@ test("Fahrtenbuch: Fahrten aus CSV übernehmen, beim zweiten Mal nur die neuen",
   const tag = formatDate(HEUTE);
   const fahrten = [`${tag};20000;20040;Geschäftlich;Musterstadt;Workshop`, `${tag};20040;20060;Privat;;`, `${tag};20060;20060;Privat;;`];
   const vorschau = page.getByRole("region", { name: "Vorschau" });
-  const hochladen = async (...zeilen: string[]) => {
-    const buffer = Buffer.from(["Datum;km von;km bis;Fahrtart;Ziel;Zweck", ...zeilen].join("\r\n"));
-    await page.getByLabel("CSV-Datei").setInputFiles({ name: "fahrten.csv", mimeType: "text/csv", buffer });
-    await page.getByRole("button", { name: "Vorschau", exact: true }).click();
-  };
 
   // Ohne Kennzeichen in der Datei gilt das Fahrzeug, von dem aus der Import geöffnet ist
-  await hochladen(...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;`);
+  await csvVorschau(page, ...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;`);
   await expect(page.getByRole("combobox", { name: "Fahrzeug", exact: true })).toContainText(`${name} (XX-HB 123)`);
-  await expect(vorschau.getByRole("status")).toContainText("2 neu, 0 Dubletten, 1 ohne Fahrt, 1 mit Fehlern.");
+  await expect(vorschau.getByRole("status")).toContainText("2 neu, 0 Dubletten, 1 ohne Eintrag, 1 mit Fehlern.");
   await expect(vorschau.getByRole("row").filter({ hasText: "Zweck fehlt" })).toContainText("Fehler");
   expect(await axeVerstoesse(page)).toEqual([]);
   await vorschau.getByRole("button", { name: "2 Fahrten übernehmen" }).click();
-  await expect(page.getByText("2 Fahrten übernommen, 1 Zeile ohne Fahrt und 1 fehlerhafte Zeile übersprungen.")).toBeVisible();
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: "2 Fahrten übernommen, 1 Zeile ohne Eintrag und 1 fehlerhafte Zeile übersprungen." }));
 
-  await hochladen(...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;Abnahme`);
+  await csvVorschau(page, ...fahrten, `${tag};20060;20100;Geschäftlich;Musterstadt;Abnahme`);
   await expect(vorschau.getByRole("row").filter({ hasText: `Gibt es schon (Fahrzeug ${name})` })).toHaveCount(2);
   await vorschau.getByRole("button", { name: "1 Fahrt übernehmen" }).click();
-  await expect(page.getByText("1 Fahrt übernommen, 2 Dubletten und 1 Zeile ohne Fahrt übersprungen.")).toBeVisible();
+  await expect(page.getByText("1 Fahrt übernommen, 2 Dubletten und 1 Zeile ohne Eintrag übersprungen.")).toBeVisible();
 
   await gehe(page, `${SEITE}&fahrzeug=${fahrzeug}`);
   await expect(eintraege(page).getByRole("row").filter({ hasText: "Musterstadt" })).toHaveCount(2);
   await expect(zeile(page, "Privatfahrt")).toHaveCount(1);
   await expect(anteil(page)).toHaveText("80\u00a0%");
+});
+
+test("Fahrtenbuch: Das beim CSV-Import gewählte Fahrzeug gilt auch für die nächste Datei", async ({ page }, testInfo) => {
+  const [vorgeschlagen, gewaehlt] = [`E2E Vorschlag ${testInfo.retry + 1}`, `E2E Wahl ${testInfo.retry + 1}`];
+  await gehe(page, SEITE);
+  await fahrzeugAnlegen(page, gewaehlt);
+  await fahrzeugAnlegen(page, vorgeschlagen);
+  await page.getByRole("button", { name: "Aktionen für das Fahrtenbuch" }).click();
+  await page.getByRole("menuitem", { name: "CSV importieren", exact: true }).click();
+  const feld = page.getByRole("combobox", { name: "Fahrzeug", exact: true });
+  const vorschau = page.getByRole("region", { name: "Vorschau" });
+  const tag = formatDate(HEUTE);
+
+  await csvVorschau(page, `${tag};500;;Privat;;`);
+  await expect(feld).toContainText(vorgeschlagen);
+  await pickOption(feld, `${gewaehlt} (XX-HB 123)`);
+  // Die Vorschau rechnet neu und sperrt das Feld solange; danach ist der Fokus wieder dort
+  await expect(feld).toBeEnabled();
+  await expect(feld).toBeFocused();
+
+  await csvVorschau(page, `${tag};500;520;Privat;;`);
+  await expect(vorschau.getByRole("status")).toContainText("1 neu");
+  await expect(feld).toContainText(gewaehlt);
+  await vorschau.getByRole("link", { name: "Zum Fahrtenbuch" }).click();
+  await expect(page.getByRole("heading", { name: gewaehlt, level: 2 })).toBeVisible();
 });

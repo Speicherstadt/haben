@@ -47,7 +47,7 @@ An deren Buchungen ändert das nichts, beim [Privatanteil](#privatanteil-buchen)
 
 ### Fahrten aus einer App oder Tabelle
 
-Führst du dein Fahrtenbuch in einer App oder Tabelle, übernimmst du die Fahrten mit **⋯ › CSV importieren** ([Fahrten importieren](csv-import-fahrten.md)). Du kannst denselben Zeitraum mehrmals hochladen: Was schon im Fahrtenbuch steht, überspringt Haben.
+Führst du dein Fahrtenbuch in einer App oder Tabelle, übernimmst du die Fahrten mit **⋯ › CSV importieren** ([Fahrten importieren](csv-import-fahrten.md)).
 
 ## Korrigieren
 

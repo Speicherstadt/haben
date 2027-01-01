@@ -6,7 +6,9 @@ import { useRef, useState, type FormEvent } from "react";
 import { z } from "zod/mini";
 import { csvImportNotice } from "../../components/CsvImportNotice.ts";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { useAction } from "../../lib/use-action.ts";
+import { useFokusNachSperre } from "../../lib/use-fokus-nach-sperre.ts";
 import { previewCsvImportFn, runCsvImportFn } from "../../server/functions/csv-import.ts";
 import { getFastbillArticlesCsv } from "../../server/functions/fastbill.ts";
 import styles from "../../styles/auswertungen.css?url";
@@ -60,7 +62,10 @@ function CsvImportPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <Link to={meta.list}>{kind === "fahrten" ? "Fahrtenbuch" : meta.label}</Link> › Import
+            <Link to={meta.list} search={kind === "fahrten" && fahrzeug ? { fahrzeug } : {}}>
+              {kind === "fahrten" ? "Fahrtenbuch" : meta.label}
+            </Link>{" "}
+            › Import
           </div>
           <h1>CSV-Import</h1>
         </div>
@@ -123,11 +128,16 @@ function CsvImport({
   const [preview, setPreview] = useState<Preview | null>(null);
   // Je Vorschlag aus DATEV-Stammdaten (erste Zeile) und je Kontakt mit gleicher E-Mail-Adresse die Wahl; fehlt die Zeile, wird sie übersprungen
   const [choices, setChoices] = useState<Choices>(new Map());
+  // Gilt auch für die nächste Datei: Sonst landeten die Fahrten einer berichtigten beim vorgeschlagenen Fahrzeug
+  const [chosenVehicle, setChosenVehicle] = useState(initialVehicle);
   const { busy, notice, setNotice, run } = useAction();
+  useFokusNachSperre(busy);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const vehicleId = preview?.vehicle?.selected ?? chosenVehicle;
   /** Ohne Zuordnung schlägt Haben die Spalten vor */
-  const suggested: Assignment = { mapping: null, vehicleId: initialVehicle };
+  const suggested: Assignment = { mapping: null, vehicleId };
   /** Was die Vorschau zeigt; damit rechnet die nächste weiter, und damit läuft der Import */
-  const current: Assignment = { mapping: preview?.mapping ?? null, vehicleId: preview?.vehicle?.selected ?? initialVehicle };
+  const current: Assignment = { mapping: preview?.mapping ?? null, vehicleId };
   // Die Vorschau gilt nur für die Einstellungen, mit denen sie gerechnet ist; der Import schickt die aktuellen
   const changeSettings = (patch: Partial<CsvSettings>) => {
     setSettings({ ...settings, ...patch });
@@ -152,11 +162,13 @@ function CsvImport({
     return fn({ data: form });
   };
 
-  const showPreview = (chosen: File, assignment: Assignment) =>
+  const showPreview = (chosen: File, assignment: Assignment) => {
+    setChosenVehicle(assignment.vehicleId);
     void run(async () => {
       setPreview((await send(previewFn, chosen, assignment)) as Preview);
       setChoices(new Map());
     });
+  };
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -185,10 +197,7 @@ function CsvImport({
     void run(async () => {
       const result = (await send(importFn, file, current)) as ImportResult;
       setPreview(null);
-      setNotice({
-        tone: "ok",
-        text: csvImportNotice(result, meta),
-      });
+      setNotice(meldungMitFokus(csvImportNotice(result, meta), resultRef.current));
     });
   };
 
@@ -206,10 +215,10 @@ function CsvImport({
       />
       <NoticeBanner notice={notice} />
       {preview && file && (
-        <>
+        <div ref={resultRef} className="stack">
           {preview.source === "csv" && <CsvMappingCard preview={preview} busy={busy} onChange={(change) => showPreview(file, { ...current, ...change })} />}
-          <PreviewCard preview={preview} busy={busy} meta={meta} onImport={onImport} choices={choices} onChoose={setChoices} />
-        </>
+          <PreviewCard preview={preview} busy={busy} vehicleId={vehicleId} meta={meta} onImport={onImport} choices={choices} onChoose={setChoices} />
+        </div>
       )}
     </div>
   );

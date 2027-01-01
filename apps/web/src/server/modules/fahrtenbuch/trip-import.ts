@@ -1,6 +1,6 @@
 import { type TripKind, type TripSpan, tripConflictFinder } from "@haben/core";
 import { type ColumnMapping, type CsvTable, type PlannedRow, planRows, type RowCandidate, TRIP_FIELDS, tripCandidates, type TripRow } from "@haben/import";
-import { and, asc, inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { groupBy } from "../../../lib/group-by.ts";
 import { type Db, schema, type Tx } from "../../db/index.ts";
 import { conflictText, entryText, spanProblem, storedConflictText, toValues, type TripValues } from "./trip-rules.ts";
@@ -134,14 +134,14 @@ function vehicleChoice(all: readonly Vehicle[], vehicleId: string | null) {
   return { chosen, choice: { options, selected: chosen?.id ?? null } };
 }
 
-/** `vehicleId` gilt nur, wenn keine Spalte als Kennzeichen zugeordnet ist */
+/** `vehicleId` gilt nur, wenn keine Spalte als Kennzeichen zugeordnet ist; `locked` sind beim Übernehmen die Fahrzeuge aus `lockVehicles` */
 export async function planTripImport(
   q: Db | Tx,
   table: CsvTable,
   mapping: ColumnMapping,
-  { vehicleId, today }: { vehicleId: string | null; today: string },
+  { vehicleId, today, locked }: { vehicleId: string | null; today: string; locked?: readonly Vehicle[] | undefined },
 ): Promise<TripImportPlan> {
-  const all = await q.select().from(vehicles).orderBy(asc(vehicles.name), asc(vehicles.createdAt));
+  const all = (locked ?? (await q.select().from(vehicles))).toSorted((a, b) => a.name.localeCompare(b.name, "de") || +a.createdAt - +b.createdAt);
   const byPlate = vehiclesByPlate(all);
   const withPlates = (mapping.licensePlate ?? null) !== null;
   const { chosen, choice } = vehicleChoice(all, vehicleId);

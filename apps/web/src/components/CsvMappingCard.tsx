@@ -4,12 +4,12 @@ import { Select } from "./Select.tsx";
 
 /* Zuordnung der Spalten beim CSV-Import (docs/csv-import.md); nach jeder Änderung rechnet die Vorschau neu */
 
-type Change = { mapping: Record<string, number | null> } | { vehicleId: string | null };
+type Change = { mapping: Record<string, number | null> } | { vehicleId: string };
 
 /** Fahrten ohne Spalte für das Kennzeichen gehören alle zu einem Fahrzeug (docs/csv-import-fahrten.md) */
 function VehicleField({ vehicle, busy, onChange }: { vehicle: NonNullable<Preview["vehicle"]>; busy: boolean; onChange: (change: Change) => void }) {
   return (
-    <Field label="Fahrzeug" hint="Gilt für alle Fahrten der Datei">
+    <Field label="Fahrzeug" hint="Gilt für alle Fahrten der Datei" error={vehicle.selected === null && "Wähle das Fahrzeug für diese Fahrten."}>
       {(control) => (
         <Select
           {...control}

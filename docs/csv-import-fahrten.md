@@ -9,13 +9,13 @@ description: >-
 
 So läuft der Import mit Vorschau und Dubletten: [CSV-Import](csv-import.md#so-gehst-du-vor).
 
-Fahrten aus einer App oder Tabelle übernimmst du damit ins [Fahrtenbuch](fahrtenbuch.md), mit denselben Regeln wie beim Eintragen von Hand. Im Fahrtenbuch öffnet ihn **⋯ › CSV importieren**.
+Fahrten aus einer App oder Tabelle übernimmst du damit ins [Fahrtenbuch](fahrtenbuch.md), mit denselben Regeln wie beim Eintragen von Hand.
 
 | Feld | Spaltennamen, die Haben vorschlägt | Prüfung |
 | --- | --- | --- |
 | Kennzeichen | Kennzeichen, Amtliches Kennzeichen | Ein Fahrzeug in Haben, Leerzeichen und Bindestriche sind egal |
 | Beginn, Ende | Beginn, Start, Datum; Ende, Enddatum | Beginn ist Pflicht, `TT.MM.JJJJ`, `JJJJ-MM-TT` oder `TT.MM.JJ` als 20xx. Ohne Ende gilt der Tag des Beginns |
-| Kilometerstand zu Beginn und am Ende | Kilometerstand Beginn, km von; Kilometerstand Ende, km bis | Pflicht, ganze Kilometer wie `48254` oder `48.254` |
+| Kilometerstand zu Beginn und am Ende | Kilometerstand Beginn, km von; Kilometerstand Ende, km bis | Pflicht, ganze Kilometer wie `48254` oder `48.254`. Bei Art Kilometerstand genügt der Stand zu Beginn |
 | Art | Art, Fahrtart | Geschäftlich, Betrieblich, Arbeitsweg, Privat oder die Bezeichnungen aus Haben, auch Kilometerstand |
 | Ziel, Zweck | Ziel, End-Adresse; Zweck, Anlass | Pflicht bei betrieblichen Fahrten |
 | Geschäftspartner, Umweg | Geschäftspartner, Partner, Kunde; Umweg | |
@@ -33,11 +33,11 @@ Ohne Spalte für das Kennzeichen wählst du unter **Spalten zuordnen** ein Fahrz
 
 Du kannst denselben Zeitraum mehrmals hochladen. Eine Fahrt mit gleichem Kennzeichen, gleichen Tagen, Kilometerständen und gleicher Art steht als „Gibt es schon“ in der Vorschau und wird übersprungen, auch wenn sie bei einem archivierten Fahrzeug steht. Stornierte Einträge zählen nicht.
 
-Auch den [CSV-Export](fahrtenbuch.md#export) von Haben liest der Import wieder ein.
+Auch den [CSV-Export](fahrtenbuch.md#export) von Haben liest der Import wieder ein. Er nennt kein Kennzeichen, das Fahrzeug wählst du dabei selbst.
 
 ## Was der Import nicht übernimmt
 
-Diese Zeilen überspringt Haben, die Vorschau nennt den Grund:
+Diese Zeilen überspringt Haben, in der Vorschau stehen sie mit Grund als **Ohne Eintrag**:
 
 - **Fahrten mit 0 km**, wie sie Apps bei kurzen Strecken runden, auch betriebliche: Wie von Hand braucht eine Fahrt mindestens einen Kilometer. An Kilometern und Anteil ändert sich nichts, die Fahrt selbst steht aber nur in deiner App.
 - **Stornierte Einträge und Lücken** aus dem Export von Haben.
@@ -45,7 +45,7 @@ Diese Zeilen überspringt Haben, die Vorschau nennt den Grund:
 Diese lehnt es als Fehler ab, vorhandene Einträge bleiben, wie sie sind:
 
 - **Widerspruch zum Fahrtenbuch:** Kilometer überschneiden sich, die Tage passen nicht zur Reihenfolge, oder dieselbe Fahrt steht schon mit anderer Art da. Die Vorschau nennt den Eintrag. Ist er falsch, [stornierst](fahrtenbuch.md#korrigieren) du ihn und lädst die Datei noch einmal hoch.
-- **Widerspruch in der Datei:** Passen zwei Zeilen nicht zueinander, übernimmt Haben keine von beiden und nennt jeweils die andere.
+- **Widerspruch in der Datei:** Passen zwei sonst fehlerfreie Zeilen nicht zueinander, übernimmt Haben keine von beiden und nennt jeweils die andere.
 
 ## Datei und App aufbewahren
 

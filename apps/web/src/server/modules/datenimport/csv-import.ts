@@ -99,7 +99,7 @@ type PreviewCounts = {
   zuordnen?: number;
   geaendert?: number;
   unveraendert?: number;
-  /** Nur Fahrten: Zeilen ohne Fahrt, etwa mit 0 km */
+  /** Nur Fahrten: Zeilen ohne Eintrag, etwa mit 0 km */
   uebersprungen?: number;
 };
 const count = (rows: readonly { status: PreviewStatus }[], status: PreviewStatus) => rows.filter((r) => r.status === status).length;
@@ -131,13 +131,14 @@ function readDatev(bytes: Uint8Array, options: CsvImportOptions) {
 
 /**
  * Plan je Art: die Zeilen, `problem` sperrt den ganzen Import (etwa ein Stichtag in einem gebuchten Jahr), `insert`
- * legt die neuen Zeilen in der Transaktion an.
+ * legt die neuen Zeilen in der Transaktion an, `locked` sind die dort gesperrten Fahrzeuge.
  */
 async function plan(
   q: Db | Tx,
   table: CsvTable,
   mapping: ColumnMapping,
   options: CsvImportOptions,
+  locked?: Awaited<ReturnType<typeof lockVehicles>>,
 ): Promise<{
   rows: readonly { status: PreviewStatus; line: number; title: string; message: string | null; createAnyway?: unknown }[];
   problem: string | null;
@@ -157,7 +158,7 @@ async function plan(
     return { rows, problem: null, apply: async (tx) => ({ created: await insertImportedArticles(tx, fresh(rows)) }) };
   }
   if (options.kind === "fahrten") {
-    const planned = await planTripImport(q, table, mapping, { vehicleId: options.vehicleId, today: germanDay() });
+    const planned = await planTripImport(q, table, mapping, { vehicleId: options.vehicleId, today: germanDay(), locked });
     return { ...planned, apply: async (tx) => ({ created: await insertImportedTrips(tx, fresh(planned.rows)) }) };
   }
   if (!options.stichtag) throw new CsvImportError("Für Anlagen fehlt der erste Tag in Haben.");
@@ -229,7 +230,7 @@ export interface CsvImportResult {
   updated?: number;
   duplicates: number;
   failed: number;
-  /** Nur Fahrten: Zeilen ohne Fahrt, etwa mit 0 km */
+  /** Nur Fahrten: Zeilen ohne Eintrag, etwa mit 0 km */
   skipped?: number;
   /** Nur DATEV-Stammdaten: bestätigte und nicht bestätigte Vorschläge an vorhandene Kontakte */
   assigned?: number;
@@ -244,8 +245,8 @@ export async function runCsvImport(actor: string, bytes: Uint8Array, options: Cs
   const mapping = mappingFor(table, options);
   return withActor(actor, async (tx) => {
     await lock(tx);
-    if (options.kind === "fahrten") await lockVehicles(tx);
-    const { rows, problem, apply } = await plan(tx, table, mapping, options);
+    const locked = options.kind === "fahrten" ? await lockVehicles(tx) : undefined;
+    const { rows, problem, apply } = await plan(tx, table, mapping, options, locked);
     if (problem) throw new CsvImportError(problem);
     if (count(rows, "neu") + count(rows, "geaendert") === 0) {
       throw new CsvImportError(options.kind === "fahrten" ? "Nichts zu übernehmen: Keine Zeile ist eine neue Fahrt." : NOTHING);

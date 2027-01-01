@@ -81,7 +81,8 @@ function parseTripDate(raw: string, label: string): Parsed<string> {
 /** „48.254“, „48254“ oder „48.254 km“, höchstens 9.999.999 */
 function parseKm(raw: string, label: string): Parsed<number> {
   if (!raw) return { ok: false, error: `${label} fehlt` };
-  const digits = raw.replace(/\s*km$/i, "");
+  // Ohne `\s*` im Ausdruck: Bei viel Leerraum mitten in der Zelle wüchse die Laufzeit quadratisch
+  const digits = raw.replace(/km$/i, "").trimEnd();
   const km = /^(?:\d{1,7}|\d{1,3}(?:\.\d{3}){1,2})$/.test(digits) ? Number(digits.replaceAll(".", "")) : Number.NaN;
   return km <= 9_999_999 ? { ok: true, value: km } : { ok: false, error: `${label}: „${raw}“ ist kein Kilometerstand in ganzen Kilometern wie 48.254` };
 }

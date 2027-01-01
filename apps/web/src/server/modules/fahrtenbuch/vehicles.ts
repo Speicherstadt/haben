@@ -23,10 +23,11 @@ export async function lockVehicle(tx: Tx, id: string): Promise<Vehicle> {
   return vehicle;
 }
 
-/** Hält wie `lockVehicle` alle Fahrzeuge fest, für einen Import über mehrere; der Reihe nach, damit sich zwei nicht verklemmen */
-export async function lockVehicles(tx: Tx): Promise<void> {
-  await tx.select({ id: vehicles.id }).from(vehicles).orderBy(vehicles.id).for("update");
-}
+/**
+ * Hält wie `lockVehicle` alle Fahrzeuge fest, für einen Import über mehrere; der Reihe nach, damit sich zwei nicht verklemmen.
+ * Der Import rechnet nur mit den gelieferten: Eines, das erst danach entsteht, ist nicht gesperrt.
+ */
+export const lockVehicles = (tx: Tx): Promise<Vehicle[]> => tx.select().from(vehicles).orderBy(vehicles.id).for("update");
 
 /** Alle Fahrzeuge nach Namen, archivierte am Ende, mit dem letzten gültigen Kilometerstand */
 export async function listVehicles() {

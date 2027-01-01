@@ -236,6 +236,11 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Fahrten (Postgres)", () => {
   describe("gleichzeitig", () => {
     const rows = Array.from({ length: 50 }, (_, i) => business("XX-HB 123", "07.01.25", 100 + i * 10, 110 + i * 10));
 
+    const importWaits = () =>
+      expect
+        .poll(() => sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`, { timeout: 5_000 })
+        .toHaveLength(1);
+
     it("legt bei zwei Importen derselben Datei nichts doppelt an", async () => {
       await vehicle("Kombi", "XX-HB 123");
       const outcomes = await Promise.allSettled([run(file(...rows)), run(file(...rows))]);
@@ -251,14 +256,26 @@ describe.skipIf(!testDatabaseUrl)("CSV-Import: Fahrten (Postgres)", () => {
         await tx`select 1 from vehicles where id = ${kombi} for update`;
         const started = run(file(personal("XX-HB 123", "07.01.25", 170, 200)));
         started.catch(() => undefined);
-        await expect
-          .poll(() => sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and datname = current_database()`, { timeout: 5_000 })
-          .toHaveLength(1);
+        await importWaits();
         await tx`insert into trips (vehicle_id, kind, start_date, end_date, start_km, end_km) values (${kombi}, 'privat', '2025-01-07', '2025-01-07', 100, 180)`;
         return { started };
       });
       await expect(importing.started).rejects.toThrow("Nichts zu übernehmen");
       expect(await spans(kombi)).toEqual([[100, 180]]);
+    });
+
+    it("nimmt kein Fahrzeug, das erst während des Wartens entsteht, denn das ist nicht gesperrt", async () => {
+      const kombi = await vehicle("Kombi", "XX-HB 123");
+      const importing = await sql.begin(async (tx) => {
+        await tx`select 1 from vehicles where id = ${kombi} for update`;
+        const started = run(file(personal("XX-HB 456", "07.01.25", 100, 180)));
+        started.catch(() => undefined);
+        await importWaits();
+        await vehicle("Transporter", "XX-HB 456");
+        return { started };
+      });
+      await expect(importing.started).rejects.toThrow("Nichts zu übernehmen");
+      await expect(run(file(personal("XX-HB 456", "07.01.25", 100, 180)))).resolves.toMatchObject({ created: 1 });
     });
   });
 
