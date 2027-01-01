@@ -1,5 +1,5 @@
 import type { LayoutAngabe, LayoutDocumentType } from "@haben/core";
-import { glypheFehlt, kenntPflichtangabenFelder, type Letterhead, type PdfRequest, RenderProcessError } from "@haben/dokumente";
+import { kenntPflichtangabenFelder, type Letterhead, type PdfRequest, ZeichenFehler, zeichenFehler } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { mitBriefpapier } from "./briefpapier.ts";
@@ -83,27 +83,22 @@ async function eigenesPdf(layout: typeof schema.belegLayouts.$inferSelect, lette
     const briefkopf = { ...letterhead, ...(bilder ? { bilder } : {}) };
     return await renderer.renderPdf(await customLayoutJob(layout, dataForVersion(layout.schemaVersion, data), briefkopf, await fontsForRender(q)), date);
   } catch (error) {
-    throw new LayoutRenderError(
-      `Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}. Bitte unter Einstellungen › Beleggestaltung ein anderes wählen.`,
-    );
+    const meldung = `Das Layout „${layout.name}“ ließ sich nicht setzen: ${typstMeldung(error)}. Bitte unter Einstellungen › Beleggestaltung ein anderes wählen.`;
+    throw zeichenFehler(error, data) ?? new LayoutRenderError(meldung);
   }
 }
 
 /**
  * Setzt einen Beleg und versucht es einmal mit Ersatzzeichen, wenn eine Glyphe fehlt: Sie stehen nur für Texte, die niemand
- * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente); sonst bleibt es beim ersten Fehler, außer der
- * Render-Prozess endete.
+ * mehr ändern kann (#4418, ersatzzeichen.ts in packages/dokumente). Scheitert auch das, gilt dieser Fehler: Er nennt, was noch im
+ * Weg steht, etwa ein Zeichen in einem Text, der sich ändern lässt (#4573).
  */
 export async function mitErsatzversuch<Doc extends Letterhead, T>(doc: Doc, build: (doc: Doc) => T): Promise<Awaited<T>> {
   try {
     return await build(doc);
   } catch (error) {
-    if (!glypheFehlt(error)) throw error;
-    try {
-      return await build({ ...doc, ersatzzeichen: true });
-    } catch (zweiter) {
-      throw zweiter instanceof RenderProcessError ? zweiter : error;
-    }
+    if (!(error instanceof ZeichenFehler)) throw error;
+    return await build({ ...doc, ersatzzeichen: true });
   }
 }
 

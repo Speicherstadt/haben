@@ -4996,15 +4996,29 @@
     {
       "idx": 713,
       "version": "7",
-      "when": 1798804150574,
-      "tag": "0713_dauerfrist_vorschlag",
+      "when": 1798798373878,
+      "tag": "0713_buchungsregeln",
       "breakpoints": true
     },
     {
       "idx": 714,
       "version": "7",
-      "when": 1798804156249,
-      "tag": "0714_dauerfrist_vorschlag_trigger",
+      "when": 1798798391655,
+      "tag": "0714_buchungsregeln_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 715,
+      "version": "7",
+      "when": 1798809337524,
+      "tag": "0715_dauerfrist_vorschlag",
+      "breakpoints": true
+    },
+    {
+      "idx": 716,
+      "version": "7",
+      "when": 1798809343579,
+      "tag": "0716_dauerfrist_vorschlag_trigger",
       "breakpoints": true
     }
   ]

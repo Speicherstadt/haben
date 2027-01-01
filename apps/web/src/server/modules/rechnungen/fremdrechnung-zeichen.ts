@@ -1,5 +1,5 @@
 import { type Belegart, belegartWorte, ohneUnsichtbares } from "@haben/core";
-import { type IncomingInvoice, readEInvoice, RenderProcessError, unprintableCharacter } from "@haben/dokumente";
+import { codepunkte, type IncomingInvoice, readEInvoice, RenderProcessError, unprintableCharacter, zeichenName } from "@haben/dokumente";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { type Db, db, schema, type Tx } from "../../db/index.ts";
@@ -44,8 +44,6 @@ export async function leseFremdeERechnung(file: { bytes: Uint8Array; filename: s
   return { ...read, gelieferteNummer: number, invoice: { ...read.invoice, number: sichtbareNummer(number), ...(bezug ? { precedingInvoices: bezug } : {}) } };
 }
 
-const codepunkte = (text: string) => [...text].map((zeichen) => `U+${zeichen.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`);
-
 /** So lang darf ein Kundenname höchstens sein, die Nummern sind kürzer; eine E-Rechnung von außen bringt beliebig viel mit */
 const HOECHSTENS = 200;
 
@@ -61,9 +59,7 @@ function nichtGeprueft(error: unknown): never {
 export async function zeichenProblem(wert: string): Promise<string | null> {
   const anfang = [...wert.slice(0, 2 * HOECHSTENS)].slice(0, HOECHSTENS).join("");
   const zeichen = await unprintableCharacter(anfang).catch(nichtGeprueft);
-  if (zeichen === null) return null;
-  const codes = codepunkte(zeichen).join(" ");
-  return `enthält das Zeichen ${/^[\p{C}\p{Z}]/u.test(zeichen) ? codes : `„${zeichen}“ (${codes})`}, das Haben nicht drucken kann`;
+  return zeichen === null ? null : `enthält das Zeichen ${zeichenName(zeichen)}, das Haben nicht drucken kann`;
 }
 
 type Angaben = { art: Belegart; number: string; buyerOrderReference: string; sellerOrderReference: string };

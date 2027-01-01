@@ -1,5 +1,5 @@
 import { AssetError, SteuernummerError } from "@haben/core";
-import { EInvoiceParseError, RenderProcessError } from "@haben/dokumente";
+import { EInvoiceParseError, RenderProcessError, ZeichenFehler } from "@haben/dokumente";
 import { ElsterEingabeError, EricInstallError } from "@haben/elster";
 import {
   DatevParseError,
@@ -33,6 +33,7 @@ const PACKAGE_USER_ERRORS = [
   SteuernummerError,
   EInvoiceParseError,
   RenderProcessError,
+  ZeichenFehler,
   EricInstallError,
   ElsterEingabeError,
   DatevParseError,

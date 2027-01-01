@@ -63,6 +63,32 @@ test("Kleinbetragsrechnung: ohne Straße des Kunden ein Hinweis statt der Meldun
   await kleinbetragOhneAnschriftPruefen(page);
 });
 
+test("Zeichen, das keine Schrift setzt: Festschreiben und PDF des Entwurfs nennen Zeichen und Position (#4573)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  // U+50000 ist nicht vergeben und fehlt deshalb auch den Schriften des Rechners
+  await bezeichnungFeld(page, 1).fill("Beratung \u{50000}");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const meldung = "Haben kann das Zeichen U+50000 nicht drucken. Es steht in „Beratung \u{50000}“ (Position 1). Bitte ändere es dort.";
+  await expect(page.getByText(meldung)).toBeVisible({ timeout: 30_000 });
+  await page.setViewportSize({ width: 320, height: 800 });
+  try {
+    await expect(page.getByText(meldung)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Seite rollt bei 320").toBe(true);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  const entwurf = await page.request.get(page.url().replace("/rechnungen/", "/api/entwurf/rechnung/"));
+  expect(entwurf.status()).toBe(422);
+  expect(await entwurf.text()).toBe(meldung);
+  expect(entwurf.headers()["x-robots-tag"]).toBeDefined();
+});
+
 test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahmens, „PDF öffnen“ auch am Desktop (#2113)", async ({ browser }) => {
   // Die festgeschriebene Rechnung bringt der Abzug mit; dazu ein festgeschriebenes Angebot und ein Beleg als PDF, der in der
   // Seitenansicht steht (#2155)

@@ -49,6 +49,7 @@ Die Spaltenköpfe sortieren die Liste; ohne Auswahl steht der neueste Umsatz obe
 | Hinweis | Bedeutung |
 | --- | --- |
 | Vorschlag | Es gibt einen passenden offenen Posten; darunter Rechnung oder Voranmeldung mit Nummer, bei einem Beleg der Lieferant. Bei einem [bestätigbaren Vorschlag](#vorschläge-bestätigen) steht statt des Worts „Vorschlag“ gleich da, was gebucht würde („Rechnung 2026-003“). |
+| Regel | Eine eigene [Buchungsregel](bank-buchungsregeln.md) schlägt diese Buchung vor; darunter steht das Ziel. Bei einem bestätigbaren Regelvorschlag steht das Buchungsziel im Text und „Regel“ daneben. |
 | Teilweise | Ein Teil des Umsatzes ist zugeordnet; darunter, wie viel noch offen ist. |
 | Beleg fehlt | Ausgabe ohne Zuordnung und ohne Vorschlag. |
 | Offen | Eingang ohne Zuordnung und ohne Vorschlag. |

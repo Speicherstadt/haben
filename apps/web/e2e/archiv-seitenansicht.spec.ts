@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { textPdf } from "../src/server/modules/belege/test-text-pdf.ts";
 import { testClient } from "../src/server/test-db-client.ts";
@@ -11,6 +12,30 @@ import { LAPTOP } from "./kopfzeile.ts";
 import { gehe } from "./warten.ts";
 
 test.use({ storageState: SESSION, viewport: LAPTOP });
+
+/** Legt eine Datei in die Belegablage des Hauptservers und gibt ihren SHA-256 zurück */
+async function inBelegablage(bytes: Buffer): Promise<string> {
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const verzeichnis = join(process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege", sha256.slice(0, 2));
+  await mkdir(verzeichnis, { recursive: true });
+  await writeFile(join(verzeichnis, sha256), bytes);
+  return sha256;
+}
+
+/** Entfernt einen Altbeleg samt Lauf, sonst zeigt die Seite „Import“ späteren Tests derselben Datenbank einen abgeschlossenen Umzug */
+async function altbelegEntfernen(sql: ReturnType<typeof testClient>, lauf: string, beleg: string): Promise<void> {
+  try {
+    await sql.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from legacy_file_states where voucher_id = ${beleg}`;
+      await tx`delete from lexoffice_voucher_files where voucher_id = ${beleg}`;
+      await tx`delete from lexoffice_vouchers where id = ${beleg}`;
+      await tx`delete from lexoffice_imports where id = ${lauf}`;
+    });
+  } finally {
+    await sql.end();
+  }
+}
 
 test("Archiv: Auftragsdokument zeigt Seiten und Text, ein defektes PDF bleibt herunterladbar (#2597)", async ({ page }) => {
   const sql = testClient(databaseUrlFuer());
@@ -142,10 +167,7 @@ test("Archiv: die ungeprüfte Fassung eines Belegs aus Lexware Office führt zur
 
 test("Archiv: ein Altbeleg als XML zeigt die E-Rechnung statt des Quelltexts (#3902)", async ({ page }) => {
   const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
-  const sha256 = createHash("sha256").update(xml).digest("hex");
-  const verzeichnis = join(process.env.E2E_DOCUMENTS_DIR ?? "test-results/e2e-belege", sha256.slice(0, 2));
-  await mkdir(verzeichnis, { recursive: true });
-  await writeFile(join(verzeichnis, sha256), xml);
+  const sha256 = await inBelegablage(xml);
   const sql = testClient(databaseUrlFuer());
   const [lauf, beleg] = [randomUUID(), randomUUID()];
   try {
@@ -158,16 +180,36 @@ test("Archiv: ein Altbeleg als XML zeigt die E-Rechnung statt des Quelltexts (#3
     await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
     await expect(page.locator("iframe")).toHaveCount(0);
   } finally {
-    // Alles wieder weg, sonst zeigt die Seite „Import“ späteren Tests derselben Datenbank einen abgeschlossenen Umzug
-    try {
-      await sql.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`delete from lexoffice_voucher_files where voucher_id = ${beleg}`;
-        await tx`delete from lexoffice_vouchers where id = ${beleg}`;
-        await tx`delete from lexoffice_imports where id = ${lauf}`;
-      });
-    } finally {
-      await sql.end();
-    }
+    await altbelegEntfernen(sql, lauf, beleg);
+  }
+});
+
+test("Archiv: fehlendes XML einer XRechnung aus Lexware Office nachreichen (#4515)", async ({ page }) => {
+  const pdf = Buffer.from(textPdf(["Rechnung 2026-034"]));
+  const sha256 = await inBelegablage(pdf);
+  const sql = testClient(databaseUrlFuer());
+  const [lauf, beleg] = [randomUUID(), randomUUID()];
+  try {
+    await sql`insert into lexoffice_imports (id, status, progress) values (${lauf}, 'fertig', '{}')`;
+    await sql`insert into lexoffice_vouchers (id, lexoffice_id, import_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      values (${beleg}, ${beleg}, ${lauf}, 'invoice', 'einnahme', '2026-034', '2025-11-03', 'paid', 100, 19, 119, '[]', '[]', '{"quelle":"lexware-web"}')`;
+    await sql`insert into lexoffice_voucher_files (voucher_id, role, filename, mime_type, sha256, size)
+      values (${beleg}, 'pdf', 'rechnung-2026-034.pdf', 'application/pdf', ${sha256}, ${pdf.byteLength})`;
+    await sql`insert into legacy_file_states (voucher_id, import_id, state, role, message, created_by)
+      values (${beleg}, ${lauf}, 'anhang_fehlt', 'xml', 'XRechnung ohne XML übernommen; das PDF ist nur eine Ansicht.', 'e2e')`;
+    await gehe(page, `/archiv/beleg/${beleg}`);
+    const stand = page.getByRole("region", { name: "Dateistand" });
+    await expect(stand).toContainText("Anhang fehlt");
+    await stand
+      .getByLabel("XML der E-Rechnung")
+      .setInputFiles(fileURLToPath(new URL("../../../packages/dokumente/test-fixtures/e-rechnung/abschlag-xrechnung-ubl.xml", import.meta.url)));
+    await stand.getByRole("button", { name: "XML nachreichen" }).click();
+    await expect(stand).toContainText("Vollständig");
+    // Knopf und Formular sind weg: Der Fokus steht auf der Meldung
+    await expect(stand.getByRole("button", { name: "XML nachreichen" })).toHaveCount(0);
+    await expect(stand.getByRole("status").filter({ hasText: "XML nachgereicht." })).toBeFocused();
+    await expect(page.getByRole("radio", { name: "E-Rechnung (XML)" })).toBeAttached();
+  } finally {
+    await altbelegEntfernen(sql, lauf, beleg);
   }
 });

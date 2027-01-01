@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { glypheFehlt } from "./ersatzzeichen.ts";
 import { pdfData, renderInvoiceDraftPdf, renderInvoicePdf } from "./pdf.ts";
 import { sampleDocument } from "./samples.ts";
 import { characterInPdf } from "./satz.ts";
 import type { InvoiceDocument, InvoiceKind } from "./types.ts";
 import { buildEInvoice } from "./xml.ts";
+import { ZeichenFehler } from "./zeichen-fehler.ts";
 
 /*
  * Storno und Korrektur zu einer Rechnung, deren festgeschriebene Texte das PDF nicht setzen kann (#4418), etwa aus einem
@@ -46,12 +46,12 @@ describe.skipIf(await characterInPdf("東"))("Ersatzzeichen in Storno und Korrek
     expect(data).not.toMatch(/[東京]/);
     expect(data).toContain("2026-□");
     await expect(renderInvoiceDraftPdf(beleg("korrektur"))).resolves.toBeDefined();
-    await expect(renderInvoicePdf(beleg("korrektur", { references: { buyerOrder: "PO-東" } }))).rejects.toThrow(/could not be displayed/);
+    await expect(renderInvoicePdf(beleg("korrektur", { references: { buyerOrder: "PO-東" } }))).rejects.toThrow(/Haben kann das Zeichen/);
   });
 
   it("Rechnung: ersetzt nichts, auch wenn sie eine andere ersetzt, außer deren Nummer", async () => {
     const { corrects, buyer } = beleg("rechnung");
-    await expect(renderInvoicePdf({ ...sampleDocument(), buyer, ersatzzeichen: true })).rejects.toThrow(/could not be displayed/);
+    await expect(renderInvoicePdf({ ...sampleDocument(), buyer, ersatzzeichen: true })).rejects.toThrow(/Haben kann das Zeichen/);
     await expect(renderInvoicePdf({ ...sampleDocument(), ...(corrects ? { corrects } : {}), ersatzzeichen: true })).resolves.toBeDefined();
   });
 
@@ -65,9 +65,7 @@ describe.skipIf(await characterInPdf("東"))("Ersatzzeichen in Storno und Korrek
   it("im ersten Versuch bleibt alles stehen, denn die Schrift eines eigenen Layouts druckt es womöglich", async () => {
     const doc = beleg("storno", { ersatzzeichen: false });
     expect(JSON.stringify(pdfData(doc))).toContain("東京 GmbH");
-    const fehler = await renderInvoicePdf(doc).catch((error: unknown) => error);
-    expect(glypheFehlt(fehler)).toBe(true);
-    expect(glypheFehlt(new Error("Rechnung 1 unvollständig"))).toBe(false);
+    await expect(renderInvoicePdf(doc)).rejects.toThrow(ZeichenFehler);
   });
 
   it("das XML des Stornos nennt Rechnung und Käufer genau (BT-25, BT-44)", async () => {

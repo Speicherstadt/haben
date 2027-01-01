@@ -97,10 +97,11 @@ describe.skipIf(!testDatabaseUrl || SYSTEMSCHRIFT_SETZT_ES)("Briefe zu einer Rec
     expect(await sql`select level from dunnings`).toEqual([{ level: 1 }]);
   }, 30_000);
 
-  it("steht das Zeichen im Namen des Kontakts, bleibt es beim Fehler und nichts wird gespeichert, bis man ihn dort ändert", async () => {
+  it("steht das Zeichen im Namen des Kontakts, nennt der Fehler ihn und nichts wird gespeichert, bis man ihn dort ändert", async () => {
     await contacts.updateContact(actor, contactId, kunde("東京 GmbH"));
-    await expect(mahnen()).rejects.toThrow(/could not be displayed/);
-    await expect(rechnungen.offeneRechnungenPdf(contactId, today)).rejects.toThrow(/could not be displayed/);
+    const imNamen = "Es steht in „東京 GmbH“ (Anschrift des Empfängers).";
+    await expect(mahnen()).rejects.toThrow(imNamen);
+    await expect(rechnungen.offeneRechnungenPdf(contactId, today)).rejects.toThrow(imNamen);
     expect(await sql`select level from dunnings`).toEqual([]);
     await contacts.updateContact(actor, contactId, kunde("Tokio GmbH"));
     erwarteText(await mahnen(), "2026-□", "Tokio GmbH");

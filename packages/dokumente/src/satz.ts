@@ -3,6 +3,7 @@ import { createRenderClient, RenderLimitError, RenderProcessError } from "./rend
 import type { RenderJob } from "./render-protocol.ts";
 import type { Logo } from "./types.ts";
 import { PACKAGE_DIR } from "./typst-compiler.ts";
+import { zeichenFehler } from "./zeichen-fehler.ts";
 
 /*
  * Setzt die eingebauten Vorlagen, immer im Render-Prozess: Endet Typst unerwartet, scheitert nur dieser eine Auftrag. Ein
@@ -41,9 +42,16 @@ export async function mitMeldung<T>(label: string, setzen: () => Promise<T>): Pr
 const setze = (template: string, data: unknown, date: string, files: RenderJob["files"]): Promise<Uint8Array> =>
   renderer.renderPdf({ workspace: TEMPLATES, main: join(TEMPLATES, template), data, files }, date);
 
-/** Eine Vorlage aus templates/ als PDF/A-3b; label steht vorn in der Meldung, files liegen nur für diesen Lauf neben der Vorlage */
-export function setzeVorlage(template: string, data: unknown, date: string, label: string, files: RenderJob["files"] = []): Promise<Uint8Array> {
-  return mitMeldung(label, () => setze(template, data, date, files));
+/**
+ * Eine Vorlage aus templates/ als PDF/A-3b; label steht vorn in der Meldung, files liegen nur für diesen Lauf neben der Vorlage.
+ * Fehlt eine Glyphe, nennt der Fehler das Zeichen und wo es in data steht (ZeichenFehler)
+ */
+export async function setzeVorlage(template: string, data: unknown, date: string, label: string, files: RenderJob["files"] = []): Promise<Uint8Array> {
+  try {
+    return await mitMeldung(label, () => setze(template, data, date, files));
+  } catch (error) {
+    throw zeichenFehler(error, data) ?? error;
+  }
 }
 
 /** Ob Typst eine Vorlage zur Probe setzt. Endete der Prozess, etwa aus Speichermangel, sagt das nichts über den Inhalt */

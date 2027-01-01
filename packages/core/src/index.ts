@@ -77,6 +77,7 @@ export { ohneUnsichtbares, UNSICHTBAR } from "./unsichtbar.ts";
 export * from "./datev-eroeffnung.ts";
 export * from "./hinterlegung.ts";
 export * from "./direkt-vorschlag.ts";
+export * from "./buchungsregel.ts";
 export * from "./gruendung.ts";
 export * from "./bilanzvermerke.ts";
 export * from "./ebilanz.ts";

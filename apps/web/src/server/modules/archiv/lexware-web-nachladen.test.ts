@@ -4,8 +4,12 @@ import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
+// Keine E-Rechnung: Hier fehlt nur das PDF, nicht auch das XML (#4515)
 const voucher = JSON.parse(
-  readFileSync(new URL("../../../../../../packages/import/test-fixtures/lexoffice-web/purchase-gross.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../../../../packages/import/test-fixtures/lexoffice-web/purchase-gross.json", import.meta.url), "utf8").replaceAll(
+    '"consideredEInvoice": true',
+    '"consideredEInvoice": false',
+  ),
 ) as { list: { entityId: string } };
 const filename = "2025-4711.pdf";
 const path = `dateien/${voucher.list.entityId}/1-${filename}`;
