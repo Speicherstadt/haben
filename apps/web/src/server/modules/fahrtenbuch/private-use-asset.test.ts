@@ -126,12 +126,32 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     await expect(m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).rejects.toThrow(meldung);
     await expect(m.log.previewPrivateUse(quarter(id, { month: 45 }), today)).rejects.toThrow(meldung);
     await expect(book(quarter(id, { month: 42 }))).rejects.toThrow(meldung);
+    await expect(book(quarter(id, { month: 4 }))).rejects.toThrow(meldung);
+    await expect(book(quarter(id, { month: 45 }))).rejects.toThrow(meldung);
     expect(await m.sql`select id from trip_log_postings`).toEqual([]);
 
     // Ohne die Fahrt im April bleibt im zweiten Quartal nur die im Juni: 10.000 € ÷ 72 × 2 Monate ab Mai
     const [april] = await m.sql`select id from trips where vehicle_id = ${id} and start_km = 10000`;
     await m.log.reverseTrip(actor, april!.id as string);
     expect(await m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).toMatchObject({ depreciation: 27_778 });
+  });
+
+  it("zählt einen Kilometerstand vor der Fertigstellung nicht als Fahrt und nimmt eine Fahrt an ihrem Tag an (#3466)", async () => {
+    await reset();
+    const documentId = await purchase(1_000_000, "2026-01-05", { imBau: true });
+    const [imBau] = await m.sql`select id from assets where document_id = ${documentId}`;
+    const values = { name: "Kombi", licensePlate: "XX-HB 123", assignment: "betrieblich" as const, assetId: imBau!.id as string, leasedVehicleId: null };
+    const { id } = await m.log.createVehicle(actor, values);
+    await m.books.completeAsset(actor, imBau!.id as string, { date: "2026-05-15", kind: "kfz", method: "linear", usefulLifeMonths: 72 }, today);
+    await m.log.createTrip(actor, { vehicleId: id, kind: "stand", date: "2026-04-01", km: 10 }, today);
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2026-05-15", endDate: "2026-05-15", kind: "privat", startKm: 10, endKm: 100 }, today);
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2026-06-10", endDate: "2026-06-10", kind: "privat", startKm: 100, endKm: 200 }, today);
+
+    await expect(m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).resolves.toMatchObject({ km: { total: 190 } });
+    await expect(m.log.previewPrivateUse(quarter(id, { month: 45 }), today)).resolves.toMatchObject({ km: { total: 190 } });
+    await book(quarter(id, { month: 5 }));
+    await book(quarter(id, { month: 45 }));
+    expect(await m.sql`select month from trip_log_postings order by month`).toEqual([{ month: 5 }, { month: 45 }]);
   });
 
   it("verteilt alle Herstellungskosten ab der Fertigstellung auf fünf Jahre, nicht je Rechnung ab ihrem Tag (#3466)", async () => {
