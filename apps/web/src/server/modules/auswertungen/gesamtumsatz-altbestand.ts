@@ -37,6 +37,17 @@ export function legacyTurnoverClassification(taxType: string | null): TurnoverCl
   }
 }
 
+/**
+ * Nennt die Quelle den Tag des Ausgleichs selbst? Die Web-Sicherung aus Lexware Office (`webPayments`) und FastBill ohne
+ * PAID_DATE nicht: Dort ist `paidDate` der Tag der letzten bekannten Einzelzahlung. Ein nachgetragener Stand (#4516) sagt
+ * nicht, ob er aus der API oder der Sicherung kommt, und gilt deshalb auch als abgeleitet.
+ */
+const paidDateFromSource = sql<boolean>`case lexoffice_vouchers.source
+  when 'fastbill' then coalesce(lexoffice_vouchers.raw->>'PAID_DATE', '') ~ '^[1-9]'
+  when 'lexoffice' then lexoffice_vouchers.raw->>'quelle' is distinct from 'lexware-web'
+    and not exists (select 1 from legacy_payment_states state where state.voucher_id = lexoffice_vouchers.id)
+  else true end`;
+
 async function archiveRows(q: Db | Tx) {
   const v = schema.lexofficeVouchers;
   return q
@@ -54,6 +65,7 @@ async function archiveRows(q: Db | Tx) {
       payment: effectivePayment("lexoffice_vouchers"),
       taxType: sql<string | null>`${taxTypeOf("lexoffice_vouchers")}`,
       payDate: effectivePayDate("lexoffice_vouchers"),
+      paidDateFromSource,
     })
     .from(v)
     .where(and(eq(effectiveDirection("lexoffice_vouchers"), "einnahme"), gueltigeFassung("lexoffice_vouchers")));
@@ -76,20 +88,27 @@ function paymentProblem(v: Voucher): string | null {
     return "Die historische Zahlungsverdichtung belegt keine vollständigen Einzelzahlungen.";
   if (v.payment.items.some((p) => p.amount !== 0 && (!p.date || !Number.isSafeInteger(p.amount))))
     return "Einzelzahlungen enthalten ein unbekanntes Datum oder einen unbekannten Betrag.";
-  const { mixed, settled } = legacySettlement(v.payment.items);
-  if (mixed || settled !== Math.abs(v.gross) - Math.abs(v.payment.openAmount))
+  const { mixed } = legacySettlement(v.payment.items);
+  if (mixed || !settlesPaidAmount(v, v.payment))
     return "Die Einzelzahlungen erklären den historischen Zahlungsstand nicht vollständig oder enthalten ungeklärte Rückbuchungen.";
   return null;
 }
 
+/** Erklären die Einzelzahlungen den bezahlten Betrag? Zahlung und Rückbuchung dürfen dabei gemischt sein. */
+const settlesPaidAmount = (v: Voucher, payment: NonNullable<Voucher["payment"]>): boolean =>
+  legacySettlement(payment.items).settled === Math.abs(v.gross) - Math.abs(payment.openAmount);
+
 /**
- * Kann der Beleg mit unklarem Zahlungsstand ab `start` noch Geld gebracht haben? Nicht, wenn er vorher ausgeglichen war und
- * auch keine Einzelzahlung (etwa eine Rückbuchung) später liegt. Ohne Ausgleichsdatum bleibt er in jedem Jahr unklar.
+ * Kann der Beleg mit unklarem Zahlungsstand ab `start` noch Entgelt gebracht haben? Es zählt im Jahr der Vereinnahmung
+ * (§ 19 Abs. 2 UStG), also nicht mehr, wenn der Beleg vorher ausgeglichen war und auch keine Einzelzahlung (etwa eine
+ * Rückbuchung) später liegt. `paidDate` ist laut Lexware „the date of the last payment“ (https://developers.lexware.io/docs/,
+ * Payments). Nur „balanced“ genügt: Bei Accountable („paid“) steht ohne Zahlungsdatum das Belegdatum darin.
  */
 function mayAffectFrom(v: Voucher, start: string): boolean {
   if (paymentHistoryIssue(v)) return unclearFrom(v, start);
   const payment = v.payment;
   if (payment?.status !== "balanced" || payment.openAmount !== 0 || !payment.paidDate) return true;
+  if (!v.paidDateFromSource && !settlesPaidAmount(v, payment)) return true;
   return payment.paidDate >= start || payment.items.some((p) => p.amount !== 0 && (!p.date || p.date >= start));
 }
 

@@ -135,9 +135,36 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: historische Zahlungsquellen (Po
     ["mit Zahldatum am 1. Januar", "paid", balanced("2026-01-01")],
     ["mit Einzelzahlung nach dem Zahldatum", "paid", balanced("2025-12-31", [payment("2025-12-31", 11_900), payment("2026-02-02", -11_900)])],
     ["mit undatierter Einzelzahlung", "paid", balanced("2025-12-31", [payment("", 5_950)])],
-    ["mit offenem Rest", "partlyPaid", { status: "partlyPaid", openAmount: 5_950, paidDate: "2025-12-31", items: [] }],
+    ["mit offenem Rest", "paid", { ...balanced("2025-12-31"), openAmount: 5_950 }],
+    // Accountable: Fehlt das Zahlungsdatum, steht hier das Belegdatum
+    ["nur mit Status bezahlt", "paid", { ...balanced("2025-10-01"), status: "paid" }],
   ])("hält eine unklare Altrechnung %s im Folgejahr ungeklärt", async (_, status, stand) => {
     await f.legacy(status, stand, { source: "lexoffice", date: "2025-10-01" });
+    expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: false });
+  });
+  const teil = [payment("2025-12-10", 5_950)];
+  const voll = [payment("2025-11-03", 11_900), payment("2025-11-10", -11_900), payment("2025-12-10", 11_900)];
+  const web = { source: "lexoffice", raw: JSON.stringify({ taxType: "net", quelle: "lexware-web" }) };
+  const fastbill = (PAID_DATE: string | null) => ({ source: "fastbill", raw: JSON.stringify({ PAID_DATE }) });
+  it.each([
+    ["Lexware-Sicherung, Teilzahlung", web, teil, false],
+    ["Lexware-Sicherung, voller Betrag", web, voll, true],
+    ["FastBill ohne PAID_DATE, Teilzahlung", fastbill("0000-00-00 00:00:00"), teil, false],
+    ["FastBill mit leerem PAID_DATE, Teilzahlung", fastbill(null), teil, false],
+    ["FastBill ohne PAID_DATE, voller Betrag", fastbill("0000-00-00 00:00:00"), voll, true],
+    ["FastBill mit PAID_DATE, Teilzahlung", fastbill("2025-12-10 00:00:00"), teil, true],
+  ])("glaubt einem aus den Einzelzahlungen abgeleiteten Zahldatum nur bei vollem Betrag: %s", async (_, quelle, items, complete) => {
+    await f.legacy("paid", balanced("2025-12-10", items), { ...quelle, date: "2025-10-01" });
+    expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete });
+  });
+  it("glaubt dem Zahldatum eines nachgetragenen Stands nur bei vollem Betrag, weil er aus der Sicherung sein kann", async () => {
+    const v = await f.legacy("open", { status: "open", openAmount: 11_900, paidDate: null, items: [] }, { source: "lexoffice", date: "2025-10-01" });
+    await sql`insert into legacy_payment_states (voucher_id, import_id, as_of, status, payment, payment_ids, raw)
+      values (${v.id}, ${v.importId}, '2026-02-01', 'paid', ${JSON.stringify(balanced("2025-12-10", teil))}::text::jsonb, '{}', '{}')`;
+    expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: false });
+  });
+  it("nimmt bei sevDesk nur payDate als Ausgleich, nicht das ersatzweise gespeicherte Belegdatum", async () => {
+    await f.legacy("paid", balanced("2025-10-01"), { source: "sevdesk", date: "2025-10-01", raw: JSON.stringify({ payDate: "", taxRule: { id: "1" } }) });
     expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: false });
   });
   it("deutet vatfree eines übernommenen Altbelegs nicht zur regulären Inlandsleistung um", async () => {

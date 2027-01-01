@@ -25,7 +25,7 @@ Unter **Berechnungsgrundlage** siehst du Quellen, Zahlungstag, Nettoentgelt und 
 
 Was Haben nicht sicher einordnen kann, etwa alte freie Befreiungstexte, Zinserträge oder Buchungen ohne belegte Zahlung, rät es nicht: Solange solche Fälle offen sind, heißt die Summe **Bekannter Teilbetrag**, ohne die ungeklärten Werte.
 
-Eine Rechnung aus dem [Umzug](umzug.md) mit unklaren Einzelzahlungen steht nur bis zu dem Jahr hier, in dem sie laut altem Programm ausgeglichen war; fehlt dieses Datum, in jedem Jahr.
+Eine Rechnung aus dem [Umzug](umzug.md) mit unklaren Einzelzahlungen fällt ab dem Jahr nach ihrem Ausgleich weg, wenn das alte Programm den Tag des Ausgleichs belegt. Sonst bleibt sie in jedem Jahr ungeklärt.
 
 Eine [manuelle Buchung](buchhaltung-manuell.md) von der Kasse auf inländische Erlöskonten zählt am Buchungstag, wenn jede Erlöszeile den Steuerschlüssel **KU** trägt.
 
