@@ -2,7 +2,7 @@
 title: "Lexware Office: Steuerarten im Abgleich"
 description: >-
   Wie Haben bei Lexware Office einordnet: Privates und Gesellschafter bei GmbH und UG, Steuerarten,
-  Eingangsbelege nach § 13b, EU-Erwerbe und Einfuhrumsatzsteuer.
+  Abschlagsrechnungen, Eingangsbelege nach § 13b, EU-Erwerbe und Einfuhrumsatzsteuer.
 ---
 
 # Abgleich bei Lexware Office
@@ -52,11 +52,11 @@ Abschlagsrechnungen zählen in der Umsatzsteuer je Monat auch bei Soll-Versteuer
 Hier kann ein Monat abweichen:
 
 - **Schlussrechnung:** Sie zählt nur mit dem Rest, denn Lexware Office zieht [vollständig bezahlte Abschläge](https://help.lexware.de/de-form/articles/661465-eine-schlussrechnung-in-lexware-office-erstellen-und-abschlage-verrechnen) ab. Hast du neben einem nur teilweise bezahlten Abschlag die ganze Leistung abgerechnet, zählt die Teilzahlung doppelt; prüfe diesen Monat.
-- **Abschlag nach der Leistung:** Hast du mit einer Abschlagsrechnung eine schon erbrachte Teilleistung abgerechnet, entsteht die Steuer bei Soll mit der Leistung. Haben erkennt das nicht, der Monat kann abweichen.
+- **Abschlag nach der Leistung:** Hast du mit einer Abschlagsrechnung eine schon erbrachte Teilleistung abgerechnet, entsteht die Steuer bei Soll mit der Leistung. Haben erkennt das nicht.
 - **Bezahlt, aber ohne Zahlungen im Abruf:** Der Abschlag zählt bei Soll nach dem Belegdatum.
-- **Gutschrift zu einem bezahlten Abschlag:** Die Steuer mindert sich erst mit der Rückzahlung ([§ 17 Abs. 2 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Zu dieser Gutschrift liefert Lexware Office keine Zahlung, sie zählt bei Soll nach dem Belegdatum.
+- **Gutschrift zu einem bezahlten Abschlag:** Die Steuer mindert sich erst [mit der Rückzahlung](rechnungen-korrigieren.md#bereits-bezahlte-rechnung) ([§ 17 Abs. 2 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__17.html)). Zu dieser Gutschrift liefert Lexware Office [keine Zahlung](https://developers.lexware.io/docs/), sie zählt bei Soll nach dem Belegdatum.
 - **Mit einer Gutschrift verrechnet:** Abschlag und Gutschrift zählen nicht, soweit kein Geld kam. Erkennt Haben nicht, dass beide zusammengehören, etwa bei einer Sicherung aus der Web-Oberfläche, zählen bei Soll beide nach dem Belegdatum.
-- **Steuerfreie Umsätze (Kz 43, „Steuerfrei“):** In der Voranmeldung stehen sie erst mit der Leistung, im Abgleich zählt der Abschlag mit der Zahlung.
+- **Steuerfreie Umsätze (Kz 41, 43, „Steuerfrei“):** In der Voranmeldung stehen sie [erst mit der Leistung](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60), im Abgleich zählt der Abschlag mit der Zahlung, in Kz 41 mit der Rechnung.
 
 In den Summen des Jahres steht jede Abschlagsrechnung nach Belegdatum, auch eine unbezahlte.
 
