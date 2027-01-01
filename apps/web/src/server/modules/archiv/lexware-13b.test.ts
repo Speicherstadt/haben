@@ -381,35 +381,35 @@ describe.skipIf(!testDatabaseUrl)("Eingangsbelege nach § 13b und Erwerbe aus Le
     for (const rate of ["16", "5", "0"]) expect(check).toMatchObject({ detail: expect.stringContaining(`„${ERWERB}, ${rate}\u00a0%“`) });
   });
 
-  it.each(["ist", "soll"] as const)(
-    "Einfuhrumsatzsteuer: der Betrag zählt im Belegmonat in Kz 62, auch neben anderen Positionen (%s)",
-    async (versteuerung) => {
-      await umzug(
-        [
-          { id: 1, date: "2026-02-10", total: 190, positions: [{ category: EINFUHR, amount: 190, calcPercent: 0 }] },
-          {
-            id: 2,
-            date: "2026-03-05",
-            total: 226,
-            positions: [
-              { category: EINFUHR, amount: 95, calcPercent: 0 },
-              { category: "Bezugsnebenkosten", amount: 119 },
-              { category: "Bezugsnebenkosten", amount: 12, calcPercent: 0 },
-            ],
-          },
-          { id: 3, date: "2026-03-20", total: 20, creditNote: true, positions: [{ category: EINFUHR, amount: 20, calcPercent: 0 }] },
-        ],
-        "SKR03",
-        versteuerung,
-      );
-      const year = await jahr();
-      expect(year.vat).toHaveLength(2);
-      expect(year.vat[0]).toMatchObject({ month: "2026-02", kz62: 19_000, kz66: 0, otherPurchases: 0 });
-      expect(year.vat[1]).toMatchObject({ month: "2026-03", kz62: 7_500, kz66: 1_900, otherPurchases: 0 });
-      // Die Summen des Jahres bleiben, wie Lexware Office sie am Beleg nennt
-      expect(year.ausgaben).toEqual({ count: 3, net: 37_700, tax: 1_900, gross: 39_600 });
-    },
-  );
+  it.each([
+    ["SKR03", "ist"],
+    ["SKR04", "soll"],
+  ] as const)("Einfuhrumsatzsteuer: der Betrag zählt im Belegmonat in Kz 62, auch neben anderen Positionen (%s, %s)", async (kontenrahmen, versteuerung) => {
+    await umzug(
+      [
+        { id: 1, date: "2026-02-10", total: 190, positions: [{ category: EINFUHR, amount: 190, calcPercent: 0 }] },
+        {
+          id: 2,
+          date: "2026-03-05",
+          total: 226,
+          positions: [
+            { category: EINFUHR, amount: 95, calcPercent: 0 },
+            { category: "Bezugsnebenkosten", amount: 119 },
+            { category: "Bezugsnebenkosten", amount: 12, calcPercent: 0 },
+          ],
+        },
+        { id: 3, date: "2026-03-20", total: 20, creditNote: true, positions: [{ category: EINFUHR, amount: 20, calcPercent: 0 }] },
+      ],
+      kontenrahmen,
+      versteuerung,
+    );
+    const year = await jahr();
+    expect(year.vat).toHaveLength(2);
+    expect(year.vat[0]).toMatchObject({ month: "2026-02", kz62: 19_000, kz66: 0, otherPurchases: 0 });
+    expect(year.vat[1]).toMatchObject({ month: "2026-03", kz62: 7_500, kz66: 1_900, otherPurchases: 0 });
+    // Die Summen des Jahres bleiben, wie Lexware Office sie am Beleg nennt
+    expect(year.ausgaben).toEqual({ count: 3, net: 37_700, tax: 1_900, gross: 39_600 });
+  });
 
   it("netto erfasster Beleg: der Betrag ist auch dort die Bemessungsgrundlage", async () => {
     await umzug([
