@@ -1,13 +1,13 @@
 ---
-title: "Umzug aus Lexoffice / Lexware Office"
+title: "Umzug aus Lexware Office (vormals Lexoffice)"
 description: >-
-  Von Lexware Office (Lexoffice) zu Haben wechseln: die drei Wege nach Tarif, Voraussetzungen, was bei offenen
+  Von Lexware Office (vormals Lexoffice) zu Haben wechseln: die drei Wege nach Tarif, Voraussetzungen, was bei offenen
   Posten anders ist und die Checkliste.
 ---
 
-# Umzug aus Lexoffice / Lexware Office
+# Umzug aus Lexware Office (vormals Lexoffice) { #umzug-aus-lexoffice--lexware-office }
 
-Haben übernimmt deinen Bestand aus Lexware Office (früher Lexoffice), je nach Tarif auf einem von [drei Wegen](#drei-wege).
+Haben übernimmt deinen Bestand aus Lexware Office, je nach Tarif auf einem von [drei Wegen](#drei-wege).
 
 Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Lexware Office anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Lexware Office“ und klickst **Import starten**.
 

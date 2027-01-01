@@ -213,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
       ["RE1019", 476_000, null],
       ["RE1020", 50_000, expect.stringMatching(/teilweise bezahlt/)],
       ["RE1021", 116_000, "Steuersatz, den Haben nicht kennt"],
-      ["B-77", 11_900, "keine Datei aus Lexoffice"],
+      ["B-77", 11_900, "keine Datei aus Lexware Office"],
     ]);
   });
 
@@ -622,7 +622,7 @@ describe.skipIf(!testDatabaseUrl)("Offene Posten aus Lexoffice (Postgres)", () =
       expect(gespeichert).toEqual({
         abzug: anteil > 0,
         anteil,
-        note: anteil > 0 ? "Aus Lexoffice übernommen; die Vorsteuer ist dort schon angemeldet." : "Aus Lexoffice übernommen.",
+        note: anteil > 0 ? "Aus Lexware Office übernommen; die Vorsteuer ist dort schon angemeldet." : "Aus Lexware Office übernommen.",
       });
     });
   });
