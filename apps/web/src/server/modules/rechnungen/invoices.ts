@@ -142,7 +142,7 @@ export const invoiceListFields = {
   aufgehobenDurch: sql<string | null>`(select k.number from invoices k
     where k.corrects_id = ${schema.invoices.id} and k.kind = 'korrektur' and k.status = 'final'
       and ${schema.invoices.kind} = 'rechnung' and ${schema.invoices.gross} > 0
-      and ${schema.invoices.externalSource} = ${sql.raw(`'${schema.FREMDSYSTEM}'`)} and ${schema.invoices.variant} is distinct from 'schluss'
+      and ${schema.invoices.externalSource} = ${schema.FREMDSYSTEM} and ${schema.invoices.variant} is distinct from 'schluss'
       and ${schema.invoices.paymentMethod} <> 'bereits_bezahlt'
       and ${schema.invoices.net} + (select sum(n.net) from invoices n where n.corrects_id = ${schema.invoices.id} and n.kind = 'korrektur' and n.status = 'final') = 0
       and (select sum(s.amount) from invoice_settlements s where s.invoice_id = ${schema.invoices.id}) = ${schema.invoices.gross}
