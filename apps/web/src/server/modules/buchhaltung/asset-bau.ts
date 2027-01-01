@@ -114,14 +114,15 @@ export async function completeAsset(actor: string, id: string, input: AssetCompl
       account: assetAccount(data.kind, data.method, company.kontenrahmen),
       acquisitionDate: data.date,
     };
-    const issues = [
+    // completionIssues und elektroIssues melden die Elektro-AfA beide; die Meldung steht einmal da
+    const issues = new Set([
       ...completionIssues({ datum: data.date, heute: today, ersteKosten: asset.constructionStart!, additions: asset.additions, method: data.method }),
       ...(data.method === "gwg" || data.method === "sammelposten" ? [] : assetIssues(asCompleted(scheduleInput(next, { beginnMonat })))),
       ...elektroIssues(next, company.rechtsform),
       ...constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen),
       ...(await iabProblems(tx, asset, wirtschaftsjahrNummer(data.date, beginnMonat), kosten)),
-    ];
-    if (issues.length > 0) throw new AssetUserError(issuesMessage(issues));
+    ]);
+    if (issues.size > 0) throw new AssetUserError(issuesMessage([...issues]));
     // Aktivtausch ohne Gewinnwirkung: Anlagekonto der Art an Konto im Bau, zum Tag der Fertigstellung
     const completionEntryId = await post(tx, books, {
       date: data.date,

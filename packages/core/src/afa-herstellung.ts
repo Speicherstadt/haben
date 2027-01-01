@@ -76,4 +76,5 @@ export function completionIssues({
  * und Sammelposten nach § 6 Abs. 2 und 2a EStG (Jahr der Herstellung), die constructionMethodIssues aus anderem Grund ausschließt.
  * Quelle: https://www.gesetze-im-internet.de/estg/__7.html
  */
-const ELEKTRO_NUR_ANGESCHAFFT = "Die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG) gibt es nur für angeschaffte Fahrzeuge, eine Anlage im Bau ist hergestellt";
+export const ELEKTRO_NUR_ANGESCHAFFT =
+  "Die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG) gibt es nur für angeschaffte Fahrzeuge, eine Anlage im Bau ist hergestellt";

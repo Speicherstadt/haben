@@ -138,7 +138,8 @@ function AssetPage() {
               construction: underConstruction ? "im Bau" : asset.constructionAccount !== null ? "fertig" : null,
             }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
-            elektroOffered={elektroAvailable(rechtsform)}
+            // § 7 Abs. 2a EStG nur für angeschaffte Fahrzeuge; eine Anlage aus dem Bau ist hergestellt
+            elektroOffered={elektroAvailable(rechtsform) && asset.constructionAccount === null}
             kleinunternehmer={kleinunternehmer}
             privateUseDate={privateUseDate}
             inputVatDefault={documentInputVat ?? false}
