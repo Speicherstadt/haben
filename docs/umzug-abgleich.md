@@ -44,6 +44,7 @@ Hat ein Jahr Belege, klappt in seiner Karte **Umsatzsteuer je Monat** die Kennza
 | Kz 66 | Vorsteuer aus Ausgabebelegen nach Belegdatum |
 | Kz 21, 41, 43, 45, 60 … | Sonderfälle nach der Steuerart der Rechnung; erscheinen nur, wenn im Jahr etwas drinsteht |
 | Kz 46, 47, 84, 85, 67, 89, 93, 61 | Bezüge, für die du die Steuer selbst schuldest (§ 13b, innergemeinschaftlicher Erwerb), nach Belegdatum; erscheinen nur, wenn im Jahr etwas drinsteht |
+| Kz 62 | Entstandene Einfuhrumsatzsteuer nach Belegdatum, nur aus [Lexware Office](lexoffice-abgleich.md#einfuhrumsatzsteuer); erscheint nur, wenn im Jahr etwas drinsteht |
 | Steuerfrei | Kz 48 nach § 4 Nr. 8–29 UStG, als Kleinunternehmer ab 2025 ebenfalls Kz 48 ([Umsätze ohne Steuer](umsatzsteuer-ohne-steuer.md#umsätze-ohne-steuer-kz-21-41-43-45-48-und-60)) |
 | OSS | Fernverkäufe und elektronische Dienstleistungen über das OSS-Verfahren; gehören nicht in die Voranmeldung |
 | Andere Sätze | 0 %, Altsätze und unbekannte Steuerarten, nur zur Information |
