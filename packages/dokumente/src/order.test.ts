@@ -157,6 +157,22 @@ describe("Auftragsbestätigung und Lieferschein", () => {
     expect(text).toContain("Anna-Muster-Str. 9,");
   });
 
+  it.skipIf(!hasPoppler)("Infoblock: Das Komma am Zeilenende einer umbrochenen Angabe steht nicht über den rechten Rand hinaus", async () => {
+    const pdf = await buildDeliveryNotePdf({
+      ...abruf,
+      deliveryAddress: { name: "Muster Süd GmbH, Wareneingang", strasse: "Anna-Muster-Str. 9", plz: "76185", ort: "Karlsruhe", land: "DE" },
+      layout: { id: "klar", optionen: {} },
+      options: DEFAULT_OPTIONS,
+    });
+    const bbox = execFileSync("pdftotext", ["-bbox", "-", "-"], { input: Buffer.from(pdf) }).toString();
+    const rechts = (wort: string) => Number(new RegExp(`xMax="([0-9.]+)"[^>]*>${wort}</word>`).exec(bbox)?.[1]);
+    // Rechtsbündig: Die Zeilen mit Komma enden dort, wo die letzte Zeile der Anschrift („76185 Karlsruhe“) endet
+    const rand = rechts("Karlsruhe");
+    const zeilenenden = [...bbox.matchAll(/xMax="([0-9.]+)"[^>]*>[^<]*,<\/word>/g)].map((t) => Number(t[1]));
+    expect(zeilenenden.length).toBeGreaterThan(0);
+    expect(Math.max(...zeilenenden)).toBeCloseTo(rand, 1);
+  });
+
   // Freier Lieferschein ohne Auftragsbestätigung (#390), etwa für ein Leihgerät: ohne Bezugszeile
   it("Lieferschein ohne vorausgehenden Beleg nennt keinen Bezug", async () => {
     const doc = { number: "LS-2026-005", deliveryDate: "2026-10-05", date: "2026-10-05", seller: sample.seller, buyer: sample.buyer, lines: sample.lines };

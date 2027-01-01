@@ -54,7 +54,7 @@ it("zeigt im Kundenfeld des bestehenden Entwurfs auch den archivierten Kunden (R
   expect(html).not.toContain("der Kunde sitzt in");
   expect(html).toContain('value="Bodenseewerft Bregenz GmbH"');
   expect(html).not.toContain("Bodenseewerft Bregenz GmbH bearbeiten");
-  // Kopf- und Fußtext wie in der Rechnung (#3119): leer hinter dem leisen Knopf, einen Kopftext gibt es nicht
+  // Kopf- und Fußtext wie in der Rechnung (#3119): leer hinter dem leisen Knopf
   expect(html).toContain("Fußtext hinzufügen");
   expect(html).toContain("Kopftext hinzufügen");
   expect(html).not.toContain("Hinweis auf dem Lieferschein");

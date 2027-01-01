@@ -75,7 +75,7 @@ Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst,
 
 Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
 
-Das PDF zeigt Positionen mit Menge und Text, ohne Preise, und ein Feld für die Empfangsbestätigung. Außerdem stehen darin:
+Das PDF zeigt den Kopftext, Positionen mit Menge und Text, ohne Preise, und ein Feld für die Empfangsbestätigung, solange die [Gestaltung](beleggestaltung-logo.md#logo-und-blatt) es nicht abschaltet. Außerdem stehen darin:
 
 - der Bezug auf Auftragsbestätigung oder Rechnung und deren [Referenznummern](rechnungen-angaben.md#referenznummern) (beides entfällt ohne Bezug),
 - die [Lieferanschrift](rechnungen-angaben.md#lieferanschrift),
