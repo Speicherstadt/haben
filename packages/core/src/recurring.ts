@@ -20,7 +20,7 @@ export const SERVICE_PERIOD_MODES = {
   ab: { label: "Ab Rechnungsdatum", description: "Auf den Tag genau, bis zum Tag vor dem nächsten Termin." },
   folgend: { label: "Folgender Zeitraum", description: "Ab dem Monat nach dem Rechnungsmonat, etwa bei Vorauszahlung mit Vorlauf." },
   vorher: { label: "Vergangener Zeitraum", description: "Die Monate vor dem Rechnungsmonat, etwa zur Abrechnung." },
-  vortag: { label: "Bis zum Vortag", description: "Auf den Tag genau, vom vorigen Termin bis zum Tag vor der Rechnung." },
+  vortag: { label: "Bis zum Vortag", description: "Auf den Tag genau ab dem vorigen Termin, etwa bei einem Vertrag ab Monatsmitte." },
   bis: { label: "Bis zum Rechnungsmonat", description: "Die Monate bis einschließlich Rechnungsmonat." },
   keiner: { label: "Kein Leistungszeitraum", description: "Als Leistungsdatum gilt das Rechnungsdatum." },
 } as const;

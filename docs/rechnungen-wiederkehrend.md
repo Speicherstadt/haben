@@ -38,7 +38,7 @@ Der Editor ist aufgebaut wie der für Rechnungen.
 - **Vergangener Zeitraum:** die Monate davor (Abrechnung).
 - **Bis zum Vortag:** auf den Tag genau vom vorigen Termin bis zum Tag vor der Rechnung, etwa für einen Vertrag ab Monatsmitte, den du im Nachhinein abrechnest: Die jährliche Rechnung vom 15.11.2027 nennt 15.11.2026 bis 14.11.2027. Bei Wochen dasselbe wie **Vergangener Zeitraum**.
 
-    Auch die erste Rechnung nennt ein ganzes Intervall. Begann der Vertrag später, lass sie als Entwurf anlegen und ändere den Zeitraum dort. Endet der Vertrag, muss **Letzte Rechnung bis** den Termin danach einschließen, sonst fehlt die letzte Abrechnung ([auch beim Abhaken der Kündigung](fristen.md#vertragsfristen)).
+    Auch die erste Rechnung nennt ein ganzes Intervall. Begann der Vertrag später, lass sie als Entwurf anlegen und ändere dort den Zeitraum, auch in Texten mit Platzhaltern. Endet der Vertrag, muss **Letzte Rechnung bis** den Termin danach einschließen, sonst fehlt die letzte Abrechnung ([auch beim Abhaken der Kündigung](fristen.md#vertragsfristen)).
 - **Bis zum Rechnungsmonat** (bei Wochen **Bis zum Rechnungsdatum**): bis einschließlich Rechnungsmonat.
 - **Kein Leistungszeitraum:** es gilt das Rechnungsdatum.
 

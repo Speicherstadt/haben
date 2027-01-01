@@ -280,6 +280,14 @@ describe("Leistungszeitraum bis zum Tag vor der Rechnung, auf den Tag genau (#46
     for (const [i, { from }] of zeitraeume.entries()) if (i > 0) expect(addDays(zeitraeume[i - 1]!.to, 1)).toBe(from);
   });
 
+  it("steht in der Auswahl mit eigener Beschreibung für Wochen", () => {
+    expect(servicePeriodModes("P1M").vortag).toEqual({
+      label: "Bis zum Vortag",
+      description: "Auf den Tag genau ab dem vorigen Termin, etwa bei einem Vertrag ab Monatsmitte.",
+    });
+    expect(servicePeriodModes("P2W").vortag).toEqual({ label: "Bis zum Vortag", description: "Bei Wochen dasselbe wie der vergangene Zeitraum." });
+  });
+
   it("nutzt den Kalender ab dem ersten Tag", () => {
     expect(invoiceRecurrenceSchedule("0002-01-01", "P1Y", "vortag")?.period).toEqual({ from: "0001-01-01", to: "0001-12-31" });
     expect(invoiceRecurrenceSchedule("0001-12-31", "P1Y", "vortag")).toBeNull();
