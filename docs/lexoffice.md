@@ -75,7 +75,7 @@ Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als
 
 ### Serienvorlagen
 
-Über die Public API kommt jede Serienvorlage als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht Lexware Office und Haben dieselbe Rechnung schicken. Beende die Serienvorlage in Lexware Office, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast.
+Über die Public API kommt jede Serienvorlage als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht Lexware Office und Haben dieselbe Rechnung schicken. Beende die Serienvorlage in Lexware Office, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast. Was du danach in Lexware Office an ihr änderst, kommt nicht nach.
 
 - **Nächste Rechnung am** ist der nächste Termin aus Lexware Office, liegt er in der Vergangenheit, der erste ab heute. Eine in Lexware Office pausierte Vorlage hat dort keinen Termin; Haben rechnet ab der letzten Ausführung oder dem Startdatum weiter, ohne beides steht das heutige Datum da. Prüfe ihn vor dem Aktivieren gegen die letzte Rechnung aus Lexware Office, sonst rechnest du doppelt ab.
 - **Textpositionen** werden Textzeilen nach der Position davor, vor der ersten Position Teil des Kopftexts.
