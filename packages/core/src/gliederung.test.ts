@@ -153,6 +153,13 @@ describe("Gliederung nach einer Auswahl, gegliedert nummeriert", () => {
     expect(nachAuswahl(lines)).toEqual(["Anfahrt", "Reisekosten"]);
   });
 
+  it("hält auch oben die nächste Zwischensumme von dem frei, was vor dem Abschnitt stand", () => {
+    const lines = [pos("Anfahrt"), weg("Konzept", { heading: "Website", subtotalAfter: true }), pos("Reise"), pos("Hotel", { subtotalAfter: true })];
+    expect(nachAuswahl(lines)).toEqual(["Anfahrt =", "Reise", "Hotel ="]);
+    const bleibt = keepLayout(lines, (l) => l.kept, true);
+    expect(lineSubtotals(bleibt, () => 1_000, undefined, true)).toEqual([1_000, null, 2_000]);
+  });
+
   it("braucht das vor einem Abzug der Schlussrechnung nicht, der steht immer oben", () => {
     const lines = [pos("A", { heading: "Keller" }), weg("B", { heading: "Bad", subtotalAfter: true }), pos("Abschlag", { deductionOf: "abschlag-1" })];
     expect(nachAuswahl(lines)).toEqual(["(Keller) A", "Abschlag"]);
@@ -202,6 +209,13 @@ describe("Auswahl des Kunden im Angebot (#2084)", () => {
       { position: 1, heading: "Keller", subtotalAfter: false },
       { position: 4, heading: "Bad", subtotalAfter: false },
     ]);
+  });
+
+  it("gegliedert: was nach der Auswahl noch wegfällt, hinterlässt keine Zwischensumme", () => {
+    // Nur Position 3 rutschte ohne „Bad“ in den Keller; fällt auch sie weg, braucht der Keller keinen Abschluss
+    const lines = [z(1, null, { heading: "Keller" }), z(2, "optional", { heading: "Bad", subtotalAfter: true }), z(3, null), z(4, null, { heading: "Dach" })];
+    expect(auftrag(lines, [], true).map((l) => l.subtotalAfter)).toEqual([true, false, false]);
+    expect(chosenWithLayout(lines, [], true, (line) => line.position !== 3).map((l) => l.subtotalAfter)).toEqual([false, false]);
   });
 
   it("gegliedert: die gewählte Alternative mit der Überschrift ihrer Hauptposition beginnt einen Abschnitt", () => {

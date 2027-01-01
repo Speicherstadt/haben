@@ -5,7 +5,6 @@ import {
   countsInTotal,
   discountFromColumns,
   discountedLineAmount,
-  keepLayout,
   netOf,
   type Discount,
   type InvoiceCalculation,
@@ -67,11 +66,17 @@ export function recurringOnDocument(
 /**
  * Auftrag nach der Auswahl des Kunden: gewählte optionale und alternative Positionen statt der Hauptpositionen, als normale
  * Positionen; ohne Auswahl die Hauptpositionen. Grundlage für Rechnung, Abschläge, Zahlungsplan und Auftragsbestätigung.
+ * `kept` schränkt weiter ein, etwa auf eine Teilmenge.
  */
-export function orderLines({ groupedNumbering }: Pick<Quote, "groupedNumbering">, lines: QuoteLine[], choices: number[]): QuoteLine[] {
+export function orderLines(
+  { groupedNumbering }: Pick<Quote, "groupedNumbering">,
+  lines: QuoteLine[],
+  choices: number[],
+  kept: (line: QuoteLine) => boolean = () => true,
+): QuoteLine[] {
   // Mit der Gliederung einer nicht gewählten Position (#2084)
   // Laufende Positionen gehen in die wiederkehrende Rechnung (#4218), nicht in Rechnung, Zahlungsplan oder Bestätigung
-  return keepLayout(chosenWithLayout(lines, choices, groupedNumbering), (line) => !line.recurring, groupedNumbering).map((line) => ({ ...line, kind: null }));
+  return chosenWithLayout(lines, choices, groupedNumbering, (line) => !line.recurring && kept(line)).map((line) => ({ ...line, kind: null }));
 }
 
 /** Summen des Auftrags nach der Auswahl, mit den Rabatten des Angebots */

@@ -23,7 +23,7 @@ export function quoteDocumentFor(
 ): QuoteDocument {
   const ordered = order ? orderLines(quote, allLines, order.choices) : allLines;
   const partial = Boolean(order?.selection && isPartial(ordered, order.selection));
-  const confirmed = order?.selection ? selectedLines(quote, ordered, order.selection) : ordered;
+  const confirmed = order?.selection ? selectedLines(quote, allLines, order.choices, order.selection) : ordered;
   const lines = order ? confirmed.map((line, i) => ({ ...line, position: i + 1 })) : allLines;
   const discount = discountFromColumns(quote.discountPercent, quote.discountAmount);
   const calc = quoteCalculation(calcLines(lines), quote.priceMode, discount);

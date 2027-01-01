@@ -80,18 +80,20 @@ export function priceBundles<L extends LineLayout & { taxRate: number; unitPrice
  * bleibende Position ihres Blocks (seit der vorigen Zwischensumme). Bleibt dort keine, fällt sie mit weg.
  *
  * Gegliedert nummeriert (#2259) reicht ein Abschnitt von seiner Überschrift bis zu seiner Zwischensumme; fällt er ganz weg,
- * entfallen beide. Nur wenn danach eine Position der obersten Ebene in den noch offenen Abschnitt davor rutschte, schließt
- * ihn eine Zwischensumme: Etwas anderes beendet einen Abschnitt ohne neue Überschrift nicht.
+ * entfallen beide. Folgen danach Positionen der obersten Ebene, steht nur dann eine Zwischensumme davor, wenn sie ohne sie in
+ * den noch offenen Abschnitt davor rutschten oder ihre eigene Zwischensumme mitzählte, was vor dem Abschnitt stand.
  */
 export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean, grouped: boolean): L[] {
   if (!grouped) return keepInBlock(lines, kept);
   const result: L[] = [];
   for (const block of subtotalBlocks(lines, true)) {
-    const [first, ...rest] = keepInBlock(block, kept);
-    if (!first) continue;
-    const [before, own] = lineGroups([...result, first]).slice(-2);
-    if (typeof own === "number" && own === before) result.push({ ...result.pop()!, subtotalAfter: true });
-    result.push(first, ...rest);
+    const remaining = keepInBlock(block, kept);
+    if (remaining.length === 0) continue;
+    const [before, own] = lineGroups([...result, remaining[0]!]).slice(-2);
+    // Gleiche Gruppe heißt: kein neuer Abschnitt; null ist die oberste Ebene
+    const needsBoundary = own === before && (own !== null || remaining.at(-1)!.subtotalAfter);
+    if (needsBoundary) result.push({ ...result.pop()!, subtotalAfter: true });
+    result.push(...remaining);
   }
   return result;
 }
@@ -125,12 +127,14 @@ function keepInBlock<L extends LineLayout>(lines: readonly L[], kept: (line: L) 
  * Positionen des Auftrags nach der Auswahl des Kunden im Angebot, mit ihrer Gliederung: Eine gewählte Alternative tritt
  * mit Überschrift und Zwischensumme an die Stelle ihrer Hauptposition, deren Textzeile (#1210) entfällt; für die übrigen
  * nicht gewählten Positionen gilt keepLayout. Überall, wo Positionen nach der Auswahl wegfallen (Auftragsbestätigung,
- * Lieferschein, Rechnung).
+ * Lieferschein, Rechnung). Was danach noch wegfällt (laufende Positionen, Teilmenge), gehört in `kept` statt in einen zweiten
+ * Durchgang: Der fände eine Zwischensumme vor, die nur eine jetzt fehlende Position brauchte.
  */
 export function chosenWithLayout<L extends LineLayout & { position: number; kind: QuoteLineKind | null }>(
   lines: L[],
   choices: number[],
   grouped: boolean,
+  kept: (line: L) => boolean = () => true,
 ): L[] {
   const chosen = new Set(chosenLines(lines, choices).map((line) => line.position));
   // Hauptposition → die gewählte Alternative, die an ihre Stelle tritt
@@ -147,5 +151,5 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
     if (!main) return line;
     return { ...line, heading: line.heading?.trim() ? line.heading : main.heading, subtotalAfter: Boolean(line.subtotalAfter || main.subtotalAfter) };
   });
-  return keepLayout(handedOver, (line) => chosen.has(line.position), grouped);
+  return keepLayout(handedOver, (line) => chosen.has(line.position) && kept(line), grouped);
 }
