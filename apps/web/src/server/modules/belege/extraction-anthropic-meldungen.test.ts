@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { describeExtractionError } from "./extraction.ts";
 import { extractWithAnthropic } from "./extraction-anthropic.ts";
+import { isTransient } from "./extraction-retry.ts";
 import { startTestService, type TestService } from "./test-ki-dienst.ts";
 
 // Was am Beleg und im Log steht, wenn die Auslesung mit Anthropic scheitert (#4649)
@@ -51,5 +52,8 @@ it("schreibt von einer Antwort, die kein JSON ist, nichts ins Log", async () => 
   const error = await fehlerBei({ status: 200, body });
   expect(describeExtractionError(error)).toBe("Die Antwort der KI war nicht lesbar. Bitte erneut versuchen oder von Hand ausfüllen.");
   expect(log).not.toHaveBeenCalled();
+  // Wie beim OpenAI-kompatiblen Dienst: kein Grund, von selbst erneut auszulesen
+  expect(error).toMatchObject({ reason: "schema" });
+  expect(isTransient(error)).toBe(false);
   log.mockRestore();
 });
