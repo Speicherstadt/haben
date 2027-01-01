@@ -142,7 +142,7 @@ export function ImportCard({
         <p>
           {accountable
             ? "Du kannst den Export jederzeit neu hochladen. Schon Übernommenes bleibt und wird übersprungen."
-            : "Du kannst den Abruf jederzeit neu starten. Schon Übernommenes bleibt und wird übersprungen; Kontakte und Belegliste liest Haben dabei noch einmal."}
+            : "Du kannst den Abruf jederzeit neu starten. Schon Übernommenes bleibt; Kontakte und Belegliste liest Haben dabei noch einmal."}
         </p>
       </ConfirmDialog>
       {running ? (

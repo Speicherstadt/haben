@@ -78,8 +78,8 @@ export async function removeApiKey(actor: string) {
 }
 /**
  * Startet den Abruf über die Public API im Hintergrund. Ein neuer Lauf setzt nach einem Abbruch fort und zieht bei
- * archivierten Belegen Änderungen nach (lexoffice-nachziehen.ts). Gibt die ID des Laufs zurück; den Fortschritt
- * liefert latestImport().
+ * archivierten Belegen den Zahlungsstand und die inzwischen gebuchte Fassung nach (lexoffice-nachziehen.ts). Gibt die
+ * ID des Laufs zurück; den Fortschritt liefert latestImport().
  */
 export async function startImport(actor: string, options: { wait?: boolean } = {}): Promise<string> {
   const key = await apiKey();
