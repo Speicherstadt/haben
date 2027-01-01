@@ -18,7 +18,9 @@ export type LexofficeSource = Pick<
   | "voucher"
   | "file"
   | "payments"
-> & {
-  /** Von wann die Angaben zum Beleg sind (ISO-Zeitpunkt), bei einer Sicherung ihr Beginn; die API antwortet mit dem Stand von jetzt */
-  standVom?(id: string): string;
-};
+> &
+  /** Fehlen bei der Sicherung aus der Web-Oberfläche: Ob und wie sie dort zu lesen sind, ist nicht belegt */
+  Partial<Pick<LexofficeClient, "recurringTemplates" | "recurringTemplate">> & {
+    /** Von wann die Angaben zum Beleg sind (ISO-Zeitpunkt), bei einer Sicherung ihr Beginn; die API antwortet mit dem Stand von jetzt */
+    standVom?(id: string): string;
+  };

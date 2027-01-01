@@ -4978,6 +4978,20 @@
       "when": 1798761835418,
       "tag": "0710_lexware_beleg_abloesung",
       "breakpoints": true
+    },
+    {
+      "idx": 711,
+      "version": "7",
+      "when": 1798792460880,
+      "tag": "0711_lexware_serienvorlagen",
+      "breakpoints": true
+    },
+    {
+      "idx": 712,
+      "version": "7",
+      "when": 1798792468470,
+      "tag": "0712_lexware_serienvorlagen_trigger",
+      "breakpoints": true
     }
   ]
 }

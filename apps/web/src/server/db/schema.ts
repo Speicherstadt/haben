@@ -6273,6 +6273,8 @@ export type LexofficeImportProgress = {
   papierkramEstimates?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** sevDesk: Artikel aus GET /Part, in diesem Lauf neu angelegt, mit vorhandenen verknüpft und schon früher übernommen */
   sevdeskArticles?: { imported: number; linked: number; known: number };
+  /** Lexware Office: übernommene, schon bekannte und beendete Serienvorlagen; unavailable: Die Quelle liefert keine (#4518) */
+  lexofficeRecurring?: { imported: number; known: number; ended: number; unavailable?: true };
   /** Lexware Office: archivierte, schon vorhandene und Auftragsdokumente ohne PDF (#1911) */
   lexofficeOrders?: { imported: number; known: number; withoutPdf: number; pdfNachgeholt: number };
   /** Lexware Office: Artikel dieses Laufs im Artikelkatalog (#1910) */
@@ -7481,6 +7483,23 @@ export const mocoRecurringTemplates = pgTable("moco_recurring_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** id der Zusatzleistung in MOCO */
   mocoId: text("moco_id").notNull().unique(),
+  importId: uuid("import_id")
+    .notNull()
+    .references(() => lexofficeImports.id),
+  recurringId: uuid("recurring_id").references(() => recurringInvoices.id, { onDelete: "set null" }),
+  hints: jsonb("hints").$type<string[]>().notNull(),
+  raw: jsonb("raw").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Aus Lexware Office übernommene Serienvorlagen (GET /recurring-templates, #4518) mit der Antwort der API und den
+ * Hinweisen. Ein neuer Abruf überspringt sie; wird die Vorlage in Haben gelöscht, bleibt der Nachweis ohne Verweis.
+ */
+export const lexofficeRecurringTemplates = pgTable("lexoffice_recurring_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** id der Serienvorlage in Lexware Office */
+  lexofficeId: text("lexoffice_id").notNull().unique(),
   importId: uuid("import_id")
     .notNull()
     .references(() => lexofficeImports.id),

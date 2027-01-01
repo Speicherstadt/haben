@@ -28,6 +28,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 | Rechnungen und Belege mit Positionen, Zahlungen und Steuerart | ✓ | ✓, Steuer je Position nachgerechnet | – |
 | Original-PDF und E-Rechnungs-XML je Beleg | ✓ | ✓ | nur als ZIP im Archiv, ohne Suche nach Nummer |
 | [Angebote, Auftragsbestätigungen und Lieferscheine](#angebote-auftragsbestätigungen-und-lieferscheine) | ✓ | ✓ | – |
+| [Serienvorlagen](#serienvorlagen) | ✓, pausiert | – | – |
 | [Buchungen ohne Beleg](lexoffice-sicherung.md#buchungen-ohne-beleg) | – | ✓ | nur im DATEV-Stapel |
 | Offene Posten übernehmen | ✓ | ✓ | von Hand anlegen |
 | Umsatzsteuer je Monat im Abgleich | ✓ | ✓ | – (Summen je Jahr näherungsweise aus dem DATEV-Stapel) |
@@ -36,7 +37,7 @@ Buchungen, Bankumsätze und ELSTER-Protokolle liefert keiner der Wege; die legst
 
 Im Umzug fragt Haben zuerst, ob du die Public API hast, und zeigt dann die Schritte dieses Wegs; „Nein oder weiß ich nicht“ führt zur Sicherung aus der Web-Oberfläche.
 
-Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
+Hast du Tarif XL, nimm die Public API. Sonst ist die Sicherung aus der Web-Oberfläche der Weg, der bis auf die Serienvorlagen dieselben Daten bringt. Nur über die Exporte bleibt, wenn das Skript scheitert.
 
 Bei jedem Weg gilt: Anlagen trägst du mit dem Restbuchwert ein, einzeln oder als CSV-Liste ([Anlagen](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung), [CSV-Import](csv-import-anlagen.md#anlagen)). Mahnungen übernimmt Haben nicht.
 
@@ -71,6 +72,17 @@ Ein neuer Abruf oder eine neue Sicherung legt nichts doppelt an und versucht ein
 - **Sicherung aus der Web-Oberfläche:** Eine Sicherung, die ein Skript aus Haben bis Version 0.20 erstellt hat, enthält sie nicht. Kopiere das Skript neu und lass es noch einmal laufen.
 
 Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen-angaben.md#referenznummern)).
+
+### Serienvorlagen
+
+Über die Public API kommt jede Serienvorlage als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht Lexware Office und Haben dieselbe Rechnung schicken. Beende die Serienvorlage in Lexware Office, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an. Ein neuer Abruf legt keine Vorlage doppelt an, auch wenn du sie in Haben gelöscht hast. Was du danach in Lexware Office an ihr änderst, kommt nicht nach.
+
+- **Nächste Rechnung am** ist der nächste Termin aus Lexware Office, liegt er in der Vergangenheit, der erste ab heute. Eine in Lexware Office pausierte Vorlage hat dort keinen Termin; Haben rechnet ab der letzten Ausführung oder dem Startdatum weiter, ohne beides steht das heutige Datum da. Prüfe ihn vor dem Aktivieren gegen die letzte Rechnung aus Lexware Office, sonst rechnest du doppelt ab.
+- **Textpositionen** werden Textzeilen nach der Position davor, vor der ersten Position Teil des Kopftexts.
+- **Zu prüfen** ist, was auf der Seite der Vorlage unter „Aus Lexware Office übernommen“ steht, etwa Enddatum, Leistungszeitraum, Skonto, gerundete Preise und Mengen, Positionen zu 0 % oder eine andere Steuerart als regulär.
+- **Nicht übernommen:** beendete Vorlagen und etwa solche mit Rabatt, in anderer Währung, mit anderem Steuersatz, für Photovoltaik oder OSS, ohne Positionen oder ohne übernommenen Kunden. Der Abruf nennt sie mit Grund, beendete nur als Anzahl.
+
+Ohne Public API kommen sie nicht mit: [Serienvorlagen neu anlegen](lexoffice-sicherung.md#serienvorlagen-neu-anlegen).
 
 ### Weiterer Abruf
 
@@ -122,4 +134,5 @@ Zur [gemeinsamen Checkliste](umzug.md#vor-der-kündigung):
 
 - [ ] Bei Umzug per API: Buchungen ohne Beleg mit dem Skript nachgeholt
 - [ ] Angebote, Auftragsbestätigungen und Lieferscheine im Archiv, fehlende PDFs nachgereicht
+- [ ] Serienvorlagen in Lexware Office beendet, in Haben geprüft und aktiviert, ohne Public API neu angelegt
 - [ ] API-Schlüssel in Haben entfernt und in Lexware Office widerrufen

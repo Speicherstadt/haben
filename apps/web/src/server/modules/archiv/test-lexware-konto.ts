@@ -26,7 +26,7 @@ export const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => 
   const accept = new Headers(init?.headers).get("accept") ?? "";
   const last = path.split("/").filter(Boolean).at(-1)!;
   if (path === "/profile") return json({ organizationId: "o", companyName: "Testfirma" });
-  if (path === "/articles") return json({ content: [], last: true });
+  if (path === "/articles" || path === "/recurring-templates") return json({ content: [], last: true });
   if (path === "/posting-categories") return json([{ id: "k1", name: "Bürobedarf", type: "outgo" }]);
   if (path === "/contacts") return json({ content: state.contacts, last: true, totalPages: 1 });
   if (path === "/voucherlist") {

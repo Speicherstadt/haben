@@ -23,6 +23,7 @@ import { ImportWaitNotice } from "./FastbillTeile.tsx";
 import { Field } from "../Field.tsx";
 
 import { ausgelassenText } from "./ausgelassen-text.ts";
+import { LexofficeVorlagen } from "./LexofficeVorlagen.tsx";
 import { fehlerPunkte, PunkteListe } from "./PunkteListe.tsx";
 import { type ConnectedSource, type ImportRow, SOURCES } from "./migration-quellen.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
@@ -313,6 +314,7 @@ function ImportProgress({
           )}
         </p>
       )}
+      {source === "lexoffice" && <LexofficeVorlagen recurring={progress.lexofficeRecurring} />}
       {source === "moco" && (progress.mocoRecurring?.imported ?? 0) > 0 && (
         <p className="small" style={{ margin: 0 }}>
           {progress.mocoRecurring?.imported} Vorlagen aus wiederkehrenden Zusatzleistungen für{" "}
