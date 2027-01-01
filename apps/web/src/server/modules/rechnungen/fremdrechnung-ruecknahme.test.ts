@@ -76,7 +76,10 @@ describe.skipIf(!testDatabaseUrl)("Übernahme zurücknehmen (Postgres)", () => {
         ).toBe(0);
         const b = await adopt(falsch);
         await ruecknahme.withdrawForeignInvoice(actor, b.id);
+        const alt = (await invoices.getInvoice(a.id))!.invoice;
+        expect(await ruecknahme.neuUebernommen(alt)).toBeNull();
         const c = await adopt(richtig);
+        expect(await ruecknahme.neuUebernommen(alt)).toEqual({ id: c.id, number: "EX-17" });
         expect(await sql`select number, external_sequence as z, id from invoices order by external_sequence`).toEqual([
           { number: "EX-17", z: 0, id: a.id },
           { number: "EX-17", z: 1, id: b.id },

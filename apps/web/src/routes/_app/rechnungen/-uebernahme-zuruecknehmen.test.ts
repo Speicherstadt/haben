@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 const leer = vi.hoisted(() => () => null);
 vi.mock("@tanstack/react-router", () => ({
   useRouter: leer,
-  Link: ({ children, to, params }: { children: ReactNode; to: string; params?: { quartal: string } }) =>
-    createElement("a", { href: to.replace("$quartal", params?.quartal ?? "") }, children),
+  Link: ({ children, to, params }: { children: ReactNode; to: string; params?: { quartal?: string; id?: string } }) =>
+    createElement("a", { href: to.replace("$quartal", params?.quartal ?? "").replace("$id", params?.id ?? "") }, children),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: leer }));
 vi.mock("../../../server/functions/fremdrechnung-ruecknahme.ts", () => ({ getRuecknahmeFolgen: leer, withdrawForeignInvoiceFn: leer }));
@@ -58,14 +58,19 @@ describe("Kopf der zurückgenommenen Rechnung", () => {
   const kopf = (stand: object, inhaber = true) =>
     renderToStaticMarkup(
       createElement(UebernahmeZurueckgenommen, {
-        data: detail({ zurueckgenommen: { am: new Date("2026-10-06T10:00:00Z"), grund: "", wartet: false, zm: [], ...stand }, problem: null }),
+        data: detail({ zurueckgenommen: { am: new Date("2026-10-06T10:00:00Z"), grund: "", wartet: false, neu: null, zm: [], ...stand }, problem: null }),
         inhaber,
       }),
     );
   it("nennt Tag und Grund und wo die Datei wartet", () => {
     const html = kopf({ grund: "falscher Kunde", wartet: true });
-    expect(html).toContain("zurückgenommen am 06.10.2026. Grund: falscher Kunde");
+    expect(html).toContain("zurückgenommen am 06.10.2026 (falscher Kunde).");
     expect(html).toContain("wartet wieder unter „Zu übernehmen“");
+  });
+  it("führt nach der neuen Übernahme zur neuen Rechnung, statt weiter zum Übernehmen aufzufordern", () => {
+    const html = kopf({ neu: { id: "b2", number: "EX-17" } });
+    expect(html).toContain('Neu übernommen als <a href="/rechnungen/b2">Rechnung EX-17</a>');
+    expect(html).not.toContain("Neu übernehmen");
   });
   it("zeigt der Steuerberatung keinen Weg, den nur der Inhaber gehen kann", () => {
     expect(kopf({ wartet: true }, false)).not.toContain("Zu übernehmen");

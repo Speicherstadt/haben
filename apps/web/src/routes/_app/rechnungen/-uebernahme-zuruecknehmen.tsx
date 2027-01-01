@@ -127,8 +127,19 @@ export function UebernahmeZurueckgenommen({ data, inhaber }: { data: Detail; inh
       <div className="banner banner-danger" role="status">
         <Icon name="alert" />
         <span>
-          Übernahme zurückgenommen am {formatDate(stand.am)}.{stand.grund ? ` Grund: ${stand.grund}` : ""}
-          {inhaber && (
+          Übernahme zurückgenommen am {formatDate(stand.am)}
+          {stand.grund && ` (${stand.grund})`}.
+          {stand.neu && (
+            <>
+              {" "}
+              Neu übernommen als{" "}
+              <Link to="/rechnungen/$id" params={{ id: stand.neu.id }}>
+                {belegartWorte(data.invoice.documentType).wort} {stand.neu.number}
+              </Link>
+              .
+            </>
+          )}
+          {inhaber && !stand.neu && (
             <>
               {" "}
               {stand.wartet ? "Die Datei wartet wieder unter „Zu übernehmen“ auf der Seite " : "Neu übernehmen kannst du die Datei auf der Seite "}

@@ -1,6 +1,6 @@
 import { schema } from "../db/index.ts";
 import { outgoingBySha256 } from "../modules/belege/index.ts";
-import { type Invoice, ruecknahmeProblem, ruecknahmeVon } from "../modules/rechnungen/index.ts";
+import { type Invoice, neuUebernommen, ruecknahmeProblem, ruecknahmeVon } from "../modules/rechnungen/index.ts";
 import { zmBerichtigungOffen } from "../modules/umsatzsteuer/index.ts";
 
 /**
@@ -17,6 +17,7 @@ export async function uebernahmeStand(invoice: Invoice, role: string) {
       ...ruecknahme,
       /** Dieselbe Datei wartet wieder unter „Zu übernehmen“ */
       wartet: original !== null && (await outgoingBySha256(original))?.status === "offen",
+      neu: await neuUebernommen(invoice),
       zm: await zmBerichtigungOffen(invoice),
     },
     problem: null,

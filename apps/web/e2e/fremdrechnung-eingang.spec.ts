@@ -661,7 +661,7 @@ test("Beim falschen Kunden übernommen: Übernahme zurücknehmen, die Datei wart
   await knopf.click();
   await dialog.getByLabel("Grund (optional)").fill("falscher Kunde");
   await dialog.getByRole("button", { name: "Zurücknehmen", exact: true }).click();
-  await expect(page.getByText(/Übernahme zurückgenommen am .*Grund: falscher Kunde/)).toBeVisible();
+  await expect(page.getByText(/Übernahme zurückgenommen am .*\(falscher Kunde\)/)).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(knopf).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stornieren" })).toHaveCount(0);
@@ -673,6 +673,8 @@ test("Beim falschen Kunden übernommen: Übernahme zurücknehmen, die Datei wart
   await expect(zeilen).toHaveCount(2);
   await expect(zeilen.filter({ hasText: CUSTOMERS[0]!.name })).toContainText("Zurückgenommen");
   await expect(zeilen.filter({ hasText: CUSTOMERS[1]!.name })).not.toContainText("Zurückgenommen");
+  await zeilen.filter({ hasText: CUSTOMERS[0]!.name }).click();
+  await expect(page.getByRole("link", { name: "Rechnung RN-1" })).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {
