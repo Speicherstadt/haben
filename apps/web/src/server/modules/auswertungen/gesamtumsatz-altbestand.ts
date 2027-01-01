@@ -82,6 +82,17 @@ function paymentProblem(v: Voucher): string | null {
   return null;
 }
 
+/**
+ * Kann der Beleg mit unklarem Zahlungsstand ab `start` noch Geld gebracht haben? Nicht, wenn er vorher ausgeglichen war und
+ * auch keine Einzelzahlung (etwa eine Rückbuchung) später liegt. Ohne Ausgleichsdatum bleibt er in jedem Jahr unklar.
+ */
+function mayAffectFrom(v: Voucher, start: string): boolean {
+  if (paymentHistoryIssue(v)) return unclearFrom(v, start);
+  const payment = v.payment;
+  if (payment?.status !== "balanced" || payment.openAmount !== 0 || !payment.paidDate) return true;
+  return payment.paidDate >= start || payment.items.some((p) => p.amount !== 0 && (!p.date || p.date >= start));
+}
+
 function legacyItems(v: Voucher, year: number, cutoff: string | undefined): GesamtumsatzItem[] {
   const { start, end } = turnoverRange(year);
   if (v.payment?.history === "storno") return [];
@@ -89,7 +100,7 @@ function legacyItems(v: Voucher, year: number, cutoff: string | undefined): Gesa
   if (cutoff && cutoff < start) return [];
   const problem = paymentProblem(v);
   if (problem) {
-    if (paymentHistoryIssue(v) && !unclearFrom(v, start)) return [];
+    if (!mayAffectFrom(v, start)) return [];
     return [unknownTurnover("legacy", `history:${v.id}`, v.number || "Historischer Zahlungsstand", null, null, problem)];
   }
   const classification = legacyTurnoverClassification(v.taxType);

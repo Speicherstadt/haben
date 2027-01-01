@@ -119,6 +119,27 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: historische Zahlungsquellen (Po
     );
     expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: false });
   });
+  const payment = (date: string, amount: number) => ({ type: "partPaymentFinancialTransaction", date, amount });
+  const balanced = (paidDate: string | null, items: ReturnType<typeof payment>[] = []) => ({ status: "balanced", openAmount: 0, paidDate, items });
+  it.each([
+    ["ohne Einzelzahlungen", balanced("2025-12-31")],
+    ["mit zu kleiner Einzelzahlung", balanced("2025-12-31", [payment("2025-12-31", 5_950)])],
+    ["mit Rückbuchung", balanced("2025-12-31", [payment("2025-11-03", 11_900), payment("2025-11-10", -11_900), payment("2025-12-31", 11_900)])],
+  ])("zeigt eine ausgeglichene Altrechnung %s nur bis zum Jahr ihres Ausgleichs ungeklärt", async (_, stand) => {
+    await f.legacy("paid", stand, { source: "lexoffice", date: "2025-10-01" });
+    expect(await read.gesamtumsatzForYear(2025)).toMatchObject({ included: 0, complete: false });
+    expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: true, items: [] });
+  });
+  it.each([
+    ["ohne Zahldatum", "paid", balanced(null)],
+    ["mit Zahldatum am 1. Januar", "paid", balanced("2026-01-01")],
+    ["mit Einzelzahlung nach dem Zahldatum", "paid", balanced("2025-12-31", [payment("2025-12-31", 11_900), payment("2026-02-02", -11_900)])],
+    ["mit undatierter Einzelzahlung", "paid", balanced("2025-12-31", [payment("", 5_950)])],
+    ["mit offenem Rest", "partlyPaid", { status: "partlyPaid", openAmount: 5_950, paidDate: "2025-12-31", items: [] }],
+  ])("hält eine unklare Altrechnung %s im Folgejahr ungeklärt", async (_, status, stand) => {
+    await f.legacy(status, stand, { source: "lexoffice", date: "2025-10-01" });
+    expect(await read.gesamtumsatzForYear(2026)).toMatchObject({ included: 0, complete: false });
+  });
   it("deutet vatfree eines übernommenen Altbelegs nicht zur regulären Inlandsleistung um", async () => {
     const v = await f.legacy("open", { status: "open", openAmount: 11_900, paidDate: null, items: [] }, { raw: JSON.stringify({ taxType: "vatfree" }) });
     const invoice = await f.invoice();
