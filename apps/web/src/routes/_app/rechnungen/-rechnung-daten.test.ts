@@ -1,6 +1,6 @@
 import type { InvoiceListStatus } from "@haben/core";
 import { describe, expect, it } from "vitest";
-import { beimKunden, naechsterSchritt } from "./-rechnung-daten.ts";
+import { beimKunden, markierbar, naechsterSchritt } from "./-rechnung-daten.ts";
 
 // #2113: genau ein Knopf der festgeschriebenen Rechnung ist die Hauptaktion, bei Erledigtem keiner
 describe("Nächster Schritt einer festgeschriebenen Rechnung", () => {
@@ -38,5 +38,28 @@ describe("Nächster Schritt einer festgeschriebenen Rechnung", () => {
     expect(fall({ ...rechnung, lexofficeVoucherId: "8f6f1c1e-0000-4000-8000-000000000001" })).toBe(true);
     expect(fall({ ...rechnung, externalSource: "fremdsystem" })).toBe(true);
     expect(fall({ ...rechnung, externalSource: "api" })).toBe(false);
+  });
+});
+
+// #4555: Ob sich die Rechnung von Hand markieren lässt, ist eine andere Frage als die nach dem nächsten Schritt
+describe("Als versendet markieren anbieten", () => {
+  const rechnung = { kind: "rechnung", lexofficeVoucherId: null, externalSource: null };
+  const fall = (invoice: object, mails: object[] = [], manualDispatch: object | null = null) =>
+    markierbar({ invoice, mails, manualDispatch } as unknown as Parameters<typeof markierbar>[0]);
+
+  it("bei einer eigenen Rechnung und bei einer aus einem Fremdsystem, auch einer erhaltenen Gutschrift", () => {
+    expect(fall(rechnung)).toBe(true);
+    expect(fall({ ...rechnung, externalSource: "fremdsystem" })).toBe(true);
+    expect(fall({ ...rechnung, externalSource: "fremdsystem", documentType: "gutschrift" })).toBe(true);
+    expect(fall(rechnung, [{ kind: "rechnung", ok: false }])).toBe(true);
+  });
+
+  it("nicht nach dem Versand per E-Mail oder der Markierung, nicht beim Umzug übernommen, nicht bei Storno und Korrektur", () => {
+    const fremd = { ...rechnung, externalSource: "fremdsystem" };
+    expect(fall(fremd, [{ kind: "rechnung", ok: true }])).toBe(false);
+    expect(fall(fremd, [], { sentOn: "2026-12-28", channel: "post", note: null })).toBe(false);
+    expect(fall({ ...rechnung, lexofficeVoucherId: "8f6f1c1e-0000-4000-8000-000000000001" })).toBe(false);
+    expect(fall({ ...fremd, kind: "storno" })).toBe(false);
+    expect(fall({ ...fremd, kind: "korrektur" })).toBe(false);
   });
 });

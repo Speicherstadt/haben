@@ -10,6 +10,7 @@ import { LetterIssuesBanner } from "../../../components/InvoiceEditorHead.tsx";
 import { FINALIZE_DIALOG_TEXT } from "../../../components/InvoiceEditorHinweise.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Select } from "../../../components/Select.tsx";
+import { TrimmedList } from "../../../components/TrimmedList.tsx";
 import { useFreigabe } from "../../../components/use-freigabe.ts";
 import { type FreigabeDaten, type LaufDaten, laufName, zusammen } from "../../../lib/freigabe.ts";
 import { isoDatum } from "../../../lib/listen-zeitraum.ts";
@@ -178,10 +179,27 @@ function Auswahl({ freigabe: f, lauf, mailBereit }: { freigabe: ReturnType<typeo
         onConfirm={() => void f.onFreigeben()}
         onClose={() => setFrage(false)}
       >
+        {lauf.datumsfrage && (
+          <p>
+            <strong>{lauf.datumsfrage}</strong>
+          </p>
+        )}
         <FestschreibenHinweise open={frage} earlierThanLast={lauf.spaeter} numberDate={lauf.datum} ustId={null} euKunde={null} />
         <p>Für jede Rechnung: {FINALIZE_DIALOG_TEXT} Gebucht wird wie beim einzelnen Festschreiben.</p>
         {f.senden && <p>Danach geht jede Rechnung mit der Vorlage an die E-Mail-Adresse ihres Kunden.</p>}
         <p>Festgeschriebene Rechnungen sind nicht mehr änderbar; Korrekturen laufen über Storno oder Rechnungskorrektur.</p>
+        {frage && lauf.datumsfrage && (
+          <TrimmedList
+            items={f.auswahl}
+            noun="Entwürfe"
+            title="Ausgewählte Entwürfe"
+            renderItem={(e) => (
+              <p key={e.id}>
+                {e.kennung} · {e.kunde}
+              </p>
+            )}
+          />
+        )}
       </ConfirmDialog>
     </section>
   );

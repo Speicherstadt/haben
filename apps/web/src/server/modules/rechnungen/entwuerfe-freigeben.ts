@@ -1,6 +1,8 @@
 import { issueDateBeforeLastFinalized } from "@haben/core";
 import { and, asc, desc, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
+import type { BetroffeneVoranmeldung } from "../../../lib/voranmeldung-frage.ts";
+import { VoranmeldungFrage } from "../buchhaltung/index.ts";
 import { einzeln } from "./einzeln.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { listInvoiceAttachments } from "./attachments.ts";
@@ -196,12 +198,25 @@ export async function pruefeFreigabe(ids: readonly string[], lauf: Lauf, umsatzS
   return ergebnis;
 }
 
-/** `fehler` steht, wenn dieser Lauf die Rechnung nicht festgeschrieben hat; `versand` nur, wenn sie per E-Mail gehen sollte */
-export type Freigabe = { id: string; nummer: string | null; fehler: string | null; versand: Versand | null };
+/**
+ * `fehler` steht, wenn dieser Lauf die Rechnung nicht festgeschrieben hat; `versand` nur, wenn sie per E-Mail gehen sollte.
+ * `voranmeldungen` nennt die abgegebenen Voranmeldungen, nach denen vorher zu fragen ist (umsatzsteuer/voranmeldung-frage.ts).
+ */
+export type Freigabe = { id: string; nummer: string | null; fehler: string | null; versand: Versand | null; voranmeldungen?: BetroffeneVoranmeldung[] };
 
 const abgelehnt = (id: string, fehler: string, nummer: string | null = null): Freigabe => ({ id, nummer, fehler, versand: null });
 
 type FreigabeOptionen = Lauf & { senden: boolean; umsatzStand: UmsatzStand };
+
+/** Festschreiben; ändert das eine abgegebene Voranmeldung, bleibt der Entwurf, und die Seite fragt für alle zusammen nach (#4413) */
+async function mitRueckfrage(id: string, festschreiben: () => Promise<Freigabe>): Promise<Freigabe> {
+  try {
+    return await festschreiben();
+  } catch (error) {
+    if (!(error instanceof VoranmeldungFrage)) throw error;
+    return { ...abgelehnt(id, error.message), voranmeldungen: error.betroffen };
+  }
+}
 
 async function gibFrei(actor: string, { id, version }: { id: string; version: string }, optionen: FreigabeOptionen): Promise<Freigabe> {
   const { senden, umsatzStand } = optionen;
@@ -221,7 +236,9 @@ export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: 
   const ergebnis: Freigabe[] = [];
   for (const entwurf of entwuerfe) {
     const kaputt = (grund: string) => abgelehnt(entwurf.id, grund);
-    ergebnis.push(await einzeln("Festschreiben bei der gemeinsamen Freigabe", () => gibFrei(actor, entwurf, optionen), kaputt));
+    ergebnis.push(
+      await einzeln("Festschreiben bei der gemeinsamen Freigabe", () => mitRueckfrage(entwurf.id, () => gibFrei(actor, entwurf, optionen)), kaputt),
+    );
   }
   return ergebnis;
 }

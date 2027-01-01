@@ -38,7 +38,7 @@ Das geht, **sobald kein Umsatz des Kontos mehr offen ist**. Der letzte Tag liegt
 
 Ein stillgelegtes Konto:
 
-- behält alle Umsätze in Umsatzliste, Journal, Auswertungen, Jahresauswahl und [Jahresarchiv](exporte-jahresarchiv.md#jahresexport); unter **Bank** bleibt seine Kachel wählbar, und der Seitenkopf nennt „Stillgelegt seit …“;
+- behält alle Umsätze in Umsatzliste, Journal, Auswertungen, Jahresauswahl und [Jahresarchiv](exporte-jahresarchiv.md#jahresexport); seine Kachel unter **Bank** entfällt. Über **Einstellungen › Bank › Stillgelegte Konten › Umsätze von …** öffnest du die Umsatzliste dieses Kontos mit dem Filter **Alle**;
 - steht unter **Einstellungen › Bank** nicht mehr bei den laufenden Konten und zeigt keinen Status wie „Veraltet“ oder „Abgelaufen“; hat seine Verbindung kein laufendes Konto mehr, bleibt sie dort als Zeile „… · Konto stillgelegt“ zum Trennen stehen;
 - wird bei jedem Abruf übersprungen, auch bei „Jetzt abrufen“ und „Alle abrufen“; die Verbindung selbst läuft für die anderen Konten weiter. Eine neue [Verbindung eines Zahlungsdienstleisters](bank-verbindungen-api.md#welches-konto-eine-verbindung-füllt) nimmt es nicht als Konto;
 - nimmt eine Datei noch an, etwa den letzten Kontoauszug: Umsätze bis zum letzten Tag importiert Haben, spätere lässt es aus und nennt sie in der Meldung. Von Hand trägst du ebenfalls nur Umsätze bis zum letzten Tag ein;

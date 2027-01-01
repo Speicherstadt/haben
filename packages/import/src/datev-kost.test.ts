@@ -246,3 +246,65 @@ describe("Kostenstelle nur auf einer Seite eines DATEV-Satzes", () => {
     expect(() => splitEntry(buchung(zeilen), "SKR03")).toThrow(/Verschiedene KOST1-Kennungen/);
   });
 });
+
+describe("von Hand erfasste Buchung mit Kostenstellen je Zeile (#4521)", () => {
+  const vonHand = (lines: DatevExportLine[]) => buchung(lines, { description: "Umbuchung", vonHand: true });
+  const alle = [
+    { fall: "zwei Konten, zwei Kennungen", kosten: ["LADEN", "WERKSTATT"] },
+    { fall: "Kennung nur im Soll", kosten: ["LADEN", null] },
+    { fall: "Kennung nur im Haben", kosten: [null, "WERKSTATT"] },
+    { fall: "dieselbe Kennung", kosten: ["LADEN", "LADEN"] },
+  ] as const;
+
+  it.each(FAELLE.flatMap((f) => alle.map((a) => ({ ...f, ...a }))))("$fall: Stapel wie Journal, nach dem Storno nichts übrig, $kr $dimension", (f) => {
+    const { werbung, gebuehr } = KONTEN[f.kr];
+    const [links, rechts] = f.kosten;
+    const zweiKonten = vonHand([soll(werbung, 500, { [f.dimension]: links }), haben(gebuehr, 500, { [f.dimension]: rechts })]);
+    expect(imStapel(f.kr, f.dimension, [zweiKonten])).toEqual({ [`${gebuehr} ${rechts ?? "ohne"}`]: -500, [`${werbung} ${links ?? "ohne"}`]: 500 });
+    expect(imStapel(f.kr, f.dimension, [zweiKonten, gegenbuchung(zweiKonten)])).toEqual({});
+    if (links === rechts) return;
+    const einKonto = vonHand([soll(werbung, 500, { [f.dimension]: links }), haben(werbung, 500, { [f.dimension]: rechts })]);
+    expect(imStapel(f.kr, f.dimension, [einKonto])).toEqual(imJournal(f.kr, f.dimension, [einKonto]));
+    expect(Object.values(imStapel(f.kr, f.dimension, [einKonto])).sort()).toEqual([-500, 500]);
+  });
+
+  it.each([
+    ["SKR03", "1590"],
+    ["SKR04", "1370"],
+  ] as const)("nur Zeilen mit verschiedenen Kennungen laufen über das Verrechnungskonto (%s %s)", (kr, verrechnung) => {
+    const { werbung, gebuehr, ware } = KONTEN[kr];
+    const entry = vonHand([
+      soll(werbung, 700, { kost1: "LADEN", kost2: "P1" }),
+      soll(ware, 300, { kost1: "WERKSTATT" }),
+      haben(gebuehr, 1_000, { kost1: "WERKSTATT" }),
+    ]);
+    expect(splitEntry(entry, kr).map((r) => [...kurz(r), r.kost2])).toEqual([
+      [werbung, verrechnung, 700, "LADEN", "", "P1"],
+      [verrechnung, gebuehr, 700, "WERKSTATT", "", null],
+      [ware, gebuehr, 300, "WERKSTATT", "", null],
+    ]);
+  });
+
+  it.each(FAELLE)("dasselbe Bestands- oder Privatkonto, Kennung nur auf einer Seite: Der Satz hebt sich nicht auf, $kr $dimension", ({ kr, dimension }) => {
+    const { privatentnahmen, verrechnung } = ACCOUNTS[kr];
+    const kennung = { [dimension]: "LADEN" };
+    const nurSoll = vonHand([soll(privatentnahmen, 500, kennung), haben(privatentnahmen, 500)]);
+    const nurHaben = vonHand([soll(privatentnahmen, 500), haben(privatentnahmen, 500, kennung)]);
+    for (const [entry, mitKennung] of [
+      [nurSoll, 500],
+      [nurHaben, -500],
+    ] as const) {
+      expect(splitEntry(entry, kr).map((r) => [r.account, r.contraAccount])).toEqual([
+        [privatentnahmen, verrechnung],
+        [verrechnung, privatentnahmen],
+      ]);
+      expect(imStapel(kr, dimension, [entry])).toMatchObject({ [`${privatentnahmen} LADEN`]: mitKennung, [`${privatentnahmen} ohne`]: -mitKennung });
+    }
+  });
+
+  it("ohne die Angabe „von Hand“ bleiben zwei Kennungen in einem Satz abgelehnt", () => {
+    const { werbung, gebuehr } = KONTEN.SKR03;
+    const entry = vonHand([soll(werbung, 500, { kost1: "LADEN" }), haben(gebuehr, 500, { kost1: "WERKSTATT" })]);
+    expect(() => splitEntry({ ...entry, vonHand: false }, "SKR03")).toThrow(/Verschiedene KOST1-Kennungen/);
+  });
+});

@@ -92,10 +92,11 @@ export function postenAusgabe(p: LiquiditaetsPosten, link: (path: string) => str
 
 /**
  * Warnung zum Konto, wie der Hinweis oben auf der Seite: ohne Stand fehlt es im Startwert (eine Rücklage in der Rücklage),
- * ein alter Stand macht ihn unsicher
+ * nach einem fehlenden Auszug fehlen die Umsätze danach (#4343), ein alter Stand macht ihn unsicher
  */
 function kontoWarnung(k: Kontostand): string | null {
   if (k.stand === null) return `Kein Kontostand bekannt; das Konto fehlt ${k.zweck === "ruecklage" ? "in der Rücklage" : "im Startwert"}.`;
+  if (k.bankstand?.danach === "luecke") return `Kontostand der Bank vom ${k.bankstand.vom}; danach fehlt ein Auszug, die Umsätze danach fehlen.`;
   if (k.alt && k.datum) return `Kontostand vom ${k.datum}, älter als ${ALTER_KONTOSTAND_TAGE} Tage.`;
   return null;
 }
@@ -108,6 +109,8 @@ function konto(k: Kontostand) {
     imStartwert: k.zweck !== "ruecklage",
     stand: k.stand === null ? null : euro(k.stand),
     datum: k.datum,
+    // Die Umsätze seitdem hat Haben eingerechnet (#4343)
+    ...(k.bankstand?.danach === "eingerechnet" ? { standDerBankVom: k.bankstand.vom } : {}),
     offeneUmsaetze: k.offeneUmsaetze,
     ...(warnung ? { warnung } : {}),
   };

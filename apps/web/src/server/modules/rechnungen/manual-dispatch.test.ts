@@ -68,4 +68,32 @@ describe.skipIf(!testDatabaseUrl)("Als versendet markieren (Postgres)", () => {
     await expect(markieren({}, storno.id)).rejects.toThrow(/festgeschriebene Rechnungen/);
     expect(await u.sql`select id from manual_dispatches`).toHaveLength(0);
   });
+
+  // #4555: Die Markierung bucht nichts und hängt nicht an der Herkunft der Rechnung
+  it("gilt ebenso für eine Rechnung aus einem Fremdsystem, und die Buchungen bleiben, wie sie sind", async () => {
+    const { adoptForeignInvoice } = await import("./fremdrechnung.ts");
+    const angaben = {
+      number: "FS-4555",
+      issueDate: "2026-05-11",
+      dueDate: "2026-05-25",
+      contactId: u.contactId,
+      taxes: [{ rate: 1900, net: 10_000, tax: 1_900 }],
+    };
+    const original = new TextEncoder().encode("%PDF-1.7\n% Erfundenes Original aus dem Fremdsystem\n");
+    const { id } = await adoptForeignInvoice(actor, angaben, original, kleinunternehmerStand);
+    const buchungen = () => u.sql`select account, debit, credit from journal_lines order by account, debit, credit`;
+    const vorher = await buchungen();
+    expect(vorher.length).toBeGreaterThan(0);
+
+    await markieren({}, id);
+    expect((await u.rechnungen.manualDispatchesFor([id])).get(id)).toMatchObject({ channel: "post" });
+    const zeile = (await u.rechnungen.rechnungsliste({}, "inhaber", heute)).invoices.find((r) => r.id === id);
+    expect(zeile).toMatchObject({ uebernommen: true, mailed: false, manualDispatch: { channel: "post" } });
+    await u.rechnungen.unmarkDispatched(actor, id);
+
+    expect(await buchungen()).toEqual(vorher);
+    const protokoll = await u.sql`select action from audit_log
+      where table_name = 'manual_dispatches' and coalesce(new_value, old_value) ->> 'invoice_id' = ${id} order by seq`;
+    expect(protokoll.map((zeile) => zeile.action)).toEqual(["INSERT", "DELETE"]);
+  });
 });

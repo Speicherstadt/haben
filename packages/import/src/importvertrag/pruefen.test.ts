@@ -196,6 +196,21 @@ describe("validateBatch", () => {
     expect(result.ok && [result.blocking, result.openFrom]).toEqual([2, "2026-10-12"]);
   });
 
+  it("nimmt vor dem Stichtag nur an, was ein Nachholabruf ausdrücklich ausnimmt (#2504)", () => {
+    const gutschrift = movement({ sourceEventId: "E-1", bookingDate: "2026-10-01", kind: "adjustment", amount: 699 });
+    const zahlung = movement({ sourceEventId: "E-2", bookingDate: "2026-10-01", amount: -699 });
+    const lieferung = batch({ movements: [gutschrift, zahlung] });
+    const mitStichtag: SourceBinding = { ...binding, cutoverDate: "2026-10-03" };
+
+    const ohneAusnahme = validateBatch(lieferung, mitStichtag);
+    expect(ohneAusnahme).toMatchObject({ ok: true, accepted: [] });
+
+    const nachgeholt = validateBatch(lieferung, { ...mitStichtag, vorStichtag: (m) => m.kind === "adjustment" });
+    if (!nachgeholt.ok) throw new Error("Lieferung wurde abgelehnt");
+    expect(nachgeholt.accepted.map((m) => m.sourceEventId)).toEqual(["E-1"]);
+    expect(nachgeholt.rejected).toEqual([expect.objectContaining({ sourceEventId: "E-2", reason: expect.stringContaining("Vor dem Stichtag 2026-10-03") })]);
+  });
+
   it("lässt nicht eingeordnete Ereignisse vor dem Fenster oder dem Stichtag den Zeitraum nicht offen", () => {
     const unsupported = [
       { sourceEventId: "E-8", bookingDate: "2026-09-28", reason: "Vor dem Fenster geliefert" },

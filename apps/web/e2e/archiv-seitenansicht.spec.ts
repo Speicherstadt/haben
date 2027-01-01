@@ -114,6 +114,32 @@ test("Archiv: Auftragsdokument zeigt Seiten und Text, ein defektes PDF bleibt he
   }
 });
 
+test("Archiv: die ungeprüfte Fassung eines Belegs aus Lexware Office führt zur gebuchten (#4516)", async ({ page }) => {
+  const sql = testClient(databaseUrlFuer());
+  const [lauf, ungeprueft, gebucht, quelle] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  try {
+    await sql`insert into lexoffice_imports (id, status, progress) values (${lauf}, 'fertig', '{}')`;
+    await sql`insert into lexoffice_vouchers (id, lexoffice_id, import_id, replaces_id, type, direction, number, date, status, net, tax, gross, taxes, categories, raw)
+      values (${ungeprueft}, ${quelle}, ${lauf}, null, 'purchaseinvoice', 'ausgabe', '', '2025-11-03', 'unchecked', 0, 0, 0, '[]', '[]', '{}'),
+        (${gebucht}, ${quelle}, ${lauf}, ${ungeprueft}, 'purchaseinvoice', 'ausgabe', 'ER-4516', '2025-11-03', 'open', 10000, 1900, 11900, '[]', '[]', '{}')`;
+    await gehe(page, `/archiv/beleg/${ungeprueft}`);
+    await page.getByRole("link", { name: "Gebuchte Fassung ansehen" }).click();
+    await expect(page.getByRole("heading", { name: "ER-4516" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Gebuchte Fassung ansehen" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Ungeprüfte Fassung ansehen" })).toHaveAttribute("href", `/archiv/beleg/${ungeprueft}`);
+  } finally {
+    try {
+      await sql.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from lexoffice_vouchers where import_id = ${lauf}`;
+        await tx`delete from lexoffice_imports where id = ${lauf}`;
+      });
+    } finally {
+      await sql.end();
+    }
+  }
+});
+
 test("Archiv: ein Altbeleg als XML zeigt die E-Rechnung statt des Quelltexts (#3902)", async ({ page }) => {
   const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
   const sha256 = createHash("sha256").update(xml).digest("hex");

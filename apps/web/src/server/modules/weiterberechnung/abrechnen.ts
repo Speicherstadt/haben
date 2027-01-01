@@ -51,7 +51,7 @@ export async function billRecharges(actor: string, input: RechargeBillingInput, 
       unitPrice: recharge.unitPriceCents,
       taxRate,
     }));
-    const invoice = await insertDraft(tx, { ...draft, lines: mitFestemSatz(lines, draft.taxTreatment) });
+    const invoice = await insertDraft(tx, { ...draft, dateOnFinalize: true, lines: mitFestemSatz(lines, draft.taxTreatment) });
     await tx.update(r).set({ invoiceId: invoice.id, updatedAt: sql`now()` }).where(inArray(r.id, rechargeIds));
     return { invoiceId: invoice.id };
   });

@@ -1,13 +1,4 @@
-import {
-  formatRateMonth,
-  KAUTION_IN_KORREKTUR,
-  kautionProblem,
-  outgoingTaxIssues,
-  rateMonth,
-  TAX_TREATMENTS,
-  type InvoiceTotals,
-  kaeuferAnzeige,
-} from "@haben/core";
+import { KAUTION_IN_KORREKTUR, kautionProblem, outgoingTaxIssues, type InvoiceTotals, kaeuferAnzeige } from "@haben/core";
 import { land } from "../../../lib/land.ts";
 import { validateForFormat, type Buyer } from "@haben/dokumente";
 import { and, asc, eq, inArray } from "drizzle-orm";
@@ -19,14 +10,13 @@ import { melden } from "../webhooks/index.ts";
 import { today } from "../../today.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { type Company, type Contact, loadCompany, loadUnitCodes, sellerIssues } from "../stammdaten/index.ts";
-import { advanceCurrencyIssue } from "./advance-currency.ts";
 import { deductedRefs, deductionExcess, deductionIds, storedDeductionProblems } from "./advance-deductions.ts";
 import { advanceProcedure } from "./advance-procedure.ts";
 import { withAdvanceVatChange } from "./advance-vat.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import { pruefeEuSchwelle } from "./eu-schwelle.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
-import { applyRateToDraft, serviceDate } from "./draft-rate.ts";
+import { applyRateToDraft, currencyIssues } from "./draft-rate.ts";
 import { belegKaeufer } from "./beleg-kaeufer.ts";
 import { buyerIssues, documentFor, draftSeller, invoiceTitle } from "./invoice-document.ts";
 import { lineInputOf, lockDraft } from "./invoice-drafts.ts";
@@ -43,7 +33,7 @@ import { pflichtfeldIssues } from "./pflichtfeld-pruefung.ts";
 import { erloeseJeKost1 } from "./rechnung-kost1.ts";
 import { postInvoice } from "./invoice-replacement-posting.ts";
 import { igAdvanceOnDelivery, igDeliveryReportDate, invoiceVatDate } from "./invoice-tax.ts";
-import { documentReference, procedureColumns } from "./invoice-finalize-columns.ts";
+import { documentReference, mitFestschreibdatum, procedureColumns } from "./invoice-finalize-columns.ts";
 import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { directDebitFor, directDebitIssues } from "./lastschrift.ts";
@@ -62,11 +52,12 @@ import { quoteIssues } from "./invoice-quote-issues.ts";
 export const sha256 = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 /** Prüft, ob ein Entwurf festgeschrieben werden kann; leere Liste = bereit. */
-export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<string[]> {
+export async function finalizeIssues(id: string, q: Db | Tx = db, gesperrterStand?: Invoice): Promise<string[]> {
   const data = await getInvoice(id, q);
   if (!data) return ["Rechnung nicht gefunden"];
-  const { invoice, lines, contact } = data;
+  const { lines, contact } = data;
   const company = await loadCompany(q);
+  const invoice = gesperrterStand ?? mitFestschreibdatum(data.invoice, today(), company.bundesland);
   const requiresIban = invoice.kind === "rechnung" && invoice.paymentMethod !== "bereits_bezahlt" && !invoice.factoring;
   const issues = sellerIssues(company, requiresIban).map((issue) => `Firmendaten: ${issue}`);
   // Storno und Korrektur übernehmen die Behandlung des Originals, auch nach einem Wechsel der Einstellung (Abschn. 19.7
@@ -120,7 +111,7 @@ export async function finalizeIssues(id: string, q: Db | Tx = db): Promise<strin
   if (invoice.kind === "korrektur" && invoice.gross >= 0) issues.push("Eine Rechnungskorrektur muss den Betrag mindern");
   if (invoice.quoteId) issues.push(...(await quoteIssues(invoice, invoice.quoteId, lines, q)));
   issues.push(...(await otherBillingPathIssues(invoice, q)), ...(await deliveryNoteProblems(q, invoice, lines)));
-  if (invoice.currency !== "EUR") issues.push(...currencyIssues(invoice, lines, company));
+  if (invoice.currency !== "EUR") issues.push(...(await currencyIssues(invoice, lines, company, gesperrterStand ? null : q)));
   issues.push(...(await directDebitIssues(invoice, company, q)), ...(await linkedCustomerIssues(q, id, invoice.contactId)));
   issues.push(...(await timesheetIssues(q, id, lines)));
   if (contact && issues.length === 0) {
@@ -153,34 +144,6 @@ function kautionIssues(invoice: Invoice, lines: InvoiceLine[]): string[] {
   return problem ? [problem] : [];
 }
 
-/** Was gegen eine Rechnung in Fremdwährung spricht */
-function currencyIssues(invoice: Invoice, lines: InvoiceLine[], company: Company): string[] {
-  const issues: string[] = [];
-  const advanceIssue = advanceCurrencyIssue(invoice, lines);
-  if (advanceIssue) issues.push(advanceIssue);
-  // Bei Ist-Versteuerung ist das Entgelt mit dem Kurs des Monats umzurechnen, in dem es vereinnahmt wird (Abschn. 16.4
-  // UStAE); Haben rechnet mit dem Kurs der Rechnung. Ohne deutsche Umsatzsteuer (Leistung an ein Unternehmen im Ausland,
-  // § 13b, steuerfrei) spielt das keine Rolle, mit deutscher Steuer wäre die Voranmeldung um die Kursänderung falsch.
-  // Das gilt auch als Kleinunternehmer für eine Leistung aus der Zeit davor (#2938).
-  if (
-    invoice.kind === "rechnung" &&
-    company.versteuerung === "ist" &&
-    TAX_TREATMENTS[invoice.taxTreatment].vatPayable &&
-    lines.some((line) => line.taxRate > 0)
-  ) {
-    issues.push("Rechnungen in Fremdwährung mit deutscher Umsatzsteuer gehen nur bei Soll-Versteuerung; bei Ist-Versteuerung in Euro abrechnen");
-  }
-  if (!invoice.exchangeRate) {
-    const month = rateMonth(serviceDate(invoice));
-    issues.push(
-      month >= rateMonth(today())
-        ? `Umrechnungskurs für ${formatRateMonth(month)} noch nicht veröffentlicht; trag einen Kurs von Hand ein oder warte bis nach Monatsende`
-        : `Umrechnungskurs für ${invoice.currency} ${formatRateMonth(month)} fehlt`,
-    );
-  }
-  return issues;
-}
-
 /**
  * Festschreiben: Nummer ziehen, PDF und XML erzeugen, sperren und buchen – alles in einer
  * Transaktion. Schlägt etwas fehl, bleibt der Entwurf ohne Nummer und es entsteht keine Lücke.
@@ -205,6 +168,13 @@ async function lockNotesAndQuotes(tx: Tx, id: string) {
   return lockQuotes(tx, await quotesTouching(tx, [id, peek?.correctsId]));
 }
 
+/** Vor der Prüfung den inzwischen veröffentlichten Kurs zum wirksamen Datum übernehmen. */
+async function festschreibstand(tx: Tx, invoice: Invoice, datum: string): Promise<Invoice> {
+  const bundesland = invoice.dateOnFinalize ? (await loadCompany(tx)).bundesland : null;
+  const stand = mitFestschreibdatum(invoice, datum, bundesland);
+  return (await applyRateToDraft(tx, stand)) ? mitFestschreibdatum(await lockDraft(tx, invoice.id), datum, bundesland) : stand;
+}
+
 /** Festschreiben in einer laufenden Transaktion; prüft dort, was finalizeIssues meldet */
 export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand, bestaetigt?: FestschreibBestaetigung, version?: string): Promise<Invoice> {
   const quoteIds = await lockNotesAndQuotes(tx, id);
@@ -212,12 +182,12 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
   // Vor dem Kurs unten: Der schreibt selbst in den Entwurf
   await assertDraftVersion(tx, "rechnung", id, version, (message) => new InvoiceError(message));
   await assertQuotesLocked(tx, quoteIds, [id, invoice.correctsId]);
-  // Inzwischen veröffentlichten Kurs übernehmen, bevor geprüft wird
-  if (await applyRateToDraft(tx, invoice)) invoice = await lockDraft(tx, id);
+  const datum = today();
+  invoice = await festschreibstand(tx, invoice, datum);
   // Nur bereits festgeschriebene Altabschläge behalten ihr Verfahren; offene Altentwürfe erhalten die neue Vorgabe.
   // Erst mit der Festschreibung speichern, damit die Audit-Kette nicht vor der Nummernkreissperre gehalten wird.
   if (invoice.variant === "abschlag" && invoice.advanceType === null) invoice = { ...invoice, advanceType: "anzahlung" };
-  const issues = await finalizeIssues(id, tx);
+  const issues = await finalizeIssues(id, tx, invoice);
   if (issues.length > 0) throw new InvoiceError(`Noch nicht bereit: ${issues.join(", ")}.`);
   const company = await openBooks(tx);
   const lines = await tx.select().from(schema.invoiceLines).where(eq(schema.invoiceLines.invoiceId, id)).orderBy(asc(schema.invoiceLines.position));
@@ -272,6 +242,8 @@ export async function finalizeDraft(tx: Tx, id: string, umsatzStand: UmsatzStand
         .update(schema.invoices)
         .set({
           status: "final",
+          issueDate: invoice.issueDate,
+          dueDate: invoice.dueDate,
           ...procedureColumns(invoice),
           number,
           numberYear: circle,

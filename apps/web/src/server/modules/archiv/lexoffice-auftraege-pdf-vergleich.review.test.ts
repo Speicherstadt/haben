@@ -152,6 +152,7 @@ describe.skipIf(!testDatabaseUrl)("Auftragsdokumente aus Lexware Office, Gegenpr
       entries: new Map([[eintrag.list.entityId, eintrag as never]]),
       files: new Map(mitPdf ? [[pfad, PDF]] : []),
       failures: new Map(),
+      entryDates: new Map(),
     });
   const dateien = async () => (await sql`select filename from legacy_order_files`).map((r) => r.filename as string);
 

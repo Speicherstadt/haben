@@ -72,6 +72,17 @@ Ein neuer Abruf oder eine neue Sicherung legt nichts doppelt an und versucht ein
 
 Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen-angaben.md#referenznummern)).
 
+### Weiterer Abruf
+
+Ein neuer Abruf oder eine neuere Sicherung ergänzt neue Belege und zieht bei den archivierten nach, was sich in Lexware Office geändert hat:
+
+- **Zahlungen:** Status, offener Betrag und Zahlungen kommen auf den neuen Stand. Bei Ist-Versteuerung ändert das die Umsatzsteuer je Monat im Abgleich.
+- **Ungeprüfte Belege:** Sobald du sie in Lexware Office gebucht hast, kommen Beträge, Steuer und Kategorie. Die ungeprüfte Fassung zählt nicht mehr; du öffnest sie aus der Belegansicht der gebuchten.
+
+Das gilt, solange aus dem Beleg in Haben noch nichts gebucht ist. Hast du ihn schon als [offenen Posten](umzug-offene-posten.md) übernommen oder hat sich der Betrag eines gebuchten Belegs geändert, bleibt er unverändert. Der Lauf nennt ihn dann unter „in Lexware Office geändert, in Haben unverändert“.
+
+Eine Sicherung, die älter ist als der Stand in Haben, ändert an vorhandenen Belegen nichts; fehlende Belege und Dateien ergänzt sie trotzdem.
+
 ## Voraussetzungen
 
 - Für die Public API brauchst du den **Tarif XL**. Den API-Schlüssel erzeugst du in Lexware Office unter **Erweiterungen › Public API** (`app.lexware.de/addons/public-api`).

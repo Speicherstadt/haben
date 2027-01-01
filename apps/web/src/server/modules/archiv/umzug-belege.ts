@@ -13,6 +13,7 @@ import {
   effectivePayDate,
   effectivePayment,
   effectiveStatus,
+  gueltigeFassung,
   effectiveTaxes,
   effectiveType,
   paymentHistoryIssue,
@@ -60,7 +61,7 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
       (select count(*)::int from lexoffice_voucher_files f where f.voucher_id = v.id) as files, ${latestFileStateSql("v")} as file_state,
       coalesce((v.raw->>'ohneBeleg')::boolean, false) as ohne_beleg, ${accountingTypeUnclear("v")} as accounting_type_unclear
     from lexoffice_vouchers v
-    where v.date between ${yearStart(filter.year)} and ${yearEnd(filter.year)}
+    where v.date between ${yearStart(filter.year)} and ${yearEnd(filter.year)} and ${gueltigeFassung("v")}
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term}${anfrage === null ? sql`` : sql` or v.id in (${archivPdfIds("beleg", anfrage)})`})` : sql``}
       ${
@@ -93,6 +94,23 @@ export async function listLegacyVouchers(filter: { year: number; direction: "all
   }));
 }
 
+/** Dateien eines Belegs, älteste zuerst */
+async function filesOfVoucher(voucherId: string) {
+  return db
+    .select({
+      id: schema.lexofficeVoucherFiles.id,
+      role: schema.lexofficeVoucherFiles.role,
+      filename: schema.lexofficeVoucherFiles.filename,
+      mimeType: schema.lexofficeVoucherFiles.mimeType,
+      size: schema.lexofficeVoucherFiles.size,
+      sha256: schema.lexofficeVoucherFiles.sha256,
+      lexofficeFileId: schema.lexofficeVoucherFiles.lexofficeFileId,
+    })
+    .from(schema.lexofficeVoucherFiles)
+    .where(eq(schema.lexofficeVoucherFiles.voucherId, voucherId))
+    .orderBy(schema.lexofficeVoucherFiles.createdAt, schema.lexofficeVoucherFiles.id);
+}
+
 export async function legacyVoucherDetail(id: string) {
   const [voucher] = await db
     .select({
@@ -122,6 +140,9 @@ export async function legacyVoucherDetail(id: string) {
       paymentStateAt: paymentStateAt("lexoffice_vouchers"),
       remark: schema.lexofficeVouchers.remark,
       createdAt: schema.lexofficeVouchers.createdAt,
+      /** Gebuchte Fassung, die diese ungeprüfte abgelöst hat (#4516) */
+      replacedBy: sql<string | null>`(select neuer.id from lexoffice_vouchers neuer where neuer.replaces_id = lexoffice_vouchers.id)`,
+      replacesId: schema.lexofficeVouchers.replacesId,
       accountingType: accountingTypeKinds("lexoffice_vouchers"),
       ohneBeleg: WITHOUT_RECEIPT,
       rawGuid: sql<string | null>`${schema.lexofficeVouchers.raw}->>'guid'`,
@@ -134,19 +155,7 @@ export async function legacyVoucherDetail(id: string) {
     .from(schema.lexofficeVouchers)
     .where(eq(schema.lexofficeVouchers.id, id));
   if (!voucher) return null;
-  const files = await db
-    .select({
-      id: schema.lexofficeVoucherFiles.id,
-      role: schema.lexofficeVoucherFiles.role,
-      filename: schema.lexofficeVoucherFiles.filename,
-      mimeType: schema.lexofficeVoucherFiles.mimeType,
-      size: schema.lexofficeVoucherFiles.size,
-      sha256: schema.lexofficeVoucherFiles.sha256,
-      lexofficeFileId: schema.lexofficeVoucherFiles.lexofficeFileId,
-    })
-    .from(schema.lexofficeVoucherFiles)
-    .where(eq(schema.lexofficeVoucherFiles.voucherId, id))
-    .orderBy(schema.lexofficeVoucherFiles.createdAt, schema.lexofficeVoucherFiles.id);
+  const files = await filesOfVoucher(id);
   // Mahnstufen der Rechnung aus der Quelle; nur Archiv, ohne Wirkung auf Betrag und Zahlungsstand
   const dunnings = voucher.direction === "einnahme" ? await legacyDunningsFor([voucher.lexofficeId]) : [];
   // Tags aus sevDesk, nur zum Lesen (#2377)
@@ -199,9 +208,9 @@ export async function findLegacyVouchers(ref: string) {
     .from(schema.lexofficeVouchers)
     .where(
       // Auch eine Belegnummer kann wie eine UUID aussehen; sevDesk-Kennungen wie "invoice/101" sind keine
-      sql`${schema.lexofficeVouchers.lexofficeId} = ${value}
+      sql`(${schema.lexofficeVouchers.lexofficeId} = ${value}
         or ${datevNormalisierteNummer(sql`${schema.lexofficeVouchers.number}`)} = ${datevNormalisierteNummer(sql`${value}`)}
-        or ${truncatedNumberMatches("lexoffice_vouchers", sql`${value}`)}
+        or ${truncatedNumberMatches("lexoffice_vouchers", sql`${value}`)}) and ${gueltigeFassung("lexoffice_vouchers")}
         ${UUID.test(value) ? sql`or ${schema.lexofficeVouchers.id} = ${value}::uuid` : sql``}`,
     )
     .limit(10);

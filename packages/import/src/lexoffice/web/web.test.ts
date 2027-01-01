@@ -210,6 +210,34 @@ describe("Sicherung lesen", () => {
     expect(readWebExport([first, older]).omitted).toBeUndefined();
   });
 
+  it("zählt eine Buchung ohne Beleg mit unbekannter Art als ausgelassenen Vorgang, je Buchung einmal (#4520)", async () => {
+    const unknown = structuredClone(raw("financial-purchase.json")) as { list: { entityId: string; entitySubType: string } };
+    unknown.list.entityId = "30000000-0000-4000-8000-0000000000ff";
+    unknown.list.entitySubType = "FinancialUnbekannt";
+    const known = { ...(raw("financial-purchase.json") as object), files: [] };
+    const entries = { [FINANCIAL.list.entityId]: known, [unknown.list.entityId]: { ...unknown, files: [] } };
+    const first = { name: "teil-01.zip", bytes: part({ manifest: { omitted: { ...omitted, other: 5 } }, entries }) };
+    const second = { name: "teil-02.zip", bytes: part({ manifest: { part: 2, omitted: { ...omitted, other: 5 } }, entries }) };
+    expect(readWebExport([first, second]).omitted).toEqual({ ...omitted, other: 6 });
+    // Eine ältere Sicherung nennt keine Gesamtzahlen; die unbekannte Buchung zählt trotzdem
+    const older = readWebExport([{ name: "alt.zip", bytes: part({ entries }) }]);
+    expect(older.omitted).toEqual({ drafts: 0, quotations: 0, orderConfirmations: 0, deliveryNotes: 0, other: 1 });
+    const listed = [];
+    for await (const item of webExportSource(older).voucherList(["purchaseinvoice"])) listed.push(item.id);
+    expect(listed).toEqual([FINANCIAL.list.entityId]);
+  });
+
+  it("nimmt aus mehreren Sicherungen je Beleg die jüngste, egal in welcher Reihenfolge die Teile kommen (#4516)", async () => {
+    const teil = (createdAt: string, billingStatus: string) => ({
+      name: `${billingStatus}.zip`,
+      bytes: part({ manifest: { createdAt }, entries: { [PURCHASE.list.entityId]: { ...PURCHASE, list: { ...PURCHASE.list, billingStatus }, files: [] } } }),
+    });
+    const quelle = webExportSource(readWebExport([teil("2026-11-02T10:00:00.000Z", "paid"), teil("2026-11-01T10:00:00.000Z", "open")]));
+    const id = PURCHASE.list.entityId;
+    expect((await quelle.payments(id))!.voucherStatus).toBe("paid");
+    expect(quelle.standVom!(id)).toBe("2026-11-02T10:00:00.000Z");
+  });
+
   it("meldet einen ungültigen Zähler im Manifest", () => {
     const bytes = part({ manifest: { omitted: { ...omitted, drafts: -1 } } });
     expect(() => readWebExport([{ name: "teil-01.zip", bytes }])).toThrow(/manifest.json hat ein unerwartetes Format/);

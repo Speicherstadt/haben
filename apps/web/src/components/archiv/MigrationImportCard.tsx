@@ -283,6 +283,13 @@ function ImportProgress({
             <strong>{progress.nachgeladen}</strong>
           </div>
         )}
+        {/* Neuer Zahlungsstand oder inzwischen gebuchte Belege aus Lexware Office (#4516) */}
+        {(progress.nachgezogen ?? 0) > 0 && (
+          <div>
+            <span className="small muted">Belege aktualisiert</span>
+            <strong>{progress.nachgezogen}</strong>
+          </div>
+        )}
       </div>
       {running && <ImportWaitNotice waitingUntil={progress.waitingUntil} fastbill={source === "fastbill"} updatedAt={run.updatedAt} />}
       {source === "sevdesk" && (
@@ -327,7 +334,18 @@ function ImportProgress({
         </div>
       )}
       <OmittedVouchers progress={progress} />
-      <PunkteListe titel={`${progress.failed.length} offene Punkte beim Abruf`} noun="Punkte" punkte={fehlerPunkte(progress.failed)} />
+      <PunkteListe
+        titel={progress.failed.length === 1 ? "1 offener Punkt beim Abruf" : `${progress.failed.length} offene Punkte beim Abruf`}
+        noun="Punkte"
+        punkte={fehlerPunkte(progress.failed)}
+      />
+      {progress.nurGenannt && (
+        <PunkteListe
+          titel={`${progress.nurGenannt.length} ${progress.nurGenannt.length === 1 ? "Beleg" : "Belege"} in Lexware Office geändert, in Haben unverändert`}
+          noun="Belege"
+          punkte={fehlerPunkte(progress.nurGenannt)}
+        />
+      )}
     </div>
   );
 }

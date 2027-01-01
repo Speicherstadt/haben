@@ -17,8 +17,10 @@ const karte = (k: Partial<Kontokarte> = {}): Kontokarte => ({
   id: "giro",
   name: "Girokonto",
   gruppe: "banken",
+  closedOn: null,
   saldo: 1_234_56,
   saldoSeit: null,
+  bankstand: null,
   offen: 3,
   quelle: "FinTS · heute 06:00",
   aktualisiert: "06:00",
@@ -49,6 +51,21 @@ const kacheln = (karten: Kontokarte[], alle = { konten: karten.length, saldo: nu
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 
 describe("Kacheln der Konten", () => {
+  it("zeigt nur laufende Konten einzeln und lässt alle Umsätze erreichbar (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30" });
+    const html = text(kacheln([karte(), alt]));
+    expect(html).not.toContain("Altes Konto");
+    expect(html).toContain("Girokonto");
+    expect(html).toContain("Alle Konten");
+    expect(kacheln([alt])).toBe("");
+  });
+
+  it("zeigt bei zwei stillgelegten Konten nur „Alle Konten“ (#4469)", () => {
+    const alt = karte({ id: "alt", name: "Altes Konto", closedOn: "2026-09-30", offen: 0 });
+    const zweit = karte({ id: "zweit", name: "Zweitkonto", closedOn: "2026-10-31", offen: 0 });
+    expect(text(kacheln([alt, zweit]))).toBe("|Alle Konten|2 Konten|");
+  });
+
   it("nennen Name, Zeit, Saldo und offene Umsätze", () => {
     expect(text(kacheln([karte()]))).toBe("|Girokonto|aktualisiert |06:00|1.234,56\u00a0€|3 offen|");
   });
@@ -64,6 +81,16 @@ describe("Kacheln der Konten", () => {
 
   it("nennen statt der Zeit, was den Saldo einschränkt", () => {
     expect(text(kacheln([karte({ vorbehalt: "Summe seit 02.12." })]))).toBe("|Girokonto|Summe seit 02.12.|1.234,56\u00a0€|3 offen|");
+  });
+
+  it("nennen neben einem Status beim Saldo, was ihn einschränkt, aber nicht doppelt (#4343)", () => {
+    const veraltet = { text: "Veraltet", tone: "warn", emphasis: "notice", detail: "22.12." } as const;
+    expect(text(kacheln([karte({ status: veraltet, vorbehalt: "Stand 14.12." })]))).toMatch(/22\.12\.\|1\.234,56\u00a0€\|Stand 14\.12\.\|3 offen\|$/);
+    const fehlt = { text: "Auszug fehlt", tone: "warn", emphasis: "notice", detail: "Stand 14.12." } as const;
+    expect(text(kacheln([karte({ status: fehlt, vorbehalt: "Stand 14.12. · Auszug fehlt" })])).match(/Stand 14\.12\./g)).toHaveLength(1);
+    // Geht ein anderer Status vor, steht der fehlende Auszug beim Saldo
+    const fehler = { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null } as const;
+    expect(text(kacheln([karte({ status: fehler, vorbehalt: "Stand 14.12. · Auszug fehlt" })]))).toContain("|Stand 14.12. · Auszug fehlt|");
   });
 
   it("kennzeichnen ein Konto mit Testdaten neben dem Namen, auch mit Status (#4175)", () => {
@@ -106,6 +133,18 @@ describe("Aktionen des gewählten Kontos im Seitenkopf", () => {
     expect(html).toContain("FinTS · heute 06:00");
     expect(html).toContain("Jetzt abrufen");
     expect(html).toContain('aria-label="Aktionen für Girokonto"');
+  });
+
+  it("nennt vor dem Weg, von wann der Stand der Bank ist, wenn der letzte Abruf keinen nannte (#4343)", () => {
+    const bankstand = "Stand der Bank vom 14.11.2026 plus Umsätze danach";
+    expect(kopf(karte({ bankstand, vorbehalt: "Bankstand 14.11. + Umsätze" }))).toContain(`${bankstand} · FinTS · heute 06:00`);
+  });
+
+  it("nennt bei einem stillgelegten Konto, warum „Alle Konten“ keine Summe hat (#4343)", () => {
+    const k = karte({ name: "Altes Konto", closedOn: "2026-11-20", quelle: "Stillgelegt seit 20.11.2026" });
+    const bankstand = "Stand der Bank vom 14.11.2026, danach fehlt ein Auszug";
+    expect(kopf({ ...k, bankstand })).toContain(`Altes Konto · ${bankstand} · Stillgelegt seit 20.11.2026`);
+    expect(kopf(k)).toContain("Altes Konto · Stillgelegt seit 20.11.2026");
   });
 
   it("„Alle Konten“: „Datei importieren …“ im Menü nach „Alle abrufen“, ohne Verbindung als Knopf (#3755)", () => {

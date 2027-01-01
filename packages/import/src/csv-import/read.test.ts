@@ -35,6 +35,11 @@ describe("readCsvTable", () => {
     expect(result).toEqual({ ok: false, error: expect.stringContaining("Windows-1252") });
   });
 
+  it.each(["auto", "utf-8"] as const)("lehnt eine Datei ab, die mitten in einem Umlaut aufhört (%s)", (encoding) => {
+    const result = readCsvTable(utf8("Name;Ort\nÄrztehaus;Kö").slice(0, -1), { encoding, delimiter: "auto" });
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("mitten in einem Zeichen auf") });
+  });
+
   it("nimmt die gewählte Kodierung und das gewählte Trennzeichen", () => {
     const result = readCsvTable(new Uint8Array([0x4e, 0x61, 0x6d, 0x65, 0x0a, 0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72, 0x0a]), {
       encoding: "windows-1252",

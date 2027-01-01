@@ -21,6 +21,9 @@ const l = schema.legacyBankTransactions;
  * gelesen, sonst fehlte ein Umsatz in beiden Teilen. Den Beginn misst die Uhr der Datenbank wie `created_at`; die des
  * App-Servers kann abweichen.
  *
+ * Nachgeholte Bankgutschriften (#2504) decken keinen Tag ab: Die übrigen Umsätze des Zeitraums holt dieser Abruf nicht. Zu
+ * erkennen sind sie wie in `standVorAbruf` (zahlungsdienstleister) an einer Lieferung ohne Stand, die nichts offen ließ.
+ *
  * Das Konto erkennt Haben an der IBAN. PayPal hat keine; dort gilt das PayPal-Konto nur, wenn es auf beiden Seiten genau
  * eines gibt.
  */
@@ -31,6 +34,7 @@ export const inHabenGefuehrt = (importsUntil?: Date) => sql<boolean>`exists (
     and ${l.date} >= i.period_from
     and (${l.date} < i.period_to
       or (${l.date} = i.period_to and i.created_at >= (i.period_to + 1)::timestamp at time zone 'Europe/Berlin'))
+    and not exists (select 1 from import_batches b where b.bank_import_id = i.id and b.part_last and b.checkpoint is null and b.blocking = 0)
   where ${bankAccountArchivedSql("a.id")}
     and ((${l.accountIban} is not null and a.iban = ${l.accountIban})
       or (${l.accountKind} = 'paypal' and a.provider = 'paypal'

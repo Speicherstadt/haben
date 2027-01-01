@@ -100,7 +100,20 @@ In einem Jahr, dessen Abweichungen beim [Update auf das Journal](installation-up
 
 Eine beim Vermerk angenommene Rundung steht dort als Differenz bei Kz 83; die Berichtigung übernimmt sie nicht, sie rechnet Kz 83 aus ihren Werten. Stammt die Differenz aus der Übernahme, bleibt der gesendete Wert; war der gesendete Wert falsch, gehört die Korrektur in die Berichtigung ([§ 153 Abs. 1 Satz 1 Nr. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)).
 
-Festgeschrieben wird die Anmeldung, nicht der Monat: Buchungen im Monat sind danach weiter möglich. Ergeben sich daraus andere Kennzahlen als abgegeben, zeigt die Seite des Monats einen Hinweis mit den neuen Werten; prüfe dann, ob du eine berichtigte Anmeldung brauchst.
+### Buchen in einen abgegebenen Zeitraum
+
+Festgeschrieben wird die Anmeldung, nicht der Monat: Buchungen im Monat sind danach weiter möglich. Ändert eine Buchung die Kennzahlen einer abgegebenen oder vermerkten Voranmeldung, fragt Haben vorher nach und nennt Zeitraum und Wirkung. Das gilt, wenn du einen Beleg buchst, im Bankabgleich zuordnest oder Vorschläge bestätigst, eine Zahlung von Hand einträgst und wenn du Rechnungen festschreibst. Mehrere Buchungen auf einmal ergeben eine Frage.
+
+| Mit der Buchung | Was daraus folgt |
+| --- | --- |
+| steigt die Umsatzsteuer oder sinkt die Vorsteuer | Fehlte das in der Voranmeldung, war zu wenig gemeldet: Berichtige sie dann unverzüglich ([§ 153 Abs. 1 AO](https://www.gesetze-im-internet.de/ao_1977/__153.html)). |
+| steigt die Vorsteuer | Kam die Rechnung erst nach dem Zeitraum an, war die Voranmeldung richtig: Die Vorsteuer gehört in den Zeitraum, in dem du die Rechnung bekommen hast ([§ 15 Abs. 1 Satz 1 Nr. 1 UStG](https://www.gesetze-im-internet.de/ustg_1980/__15.html), UStAE 15.2 Abs. 2). Lag sie schon vor, kannst du berichtigen oder die Vorsteuer in der Jahreserklärung abziehen. |
+| sinkt die Umsatzsteuer | Fehlte das in der Voranmeldung, war zu viel gemeldet: Du kannst sie berichtigen oder es in der Jahreserklärung ausgleichen. |
+| bleibt die Steuer gleich | Andere Kennzahlen ändern sich, etwa bei § 13b mit vollem Vorsteuerabzug: Prüfe, ob du berichtigen musst. |
+
+Ob eine außerhalb von Haben abgegebene Voranmeldung den Betrag schon enthielt, weiß Haben nicht. Vorsteuer zählt Haben nach dem Belegdatum. In den Zeitraum des Eingangs kommt sie nur mit [Werten von Hand](#werte-von-hand-ändern).
+
+Ohne Rückfrage buchen Kasse, übernommene Rechnungen, Storno, **Rest ausbuchen** an Rechnung oder Beleg, das Aufheben einer Zuordnung, bei Ist-Versteuerung und als Kleinunternehmer die Rückzahlung einer stornierten Rechnung ohne Umsatzsteuer, wiederkehrende Rechnungen mit **Sofort festschreiben**, Belege, die auf den [Kurs des BMF](belege-fremdwaehrung.md#wenn-der-kurs-noch-fehlt) gewartet haben, REST-API und KI-Assistenten. Die Automatik im Bankabgleich bucht nicht in einen abgegebenen Zeitraum, sie lässt den Umsatz als Vorschlag stehen. Weichen die Kennzahlen danach von den abgegebenen ab, zeigt die Seite des Zeitraums einen Hinweis mit den neuen Werten.
 
 ## Werte von Hand ändern
 

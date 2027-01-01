@@ -886,8 +886,45 @@ test("Kostenstellen auswerten: KOST1 und KOST2 gemeinsam filtern, alle Zeiträum
   await expect(page.getByRole("row", { name: /^AUSW1 · Werkstatt Ohne Kostenstelle/ })).toHaveCount(0);
 });
 
+test("Buchung von Hand: KOST1 und KOST2 je Zeile wählen, im Journal sehen und auswerten (#4521)", async () => {
+  await go("/buchungen/neu");
+  const form = page.getByRole("form", { name: "Manuelle Buchung" });
+  const skr03 = await form.getByText("Soll an Haben auf frei gewählten Konten (SKR03)").isVisible();
+  const [werbung, telefon, privat] = skr03 ? ["4600", "4920", "1800"] : ["6600", "6805", "2100"];
+  await form.getByLabel("Buchungstext").fill("Auslagen auf zwei Kostenstellen");
+  await form.getByRole("button", { name: "Zeile hinzufügen" }).click();
+  for (const [zeile, konto, seite, betrag] of [
+    [1, werbung!, "Soll", "40,00"],
+    [2, telefon!, "Soll", "20,00"],
+    [3, privat!, "Haben", "60,00"],
+  ] as const) {
+    await form.getByLabel(`Konto Zeile ${zeile}`).fill(konto);
+    await form.getByLabel(`${seite} Zeile ${zeile}`).fill(betrag);
+    // Freiwillig und ohne Vorbelegung
+    await expect(form.getByRole("combobox", { name: `Kostenstelle KOST1 Zeile ${zeile}` })).toHaveText("Ohne Kostenstelle");
+  }
+  await pickOption(form.getByRole("combobox", { name: "Kostenstelle KOST1 Zeile 1" }), "AUSW1 Werkstatt");
+  await pickOption(form.getByRole("combobox", { name: "KOST2 Zeile 2", exact: true }), "AUSW2 Projekt Nord");
+  await form.getByRole("button", { name: "Buchen" }).click();
+
+  await page.waitForURL(/\/buchungen\?/);
+  const journal = page.getByRole("region", { name: "Buchungen" });
+  await journal.getByRole("row").filter({ hasText: "Auslagen auf zwei Kostenstellen" }).getByRole("button", { name: "Buchungszeilen anzeigen" }).click();
+  await expect(journal.getByRole("row").filter({ hasText: "KOST1 AUSW1" })).toContainText(`${werbung}`);
+  await expect(journal.getByRole("row").filter({ hasText: "KOST2 AUSW2" })).toContainText(`${telefon}`);
+  await expect(journal.getByRole("row").filter({ hasText: /KOST[12]/ })).toHaveCount(2);
+
+  await go("/auswertungen?kostenstellen=ja&zeitraum=alle&kost1=AUSW1");
+  await expect(page.getByRole("region", { name: "Buchungen" }).getByRole("row").filter({ hasText: "Auslagen auf zwei Kostenstellen" })).toContainText("40,00");
+});
+
 test("Seiten mit den Daten dieses Abschnitts ohne axe-Verstöße", async () => {
-  await ohneAxeVerstoesse(page, ["/belege", "/einstellungen?bereich=konten", "/auswertungen?kostenstellen=ja&zeitraum=alle&kost1=AUSW1&modus=leistung"]);
+  await ohneAxeVerstoesse(page, [
+    "/belege",
+    "/buchungen/neu",
+    "/einstellungen?bereich=konten",
+    "/auswertungen?kostenstellen=ja&zeitraum=alle&kost1=AUSW1&modus=leistung",
+  ]);
 });
 
 test("Keine Fehler im Browser", async () => {

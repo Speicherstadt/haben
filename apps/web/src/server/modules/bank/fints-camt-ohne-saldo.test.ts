@@ -89,9 +89,11 @@ describe.skipIf(!testDatabaseUrl)("Kontoabruf über FinTS mit CAMT ohne Saldo (P
     expect(await kontostand()).toBe(4501);
   });
 
-  it("zeigt nach einem weiteren Abruf ohne Saldo nicht den alten Kontostand als neuen, und der Abgleich meldet nichts", async () => {
+  it("rechnet nach einem weiteren Abruf ohne Saldo vom letzten Kontostand weiter, und die Bank bestätigt ihn danach (#4343)", async () => {
     expect(await abrufen("2026-10-22", camtBericht(IBAN, { buchungen: [TELEFON, PORTO, ZINSEN] }))).toMatchObject({ ok: true, neu: 1, hinweise: [] });
-    expect(await kontostand()).toBeNull();
+    // 45,01 € vom 21.10. plus 1,00 € Zinsen
+    expect(await kontostand()).toBe(4601);
+    expect((await konten.listAccounts())[0]!.letzterBankstand).toEqual({ stand: 4601, vom: "2026-10-21", danach: "eingerechnet" });
     expect(await abgleich.bankZeilen()).toEqual([]);
 
     expect(await abrufen("2026-10-23", camtBericht(IBAN, { saldo: "100,00", tag: "2026-10-23", buchungen: [TELEFON, PORTO, ZINSEN] }))).toMatchObject({
