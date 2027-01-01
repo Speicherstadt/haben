@@ -1,4 +1,15 @@
-import { effectiveAmount, effectiveContactName, effectivePositions, effectiveTaxes, legacyTakeoverCutoff, TakeoverError } from "../auswertungen/index.ts";
+import {
+  effectiveAmount,
+  effectiveContactName,
+  effectivePayDate,
+  effectivePayment,
+  effectivePositions,
+  effectiveStatus,
+  effectiveTaxes,
+  gueltigeFassung,
+  legacyTakeoverCutoff,
+  TakeoverError,
+} from "../auswertungen/index.ts";
 import { addDays, openingDocumentPosting, openingInvoicePosting, type TakeoverCutoff, type TaxTreatment } from "@haben/core";
 import { and, eq, getTableColumns, isNull, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
@@ -13,6 +24,7 @@ import { referencedInvoice } from "./legacy-gutschrift-bezug.ts";
 import { sourceLabel } from "./legacy-open-gruende.ts";
 import { takeoverPositions, type PositionedVoucher, type PositionsProblem } from "./legacy-open-positionen.ts";
 import { vorsteuerDerUebernahme, type VorsteuerMeldung } from "./legacy-open-vorsteuer.ts";
+import { openStateAt } from "./legacy-open-stand.ts";
 import type { OpenLegacyItem } from "./legacy-open.ts";
 
 /*
@@ -37,7 +49,33 @@ export async function takeOver(actor: string, item: OpenLegacyItem, cutoff: Take
     .from(schema.lexofficeVouchers)
     .where(eq(schema.lexofficeVouchers.id, item.id));
   const files = await db.select().from(schema.lexofficeVoucherFiles).where(eq(schema.lexofficeVoucherFiles.voucherId, item.id));
-  return item.direction === "einnahme" ? takeOverInvoice(actor, voucher!, files, cutoff) : takeOverDocument(actor, voucher!, files, cutoff);
+  return item.direction === "einnahme" ? takeOverInvoice(actor, voucher!, files, item, cutoff) : takeOverDocument(actor, voucher!, files, item, cutoff);
+}
+
+/**
+ * Zwischen Anzeige und Übernahme kann ein Abruf einen neuen Zahlungsstand oder eine gebuchte Fassung gebracht haben (#2645, #4516).
+ * Bricht ab, wenn der offene Betrag nicht mehr der angezeigte oder der Stand am Stichtag unklar ist. Erst nach der Sperre der
+ * Hash-Kette aufrufen: Sie hält jeden Abruf auf, eine Sperre auf dem Beleg davor verklemmte sich mit ihm.
+ */
+async function assertStandUnveraendert(tx: Tx, item: OpenLegacyItem, cutoff: TakeoverCutoff): Promise<void> {
+  const v = schema.lexofficeVouchers;
+  // Die geschätzten Kosten der korrelierten Unterabfragen lösten sonst JIT aus (ohne-jit.ts)
+  await tx.execute(sql`set local jit = off`);
+  const [stand] = await tx
+    .select({
+      source: v.source,
+      date: v.date,
+      gross: v.gross,
+      raw: v.raw,
+      status: effectiveStatus("lexoffice_vouchers"),
+      payment: effectivePayment("lexoffice_vouchers"),
+      payDate: effectivePayDate("lexoffice_vouchers"),
+    })
+    .from(v)
+    .where(and(eq(v.id, item.id), gueltigeFassung("lexoffice_vouchers")));
+  const heute = stand && openStateAt(stand, cutoff.date);
+  if (!heute || heute.issue || heute.open !== item.open)
+    throw new TakeoverError("Der Stand dieses Postens hat sich inzwischen geändert. Bitte die Seite neu laden.");
 }
 
 /**
@@ -45,7 +83,7 @@ export async function takeOver(actor: string, item: OpenLegacyItem, cutoff: Take
  * Hat inzwischen jemand eine Eröffnung gebucht, die den Stichtag verschiebt, bricht die Übernahme ab, statt an einem
  * anderen Tag zu buchen als angezeigt.
  */
-async function lockedCovering(tx: Tx, voucher: LegacyVoucher, cutoff: TakeoverCutoff) {
+async function lockedCovering(tx: Tx, voucher: LegacyVoucher, item: OpenLegacyItem, cutoff: TakeoverCutoff) {
   if (voucher.source === "import") {
     const [origin] = await tx
       .select({ source: schema.externalImports.source })
@@ -65,6 +103,7 @@ async function lockedCovering(tx: Tx, voucher: LegacyVoucher, cutoff: TakeoverCu
   const covering = await stapelOpeningCovering(tx, voucher.date);
   const current = await legacyTakeoverCutoff(cutoff.fixed ? null : cutoff.date, tx);
   if (current.date !== cutoff.date) throw new TakeoverError("Der Stichtag hat sich inzwischen geändert. Bitte die Seite neu laden.");
+  await assertStandUnveraendert(tx, item, cutoff);
   return covering;
 }
 
@@ -153,6 +192,7 @@ async function takeOverInvoice(
   actor: string,
   voucher: LegacyVoucher,
   files: (typeof schema.lexofficeVoucherFiles.$inferSelect)[],
+  item: OpenLegacyItem,
   cutoff: TakeoverCutoff,
 ): Promise<{ kind: "invoice"; id: string }> {
   const pdfFile = files.find((f) => f.role === "pdf") ?? files.find((f) => f.mimeType === "application/pdf");
@@ -182,7 +222,7 @@ async function takeOverInvoice(
   const { priceMode, totals, lines } = rebuilt;
 
   return withActor(actor, async (tx) => {
-    const covering = await lockedCovering(tx, voucher, cutoff);
+    const covering = await lockedCovering(tx, voucher, item, cutoff);
     const company = await openBooks(tx);
     const { contact, name } = await contactFor(tx, voucher);
     const dueDate = voucher.dueDate ?? (gutschrift ? voucher.date : addDays(voucher.date, 14));
@@ -267,13 +307,14 @@ async function takeOverDocument(
   actor: string,
   voucher: LegacyVoucher & PositionedVoucher,
   files: (typeof schema.lexofficeVoucherFiles.$inferSelect)[],
+  item: OpenLegacyItem,
   cutoff: TakeoverCutoff,
 ): Promise<{ kind: "document"; id: string }> {
   const file = files.find((f) => f.mimeType === "application/pdf") ?? files[0];
   if (!file) throw new TakeoverError("Zu diesem Beleg fehlt die Datei.");
   const { positions, problem } = takeoverPositions(voucher, await sevdeskAccountCategoriesFor([voucher]));
   return withActor(actor, async (tx) => {
-    const covering = await lockedCovering(tx, voucher, cutoff);
+    const covering = await lockedCovering(tx, voucher, item, cutoff);
     const company = await openBooks(tx);
     const [existing] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.sha256, file.sha256));
     if (existing) throw new TakeoverError("Die Datei liegt in Haben schon als Beleg; bitte dort bezahlen.");

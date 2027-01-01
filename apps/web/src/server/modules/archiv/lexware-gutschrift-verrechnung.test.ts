@@ -78,7 +78,7 @@ const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (path === "/profile") return json({ organizationId: "o", companyName: "Testfirma" });
   if (path === "/posting-categories") return json([]);
   if (path === "/voucherlist") return json({ content: url.searchParams.get("archived") === "false" ? LIST : [], last: true });
-  if (path === "/articles" || path === "/contacts") return json({ content: [], last: true });
+  if (path === "/articles" || path === "/contacts" || path === "/recurring-templates") return json({ content: [], last: true });
   if (path.startsWith("/payments/")) return PAYMENTS[id] ? json(PAYMENTS[id]) : json({ message: "not found" }, 404);
   if (path.endsWith("/file"))
     return new Headers(init?.headers).get("accept")?.includes("xml") ? json({}, 406) : new Response(PDF, { headers: { "content-type": "application/pdf" } });

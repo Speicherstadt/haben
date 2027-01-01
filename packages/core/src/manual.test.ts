@@ -41,6 +41,44 @@ describe("manuelle Buchung", () => {
     ]);
   });
 
+  it.each([
+    ["SKR03", "4900", "1800"],
+    ["SKR04", "6300", "2100"],
+  ] as const)("%s: jede Zeile behält ihre Kostenstellen (#4521)", (kr, aufwand, privat) => {
+    const lines = [
+      { ...line(aufwand, 300, 0), kost1: "LADEN", kost2: "P1" },
+      { ...line(aufwand, 200, 0), kost1: "WERKSTATT", kost2: null },
+      line(privat, 0, 500),
+    ];
+    expect(manualPostingIssues(lines, kr, "einzelunternehmen")).toEqual([]);
+    expect(manualPosting(lines)).toEqual([
+      { account: aufwand, debit: 300, credit: 0, taxCode: null, kost1: "LADEN", kost2: "P1" },
+      { account: aufwand, debit: 200, credit: 0, taxCode: null, kost1: "WERKSTATT" },
+      { account: privat, debit: 0, credit: 500, taxCode: null },
+    ]);
+  });
+  it.each(["kost1", "kost2"] as const)("dasselbe Konto geht, wenn sich %s unterscheidet (#4521)", (kost) => {
+    const ohneWirkung = "Soll und Haben auf demselben Konto ändern nichts";
+    const issues = (soll: string | null, haben: string | null) =>
+      manualPostingIssues(
+        [
+          { ...line("4900", 100, 0), [kost]: soll },
+          { ...line("4900", 0, 100), [kost]: haben },
+        ],
+        "SKR03",
+        "gmbh",
+      );
+    expect(issues("LADEN", "WERKSTATT")).toEqual([]);
+    expect(issues("LADEN", null)).toEqual([]);
+    expect(issues("LADEN", "LADEN")).toEqual([ohneWirkung]);
+  });
+  it("hängt einen Betrag auch bei EÜR auf eine andere Kostenstelle um (#4521)", () => {
+    const zeilen = [
+      { ...line("4920", 0, 100), kost1: "LADEN" },
+      { ...line("4920", 100, 0), kost1: "WERKSTATT" },
+    ];
+    expect(manualPostingIssues(zeilen, "SKR03", "einzelunternehmen")).toEqual([]);
+  });
   it("mehrere Zeilen auf einer Seite", () => {
     expect(manualPostingIssues([line("4900", 300, 0), line("4930", 200, 0), line("0730", 0, 500)], "SKR03", "gmbh")).toEqual([]);
   });

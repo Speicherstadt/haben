@@ -5,7 +5,8 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { gehe, warteAufHydrierung, warteAufSeite } from "./warten.ts";
-import { currentDay, USER, YEAR } from "./daten.ts";
+import { formatLongDate } from "../src/lib/format.ts";
+import { currentDay, day, USER, YEAR } from "./daten.ts";
 import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, bestaetigen, durchlaufSeite, editorMenue, ohneAxeVerstoesse, trefferliste, ueberSchnellsuche, belegLoeschen } from "./einrichtung.ts";
 import { receiptJpeg } from "./belegbild.ts";
@@ -440,15 +441,14 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   await form.getByRole("button", { name: "Token anlegen" }).click();
   const headers = { Authorization: `Bearer ${await page.getByLabel(/Token für „Abo-Entwürfe“/).inputValue()}` };
   const kontakte = (await (await page.request.get("/api/v1/kontakte?q=Nordwerk", { headers })).json()) as { data: { id: string }[] };
+  const issueDate = day(45);
   const ids: string[] = [];
-  for (const [externalId, taxRate] of [
-    ["2638-1", 1900],
-    ["2638-2", 0],
-  ] as const) {
+  for (const [externalId, taxRate] of [["2638-1", 1900], ["2638-2", 0], ...Array.from({ length: 20 }, (_, i) => [`Abo-${100 + i}`, 1900] as const)] as const) {
     const antwort = await page.request.post("/api/v1/rechnungen", {
       headers,
       data: {
         contactId: kontakte.data[0]!.id,
+        issueDate,
         externalSource: "e2eabo",
         externalId,
         lines: [{ description: "Monatsabo", quantity: 1000, unit: "Stk.", unitPrice: 1990, taxRate }],
@@ -464,21 +464,52 @@ test("Entwürfe einer Quelle gemeinsam freigeben: prüfen, Grund nennen, Auswahl
   // Der gezeigte Lauf steht in der Adresse: Sonst zeigte die Seite nach dem Festschreiben den nächsten, ohne das Ergebnis
   await expect(page).toHaveURL(/[?&]quelle=/);
   await page.getByRole("combobox", { name: "Quelle und Rechnungsdatum" }).click();
-  await page.getByRole("option", { name: /^e2eabo · .* · 2 Entwürfe$/ }).click();
-  await page.getByRole("button", { name: "2 Entwürfe prüfen" }).click();
-  await expect(page.getByText("1 Entwurf bereit, 1 nicht dabei.")).toBeFocused();
+  await page.getByRole("option", { name: /^e2eabo · .* · 22 Entwürfe$/ }).click();
+  await page.getByRole("button", { name: "22 Entwürfe prüfen" }).click();
+  await expect(page.getByText("21 Entwürfe bereit, 1 nicht dabei.")).toBeFocused();
   // 0 % auf „Regulär“ fragt beim Festschreiben zurück und bleibt mit dem Grund liegen
   const nichtDabei = page.getByRole("region", { name: "Nicht dabei (1)" });
   await expect(nichtDabei.getByText("2638-2")).toBeVisible();
   await expect(nichtDabei.getByText(/Positionen zu 0 %/)).toBeVisible();
-  const bereit = page.getByRole("region", { name: "Bereit zum Festschreiben (1)" });
-  await expect(bereit.getByText(/1\s×\sÜberweisung/)).toBeVisible();
+  const bereit = page.getByRole("region", { name: "Bereit zum Festschreiben (21)" });
+  await expect(bereit.getByText(/21\s×\sÜberweisung/)).toBeVisible();
+  // Ab 21 führt die Datumsfrage zur ganzen Liste. Escape schließt nur diese, die Freigabe bleibt offen (#4416).
+  await bereit.getByRole("button", { name: /^21 Rechnungen festschreiben/ }).click();
+  const alle = page.getByRole("dialog", { name: /^21 Rechnungen festschreiben/ });
+  const liste = alle.getByRole("button", { name: "Alle 21 Entwürfe" });
+  await liste.click();
+  const auswahl = page.getByRole("dialog", { name: "Ausgewählte Entwürfe" });
+  await expect(auswahl.getByText("Nordwerk", { exact: false })).toHaveCount(21);
+  await expect(auswahl).not.toContainText("2638-2");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog.form-dialog")).toHaveCount(0);
+  await expect(liste).toBeFocused();
+  await alle.getByRole("button", { name: "Abbrechen" }).click();
+  await bereit.getByLabel("Alle auswählen").uncheck();
+  await bereit.getByLabel(/2638-1 auswählen/).check();
   await bereit.getByRole("button", { name: /^Eine Rechnung festschreiben/ }).click();
   const frage = page.getByRole("dialog", { name: /^Eine Rechnung festschreiben/ });
   await expect(frage).toContainText("23,68 €");
+  // Nur die ausgewählten Entwürfe erscheinen in der Datumsfrage (#4416).
+  await expect(frage).toContainText(formatLongDate(issueDate));
+  await expect(frage.getByText("2638-1", { exact: false })).toContainText("Nordwerk");
+  await expect(frage).not.toContainText("2638-2");
+  await expect(frage).not.toContainText("Abo-100");
+  // Auf kleinen Bildschirmen muss die Tastatur auch die letzten Zeilen erreichen (#4416).
+  const groesse = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 480 });
+  const inhalt = frage.getByRole("region", { name: "Angaben und Folgen" });
+  await expect(inhalt).toBeVisible();
+  await frage.getByRole("button", { name: "Abbrechen" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(inhalt).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(() => inhalt.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+  if (groesse) await page.setViewportSize(groesse);
   // Abbrechen: So ändert der Test keine Nummern und keine Buchungen; das Festschreiben prüft entwuerfe-freigeben.test.ts
   await frage.getByRole("button", { name: "Abbrechen" }).click();
-  await bereit.getByLabel("Alle auswählen").uncheck();
+  await bereit.getByLabel(/2638-1 auswählen/).uncheck();
   await expect(bereit.getByRole("button", { name: /^0 Rechnungen festschreiben/ })).toBeDisabled();
   expect(await axeVerstoesse(page)).toEqual([]);
   for (const id of ids) expect((await page.request.delete(`/api/v1/rechnungen/${id}`, { headers })).status()).toBe(204);

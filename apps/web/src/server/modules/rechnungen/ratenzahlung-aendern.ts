@@ -7,6 +7,7 @@ import { UserError } from "../../errors.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { finalInvoice } from "./dunning.ts";
 import { type Invoice, listInvoices } from "./invoices.ts";
+import { mahnziel } from "./mahnanschrift.ts";
 import { schreibenAblegen } from "./ratenzahlung-schreiben.ts";
 
 /*
@@ -64,14 +65,17 @@ export async function ratenzahlungVorschlag(invoiceId: string, today: string) {
   const zeile = await rechnungszeile(db, invoiceId, false);
   if (!zeile) return null;
   const [listed] = await listInvoices(today, invoiceId);
+  const stand = await pruefen(db, zeile, today);
+  const ziel = stand.problem ? null : await mahnziel(invoiceId);
   return {
     id: invoiceId,
     number: listed!.number ?? "",
     documentType: listed!.documentType,
-    customer: listed!.customerLabel,
+    customer: ziel?.buyer?.empfaenger?.name ?? listed!.customerLabel,
     dueDate: listed!.dueDate,
     bundesland: (await loadCompany()).bundesland,
-    ...(await pruefen(db, zeile, today)),
+    open: stand.open,
+    problem: stand.problem ?? ziel?.problem ?? null,
   };
 }
 

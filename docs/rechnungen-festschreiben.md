@@ -38,7 +38,11 @@ Fehlen [Pflichtangaben](#pflichtangaben-einer-gmbh-oder-ug), zeigt der Editor ei
 
 ## Wann Haben nachfragt
 
-Bei Abbruch bleibt in allen drei Fällen der Entwurf.
+Bei Abbruch bleibt der Entwurf.
+
+### Rechnungsdatum
+
+Bei einem [auffälligen Datum](belege-pruefen.md#datum-prüfen) fragt Haben nach und schreibt den Tag aus. Stimmt er, bestätige mit **Festschreiben**. Bei der [gemeinsamen Freigabe](rechnungen-freigeben.md) stehen die betroffenen Entwürfe in der Rückfrage.
 
 ### Kleinunternehmer
 

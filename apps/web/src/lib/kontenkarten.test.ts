@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { LetzterBankstand } from "./letzter-bankstand.ts";
 import { bankkontoStand, importWeg, type KontoEingabe, kontenkarten, kartenStatus, saldoSeitText, zeitText } from "./kontenkarten.ts";
 
 // 26.11.2026, 12:00 in Deutschland
@@ -219,6 +220,40 @@ describe("kontenkarten", () => {
     expect(karte({ providerBalance: 125_010 })).toMatchObject({ saldo: 1248000 });
     expect(bankkontoStand({ lastImport: ohneSalden, providerBalance: 125_010 })).toBe(125_010);
     expect(bankkontoStand({ lastImport: null, providerBalance: null })).toBeNull();
+  });
+
+  it("nennt der neueste Import keinen Kontostand, gilt der letzte bekannte der Bank mit seinem Tag (#4343)", () => {
+    const lastImport = { format: "fints", createdAt: "2026-11-26T05:00:00Z", closingBalance: null };
+    const karte = (danach: LetzterBankstand["danach"], teil: Partial<KontoEingabe> = {}) => {
+      const letzterBankstand = { stand: 500_000, vom: "2026-11-14", danach };
+      const { karten, alle } = kontenkarten({ accounts: [konto({ id: "giro", lastImport, letzterBankstand, ...teil })], zugaenge: [], konflikte: [], jetzt });
+      const { saldo, vorbehalt, bankstand, status } = karten[0]!;
+      return { saldo, vorbehalt, bankstand, status, alle: alle.saldo };
+    };
+    const stand = { saldo: 500_000, alle: 500_000, status: null };
+    expect(karte("nichts")).toEqual({ ...stand, vorbehalt: "Stand 14.11.", bankstand: "Stand der Bank vom 14.11.2026" });
+    expect(karte("eingerechnet")).toEqual({
+      ...stand,
+      vorbehalt: "Bankstand 14.11. + Umsätze",
+      bankstand: "Stand der Bank vom 14.11.2026 plus Umsätze danach",
+    });
+    // Nach einer Lücke fehlen Umsätze: Die Summe aller Konten sähe vollständig aus, darum gibt es keine
+    expect(karte("luecke")).toEqual({
+      saldo: 500_000,
+      alle: null,
+      status: { text: "Auszug fehlt", tone: "warn", emphasis: "notice", detail: "Stand 14.11." },
+      vorbehalt: "Stand 14.11. · Auszug fehlt",
+      bankstand: "Stand der Bank vom 14.11.2026, danach fehlt ein Auszug",
+    });
+    // Ein Fehlschlag des Abrufs geht vor
+    expect(kartenStatus(undefined, 2, null, jetzt, { stand: 1, vom: "2026-11-14", danach: "luecke" })?.text).toBe("Konflikt");
+    // Nennt ein neuerer Import einen Stand, gilt der; stillgelegt nennt der Seitenkopf Tag und Stand der Bank
+    expect(karte("nichts", { lastImport: { ...lastImport, closingBalance: 12 }, letzterBankstand: null })).toMatchObject({ saldo: 12, vorbehalt: null });
+    expect(karte("nichts", { closedOn: "2026-11-20" })).toMatchObject({
+      saldo: 500_000,
+      bankstand: "Stand der Bank vom 14.11.2026",
+      status: null,
+    });
   });
 
   it("ein stillgelegtes Konto steht zuletzt in seiner Gruppe, ohne Status und Verbindung, mit dem Tag (#2899)", () => {

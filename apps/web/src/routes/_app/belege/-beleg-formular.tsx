@@ -1,15 +1,14 @@
-import { formatDecimal, formatEuro } from "@haben/core";
+import { BelegBuchen } from "./-beleg-buchen.tsx";
+import { formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type Ref, useEffect, useState } from "react";
 import { Accordion } from "../../../components/Accordion.tsx";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { Field } from "../../../components/Field.tsx";
-import { GbrPartnerSelect } from "../../../components/GbrPartnerSelect.tsx";
 import { Icon } from "../../../components/Icon.tsx";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
-import { UstIdVorBuchen } from "../../../components/UstIdVorFestschreiben.tsx";
 import { ablegenRuecknehmbar, alsRechnungUebernommen, gleicheNummerText, kursMonatKurz, wartendHinweis } from "../../../lib/belegliste.ts";
 import { formatDate, formatDateTime, mitPunkt } from "../../../lib/format.ts";
 import { checkSameInvoiceNumber } from "../../../server/functions/documents.ts";
@@ -17,13 +16,13 @@ import { type BelegFormApi, useBelegAktionen, useBelegFormApi } from "./-beleg-a
 import { AusleseHinweis } from "./-beleg-auslese-hinweis.tsx";
 import { steuerSaetze } from "./-beleg-wort.ts";
 import { Belegdaten } from "./-beleg-belegdaten.tsx";
-import { Bewirtung, BewirtungVorBuchen } from "./-beleg-bewirtung-abschnitt.tsx";
+import { Bewirtung } from "./-beleg-bewirtung-abschnitt.tsx";
+import { datumsfrage } from "../../../lib/datumspruefung.ts";
 import { VorlageHinweise, VorlagePositionen } from "./-beleg-vorlagegrundlage.tsx";
 import { Positionen } from "./-beleg-positionen-tabelle.tsx";
 import { ERechnungHinweis, eRechnungStufeAmBeleg } from "./-beleg-e-rechnung.tsx";
 import { SteuerSatzHinweis, steuerHinweiseAmBeleg } from "./-beleg-steuer-satz.tsx";
 import { type Aufgeklappt, SoWirdGebucht } from "./-beleg-so-wird-gebucht.tsx";
-import { umsatzText } from "./-beleg-umsatz.ts";
 import { Notiz, SteuerUndWaehrung } from "./-beleg-weitere-angaben.tsx";
 import type { Detail } from "./-beleg-vorschau.tsx";
 import { type DocumentFormState, useDocumentForm } from "./-beleg-zustand.ts";
@@ -57,6 +56,9 @@ export function DocumentForm({
   const { readOnly, dirty, form, onSave } = f;
   const { kleinunternehmer } = f.vorsteuerBeleg.company;
   const { issues } = data;
+  // Ein wartender Beleg ist bereits freigegeben. Eine Änderung nimmt die Freigabe zurück.
+  const bestaetigt = data.document.status === "wartend" && !dirty;
+  const datum = data.datumsstand && !bestaetigt ? datumsfrage(f.documentDate, data.datumsstand) : null;
   const gleicheNummer = useGleicheNummer(data, f);
   const [ablegenGrund, setAblegenGrund] = useState("");
 
@@ -86,7 +88,7 @@ export function DocumentForm({
       <SteuerSatzHinweis hinweise={steuerHinweiseAmBeleg(f, f.locked)} />
       <ERechnungHinweis stufe={eRechnungStufeAmBeleg(f, data)} vorsteuer={!kleinunternehmer && !data.ohneVorsteuerabzug} nurLesen={f.readOnly} />
 
-      <Belegdaten f={f} data={data} onZuordnen={aktionen.mitUmsatzBuchen} />
+      <Belegdaten f={f} data={data} datum={datum} onZuordnen={aktionen.mitUmsatzBuchen} />
 
       {/* Vorlagegrundlagen: abgelegt ohne Positionen; in Vorlage der Abschlag laut Schreiben und die Positionen eingeklappt zum Korrigieren (#3298, #3386) */}
       {data.zustand === "abgelegt" || data.zustand === "in_vorlage" ? (
@@ -117,53 +119,7 @@ export function DocumentForm({
         </div>
       )}
       {gleicheNummer.length > 0 && <MoeglicheDublette belege={gleicheNummer} offen={!f.locked && !readOnly} />}
-      <ConfirmDialog
-        open={aktionen.confirming}
-        title="Beleg buchen?"
-        facts={[
-          ...(f.supplierName.trim() ? [{ label: "Lieferant", value: f.supplierName.trim() }] : []),
-          ...(f.documentDate ? [{ label: "Belegdatum", value: formatDate(f.documentDate) }] : []),
-          ...(f.belegBetrag === null
-            ? []
-            : [{ label: "Betrag", value: f.foreign ? `${formatDecimal(f.belegBetrag)} ${f.currencyCode}` : formatEuro(f.belegBetrag), strong: true }]),
-          ...(aktionen.umsatz ? [{ label: "Bankumsatz", value: umsatzText(aktionen.umsatz) }] : []),
-        ]}
-        // Gibt es noch einen offenen Beleg, ist „Buchen und weiter“ die Hauptaktion, „Buchen“ bleibt auf dem Beleg (#1975)
-        confirmLabel={aktionen.umsatz ? "Buchen und zuordnen" : aktionen.weiterMoeglich ? "Buchen und weiter" : "Buchen"}
-        // Ohne weiteren offenen Beleg meldet die Seite danach, dass alle geprüft sind
-        // Mit Bankumsatz bleibt die Seite auf dem Beleg: Dort steht danach die Zahlung
-        onConfirm={() => aktionen.bookNow(!aktionen.umsatz)}
-        zweite={aktionen.weiterMoeglich && !aktionen.umsatz ? { label: "Buchen", onConfirm: () => aktionen.bookNow(false) } : undefined}
-        onClose={() => aktionen.setConfirming(false)}
-        gesperrt={aktionen.buchenGesperrt}
-      >
-        {data.kursAusstehend ? (
-          <p>
-            Der Umrechnungskurs für {kursMonatKurz(data.kursAusstehend)} fehlt in Haben. Der Beleg wartet. Sobald der Kurs da ist, versucht Haben ihn zu buchen.
-          </p>
-        ) : (
-          <p>
-            Der Beleg wird gebucht und festgeschrieben{aktionen.umsatz && ", der Bankumsatz ihm zugeordnet"}. Danach ist der Beleg nicht mehr änderbar
-            {aktionen.umsatz && "; die Zuordnung hebst du im Bankabgleich wieder auf"}.
-          </p>
-        )}
-        {aktionen.gesellschafter && (
-          <>
-            <p>Privat bezahlt oder mit Privatanteil: Die Einlage bzw. Entnahme gehört dem Gesellschafter, den du hier wählst.</p>
-            <GbrPartnerSelect {...aktionen.gesellschafter} />
-            {/* Der Grund der Sperre steht neben dem Knopf (DESIGN.md, Gesperrte Knöpfe) */}
-            {aktionen.buchenGesperrt && <p className="small muted">Gebucht wird, sobald du den Gesellschafter gewählt hast.</p>}
-          </>
-        )}
-        {gleicheNummer.length > 0 && (
-          <p>
-            <strong>Mögliche Dublette:</strong> Vom selben Lieferanten gibt es schon {gleicheNummerText(gleicheNummer.length)} mit dieser Rechnungsnummer. Ist
-            es dieselbe Rechnung, stünde die Ausgabe nach dem Buchen doppelt in den Büchern, mit Vorsteuerabzug auch die Vorsteuer.
-          </p>
-        )}
-        <BewirtungVorBuchen f={f} />
-        <UstIdVorBuchen open={aktionen.confirming} reverseCharge={f.reverseCharge} contactId={f.supplierContactId} ustId={f.supplierUstId} />
-      </ConfirmDialog>
+      <BelegBuchen f={f} aktionen={aktionen} kursAusstehend={data.kursAusstehend} datum={datum} dubletten={gleicheNummer.length} />
       <ConfirmDialog
         open={aktionen.confirmingDelete}
         title={f.supplierName.trim() ? `Beleg von ${f.supplierName.trim()} löschen?` : "Beleg löschen?"}

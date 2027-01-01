@@ -54,6 +54,7 @@ function finde(knoten: unknown, passt: (e: El) => boolean): El | undefined {
 
 const digital = { isPrivateCustomer: true, supplyKind: "electronic_or_distance" };
 const read = {
+  datumsstand: { heute: "2026-10-12", beginn: null },
   proposal: {
     from: "zugferd",
     number: "SHOP-1",
@@ -91,11 +92,14 @@ function formular() {
   laufzeit.anwenden();
   laufzeit.beginne();
   const baum = ForeignInvoiceForm({ file: {} as File, read, onClose: () => {} });
+  const daten = finde(baum, (e) => !!e.props.value && typeof e.props.value === "object" && "issueDate" in e.props.value)!;
   const vorschau = finde(baum, (e) => "stand" in e.props && "angaben" in e.props)!;
   const kunde = finde(baum, (e) => "onContactId" in e.props)!;
   const steuer = finde(baum, (e) => "steuer" in e.props && "basics" in e.props)!;
   const abschnitt = (steuer.type as (p: object) => El)(steuer.props);
   return {
+    datumsfrage: finde(baum, (e) => "datumsfrage" in e.props)?.props.datumsfrage,
+    tag: (issueDate: string) => (daten.props.onChange as (wert: object) => void)({ ...(daten.props.value as object), issueDate }),
     angaben: vorschau.props.angaben as { taxDetails: unknown },
     waehle: kunde.props.onContactId as (id: string) => void,
     euKunde: abschnitt.props.euKunde,
@@ -108,6 +112,16 @@ function formular() {
 describe("Fremde Rechnung an einen Kunden im EU-Ausland (#3656)", () => {
   beforeEach(() => {
     laufzeit.slots.length = 0;
+  });
+
+  it("fragt beim Übernehmen nach dem eingegebenen Datum und nimmt die Frage nach der Korrektur zurück (#4416)", () => {
+    const f = formular();
+    expect(f.datumsfrage).toBeNull();
+    f.tag("2006-05-01");
+    const alt = formular();
+    expect(alt.datumsfrage).toContain("1. Mai 2006");
+    alt.tag("2026-10-11");
+    expect(formular().datumsfrage).toBeNull();
   });
 
   it("übernimmt die Antwort der REST-API in die Angaben und zeigt die Frage", () => {

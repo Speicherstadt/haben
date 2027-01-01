@@ -31,6 +31,7 @@ import { normalizeIban } from "./accounts.ts";
 import { dateiVorAbruf, stichtagAmKonto, type AbrufAusgelassen, type DateiStichtagModus } from "./datei-stichtag.ts";
 import { abrufNachStilllegungAblehnen, dateiBisStilllegung, type StilllegungAusgelassen } from "./datei-stilllegung.ts";
 import { dateiNachVonHand, letzterEintragVonHand, type VonHandAusgelassen } from "./datei-von-hand.ts";
+import { eckdaten, type ErsterImport, hatImport } from "./erster-import.ts";
 import { keineTestdatenImKonto } from "./testdaten.ts";
 import { futureDateHint } from "./import-hinweis.ts";
 import { today } from "../../today.ts";
@@ -51,6 +52,8 @@ export interface ImportResult {
   vonHandAusgelassen?: VonHandAusgelassen;
   /** Umsätze der Datei nach dem letzten Tag eines stillgelegten Kontos (#2899), nicht übernommen */
   stilllegungAusgelassen?: StilllegungAusgelassen;
+  /** Eckdaten der ersten Datei eines Kontos (#4420), zum Vergleich mit der Bank */
+  ersterImport?: ErsterImport;
   warnings: string[];
   gap: string | null;
   /** Meldung, wenn im Zeitraum schon Umsätze aus einem anderen Dateiformat liegen (#632) */
@@ -133,6 +136,7 @@ export async function storeStatement(
     };
   }
   const continuity = await statementContinuity(tx, account.id, statement);
+  const ersterImport = stichtagModus && !(await hatImport(tx, account.id)) ? eckdaten(statement) : null;
   const transactions = withDedupHashes(statement.transactions);
   const known = await knownHashes(
     tx,
@@ -167,7 +171,7 @@ export async function storeStatement(
   // Ohne Quellenbindung ist auch eine innerhalb des Abrufs eindeutige Referenz kein Beleg über mehrere Abrufe.
   await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()));
   const result = await statementResult(tx, account, statement, continuity, fresh.length, transactions);
-  return { ...result, ...ausgelassen };
+  return { ...result, ...ausgelassen, ...(ersterImport && { ersterImport }) };
 }
 
 /** Konto finden, Saldenfolge zum vorigen Import prüfen und das Konto sperren, damit parallele Importe nichts doppelt anlegen */

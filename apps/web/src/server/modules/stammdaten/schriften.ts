@@ -47,9 +47,9 @@ export async function fontsForRender(q: Db | Tx = db): Promise<RenderFont[]> {
   return fontCache.fonts;
 }
 
-export function listFonts(): Promise<CustomFont[]> {
+export function listFonts(q: Db | Tx = db): Promise<CustomFont[]> {
   const f = schema.customFonts;
-  return db
+  return q
     .select({ id: f.id, family: f.family, style: f.style, filename: f.filename, embeddingRestricted: f.embeddingRestricted, createdAt: f.createdAt })
     .from(f)
     .orderBy(asc(f.family), asc(f.style), asc(f.filename));

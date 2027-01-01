@@ -223,7 +223,12 @@ describe.skipIf(!testDatabaseUrl)("Import mit vielen Umsätzen (Postgres, #4115)
       const [verbunden, ...frei] = await sql`select id from bank_transactions order by purpose`;
       const andere = await actors.withActor(ACTOR, (tx) => otherImports(tx, id, ["2025-03-01"], [...ids, verbunden!.id]));
       // Zusammen gespeichert, also nach Kennung sortiert
-      expect([...andere]).toEqual([["2025-03-01|-100", frei.map((u) => u.id).sort()]]);
+      expect(andere.map((u) => [u.bookingDate, u.amount, u.id])).toEqual(
+        frei
+          .map((u) => u.id)
+          .sort()
+          .map((id) => ["2025-03-01", -100, id]),
+      );
     });
 
     it("sperrt die wieder gelieferten Umsätze und liefert nur sie", async () => {

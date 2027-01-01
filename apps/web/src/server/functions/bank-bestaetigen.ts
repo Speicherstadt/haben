@@ -3,12 +3,16 @@ import { z } from "zod";
 import { authMiddleware } from "../middleware.ts";
 import { BESTAETIGEN_HOECHSTENS } from "../../lib/bestaetigen-grenze.ts";
 import { bestaetigeVorschlaege } from "../modules/bank/index.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
+import { voranmeldungenSchema } from "./schemas.ts";
 
 /** Vorschläge der Bankliste bestätigen: ein Umsatz oder alle markierten, alles oder nichts (#1440) */
 export const confirmProposalsFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ transactionIds: z.array(z.uuid()).min(1).max(BESTAETIGEN_HOECHSTENS) }))
-  .handler(async ({ data, context }) => {
-    const count = await bestaetigeVorschlaege(context.user.id, data.transactionIds);
-    return { ok: true, count };
-  });
+  .validator(z.object({ transactionIds: z.array(z.uuid()).min(1).max(BESTAETIGEN_HOECHSTENS) }).and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      const count = await bestaetigeVorschlaege(context.user.id, data.transactionIds);
+      return { ok: true, count };
+    }),
+  );

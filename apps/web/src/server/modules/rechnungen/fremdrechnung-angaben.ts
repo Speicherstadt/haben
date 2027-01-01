@@ -2,7 +2,7 @@ import { belegartWorte, TAX_TREATMENT_KEYS, TAX_TREATMENTS } from "@haben/core";
 import { z } from "zod";
 import { kennungAngabe } from "../kostenstellen/index.ts";
 import type { ForeignInvoiceProposal } from "./fremdrechnung.ts";
-import { fremdNummerSchema } from "./fremdsystem.ts";
+import { gelieferteNummerSchema } from "./fremdsystem.ts";
 import { fremdReferenzAngaben, referenzenMitAngaben } from "./fremdrechnung-referenzen.ts";
 import { euConsumerSchema } from "./tax-details.ts";
 
@@ -36,7 +36,7 @@ const kostenstelle = (dimension: "KOST1" | "KOST2") =>
 
 /** Dieselben Felder wie im Formular zum Übernehmen, alle optional; Befreiungsvorschrift und Leistungsort wählt der Nutzer */
 export const foreignInvoiceAngabenSchema = z.strictObject({
-  number: fremdNummerSchema.optional().describe("Rechnungsnummer im Fremdsystem; sie bleibt unverändert"),
+  number: gelieferteNummerSchema.optional().describe("Rechnungsnummer im Fremdsystem; sie bleibt bis auf unsichtbare Zeichen unverändert"),
   issueDate: z.iso.date().optional().describe("Rechnungsdatum"),
   dueDate: z.iso.date().optional().describe("Fällig am"),
   art: z

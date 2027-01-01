@@ -1,6 +1,7 @@
 import type { OutgoingTaxDetails } from "@haben/core";
 import { texts, type Language } from "./i18n.ts";
 import { authorData, deliveryAddressData, recipientLines, senderData, senderLine } from "./anschrift.ts";
+import { briefMitErsatzzeichen } from "./ersatzzeichen.ts";
 import {
   asDraft,
   belegText,
@@ -99,7 +100,10 @@ export interface DeliveryNoteDocument extends Letterhead {
 }
 
 /** Lieferschein: Positionen mit Menge, ohne Preise, mit Feld für die Empfangsbestätigung */
-export function deliveryNotePdfData(doc: DeliveryNoteDocument) {
+export function deliveryNotePdfData(lieferschein: DeliveryNoteDocument) {
+  // Der freie Lieferschein hat nichts aus einem festgeschriebenen Beleg. Mit Bezug steht □ auch in der Kundennummer, wenn man
+  // im Entwurf einen anderen Kunden gewählt hat: Woher sie kommt, weiß das Blatt nicht
+  const doc = lieferschein.reference ? briefMitErsatzzeichen(lieferschein, ["reference", "references"]) : lieferschein;
   const { seller, buyer } = doc;
   const t = texts(doc.language);
   const numbers = lineNumbers(doc.lines, doc.groupedNumbering);

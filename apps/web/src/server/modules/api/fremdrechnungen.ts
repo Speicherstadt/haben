@@ -2,7 +2,15 @@ import { z } from "zod";
 import { db } from "../../db/index.ts";
 import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, outgoingPage, type OutgoingRow } from "../belege/index.ts";
 import { findCostCenters } from "../kostenstellen/index.ts";
-import { ausgangsDateiProblem, foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice, type ForeignInvoiceAngaben } from "../rechnungen/index.ts";
+import {
+  ausgangsDateiProblem,
+  foreignDeliveryCheck,
+  foreignInvoiceAngabenSchema,
+  getInvoice,
+  type ForeignInvoiceAngaben,
+  zeichenProblem,
+  zeichenVerhindern,
+} from "../rechnungen/index.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
 import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
@@ -136,8 +144,23 @@ async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promi
   };
 }
 
+/** Felder, die auf ein Storno gehören: Was Haben nicht drucken kann, lehnt das Formular ab (#4418), hier erfährt es das Programm */
+const GEDRUCKT = ["number", "buyerOrderReference", "sellerOrderReference"] as const;
+
 /** Die Angaben, eingepackt wie im Body: So nennen die Fehler das Feld mit angaben.… */
 const angabenField = z.object({ angaben: foreignInvoiceAngabenSchema });
+
+async function nichtGedruckt(angaben: ForeignInvoiceAngaben): Promise<ApiResult | null> {
+  const probleme = await Promise.all(
+    GEDRUCKT.map(async (feld) => {
+      const problem = await zeichenProblem(angaben[feld] ?? "");
+      return problem ? [{ path: `angaben.${feld}`, message: `Das Feld ${problem}` }] : [];
+    }),
+  );
+  const issues = probleme.flat();
+  if (issues.length === 0 || !(await zeichenVerhindern())) return null;
+  return fail("validation_failed", `Ungültige Eingabe. ${issues.map(({ path, message }) => `${path}: ${message}`).join("; ")}`, { issues });
+}
 
 /** angaben kommt als Text im Formular: erst JSON, dann dieselben Prüfungen wie im Formular */
 function parseAngaben(raw: string | undefined): { data: ForeignInvoiceAngaben | null } | { failure: ApiResult } {
@@ -166,6 +189,8 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   if (unpassend) return fail("unsupported_media_type", `${file.filename}: ${unpassend}`);
   const angaben = parseAngaben(input.data.angaben);
   if ("failure" in angaben) return angaben.failure;
+  const ungedruckt = angaben.data && (await nichtGedruckt(angaben.data));
+  if (ungedruckt) return ungedruckt;
   // Wie bei Entwürfen: einen unbekannten Kunden lehnt die API ab, statt ihn ins Formular zu legen
   const kunde = await contactProblem(angaben.data?.contactId);
   if (kunde) return kunde;

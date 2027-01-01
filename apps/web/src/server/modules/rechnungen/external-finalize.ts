@@ -1,3 +1,5 @@
+import { datumsfrage } from "../../../lib/datumspruefung.ts";
+import { datumsstand } from "../buchhaltung/index.ts";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
@@ -103,6 +105,8 @@ async function draftProblem(invoice: Invoice, { senden, anhaenge = false, auchUn
   }
   const issues = await finalizeIssues(invoice.id);
   if (issues.length > 0) return refused("unprocessable", `Noch nicht bereit: ${issues.join(", ")}.`, issues);
+  const frage = datumsfrage(invoice.issueDate, await datumsstand());
+  if (frage) return refused("unprocessable", `${frage} Prüfe den Entwurf und schreibe ihn in Haben fest.`);
   const problem = senden ? await mailProblem(invoice, anhaenge) : null;
   return problem ? refused("unprocessable", `${problem} Nichts festgeschrieben.`) : null;
 }

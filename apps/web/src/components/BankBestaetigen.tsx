@@ -6,6 +6,7 @@ import { useAction } from "../lib/use-action.ts";
 import { confirmProposalsFn } from "../server/functions/bank-bestaetigen.ts";
 import { BANK_BESTAETIGEN_GRUPPE, BANK_MARKIEREN_GRUPPE } from "../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
+import { mitVoranmeldungFrage } from "../lib/voranmeldung-rueckfrage.ts";
 import { restOffen, TransactionStatus } from "./BankStatus.tsx";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { Icon } from "./Icon.tsx";
@@ -23,7 +24,7 @@ export type MitVorschlag = { id: string; bestaetigung: { text: string } | null }
 /** Markierung der Umsätze mit Vorschlag; Umsätze, die nicht mehr in der Liste stehen, fallen heraus */
 export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
   const router = useRouter();
-  const confirmFn = useServerFn(confirmProposalsFn);
+  const confirmFn = mitVoranmeldungFrage(useServerFn(confirmProposalsFn));
   const action = useAction();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const markierbar = umsaetze.filter((u) => u.bestaetigung).map((u) => u.id);

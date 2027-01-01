@@ -1,5 +1,5 @@
 import { IMPORT_CONTRACT_VERSION, type ImportBatch, type ImportMovement } from "../importvertrag/types.ts";
-import { counterpartyOf, purposeOf, type PayPalClassified, type PayPalEntry } from "./eintraege.ts";
+import { counterpartyOf, istBankgutschrift, purposeOf, type PayPalClassified, type PayPalEntry } from "./eintraege.ts";
 
 /*
  * Ein Abruf der Transaction Search als Lieferung des Importvertrags (#306, #1512). Ereigniskennung ist die
@@ -59,6 +59,10 @@ function movements(entry: PayPalEntry): ImportMovement[] {
   }
   return list;
 }
+
+/** Hauptbetrag einer Bankgutschrift; eine Gebühr daran ist keine */
+export const istBankgutschriftBewegung = ({ component, references, amount }: ImportMovement) =>
+  component === "main" && istBankgutschrift({ eventCode: references.eventCode, amount });
 
 /**
  * Lieferung für `validateBatch`. Einen Saldo nennt sie nicht: Haben prüft bei Zahlungsdienstleistern keinen Kontostand,

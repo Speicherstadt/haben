@@ -1,14 +1,15 @@
-import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, schema, type Tx } from "../../db/index.ts";
+import { schema } from "../../db/index.ts";
 import { fehlertext } from "../../fehlertext.ts";
-import { type AbrufAnbieter, type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
-import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch, zuordnenNachImport } from "../bank/index.ts";
+import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
+import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, storeBatch, zuordnenNachImport } from "../bank/index.ts";
 import { type Abgerufen, leerAbgerufen, nachAbruf, standVorAbruf } from "./abrufstand.ts";
 import type { Fenster, Lieferung } from "./adapter.ts";
-import { erneuereZugang } from "./zugang-erneuern.ts";
+import { protokollAnbieter } from "./anbieter.ts";
+import { lieferungSpeichern, stillgelegtesKonto } from "./lieferung-speichern.ts";
 import { bereinigeOAuth } from "./oauth.ts";
+import { erneuereZugang } from "./zugang-erneuern.ts";
 import { abrufFaellig, type Rhythmus } from "./regeln.ts";
 import { alleVerbindungen, kontoDerVerbindung, ladeVerbindung, type Verbindung } from "./verbindungen.ts";
 import { ZahlungsdienstleisterError } from "./psp-error.ts";
@@ -52,12 +53,6 @@ export interface AbrufErgebnis {
 
 const laufend = new Map<string, Promise<AbrufErgebnis>>();
 
-/** Anbieter des Protokolls; die Adapter heißen wie ihre Werte */
-function anbieterVon(provider: string): AbrufAnbieter {
-  if (provider === "stripe" || provider === "paypal" || provider === "ebay") return provider;
-  throw new ZahlungsdienstleisterError(`Für „${provider}“ gibt es keinen Abruf.`);
-}
-
 /**
  * Ein Abruf je Verbindung zur Zeit: Zeitplan und „Jetzt abrufen“ können zusammenfallen. Läuft schon einer, bekommt der zweite
  * dessen Ergebnis, statt dieselben Umsätze gleichzeitig anzulegen.
@@ -96,7 +91,7 @@ async function protokolliert(actor: string, id: string, now: Date, ausloeser: Ab
   if (!verbindung) throw new ZahlungsdienstleisterError("Die Verbindung ist nicht eingerichtet (Bank › Konto verbinden).");
   return mitAbrufprotokoll(
     actor,
-    { anbieter: anbieterVon(verbindung.adapter.provider), verbindungId: id, verbindungName: verbindung.row.name, ausloeser },
+    { anbieter: protokollAnbieter(verbindung.adapter.provider), verbindungId: id, verbindungName: verbindung.row.name, ausloeser },
     () => abrufenMitVerbindung(actor, verbindung, id, now, ausloeser),
     (result) =>
       bewerteUmsatzlauf({
@@ -191,58 +186,11 @@ async function uebernehmen(actor: string, verbindung: Verbindung, lieferung: Lie
   };
 }
 
-/**
- * Das Konto der Verbindung, wenn es stillgelegt ist (#2899). Dann fragt auch „Jetzt abrufen“ und „Alle abrufen“ den Anbieter
- * nicht: kein Anlauf, kein Fehler an der Verbindung, der Startpunkt bleibt für das Wiederaufnehmen.
- */
-async function stillgelegtesKonto(bankAccountId: string | null) {
-  if (!bankAccountId) return null;
-  const [konto] = await db
-    .select({ name: schema.bankAccounts.name, closedOn: schema.bankAccounts.closedOn })
-    .from(schema.bankAccounts)
-    .where(eq(schema.bankAccounts.id, bankAccountId));
-  return konto?.closedOn ? { name: konto.name, closedOn: konto.closedOn } : null;
-}
-
 const mitStand = (lieferung: Lieferung, coveredTo: string): Lieferung => ({ ...lieferung, input: { ...lieferung.input, coveredTo } });
 
-/**
- * Fehler, wenn die Verbindung während des Abrufs entfernt oder geändert wurde: Ihr Konto kann schon einer anderen gehören. Sperrt
- * erst das Konto, dann die Verbindung, wie beim Speichern einer Verbindung, und beides vor `storeBatch`: Das nimmt die Sperre des
- * Audit-Logs, auf die auch das Entfernen einer Verbindung wartet.
- */
-async function verbindungBesteht(tx: Tx, row: Verbindung["row"], kontoId: string) {
-  const c = schema.pspConnections;
-  await tx.select({ id: schema.bankAccounts.id }).from(schema.bankAccounts).where(eq(schema.bankAccounts.id, kontoId)).for("update");
-  const [besteht] = await tx
-    .select({ id: c.id })
-    .from(c)
-    .where(and(eq(c.id, row.id), eq(c.accountId, row.accountId), eq(c.bankAccountId, kontoId)))
-    .for("share");
-  if (!besteht) throw new ZahlungsdienstleisterError("Die Verbindung wurde während des Abrufs geändert oder entfernt; übernommen ist nichts.");
-}
-
-/** Die Lieferung ins Konto übernehmen, gibt ihren Abrufstand zurück; abgelehnt steht sie mit Grund im Importprotokoll */
+/** Die Lieferung ins Konto übernehmen, gibt ihren Abrufstand zurück */
 async function speichern(actor: string, { row }: Verbindung, kontoId: string, lieferung: Lieferung, now: Date, result: AbrufErgebnis): Promise<Abgerufen> {
-  const sha256 = createHash("sha256")
-    .update(new TextEncoder().encode(JSON.stringify(lieferung.inhalt)))
-    .digest("hex");
-  const input = {
-    ...lieferung.input,
-    binding: { provider: row.provider, externalAccountId: row.accountId, accountKind: "psp" as const },
-    source: { filename: `${row.provider}-abruf-${now.toISOString().slice(0, 10)}.json`, sha256 },
-  };
-  let imported: Awaited<ReturnType<typeof storeBatch>>;
-  try {
-    imported = await withActor(actor, async (tx) => {
-      await verbindungBesteht(tx, row, kontoId);
-      return storeBatch(tx, input, kontoId);
-    });
-  } catch (error) {
-    // Abgelehnt (Vertrag oder Konflikt): gespeichert ist nichts, der Grund steht wie bei Enable Banking im Importprotokoll
-    if (error instanceof BankError) await withActor(actor, (tx) => recordRefusedBatch(tx, kontoId, input, error));
-    throw error;
-  }
+  const imported = await lieferungSpeichern(actor, row, kontoId, lieferung, { now, art: "abruf" }, storeBatch);
   result.added = imported.added;
   result.accountId = imported.accountId;
   result.periodFrom = imported.periodFrom;

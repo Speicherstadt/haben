@@ -41,6 +41,7 @@ export const draftSchema = z
   .object({
     contactId: z.uuid().nullable(),
     issueDate: isoDate,
+    dateOnFinalize: z.boolean().nullish(),
     serviceFrom: isoDate.nullable(),
     serviceTo: isoDate.nullable(),
     paymentTermDays: z.number().int().min(0).max(120),

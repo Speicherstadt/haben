@@ -48,6 +48,7 @@ export { loadZmVermerkProtocol, vermerkeZmAbgabe, ZM_KENNUNG_MAX, zmVermerk, typ
 export { assertUstvaOffen, ustvaLabels, ustvaOpenItems, ustvaPosten, ustvaPostenForPeriod, type UstvaPostenUebersicht } from "./zahlung.ts";
 export { ladeZahllast, offeneUmsatzsteuer, type OffeneUmsatzsteuer } from "./zahllast.ts";
 export { belegBuchungstag, belegBuchungstagIn, ohneKreditor, type BelegTagAngaben } from "./buchungstag-beleg.ts";
+export { mitVoranmeldungFrage, mitVoranmeldungPruefung } from "./voranmeldung-frage.ts";
 export { gesendeteAbweichungen, gesendetText, type GesendetAbweichung } from "./gesendet-pruefen.ts";
 export { quartalVon, ZM_POSTEN, zmAbweichungen, zmAbweichungenImJahr, type ZmAbweichung } from "./zm-pruefen.ts";
 export { bestaetigeZmNummern, zuBestaetigendeNummern } from "./zm-bestaetigung.ts";

@@ -44,13 +44,15 @@ Weicht der Name vom Kontakt ab, steht er in Klammern dahinter, etwa „Webshop-K
 
 Die Suche findet die Rechnung auch unter diesem Namen. Im [Bankabgleich](bank-vorschlaege.md) zählt er für **Name passt**, außerdem vor einer [Zahlungserinnerung](rechnungen-mahnen.md#zahlungserinnerungen-vorbereiten-lassen) und als Gegenpartei einer Zahlung von Hand anstelle des Kontakts. REST-API, MCP und die Kundenspalten der Exporte nennen den Kontakt allein; die genannten Buchungstexte nennen den Empfänger auch im Export.
 
-Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger aus ihrer eigenen E-Rechnung, sonst den der Rechnung. Vorher übernommene Rechnungen zeigen keinen; nur die [Belege aus Haben](#storno-korrektur-und-ersatzrechnung-aus-haben) lesen ihn aus ihrer E-Rechnung.
+Ein übernommenes Storno und eine übernommene Korrektur nennen den Empfänger aus ihrer eigenen E-Rechnung, sonst den der Rechnung. Bei früher übernommenen Rechnungen lesen die [Belege aus Haben](#storno-korrektur-und-ersatzrechnung-aus-haben) und neue Schreiben den Empfänger aus der gespeicherten E-Rechnung. Die Rechnung bleibt unverändert.
 
 ### Buchung und Mahnung
 
 Gebucht wird wie nach dem Formular; Forderung und offener Posten gehören dem Sammelkontakt.
 
-Mahnungen aus Haben sind an den Sammelkontakt gerichtet, nicht an den Käufer; schreibe sie im Shop oder von Hand.
+[Zahlungserinnerung und Mahnung](rechnungen-mahnen.md) sowie das [Schreiben zur Ratenzahlung](rechnungen-raten.md) gehen an den Empfänger der Rechnung. Fehlt sein Name, die Straße, die Postleitzahl oder der Ort, nennt Haben den Grund und erstellt kein Schreiben. Das gilt auch bei einem ungültigen Ländercode oder Zeichen, die sich nicht drucken lassen.
+
+Für die E-Mail schlägt Haben nur die Adresse des Empfängers vor. Fehlt sie, stehen dort mehrere Adressen oder gehört sie zum Sammelkontakt, bleibt das Feld leer. Auch wenn du die Adresse selbst einträgst, kannst du das Schreiben nicht an ein Postfach des Sammelkontakts schicken.
 
 ### Storno, Korrektur und Ersatzrechnung aus Haben
 

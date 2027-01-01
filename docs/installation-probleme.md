@@ -62,7 +62,7 @@ Siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 ## Netz und Reverse Proxy
 
-**Die Vorschau von Rechnungen, Angeboten, Lieferscheinen oder Dateien im Archiv bleibt leer oder zeigt „Verbindung abgelehnt“.** Die Vorschau ist ein eingebettetes Fenster (iframe) auf derselben Adresse. Setzt der Reverse Proxy `X-Frame-Options DENY`, verbietet das auch diese Einbettung. Stell den Header auf `SAMEORIGIN` um, so steht es im mitgelieferten `Caddyfile` und in `compose.yml`; vor fremden Seiten schützt die App selbst.
+**Die Vorschau von Rechnungen, Angeboten, Auftragsbestätigungen, Lieferscheinen oder Dateien im Archiv bleibt leer oder zeigt „Verbindung abgelehnt“.** Die Vorschau ist ein eingebettetes Fenster (iframe) auf derselben Adresse. Setzt der Reverse Proxy `X-Frame-Options DENY`, verbietet das auch diese Einbettung. Stell den Header auf `SAMEORIGIN` um, so steht es im mitgelieferten `Caddyfile` und in `compose.yml`; vor fremden Seiten schützt die App selbst.
 
 **Eine Änderung am `Caddyfile` wirkt nicht (Quadlets).** Editoren und `sed -i` legen eine neue Datei an, der Bind-Mount zeigt weiter auf die alte; `caddy reload` reicht deshalb nicht. Starte den Container neu: `systemctl --user restart haben-caddy`.
 

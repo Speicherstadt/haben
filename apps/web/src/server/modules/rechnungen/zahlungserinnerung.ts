@@ -1,4 +1,4 @@
-import { addDays, type Cents, ERINNERUNG_TAGE_VORGABE, erinnerungFaellig, erinnerungHindernis } from "@haben/core";
+import { addDays, type Cents, ERINNERUNG_TAGE_VORGABE, erinnerungFaellig, erinnerungHindernis, kontaktMitEmpfaenger } from "@haben/core";
 import { and, desc, eq, exists, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { loadMailSettings } from "../mail/index.ts";
@@ -7,12 +7,13 @@ import { type Dunning, DunningError, overdueInvoices, profilDerRechnung } from "
 import { einzeln } from "./einzeln.ts";
 import type { Freigabe } from "./entwuerfe-freigeben.ts";
 import { createOnce, ratenbetraege, sendOnce, type ZuMahnendeRechnung } from "./external-dunning.ts";
+import { erinnerungsAdresse } from "./mahnanschrift.ts";
 import { mahnTexte } from "./mahnung-texte.ts";
 
 /*
  * Vorbereitete Zahlungserinnerungen (#4064). Haben stellt zusammen, welche überfälligen Rechnungen eingeschalteter Kunden eine
  * Zahlungserinnerung bekommen könnten, gespeichert wird dabei nichts. Erst die Freigabe erstellt die Mahnung der ersten Stufe,
- * ohne Gebühr, Pauschale und Zinsen, und sendet sie an die Adresse, an die Haben die Rechnung geschickt hat.
+ * ohne Gebühr, Pauschale und Zinsen, und sendet sie an die Adresse der Rechnung, am Sammelkontakt nur an den Empfänger.
  *
  * Was dagegen spricht (erinnerungHindernis in @haben/core), prüft die Freigabe an frischen Daten noch einmal, vor dem Erstellen und
  * unmittelbar vor dem Senden: Seit dem Öffnen der Seite kann die Zahlung eingegangen sein. Je Rechnung entsteht höchstens eine Mahnung (createOnce). Scheitert
@@ -24,7 +25,7 @@ export interface MahnBankstand {
   /** Bis zu welchem Tag Haben alle Umsätze eines dieser Konten ab einem Tag kennt; null, wenn schon der Anfang fehlt */
   umsaetzeBis: (ibans: readonly string[]) => Promise<(iban: string, seit: string) => string | null>;
   /** Rechnungen, zu denen ein nicht zugeordneter Eingang passen kann */
-  wartendeEingaenge: (rechnungen: readonly (ZuMahnendeRechnung & { id: string })[]) => Promise<ReadonlySet<string>>;
+  wartendeEingaenge: (rechnungen: readonly (ZuMahnendeRechnung & { id: string; empfaengerName: string | null })[]) => Promise<ReadonlySet<string>>;
 }
 
 export interface Erinnerung {
@@ -36,7 +37,7 @@ export interface Erinnerung {
   empfaenger: string;
 }
 
-/** `empfaenger` leer: Haben hat die Rechnung nie erfolgreich gesendet */
+/** Ohne früheren Versand oder ohne eigene Adresse am Sammelkontakt bleibt `empfaenger` leer. */
 type ErinnerungMitGrund = Erinnerung & { grund: string };
 /** `unterbrochen`: Ob die E-Mail hinausging, weiß Haben nicht */
 type GescheiterteErinnerung = ErinnerungMitGrund & { unterbrochen: boolean };
@@ -67,7 +68,12 @@ async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
       paymentMethod: i.paymentMethod,
       issueDate: i.issueDate,
       iban: sql<string>`replace(coalesce(${i.seller} ->> 'iban', ''), ' ', '')`,
-      empfaenger: sql<string | null>`(select ${m.recipient} from ${m} where ${m.invoiceId} = ${i.id} and ${m.kind} = 'rechnung' and ${m.ok}
+      kontakt: { isSammelkontakt: c.isSammelkontakt, email: c.email, kommunikation: c.kommunikation },
+      buyer: i.buyer,
+      externalSource: i.externalSource,
+      lexofficeVoucherId: i.lexofficeVoucherId,
+      xml: sql<string | null>`case when ${c.isSammelkontakt} and ${i.buyer} -> 'empfaenger' is null then ${i.xml} end`,
+      gesendetAn: sql<string | null>`(select ${m.recipient} from ${m} where ${m.invoiceId} = ${i.id} and ${m.kind} = 'rechnung' and ${m.ok}
         order by ${m.createdAt} desc limit 1)`,
     })
     .from(i)
@@ -81,7 +87,12 @@ async function rechnungenMitSchalter(today: string, ids?: readonly string[]) {
         ids ? inArray(i.id, [...ids]) : undefined,
       ),
     );
-  return new Map(rows.map(({ id, ...rest }) => [id, rest]));
+  return new Map(
+    rows.map(({ id, buyer, xml, externalSource, lexofficeVoucherId, kontakt, gesendetAn, ...rest }) => [
+      id,
+      { ...rest, ...erinnerungsAdresse({ buyer, xml, externalSource, lexofficeVoucherId }, kontakt, gesendetAn) },
+    ]),
+  );
 }
 
 /** Letzter gescheiterter Versand je Mahnung; eine erfolgreich gesendete steht mit null darin */
@@ -128,7 +139,7 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
   });
   const umsaetzeBis = await bank.umsaetzeBis(offen.map((r) => mitSchalter.get(r.id)!.iban).filter(Boolean));
   const geprueft = offen.map((r) => {
-    const { iban, issueDate, ...fakten } = mitSchalter.get(r.id)!;
+    const { iban, issueDate, problem, ...fakten } = mitSchalter.get(r.id)!;
     const alle = {
       ...fakten,
       documentType: r.documentType,
@@ -139,19 +150,27 @@ async function staende(today: string, bank: MahnBankstand, ids?: readonly string
     return {
       rechnung: r,
       fakten: alle,
-      hindernis: ueberholt({ lastDunning: r.lastDunning, open: r.faellig.betrag }, today) ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today),
+      hindernis:
+        ueberholt({ lastDunning: r.lastDunning, open: r.faellig.betrag }, today) ?? problem ?? erinnerungHindernis({ ...alle, eingangWartet: false }, today),
     };
   });
   // Der Bankabgleich ist die teuerste Prüfung: nur noch für das, was sonst hinausginge
   const wartend = await bank.wartendeEingaenge(
     geprueft
       .filter((g) => !g.hindernis)
-      .map(({ rechnung: r }) => ({ id: r.id, number: r.number!, paymentReference: r.paymentReference, open: r.open, raten: ratenbetraege(r, today) })),
+      .map(({ rechnung: r, fakten }) => ({
+        id: r.id,
+        empfaengerName: fakten.empfaengerName,
+        number: r.number!,
+        paymentReference: r.paymentReference,
+        open: r.open,
+        raten: ratenbetraege(r, today),
+      })),
   );
   return geprueft.map(({ rechnung: r, fakten, hindernis }) => ({
     id: r.id,
     number: r.number!,
-    customer: r.customerLabel,
+    customer: kontaktMitEmpfaenger(r.customer, fakten.empfaengerName),
     dueDate: r.dueDate,
     open: r.faellig.betrag,
     empfaenger: fakten.empfaenger ?? "",

@@ -4,7 +4,7 @@ const renderPdf = vi.hoisted(() => vi.fn());
 vi.mock("./render-client.ts", async (original) => ({ ...(await original<typeof import("./render-client.ts")>()), createRenderClient: () => ({ renderPdf }) }));
 
 const { RenderLimitError, RenderProcessError } = await import("./render-client.ts");
-const { embedsInPdf, setzeVorlage } = await import("./satz.ts");
+const { characterInPdf, embedsInPdf, setzeVorlage } = await import("./satz.ts");
 
 const ABGESTUERZT = "Der Render-Prozess wurde unerwartet beendet.";
 const ZU_GROSS = "Das Rendern hat das Speicherlimit von 4096 MB überschritten.";
@@ -47,5 +47,14 @@ describe("Meldung, wenn der Render-Prozess endet", () => {
     await expect(embedsInPdf(bild)).resolves.toBe(false);
     renderPdf.mockRejectedValueOnce(new RenderLimitError(ZU_GROSS));
     await expect(embedsInPdf(bild)).rejects.toThrow(/^Das Bild ließ sich nicht prüfen: .*Speicherlimit/);
+  });
+
+  it("hält ein Zeichen nur dann für nicht druckbar, wenn Typst es ablehnt (#4418)", async () => {
+    renderPdf.mockRejectedValueOnce(new Error("text could not be displayed with any font"));
+    await expect(characterInPdf("東")).resolves.toBe(false);
+    renderPdf.mockRejectedValueOnce(new RenderProcessError(ABGESTUERZT));
+    const fehler = await characterInPdf("東").catch((error: unknown) => error);
+    expect(fehler).toBeInstanceOf(RenderProcessError);
+    expect(String(fehler)).toMatch(/Ob Haben alle Zeichen drucken kann, ließ sich nicht prüfen: .*unerwartet beendet\. Bitte noch einmal/);
   });
 });

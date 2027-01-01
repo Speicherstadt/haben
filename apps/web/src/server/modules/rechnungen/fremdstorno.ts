@@ -1,7 +1,7 @@
 import { belegartWorte, kaeuferAnzeige } from "@haben/core";
-import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
+import type { IncomingInvoice } from "@haben/dokumente";
 import { cancellationMismatch, hebtGanzAuf } from "./fremdstorno-pruefung.ts";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -10,6 +10,7 @@ import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { lockInvoice } from "./advance-vat.ts";
 import { originalProblem } from "./correction-checks.ts";
 import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
+import { type Bezug, leseFremdeERechnung, nummerGleich, sichtbareNummer } from "./fremdrechnung-zeichen.ts";
 import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { assertNichtAusgebucht } from "./invoice-cancellation.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -36,7 +37,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 export const foreignCancellationSchema = z.object({
   /** Die übernommene Rechnung, die das Storno aufhebt */
   invoiceId: z.uuid(),
-  /** Nummer des Stornos im Fremdsystem; sie bleibt unverändert */
+  /** Nummer des Stornos im Fremdsystem */
   number: fremdNummerSchema,
   issueDate: z.iso.date(),
 });
@@ -47,7 +48,7 @@ export type ForeignCancellationInput = z.input<typeof foreignCancellationSchema>
  * Die aus dem Fremdsystem übernommene Rechnung, auf die sich eine Gutschrift bezieht (BT-25), oder null, wenn keine oder
  * mehrere passen. Die Nummer allein genügt: Fremdsystem-Rechnungen sind je Nummer eindeutig (invoices_external_ref).
  */
-export async function cancelledForeignInvoice(preceding: IncomingInvoice["precedingInvoices"], q: Db | Tx = db): Promise<Invoice | null> {
+export async function cancelledForeignInvoice(preceding: readonly Bezug[] | undefined, q: Db | Tx = db): Promise<Invoice | null> {
   const numbers = [...new Set((preceding ?? []).map((ref) => ref.number))];
   if (numbers.length === 0) return null;
   const found = await q
@@ -56,12 +57,19 @@ export async function cancelledForeignInvoice(preceding: IncomingInvoice["preced
     .where(
       and(
         eq(schema.invoices.externalSource, schema.FREMDSYSTEM),
-        inArray(schema.invoices.externalId, numbers),
+        nummerGleich(schema.invoices.externalId, numbers),
         eq(schema.invoices.kind, "rechnung"),
         eq(schema.invoices.status, "final"),
       ),
     );
-  return found.length === 1 ? found[0]! : null;
+  // Vor #4418 konnten 2026-007 und dieselbe Nummer mit unsichtbarem Zeichen nebeneinander entstehen: Dann gilt je Bezug, was genau in der Datei steht
+  const gemeint = (preceding ?? []).flatMap((ref) => {
+    const gleich = found.filter(({ externalId }) => sichtbareNummer(externalId ?? "") === sichtbareNummer(ref.number));
+    const genau = gleich.filter(({ externalId }) => externalId === (ref.gelieferteNummer ?? ref.number));
+    return genau.length > 0 ? genau : gleich;
+  });
+  const [rechnung, ...weitere] = new Set(gemeint);
+  return rechnung && weitere.length === 0 ? rechnung : null;
 }
 
 /** Steuer je Satz einer festgeschriebenen Rechnung */
@@ -84,7 +92,7 @@ export async function cancellationProposal(xml: IncomingInvoice, q: Db | Tx = db
   if (!hebtGanzAuf(xml.taxes, taxes)) return null;
   const problem = cancellationMismatch(
     xml,
-    { number: invoice.number!, issueDate: invoice.issueDate, documentType: invoice.documentType, taxes },
+    { number: sichtbareNummer(invoice.number!), issueDate: invoice.issueDate, documentType: invoice.documentType, taxes },
     { number: xml.number, issueDate: xml.issueDate },
   );
   return {
@@ -125,7 +133,7 @@ async function cancellableOriginal(tx: Tx, id: string, issueDate: string, sperre
 /** Die E-Rechnung eines Stornos; ohne lesbare lehnt Haben ab, die Angaben von Hand kommen später */
 export async function leseStorno(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
   assertOriginal(file.bytes);
-  const read = await readEInvoice(file).catch(() => null);
+  const read = await leseFremdeERechnung(file).catch(() => null);
   if (!read) throw new InvoiceError("Ein Storno aus dem Fremdsystem übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei).");
   return read;
 }
@@ -142,7 +150,7 @@ export async function bereiteStornoVor(
   const { original, lines, taxes } = await cancellableOriginal(tx, input.invoiceId, input.issueDate, sperren);
   const problem = cancellationMismatch(
     read.invoice,
-    { number: original.number!, issueDate: original.issueDate, documentType: original.documentType, taxes },
+    { number: sichtbareNummer(original.number!), issueDate: original.issueDate, documentType: original.documentType, taxes },
     input,
   );
   if (problem) throw new InvoiceError(`Die E-Rechnung in der Datei passt nicht: ${problem}.`);
