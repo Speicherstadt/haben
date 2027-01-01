@@ -207,11 +207,7 @@ export async function nachladenDateien(
   await ladeDateien(files, weiterhin, anfragen, ohneAnhang);
   // Neu zu vermerken: ein erstmals genannter Anhang, der nicht kommt, und ein vermerktes XML, das es nicht gibt
   const istVermerkt = (role: OffeneDatei["role"], fileId: string | null) => offen.some((o) => o.vermerkt && o.role === role && o.fileId === fileId);
-  const kam = (w: FehlendeDatei) => files.some((entry) => entry.role === w.role && entry.lexofficeFileId === w.fileId);
-  const nachfrage = (w: FehlendeDatei) => offen.find((o) => o.role === w.role && o.fileId === w.fileId)?.nachfrage;
-  // Kam statt der ganzen Datei jetzt das XML ohne seine Ansicht, fehlt die Ansicht neu (#4515)
-  const ansichtFehltNeu = (w: FehlendeDatei) => nachfrage(w) === "datei" && kam(w);
-  const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId) || ansichtFehltNeu(w));
+  const neu = weiterhin.filter((w) => !istVermerkt(w.role, w.fileId));
   // Eine XRechnung hat ein XML, eine empfangene E-Rechnung mit diesem Vermerk auch; nennt die Quelle keins, fehlt es weiter (#4515)
   const xrechnung = offen.some((eintrag) => "xrechnung" in eintrag && eintrag.xrechnung);
   const keinXml = ohneAnhang.length > 0 && salesType !== null && istVermerkt("xml", null) && !xrechnung;
@@ -265,8 +261,13 @@ export async function nachladenDateien(
   // Was weiterhin fehlt, wird danach in einem eigenen Schritt vermerkt: mit dem jüngeren Zeitstempel bleibt der Beleg
   // offen, auch wenn eine der Dateien ankam (#1624)
   if (nurDieserLauf) throw new LexofficeError(nurDieserLauf.message);
+  const nachfrage = (w: FehlendeDatei) => offen.find((o) => o.role === w.role && o.fileId === w.fileId)?.nachfrage;
+  // Kam statt der ganzen Datei jetzt ein neues XML ohne seine Ansicht, fehlt die Ansicht neu (#4515)
+  const ansichtFehltNeu = (w: FehlendeDatei) =>
+    angehaengt > 0 && nachfrage(w) === "datei" && files.some((entry) => entry.role === w.role && entry.lexofficeFileId === w.fileId);
   // Ohne neuen Stand gelten die früheren Vermerke weiter; sonst käme mit jedem Lauf einer dazu (#4515)
-  const zuVermerken = erledigt.length > 0 || keinXml ? weiterhin.filter((w) => !nachfrage(w) || ansichtFehltNeu(w)) : neu;
+  const zuVermerken =
+    erledigt.length > 0 || keinXml ? weiterhin.filter((w) => nachfrage(w) !== "ansicht") : weiterhin.filter((w) => neu.includes(w) || ansichtFehltNeu(w));
   if (zuVermerken.length > 0) await withActor(actor, (tx) => vermerkeFehlendeDateien(tx, voucherId, zuVermerken, { actor, importId }));
   return erledigt.length > 0 || angehaengt > 0;
 }

@@ -214,6 +214,24 @@ describe.skipIf(!testDatabaseUrl)("Lexware Office: XML über mehrere Läufe und 
     expect((await lex.latestImport())!.progress.failed).toEqual([]);
   });
 
+  it("nennt einen weiter fehlenden Anhang wieder, wenn ein anderer dazukommt", async () => {
+    await eingang(["a", "b"]);
+    answer = (file) => (file === "b" ? json({}, 500) : pdf(file));
+    await api();
+    await web([PDF_DATEI]);
+    doc = { ...doc, files: ["a", "b", "c"] };
+    expect((await api()).status).toBe("abruf_fehlgeschlagen");
+  });
+
+  it("die API öffnet einen Beleg nicht wieder, wenn sie dasselbe XML ohne seine Ansicht liefert", async () => {
+    await eingang(["a"]);
+    answer = () => json({}, 500);
+    await api();
+    const fertig = await web([PDF_DATEI, XML_DATEI]);
+    answer = ohneAnsicht;
+    expect(await api()).toEqual(fertig);
+  });
+
   it("vermerkt eine fehlende Ansicht neu, wenn der frühere Vermerk schon erledigt war", async () => {
     await eingang(["a", "b"]);
     answer = (file) => (file === "b" ? json({}, 500) : pdf(file));
