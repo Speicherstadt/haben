@@ -281,6 +281,22 @@ describe("Anthropic: Antwort, die nicht zu Ende kam (#4562)", () => {
     });
   });
 
+  // „Parse JSON output only when stop_reason is end_turn“ (dieselbe Seite), also auch bei Gründen, die Haben nicht kennt
+  it.each(["server_timeout", "ein_neuer_grund"])("nimmt bei „%s“ auch ein vollständiges JSON nicht", async (stopReason) => {
+    const error = await fehler([GANZ], stopReason);
+    expect(describeExtractionError(error)).toBe("Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.");
+    expect(isTransient(error)).toBe(false);
+  });
+
+  it.each([
+    ["ohne Inhalt", []],
+    ["nur mit Denkblock", [{ type: "thinking", thinking: "", signature: "x" }]],
+    ["mit leerem Text", [textblock("")]],
+  ])("nennt auch „end_turn“ %s unvollständig", async (_, content) => {
+    const error = await fehler(content, "end_turn");
+    expect(describeExtractionError(error)).toBe("Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.");
+  });
+
   it("nennt eine Ablehnung auch nach angefangenem JSON eine Ablehnung", async () => {
     const error = await fehler([UNFERTIG], "refusal");
     expect(describeExtractionError(error)).toBe("Die KI hat die Auslesung abgelehnt. Bitte die Felder von Hand ausfüllen.");
