@@ -1,3 +1,5 @@
+import { eRechnungDarstellung } from "@haben/dokumente";
+import { sniff } from "../storage.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
@@ -5,6 +7,7 @@ import { authMiddleware } from "../middleware.ts";
 import { kleinunternehmerStand as kleinunternehmerAenderungen, listCustomerChoicesWithCountry, loadCompany } from "../modules/stammdaten/index.ts";
 import { SEITEN_HOECHSTENS, SUCHE_HOECHSTENS } from "../../lib/belegseiten.ts";
 import { angabenFuerAusBeleg, assertOutgoingOpen, dateiSeiten, outgoingEntry, rechnungUebernommen } from "../modules/belege/index.ts";
+import { datumsstand } from "../modules/buchhaltung/index.ts";
 import { kleinunternehmerStand, startInHaben } from "../modules/auswertungen/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { archiveKorrekturVorStart } from "../modules/archiv/index.ts";
@@ -51,6 +54,9 @@ export const readForeignInvoice = createServerFn({ method: "POST" })
     const proposal = await foreignInvoiceProposal({ bytes, filename: data.file.name, mimeType: data.file.type }, angaben, startInHaben);
     return {
       proposal,
+      datumsstand: await datumsstand(),
+      /** Für die Vorschau neben dem Formular: die Darstellung aus dem XML (#3902) */
+      eRechnung: await eRechnungDarstellung({ bytes, filename: data.file.name, mimeType: sniff(bytes)?.mimeType ?? "application/pdf" }),
       /** Bei einer Korrektur vor dem Start die Voranmeldung ihres Datums, für den Hinweis bei Soll (#2911) */
       voranmeldung: proposal.vorStart ? await voranmeldungDesTags(proposal.issueDate) : null,
       customers: await listCustomerChoicesWithCountry(),

@@ -48,7 +48,7 @@ function fakeApi(options: { failVoucher?: boolean; contacts?: Record<string, unk
     calls.push(path);
     if (new Headers(init?.headers).get("authorization") !== "Bearer schluessel-1234567890-abcdefghij") return json({ message: "Unauthorized" }, 401);
     if (path === "/profile") return json(fixture("profile.json"));
-    if (path === "/articles") return json({ content: [], last: true });
+    if (path === "/articles" || path === "/recurring-templates") return json({ content: [], last: true });
     if (path === "/posting-categories") {
       return json([
         { id: "16d04a28-b1d0-11e6-b4e8-8f6d5b2f9e0a", name: "Bürobedarf", type: "outgo", contactRequired: false, splitAllowed: true, groupName: "Büro" },
@@ -135,7 +135,10 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Übernahme (Postgres)", () => {
     const run = await lexoffice.latestImport();
     expect(run).toMatchObject({ id, status: "fertig" });
     expect(run!.progress).toMatchObject({ contacts: 1, contactsLinked: 1, listed: 3, imported: 2, files: 2 });
-    expect(run!.progress.failed).toEqual([expect.objectContaining({ number: "2023-4711", message: expect.stringContaining("500") })]);
+    expect(run!.progress.failed).toEqual([
+      expect.objectContaining({ number: "10308", message: expect.stringContaining("gehen an office@kindl.de, other@kindl.de") }),
+      expect.objectContaining({ number: "2023-4711", message: expect.stringContaining("500") }),
+    ]);
 
     const contacts = await sql`select name, lexoffice_id from contacts order by name`;
     expect(contacts.every((c) => c.lexoffice_id)).toBe(true);

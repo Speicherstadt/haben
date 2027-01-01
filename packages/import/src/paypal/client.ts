@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { networkErrorText } from "@haben/core";
+import { fetchWithTimeout, isTimeout, noAnswerText, REQUEST_TIMEOUT_MS } from "../fetch-timeout.ts";
 import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
 import { apiBetragInCent } from "../text.ts";
 
@@ -17,7 +17,7 @@ export type PayPalEnvironment = keyof typeof PAYPAL_HOSTS;
 
 /** Fehler beim Zugriff auf die PayPal-API */
 export class PayPalApiError extends Error {
-  /** HTTP-Status; 0 bei Netzwerkfehlern */
+  /** HTTP-Status; 0, wenn keiner vorliegt (Netzwerkfehler, Zeitgrenze) */
   readonly status: number;
   readonly path: string;
   constructor(message: string, status: number, path: string, options?: { cause?: unknown }) {
@@ -38,6 +38,8 @@ export interface PayPalClientOptions {
   now?: () => number;
   /** Für Tests injizierbar; Standard setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** Für Tests kürzer; Standard `REQUEST_TIMEOUT_MS` */
+  timeoutMs?: number;
 }
 
 /**
@@ -153,7 +155,7 @@ const MAX_PAGES = 10_000;
 const MAX_RETRIES = 3;
 
 const startOfDay = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 1000);
-const isoSeconds = (unix: number) => new Date(unix * 1000).toISOString().slice(0, 19) + "Z";
+const isoSeconds = (unix: number) => `${new Date(unix * 1000).toISOString().slice(0, 19)}Z`;
 
 export class PayPalClient {
   readonly #clientId: string;
@@ -162,6 +164,7 @@ export class PayPalClient {
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
   readonly #sleep: (ms: number) => Promise<void>;
+  readonly #timeoutMs: number;
   #token: { value: string; expiresAt: number } | null = null;
 
   constructor(options: PayPalClientOptions) {
@@ -172,6 +175,7 @@ export class PayPalClient {
     this.#fetch = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.#now = options.now ?? Date.now;
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.#timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
   /**
@@ -186,9 +190,10 @@ export class PayPalClient {
    * Alle Zeilen, die das Guthaben ändern (`balance_affecting_records_only=Y`), für die Tage `dateFrom` bis `dateTo`, über alle Fenster
    * und Seiten. Die API schneidet nach Zeitpunkt, Haben bucht nach dem Tag in der Zeitzone des Kontos (`eintraege.ts`): Der Client holt deshalb
    * einen Tag davor und zwei danach mit, die Auswahl trifft der Aufrufer. Ein Fenster ist höchstens 30 Tage lang; das Ende
-   * liegt nie nach jetzt. Eine Zeile, die auf zwei Seiten oder in zwei Fenstern steht, kommt einmal.
+   * liegt nie nach jetzt. Eine Zeile, die auf zwei Seiten oder in zwei Fenstern steht, kommt einmal. `eventCode` (`transaction_type`)
+   * beschränkt die Antwort auf einen Ereigniscode.
    */
-  async transactions(dateFrom: string, dateTo: string): Promise<PayPalTransaction[]> {
+  async transactions(dateFrom: string, dateTo: string, eventCode?: string): Promise<PayPalTransaction[]> {
     const end = Math.min(startOfDay(dateTo) + 2 * DAY, Math.floor(this.#now() / 1000));
     const all: PayPalTransaction[] = [];
     const seen = new Set<string>();
@@ -201,6 +206,7 @@ export class PayPalClient {
           end_date: isoSeconds(windowEnd),
           fields: "all",
           balance_affecting_records_only: "Y",
+          ...(eventCode ? { transaction_type: eventCode } : {}),
           page_size: String(PAGE_SIZE),
           page: String(page),
         });
@@ -263,13 +269,13 @@ export class PayPalClient {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       try {
-        response = await this.#fetch(`${this.#baseUrl}${path}`, init);
+        response = await fetchWithTimeout(this.#fetch, `${this.#baseUrl}${path}`, init, this.#timeoutMs);
       } catch (cause) {
-        if (attempt < MAX_RETRIES) {
+        if (attempt < MAX_RETRIES && !isTimeout(cause)) {
           await this.#sleep(backoff(attempt));
           continue;
         }
-        throw new PayPalApiError(`PayPal nicht erreichbar: ${networkErrorText(cause)}`, 0, path, { cause });
+        throw new PayPalApiError(noAnswerText("PayPal", cause), 0, path, { cause });
       }
       if (response.ok || (allow401 && response.status === 401)) return response;
       const body = await response.text().catch(() => "");

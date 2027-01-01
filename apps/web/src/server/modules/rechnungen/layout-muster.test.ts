@@ -1,4 +1,4 @@
-import { type RenderedSheet, type RenderJob, startvorlage } from "@haben/dokumente";
+import { type RenderedSheet, type RenderJob, RenderLimitError, RenderProcessError, startvorlage } from "@haben/dokumente";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -60,6 +60,30 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
     expect(renderer.render).toHaveBeenCalledOnce();
   });
 
+  it("gibt einem eigenen Layout, das sich selbst beschreibt, die ungespeicherte Wahl und setzt je Wahl neu (#1472)", async () => {
+    const werte = [
+      { id: "unten", name: "Unten" },
+      { id: "seite", name: "Seitlich" },
+    ];
+    const angabe = { logo: ["rechts"], optionen: [{ id: "fuss", name: "Fuß", werte }] };
+    const [row] = await sql<{ id: string }[]>`
+      insert into beleg_layouts (name, art, source, sha256, schema_version, packages, self_description)
+      values ('Hausstil', 'beleg', ${startvorlage("beleg")}, 'hausstil', 1, '[]'::jsonb, ${JSON.stringify(angabe)}::jsonb)
+      returning id`;
+    const { renderer, auftraege } = stub();
+    const ref = { kind: "eigen", id: row!.id } as const;
+    await layoutMuster(ref, undefined, renderer);
+    await layoutMuster(ref, { fuss: "seite" }, renderer);
+    expect(auftraege.map(({ data }) => (data as { look: object }).look)).toMatchObject([
+      { options: { fuss: "unten" }, logoPosition: "rechts" },
+      { options: { fuss: "seite" }, logoPosition: "rechts" },
+    ]);
+    // „Pakete neu laden“ liest die Angabe nach, der Quelltext bleibt gleich
+    await sql`update beleg_layouts set self_description = jsonb_set(self_description, '{logo}', '["links"]') where id = ${row!.id}`;
+    await layoutMuster(ref, undefined, renderer);
+    expect(auftraege.at(-1)!.data).toMatchObject({ look: { logoPosition: "links" } });
+  });
+
   it("zeigt PDF-Briefpapier im Muster eingebauter und eigener Layouts als Vorschau", async () => {
     const pdf = new Uint8Array(await readFile(new URL("../stammdaten/test-fixtures/briefpapier-a4.pdf", import.meta.url)));
     const { saveBackground, removeBackground } = await import("../stammdaten/background.ts");
@@ -117,6 +141,13 @@ describe.skipIf(!testDatabaseUrl)("Musteransicht der Layouts (Postgres, #2057)",
 
   it("meldet ein gelöschtes Layout", async () => {
     await expect(layoutMuster({ kind: "eigen", id: "00000000-0000-0000-0000-000000000000" }, undefined, stub().renderer)).rejects.toThrow(/gibt es nicht mehr/);
+  });
+
+  it("nennt beim eingebauten Layout die überschrittene Grenze, sonst nur, dass das PDF nicht betroffen ist", async () => {
+    const scheitert = (fehler: Error) => layoutMuster({ kind: "eingebaut", id: "standard" }, { logoSize: "l" }, { render: vi.fn().mockRejectedValue(fehler) });
+    await expect(scheitert(new RenderLimitError("Das Rendern hat das Speicherlimit von 1024 MB überschritten."))).rejects.toThrow(/Speicherlimit von 1024 MB/);
+    await expect(scheitert(new RenderLimitError("Das Rendern hat das Zeitlimit von 5 Sekunden überschritten."))).rejects.toThrow(/Zeitlimit von 5 Sekunden/);
+    await expect(scheitert(new RenderProcessError("Der Render-Prozess wurde unerwartet beendet."))).rejects.toThrow(/Das PDF ist davon nicht betroffen/);
   });
 
   it("setzt das echte Blatt des eingebauten Layouts mit Typst", async () => {

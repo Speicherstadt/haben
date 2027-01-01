@@ -1,14 +1,13 @@
-import { and, arrayOverlaps, eq, inArray, sql } from "drizzle-orm";
+import { and, arrayOverlaps, eq, inArray } from "drizzle-orm";
 import {
-  advanceCheckpoint,
-  batchFingerprint,
   classifyBatch,
   classifyMovements,
   eventKeyOf,
   type ImportBatch,
   type ImportMovement,
+  istBankgutschriftBewegung,
   type KnownMovement,
-  knownMovement,
+  LAUFENDE_REFERENZ,
   movementKey,
   parseDate,
   type ParsedStatement,
@@ -17,14 +16,16 @@ import {
   validateBatch,
   withDedupHashes,
 } from "@haben/import";
+import { inBloecken } from "../../db/in-bloecken.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { keineExterneQuelle } from "./abruf-bindung.ts";
-import { connectedRanges, cutoverFor, otherRanges } from "./andere-importe.ts";
+import { cutoverFor } from "./andere-importe.ts";
 import { type ImportResult, insertStatement, prepareStatement, statementResult } from "./statement-import.ts";
 import { BankError } from "./bank-error.ts";
 import { paypalDateiabgleich, paypalVerdachtSpeichern } from "./paypal-dateiabgleich.ts";
 import { recordDuplicateCandidates } from "./duplicate-scan.ts";
-import { type Linked, planRows } from "./import-batch-plan.ts";
+import { planRows } from "./import-batch-plan.ts";
+import { recordBatch } from "./import-batch-stand.ts";
 import { lockImportObservations, recordImportObservations } from "./import-observations.ts";
 
 /*
@@ -48,7 +49,7 @@ export const eventKey = eventKeyOf;
 
 export interface StoreBatchInput {
   batch: ImportBatch;
-  binding: Omit<SourceBinding, "cutoverDate">;
+  binding: Omit<SourceBinding, "cutoverDate" | "vorStichtag">;
   /** Derselbe Abruf als Kontoauszug: Zeitraum, Salden und Warnungen fürs Importprotokoll, Umsätze in Lieferreihenfolge */
   statement: ParsedStatement;
   /**
@@ -56,11 +57,18 @@ export interface StoreBatchInput {
    * Kennung undefined, dann erkennt Haben ihn wie bisher am Inhalt
    */
   eventOf: (t: ParsedTransaction) => string | undefined;
-  /** Prüfkennungen mehrdeutiger Enable-Banking-Zeilen; nie als Quellenidentität speichern. */
+  /** Prüfkennungen von Enable-Banking-Zeilen mit mehrdeutiger oder laufender Referenz; nie als Quellenidentität speichern. */
   fallbackEvents?: ReadonlySet<string>;
   source: { filename: string; sha256: string };
+  /** Bis hierhin ist die Quelle auch durch Abrufe ohne Lieferung vollständig abgerufen (#4137): Tage bis dahin sind keine Lücke */
+  coveredTo?: string;
   /** „Umsätze abrufen ab“ des Kontos; vor diesem Tag beginnt der Stichtag einer neuen Bindung nie */
   fetchFrom?: string;
+  /**
+   * Nur diese Umsätze eines Zeitraums nachholen (#2504): Für sie gilt der Stichtag nicht, und der Abrufstand der Quelle bleibt. Setzt
+   * nur `bankgutschriftenSpeichern` (paypal-nachholen.ts), das vorher auslässt, was schon da ist.
+   */
+  nachholen?: "bankgutschriften";
 }
 
 export interface BatchResult extends ImportResult {
@@ -122,18 +130,18 @@ async function sourceFor(tx: Tx, binding: StoreBatchInput["binding"], accountId:
  */
 export async function knownMovements(tx: Tx, source: { id: string }, binding: StoreBatchInput["binding"], movements: ImportMovement[]) {
   const ids = [...new Set(movements.map((m) => m.sourceEventId))];
-  const where = and(eq(schema.importMovements.sourceId, source.id), inArray(schema.importMovements.sourceEventId, ids));
-  const rows = ids.length === 0 ? [] : await tx.select().from(schema.importMovements).where(where);
-  const resolved =
-    ids.length === 0
-      ? []
-      : await tx
-          .select({ movementId: schema.importConflicts.movementId, conflict: schema.importConflicts, transactionId: schema.importResolutions.transactionId })
-          .from(schema.importConflicts)
-          .innerJoin(schema.importResolutions, eq(schema.importResolutions.conflictId, schema.importConflicts.id))
-          .innerJoin(schema.importMovements, eq(schema.importMovements.id, schema.importConflicts.movementId))
-          .where(where)
-          .orderBy(schema.importResolutions.createdAt);
+  const ausQuelle = (block: string[]) => and(eq(schema.importMovements.sourceId, source.id), inArray(schema.importMovements.sourceEventId, block));
+  const rows = await inBloecken(ids, (block) => tx.select().from(schema.importMovements).where(ausQuelle(block)));
+  // Alle Klärungen einer Bewegung stehen im selben Block, ihre Reihenfolge bleibt also
+  const resolved = await inBloecken(ids, (block) =>
+    tx
+      .select({ movementId: schema.importConflicts.movementId, conflict: schema.importConflicts, transactionId: schema.importResolutions.transactionId })
+      .from(schema.importConflicts)
+      .innerJoin(schema.importResolutions, eq(schema.importResolutions.conflictId, schema.importConflicts.id))
+      .innerJoin(schema.importMovements, eq(schema.importMovements.id, schema.importConflicts.movementId))
+      .where(ausQuelle(block))
+      .orderBy(schema.importResolutions.createdAt),
+  );
   const core = (r: { amount: number; currency: string; bookingDate: string; kind: string; details: string }): KnownMovement => ({
     core: { amount: r.amount as ImportMovement["amount"], currency: r.currency, bookingDate: r.bookingDate, kind: r.kind as ImportMovement["kind"] },
     details: r.details,
@@ -183,92 +191,6 @@ async function replayResult(tx: Tx, account: { id: string; name: string }, previ
   };
 }
 
-/** Lieferung, Abrufstand und Quellenidentitäten festhalten */
-async function recordBatch(
-  tx: Tx,
-  sourceId: string,
-  accountId: string,
-  validation: Extract<ReturnType<typeof validateBatch>, { ok: true }>,
-  importId: string,
-  linked: Linked[],
-  transactionIds: Map<string, string>,
-  ambiguousReferences: string[],
-) {
-  const { batch } = validation;
-  const parts = await tx
-    .select()
-    .from(schema.importBatches)
-    .where(and(eq(schema.importBatches.sourceId, sourceId), eq(schema.importBatches.fetchId, batch.part.fetchId)));
-  // max() übergeht Lieferungen ohne Stand; nach Sortierung kämen sie bei DESC zuerst
-  const [latest] = await tx
-    .select({ checkpoint: sql<string | null>`max(${schema.importBatches.checkpoint})::text` })
-    .from(schema.importBatches)
-    .where(eq(schema.importBatches.sourceId, sourceId));
-  // Tage anderer Importe (Datei, FinTS, Abruf vor der Bindung) holt der Folgeabruf nicht noch einmal (`followUpStart`); sie
-  // zählen als abgerufen, aber nur, soweit sie lückenlos an dieses Fenster anschließen
-  const files = connectedRanges(batch.coverage, await otherRanges(tx, accountId, importId)).map((r, i) => ({
-    coverage: r,
-    part: { fetchId: `andere-${i}`, index: 0, last: true },
-    blocking: 0,
-    conflict: false,
-  }));
-  const progress = advanceCheckpoint(latest?.checkpoint ?? undefined, [
-    ...parts.map((p) => ({
-      coverage: { from: p.coverageFrom, to: p.coverageTo },
-      part: { fetchId: p.fetchId, index: p.partIndex, last: p.partLast },
-      blocking: p.blocking,
-      ...(p.openFrom ? { openFrom: p.openFrom } : {}),
-      conflict: false,
-    })),
-    {
-      coverage: batch.coverage,
-      part: batch.part,
-      blocking: validation.blocking,
-      ...(validation.openFrom ? { openFrom: validation.openFrom } : {}),
-      conflict: false,
-    },
-    ...files,
-  ]);
-  const [stored] = await tx
-    .insert(schema.importBatches)
-    .values({
-      sourceId: sourceId,
-      idempotencyKey: batch.idempotencyKey,
-      fetchId: batch.part.fetchId,
-      partIndex: batch.part.index,
-      partLast: batch.part.last,
-      coverageFrom: batch.coverage.from,
-      coverageTo: batch.coverage.to,
-      blocking: validation.blocking,
-      openFrom: validation.openFrom ?? null,
-      fingerprint: batchFingerprint(batch),
-      ambiguousEntryReferences: ambiguousReferences.length > 0 ? ambiguousReferences : null,
-      bankImportId: importId,
-      checkpoint: progress.checkpoint ?? null,
-      complete: progress.complete,
-    })
-    .returning({ id: schema.importBatches.id });
-  if (linked.length > 0) {
-    await tx.insert(schema.importMovements).values(
-      linked.map(({ movement, hash, transactionId }) => ({
-        sourceId: sourceId,
-        batchId: stored!.id,
-        sourceEventId: movement.sourceEventId,
-        component: movement.component,
-        kind: movement.kind,
-        bookingDate: movement.bookingDate,
-        amount: movement.amount,
-        currency: movement.currency,
-        details: knownMovement(movement).details,
-        refs: movement.references,
-        transactionId: transactionId ?? transactionIds.get(hash!)!,
-      })),
-    );
-  }
-
-  return progress;
-}
-
 /** Eine bereits belegte Mehrdeutigkeit gilt auch beim späteren Einzelabruf derselben Quelle. */
 async function fallbackFor(tx: Tx, sourceId: string, input: StoreBatchInput, batch: ImportBatch) {
   const events = new Set(input.fallbackEvents);
@@ -286,6 +208,28 @@ async function fallbackFor(tx: Tx, sourceId: string, input: StoreBatchInput, bat
   return { events, labels, observed };
 }
 
+/** Vor dem Anlegen der Quellenbindung: Umsätze sperren, die schon vor ihr da waren und die der Abruf wiedererkennen könnte */
+async function vorErsterBindung(tx: Tx, accountId: string, { statement, binding, nachholen }: StoreBatchInput) {
+  // Das Nachholen setzte sonst einen Stichtag, der sich nie mehr ändern lässt, auf den Anfang seines Zeitraums
+  if (nachholen) throw new BankError("Nachholen geht erst nach einem gelungenen Abruf, der Umsätze übernommen hat.");
+  // Beim ersten Vertragsabruf wird die Quellenbindung selbst auditiert. Mögliche alte Umsätze vorher sperren; PayPal
+  // erkennt sie an der Kennung, auch an einem anderen Buchungstag.
+  const days = [...new Set(statement.transactions.map((row) => row.bookingDate).filter((day) => parseDate(day) === day))];
+  const paypal = binding.provider === "paypal" ? [...(await paypalDateiabgleich(tx, accountId, statement.transactions, "abruf")).values()] : [];
+  await lockImportObservations(tx, accountId, days, { alsoLock: paypal.flat() });
+}
+
+/** Die Lieferung nach dem Importvertrag, mit dem Stichtag der Quelle; beim Nachholen gilt er für Bankgutschriften nicht (#2504) */
+function gepruefteLieferung({ batch, binding, nachholen }: StoreBatchInput, cutoverDate: string | null) {
+  const validation = validateBatch(batch, {
+    ...binding,
+    ...(cutoverDate ? { cutoverDate } : {}),
+    ...(nachholen ? { vorStichtag: istBankgutschriftBewegung } : {}),
+  });
+  if (!validation.ok) throw new BankError(`Abruf nach dem Importvertrag abgelehnt: ${validation.problems.join(" ")}`);
+  return validation;
+}
+
 /**
  * Speichert eine Lieferung unter der Sperre des Kontos. Neue Bewegungen werden Umsätze, bekannte übersprungen, Umsätze
  * ohne stabile Kennung wie bisher über den Inhalt erkannt. Danach rückt der Abrufstand der Quelle vor.
@@ -300,16 +244,9 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
     binding,
     account.id,
     () => cutoverFor(tx, account.id, windowFrom, input.fetchFrom, statement.format === "vivid" ? "vivid" : "enablebanking"),
-    async () => {
-      // Beim ersten Vertragsabruf wird die Quellenbindung selbst auditiert. Mögliche alte Umsätze vorher sperren; PayPal
-      // erkennt sie an der Kennung, auch an einem anderen Buchungstag.
-      const days = [...new Set(statement.transactions.map((row) => row.bookingDate).filter((day) => parseDate(day) === day))];
-      const paypal = binding.provider === "paypal" ? [...(await paypalDateiabgleich(tx, account.id, statement.transactions, "abruf")).values()] : [];
-      await lockImportObservations(tx, account.id, days, { alsoLock: paypal.flat() });
-    },
+    () => vorErsterBindung(tx, account.id, input),
   );
-  const validation = validateBatch(input.batch, { ...binding, ...(source.cutoverDate ? { cutoverDate: source.cutoverDate } : {}) });
-  if (!validation.ok) throw new BankError(`Abruf nach dem Importvertrag abgelehnt: ${validation.problems.join(" ")}`);
+  const validation = gepruefteLieferung(input, source.cutoverDate);
   const { batch } = validation;
 
   const [previous] = await tx
@@ -338,22 +275,26 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
         events: ambiguity.events,
         accepted: new Set(validation.accepted.filter((m) => ambiguity.events.has(m.sourceEventId)).map((m) => m.sourceEventId)),
         stableIds: observedIds,
+        laufend: {
+          sourceId: source.id,
+          movements: new Map(
+            validation.accepted.filter((m) => LAUFENDE_REFERENZ.test(ambiguity.labels.get(m.sourceEventId) ?? "")).map((m) => [m.sourceEventId, m]),
+          ),
+        },
       }
     : undefined;
-  const { insert, linked, fileDays, observedHashes, paypalMatches, paypalObserved } = await planRows(
-    tx,
-    account.id,
-    source,
-    rows,
-    fresh,
-    input.eventOf,
-    statement.periodFrom,
-    fallback,
-  );
+  const {
+    insert,
+    linked,
+    fileDays,
+    observedHashes,
+    observedIds: weitere,
+    paypalMatches,
+  } = await planRows(tx, account.id, source, rows, fresh, input.eventOf, statement.periodFrom, fallback);
   const linkedIds = linked.flatMap((row) => (row.transactionId ? [row.transactionId] : []));
   const scanDays = fromEnableBanking ? [...new Set(insert.map((row) => row.bookingDate))] : [];
   const observed = await lockImportObservations(tx, account.id, scanDays, {
-    ids: fromEnableBanking || source.provider === "paypal" ? [...observedIds, ...linkedIds, ...paypalObserved] : [],
+    ids: fromEnableBanking || source.provider === "paypal" ? [...observedIds, ...linkedIds, ...weitere] : [],
     hashes: fromEnableBanking ? observedHashes : [],
     alsoLock: [...linkedIds, ...[...paypalMatches.values()].flat()],
   });
@@ -365,15 +306,15 @@ export async function storeBatch(tx: Tx, input: StoreBatchInput, accountId: stri
   ];
   const logged = { ...statement, warnings: [...statement.warnings, ...hints] };
   const { importId, transactionIds } = await insertStatement(tx, account.id, logged, input.source, insert, rows.length - insert.length);
-  const progress = await recordBatch(tx, source.id, account.id, validation, importId, linked, transactionIds, ambiguity.observed);
+  const gespeichert = { sourceId: source.id, accountId: account.id, importId, linked, transactionIds, ambiguousReferences: ambiguity.observed };
+  const progress = await recordBatch(tx, validation, gespeichert, input);
   for (const [hash, originals] of paypalMatches) {
     const id = transactionIds.get(hash);
     if (id) await paypalVerdachtSpeichern(tx, id, originals);
   }
   await recordImportObservations(tx, importId, observed);
   if (scanDays.length > 0) {
-    const stableIds = new Set(linked.flatMap(({ hash }) => (hash && transactionIds.has(hash) ? [transactionIds.get(hash)!] : [])));
-    await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()), stableIds);
+    await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()));
   }
 
   const result = await statementResult(tx, account, logged, continuity, insert.length, rows);

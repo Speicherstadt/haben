@@ -1,5 +1,6 @@
 import { type SQL, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { LEERRAUM, ohneUnsichtbaresSql } from "../../db/unsichtbar-sql.ts";
 
 /*
  * Lieferant und Rechnungsnummer zum Vergleich zweier Belege, in SQL. Beide Seiten gehen durch dieselbe Funktion, Spalten
@@ -27,12 +28,10 @@ const zumVergleich = (wert: Wert, vereinheitlichen: (kurz: SQL) => SQL): SQL => 
   return sql`case when length(${kurz}) > ${sql.raw(String(HOECHSTENS))} then ' ' || md5(${wert}) else ${vereinheitlichen(kurz)} end`;
 };
 
-/** Dieselben Zeichen wie `\s` in JavaScript (trim, ustIdVergleichbar), auch geschützte Leerzeichen aus PDF-Text */
-const LEERRAUM = " \t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+/** Auch ohne unsichtbare Zeichen aus PDF oder E-Rechnung: Mit ihnen sähe eine zweite Rechnung gleich aus und gälte als andere */
+const ohneLeerraum = (wert: SQL) => sql`regexp_replace(${ohneUnsichtbaresSql(wert)}, ${sql.raw(`'[${LEERRAUM}]'`)}, '', 'g')`;
 
-const ohneLeerraum = (wert: SQL) => sql`regexp_replace(${wert}, ${sql.raw(`'[${LEERRAUM}]'`)}, '', 'g')`;
-
-/** Rechnungsnummer ohne Groß-/Kleinschreibung und Leerzeichen */
+/** Rechnungsnummer ohne Groß-/Kleinschreibung, Leerzeichen und unsichtbare Zeichen */
 export const nummerZumVergleich = (wert: Wert): SQL => zumVergleich(wert, (kurz) => sql`lower(${ohneLeerraum(kurz)})`);
 
 /**
@@ -45,7 +44,7 @@ export type LieferantZumVergleich = Record<(typeof MERKMALE)[number], SQL>;
 export const lieferantZumVergleich = (l: Record<"supplierContactId" | "supplierUstId" | "supplierName", Wert>): LieferantZumVergleich => ({
   kontakt: sql`coalesce(${l.supplierContactId}::text, '')`,
   ustId: zumVergleich(l.supplierUstId, (kurz) => sql`upper(${ohneLeerraum(kurz)})`),
-  name: zumVergleich(l.supplierName, (kurz) => sql`lower(btrim(${kurz}, ${sql.raw(`'${LEERRAUM}'`)}))`),
+  name: zumVergleich(l.supplierName, (kurz) => sql`lower(btrim(${ohneUnsichtbaresSql(kurz)}, ${sql.raw(`'${LEERRAUM}'`)}))`),
 });
 
 /** Derselbe Lieferant: ein Merkmal ist gleich; ein leeres passt zu keinem */

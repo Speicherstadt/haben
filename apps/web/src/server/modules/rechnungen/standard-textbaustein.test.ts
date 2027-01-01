@@ -126,11 +126,10 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     expect((await standard())[alt.id]).toBeNull();
   });
 
-  it("lehnt einen Standard für einen Kunden und einen Kopftext für den Lieferschein ab", async () => {
+  it("lehnt einen Standard für einen Kunden ab", async () => {
     await expect(stammdaten.createTextBlock(actor, { name: "Kunde", kind: "kopf", text: "x", contactId, standardFuer: "rechnung" })).rejects.toThrow(
       /für alle Kunden/,
     );
-    await expect(baustein("kopf", "Lieferschein-Kopf", "lieferschein")).rejects.toThrow(/nur ein Fußtext/);
     expect(await sql`select id from text_blocks`).toHaveLength(0);
   });
 
@@ -197,7 +196,7 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     ]);
   });
 
-  it("Auftragsbestätigung nimmt ihren Standard nur ohne eigenen Text des Angebots, der Lieferschein beim Erzeugen", async () => {
+  it("Auftragsbestätigung nimmt ihren Standard auch vor dem Text des Angebots, der Lieferschein beim Erzeugen", async () => {
     const angenommen = async (intro: string) => {
       const draft = await invoices.createQuoteDraft(actor, { ...(await invoices.newQuoteDefaults("2026-11-02")), contactId, intro, lines });
       const angebot = await quotes.finalizeQuote(actor, draft.id);
@@ -207,15 +206,17 @@ describe.skipIf(!testDatabaseUrl)("Standard-Textbaustein je Belegart (Postgres, 
     const mitText = await angenommen("Einleitung des Angebots");
     const ohneText = await angenommen("");
     await baustein("kopf", "Vielen Dank für Ihren Auftrag {nummer}.", "auftragsbestaetigung");
+    await baustein("kopf", "Wie besprochen liefern wir:", "lieferschein");
     await baustein("fuss", "Ware vollständig erhalten:", "lieferschein");
     const eigene = pdfText((await docs.confirmationPdf(mitText.id)).pdf);
     const standard = pdfText((await docs.confirmationPdf(ohneText.id)).pdf);
     const lieferschein = pdfText((await lieferscheinZumAngebot(mitText.id)).pdf);
     if (eigene === null || standard === null || lieferschein === null) return; // ohne pdftotext nur die Erzeugung geprüft
-    // Entscheidung des Maintainers in #1576: Der eigene Text des Angebots geht vor
-    expect(eigene).toContain("Einleitung des Angebots");
-    expect(eigene).not.toContain(`Vielen Dank für Ihren Auftrag ${mitText.number}.`);
+    // Entscheidung des Maintainers in #4387, sie löst die aus #1576 ab: Der Standard der Belegart geht vor
+    expect(eigene).toContain(`Vielen Dank für Ihren Auftrag ${mitText.number}.`);
+    expect(eigene).not.toContain("Einleitung des Angebots");
     expect(standard).toContain(`Vielen Dank für Ihren Auftrag ${ohneText.number}.`);
+    expect(lieferschein).toContain("Wie besprochen liefern wir:");
     expect(lieferschein).toContain("Ware vollständig erhalten:");
   }, 60_000);
 

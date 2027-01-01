@@ -22,6 +22,7 @@ import type { openBooks } from "../buchhaltung/index.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { bankOpenAmountSql as openAmountSql } from "../../db/bank-open.ts";
 import {
+  type Ausfall,
   invoicePaymentPostingMode,
   invoiceTotalsById,
   lockInvoice,
@@ -142,7 +143,7 @@ type GesperrteRechnung = NonNullable<Awaited<ReturnType<typeof lockInvoice>>>;
  * Zeilen und Steueranteile einer Zahlung auf eine Rechnung (bei Rücklastschrift negativ), wie Bank und Lastschrift sie buchen;
  * `ausfall` wie in Buchungsoptionen
  */
-async function zahlungAufRechnung(tx: Tx, invoice: GesperrteRechnung, kontenrahmen: Kontenrahmen, amount: number, ausfall?: TaxShare[]) {
+async function zahlungAufRechnung(tx: Tx, invoice: GesperrteRechnung, kontenrahmen: Kontenrahmen, amount: number, ausfall?: Ausfall) {
   const totals = (await invoiceTotalsById([invoice.id], tx)).get(invoice.id)!;
   const { shares: taxShares, kost1 } = await zahlungMitAusbuchung(tx, invoice.id, totals, amount, ausfall);
   const mode = await invoicePaymentPostingMode(invoice, tx);
@@ -190,7 +191,7 @@ export type Zuordnungsziel = {
   loanPart?: DarlehenTeil;
   category?: DirektKategorie;
   taxRate?: number;
-  /** Eigenes Aufwandskonto der Ausgabe (#270); leer heißt Konto der Kategorie */
+  /** Eigenes Konto (#270, #1281, #3593); leer heißt das eingebaute Konto */
   ownAccountId?: string | null;
   directDebitItemId?: string;
   /** Rückzahlung einer Überzahlung (#2333) */
@@ -203,13 +204,13 @@ export type Zuordnungsziel = {
  */
 export interface Buchungsoptionen {
   ibanAmKontakt?: boolean;
-  /** Anteile des Rests, den derselbe Schritt nach einer erstatteten Korrektur ausbucht (ausfallNachErstattung) */
-  ausfall?: TaxShare[];
+  /** Der Rest, den derselbe Schritt nach einer erstatteten Korrektur ausbucht (ausfallNachErstattung) */
+  ausfall?: Ausfall | undefined;
 }
 
 /**
  * Zahlung auf eine Rechnung (auch Erstattung auf ein Storno): prüft den offenen Betrag und liefert die Zeilen. Mit
- * `ibanAmKontakt` (Standard) merkt sie sich die IBAN des Zahlers am Kontakt der Rechnung, wenn dort keine steht.
+ * `ibanAmKontakt` (Standard) merkt sie sich die IBAN des Zahlers am Kontakt der Rechnung, wenn dort keine steht und er kein Lieferant ist.
  */
 export async function invoiceBooking(
   tx: Tx,

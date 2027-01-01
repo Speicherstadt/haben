@@ -1,12 +1,16 @@
 import {
+  formatEuroKurz,
   FREQUENCY_START_MONTHS,
   KLEINUNTERNEHMER_OHNE_SATZ_4,
   MONTHS,
   neugruendungMonatlich,
   neugruendungNachSteuer,
   VAT_FREQUENCIES,
+  voranmeldungsGrenzen,
   VAT_FREQUENCY_LABEL,
   type VatFrequency,
+  ZM_JAHR_EU_BIS,
+  ZM_JAHR_UMSATZ_BIS,
 } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -15,11 +19,18 @@ import { useAction } from "../../lib/use-action.ts";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { saveVatFrequency, type getVatPeriod } from "../../server/functions/vat.ts";
 import { Field } from "../Field.tsx";
+import { Select } from "../Select.tsx";
 import { zeitraumKurz } from "./zeitraum-kurz.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
 
 type FrequencyOverviewData = Awaited<ReturnType<typeof getVatPeriod>>["frequency"];
 type StartMonth = (typeof FREQUENCY_START_MONTHS)[number];
+
+const ZM_WAHL = [
+  { value: "quartal", label: "vierteljährlich" },
+  { value: "jaehrlich", label: "jährlich", description: "§ 18a Abs. 9 UStG" },
+];
+const ZM_HINWEIS = `Jährlich geht nur bis ${formatEuroKurz(ZM_JAHR_UMSATZ_BIS)} Umsatz und bis ${formatEuroKurz(ZM_JAHR_EU_BIS)} an Unternehmer im EU-Ausland, im Vorjahr und voraussichtlich in diesem Jahr. Neue Fahrzeuge darfst du nicht dorthin liefern.`;
 
 /**
  * Warum es keinen Vorschlag gibt und welche Steuer dann zählt (§ 18 Abs. 2 UStG). Ist die Gründung bekannt, bleibt außer dem
@@ -77,8 +88,7 @@ function Vorschlag({ overview }: { overview: FrequencyOverviewData }) {
 }
 
 /**
- * Voranmeldungszeitraum eines Jahres (§ 18 Abs. 2 UStG), wie ihn das Finanzamt festgelegt hat, mit dem Vorschlag aus der
- * Steuer des Vorjahres. Ein Wechsel im Jahr geht nur ab einem Quartal.
+ * Voranmeldungszeitraum eines Jahres (§ 18 Abs. 2 UStG) mit Vorschlag aus der Steuer des Vorjahres. Ein Wechsel im Jahr geht nur ab einem Quartal.
  */
 export function VatFrequencyCard({ frequency: overview }: { frequency: FrequencyOverviewData }) {
   const router = useRouter();
@@ -86,21 +96,25 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
   const { busy, notice, run, setNotice } = useAction();
   const [frequency, setFrequency] = useState<VatFrequency>(overview.own.at(-1)?.frequency ?? overview.frequency);
   const [fromMonth, setFromMonth] = useState<StartMonth>(1);
+  const [zmJaehrlich, setZmJaehrlich] = useState(overview.zmJaehrlich);
   const { year } = overview;
+  // Die jährliche Meldung gilt nur für ein ganzes befreites Kalenderjahr; bei einem Wechsel im Jahr bleibt sie, wie sie ist
+  const zmWaehlbar = frequency === "keine" && fromMonth === 1;
 
   const source =
     overview.own.length > 0
       ? zeitraumKurz(overview)
-      : `${VAT_FREQUENCY_LABEL[overview.frequency]} (ohne eigene Einstellung für ${year}, ${overview.inherited ? "aus dem Vorjahr übernommen" : "wie bisher"})`;
+      : `${zeitraumKurz(overview)} (ohne eigene Einstellung für ${year}, ${overview.inherited ? "aus dem Vorjahr übernommen" : "wie bisher"})`;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run(async () => {
-      const result = await save({ data: { year, fromMonth, frequency } });
+      const result = await save({ data: { year, fromMonth, frequency, ...(zmWaehlbar && { zmJaehrlich }) } });
       await router.invalidate();
       const orphaned =
         result.orphanedDrafts.length > 0 ? ` Entwürfe, die nicht mehr dazu passen und sich nicht senden lassen: ${result.orphanedDrafts.join(", ")}.` : "";
-      setNotice({ tone: "ok", text: `Voranmeldungszeitraum ${year} gespeichert.${orphaned}` });
+      const text = [`Voranmeldungszeitraum ${year} gespeichert.${orphaned}`, ...result.zmGrenzen].join(" ");
+      setNotice({ tone: result.zmGrenzen.length > 0 ? "info" : "ok", text });
     });
   }
 
@@ -112,8 +126,8 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
       </p>
       <Vorschlag overview={overview} />
       <p className="small muted" style={{ margin: 0 }}>
-        Festgelegt wird der Zeitraum vom Finanzamt. Gesendete Voranmeldungen bleiben, wie sie sind; einen Wechsel im Jahr trägst du nur ein, wenn das Finanzamt
-        ihn festlegt.
+        Bei mehr als {formatEuroKurz(voranmeldungsGrenzen(year).monthlyAbove)} Steuer im Vorjahr gilt die monatliche Abgabe auch ohne Schreiben des Finanzamts.
+        Über eine Befreiung entscheidet das Finanzamt. Gesendete Voranmeldungen bleiben unverändert.
       </p>
       <div className="form-grid">
         <Field label="Zeitraum">
@@ -127,7 +141,10 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
             </select>
           )}
         </Field>
-        <Field label="Gilt ab">
+        <Field
+          label="Gilt ab"
+          hint={frequency === "keine" && !zmWaehlbar ? "Ob du die Zusammenfassende Meldung jährlich abgibst, änderst du nur mit „Gilt ab“ Januar." : undefined}
+        >
           {(control) => (
             <select {...control} value={fromMonth} onChange={(event) => setFromMonth(Number(event.target.value) as StartMonth)}>
               {FREQUENCY_START_MONTHS.map((m) => (
@@ -138,6 +155,13 @@ export function VatFrequencyCard({ frequency: overview }: { frequency: Frequency
             </select>
           )}
         </Field>
+        {zmWaehlbar && (
+          <Field label="Zusammenfassende Meldung" hint={ZM_HINWEIS} style={{ gridColumn: "1 / -1" }}>
+            {(control) => (
+              <Select {...control} value={zmJaehrlich ? "jaehrlich" : "quartal"} options={ZM_WAHL} onChange={(wahl) => setZmJaehrlich(wahl === "jaehrlich")} />
+            )}
+          </Field>
+        )}
       </div>
       <div className="actions">
         <button type="submit" className="btn" disabled={busy}>

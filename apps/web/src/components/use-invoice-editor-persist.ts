@@ -2,9 +2,10 @@ import { countsInTotal, keepLayout, TAX_TREATMENTS } from "@haben/core";
 import { deliveryAddressInput } from "./DeliveryAddressFields.tsx";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import type { FormEvent } from "react";
+import type { FormEvent, MouseEvent } from "react";
 import { downloadFrom } from "../lib/download.ts";
 import type { FestschreibBestaetigung } from "../lib/festschreib-bestaetigung.ts";
+import { mitVoranmeldungFrage } from "../lib/voranmeldung-rueckfrage.ts";
 import { finalizeInvoiceDraft } from "../server/functions/invoice-finalize.ts";
 import { removeInvoiceDraft, saveInvoiceDraft } from "../server/functions/invoices.ts";
 import { finalizeQuoteDraft, removeQuoteDraft, saveQuoteDraft } from "../server/functions/quotes.ts";
@@ -106,6 +107,7 @@ function useInvoiceEditorFinalize(
   const {
     anhangLaeuft,
     dirty,
+    festschreibenRef,
     id,
     initialId,
     pruefe,
@@ -120,10 +122,11 @@ function useInvoiceEditorFinalize(
     setUmsatzwarnung,
     shownVersion,
   } = editor;
-  const finalize = useServerFn(finalizeInvoiceDraft);
+  const finalize = mitVoranmeldungFrage(useServerFn(finalizeInvoiceDraft), "festschreiben", ({ status }) => status === "final");
   const finalizeQuote = useServerFn(finalizeQuoteDraft);
 
-  const onFinalize = () => {
+  const onFinalize = (event: MouseEvent<HTMLButtonElement>) => {
+    festschreibenRef.current = event.currentTarget;
     if (pruefe()) setConfirming(true);
   };
 
@@ -204,6 +207,7 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     bankverbindungId: lastschrift ? null : bankverbindungId || null,
     letterheadProfileId: editor.letterheadProfileId || null,
     issueDate,
+    dateOnFinalize: kind === "rechnung" && editor.dateOnFinalize,
     serviceFrom: serviceFrom || null,
     serviceTo: serviceTo || null,
     paymentTermDays: termValid ? term : initial.paymentTermDays,
@@ -236,13 +240,16 @@ export function draftInput(editor: InvoiceEditorFigures): DraftInput {
     paidVia: alreadyPaid ? paidVia : null,
     paidOn: alreadyPaid ? paidOn || null : null,
     // Unvollständige Positionen fallen weg, ihre Überschrift und Zwischensumme gehen an die Nachbarn (#2084)
-    lines: keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, kind: _kind, ...line }) => line),
+    // Bilder der Artikel gibt es nur im Angebot (#3342)
+    lines: keepLayout(parsed, (l) => l.valid).map(
+      ({ valid: _valid, discountError: _error, kind: _kind, imageSha256: _bild, hideImage: _ohneBild, ...line }) => line,
+    ),
   };
 }
 
 /** Entwurf eines Angebots: der Rechnungsentwurf ohne Zahlungsangaben, mit Gültigkeit und Zahlungsplan */
 export function quoteDraftInput(editor: InvoiceEditorFigures) {
-  const { parsed, plan, planInConfirmation, validUntil } = editor;
+  const { parsed, plan, planInConfirmation, validUntil, laufzeit } = editor;
   const {
     paymentTermDays: _term,
     skonto: _skonto,
@@ -260,12 +267,14 @@ export function quoteDraftInput(editor: InvoiceEditorFigures) {
     defaultKost2Id: _kost2,
     ...common
   } = draftInput(editor);
-  const quoteLines = keepLayout(parsed, (l) => l.valid).map(({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ...line }) => line);
+  const quoteLines = keepLayout(parsed, (l) => l.valid).map(
+    ({ valid: _valid, discountError: _error, kost1Id: _kost1, kost2Id: _kost2, ownAccountId: _konto, ...line }) => line,
+  );
   // Aus jeder Zeile des Plans entsteht eine Abschlagsrechnung; eine Anzahlung mit deutscher Umsatzsteuer gibt es in
   // Fremdwährung nicht (#516). Ohne deutsche Steuer bleibt der Plan.
   const germanVat =
     TAX_TREATMENTS[common.taxTreatment ?? "regulaer"].vatPayable &&
-    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null }) && line.taxRate > 0);
+    parsed.some((line) => line.valid && countsInTotal({ kind: line.kind ?? null, recurring: line.recurring }) && line.taxRate > 0);
   const rows = common.currency === "EUR" || !germanVat ? plan.rows : [];
-  return { ...common, lines: quoteLines, validUntil, paymentPlan: rows, paymentPlanInConfirmation: rows.length > 0 && planInConfirmation };
+  return { ...common, ...laufzeit, lines: quoteLines, validUntil, paymentPlan: rows, paymentPlanInConfirmation: rows.length > 0 && planInConfirmation };
 }

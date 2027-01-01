@@ -2,19 +2,26 @@ import { belegartWorte, formatEuro } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { DokumentFenster, useVorschauDaten, type useVorschauFenster } from "../../../components/DokumentVorschau.tsx";
 import { InvoiceStatus } from "../../../components/InvoiceStatus.tsx";
-import { PdfVorschau } from "../../../components/PdfVorschau.tsx";
+import { RechnungVorschau } from "../../../components/RechnungVorschau.tsx";
 import { KeineZahlung, ZahlungZeilen } from "../../../components/Zahlungen.tsx";
 import { formatSaetze } from "../../../lib/dokument-vorschau.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { zeigtZahlungskarte } from "../../../lib/invoice.ts";
-import { getInvoiceDetail, type getInvoices } from "../../../server/functions/invoices.ts";
-
-type Rechnung = Awaited<ReturnType<typeof getInvoices>>[number];
+import { getInvoiceDetail } from "../../../server/functions/invoices.ts";
+import type { Rechnungszeile } from "./-rechnungsliste-daten.ts";
 
 const ladeRechnung = (id: string) => getInvoiceDetail({ data: id });
 
 /** Das Fenster zu einer Rechnung der Liste (#2253) */
-export function RechnungFenster({ rechnungen, fenster, rolle }: { rechnungen: Rechnung[]; fenster: ReturnType<typeof useVorschauFenster>; rolle: string }) {
+export function RechnungFenster({
+  rechnungen,
+  fenster,
+  rolle,
+}: {
+  rechnungen: Rechnungszeile[];
+  fenster: ReturnType<typeof useVorschauFenster>;
+  rolle: string;
+}) {
   const invoice = rechnungen.find((r) => r.id === fenster.offen);
   if (!invoice) return null;
   return (
@@ -25,7 +32,7 @@ export function RechnungFenster({ rechnungen, fenster, rolle }: { rechnungen: Re
       titel={invoice.customer}
       dokument={
         invoice.number ? (
-          <PdfVorschau key={invoice.id} src={`/api/rechnung/${invoice.id}/pdf`} title={invoice.customer} />
+          <RechnungVorschau key={invoice.id} id={invoice.id} title={invoice.customer} fremd={invoice.uebernommen} nurXml={invoice.nurXml} />
         ) : (
           <p className="muted" style={{ margin: 0 }}>
             Ein Entwurf hat noch kein PDF.
@@ -39,7 +46,7 @@ export function RechnungFenster({ rechnungen, fenster, rolle }: { rechnungen: Re
   );
 }
 
-function RechnungAngaben({ invoice, rolle }: { invoice: Rechnung; rolle: string }) {
+function RechnungAngaben({ invoice, rolle }: { invoice: Rechnungszeile; rolle: string }) {
   const { daten, fehler } = useVorschauDaten(invoice.id, ladeRechnung, JSON.stringify(invoice));
   const { wort } = belegartWorte(invoice.documentType);
   return (

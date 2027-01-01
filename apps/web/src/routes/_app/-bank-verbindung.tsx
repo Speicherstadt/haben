@@ -34,7 +34,7 @@ export function useEnableBankingAbruf({
   sync: Sync;
   connecting: boolean;
   setConnecting: (v: boolean) => void;
-  /** Rückmeldung nach der Anmeldung bei der Bank aus der Adresse (abruf, meldung) */
+  /** Rückmeldung nach der Anmeldung bei der Bank aus der Adresse (abruf, meldung mit Siegel); ohne Text steht der allgemeine da */
   result: { ok: boolean; message: string } | null;
   /** Nach der Rückleitung: Die Zustimmung wartet auf die Wahl der Konten (wahl, meldung mit Hinweisen zu den Konten) */
   wahl: { id: string; hinweis: string | null } | null;
@@ -55,7 +55,7 @@ export function useEnableBankingAbruf({
   /** Schließt „Konten wählen“; die Wahl aus der Rückleitung fällt aus der Adresse, sonst käme sie beim Neuladen wieder */
   function wahlSchliessen() {
     setWaehlt(null);
-    if (wahl) void navigate({ search: (prev) => ({ ...prev, wahl: undefined, meldung: undefined }), replace: true });
+    if (wahl) void navigate({ search: (prev) => ({ ...prev, wahl: undefined, meldung: undefined, siegel: undefined }), replace: true });
   }
 
   const abrufen = (c: Verbindung, dazu?: boolean) =>
@@ -65,8 +65,9 @@ export function useEnableBankingAbruf({
         const r = await syncFn({ data: c.id });
         const ergebnis: Meldung = r.error ? { tone: "danger", text: r.error } : { tone: "ok", text: `${r.added} neue Umsätze.` };
         const luecken = r.gaps.map((text): Meldung => ({ tone: "danger", text }));
-        melden([ergebnis, ...luecken].map((m) => ({ ...m, text: mitBank(c.id, m.text) })));
-        await router.invalidate();
+        // Erst neu laden, dann melden: Gelingt der Abruf, fehlt der Knopf am Status, und den Fokus bekommt die Meldung
+        await router.invalidate({ sync: true });
+        melden([{ ...ergebnis, ...(!dazu && { fokus: true as const }) }, ...luecken].map((m) => ({ ...m, text: mitBank(c.id, m.text) })));
       },
       dazu,
     );
@@ -97,7 +98,7 @@ export function useEnableBankingAbruf({
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => void navigate({ search: (prev) => ({ ...prev, abruf: undefined, meldung: undefined }), replace: true })}
+            onClick={() => void navigate({ search: (prev) => ({ ...prev, abruf: undefined, meldung: undefined, siegel: undefined }), replace: true })}
           >
             Schließen
           </button>

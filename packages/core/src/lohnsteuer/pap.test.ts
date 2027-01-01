@@ -83,6 +83,28 @@ describe.each([
 });
 
 /**
+ * Altersentlastungsbetrag (ALTER1, AJAHR): 42 Fälle für 2025 und 2026, Abruf vom 30.12.2026 bei den Schnittstellen beider
+ * Jahre wie oben, Eingaben in Haben-Einheiten. Alle Steuerklassen und Lohnzahlungszeiträume, Jahre der Tabelle an ihren
+ * Knicken (auch vor 2005), Löhne unter und über dem Höchstbetrag, Sachsen, privat versichert, Soli.
+ */
+const BMF_ALTER: (Abruf & { jahr: 2025 | 2026 })[] = JSON.parse(
+  readFileSync(new URL("../../test-fixtures/lohnsteuer/bmf-altersentlastung.json", import.meta.url), "utf8"),
+);
+
+describe("lohnsteuer mit Altersentlastungsbetrag gegen den BMF-Steuerrechner", () => {
+  it.each(BMF_ALTER.map((fall) => [fall.jahr, JSON.stringify(fall.eingabe), fall] as const))("%i %s", (jahr, _, { eingabe, LSTLZZ, SOLZLZZ, BK }) => {
+    expect(lohnsteuer(jahr, eingabe)).toEqual({ ok: true, LSTLZZ, SOLZLZZ, BK });
+  });
+
+  it("senkt die Steuer gegenüber demselben Fall ohne ihn", () => {
+    for (const { jahr, eingabe, LSTLZZ } of BMF_ALTER) {
+      const ohne = lohnsteuer(jahr, { ...eingabe, ALTER1: 0, AJAHR: 0 });
+      expect(ohne.ok && ohne.LSTLZZ, JSON.stringify(eingabe)).toBeGreaterThan(LSTLZZ);
+    }
+  });
+});
+
+/**
  * Querprobe mit dem Paket lohnsteuer-bmf 2026.3 (PyPI, MIT, L1nch-lab/lohnsteuer-bmf), `berechne_lohnsteuer_pap`.
  * Die Fälle stehen mit der Antwort des BMF auch in `bmf-2026-abruf.json` (die ersten neun); hier bleibt die
  * Jahressteuer als zweite, unabhängige Rechnung: Gesellschafter-Geschäftsführer ohne Renten- und

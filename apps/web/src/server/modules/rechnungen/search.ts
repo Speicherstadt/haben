@@ -10,7 +10,8 @@ import { fundstelleFeld, volltextMuster } from "../../db/volltext.ts";
 import { today } from "../../today.ts";
 import { dunningsFor } from "./dunning.ts";
 import { invoiceListFields, invoiceListQuery, withListStatus } from "./invoices.ts";
-import { replacedBySql } from "./quotes-read.ts";
+import { geltendeMahnungen } from "./mahnstufe.ts";
+import { einmaligSql, recurringIdSql, replacedBySql } from "./quotes-read.ts";
 import { deliveryNotesPart } from "./search-delivery-notes.ts";
 import { recurringInvoicesPart } from "./search-recurring.ts";
 import { invoiceFundstelle, invoiceTextIds, quoteFundstelle, quoteTextIds } from "./search-volltext.ts";
@@ -41,6 +42,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
     unaccentIlike(invoices.buyerOrderReference, pattern),
     unaccentIlike(invoices.sellerOrderReference, pattern),
     unaccentIlike(sql`${invoices.buyer} ->> 'name'`, pattern),
+    unaccentIlike(sql`${invoices.buyer} -> 'empfaenger' ->> 'name'`, pattern),
     range !== null ? rechnungGrossPasst(range) : undefined,
     queryDate !== null ? eq(invoices.issueDate, queryDate) : undefined,
   );
@@ -70,12 +72,32 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
       const dunnings = await dunningsFor(hits.map((hit) => hit.id));
       return {
         hits: hits.map(
-          ({ id, number, customer, gross, issueDate, status, kind, documentType, listStatus, dueDate, paid, open, settledOn, cancelledBy, correctsNumber }) => {
-            const dunning = dunnings.find((entry) => entry.invoiceId === id);
+          ({
+            id,
+            number,
+            customerLabel,
+            gross,
+            issueDate,
+            status,
+            kind,
+            documentType,
+            listStatus,
+            dueDate,
+            raten,
+            paid,
+            open,
+            settledOn,
+            cancelledBy,
+            correctsNumber,
+          }) => {
+            const [dunning] = geltendeMahnungen(
+              { dueDate, raten },
+              dunnings.filter((entry) => entry.invoiceId === id),
+            );
             return {
               id,
               number,
-              customer,
+              customer: customerLabel,
               gross,
               issueDate,
               status,
@@ -83,6 +105,7 @@ function invoicesPart(query: Lookup, { includeDrafts }: { includeDrafts: boolean
               documentType,
               listStatus,
               dueDate,
+              raten: raten && { stand: raten.stand },
               paid,
               open,
               settledOn,
@@ -129,6 +152,9 @@ function quotesPart(query: Lookup, limit: number) {
       decision: quotes.decision,
       invoiceId: quotes.invoiceId,
       replacedBy: replacedBySql,
+      recurrence: quotes.recurrence,
+      recurringId: recurringIdSql,
+      ...einmaligSql,
       invoiceNumber: sql<string | null>`(select i.number from invoices i where i.id = ${quotes.invoiceId})`,
       contactName: schema.contacts.name,
       buyerName: sql<string | null>`${quotes.buyer} ->> 'name'`,

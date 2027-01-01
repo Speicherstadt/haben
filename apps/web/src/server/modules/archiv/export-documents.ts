@@ -8,6 +8,7 @@ import { inVorlageSql } from "../../db/vorlagegrundlage.ts";
 import { loadOwnAccountNumbers } from "../eigene-konten/index.ts";
 import { csv, type CsvValue, iso, money } from "./csv.ts";
 import { positionenDatei, privatanteilSpalte } from "./export-belegpositionen.ts";
+import { hospitalityFiles, type BelegImArchiv } from "./export-bewirtung.ts";
 import { EXTENSIONS, safeName, uniquePath } from "./export-paths.ts";
 import { RECHNUNGSVERRECHNUNGEN_HEADER, rechnungsVerrechnungenFuerArchiv, VERRECHNUNGEN_HEADER, verrechnungenFuerArchiv } from "./export-verrechnung.ts";
 import type { ArchiveFile } from "./export-zip.ts";
@@ -86,9 +87,11 @@ export async function* documentFiles(
   const usedDocumentPaths = new Set<string>();
   const documentPaths = new Map<string, string>();
   const documentRows: CsvValue[][] = [];
+  const imArchiv: BelegImArchiv[] = [];
   for (const doc of documents) {
     const ext = EXTENSIONS[doc.mimeType] ?? "bin";
     const path = uniquePath(usedDocumentPaths, `belege/${doc.day}_${safeName(doc.supplierName)}_${doc.id.slice(0, 8)}.${ext}`);
+    imArchiv.push({ id: doc.id, lockedAt: doc.lockedAt, path });
     let bytes: Buffer | null = null;
     try {
       bytes = await loadFile(doc.sha256);
@@ -107,6 +110,7 @@ export async function* documentFiles(
     compress: true,
   };
   yield await positionenDatei(documents, splits, amountsByDocument, ownNumbers);
+  yield* hospitalityFiles(imArchiv, problems);
   yield* settlementFiles(year, documentPaths, invoiceNumbers);
   return documentPaths;
 }

@@ -1,4 +1,5 @@
 import type { FormattedTextRun } from "@haben/core";
+import { type Language, texts } from "./i18n.ts";
 
 /** Das gesetzte Blatt ist ein Bild; was darauf steht, bekommen Screenreader aus denselben Daten als Text */
 export interface SheetTextPart {
@@ -23,6 +24,8 @@ interface SheetLine {
   /** Angebot: optionale oder alternative Position, zählt nicht zur Summe (#358) */
   kind?: string;
   description: string;
+  /** Angebot: Bild des Artikels unter der Bezeichnung (#3342) */
+  image?: string;
   detailFormatted?: FormattedTextRun[] | null;
   discount?: string | null;
   quantity: string;
@@ -51,8 +54,12 @@ export interface SheetData {
   totals?: { rows: Row[]; gross: Row; included?: { label: string; rows: Row[] } | null } | null;
   taxNote?: string | null;
   payment?: string | null;
+  /** Beschriftung am QR-Code des Zahlungslinks (#1912) */
+  paymentLinkLabel?: string | null;
   noteFormatted?: FormattedTextRun[] | null;
   plan?: { title: string; rows: { label: string; due: string; share: string; amount: string }[] } | null;
+  /** Angebot: Summen der laufenden Positionen (#4218) */
+  recurring?: { title: string; rows: Row[]; gross: Row; term: string | null } | null;
   footer: string[][];
   legal?: string | null;
 }
@@ -61,7 +68,7 @@ const plain = (runs: FormattedTextRun[] | null | undefined) => runs?.map((run) =
 const row = ({ label, value }: Row) => `${label}: ${value}`;
 const filled = (lines: (string | null | undefined)[]) => lines.filter((line): line is string => Boolean(line?.trim()));
 
-export function sheetText(data: SheetData): SheetTextPart[] {
+export function sheetText(data: SheetData, language?: Language): SheetTextPart[] {
   const parts: SheetTextPart[] = [
     { part: "kopf", lines: filled([data.senderLine, ...data.recipient, data.title, data.reference, ...data.meta.map(row), plain(data.introFormatted)]) },
     {
@@ -80,6 +87,7 @@ export function sheetText(data: SheetData): SheetTextPart[] {
         ...filled([
           line.kindLabel ?? line.tag,
           line.kind ? data.labels?.notInTotal : null,
+          line.image ? texts(language).image : null,
           plain(line.detailFormatted),
           line.discount,
           plain(line.textAfterFormatted),
@@ -89,19 +97,21 @@ export function sheetText(data: SheetData): SheetTextPart[] {
     },
     {
       part: "summen",
-      lines: data.totals
+      lines: (data.totals
         ? [
             ...data.totals.rows.map(row),
             row(data.totals.gross),
             ...(data.totals.included ? [data.totals.included.label, ...data.totals.included.rows.map(row)] : []),
           ]
-        : [],
+        : []
+      ).concat(data.recurring ? [data.recurring.title, ...data.recurring.rows.map(row), row(data.recurring.gross), ...filled([data.recurring.term])] : []),
     },
     {
       part: "hinweise",
       lines: filled([
         data.taxNote,
         data.payment,
+        data.paymentLinkLabel,
         ...(data.plan ? [data.plan.title, ...data.plan.rows.map((r) => `${r.label}, ${r.due}, ${r.share}, ${r.amount}`)] : []),
         plain(data.noteFormatted),
       ]),
@@ -124,6 +134,7 @@ export interface DunningSheetData {
   rows: Row[];
   total: Row;
   payment: string;
+  paymentLinkLabel?: string | null;
   closingFormatted: FormattedTextRun[];
   greeting: string;
   footer: string[][];
@@ -139,7 +150,7 @@ export function dunningSheetText(data: DunningSheetData): SheetTextPart[] {
     },
     { part: "positionen", lines: data.invoices.map((i) => filled([i.number, i.date, i.due, i.open]).join(" ")) },
     { part: "summen", lines: [...data.rows.map(row), row(data.total)] },
-    { part: "hinweise", lines: filled([data.payment, plain(data.closingFormatted), data.greeting]) },
+    { part: "hinweise", lines: filled([data.payment, data.paymentLinkLabel, plain(data.closingFormatted), data.greeting]) },
     { part: "fuss", lines: filled([...data.footer.flat(), data.legal]) },
   ];
   return parts.filter((part) => part.lines.length > 0);

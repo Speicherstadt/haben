@@ -1,6 +1,9 @@
-/** Grenzen der Dauer je E2E-Projekt in der CI, geprüft von e2e/dauer-reporter.ts; warum und was bei Überschreitung zu tun ist: docs/entwicklung.md, Ende-zu-Ende-Tests */
+/** Grenzen der Dauer je E2E-Projekt in der CI, geprüft von e2e/dauer-reporter.ts; warum und was bei Überschreitung zu tun ist: docs/entwicklung-e2e.md, Ende-zu-Ende-Tests */
 
-/** Grenze in Sekunden für jedes Projekt ohne eigenen Eintrag: 5 Minuten Budget des Teils abzüglich Serverstart */
+import { MIT_DATEN } from "./durchlaeufe.ts";
+import { BUDGET_TEIL } from "./zuschnitt.ts";
+
+/** Grenze in Sekunden für jedes Projekt ohne eigenen Eintrag: Ein einzelnes Projekt soll nicht die Dauer seines Teils bestimmen */
 export const DAUER_GRENZE = 240;
 
 /**
@@ -8,14 +11,8 @@ export const DAUER_GRENZE = 240;
  * Runner, bei schon geteilten der höchste Wert seit der Teilung. Ein Eintrag wird nur kleiner oder fällt weg.
  */
 export const DAUER_AUSNAHMEN: Readonly<Record<string, number>> = {
-  "rechnungen-kontakte": 360,
-  "rechnungen-angebote": 350,
   "belege-steuern-erklaerungen": 340,
-  "rechnungen-artikel": 320,
-  "mit-daten": 280,
-  "mit-daten-2": 280,
-  "mit-daten-3": 280,
-  "mit-daten-4": 280,
+  "rechnungen-angebote": 260,
 };
 
 /** Ein Test, wie der Reporter ihn sieht: Projekt, Beginn und Dauer in Millisekunden */
@@ -32,7 +29,12 @@ export interface ProjektDauer {
   grenze: number;
 }
 
+/**
+ * Die Tests der Gruppen von „mit-daten“ laufen auf allen Workern nebeneinander, zusammen mit den anderen Projekten des
+ * Teils. Wie lange eine Gruppe braucht, hängt deshalb an ihren Nachbarn; für sie gilt das Budget des ganzen Teils.
+ */
 export function grenzeFuer(projekt: string): number {
+  if ((MIT_DATEN as readonly string[]).includes(projekt)) return BUDGET_TEIL;
   return DAUER_AUSNAHMEN[projekt] ?? DAUER_GRENZE;
 }
 

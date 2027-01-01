@@ -1,4 +1,4 @@
-import { dauerfristActive, formatEuro, periodLabel, ustVorauszahlungImVorjahr, type Cents, type VatPeriod, kalenderjahrZeitraum } from "@haben/core";
+import { dauerfristActiveAt, formatEuro, periodLabel, ustVorauszahlungImVorjahr, type Cents, type VatPeriod, kalenderjahrZeitraum } from "@haben/core";
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadDauerfrist } from "../umsatzsteuer/index.ts";
@@ -116,7 +116,7 @@ export async function vorauszahlungenImJanuar(jahr: number, q: Db | Tx): Promise
     const imVorjahr = ustVorauszahlungImVorjahr({
       buchungstag: r.bookingDate,
       zeitraum,
-      dauerfrist: dauerfristActive(dauerfrist, r.year),
+      dauerfrist: dauerfristActiveAt(dauerfrist, zeitraum),
       abfluss: r.umsatz < 0,
     });
     return {

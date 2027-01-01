@@ -35,10 +35,12 @@ function detail(overrides: Record<string, unknown> = {}): Detail {
     amounts: [{ taxRate: 1900, net: 10_000, tax: 1_800, vorsteuerAnteil: null, originalNet: null, originalTax: null }],
     positionen: [{ category: "software", ownAccountId: null, description: "", taxRate: 1900, net: 10_000, tax: 1_800, originalNet: null }],
     lautBeleg: null,
+    bewirtung: { fassungen: [], ich: "Max Mustermann" },
     issues: [],
     suppliers: [],
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
   } as unknown as Detail;
 }

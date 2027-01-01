@@ -84,3 +84,35 @@ export const SV_2026: SvJahr = {
     minijobU2: `${MINIJOB_ZENTRALE_2026}: Umlage 2 (U2) 0,22 %; Satz der Knappschaft-Bahn-See, nicht im Gesetz`,
   },
 };
+
+const MINIJOB_ZENTRALE_KV_2027 =
+  "Minijob-Zentrale, Pauschalbeitrag zur Krankenversicherung 2027 (https://magazin.minijob-zentrale.de/minijob-pauschalbeitrag-zur-krankenversicherung-2027/)";
+const ARBEITGEBERVERSICHERUNG = "https://www.arbeitgeberversicherung.de/DE";
+
+/** Werte 2027. Anders als 2026: Minijobgrenze, Krankenversicherung und Insolvenzgeldumlage; die übrigen gelten weiter. */
+export const SV_2027: SvJahr = {
+  jahr: 2027,
+  werte: {
+    rv: 1860,
+    insolvenzgeld: 12,
+    geringfuegigkeitsgrenze: 633_00,
+    minijobKv: 1750,
+    minijobRvAg: 1500,
+    minijobRvMindestbemessung: 175_00,
+    minijobPauschsteuer: 200,
+    minijobU1: 80,
+    minijobU2: 22,
+  },
+  quellen: {
+    rv: "Bekanntmachung der Beitragssätze in der allgemeinen Rentenversicherung und der knappschaftlichen Rentenversicherung für das Jahr 2027 vom 8.12.2026, BGBl. 2026 I Nr. 375: „weiterhin … 18,6 Prozent“",
+    insolvenzgeld:
+      "§ 360 SGB III in der Fassung ab 01.01.2027: 0,12 % (Art. 1 Nr. 49a des Gesetzes zur Modernisierung und Digitalisierung der Arbeitsförderung vom 21.12.2026, BGBl. 2026 I Nr. 411); Art. 2 Nr. 1b setzt ab 01.01.2028 wieder 0,15 %",
+    geringfuegigkeitsgrenze: `§ 8 Abs. 1a SGB IV (${GII}/sgb_4/__8.html): Mindestlohn 14,60 € × 130 / 3 = 632,67 €, auf volle Euro aufgerundet 633 €; bekannt gemacht vom BMAS, BAnz AT 20.11.2025 B1`,
+    minijobKv: `§ 249b Satz 1 SGB V in der Fassung ab 01.01.2027 (Art. 1 Nr. 64 des GKV-Beitragssatzstabilisierungsgesetzes vom 24.7.2026, BGBl. 2026 I Nr. 228): allgemeiner Beitragssatz (§ 241 SGB V, 14,6 %) zuzüglich durchschnittlicher Zusatzbeitragssatz (§ 242a SGB V, 2027 2,9 %), zusammen 17,5 %; BMG, Mitteilung vom 30.10.2026 (https://www.bundesgesundheitsministerium.de/presse/pressemitteilungen/zusatzbeitragssatz-gkv-2027-festgelegt.html), ${MINIJOB_ZENTRALE_KV_2027}`,
+    minijobRvAg: `§ 168 Abs. 1 Nr. 1b SGB VI (15 %, Rest trägt der Versicherte) und § 172 Abs. 3 SGB VI bei Befreiung (${GII}/sgb_6/__168.html)`,
+    minijobRvMindestbemessung: `§ 163 Abs. 8 SGB VI: „mindestens jedoch der Betrag in Höhe von 175 Euro“ (${GII}/sgb_6/__163.html)`,
+    minijobPauschsteuer: `§ 40a Abs. 2 EStG: „Pauschsteuersatz in Höhe von insgesamt 2 Prozent“ (${GII}/estg/__40a.html); 5 % stehen nur im Entwurf des Einkommensteuerreformgesetzes 2027 (Stand 30.12.2026 nicht beschlossen)`,
+    minijobU1: `Arbeitgeberversicherung der Knappschaft-Bahn-See, Umlagesatz U1 2027 0,80 % (${ARBEITGEBERVERSICHERUNG}/UmlageVerfahrenU1/U1_Umlagesatz/node); nicht im Gesetz`,
+    minijobU2: `Arbeitgeberversicherung der Knappschaft-Bahn-See, Umlagesatz U2 2027 0,22 % (${ARBEITGEBERVERSICHERUNG}/UmlageverfahrenU2/U2_Umlagesatz/node); nicht im Gesetz`,
+  },
+};

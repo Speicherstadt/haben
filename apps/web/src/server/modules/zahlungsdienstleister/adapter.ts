@@ -56,7 +56,7 @@ export interface Lieferung {
   hinweise: string[];
   /** Meldungen zur Lieferung (Warnungen des Auszugs, nicht Unterstütztes); nur, wenn sie gespeichert wird */
   meldungen: string[];
-  /** Gibt es nichts zu speichern (auch nichts Abgelehntes), legt die Anbindung keine Lieferung an */
+  /** Gibt es nichts zu speichern (auch nichts Abgelehntes), legt die Anbindung keine Lieferung an; das Fenster gilt als vollständig abgerufen */
   leer: boolean;
   /** Adapter-eigener Stand für den nächsten Start, etwa der Tag einer ausstehenden Zahlung */
   offenSeit?: string | null;
@@ -89,6 +89,8 @@ export interface PspAdapter<Zugang = unknown, Config = unknown> {
   zugangName: string;
   /** Hinweis zur config, etwa dass ein Zugang nur Testdaten liefert; null ohne Hinweis */
   configHinweis?(config: Config): string | null;
+  /** Hinweis, wenn das Konto beim Anbieter nur Testdaten liefert, sonst null; allein an der Kennung, die an der Quelle bleibt (#4175) */
+  testHinweis?(accountId: string): string | null;
   felder: AdapterFeld[];
   /** Schritte der Einrichtung; fehlt: STANDARD_SCHRITTE */
   schritte?: readonly AdapterSchritt[];
@@ -112,6 +114,13 @@ export interface PspAdapter<Zugang = unknown, Config = unknown> {
   fenster(fetchFrom: string, now: Date): Fenster;
   /** Holt die Bewegungen eines Fensters beim Anbieter und macht daraus eine Lieferung */
   holen(zugang: Zugang, config: Config, fenster: Fenster & { accountId: string; now: Date }): Promise<Lieferung>;
+  /** Gutschriften vom Bankkonto für einen Zeitraum nachholen (#2504); fehlt bei Anbietern, die keine kennen */
+  bankgutschriften?: {
+    /** So viele Tage reichen die Umsätze beim Anbieter zurück */
+    rueckblickTage: number;
+    /** Wie `holen`, aber nur Bankgutschriften */
+    holen(zugang: Zugang, config: Config, fenster: Fenster & { accountId: string; now: Date }): Promise<Lieferung>;
+  };
   /** Erster Tag des nächsten Abrufs nach einem erfolgreichen; `fetchFrom` ist der Stand vor dem Abruf */
   naechsterStart(stand: Fenster & { fetchFrom: string }, now: Date, lieferung: Lieferung): string;
   /** Stand nach einem fehlgeschlagenen Abruf: der bisherige, oder der Beginn des Fensters */

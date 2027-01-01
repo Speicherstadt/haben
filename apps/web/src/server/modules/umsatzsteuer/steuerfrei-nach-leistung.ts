@@ -1,8 +1,18 @@
-import { nachKost1, periodRange, STEUERFREI_NACH_LEISTUNG, type Cents, type TaxTreatment, type VatPeriod, type Versteuerung } from "@haben/core";
+import {
+  nachKost1,
+  periodRange,
+  STEUERFREI_NACH_LEISTUNG,
+  type Cents,
+  type TaxTreatment,
+  type VatPeriod,
+  type Versteuerung,
+  kaeuferAnzeige,
+} from "@haben/core";
 import { and, eq, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import {
   anzahlungenBisZurRueckzahlung,
+  anzahlungenNachLeistung,
   anzahlungsAbzuege,
   invoiceTaxReader,
   nachLeistungBisZurRueckzahlung,
@@ -29,7 +39,7 @@ import type { RevenueSource } from "./vat-figures.ts";
  * Übergang wie bei #1228: Das gilt nur für Ketten, deren Rechnung das Kennzeichen exempt_rule trägt (beim Festschreiben
  * gesetzt). Vorher festgeschriebene Ketten zählen samt Zahlungen und Anzahlungen weiter wie gebucht; so ändert sich keine
  * gesendete Voranmeldung, und kein Umsatz fehlt in allen (Entscheidung in #1771). Aus Lexoffice übernommene Rechnungen
- * tragen kein Kennzeichen: Bei Ist hatte das Quellprogramm sie noch nicht gemeldet, die Zahlung zählt (umsatzsteuer.md).
+ * tragen kein Kennzeichen: Bei Ist hatte das Quellprogramm sie noch nicht gemeldet, die Zahlung zählt (umsatzsteuer-rundung.md).
  */
 
 const steuerfrei = (t: TaxTreatment) => STEUERFREI_NACH_LEISTUNG.includes(t);
@@ -56,6 +66,12 @@ const beiIstZaehlt: Zaehlt = async (r, taxes) => {
   return anfang !== null && (await taxes.companyMode(anfang)) === "ist" && (await taxes.invoicePostingAllowed(r));
 };
 
+/** Rechnungen, Stornos und Korrekturen im Zeitraum ihrer Leistung und Ausbuchungen, wenn ihre Kette in einem Jahr nach Ist beginnt */
+export const steuerfreieNachLeistung = async (period: VatPeriod, q: Db | Tx): Promise<RevenueSource[]> => [
+  ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+  ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+];
+
 /**
  * Gehaltene Minderungen: bei Ist alle. Bei Soll die Voranmeldung nur die der abgezogenen Anzahlungen, den Rest bucht das
  * Journal; der Bericht je KOST1 auch dort alle aus dem Bestand und zieht dafür die Journalzeilen je Gruppe ab (#484)
@@ -73,8 +89,11 @@ async function gehalten(period: VatPeriod, q: Db | Tx, jeKost1: boolean): Promis
   );
 }
 
-/** Bei Soll: die abgezogenen Anzahlungen einer Schlussrechnung (und ihres Stornos) an deren Tag in der Voranmeldung */
-async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | Tx): Promise<RevenueSource[]> {
+/**
+ * Bei Soll: die abgezogenen Anzahlungen einer Schlussrechnung (und ihres Stornos) an deren Tag in der Voranmeldung. Den Rest bucht das
+ * Journal schon je KOST1; darum trägt jede Quelle im Bericht je Betrieb die Teile der Anzahlungen allein (anzahlungenNachLeistung).
+ */
+async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | Tx, jeKost1: boolean): Promise<RevenueSource[]> {
   const { start, end } = periodRange(period);
   const i = schema.invoices;
   const l = schema.invoiceLines;
@@ -103,15 +122,16 @@ async function anzahlungenDerSchlussrechnungBeiSoll(period: VatPeriod, q: Db | T
   for (const { rechnung: r } of kandidaten) {
     const abzug = abzuege.get(r.id) ?? 0;
     if (abzug === 0 || (await taxes.companyMode(await taxes.original(r))) !== "soll" || !(await taxes.invoicePostingAllowed(r))) continue;
-    // Derselbe Tag wie die Buchung der Schlussrechnung (invoiceVatDate), beim Storno sein Datum
-    const date = r.kind === "rechnung" ? await taxes.date(r) : r.issueDate;
+    // Derselbe Tag wie die Buchung der Schlussrechnung oder ihres Stornos (invoiceVatDate)
+    const date = await taxes.date(r);
     if (date < start || date >= end) continue;
     result.push({
+      ...(jeKost1 && { kost1Teile: await anzahlungenNachLeistung(q, r.id) }),
       type: "invoice",
       date,
       invoiceId: r.id,
       number: r.number ?? "",
-      customer: r.buyer?.name ?? "",
+      customer: kaeuferAnzeige(r.buyer),
       treatment: r.taxTreatment,
       exemptionReason: r.exemptionReason,
       rate: 0,
@@ -140,14 +160,13 @@ async function kettenNachLeistung(revenue: readonly RevenueSource[], q: Db | Tx)
 
 /**
  * Die Quellen, die Kz 43 und 48 im Zeitraum der Leistung zum Journal dazurechnen; beiIstZaehlt nimmt nur Belege, deren Kette in einem Jahr nach Ist beginnt.
- * Nur der Bericht je Betrieb (`jeKost1`) lässt die gehaltenen Minderungen je KOST1 teilen.
+ * Nur der Bericht je Betrieb (`jeKost1`) lässt die gehaltenen Minderungen und die abgezogenen Anzahlungen je KOST1 teilen.
  */
 async function neueQuellen(period: VatPeriod, ist: boolean, q: Db | Tx, jeKost1 = false): Promise<RevenueSource[]> {
   return [
-    ...(await rechnungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
-    ...(await ausbuchungenNachLeistung(period, STEUERFREI_NACH_LEISTUNG, beiIstZaehlt, q)),
+    ...(await steuerfreieNachLeistung(period, q)),
     ...(await gehalten(period, q, jeKost1)),
-    ...(ist ? [] : await anzahlungenDerSchlussrechnungBeiSoll(period, q)),
+    ...(ist ? [] : await anzahlungenDerSchlussrechnungBeiSoll(period, q, jeKost1)),
   ];
 }
 
@@ -160,7 +179,7 @@ const alleSaetze = async (q: Db | Tx, invoiceId: string, ohneVerrechnung: boolea
  * ihrer Rechnung, geteilt nach deren Erlösen je KOST1 (nachKost1, rechnungKost1Gewichte). Der Umsatz einer Rechnung (und
  * einer Korrektur, mit ihren eigenen Zeilen) teilt nach ihren Erlösen ohne spätere Verrechnungen, denn er zählt im Monat der
  * Leistung und ändert sich nicht mehr; Ausbuchungen betreffen den Rest und teilen nach den Erlösen abzüglich der Verrechnungen.
- * Gehaltene Minderungen tragen ihre Teile selbst (`kost1Teile`, gehalteneMinderungen).
+ * Gehaltene Minderungen und bei Soll die abgezogenen Anzahlungen tragen ihre Teile selbst (`kost1Teile`).
  * Ohne KOST1 an den Erlösen der Rechnung steht der Teil bei `null`.
  */
 export async function steuerfreiNachLeistungJeKost1(period: VatPeriod, versteuerung: Versteuerung, q: Db | Tx): Promise<Map<string | null, Teil>> {

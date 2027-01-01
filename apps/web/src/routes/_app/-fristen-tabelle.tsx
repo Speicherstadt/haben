@@ -20,11 +20,13 @@ const ART: Record<Frist["art"], { name: string; klartext: string; aktionen?: rea
   kapest: { name: "Kapitalertragsteuer", klartext: "Steuer auf Gewinnausschüttungen anmelden und zahlen", aktionen: ["Abgabe", "Zahlung"] },
   lsta: { name: "Lohnsteuer", klartext: "Lohnsteuer deiner Mitarbeiter anmelden und zahlen", aktionen: ["Abgabe", "Zahlung"] },
   lstb: { name: "Lohnsteuerbescheinigung", klartext: "Jahresbescheinigung über den Lohn je Mitarbeiter", aktionen: ["Abgabe"] },
+  hinterlegung: { name: "Jahresabschluss", klartext: "Jahresabschluss hinterlegen oder offenlegen", aktionen: ["Abgabe"] },
   erklaerung: { name: "Erklärung", klartext: "Steuererklärung für das ganze Jahr", aktionen: ["Abgabe"] },
-  vorauszahlung: { name: "Vorauszahlung", klartext: "Einkommensteuer im Voraus zahlen", aktionen: ["Zahlung"] },
+  vorauszahlung: { name: "Vorauszahlung", klartext: "Steuer für das laufende Jahr im Voraus zahlen", aktionen: ["Zahlung"] },
   einspruch: { name: "Einspruch", klartext: "Einspruch gegen einen Bescheid einlegen" },
   zertifikat: { name: "Zertifikat", klartext: "Zertifikat für das Senden an ELSTER erneuern" },
-  zugang: { name: "Anbieterfreigabe", klartext: "Freigabe zum Abruf beim Zahlungsdienstleister erneuern" },
+  zugang: { name: "Kontoabruf", klartext: "Freigabe zum Abruf bei der Bank oder beim Zahlungsdienstleister erneuern" },
+  vertrag: { name: "Vertrag", klartext: "Letzter Tag, an dem sich ein Vertrag kündigen lässt" },
   sv: { name: "Sozialversicherung", klartext: "Beiträge und Meldungen für Mitarbeiter an die Sozialversicherung", aktionen: ["Abgabe"] },
 };
 
@@ -69,11 +71,11 @@ function FristZeile({ frist, today, inSerie }: { frist: Frist; today: string; in
     <Zeile frist={frist} today={today} inSerie={inSerie}>
       <span className="fristen-titel">
         <a href={frist.link}>{titel}</a>
-        {/* Die Voranmeldung kehrt ständig wieder und ist im Seitenkopf erklärt */}
-        {!VORANMELDUNG.test(frist.titel) && (
+        {/* Die Voranmeldung kehrt ständig wieder und ist im Seitenkopf erklärt; Kleinunternehmer brauchen den Grund */}
+        {(frist.grund || !VORANMELDUNG.test(frist.titel)) && (
           <Erklaerung name={`Erklärung zu ${titel}`}>
             {ART[frist.art].klartext}
-            {frist.detail && `: ${frist.detail}`}
+            {frist.detail && `: ${frist.grund ?? frist.detail}`}
           </Erklaerung>
         )}
       </span>

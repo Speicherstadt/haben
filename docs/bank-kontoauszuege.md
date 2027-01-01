@@ -14,20 +14,22 @@ Den Kontoauszug deiner Bank oder deines Zahlungsdienstleisters lädst du zu den 
 
 Zum Zeitraum zeigt Haben die Umsätze des Kontos:
 
-- Die Umsätze mit Buchungstag im Zeitraum sind vorgewählt, bestätigte [Dubletten](bank.md#dubletten) nicht.
+- Die Umsätze mit Buchungstag im Zeitraum sind vorgewählt, bestätigte [Dubletten](bank-dubletten.md#dubletten) nicht.
 - Umsätze bis zehn Tage davor und danach lassen sich dazunehmen, etwa wenn die Bank sie auf diesem Auszug führt.
 - Ein Umsatz steht auf höchstens einem Auszug, dieselbe Datei ebenso.
+
+Ein Skript lädt Auszüge über die [REST-API](api-kontoauszuege.md) hoch; sie landen als Entwurf ohne Umsätze. Öffnest du einen Entwurf ohne Umsätze, sind die im Zeitraum vorgewählt wie beim Hochladen.
 
 Gehen die Salden nicht auf, sagt Haben das: Anfangssaldo plus gewählte Umsätze gegen den Endsaldo, und der Anfangssaldo gegen den Endsaldo des unmittelbar davor endenden Auszugs. Der Hinweis sperrt nichts.
 
 ## Festschreiben und stornieren
 
-Ein Entwurf lässt sich ändern und löschen. **Festschreiben** sperrt Datei, Angaben und Umsätze und versiegelt den Auszug ([Unveränderbarkeit](buchhaltung.md#gobd-unveränderbarkeit-in-der-datenbank)). Ein Fehler wird nicht geändert: **Stornieren** kennzeichnet den Auszug als storniert, er bleibt samt Datei stehen, und seine Umsätze und die Datei sind für einen neuen Auszug frei.
+Ein Entwurf lässt sich ändern und löschen. **Festschreiben** sperrt Datei, Angaben und Umsätze und versiegelt den Auszug ([Unveränderbarkeit](buchhaltung-unveraenderbar.md)). Ein Fehler wird nicht geändert: **Stornieren** kennzeichnet den Auszug als storniert, er bleibt samt Datei stehen, und seine Umsätze und die Datei sind für einen neuen Auszug frei.
 
-Ein Konto mit einem Entwurf oder einem festgeschriebenen, nicht stornierten Auszug lässt sich nicht [ausschließen](bank.md#fremdes-konto-ausschließen).
+Ein Konto mit einem Entwurf oder einem festgeschriebenen, nicht stornierten Auszug lässt sich nicht [ausschließen](bank-konto-entfernen.md#fremdes-konto-ausschließen).
 
 ## Wo du den Auszug wiederfindest
 
 - Am Umsatz steht unter **Kontoauszug** der Auszug, auf dem er liegt.
 - In der Umsatzliste schränkt der Filter **Ohne Auszug** auf Umsätze ein, die noch auf keinem stehen. Der Filter für den Stand gilt weiter: Für alle, auch zugeordnete, wähle **Alle**.
-- Im [Jahresarchiv](exporte.md) liegen die Dateien mit der Zuordnung zu den Umsätzen. Der DATEV-Export enthält sie nicht.
+- Im [Jahresarchiv](exporte-inhalt-buchungen.md) liegen die Dateien mit der Zuordnung zu den Umsätzen. Der DATEV-Export enthält sie nicht.

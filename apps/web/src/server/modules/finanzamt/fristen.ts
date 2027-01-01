@@ -6,11 +6,13 @@ import { euerAbgegebeneJahre } from "../auswertungen/index.ts";
 import { gbrGewstPflicht } from "../jahreserklaerung/index.ts";
 import { openAppealDeadlines } from "./postfach.ts";
 import { loadActiveCertificate } from "../elster/index.ts";
+import { vertragsFristen } from "./fristen-vertraege.ts";
 import { zugangsFristen } from "./fristen-zugaenge.ts";
-import { ersterBuchungsmonat, loadDauerfrist, loadFrequencies } from "../umsatzsteuer/index.ts";
+import { ersterBuchungsmonat, ladeSelbstGeschuldet, loadDauerfrist, loadFrequencies } from "../umsatzsteuer/index.ts";
 import {
   type Kontext,
   erklaerungFristen,
+  hinterlegungFristen,
   kapestFristen,
   lohnFristen,
   sondervorauszahlungFristen,
@@ -19,7 +21,20 @@ import {
   zmFristen,
 } from "./fristen-arten.ts";
 
-export type FristArt = "ustva" | "zm" | "kapest" | "lsta" | "lstb" | "erklaerung" | "vorauszahlung" | "einspruch" | "zertifikat" | "sv" | "zugang";
+export type FristArt =
+  | "ustva"
+  | "zm"
+  | "kapest"
+  | "lsta"
+  | "lstb"
+  | "erklaerung"
+  | "hinterlegung"
+  | "vorauszahlung"
+  | "einspruch"
+  | "zertifikat"
+  | "sv"
+  | "zugang"
+  | "vertrag";
 
 export interface Frist {
   /** stabil je Dokument (Bereitstellung), nicht je Steuerfall; dient auch als UID im Kalender */
@@ -29,10 +44,14 @@ export interface Frist {
   datum: string;
   titel: string;
   detail: string;
+  /** Warum die Voranmeldung hier nötig ist, obwohl sie es sonst nicht wäre; steht auch im Detail, die Seite zeigt nur ihn */
+  grund?: string;
   /** erledigt/offen, wo Haben es weiß; hinweis bei Zahlungen, die Haben nicht nachverfolgt */
   status: "offen" | "erledigt" | "hinweis";
   /** Seite in Haben, auf der sich die Frist erledigen lässt */
   link: string;
+  /** Nur bei Art `vertrag`: Name der Vorlage und letzter Tag der Laufzeit, zu dem gekündigt wird */
+  vertrag?: { name: string; ende: string };
 }
 
 const TAG = 86_400_000;
@@ -44,7 +63,7 @@ const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:0
  * Voranmeldung, Erklärung oder E-Bilanz, sobald sie echt übermittelt oder außerhalb von Haben abgegeben und hier vermerkt ist.
  */
 export async function listFristen(today: string): Promise<Frist[]> {
-  const [company, certificate, appeals, start, sentReturns, sentJahreserklaerungen, euerJahre, ebilanzVermerkt] = await Promise.all([
+  const [company, certificate, appeals, start, sentReturns, sentJahreserklaerungen, euerJahre, abschlussVermerke] = await Promise.all([
     loadCompany(),
     loadActiveCertificate(),
     openAppealDeadlines(today),
@@ -56,9 +75,10 @@ export async function listFristen(today: string): Promise<Frist[]> {
       .where(and(inArray(schema.annualSubmissions.kind, ["send", "vermerk"]), eq(schema.annualSubmissions.ok, true))),
     // Die Anlage EÜR mit Betrieben ist erst mit der Abgabe jedes Betriebs erledigt (#484)
     euerAbgegebeneJahre(),
-    // Die E-Bilanz, außerhalb von Haben übermittelt, steht als Vermerk zum Jahresabschluss da (#2174)
-    db.select({ year: schema.abschlussVermerke.year }).from(schema.abschlussVermerke).where(eq(schema.abschlussVermerke.art, "ebilanz")),
+    // Die E-Bilanz, außerhalb von Haben übermittelt, und die Hinterlegung stehen als Vermerk zum Jahresabschluss da (#2174)
+    db.select({ year: schema.abschlussVermerke.year, art: schema.abschlussVermerke.art }).from(schema.abschlussVermerke),
   ]);
+  const vermerkt = (art: "ebilanz" | "hinterlegung") => abschlussVermerke.filter((v) => v.art === art).map((v) => v.year);
   const sentAnnual = [...sentJahreserklaerungen.filter((s) => s.form !== "euer"), ...[...euerJahre].map((year) => ({ form: "euer" as const, year }))];
   const bis = shift(today, 365);
   // Erledigtes der letzten 60 Tage zur Übersicht, Offenes ohne Grenze
@@ -71,13 +91,15 @@ export async function listFristen(today: string): Promise<Frist[]> {
     company,
     relevant: (datum: string, offen: boolean) => (datum >= seit || offen) && datum <= bis,
     kleinunternehmerAm: await kleinunternehmerHistory(),
+    selbstGeschuldet: await ladeSelbstGeschuldet(),
   };
   const [frequencies, dauerfrist] = await Promise.all([loadFrequencies(), loadDauerfrist()]);
   const fristen: Frist[] = [
     ...ustvaFristen(c, sentReturns, frequencies, dauerfrist),
     ...sondervorauszahlungFristen(c, frequencies, dauerfrist),
     ...(await zmFristen(c)),
-    ...(await jahresfristen(c, [...sentAnnual, ...ebilanzVermerkt.map(({ year }) => ({ form: "ebilanz", year }))])),
+    ...(await jahresfristen(c, [...sentAnnual, ...vermerkt("ebilanz").map((year) => ({ form: "ebilanz", year }))])),
+    ...hinterlegungFristen(c, vermerkt("hinterlegung")),
     ...vorauszahlungFristen(c),
     ...(await kapestFristen(c)),
     ...(await lohnFristen(c)),
@@ -107,9 +129,12 @@ export async function listFristen(today: string): Promise<Frist[]> {
     });
   }
 
-  fristen.push(...(await zugangsFristen(bis)));
+  fristen.push(...(await zugangsFristen(bis)), ...(await vertragsFristen(today, bis)));
   return fristen.sort((a, b) => a.datum.localeCompare(b.datum) || a.titel.localeCompare(b.titel));
 }
+
+/** Vertragsfristen, Freigaben zum Kontoabruf und die Hinterlegung (HGB) sind keine Steuerfristen; danach heißen Kalender und Mail */
+export const istSteuerfrist = (frist: Frist) => !["vertrag", "zugang", "hinterlegung"].includes(frist.art);
 
 /**
  * Überfällige Fristen für „Zu erledigen“ auf der Übersicht (#2103), wie auf der Seite Fristen (`fristUeberfaellig`), ohne
@@ -140,7 +165,7 @@ export function fristenToIcs(fristen: Frist[], baseUrl: string, now = new Date()
     "VERSION:2.0",
     "PRODID:-//Haben//Fristen//DE",
     "CALSCALE:GREGORIAN",
-    "X-WR-CALNAME:Haben Steuerfristen",
+    `X-WR-CALNAME:Haben ${fristen.every(istSteuerfrist) ? "Steuerfristen" : "Fristen"}`,
     "X-PUBLISHED-TTL:PT6H",
   ];
   for (const frist of fristen.filter((f) => f.status !== "erledigt")) {
@@ -155,6 +180,7 @@ export function fristenToIcs(fristen: Frist[], baseUrl: string, now = new Date()
       `SUMMARY:${textWert(frist.titel)}`,
       `DESCRIPTION:${textWert(frist.detail)}`,
       `URL:${baseUrl}${frist.link}`,
+      ...(frist.art === "vertrag" ? ["CATEGORIES:Vertragsfrist"] : []),
       "TRANSP:TRANSPARENT",
       "BEGIN:VALARM",
       "ACTION:DISPLAY",

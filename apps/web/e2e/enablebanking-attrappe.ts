@@ -17,7 +17,7 @@ export type EbKonto = { key: string; iban?: string; produkt?: string; bezeichnun
 export type EbBank = { name: string; tage: number; konten: EbKonto[] };
 
 type Freigabe = { bank: EbBank; bis: string; state: string };
-type Sitzung = { bank: EbBank; bis: string; konten: Map<string, EbKonto>; widerrufen: boolean };
+type Sitzung = { bank: EbBank; bis: string; konten: Map<string, EbKonto>; widerrufen: boolean; gestoert: boolean };
 type Antwort = { status: number; inhalt?: object; html?: string; ziel?: string };
 /** `anfrage` steht danach in `anfragen` */
 type Beantwortet = { anfrage: string; antwort: Antwort };
@@ -29,10 +29,11 @@ const pem = (schluessel: KeyObject) => schluessel.export({ type: "pkcs8", format
 const schluesselpaar = () => generateKeyPairSync("rsa", { modulusLength: 2048 });
 
 /**
- * Welchen Status und Text Enable Banking zu einem Fehler nennt, ist nicht am Original geprüft. Haben liest `message` und hält bei
- * den Umsätzen 401 und 403 für eine abgelaufene oder widerrufene Zustimmung (bank-sync.ts)
+ * Welchen Status Enable Banking zu einem Fehler nennt, ist nicht am Original geprüft; 401 zu EXPIRED_SESSION steht in seiner FAQ
+ * (https://enablebanking.com/docs/faq/). Haben übersetzt `error` und den Status, `message` zeigt es nicht, und hält bei den Umsätzen
+ * 401 und 403 für eine abgelaufene oder widerrufene Zustimmung (bank-sync.ts)
  */
-const fehler = (status: number, message: string): Antwort => ({ status, inhalt: { code: status, message } });
+const fehler = (status: number, message: string, error?: string): Antwort => ({ status, inhalt: { code: status, message, error } });
 
 /** Prüft Verfahren, Unterschrift, Anwendung und Laufzeit. Höchstens 24 Stunden sind eine Annahme; Haben nimmt eine Stunde */
 function angemeldet(anmeldung: string, anwendung: string, schluessel: KeyObject): boolean {
@@ -152,7 +153,7 @@ function sitzungenMitKonten() {
     anlegen({ bank, bis }: Freigabe): Antwort {
       const id = randomUUID();
       const konten = new Map(bank.konten.map((konto) => [randomUUID(), konto]));
-      sitzungen.set(id, { bank, bis, konten, widerrufen: false });
+      sitzungen.set(id, { bank, bis, konten, widerrufen: false, gestoert: false });
       const accounts = [...konten].map(([uid, k]) => ({
         uid,
         account_id: { iban: k.iban ?? null },
@@ -175,7 +176,8 @@ function sitzungenMitKonten() {
       const sitzung = [...sitzungen.values()].find((s) => s.konten.has(uid));
       const k = sitzung?.konten.get(uid);
       if (!k || sitzung?.widerrufen || Date.parse(sitzung!.bis) <= Date.now())
-        return { anfrage: `${art} ${k?.key ?? "unbekannt"} ohne gültige Sitzung`, antwort: fehler(401, "Session is expired") };
+        return { anfrage: `${art} ${k?.key ?? "unbekannt"} ohne gültige Sitzung`, antwort: fehler(401, "Session is expired", "EXPIRED_SESSION") };
+      if (sitzung!.gestoert) return { anfrage: `${art} ${k.key} gestört`, antwort: fehler(500, "Bank nicht erreichbar") };
       return art === "transactions" ? umsaetze(k, suche) : { anfrage: `Kontostand ${k.key}`, antwort: { status: 200, inhalt: saldenAntwort(k) } };
     },
   };
@@ -234,6 +236,10 @@ export async function enableBankingAttrappe(einstellung: Einstellung) {
     /** Der Nutzer widerruft die Freigabe im Online-Banking: Ihre Sitzungen gelten nicht mehr */
     widerrufen(bank: string) {
       for (const s of sitzungen.values()) if (s.bank.name === bank) s.widerrufen = true;
+    },
+    /** Fällt die Bank aus, beantwortet Enable Banking Umsätze und Kontostand ihrer Konten mit einem Fehler */
+    stoeren(bank: string, gestoert: boolean) {
+      for (const s of sitzungen.values()) if (s.bank.name === bank) s.gestoert = gestoert;
     },
     schliessen: () => new Promise((resolve) => server.close(resolve)),
   };

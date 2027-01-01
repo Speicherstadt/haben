@@ -41,6 +41,7 @@ describe("Angriff auf den Dateinamen (reine Logik)", () => {
       expect(name).toMatch(/^Rechnung-RE-2026-001/);
       expect(name.endsWith(`.${extension}`)).toBe(true);
       expect(name).not.toMatch(/[\\/:*?"<>|\r\n\t]/);
+      expect(name).not.toMatch(/[\p{Cc}\p{Bidi_Control}]/u);
       expect(bytes(name)).toBeLessThanOrEqual(200);
       // Kein halbes Surrogatpaar: encodeURIComponent würfe sonst beim Download
       expect(() => encodeURIComponent(name)).not.toThrow();
@@ -218,7 +219,7 @@ describe.skipIf(!testDatabaseUrl)("Angriff auf den Dateinamen (Download, E-Mail,
       expect(mails[0]!.toString("latin1").split("\r\n\r\n")[0]).not.toMatch(/^(Bcc|Cc):/im);
 
       // Archiv: genau eine Datei, ein Zusatzfeld, der Platzhalter bleibt ein Pfadsegment
-      expect((await lauf.deliverInvoices(actor, true)).uebertragen).toBe(1);
+      expect((await lauf.deliverDocuments(actor, true)).uebertragen).toBe(1);
       const [anfrage] = anfragen;
       const form = await new Response(new Uint8Array(anfrage!.body), { headers: { "content-type": anfrage!.type } }).formData();
       expect([...form.keys()].sort()).toEqual(["datei", "pfad"]);

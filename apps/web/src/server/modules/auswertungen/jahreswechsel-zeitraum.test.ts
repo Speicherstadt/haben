@@ -9,7 +9,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
  * Voranmeldung und EÜR über den Jahreswechsel 2026/2027 (#542, #1116, docs/adr/journal-als-quelle.md): Umsätze ohne Steuer, Abschlags- und Schlussrechnung, vierteljährliche Abgabe, Dauerfristverlängerung
  * und die berichtigte Voranmeldung für Dezember 2026, erstellt im Januar 2027. Erwartet nach dem Gesetz, von Hand gerechnet:
  * - Kz 21 (§ 13b Abs. 1, 5 UStG, § 18b Satz 1 Nr. 2 UStG), Kz 41 (§ 18b Satz 1 Nr. 1, Satz 2 UStG) und Kz 45 nach
- *   Rechnungsdatum auch bei Ist (DATEV-Dok. 1080673, docs/umsatzsteuer.md „Umsätze ohne Steuer“); Kz 43 und 48 auch bei Ist im
+ *   Rechnungsdatum auch bei Ist (DATEV-Dok. 1080673, docs/umsatzsteuer-ohne-steuer.md „Umsätze ohne Steuer“); Kz 43 und 48 auch bei Ist im
  *   Monat der Leistung (Anleitung zur UStVA 2026, #1312).
  * - Ein Quartal umfasst seine drei Monate (§ 18 Abs. 2 Satz 1 UStG).
  * - Kz 39 nur in der letzten Voranmeldung des Jahres (§ 48 Abs. 4 UStDV); die Sondervorauszahlung ist in der EÜR gezahlte
@@ -261,8 +261,8 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: Umsätze ohne Steuer
 
       it(`Dauerfristverlängerung: Kz 39 im Dezember 2026 und 2027, Zahllast Dezember und Sondervorauszahlung 2027 im Februar gezahlt (${fall})`, async () => {
         await reset(versteuerung, kontenrahmen);
-        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 50_000 });
-        await dauerfrist.saveDauerfrist(actor, { year: 2027, active: true, sondervorauszahlung: 60_000 });
+        await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 50_000, fromMonth: null });
+        await dauerfrist.saveDauerfrist(actor, { year: 2027, active: true, sondervorauszahlung: 60_000, fromMonth: null });
         const inv = await rechnung("2026-12-01", 1_000_000);
         await zahlung({ invoiceId: inv.id }, "15.12.26", "11.900,00");
         // Dezember: 1.900,00 € Umsatzsteuer abzüglich 500,00 € Sondervorauszahlung

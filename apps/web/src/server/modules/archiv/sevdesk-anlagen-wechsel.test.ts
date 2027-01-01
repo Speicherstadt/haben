@@ -153,8 +153,11 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen beim Wechsel mitten im Jahr 
     await company("SKR04", "ist");
     expect(await anlagen.previewSevdeskAssets(STICHTAG, "2099-12-30")).toEqual(await anlagen.previewSevdeskAssets(STICHTAG, null));
     // Ob ID_A übernehmbar ist, hängt vom vorgeschlagenen Stichtag und damit vom heutigen Tag ab; abgelehnt wird der gewählte nicht
-    const result = await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [{ sevId: "ID_A", kind: null }], "2099-12-30").catch((e: Error) => e.message);
-    expect(result).not.toMatch(/Stichtag liegt vor heute/);
+    const meldung = await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [{ sevId: "ID_A", kind: null }], "2099-12-30").then(
+      ({ created }) => `${created} übernommen`,
+      (e: Error) => e.message,
+    );
+    expect(meldung).not.toMatch(/Stichtag liegt vor heute/);
   });
 
   it("Wechsel zum 1. Januar: alles aus 2026 als Beleg in Haben", async () => {

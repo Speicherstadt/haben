@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, testDatabaseUrl } from "../../test-db.ts";
+import { nachts, paarweise } from "../../test-kombinationen.ts";
 import { actor, firma, umgebung, type Zeile } from "./test-korrektur-ausbuchung.ts";
 import { neuerSatz } from "./test-neuer-satz.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
@@ -111,14 +112,16 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     { fall: "verrechnet, dann fällt der Rest aus", ablauf: ausfallNachVerrechnung, brutto: 59_500, zu7Ist: 4_909 },
   ];
 
-  it.each(
-    LEISTUNGEN.flatMap((leistung) =>
-      Object.keys(POSITIONEN).flatMap((name) => [
-        ...FAELLE.flatMap(({ zu7Ist, ...fall }) => [
-          { ...leistung, name, ...fall, versteuerung: "soll" as const, zu7: 0 },
-          { ...leistung, name, ...fall, versteuerung: "ist" as const, zu7: zu7Ist },
+  nachts.each(
+    paarweise(
+      LEISTUNGEN.flatMap((leistung) =>
+        Object.keys(POSITIONEN).flatMap((name) => [
+          ...FAELLE.flatMap(({ zu7Ist, ...fall }) => [
+            { ...leistung, name, ...fall, versteuerung: "soll" as const, zu7: 0 },
+            { ...leistung, name, ...fall, versteuerung: "ist" as const, zu7: zu7Ist },
+          ]),
         ]),
-      ]),
+      ),
     ),
   )("$kontenrahmen/$versteuerung $leistung, $name: $fall", async ({ kontenrahmen, ab, name, ablauf, versteuerung, brutto, zu7 }) => {
     await firma(u, { kontenrahmen, versteuerung });
@@ -142,7 +145,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     },
   );
 
-  it.each((["SKR03", "SKR04"] as const).flatMap((kontenrahmen) => (["soll", "ist"] as const).map((versteuerung) => ({ kontenrahmen, versteuerung }))))(
+  nachts.each((["SKR03", "SKR04"] as const).flatMap((kontenrahmen) => (["soll", "ist"] as const).map((versteuerung) => ({ kontenrahmen, versteuerung }))))(
     "$kontenrahmen/$versteuerung: Steht die Korrektur auf einer anderen Kostenstelle, behalten beide den bezahlten Anteil",
     async ({ kontenrahmen, versteuerung }) => {
       await firma(u, { kontenrahmen, versteuerung });
@@ -171,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
     }
 
     const ALLE = LEISTUNGEN.flatMap((leistung) => (["soll", "ist"] as const).map((versteuerung) => ({ ...leistung, versteuerung })));
-    it.each(ALLE)(
+    nachts.each(paarweise(ALLE))(
       "$kontenrahmen/$versteuerung $leistung: Nach Skonto und Restzahlung bleibt dort nichts stehen",
       async ({ kontenrahmen, versteuerung, ab }) => {
         await firma(u, { kontenrahmen, versteuerung });
@@ -182,12 +185,15 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       },
     );
 
-    it.each(ALLE)("$kontenrahmen/$versteuerung $leistung: ebenso, wenn die Rechnung nur diesen Satz hat", async ({ kontenrahmen, versteuerung, ab }) => {
-      await firma(u, { kontenrahmen, versteuerung });
-      leistungAb = ab;
-      await zahle(await bisZurAusbuchung([A, B], "skonto", 3_570), 8_330, "2026-10-06");
-      expect(await jeKost1()).toEqual({ A: 67_830 });
-    });
+    nachts.each(paarweise(ALLE))(
+      "$kontenrahmen/$versteuerung $leistung: ebenso, wenn die Rechnung nur diesen Satz hat",
+      async ({ kontenrahmen, versteuerung, ab }) => {
+        await firma(u, { kontenrahmen, versteuerung });
+        leistungAb = ab;
+        await zahle(await bisZurAusbuchung([A, B], "skonto", 3_570), 8_330, "2026-10-06");
+        expect(await jeKost1()).toEqual({ A: 67_830 });
+      },
+    );
 
     it.each(LEISTUNGEN)("$kontenrahmen/Soll $leistung: ebenso, wenn der ganze Rest ausfällt", async ({ kontenrahmen, ab }) => {
       await firma(u, { kontenrahmen, versteuerung: "soll" });
@@ -195,6 +201,32 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       await bisZurAusbuchung([A, B, C], "forderungsausfall", 22_600);
       // 714,00 € minus Ausfall 165,16 € / 31,38 € und 107,00 € minus 27,53 € / 1,93 €
       expect(await jeKost1()).toEqual({ A: 51_746, C: 7_754 });
+    });
+
+    /** Ohne Ausbuchung: `gezahlt`, B zurückgenommen und verrechnet, dann der Rest von 714,00 € */
+    async function ohneAusbuchung(gezahlt: number) {
+      const id = await beleg([A, B], "2026-09-01");
+      await zahle(id, gezahlt, "2026-09-05");
+      await verrechne(id, await beleg([{ ...B, netto: -B.netto }], "2026-09-10", id), 47_600, "2026-10-05");
+      if (gezahlt < 71_400) await zahle(id, 71_400 - gezahlt, "2026-10-06");
+      expect(await einnahmen()).toEqual({ einnahmenSteuerpflichtig: 60_000, vereinnahmteUst: 11_400 });
+    }
+
+    nachts.each(paarweise(ALLE))(
+      "$kontenrahmen/$versteuerung $leistung: Ohne Ausbuchung berichtigt bei Soll schon die Verrechnung",
+      async ({ kontenrahmen, versteuerung, ab }) => {
+        await firma(u, { kontenrahmen, versteuerung });
+        leistungAb = ab;
+        await ohneAusbuchung(71_400);
+        expect(await jeKost1()).toEqual(versteuerung === "soll" ? { A: 71_400 } : { A: 42_840, B: 28_560 });
+      },
+    );
+
+    nachts.each(paarweise(ALLE))("$kontenrahmen/$versteuerung $leistung: ebenso die Restzahlung danach", async ({ kontenrahmen, versteuerung, ab }) => {
+      await firma(u, { kontenrahmen, versteuerung });
+      leistungAb = ab;
+      await ohneAusbuchung(59_500);
+      expect(await jeKost1()).toEqual({ A: 71_400 });
     });
   });
 
@@ -216,7 +248,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       return { id, korrektur, verrechnung };
     }
 
-    it.each(FAELLE_JAHR)("$versteuerung $leistung: Restzahlung", async ({ versteuerung, ab }) => {
+    nachts.each(FAELLE_JAHR)("$versteuerung $leistung: Restzahlung", async ({ versteuerung, ab }) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
       leistungAb = ab;
       const { id } = await im2025(5_000);
@@ -226,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       expect(await jeKost1()).toEqual({ A: 4_758 });
     });
 
-    it.each(FAELLE_JAHR)("$versteuerung $leistung: Verrechnung aufgehoben und nachgezahlt", async ({ versteuerung, ab }) => {
+    nachts.each(FAELLE_JAHR)("$versteuerung $leistung: Verrechnung aufgehoben und nachgezahlt", async ({ versteuerung, ab }) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
       leistungAb = ab;
       const { id, verrechnung } = await im2025(9_758);
@@ -237,7 +269,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR nach Korrektur und Ausbuchung, je KOST1 
       expect(await jeKost1()).toEqual({ B: 47_600 });
     });
 
-    it.each(FAELLE_JAHR)("$versteuerung $leistung: Korrektur erstattet, nachdem ihre Verrechnung aufgehoben ist", async ({ versteuerung, ab }) => {
+    nachts.each(FAELLE_JAHR)("$versteuerung $leistung: Korrektur erstattet, nachdem ihre Verrechnung aufgehoben ist", async ({ versteuerung, ab }) => {
       await firma(u, { kontenrahmen: "SKR03", versteuerung });
       leistungAb = ab;
       const { id, korrektur, verrechnung } = await im2025(9_758);

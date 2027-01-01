@@ -12,6 +12,7 @@ import {
   editorAbschnittZuklappen,
   gesamtrabattEintragen,
   gesamtrabattFeld,
+  referenzFeld,
 } from "./editor-abschnitte.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
@@ -60,6 +61,32 @@ test("Sondergebiete: Anschrift und Leistungsort ohne erkannte PLZ ausdrücklich 
 
 test("Kleinbetragsrechnung: ohne Straße des Kunden ein Hinweis statt der Meldung, und sie lässt sich festschreiben (#3639)", async () => {
   await kleinbetragOhneAnschriftPruefen(page);
+});
+
+test("Zeichen, das keine Schrift setzt: Festschreiben und PDF des Entwurfs nennen Zeichen und Position (#4573)", async () => {
+  await go("/rechnungen/neu");
+  await kundeWaehlen(page);
+  // U+50000 ist nicht vergeben und fehlt deshalb auch den Schriften des Rechners
+  await bezeichnungFeld(page, 1).fill("Beratung \u{50000}");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("40");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const meldung = "Haben kann das Zeichen U+50000 nicht drucken. Es steht in „Beratung \u{50000}“ (Position 1). Bitte ändere es dort.";
+  await expect(page.getByText(meldung)).toBeVisible({ timeout: 30_000 });
+  await page.setViewportSize({ width: 320, height: 800 });
+  try {
+    await expect(page.getByText(meldung)).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Seite rollt bei 320").toBe(true);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  const entwurf = await page.request.get(page.url().replace("/rechnungen/", "/api/entwurf/rechnung/"));
+  expect(entwurf.status()).toBe(422);
+  expect(await entwurf.text()).toBe(meldung);
+  expect(entwurf.headers()["x-robots-tag"]).toBeDefined();
 });
 
 test("PDF-Vorschau: ohne PDF-Anzeige im Browser eine Karte statt des leeren Rahmens, „PDF öffnen“ auch am Desktop (#2113)", async ({ browser }) => {
@@ -215,9 +242,7 @@ test("Rechnungseditor: was eine Vorgabe hat, steht eingeklappt unter den Positio
     "Zahlungsart",
     "Umsatzsteuer",
     "Währung",
-    "Bestellnummer (optional)",
-    "Eigene Auftragsnummer (optional)",
-    "Lieferscheinnummer (optional)",
+    "Nummer zu Bestellung (vom Käufer)",
     "Rechnungsart",
     "E-Rechnungsformat",
     "Sprache",
@@ -229,7 +254,7 @@ test("Rechnungseditor: was eine Vorgabe hat, steht eingeklappt unter den Positio
   await einePositionAusfuellen();
   // Gesetztes steht in der Überschrift, auch zugeklappt
   await editorAbschnittOeffnen(page, "Bestellung und Lieferung");
-  await page.getByLabel("Bestellnummer (optional)", { exact: true }).fill("4500-2457");
+  await referenzFeld(page, "Bestellung (vom Käufer)").fill("4500-2457");
   await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText("Bestellnr. 4500-2457");
   await zuklappen("Bestellung und Lieferung");
   await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText("Bestellnr. 4500-2457");
@@ -250,9 +275,7 @@ test("Rechnungseditor: was eine Vorgabe hat, steht eingeklappt unter den Positio
   await expect(editorAbschnittKopf(page, "Bestellung und Lieferung")).toContainText("Bestellnr. 4500-2457");
   await expect(editorAbschnittKopf(page, "Zahlung")).toContainText("Überweisung, 30 Tage");
   await expect(editorAbschnittKopf(page, "Rechnungsart, E-Rechnung und Sprache")).toContainText("Rechnung, ZUGFeRD, Englisch");
-  await expect((await editorAbschnittOeffnen(page, "Bestellung und Lieferung")).getByLabel("Bestellnummer (optional)", { exact: true })).toHaveValue(
-    "4500-2457",
-  );
+  await expect(referenzFeld(await editorAbschnittOeffnen(page, "Bestellung und Lieferung"), "Bestellung (vom Käufer)")).toHaveValue("4500-2457");
   await expect((await editorAbschnittOeffnen(page, "Zahlung")).getByLabel("Zahlungsziel in Tagen", { exact: true })).toHaveValue("30");
   await entwurfLoeschen();
 });

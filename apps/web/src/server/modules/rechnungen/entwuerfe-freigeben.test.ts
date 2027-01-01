@@ -5,6 +5,7 @@ import { freigabeWeg } from "../../../lib/freigabe.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 
 describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#2638)", () => {
   let rechnungen: typeof import("./index.ts");
@@ -136,7 +137,8 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       await entwurf("2");
       await entwurf("3", { issueDate: "2026-10-01" });
       await entwurf("4", {}, "etsy");
-      await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...(await rechnungen.getInvoice(a))!.invoice, lines: [] }));
+      const { invoice } = (await rechnungen.getInvoice(a))!;
+      await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...invoice, ...referenzWerte(invoice), lines: [] }));
       await rechnungen.finalizeInvoice(actor, await entwurf("5"), kleinunternehmerStand);
       expect(await freigabe.freigabeLaeufe()).toEqual([
         { quelle: "abo", datum: "2026-10-01", entwuerfe: 1, fehlgeschlagen: 0 },
@@ -472,6 +474,22 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       await rechnungen.cancelInvoice(actor, id, "2026-09-02");
       expect((await freigabe.freigabeLauf(LAUF)).ohneMail).toEqual([]);
       expect(await freigabe.sendeFreigegebene(actor, [id], LAUF)).toMatchObject([{ versand: { status: "fehlgeschlagen" } }]);
+      expect(sent).toEqual([]);
+    }, 30_000);
+
+    it("von Hand als versendet markierte Rechnungen stehen nicht zum Senden an und gehen nicht hinaus (#4488)", async () => {
+      await mailSettings();
+      mailFails = "abc@members.ebay.com";
+      const id = await entwurf("1");
+      await lauf([id], true);
+      expect(await freigabe.freigabeLaeufe()).toMatchObject([{ ...LAUF, fehlgeschlagen: 1 }]);
+      mailFails = "";
+      await rechnungen.markDispatched(actor, { invoiceId: id, sentOn: "2026-09-02", channel: "email" }, "2026-09-02");
+      expect(await freigabe.freigabeLaeufe()).toEqual([]);
+      expect((await freigabe.freigabeLauf(LAUF)).ohneMail).toEqual([]);
+      expect(await freigabe.sendeFreigegebene(actor, [id], LAUF)).toMatchObject([
+        { versand: { status: "fehlgeschlagen", fehler: "Ist inzwischen als versendet markiert. Keine Mail gesendet." } },
+      ]);
       expect(sent).toEqual([]);
     }, 30_000);
 

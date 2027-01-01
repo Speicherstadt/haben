@@ -61,7 +61,7 @@ describe.skipIf(!testDatabaseUrl)("Viele Vorgänge unter der Sendesperre zugleic
 
   it("den Stand der Dauerfristverlängerung speichern", async () => {
     const { saveDauerfrist } = await import("../umsatzsteuer/index.ts");
-    expect(await gleichzeitig(() => saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null }))).toEqual(FREI);
+    expect(await gleichzeitig(() => saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null }))).toEqual(FREI);
   }, 40_000);
 
   it("dieselbe Ausschüttung stornieren", async () => {

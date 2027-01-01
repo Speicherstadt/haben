@@ -175,3 +175,24 @@ describe("Positionseditor im Angebot (#358)", () => {
     expect(withoutQuoteLine([null, O, null], 1)).toEqual([null, null]);
   });
 });
+
+describe("laufende Positionen (#4218)", () => {
+  const einmalig = { position: 1, kind: null };
+  const laufend = { position: 2, kind: null, recurring: true };
+
+  it("zählen nicht zur einmaligen Summe", () => {
+    expect(countsInTotal(laufend)).toBe(false);
+    expect(countsInTotal(einmalig)).toBe(true);
+  });
+
+  it("genügen allein für ein Angebot", () => {
+    expect(quoteLineKindProblem([laufend])).toBeNull();
+  });
+
+  it("sind weder optional noch Alternative und haben keine Alternative", () => {
+    expect(quoteLineKindProblem([einmalig, { ...laufend, kind: "optional" as const }])).toBe(
+      "Position 2: Eine laufende Position ist weder optional noch Alternative",
+    );
+    expect(quoteLineKindProblem([laufend, { position: 3, kind: "alternative" as const }])).toBe("Position 3: Eine Alternative steht unter ihrer Hauptposition");
+  });
+});

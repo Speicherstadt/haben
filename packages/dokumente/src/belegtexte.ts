@@ -1,6 +1,6 @@
 import { SATZ_VORGABE, gruppierteIban, inCents } from "@haben/core";
 import { z } from "zod";
-import { texts } from "./i18n.ts";
+import { TEXTS, texts } from "./i18n.ts";
 
 const centValue = inCents(z.number().int()).parse;
 
@@ -12,6 +12,7 @@ type BelegtextPlatzhalterDefinition = {
 
 /** Parser und Rohwert für die Vorschau; dieselben Parser formatierten auch die Werte des fertigen Belegs. */
 export const BELEGTEXT_PLATZHALTER: Record<string, BelegtextPlatzhalterDefinition> = {
+  kundennummer: { label: "Kundennummer", parser: "text", dummy: "K-0001" },
   faellig: { label: "Fälligkeit", parser: "datum", dummy: "2027-01-04" },
   gueltig: { label: "Gültig bis", parser: "datum", dummy: "2027-01-04" },
   bezahlt_am: { label: "Zahlungsdatum", parser: "datum", dummy: "2027-01-04" },
@@ -75,6 +76,7 @@ export const BELEGTEXT_VORLAGEN = [
     slug: "rechnung.zahlung.ueberweisung",
     label: "Zahlung per Überweisung",
     platzhalter: ["faellig"],
+    optionalePlatzhalter: ["kundennummer"],
     standard: {
       de: SATZ_VORGABE.rechnung,
       en: "Please transfer the amount by {faellig}, quoting the invoice number.",
@@ -140,6 +142,13 @@ export const BELEGTEXT_VORLAGEN = [
       en: "This quote is valid until {gueltig}. We look forward to your order.",
     },
   },
+  {
+    slug: "auftragsbestaetigung.schlusssatz",
+    label: "Schlusssatz der Auftragsbestätigung",
+    platzhalter: [],
+    optionalePlatzhalter: ["betrag", "kundennummer"],
+    standard: { de: TEXTS.de.confirmationText, en: TEXTS.en.confirmationText },
+  },
 ] as const;
 
 export type BelegtextSlug = (typeof BELEGTEXT_VORLAGEN)[number]["slug"];
@@ -148,7 +157,9 @@ export type BelegtextSprache = "de" | "en";
 export function belegtextProblem(text: string, slug: BelegtextSlug): string | null {
   const vorlage = BELEGTEXT_VORLAGEN.find((eintrag) => eintrag.slug === slug)!;
   const benutzt = [...text.matchAll(/\{(\w+)\}/g)].map(([, name]) => name!);
-  const unbekannt = benutzt.find((name) => !vorlage.platzhalter.some((platzhalter) => platzhalter === name));
+  const optional = "optionalePlatzhalter" in vorlage ? vorlage.optionalePlatzhalter : [];
+  const erlaubt = [...vorlage.platzhalter, ...optional];
+  const unbekannt = benutzt.find((name) => !erlaubt.some((platzhalter) => platzhalter === name));
   if (unbekannt) return `Unbekannter Platzhalter: {${unbekannt}}`;
   const fehlt = vorlage.platzhalter.find((platzhalter) => !benutzt.includes(platzhalter));
   if (fehlt) return `Platzhalter {${fehlt}} fehlt im Text.`;

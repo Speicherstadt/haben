@@ -3,8 +3,10 @@ import type { TokenScope } from "../mcp/index.ts";
 import { articleQuerySchema, createArticleHandler, getArticleHandler, listArticlesHandler, updateArticleHandler } from "./articles.ts";
 import { BANK_ROUTES } from "./bankimporte.ts";
 import { BANK_TRANSACTION_ROUTES } from "./bankumsaetze.ts";
+import { STATEMENT_ROUTES } from "./kontoauszuege.ts";
 import { createContactHandler, getContactHandler, listContactsHandler, updateContactHandler } from "./contacts.ts";
 import { ASSET_ROUTES } from "./anlagen.ts";
+import { IST_KOSTEN_ROUTE } from "./ist-kosten.ts";
 import { DOCUMENT_EDIT_ROUTES } from "./belege-bearbeiten.ts";
 import { DOCUMENT_FILE_ROUTES } from "./belege-datei.ts";
 import { UPLOAD_LIMIT, type Handler } from "./http.ts";
@@ -18,6 +20,7 @@ import { MANDATE_ROUTES } from "./mandate.ts";
 import { NUMBERING_ROUTES } from "./nummernkreise.ts";
 import { TAG_ROUTES } from "./tags.ts";
 import { EXTERNAL_INVOICE_ROUTES } from "./fremdrechnungen.ts";
+import { DISPATCH_ROUTES } from "./versendet.ts";
 import { ORDER_CONFIRMATION_ROUTES } from "./order-confirmations.ts";
 import { CONFIRMATION_INVOICE_ROUTES } from "./confirmation-invoice.ts";
 import { INVOICE_PDF_ROUTES, QUOTE_PDF_ROUTES } from "./pdfs.ts";
@@ -64,6 +67,7 @@ export interface ApiRoute {
     | "Lieferscheine"
     | "Belege"
     | "Anlagen"
+    | "Ist-Kosten"
     | "Artikel"
     | "Leistungen"
     | "Bank"
@@ -174,6 +178,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...INVOICE_FINALIZE_ROUTES,
   ...INVOICE_DUNNING_ROUTES,
   ...EXTERNAL_INVOICE_ROUTES,
+  ...DISPATCH_ROUTES,
   ...INVOICE_ATTACHMENT_ROUTES,
   ...INVOICE_PDF_ROUTES,
   ...ORDER_CONFIRMATION_ROUTES,
@@ -264,7 +269,7 @@ export const API_ROUTES: ApiRoute[] = [
     tag: "Angebote",
     summary: "Angebotsentwurf ändern",
     description:
-      "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen samt ihren Rabatten. Gesamtrabatt und Zahlungsplan " +
+      "Nur solange Entwurf. Nur die genannten Felder ändern sich; lines ersetzt alle Positionen samt ihren Rabatten und Bildern. Gesamtrabatt und Zahlungsplan " +
       "aus Haben bleiben; wechselt der Kunde, entfällt der Ansprechpartner.",
     requestBody: "QuoteDraftPatch",
     responses: { 200: { schema: "Quote", description: "Der geänderte Entwurf" } },
@@ -333,6 +338,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...DOCUMENT_FILE_ROUTES,
   ...DOCUMENT_EDIT_ROUTES,
   ...ASSET_ROUTES,
+  IST_KOSTEN_ROUTE,
   {
     method: "GET",
     path: "/artikel",
@@ -382,6 +388,7 @@ export const API_ROUTES: ApiRoute[] = [
   ...SERVICE_ENTRY_ROUTES,
   ...BANK_ROUTES,
   ...BANK_TRANSACTION_ROUTES,
+  ...STATEMENT_ROUTES,
   ...OVERVIEW_ROUTES,
   ...WEBHOOK_ROUTES,
 ];

@@ -1,5 +1,5 @@
 import { notFound } from "@tanstack/react-router";
-import { kategorieMitKonto, kategorienMit, type Kontenrahmen } from "@haben/core";
+import { kategorienMit } from "@haben/core";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
@@ -11,6 +11,8 @@ import {
   createDauerbeleg,
   createDauerbelegAusBeleg,
   DAUERBELEG_AKTIONEN,
+  dauerbelegKuendigungAbhaken,
+  dauerbelegKuendigungOeffnen,
   dauerbelegInputSchema,
   deleteDauerbeleg,
   getDauerbeleg,
@@ -28,13 +30,12 @@ import { dauerbelegNichtVorschlagen } from "../modules/bank/index.ts";
 import { ownAccountsOverview } from "../modules/eigene-konten/index.ts";
 import { kostenstellenZurWahl } from "../modules/kostenstellen/index.ts";
 import { listContactChoices, loadCompany } from "../modules/stammdaten/index.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
 import { sha256Of } from "../storage.ts";
 import { today } from "../today.ts";
-import { detailId } from "./schemas.ts";
-
-/** Kategorien zur Auswahl, die Bezeichnung mit der Nummer des Kontos im Kontenrahmen der Firma (#1438) */
-const categoryOptions = (kontenrahmen: Kontenrahmen) =>
-  kategorienMit("dauerbeleg").map((value): { value: string; label: string } => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
+import { kuendigungAbhakenSchema } from "../../lib/vertragslaufzeit-eingabe.ts";
+import { categoryOptions } from "./category-options.ts";
+import { detailId, voranmeldungenSchema } from "./schemas.ts";
 
 async function formContext() {
   const [company, suppliers, kostenstellen, { accounts: ownAccounts }] = await Promise.all([
@@ -46,7 +47,7 @@ async function formContext() {
   return {
     suppliers,
     kostenstellen,
-    categories: categoryOptions(company.kontenrahmen),
+    categories: categoryOptions(company.kontenrahmen, kategorienMit("dauerbeleg")),
     ownAccounts,
     kleinunternehmer: company.kleinunternehmer,
     today: today(),
@@ -57,7 +58,7 @@ export const getDauerbelegList = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => ({
     items: await listDauerbelege(),
-    categories: categoryOptions((await loadCompany()).kontenrahmen),
+    categories: categoryOptions((await loadCompany()).kontenrahmen, kategorienMit("dauerbeleg")),
     ownAccounts: (await ownAccountsOverview()).accounts,
     today: today(),
   }));
@@ -158,6 +159,23 @@ export const changeDauerbelegStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/** Kündigung zum angezeigten Vertragsende abhaken, auf Wunsch mit Ende (#4050) */
+export const checkOffDauerbelegKuendigung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(kuendigungAbhakenSchema)
+  .handler(async ({ data, context }) => {
+    await dauerbelegKuendigungAbhaken(context.user.id, data, today());
+    return { ok: true };
+  });
+
+export const reopenDauerbelegKuendigung = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.uuid())
+  .handler(async ({ data, context }) => {
+    await dauerbelegKuendigungOeffnen(context.user.id, data);
+    return { ok: true };
+  });
+
 /** Beendete Vorlage: Ende verschieben und/oder Datei hochladen, bevor sie fortgesetzt wird (#3111) */
 export const changeBeendetenDauerbeleg = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -195,8 +213,10 @@ export const runDauerbelegeNow = createServerFn({ method: "POST" })
 /** Bankabgleich: Beleg aus einem Dauerbeleg buchen und dem Umsatz zuordnen */
 export const bookAndAllocateDauerbelegFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(bookAndAllocateSchema)
-  .handler(async ({ data, context }) => {
-    await bookAndAllocateDauerbeleg(context.user.id, data);
-    return { ok: true };
-  });
+  .validator(bookAndAllocateSchema.and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookAndAllocateDauerbeleg(context.user.id, data);
+      return { ok: true };
+    }),
+  );

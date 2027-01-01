@@ -39,6 +39,11 @@ describe("Dateiname einer festgeschriebenen Rechnung", () => {
     expect(fileSafe("Partial invoice")).toBe("Partial-invoice");
     expect(fileSafe("RE // 2026")).toBe("RE-2026");
   });
+
+  it("lässt Steuer- und Richtungszeichen weg, die im Dateinamen eine andere Endung vortäuschen", () => {
+    expect(invoiceFilename({ ...rechnung, number: "RE-1\u202efdp\u2066\u200f\u0007" }, "pdf")).toBe("Rechnung-RE-1fdp.pdf");
+    expect(companyFilename("Angebot-AN-1", "Muster\u202e GmbH", "pdf")).toBe("Angebot-AN-1-Muster-GmbH.pdf");
+  });
 });
 
 describe("Dateiname mit dem Betrieb (#2535)", () => {

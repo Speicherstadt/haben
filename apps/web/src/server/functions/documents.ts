@@ -1,7 +1,8 @@
 import { notFound } from "@tanstack/react-router";
-import { BELEGKATEGORIEN, betriebeAktiv, kategorieMitKonto, kursUeberfaellig, type Kontenrahmen, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
-import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings } from "../modules/belege/index.ts";
+import { BELEGKATEGORIEN, betriebeAktiv, firmaBeimBezug, kategorieMitKonto, kursUeberfaellig, PRIVATENTNAHME, privatZulaessig } from "@haben/core";
+import { belegKursMonat, buchungsvorschau, kursAusstehend, lautBelegGelesen, loadInboxSettings, openSkippedMails } from "../modules/belege/index.ts";
 import { createServerFn } from "@tanstack/react-start";
+import { deliveryForDocument } from "../modules/ablage/index.ts";
 import { z } from "zod";
 import {
   belegeMitGleicherNummer,
@@ -28,6 +29,8 @@ import {
   extractionAvailable,
   extractionSettings,
   getDocument,
+  hospitalityVersions,
+  girocodeVorschlag,
   kiIbanAbweichung,
   loadExtractionLimits,
   nextExtractionAttempt,
@@ -37,6 +40,7 @@ import {
   queueOverview,
   rechnungsReferenzen,
   reenterDocument,
+  selfBillingNumber,
   reextractQueued,
   resumeExtractionQueue,
   saveExtractionKey,
@@ -48,22 +52,15 @@ import {
   updateDocument,
   zeigtZahlungen,
 } from "../modules/belege/index.ts";
+import { rechargesOfDocument } from "../modules/weiterberechnung/index.ts";
 import {
   belegGirocodeFuer,
   documentBankAllocations,
   documentIbanCheck,
   documentPaymentList,
   documentSepaTransfers,
-  listSettlements,
+  lieferantBank,
   openAmount,
-  reversalSchema,
-  reverseSettlement,
-  settleDocuments,
-  settlementCandidates,
-  settlementSchema,
-  settleWithTopUp,
-  topUpCandidates,
-  topUpSettlementSchema,
   zahlungVonHandMoeglich,
 } from "../modules/bank/index.ts";
 import { authMiddleware, readMiddleware } from "../middleware.ts";
@@ -75,31 +72,38 @@ import {
   gbrPartnerNumberSchema,
   listGbrPartners,
   listSupplierChoicesWithEInvoice,
+  kleinunternehmerStand,
   loadCompany,
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { assetsOfDocument, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { datumsfrage } from "../../lib/datumspruefung.ts";
+import { belegZustand } from "../../lib/belegliste.ts";
+import { datumsstand, documentPageAssets, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
 import { db } from "../db/index.ts";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
-import { detailId, textSucheSchema } from "./schemas.ts";
+import { detailId, textSucheSchema, voranmeldungenSchema } from "./schemas.ts";
 import { beleglisteSchema } from "../../lib/belegliste.ts";
+import { categoryOptions } from "./category-options.ts";
 import { inBackground } from "./hintergrund.ts";
-
-/** Kategorien zur Auswahl, die Bezeichnung mit der Nummer des Kontos im Kontenrahmen der Firma (#1438) */
-const categoryOptions = (kontenrahmen: Kontenrahmen) => BELEGKATEGORIEN.map((value) => ({ value, label: kategorieMitKonto(kontenrahmen, value) }));
 
 export const getDocuments = createServerFn({ method: "GET" })
   .middleware([readMiddleware])
   .validator(beleglisteSchema)
   .handler(async ({ data, context }) => {
-    const inbox = context.user.role === "inhaber" ? await loadInboxSettings() : null;
+    const inhaber = context.user.role === "inhaber";
+    const inbox = inhaber ? await loadInboxSettings() : null;
+    const [liste, stand] = await Promise.all([belegliste(data, (await loadCompany()).kontenrahmen), datumsstand()]);
     return {
-      ...(await belegliste(data, (await loadCompany()).kontenrahmen)),
+      ...liste,
+      documents: liste.documents.map((doc) => ({ ...doc, datumPruefen: belegZustand(doc) === "neu" && !!datumsfrage(doc.documentDate, stand) })),
       aiAvailable: await extractionAvailable(),
       queue: await queueOverview(),
       inbox: inbox?.enabled ? { username: inbox.username, folder: inbox.folder, lastRunAt: inbox.lastRunAt, lastError: inbox.lastError } : null,
+      // Auch ohne Postfach: Es kann inzwischen entfernt sein, die Rechnung fehlt trotzdem
+      skippedMails: inhaber ? await openSkippedMails() : null,
     };
   });
 
@@ -115,7 +119,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const result = await getDocument(data);
     if (!result) throw notFound();
-    const company = await loadCompany();
+    const [company, stand] = await Promise.all([loadCompany(), kleinunternehmerStand()]);
     const { extraction, ...document } = result.document;
     const vorlage = await detailVorlage(data, result.document, extraction);
     const { cancellation, reentryId } = await documentCancellation(data);
@@ -123,6 +127,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const betriebe = result.document.lockedAt ? null : await betriebeDerPositionen(db, result.positionen, company);
     return {
       document,
+      datumsstand: vorlage.zustand === "neu" || vorlage.zustand === "wartend" ? await datumsstand() : null,
       ...vorlage,
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
       ...(await belegErkennung(data)),
@@ -140,9 +145,14 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       referenzen: await rechnungsReferenzen(data),
       cancellation,
       reentryId,
+      selfBillingNumber: await selfBillingNumber(data),
+      // Angaben zur Bewirtung (#4055), die jüngste Fassung zuerst; der eigene Name steht als Teilnehmer vorbelegt
+      bewirtung: { fassungen: await hospitalityVersions(data), ich: context.user.name },
       // Buchung des Belegs, Freigabe der Vorsteuer (#693) und Storno im Journal (#1855)
       buchungen: result.document.lockedAt ? ((await buchungenZu(["document", "freigabe", "belegzahlung"], [data])).get(data) ?? []) : [],
       sepaTransfers: await documentSepaTransfers(data),
+      // Weitergabe der Datei an das Dokumentenarchiv (#1859)
+      ablage: await deliveryForDocument(data),
       // Zahlungen über die Bank oder bar, je mit dem Weg zum Umsatz bzw. ins Kassenbuch (#2187)
       payments: zeigtZahlungen(result.document, cancellation !== null) ? await documentPaymentList(data) : null,
       // Ohne Zahlung erledigt, etwa mit einer Gutschrift oder einer Aufladung verrechnet: Dann fehlt keine Zahlung mehr
@@ -153,7 +163,9 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       zahlungVonHand: await zahlungVonHandMoeglich(context.user.role, { kind: "document", documentId: data }),
       // IBAN der E-Rechnung gegen die des Kontakts (#410)
       ibanCheck: await documentIbanCheck(data),
-      // Von der KI gelesene IBAN, die von der des Kontakts abweicht: nur ein Hinweis (#487)
+      lieferantBank: await lieferantBank(data),
+      girocodeVorschlag: await girocodeVorschlag(result.document),
+      // Gelesene IBAN, die der Kontakt nicht kennt: nur ein Hinweis (#487, #4305)
       kiIbanAbweichung: await kiIbanAbweichung(data),
       // Bestätigter Umfang einschließlich ganzer Aufteilungen; der Storno prüft ihn erneut in seiner Transaktion.
       cancellationAllocations: result.document.lockedAt && !cancellation && result.document.payment === "bank" ? await documentBankAllocations(data) : [],
@@ -164,13 +176,17 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       today: today(),
       // Vor und zurück in der Reihenfolge der Belegliste
       navigation: await documentNavigation(data),
-      // Beim Buchen entstandene Anlagen (#1469), je mit Link im Menü
-      anlagen: await assetsOfDocument(data),
+      // Weiterberechnungen an Kunden (#1519), nur am gebuchten Beleg
+      weiterberechnung: result.document.lockedAt ? await rechargesOfDocument(data) : null,
+      // Beim Buchen entstandene (#1469) oder ergänzte Anlagen, je mit Link im Menü, und die zur Wahl (#3938)
+      ...(await documentPageAssets(data, result.document.lockedAt !== null)),
       privateShares: company.privateShares,
       rechtsform: company.rechtsform,
       // GbR: Gesellschafter zur Wahl beim Buchen eines privat bezahlten Belegs oder Privatanteils (#2540)
       gbrPartners: company.rechtsform === "gbr" && !result.document.lockedAt ? await listGbrPartners() : null,
       kleinunternehmer: company.kleinunternehmer,
+      // Den Vorsteuerabzug entscheidet der Stand am Tag der Leistung, im Formular nach den eingegebenen Daten (firmaBeimBezug)
+      kleinunternehmerStand: stand,
       ohneVorsteuerabzug: company.ohneVorsteuerabzug,
       tageskurs: company.tageskurs,
       amounts: result.amounts,
@@ -181,7 +197,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
       issues: result.document.lockedAt
         ? []
         : pageBookingIssues({ ...result.document, inVorlage: vorlage.inVorlage }, result.amounts, today(), result.positionen, {
-            ...company,
+            ...firmaBeimBezug(company, stand, result.document),
             betriebe: betriebe ?? new Map(),
             ohneSphaere: await belegOhneSphaere(db, company, result.positionen),
           }),
@@ -203,7 +219,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
           ),
       paymentHint: result.document.lockedAt ? null : await supplierPayment(result.document),
       aiAvailable: await extractionAvailable(),
-      categories: categoryOptions(company.kontenrahmen),
+      categories: categoryOptions(company.kontenrahmen, BELEGKATEGORIEN),
       // Eine ganz private Position (#1975): nur im Einzelunternehmen, nur an einer Position, nicht als Kategorie des Belegs
       entnahme: privatZulaessig(company.rechtsform) ? { value: PRIVATENTNAHME, label: kategorieMitKonto(company.kontenrahmen, PRIVATENTNAHME) } : null,
       // Eigene Sachkonten (#270) zur Wahl bei der Kategorie und je Zeile der Aufteilung
@@ -254,20 +270,24 @@ export const previewDocumentBooking = createServerFn({ method: "POST" })
 
 export const bookDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), version: z.iso.datetime(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }))
-  .handler(async ({ data, context }) => {
-    await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber, version: data.version });
-    return { ok: true };
-  });
+  .validator(z.object({ id: z.uuid(), version: z.iso.datetime(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }).and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber, version: data.version });
+      return { ok: true };
+    }),
+  );
 
 /** Buchen und dem gewählten Bankumsatz zuordnen, in einer Transaktion (#3876) */
 export const bookDocumentWithTransactionFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(belegMitUmsatzSchema)
-  .handler(async ({ data, context }) => {
-    await bookDocumentWithTransaction(context.user.id, data);
-    return { ok: true };
-  });
+  .validator(belegMitUmsatzSchema.and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookDocumentWithTransaction(context.user.id, data);
+      return { ok: true };
+    }),
+  );
 
 export const deleteDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -361,37 +381,3 @@ export const reenterDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.uuid())
   .handler(async ({ data, context }) => ({ id: await reenterDocument(context.user.id, data) }));
-
-/**
- * Verrechnung zweier Eingangsbelege ohne Zahlung (#274): Gutschrift und Rechnung gleichen sich aus,
- * ohne dass ein Bankumsatz entsteht. Gibt die Verrechnung samt Gegenbelegen zurück.
- */
-export const settleDocumentsFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(settlementSchema)
-  .handler(async ({ data, context }) => settleDocuments(context.user.id, data));
-
-export const reverseSettlementFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(reversalSchema)
-  .handler(async ({ data, context }) => {
-    await reverseSettlement(context.user.id, data.id, data.date, data.note);
-    return { ok: true };
-  });
-
-/** Gleicht einen Beleg mit dem Guthaben einer Aufladung aus (#1908) */
-export const settleWithTopUpFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(topUpSettlementSchema)
-  .handler(async ({ data, context }) => settleWithTopUp(context.user.id, data));
-
-/** Verrechnungen eines Belegs, dazu offene Belege desselben Lieferanten als Gegenbeleg und Aufladungen mit Rest */
-export const getDocumentSettlements = createServerFn({ method: "GET" })
-  .middleware([readMiddleware])
-  .validator(z.uuid())
-  .handler(async ({ data }) => ({
-    settlements: await listSettlements(data),
-    candidates: await settlementCandidates(data),
-    topUps: await topUpCandidates(data),
-    open: await openAmount(data),
-  }));

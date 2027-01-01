@@ -1,6 +1,6 @@
 import { type Cents, formatEuro } from "@haben/core";
 import { formatDate } from "./format.ts";
-import { renderLohnPdf } from "./pdf.ts";
+import { renderBlattPdf } from "./pdf.ts";
 import { printableText } from "./printable-text.ts";
 
 /*
@@ -50,6 +50,6 @@ export function cashVoucherPdfData(v: CashVoucher) {
   };
 }
 
-export function buildCashVoucherPdf(voucher: CashVoucher): Uint8Array {
-  return renderLohnPdf("eigenbeleg-kasse.typ", cashVoucherPdfData(voucher), voucher.stand, "Eigenbeleg", {});
+export function buildCashVoucherPdf(voucher: CashVoucher): Promise<Uint8Array> {
+  return renderBlattPdf("eigenbeleg-kasse.typ", cashVoucherPdfData(voucher), voucher.stand, "Eigenbeleg", {});
 }

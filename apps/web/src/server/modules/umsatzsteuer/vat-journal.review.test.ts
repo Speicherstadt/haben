@@ -209,14 +209,12 @@ describe.skipIf(!testDatabaseUrl)("Voranmeldung aus dem Journal in Sonderfällen
           // Geschenk voll, Bewirtung mit 20 % Privatanteil: Vorsteuer 19,00 € + 15,20 €
           await gleich({ 10: selbst(rc, 20_000, 3_800, 3_420) });
         }, 60_000);
-        // Innergemeinschaftlicher Erwerb als Kleinunternehmer lehnt Haben ab (§ 1a Abs. 3 UStG)
-        if (rc !== "ig_erwerb")
-          it(`${rc} als Kleinunternehmer mit Privatanteil (${kontenrahmen}, ${versteuerung})`, async () => {
-            await reset(versteuerung, kontenrahmen);
-            await sql`update company set kleinunternehmer = true`;
-            await rcDocument("2026-10-05", 10_000, 1_900, rc, 25);
-            await gleich({ 10: selbst(rc, 10_000, 1_900, 0) });
-          }, 60_000);
+        it(`${rc} als Kleinunternehmer mit Privatanteil (${kontenrahmen}, ${versteuerung})`, async () => {
+          await reset(versteuerung, kontenrahmen);
+          await sql`update company set kleinunternehmer = true`;
+          await rcDocument("2026-10-05", 10_000, 1_900, rc, 25);
+          await gleich({ 10: selbst(rc, 10_000, 1_900, 0) });
+        }, 60_000);
       }
     }
     it(`Ist: Zahlung auf steuerfreie Rechnung aufgehoben (${kontenrahmen})`, async () => {

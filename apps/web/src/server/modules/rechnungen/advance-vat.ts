@@ -5,6 +5,7 @@ import {
   advanceVatDifference,
   type AdvanceVatChange,
   invoicePaymentPosting,
+  nichtFaelligOhneKost1,
   type BasisPoints,
   type Kost1Betrag,
   type TaxShare,
@@ -16,9 +17,10 @@ import { today } from "../../today.ts";
 import { datevKostenstellenProblem, datumGesperrt, openBooks, post, type Posting } from "../buchhaltung/index.ts";
 import { abgrenzungenEinzeln } from "./abgrenzung-ruecknahme.ts";
 import { gebuchteAbgrenzung, gebuchteSteueranteile, hatVerrechnung, UMBUCHUNGSTEXTE, verrechnungstage } from "./advance-vat-gebucht.ts";
+import { alttagProblem, istAlttag } from "./altbuchung.ts";
 import { loadAdvanceVatPlan, ausAltenBuechern, refundOnly, type ManagedAdvancePlan } from "./advance-vat-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { rechnungKost1Gewichte } from "./rechnung-kost1.ts";
+import { type Ausfall, rechnungKost1Gewichte } from "./rechnung-kost1.ts";
 import { mitNeuerKorrektur, umbuchungKost1 } from "./umbuchung-kost1.ts";
 import { invoiceTaxReader, zeilenZurRechnung } from "./invoice-tax.ts";
 
@@ -123,6 +125,9 @@ const unterschied = (davor: Stand, danach: Stand) => ({
 
 type Unterschied = ReturnType<typeof unterschied>;
 
+/** Die Alttage eines Stands: Was dort steht, lässt sich dort auch aufheben (altbuchung.ts) */
+const alttageVon = ({ postingChanges, balanceChanges }: Stand) => new Set([...postingChanges, ...balanceChanges].map(({ date }) => date).filter(istAlttag));
+
 const tageVon = ({ steuer, bilanz }: Unterschied) => [...new Set([...steuer, ...bilanz].map(({ date }) => date))].sort();
 
 /**
@@ -146,7 +151,8 @@ export async function istNachgebucht(
   const tage = tageVon({ steuer, bilanz });
   if (!hebtSichAuf(tage)) return false;
   const offen: string[] = [];
-  for (const tag of tage) if (!(await datumGesperrt(q, books, tag))) offen.push(tag);
+  const alttage = alttageVon(journal);
+  for (const tag of tage) if (!(await datumGesperrt(q, books, tag, alttage.has(tag)))) offen.push(tag);
   const geplant = new Set([...plan.postingChanges, ...plan.balanceChanges].map(({ date }) => date));
   const verrechnet = await verrechnungstage(original, q);
   return !offen.length || !hebtSichAuf(offen) || offen.some((tag) => verrechnet.has(tag) && tag !== original.serviceDate && !geplant.has(tag));
@@ -178,7 +184,10 @@ async function nochZuBuchen(
   const offen = unterschied(davor, after);
   const eigene = new Set(verrechnetAm ? [] : tageVon(geplant));
   const gesperrt = new Set<string>();
-  for (const tag of new Set([...altfehler, ...tageVon(offen)])) if (!eigene.has(tag) && (await datumGesperrt(tx, books, tag))) gesperrt.add(tag);
+  const alttage = alttageVon(journal);
+  for (const tag of new Set([...altfehler, ...tageVon(offen)])) {
+    if (!eigene.has(tag) && (await datumGesperrt(tx, books, tag, alttage.has(tag)))) gesperrt.add(tag);
+  }
   const frei = (tag: string) => !gesperrt.has(tag);
   const ziel = altfehler.find(frei) ?? verrechnetAm ?? tageVon(geplant).find(frei) ?? today();
   const buchbar = <T extends { date: string }>(changes: T[]) =>
@@ -193,10 +202,10 @@ async function nochZuBuchen(
 export async function steuerUmbuchungen(
   tx: Tx,
   originalId: string,
-  before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung">,
+  before: Stand & Pick<ManagedAdvancePlan, "kette" | "mitLeistung" | "leistungstage">,
   after: ManagedAdvancePlan,
   gewichte: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>,
-  verrechnetAm?: string,
+  { verrechnetAm, ausfall }: { verrechnetAm?: string | undefined; ausfall?: Ausfall | undefined } = {},
 ): Promise<{ books: Awaited<ReturnType<typeof openBooks>>; postings: Posting[] } | null> {
   const { steuer, bilanz, stand: davor } = await nochZuBuchen(tx, before, after, verrechnetAm);
   const changes = mitNeuerKorrektur(steuer, before.kette, after.kette);
@@ -205,17 +214,18 @@ export async function steuerUmbuchungen(
   const books = await openBooks(tx);
   const postings: Posting[] = [];
   const stand: TaxShare[] = davor.flatMap((change) => change.shares);
-  const teilung = await umbuchungKost1(tx, after, gewichte);
+  const teilung = await umbuchungKost1(tx, after, gewichte, changes, ausfall);
   for (const { date, shares: aenderung } of changes) {
     const { shares, kost1 } = teilung(stand, aenderung);
     stand.push(...shares);
-    const lines = advanceUsesPayments(after.original.taxTreatment)
+    const zeilen = advanceUsesPayments(after.original.taxTreatment)
       ? await zeilenZurRechnung(
           tx,
           after.original,
           invoicePaymentPosting(totalsFromTaxes(shares), 0, books.kontenrahmen, "ist", shares, after.original.taxTreatment, kost1),
         )
       : advanceReportingPosting(shares, books.kontenrahmen, after.original.taxTreatment, kost1);
+    const lines = after.abgegrenzt ? nichtFaelligOhneKost1(zeilen, books.kontenrahmen) : zeilen;
     if (!lines.length) continue;
     postings.push({
       date,
@@ -237,7 +247,13 @@ export async function steuerUmbuchungen(
       postings.push({ ...buchung, description: balanceDescription, sourceType: "invoice", sourceId: originalId });
     }
   }
-  return { books, postings };
+  // Auch die Leistung selbst: Nach einer Zahlung steht dort keine Steuer mehr, bis die Zahlung wieder gelöst wird
+  const alttage = new Set([...alttageVon(before), ...(before.leistungstage ?? []).filter(istAlttag)]);
+  for (const tag of new Set(postings.map(({ date }) => date).filter((date) => alttage.has(date)))) {
+    const problem = await alttagProblem(tx, books, tag);
+    if (problem) throw new InvoiceError(problem);
+  }
+  return { books, postings: postings.map((posting) => (alttage.has(posting.date) ? { ...posting, zurAltbuchung: true } : posting)) };
 }
 
 /**
@@ -259,11 +275,14 @@ export async function withAdvanceVatChange<T>(
   {
     erloese,
     verrechnetAm,
+    ausfall,
   }: {
     /** Beim Festschreiben: die Erlöse je Satz und KOST1, solange die Buchung der Rechnung noch nicht im Journal steht (#484) */
     erloese?: ReadonlyMap<BasisPoints, readonly Kost1Betrag[]>;
     /** Beim Verrechnen und Aufheben einer Verrechnung: deren Tag */
     verrechnetAm?: string;
+    /** Bei einer Zahlung: der Rest, den derselbe Schritt danach ausbucht */
+    ausfall?: Ausfall | undefined;
   } = {},
 ): Promise<T> {
   if (!invoiceId) return work();
@@ -275,7 +294,7 @@ export async function withAdvanceVatChange<T>(
     const after = await loadAdvanceVatPlan(original, tx);
     // KOST1 der Steuer und Meldebasis folgt den Erlösen der Rechnung (#484); bis dahin Gebuchtes ist der Stand davor
     const gewichte = erloese && erloese.size > 0 && original.id === invoiceId ? erloese : await rechnungKost1Gewichte(tx, original.id);
-    const umbuchungen = await steuerUmbuchungen(tx, original.id, before[i]!, after, gewichte, verrechnetAm);
+    const umbuchungen = await steuerUmbuchungen(tx, original.id, before[i]!, after, gewichte, { verrechnetAm, ausfall });
     if (!umbuchungen) continue;
     for (const posting of umbuchungen.postings) await post(tx, umbuchungen.books, posting);
   }

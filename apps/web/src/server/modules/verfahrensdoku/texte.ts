@@ -4,6 +4,7 @@ import { ROLLEN_LABEL, isRolle } from "../../../lib/rollen.ts";
 import { KASSE_FELD } from "../../../lib/verfahrensdoku-felder.ts";
 import type { ProcedureDetails } from "./angaben.ts";
 import { AUTO_ZUORDNUNG_ACTOR } from "../bank/index.ts";
+import { SELF_BILLING_NUMBER_FORMAT } from "../belege/index.ts";
 import type { InstanzStand } from "./stand.ts";
 
 /**
@@ -41,7 +42,9 @@ export function allgemein(s: InstanzStand, angaben: ProcedureDetails): Verfahren
       c ? `Rechtsform: ${RECHTSFORMEN[c.rechtsform]}` : "",
       anschrift ? `Anschrift: ${anschrift}` : "",
       c ? `Kontenrahmen: ${c.kontenrahmen} (DATEV). ${VERSTEUERUNG[c.versteuerung]}.` : "",
-      c?.kleinunternehmer ? "Der Betrieb ist Kleinunternehmer nach § 19 UStG: Rechnungen ohne Umsatzsteuer, keine Voranmeldung." : "",
+      c?.kleinunternehmer
+        ? "Der Betrieb ist Kleinunternehmer nach § 19 UStG: Rechnungen ohne Umsatzsteuer, Voranmeldungen nur für Zeiträume, in denen er selbst Umsatzsteuer schuldet (§ 18 Abs. 4a UStG)."
+        : "",
       ...betrieb.absaetze,
     ],
     luecken: [...fehlendeAngaben({ firma: c?.name ?? "", anschrift }, ["firma", "anschrift"]).map((l) => `${l} (Einstellungen › Firma)`), ...betrieb.luecken],
@@ -66,6 +69,7 @@ function bank(s: InstanzStand): string[] {
     s.bankabruf.length || s.fintsabruf.length || s.vividabruf.length ? "" : "Ein Kontoabruf über Enable Banking, FinTS oder Vivid ist nicht eingerichtet.",
     automatischeZuordnung(s),
     automatischeRuecklastschriften(s),
+    automatischeUmbuchungen(s),
     automatischeGebuehren(s),
   ];
 }
@@ -73,12 +77,19 @@ function bank(s: InstanzStand): string[] {
 /** „Auf dem Konto …“ der Konten, an denen diese Automatik eingeschaltet ist; ein stillgelegtes bucht nichts mehr ohne Klick */
 function kontenMitAutomatik(
   s: InstanzStand,
-  einstellung: "autoAllocationEnabled" | "autoFeeBookingEnabled",
+  einstellung: "autoAllocationEnabled" | "autoTransferEnabled" | "autoFeeBookingEnabled",
   gilt: (konto: InstanzStand["bankkonten"][number]) => boolean = () => true,
 ): string | null {
   const konten = s.bankkonten.filter((k) => k[einstellung] && !k.closedOn && gilt(k)).map((k) => `„${k.name}“`);
   if (konten.length === 0) return null;
   return konten.length === 1 ? `Auf dem Konto ${konten[0]}` : `Auf den Konten ${konten.join(", ")}`;
+}
+
+/** Buchen der Umbuchungen ohne Klick (auto-geldtransit.ts); ein einzelnes Konto mit dem Haken bucht nichts */
+function automatischeUmbuchungen(s: InstanzStand): string {
+  if (s.bankkonten.filter((k) => k.autoTransferEnabled && !k.closedOn).length < 2) return "";
+  const wo = kontenMitAutomatik(s, "autoTransferEnabled")!;
+  return `${wo} bucht Haben Umbuchungen untereinander ohne Klick als Geldtransit: nur wenn ein Abgang und ein Zugang in Euro über denselben Betrag höchstens fünf Tage auseinander liegen, jede Seite die IBAN des anderen Kontos nennt, beide ganz offen sind und noch nie zugeordnet waren und weder ein weiterer Umsatz als Gegenbuchung noch eine offene Rechnung oder ein offener Beleg in Frage kommt. Das prüft Haben unmittelbar vor der Buchung noch einmal. Gebucht werden beide Seiten wie beim Bestätigen von Hand. Ein offener Dublettenverdacht, ein ungeklärter Konflikt aus dem Bankabruf, ein Umsatz einer externen Quelle über die REST-API und ein schon gemeldeter Zeitraum einer der beiden Seiten (gesendete oder vermerkte Voranmeldung, gesendete oder vermerkte Jahreserklärung) verhindern die Buchung; einen gemeldeten Zeitraum meldet die Überwachung. Liegt eine Seite in einem abgeschlossenen Jahr oder vor der Eröffnung, bleibt das Paar ohne Meldung offen, denn dorthin lässt sich auch von Hand nichts buchen. Im Änderungsprotokoll stehen beide Zuordnungen unter dem Akteur „${AUTO_ZUORDNUNG_ACTOR}“, in der Liste der Umsätze als „automatisch zugeordnet“, und sie lassen sich einzeln aufheben; danach bucht Haben denselben Umsatz nicht erneut.`;
 }
 
 /** Buchen der PayPal-Gebühren ohne Klick (auto-gebuehren.ts) */
@@ -115,6 +126,7 @@ function kasse(s: InstanzStand, angaben: ProcedureDetails): { absaetze: string[]
     s.kasse.uebernommen ? "Bei Kassenbewegungen aus einem früheren Programm ist das der Tag der Übernahme." : "",
     "Zu Einlage, Entnahme und Geldtransit lassen sich Belege anhängen, etwa ein unterschriebener Eigenbeleg; Haben speichert sie mit Prüfsumme, ersetzen oder löschen lassen sie sich nicht.",
     "Ein Storno ist eine Gegenzeile mit eigener Nummer. Eine Zeile, mit der der Bestand am Ende eines Tages negativ würde, lehnt Haben ab.",
+    "Eine in Haben gezählte Kasse speichert Haben als Zählprotokoll mit Stückelung, Zeitpunkt, Person und dem Bestand laut Kassenbuch; ändern oder löschen lässt es sich nicht. Die Differenz weist Haben nur aus, eine Buchung entsteht daraus nicht.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -124,25 +136,48 @@ function kasse(s: InstanzStand, angaben: ProcedureDetails): { absaetze: string[]
 
 function elster(s: InstanzStand): string {
   const gesendet = s.voranmeldungenGesendet ? ` Bisher sind ${s.voranmeldungenGesendet} Voranmeldungen gesendet oder als außerhalb abgegeben vermerkt.` : "";
-  if (s.company?.kleinunternehmer) return `Als Kleinunternehmer gibt der Betrieb keine Voranmeldung ab.${gesendet}`;
+  const klein = s.company?.kleinunternehmer
+    ? "Als Kleinunternehmer gibt der Betrieb Voranmeldungen nur für Zeiträume ab, in denen er selbst Umsatzsteuer schuldet (§ 18 Abs. 4a UStG). "
+    : "";
   return s.elster
-    ? `Voranmeldungen übermittelt Haben mit ERiC, der Bibliothek der Finanzverwaltung, in einem eigenen Prozess an ELSTER; Protokoll und gesendetes XML bleiben gespeichert, eine gesendete Voranmeldung ist gesperrt. Ein ELSTER-Zertifikat ist hinterlegt${s.elster.validUntil ? `, gültig bis ${tag(s.elster.validUntil)}` : ""}.${gesendet}`
-    : `Es ist kein ELSTER-Zertifikat hinterlegt; Voranmeldungen gibt der Betrieb außerhalb von Haben ab und vermerkt sie mit dem Übermittlungsprotokoll.${gesendet}`;
+    ? `${klein}Voranmeldungen übermittelt Haben mit ERiC, der Bibliothek der Finanzverwaltung, in einem eigenen Prozess an ELSTER; Protokoll und gesendetes XML bleiben gespeichert, eine gesendete Voranmeldung ist gesperrt. Ein ELSTER-Zertifikat ist hinterlegt${s.elster.validUntil ? `, gültig bis ${tag(s.elster.validUntil)}` : ""}.${gesendet}`
+    : `${klein}Es ist kein ELSTER-Zertifikat hinterlegt; Voranmeldungen gibt der Betrieb außerhalb von Haben ab und vermerkt sie mit dem Übermittlungsprotokoll.${gesendet}`;
 }
 
-export function anwender(s: InstanzStand, angaben: ProcedureDetails): VerfahrensdokuAbschnitt {
+/** Bewirtungsbeleg (#4055): Der Ablauf gehört in die Verfahrensdokumentation (BMF vom 19.11.2025, BStBl I S. 1938, Rn. 22) */
+const BEWIRTUNG =
+  "Zu Belegen der Bewirtung von Geschäftspartnern lassen sich Anlass, Teilnehmer, Ort und Tag eintragen; die Höhe folgt aus den Positionen. Beim Bestätigen hält Haben das Benutzerkonto und den Zeitpunkt fest. Jede Änderung ist eine neue Fassung, frühere lassen sich weder ändern noch löschen; das gilt auch für Angaben, die nach dem Buchen ergänzt werden. Der Bewirtungsbeleg als PDF fügt Angaben und Rechnung zusammen und entsteht bei jedem Abruf aus der jüngsten Fassung; das Original der Rechnung bleibt unverändert gespeichert.";
+
+function postfach(s: InstanzStand, fuerSteuerberatung: boolean): string {
+  if (fuerSteuerberatung) return `Ein Postfach für Belege ist ${s.postfach ? "" : "nicht "}eingerichtet.`;
+  if (!s.postfach) return "";
+  const { username, host, folder, outboundFolder } = s.postfach;
+  const ausgang = outboundFolder
+    ? ` Aus dem Ordner ${outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF oder als E-Rechnung in XML; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.`
+    : "";
+  return `Belege kommen außerdem aus dem Postfach ${username} auf ${host} (Ordner ${folder}); jede abgerufene Mail wird nur einmal übernommen.${ausgang}`;
+}
+
+function ablage(s: InstanzStand, fuerSteuerberatung: boolean): string {
+  if (!s.ablage) return "";
+  const { since, origin, eingangSeit } = s.ablage;
+  const wohin = fuerSteuerberatung ? "ein Dokumentenarchiv" : `das Dokumentenarchiv unter ${origin}`;
+  const eingang = eingangSeit
+    ? ` Seit ${tag(eingangSeit)} gehen auch Eingangsdokumente (Belege, Bescheide, Verträge und Anhänge) als Kopie dorthin; ein Löschen in Haben löscht dort nichts.`
+    : "";
+  return `Festgeschriebene Rechnungen schickt Haben seit ${tag(since)} zusätzlich als Kopie an ${wohin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.${eingang}`;
+}
+
+export function anwender(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   const c = s.company;
   const papier = angabenAbsaetze(angaben, ["papierbelege"]);
   const kassenfuehrung = kasse(s, angaben);
   return abschnitt("2. Anwenderdokumentation: Erfassung und Verarbeitung", {
     absaetze: [
-      "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
-      s.postfach
-        ? `Belege kommen außerdem aus dem Postfach ${s.postfach.username} auf ${s.postfach.host} (Ordner ${s.postfach.folder}); jede abgerufene Mail wird nur einmal übernommen.${s.postfach.outboundFolder ? ` Aus dem Ordner ${s.postfach.outboundFolder} holt Haben Ausgangsrechnungen eines Fremdsystems als PDF; gebucht werden sie erst, wenn die Angaben geprüft und bestätigt sind.` : ""}`
-        : "",
-      s.ablage
-        ? `Festgeschriebene Rechnungen schickt Haben seit ${tag(s.ablage.since)} zusätzlich als Kopie an das Dokumentenarchiv unter ${s.ablage.origin}; das Original bleibt in Haben, jede Übertragung steht mit Zeitpunkt und Ergebnis an der Rechnung.`
-        : "",
+      "Rechnungen bekommen ihre Nummer beim Festschreiben aus einem fortlaufenden Nummernkreis; danach sind sie mit PDF und E-Rechnung versiegelt, eine Korrektur ist ein Storno oder eine neue Rechnung. Aus einem Fremdsystem übernommene Rechnungen bewahrt Haben als Original auf, als PDF oder, bei einer reinen E-Rechnung, als XML-Datei mit ihrem SHA-256. Belege werden hochgeladen und unverändert gespeichert, im Datensatz mit ihrem SHA-256; beim Buchen werden sie festgeschrieben. Eine Gutschrift an einen Lieferanten (§ 14 Abs. 2 Satz 5 UStG) schreibt Haben selbst: Beim Festschreiben bekommt sie ihre Nummer und wird mit PDF und E-Rechnung als Beleg gespeichert und gebucht. Buchungen entstehen aus Rechnungen, Belegen, Bankumsätzen, Kasse und Anlagen nach dem gewählten Kontenrahmen; eine festgeschriebene Buchung wird nur durch eine Gegenbuchung korrigiert.",
+      BEWIRTUNG,
+      postfach(s, fuerSteuerberatung),
+      ablage(s, fuerSteuerberatung),
       ...papier.absaetze,
       ...bank(s),
       ...kassenfuehrung.absaetze,
@@ -165,6 +200,7 @@ export function anwender(s: InstanzStand, angaben: ProcedureDetails): Verfahrens
               c.orderConfirmationCounterMonthly,
             ),
             nummernkreis("Lieferscheinnummern", c.deliveryNoteNumberFormat, c.deliveryNoteCounterRunning, false, c.deliveryNoteCounterMonthly),
+            nummernkreis("Nummern der Gutschriften an Lieferanten", SELF_BILLING_NUMBER_FORMAT, false, false),
             c.customerNumberFormat ? `Kundennummern: Format „${c.customerNumberFormat}“, fortlaufend ohne Jahr` : "Kundennummern: von Hand",
           ]
         : []),
@@ -203,7 +239,26 @@ const tokenRechte = (t: InstanzStand["tokens"][number]) =>
     )
     .join(", ");
 
-export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
+function konten(s: InstanzStand, fuerSteuerberatung: boolean): string[] {
+  return s.zugaenge.map((z) =>
+    [
+      `${z.name}${fuerSteuerberatung ? "" : ` (${z.email})`}: ${rolle(z.role)}`,
+      z.createdAt ? `seit ${tag(z.createdAt)}` : "",
+      z.lastLoginAt && !fuerSteuerberatung ? `zuletzt angemeldet ${zeit(z.lastLoginAt)}` : "",
+      z.lockedAt ? `gesperrt seit ${tag(z.lockedAt)}` : "",
+    ]
+      .filter(Boolean)
+      .join(", "),
+  );
+}
+
+function apiTokens(s: InstanzStand, fuerSteuerberatung: boolean): string[] {
+  if (!s.company?.mcpEnabled) return [];
+  if (fuerSteuerberatung) return [`API-Tokens: ${s.tokens.length}`];
+  return s.tokens.map((t) => `API-Token „${t.name}“: ${tokenRechte(t)}, gültig bis ${tag(t.expiresAt)}`);
+}
+
+export function zugaenge(s: InstanzStand, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   return abschnitt("5. Betriebsdokumentation: Zugänge und Rechte", {
     absaetze: [
       "Inhaber haben alle Rechte; nur sie buchen, schreiben Rechnungen fest und ändern Einstellungen. Zugänge für Angebote und Rechnungen schreiben und versenden Angebote und legen Rechnungsentwürfe an. Die Steuerberatung liest Auswertungen, Journal, Konten, Belege, Rechnungen und Exporte, ändern kann sie nichts. Der Server prüft das bei jeder Anfrage; jede Änderung steht mit dem Konto als Akteur im Änderungsprotokoll (GoBD Rz. 100).",
@@ -238,6 +293,11 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
             "Mahnen über die API: Ein Token mit rechnungen:mahnen mahnt überfällige Rechnungen seiner einen Quelle wie unter Mahnwesen (Stufe, Frist, Gebühr und Texte aus den Einstellungen, PDF, auf Wunsch per E-Mail) und bucht nichts. Liegt im Bankabgleich ein noch nicht zugeordneter Eingang mit der Rechnungsnummer im Verwendungszweck oder genau dem offenen Betrag, mahnt es nicht.",
           ]
         : []),
+      ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("rechnungen:versand-melden") || t.scopes.includes("rechnungen:extern"))
+        ? [
+            "Versand über die API melden: Ein Token mit rechnungen:versand-melden oder, für eingelieferte Fremdrechnungen, mit rechnungen:extern markiert eine Rechnung als versendet, wenn ein anderes Programm sie verschickt hat. Haben sendet und bucht dabei nichts; Setzen und Ersetzen stehen mit dem Token bzw. beim Übernehmen mit dem Konto im Änderungsprotokoll.",
+          ]
+        : []),
       ...(s.company?.mcpEnabled && s.tokens.some((t) => t.scopes.includes("belege:buchen"))
         ? [
             "Buchen von Belegen über die API: Ein Token mit belege:buchen bucht Eingangsbelege ohne Klick, auf demselben Weg wie von Hand und mit denselben Prüfungen, nur in der Version, die das Programm gelesen hat; die USt-IdNr. des Lieferanten fragt Haben dabei nicht beim BZSt ab. Das Änderungsprotokoll nennt diese Version und das Token als Akteur; Storno und Neuerfassung bleiben in Haben.",
@@ -245,38 +305,28 @@ export function zugaenge(s: InstanzStand): VerfahrensdokuAbschnitt {
         : []),
       "Geheimnisse wie Passwörter, Schlüssel, Zugangsdaten und das ELSTER-Zertifikat speichert Haben verschlüsselt (AES-256-GCM) und lässt sie aus dem Änderungsprotokoll aus; in diesem Dokument stehen sie nicht.",
     ],
-    liste: [
-      ...s.zugaenge.map((z) =>
-        [
-          `${z.name} (${z.email}): ${rolle(z.role)}`,
-          z.createdAt ? `seit ${tag(z.createdAt)}` : "",
-          z.lastLoginAt ? `zuletzt angemeldet ${zeit(z.lastLoginAt)}` : "",
-          z.lockedAt ? `gesperrt seit ${tag(z.lockedAt)}` : "",
-        ]
-          .filter(Boolean)
-          .join(", "),
-      ),
-      ...(s.company?.mcpEnabled ? s.tokens.map((t) => `API-Token „${t.name}“: ${tokenRechte(t)}, gültig bis ${tag(t.expiresAt)}`) : []),
-    ],
+    liste: [...konten(s, fuerSteuerberatung), ...apiTokens(s, fuerSteuerberatung)],
   });
 }
 
-function sicherung(s: InstanzStand): string[] {
+/** Ziel und Meldungen des Backup-Containers nennen Hosts und Pfade; die Steuerberatung liest nur, wann was lief */
+function sicherung(s: InstanzStand, fuerSteuerberatung: boolean): string[] {
   const b = s.backup;
   if (b.state === "keins") return ["Haben kennt keinen Lauf des Backup-Containers; wie gesichert wird, steht in den Angaben oben."];
   return [
-    `Der Backup-Container sichert Datenbank und Belege täglich, verschlüsselt mit restic${b.target ? ` nach ${b.target.repository}` : ""}, und spielt regelmäßig die letzte Sicherung probeweise in eine Wegwerf-Datenbank ein; dabei werden Hash-Kette und Siegel geprüft, die Prüfwerte älterer Sicherungen mit der laufenden Datenbank und einige Belege mit ihrer Prüfsumme verglichen. ${b.lastBackup ? `Letzte Sicherung: ${zeit(b.lastBackup.at)}${b.lastBackup.snapshot ? ` (Snapshot ${b.lastBackup.snapshot})` : ""}.` : "Noch keine Sicherung lief erfolgreich."}`,
+    `Der Backup-Container sichert Datenbank und Belege täglich, verschlüsselt mit restic${b.target && !fuerSteuerberatung ? ` nach ${b.target.repository}` : ""}, und spielt regelmäßig die letzte Sicherung probeweise in eine Wegwerf-Datenbank ein; dabei werden Hash-Kette und Siegel geprüft, die Prüfwerte älterer Sicherungen mit der laufenden Datenbank und einige Belege mit ihrer Prüfsumme verglichen. ${b.lastBackup ? `Letzte Sicherung: ${zeit(b.lastBackup.at)}${b.lastBackup.snapshot ? ` (Snapshot ${b.lastBackup.snapshot})` : ""}.` : "Noch keine Sicherung lief erfolgreich."}`,
     b.lastCheck
-      ? `Letzter bestandener Test-Restore: ${zeit(b.lastCheck.at)}${b.lastCheck.message ? `, ${b.lastCheck.message}` : ""}.`
+      ? `Letzter bestandener Test-Restore: ${zeit(b.lastCheck.at)}${b.lastCheck.message && !fuerSteuerberatung ? `, ${b.lastCheck.message}` : ""}.`
       : "Ein Test-Restore ist noch nicht bestanden.",
-    ...b.failed.map(
-      (f) => `${f.kind === "backup" ? "Die letzte Sicherung" : "Der letzte Test-Restore"} am ${zeit(f.run.at)} schlug fehl: ${f.run.message || "ohne Meldung"}`,
-    ),
+    ...b.failed.map((f) => {
+      const lauf = f.kind === "backup" ? "Die letzte Sicherung" : "Der letzte Test-Restore";
+      return `${lauf} am ${zeit(f.run.at)} schlug fehl${fuerSteuerberatung ? "." : `: ${f.run.message || "ohne Meldung"}`}`;
+    }),
     b.overdue ? "Seit mehr als zwei Tagen lief keine Sicherung erfolgreich durch." : "",
   ];
 }
 
-export function betrieb(s: InstanzStand, angaben: ProcedureDetails): VerfahrensdokuAbschnitt {
+export function betrieb(s: InstanzStand, angaben: ProcedureDetails, fuerSteuerberatung: boolean): VerfahrensdokuAbschnitt {
   const server = angabenAbsaetze(angaben, ["serverbetrieb"]);
   const daten = angabenAbsaetze(angaben, ["datensicherung"]);
   const schluessel = angabenAbsaetze(angaben, ["schluesselablage"]);
@@ -285,7 +335,7 @@ export function betrieb(s: InstanzStand, angaben: ProcedureDetails): Verfahrensd
       "Haben läuft als Server mit einer PostgreSQL-Datenbank und einem Verzeichnis für die Dateien; ERiC läuft für jeden Aufruf in einem eigenen, kurzlebigen Prozess. Bei jedem Start mit einer neuen Version hält Haben Programm- und Datenbankversion fest (Abschnitt 4).",
       ...server.absaetze,
       ...daten.absaetze,
-      ...sicherung(s),
+      ...sicherung(s, fuerSteuerberatung),
       ...schluessel.absaetze,
     ],
     luecken: [...server.luecken, ...daten.luecken, ...schluessel.luecken],

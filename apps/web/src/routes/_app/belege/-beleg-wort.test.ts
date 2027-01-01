@@ -32,6 +32,9 @@ describe("Angeklicktes Wort der Vorschau (#2289)", () => {
     expect(wortAlsWert("nummer", " 900123 ")).toBe("900123");
     expect(wortAlsWert("lieferant", "Hoster GmbH")).toBe("Hoster GmbH");
     expect(wortAlsWert("nummer", "   ")).toBeNull();
+    // Unsichtbares aus dem PDF käme sonst mit, und dieselbe Nummer gälte als eine andere
+    expect(wortAlsWert("nummer", "KN-\u200b47\u202e11\u{e0041}")).toBe("KN-4711");
+    expect(wortAlsWert("nummer", "\u200b \u2060")).toBeNull();
   });
 });
 
@@ -122,5 +125,11 @@ describe("eintragenWort", () => {
     setSteuerLautBeleg.mockClear();
     expect(eintragenWort(formular({ reverseCharge: "ig_erwerb" }), "satz:1900", "1,90")).toBe(false);
     expect(setSteuerLautBeleg).not.toHaveBeenCalled();
+  });
+});
+
+describe("Steuerzeichen im angeklickten Wort", () => {
+  it("kommen nicht ins Feld", () => {
+    expect(wortAlsWert("nummer", "RE\u0001-\u007f2026\u009f")).toBe("RE-2026");
   });
 });

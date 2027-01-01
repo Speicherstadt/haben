@@ -99,7 +99,9 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal bei Wechseln zum Jahresw
     kleinunternehmer = false,
     rechtsform: "einzelunternehmen" | "gmbh" = "einzelunternehmen",
   ) {
-    await leeren(sql)`truncate asset_depreciations, assets, pauschalen, allocations, bank_transactions, bank_imports, bank_accounts,
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, asset_depreciations, assets, pauschalen, allocations, bank_transactions, bank_imports, bank_accounts,
       cash_entries, write_offs, year_closings, loans, journal_lines, journal_entries, document_splits, document_amounts, documents, invoice_lines, invoices, invoice_number_counters,
       contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, telefon, steuernummer, ust_id, bundesland, iban, versteuerung, kontenrahmen, kleinunternehmer, rechtsform)
@@ -332,7 +334,8 @@ describe.skipIf(!testDatabaseUrl)("EÜR aus dem Journal bei Wechseln zum Jahresw
 
 /**
  * Feste Werte der EÜR je Test und Jahr. Bis #1116 verglich der Test die EÜR aus dem Journal mit der aus den Nebenbüchern;
- * die Werte sind die der Nebenbücher, wie sie die Rechnung aus dem Journal seither ergeben muss.
+ * die Werte sind die der Nebenbücher, wie sie die Rechnung aus dem Journal seither ergeben muss. Umsatzsteuer auf die private
+ * Fahrzeugnutzung, je Monat gerundet: 400,00 € × 80 % × 19 % = 60,80 € (729,60 € im Jahr), 512,00 € × 80 % × 19 % = 77,82 € (933,84 €).
  */
 const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
   "Kleinunternehmer true → false zum Jahreswechsel: offene Rechnung und offener Beleg aus dem Vorjahr, im Folgejahr in Teilen bezahlt (SKR03)|2025": {
@@ -475,6 +478,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 480000],
       ["vereinnahmteUst", 1815],
+      ["ustEntnahmen", 72960],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -484,7 +488,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 291],
       ["gezahlteUst", 0],
     ],
-    gewinn: -108832,
+    gewinn: -35872,
     bewirtung: 311,
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8404, 3115], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1148, 727] },
@@ -495,6 +499,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 480000],
       ["vereinnahmteUst", 5296],
+      ["ustEntnahmen", 72960],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -503,7 +508,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 447],
       ["gezahlteUst", 0],
     ],
-    gewinn: -84579,
+    gewinn: -11619,
     bewirtung: 0,
     gewerbesteuer: 0,
     monate: { einnahmen: [32925, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [2353, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -514,6 +519,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 480000],
       ["vereinnahmteUst", 1815],
+      ["ustEntnahmen", 72960],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -523,7 +529,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 291],
       ["gezahlteUst", 0],
     ],
-    gewinn: -108832,
+    gewinn: -35872,
     bewirtung: 311,
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8404, 3115], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1148, 727] },
@@ -534,6 +540,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 480000],
       ["vereinnahmteUst", 5296],
+      ["ustEntnahmen", 72960],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -542,7 +549,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 447],
       ["gezahlteUst", 0],
     ],
-    gewinn: -84579,
+    gewinn: -11619,
     bewirtung: 0,
     gewerbesteuer: 0,
     monate: { einnahmen: [32925, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [2353, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -553,6 +560,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 614400],
       ["vereinnahmteUst", 0],
+      ["ustEntnahmen", 93384],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -563,7 +571,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 0],
       ["gezahlteUst", 0],
     ],
-    gewinn: -1743435,
+    gewinn: -1650051,
     bewirtung: 0,
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -574,6 +582,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 614400],
       ["vereinnahmteUst", 0],
+      ["ustEntnahmen", 93384],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -584,7 +593,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 0],
       ["gezahlteUst", 0],
     ],
-    gewinn: -1743435,
+    gewinn: -1650051,
     bewirtung: 0,
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -637,6 +646,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 614400],
       ["vereinnahmteUst", 0],
+      ["ustEntnahmen", 93384],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -647,7 +657,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 0],
       ["gezahlteUst", 0],
     ],
-    gewinn: -1743435,
+    gewinn: -1650051,
     bewirtung: 0,
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
@@ -658,6 +668,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["einnahmenSteuerfrei", 0],
       ["privateKfz", 614400],
       ["vereinnahmteUst", 0],
+      ["ustEntnahmen", 93384],
       ["erstatteteUst", 0],
     ],
     ausgaben: [
@@ -668,7 +679,7 @@ const ERWARTET: Record<string, ReturnType<typeof kurz>> = {
       ["vorsteuer", 0],
       ["gezahlteUst", 0],
     ],
-    gewinn: -1743435,
+    gewinn: -1650051,
     bewirtung: 0,
     gewerbesteuer: 0,
     monate: { einnahmen: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ausgaben: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },

@@ -25,8 +25,8 @@ import {
   timerDatei,
   timerDir,
 } from "./ablage.ts";
-import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger } from "./podman.ts";
-import { proxyEintragen, proxyStarten } from "./proxy.ts";
+import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger, warnenOhneNetzziel } from "./podman.ts";
+import { proxyEintragen, proxyStarten, pruefeCaddyfile } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
 import { type Units, umbenennen, unitsFuer } from "./vorlagen.ts";
 import { logs, wartenAufApp } from "./zustand.ts";
@@ -101,6 +101,7 @@ async function pruefeBasis(k: Kontext, a: NeuAngaben): Promise<void> {
     abbrechen(
       `Der gemeinsame Caddy (${caddyDatei(k)}) gehört zu einer anderen Basis; nichts angelegt. Dort anlegen oder mit --eigener-proxy den Block selbst eintragen.`,
     );
+  if (!a.eigenerProxy) await pruefeCaddyfile(k);
   const site = await domainImCaddy(k, a.domain, a.name);
   if (site) abbrechen(`Für ${a.domain} steht schon ein Eintrag im gemeinsamen Caddy (${site}); nichts angelegt.`);
 }
@@ -139,7 +140,7 @@ async function anlegen(k: Kontext, a: NeuAngaben, dir: string, units: Units, sec
     await writeFile(join(neu, ENV), habenEnv(umbenennen(await readFile(join(k.vorlagen, "haben.env.example"), "utf8"), a.name, dir), a), { mode: 0o600 });
     await writeFile(
       join(neu, BACKUP_ENV),
-      `# Ziel und Zugangsdaten des Backups (docs/installation-backup.md); ohne RESTIC_REPOSITORY im Volume ${einheit(a.name, "backups")}\nBACKUP_HOST=haben-${a.name}\n`,
+      `# Ziel und Zugangsdaten des Backups (docs/installation-backup-ziel.md); ohne RESTIC_REPOSITORY im Volume ${einheit(a.name, "backups")}\nBACKUP_HOST=haben-${a.name}\n`,
       { mode: 0o600 },
     );
     if (a.fintsProduktId === undefined) await dateiErsetzen(join(neu, OHNE_FINTS), "");
@@ -229,6 +230,7 @@ async function anlegenUndStarten(k: Kontext, a: NeuAngaben): Promise<void> {
   await unitsEinlesen(k);
   hinweise(k, a, dir);
   await warnenOhneLinger(k);
+  await warnenOhneNetzziel(k);
 
   const fertig = (code: string | null) => {
     zuFirmen(k);

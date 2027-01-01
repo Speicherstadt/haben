@@ -23,7 +23,8 @@ const DESCRIPTION = [
   "unbezahlte nur, wenn am Token zusätzlich „Auch unbezahlte Entwürfe“ gewählt ist. Ein Token mit belege:buchen bucht Belege",
   "ohne Klick in Haben, mit denselben Prüfungen und nur in der Version, die das Programm gelesen hat. Ein Token mit",
   "rechnungen:mahnen mahnt überfällige Rechnungen derselben Quelle, ohne zu buchen. Ein Token mit lieferscheine:festschreiben",
-  "schreibt Lieferscheine derselben Quelle fest, die zu einer Rechnung gehören.",
+  "schreibt Lieferscheine derselben Quelle fest, die zu einer Rechnung gehören. Ein Token mit rechnungen:versand-melden oder",
+  "rechnungen:extern meldet, wann eine Rechnung verschickt wurde; Haben sendet und bucht dabei nichts.",
   "Storno, Korrektur und ELSTER bleiben ein Klick in Haben.",
   "",
   "Anmeldung mit einem API-Token aus Einstellungen › KI-Assistenten und API als `Authorization: Bearer hb_…`. Jeder",
@@ -156,6 +157,7 @@ function buildDocument() {
           "Eingangsbelege hochladen und ihren Stand lesen; mit eigenen Rechten ihre Dateien herunterladen, ungebuchte Belege ändern und buchen, Storno bleibt in Haben",
       },
       { name: "Anlagen", description: "Anlagenverzeichnis mit AfA, Restbuchwert und Beleg lesen; angelegt und abgeschrieben wird in Haben" },
+      { name: "Ist-Kosten", description: "Gebuchte Aufwandszeilen mit Kostenstellen für den Abgleich mit der Projektplanung" },
       { name: "Artikel", description: "Katalogartikel lesen, anlegen und ändern" },
       { name: "Leistungen", description: "Zeiteinträge je Kunde, auch aus Zeiterfassungsprogrammen wie Kimai; abgerechnet wird in Haben" },
       {

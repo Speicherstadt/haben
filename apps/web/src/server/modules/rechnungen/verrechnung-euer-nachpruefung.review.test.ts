@@ -171,10 +171,11 @@ describe.skipIf(!testDatabaseUrl)("Verrechnung und EÜR, Nachprüfung (Postgres)
     await verrechnung.settleInvoices(actor, { invoiceId: rechnung, counterInvoiceId: k, amount: 6_789, date: "2026-11-07", note: "teilweise" });
     await zahle(rechnung, 9_871, "2026-11-08");
     await pruefe(2026, {
-      netto: 19_160,
-      ust: 3_056,
-      einnahmen: einnahmen([[11, 19_160]]),
-      monate: { 11: { kz81: 14_290, tax81: 2_715, kz86: 4_870, tax86: 341 } },
+      // Nach der Korrektur von 116,32 € bleiben 399,23 € mit 54,78 € Steuer. Davon bezahlt sind 222,16 €.
+      netto: 19_168,
+      ust: 3_048,
+      einnahmen: einnahmen([[11, 19_168]]),
+      monate: { 11: { kz81: 14_222, tax81: 2_702, kz86: 4_946, tax86: 346 } },
     });
   }, 60_000);
 

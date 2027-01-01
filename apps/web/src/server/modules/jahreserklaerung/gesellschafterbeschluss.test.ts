@@ -90,7 +90,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       { id, unterschrieben: true },
       {
         filename: "unterschrieben.pdf",
-        bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }),
+        bytes: await buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }),
       },
       heute,
     );
@@ -108,7 +108,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       { id: neuer, unterschrieben: true },
       {
         filename: "neuer-beschluss.pdf",
-        bytes: buildGesellschafterbeschlussPdf({ ...neu.snapshot, ort: "Neuer unterschriebener Beschluss" }),
+        bytes: await buildGesellschafterbeschlussPdf({ ...neu.snapshot, ort: "Neuer unterschriebener Beschluss" }),
       },
       "2026-07-01",
     );
@@ -118,7 +118,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       { id, unterschrieben: true, note: "Besser lesbarer Scan" },
       {
         filename: "alter-beschluss-neuer-scan.pdf",
-        bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Verbesserter alter Scan" }),
+        bytes: await buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Verbesserter alter Scan" }),
       },
       "2026-07-02",
     );
@@ -140,10 +140,13 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await expect(mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, { filename: "leer.pdf", bytes: original!.bytes }, heute)).rejects.toThrow(
       /unveränderte Vorlage/,
     );
-    const datei = { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Bremen (unterschriebenes Testexemplar)" }) };
+    const datei = {
+      filename: "unterschrieben.pdf",
+      bytes: await buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Bremen (unterschriebenes Testexemplar)" }),
+    };
     await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, datei, heute);
     await expect(mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, datei, heute)).rejects.toThrow(/bereits abgelegt/);
-    const zweite = { filename: "scan2.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Bremen (verbesserter Testscan)" }) };
+    const zweite = { filename: "scan2.pdf", bytes: await buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Bremen (verbesserter Testscan)" }) };
     await expect(mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, zweite, heute)).rejects.toThrow(/erläutern/);
     await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true, note: "Besser lesbarer Scan" }, zweite, heute);
     const danach = (await mod.beschlussStand(2025)).vorlagen[0]!;
@@ -255,7 +258,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
       mod.beschlussUnterschrift(
         "test-user",
         { id, unterschrieben: true },
-        { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...vorlage.snapshot, ort: "Unterschriebenes Testexemplar" }) },
+        { filename: "unterschrieben.pdf", bytes: await buildGesellschafterbeschlussPdf({ ...vorlage.snapshot, ort: "Unterschriebenes Testexemplar" }) },
         heute,
       ),
     ).rejects.toThrow(/Vorlage.*Jahresabschluss/);
@@ -268,7 +271,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await mod.beschlussUnterschrift(
       "test-user",
       { id, unterschrieben: true },
-      { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...vorlage.snapshot, ort: "Unterschriebenes Testexemplar" }) },
+      { filename: "unterschrieben.pdf", bytes: await buildGesellschafterbeschlussPdf({ ...vorlage.snapshot, ort: "Unterschriebenes Testexemplar" }) },
       heute,
     );
     await manual.createManualEntry(
@@ -297,7 +300,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     await mod.beschlussUnterschrift(
       "test-user",
       { id, unterschrieben: true },
-      { filename: "unterschrieben.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }) },
+      { filename: "unterschrieben.pdf", bytes: await buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }) },
       heute,
     );
     const snapshot = { ...v.snapshot };
@@ -361,7 +364,7 @@ describe.skipIf(!testDatabaseUrl)("Gesellschafterprotokoll (Postgres)", () => {
     expect(await dateiname(frueher)).toBe("Gesellschafterbeschluss-2025.pdf");
 
     const v = (await mod.beschlussStand(2025)).vorlagen.find((x) => x.id === id)!;
-    const scan = { filename: "Scan vom Notar.pdf", bytes: buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }) };
+    const scan = { filename: "Scan vom Notar.pdf", bytes: await buildGesellschafterbeschlussPdf({ ...v.snapshot, ort: "Unterschriebenes Testexemplar" }) };
     await mod.beschlussUnterschrift("test-user", { id, unterschrieben: true }, scan, heute);
     const [unterschrift] = (await mod.beschlussStand(2025)).vorlagen.find((x) => x.id === id)!.dateien;
     expect(await dateiname(unterschrift!.id, "unterschrift")).toBe("Scan vom Notar.pdf");

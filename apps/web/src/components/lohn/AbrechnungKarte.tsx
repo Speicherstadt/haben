@@ -1,4 +1,4 @@
-import { amountError, formatEuro, parseEuro } from "@haben/core";
+import { amountError, formatEuro, parseEuro, sachbezugKfzAus } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -16,7 +16,8 @@ import { NewTabLink } from "../NewTabLink.tsx";
 /*
  * Eine Abrechnung im Monat: Beträge, Hinweise und je nach Stand die Aktionen. Ein Entwurf lässt sich neu rechnen (auf
  * Wunsch mit einem anderen Entgelt dieses Monats), löschen und festschreiben (das bucht sie); eine festgeschriebene nur
- * stornieren (mit Gegenbuchung). Eine vor der Lohnbuchung festgeschriebene Abrechnung lässt sich nachbuchen.
+ * stornieren (mit Gegenbuchung). Eine vor der Lohnbuchung festgeschriebene Abrechnung lässt sich nachbuchen. Mit Dienstwagen
+ * (#2293) steht der Sachbezug im Brutto und geht nach dem Netto wieder ab; das Entgelt des Monats ist der Barlohn ohne ihn.
  */
 
 type Lohn = Awaited<ReturnType<typeof getLohn>>;
@@ -32,6 +33,7 @@ function status(p: Abrechnung): StatusLook & { detail: string | null } {
 }
 
 function Betraege({ p }: { p: Abrechnung }) {
+  const sachbezug = sachbezugKfzAus(p.bestandteile);
   const zeilen: [string, number][] = [
     ["Brutto", p.brutto],
     ["Lohnsteuer", -p.lohnsteuer],
@@ -39,6 +41,7 @@ function Betraege({ p }: { p: Abrechnung }) {
     ["Kirchensteuer", -p.kirchensteuer],
     ["Sozialversicherung (Anteil Beschäftigte)", -p.svArbeitnehmer],
     ["Netto", p.netto],
+    ...(sachbezug > 0 ? ([["Sachbezug Dienstwagen (im Brutto enthalten, nicht ausgezahlt)", -sachbezug]] as [string, number][]) : []),
     ["Auszahlung", p.auszahlung],
     ["Arbeitgeber zusätzlich (Anteile, Umlagen, Pauschsteuer)", p.svArbeitgeber],
   ];
@@ -77,6 +80,7 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
   const [bestaetigen, setBestaetigen] = useState(false);
   const [loeschenFragen, setLoeschenFragen] = useState(false);
   const sperre = p.fehlend.length > 0 || p.veraltet;
+  const sachbezug = sachbezugKfzAus(p.bestandteile);
   return (
     <div className="stack" style={{ gap: 10 }}>
       <form
@@ -100,7 +104,13 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
       >
         <Field label="Entgelt dieses Monats" describedBy={`entgelt-hinweis-${p.id}`}>
           {(control) => (
-            <input {...control} inputMode="decimal" value={entgelt} onChange={(e) => setEntgelt(e.target.value)} placeholder={formatEuro(p.brutto)} />
+            <input
+              {...control}
+              inputMode="decimal"
+              value={entgelt}
+              onChange={(e) => setEntgelt(e.target.value)}
+              placeholder={formatEuro(p.brutto - sachbezug)}
+            />
           )}
         </Field>
         <button type="submit" className="btn btn-sm" disabled={busy}>
@@ -112,7 +122,7 @@ function EntwurfAktionen({ p, name, aktion }: { p: Abrechnung; name: string; akt
       </form>
       {/* Unter der Zeile statt am Feld: Feld und Knöpfe stehen unten bündig (DESIGN.md, Felder) */}
       <p id={`entgelt-hinweis-${p.id}`} className="field-hint" style={{ margin: 0 }}>
-        Leer lassen für das Monatsgehalt
+        Leer lassen für das Monatsgehalt{sachbezug > 0 && ". Den Sachbezug Dienstwagen rechnet Haben hinzu."}
       </p>
       <div className="actions">
         <button type="button" className="btn btn-primary" disabled={busy || sperre} onClick={() => setBestaetigen(true)}>

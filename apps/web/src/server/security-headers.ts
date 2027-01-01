@@ -1,3 +1,5 @@
+import { ohneEndSchraegstriche } from "./pfad.ts";
+
 /** Clickjacking-Schutz der App selbst, unabhängig vom Proxy: HTML-Seiten nur von derselben Origin einbetten */
 export const FRAME_ANCESTORS = "frame-ancestors 'self'";
 
@@ -19,7 +21,7 @@ export function withContentSecurityPolicy(response: Response, pathname: string, 
   const contentType = response.headers.get("content-type") ?? "";
   if (!contentType.startsWith("text/html")) return response;
   const existingCsp = response.headers.get("content-security-policy");
-  const neverFramed = existingCsp === NEVER_FRAMED_HEADERS["Content-Security-Policy"] || NEVER_FRAMED.includes(pathname.replace(/\/+$/, "").toLowerCase());
+  const neverFramed = existingCsp === NEVER_FRAMED_HEADERS["Content-Security-Policy"] || NEVER_FRAMED.includes(ohneEndSchraegstriche(pathname).toLowerCase());
   if (existingCsp && existingCsp !== NEVER_FRAMED_HEADERS["Content-Security-Policy"]) return response;
   const copy = new Response(response.body, response);
   if (neverFramed) copy.headers.set("X-Frame-Options", NEVER_FRAMED_HEADERS["X-Frame-Options"]);

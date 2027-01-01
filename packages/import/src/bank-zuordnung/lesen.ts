@@ -1,19 +1,24 @@
-import { isBlankRow, parseCsv } from "../csv.ts";
+import { type CsvEnd, isBlankRow, parseCsv, splitCsv } from "../csv.ts";
 import { type ColumnMapping, suggestMapping } from "../csv-import/mapping.ts";
 import { CSV_DELIMITERS, type CsvDelimiter, type CsvEncoding, type CsvRow, decodeCsvBytes } from "../csv-import/read.ts";
 import { parseDate, parseDotAmount, parseGermanAmount } from "../text.ts";
 import { type AmountFormat, BANK_CSV_FIELDS, type BankCsvMapping } from "./felder.ts";
-import { suggestsDirection } from "./richtung.ts";
+import { isDatevSideColumn, suggestsDirection } from "./richtung.ts";
 import { templateMapping } from "./vorlagen.ts";
 
 /** Bis hierhin sucht Haben die Kopfzeile, wie die Erkennung der bekannten Banken (findHeaderRow) */
 const HEADER_SEARCH = 40;
 
+export interface BankCsvRow extends CsvRow {
+  /** Nur an der letzten Zeile der Datei: womit die Datei aufhört */
+  end?: CsvEnd;
+}
+
 export interface BankCsvFile {
   encoding: CsvEncoding;
   delimiter: CsvDelimiter;
   /** Nicht leere Datensätze; `line` zählt wie die Datei, die erste Zeile ist 1 */
-  records: CsvRow[];
+  records: BankCsvRow[];
 }
 
 /**
@@ -42,9 +47,10 @@ export function readBankCsv(bytes: Uint8Array): BankCsvFile | { error: string } 
   const binary = ["%PDF", "PK\u0003\u0004"].some((magic) => decoded.text.startsWith(magic)) || decoded.text.includes("\u0000");
   if (binary) return { error: "Die Datei ist keine CSV." };
   const delimiter = detectDelimiter(decoded.text);
-  const records = parseCsv(decoded.text, delimiter)
-    .map((cells, i) => ({ line: i + 1, cells }))
-    .filter((r) => !isBlankRow(r.cells));
+  const { rows, end } = splitCsv(decoded.text, delimiter);
+  const records = rows
+    .map((cells, i): BankCsvRow => ({ line: i + 1, cells, ...(i === rows.length - 1 && { end }) }))
+    .filter((r) => !isBlankRow(r.cells) || r.end === "open-quote");
   if (records.length < 2) return { error: "Die Datei enthält keine Tabelle mit Kopfzeile und Umsätzen." };
   return { encoding: decoded.encoding, delimiter, records };
 }
@@ -122,16 +128,37 @@ export function suggestBankMapping(records: CsvRow[], headerRow: number): BankCs
   }
   const amounts = ["amount", "debit", "credit"].flatMap((key) => sampleCells(records, headerRow, columns[key]));
   const amountFormat = guessAmountFormat(amounts);
-  const { amount, direction } = columns;
-  if (typeof direction === "number") {
-    const read = amountFormat === "en" ? parseDotAmount : parseGermanAmount;
-    const rows = records.slice(headerRow + 1).map(({ cells }) => {
-      const betrag = cells[amount ?? -1] ?? "";
-      return { cents: read(betrag), plus: betrag.includes("+"), value: cells[direction] ?? "" };
-    });
-    if (amount === null || !suggestsDirection(header[direction] ?? "", rows)) columns.direction = null;
+  if (typeof columns.direction === "number" && !namesDirection(records, headerRow, { header, columns, amountFormat }, columns.direction)) {
+    columns.direction = null;
   }
   return { header, columns, amountFormat };
+}
+
+/** Nennt die Spalte `index` die Richtung zum Betrag, wie Haben ihn liest, auch umgekehrt? (suggestsDirection) */
+function namesDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMapping, index: number): boolean {
+  const { header, columns, amountFormat, invertSign } = mapping;
+  const { amount } = columns;
+  if (amount === null || amount === undefined) return false;
+  const read = amountFormat === "en" ? parseDotAmount : parseGermanAmount;
+  const rows = records.slice(headerRow + 1).map(({ cells }) => {
+    const betrag = cells[amount] ?? "";
+    const cents = read(betrag);
+    return { cents: invertSign && cents !== null ? -cents : cents, plus: betrag.includes("+"), value: cells[index] ?? "" };
+  });
+  return suggestsDirection(header[index] ?? "", rows);
+}
+
+/**
+ * Name der ersten Spalte „Soll/Haben-Kennzeichen“ mit Werten, solange weder Richtung noch Soll oder Haben zugeordnet sind:
+ * Haben schlägt sie nicht vor (isDatevSideColumn), ohne sie wären aber alle Beträge ohne Minus Eingänge. Null, wenn es
+ * keine gibt oder das Vorzeichen am Betrag schon dasselbe sagt, auch umgekehrt mit „Vorzeichen umkehren“.
+ */
+export function unassignedDirection(records: CsvRow[], headerRow: number, mapping: BankCsvMapping): string | null {
+  if (["direction", "debit", "credit"].some((key) => (mapping.columns[key] ?? null) !== null)) return null;
+  const hasValues = (index: number) => sampleCells(records, headerRow, index, records.length).length > 0;
+  const index = mapping.header.findIndex((name, i) => isDatevSideColumn(name) && hasValues(i));
+  if (index < 0) return null;
+  return namesDirection(records, headerRow, mapping, index) ? (mapping.header[index] ?? null) : null;
 }
 
 /**

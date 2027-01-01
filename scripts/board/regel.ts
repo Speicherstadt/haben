@@ -1,5 +1,5 @@
 /*
- * Regeln für das Project „Roadmap Haben“ (https://github.com/orgs/Speicherstadt/projects/3) und das Schließen von Issues
+ * Regeln für das Board (scripts/board/projekt.ts) und das Schließen von Issues
  * beim Release, ohne Zugriff auf GitHub. Der Ablauf steht in docs/mitwirken.md unter „Issues in der Beschreibung“:
  * `Refs #…` verweist auf einen Teil, `Umgesetzt #…` heißt fertig. Geschlossen wird erst mit einer fertigen Version.
  */
@@ -127,6 +127,32 @@ export function zuSchliessen(commits: string[], beschreibungen: ReadonlyMap<numb
     }
   }
   return ergebnis;
+}
+
+/**
+ * Heutige Beschreibungen für `zuSchliessen`, nur von Pull Requests, deren Commit `Refs` nennt und deren Autor
+ * Schreibrecht hat: Der Autor kann seine Beschreibung auch nach dem Merge ändern, ohne dass jemand sie noch prüft.
+ * Ist etwas nicht lesbar, zählt nur der Commit.
+ */
+export async function heutigeBeschreibungen(
+  commits: string[],
+  lesen: (pr: number) => Promise<{ body?: string | null; user?: { login: string } | null }>,
+  hatSchreibrecht: (person: string) => Promise<boolean>,
+  melden: (text: string) => void = () => {},
+): Promise<Map<number, string>> {
+  const beschreibungen = new Map<number, string>();
+  for (const nachricht of commits) {
+    const pr = prNummer(nachricht);
+    if (pr === null || verweise(nachricht).refs.length === 0) continue;
+    try {
+      const { body, user } = await lesen(pr);
+      if (user && (await hatSchreibrecht(user.login))) beschreibungen.set(pr, body ?? "");
+      else melden(`#${pr}: Autor ohne Schreibrecht, es zählt nur der Commit`);
+    } catch (fehler) {
+      melden(`#${pr}: Beschreibung oder Recht des Autors nicht lesbar, es zählt nur der Commit (${fehler instanceof Error ? fehler.message : fehler})`);
+    }
+  }
+  return beschreibungen;
 }
 
 /** Kommentar beim Schließen; wer noch etwas vermisst, öffnet ein neues Issue */

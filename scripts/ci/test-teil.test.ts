@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { brauchtIsolation, gewichteNachMessung, gewichtFuer, parseTeilAngabe, verteileDateien } from "./test-teil.ts";
+import {
+  brauchtIsolation,
+  gewichteNachMessung,
+  gewichtFuer,
+  istReinerMigrationstest,
+  parseTeilAngabe,
+  verteileDateien,
+  warnungenNeueDateien,
+} from "./test-teil.ts";
 
 describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
   it("ordnet jede Datei genau einem Teil zu und balanciert schwere Dateien aus", () => {
@@ -23,10 +31,21 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     expect(teile.map((t) => t.reduce((sum, p) => sum + gewichte[p]!, 0))).toEqual([110, 105, 100]);
   });
 
-  it("rechnet die Vorlast eines Teils mit: Teil 1 bekommt weniger Dateien", () => {
-    const dateien = ["a", "b", "c", "d"].map((name) => ({ pfad: `${name}.test.ts`, gewicht: 50 }));
-    const teile = verteileDateien(dateien, 2, [100]);
-    expect(teile).toEqual([["c.test.ts"], ["a.test.ts", "b.test.ts", "d.test.ts"]]);
+  it("hält nur Tests für reine Migrationstests, die allein an Datenbank und Testhilfen hängen", () => {
+    const pfad = "apps/web/src/server/db/migrate-beispiel.test.ts";
+    const rein = 'import { it } from "vitest";\nimport { setupTestDb } from "../test-db.ts";\nimport { kopie } from "./test-migrationen-kopie.ts";';
+    expect(istReinerMigrationstest(rein, pfad)).toBe(true);
+    expect(istReinerMigrationstest(rein, "apps/web/src/server/db/siegel.test.ts")).toBe(false);
+    expect(istReinerMigrationstest(rein, "apps/web/src/server/modules/lohn/migrate-beispiel.test.ts")).toBe(false);
+    // Code der App, statisch wie dynamisch: Der Test muss bei jeder Änderung daran laufen
+    for (const zeile of [
+      'import { company } from "../modules/stammdaten/company.ts";',
+      'const { list } = await import("../modules/lohn/index.ts");',
+      'import "../storage.ts";',
+      'import { x } from "@haben/dokumente";',
+      'import type { Y } from "../../lib/y.ts";',
+    ])
+      expect(istReinerMigrationstest(`${rein}\n${zeile}`, pfad), zeile).toBe(false);
   });
 
   it("bewertet DB-Tests, echtePdf, Matrizen und Typst-Layout-Tests deutlich höher als reine Unit-Tests", () => {
@@ -40,10 +59,20 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     expect(gewichtFuer(unit, "packages/dokumente/src/layout-schema.test.ts")).toBeGreaterThan(gewichtFuer(unit) * 5);
   });
 
-  it("erkennt Testdateien mit Mocks, Env-Änderungen oder eigener Umgebung für isolierte Ausführung", () => {
+  it("erkennt Testdateien mit Mocks, Env-Schreibzugriffen oder eigener Umgebung für isolierte Ausführung", () => {
     expect(brauchtIsolation("const sql = await setupTestDb();")).toBe(false);
+    // Reines Lesen von process.env (z. B. TEST_DATABASE_URL, CI) verlangt keine Isolation
+    expect(brauchtIsolation("const url = process.env.TEST_DATABASE_URL;")).toBe(false);
+    expect(brauchtIsolation("if (process.env.CI === 'true') expect(1).toBe(1);")).toBe(false);
+    expect(brauchtIsolation("const { PATH, TMPDIR } = process.env;")).toBe(false);
     expect(brauchtIsolation("vi.mock('./x.ts', () => ({}));")).toBe(true);
     expect(brauchtIsolation("process.env.FOO = 'bar';")).toBe(true);
+    expect(brauchtIsolation('process.env["FOO"] = "bar";')).toBe(true);
+    expect(brauchtIsolation("process.env.FOO ??= 'bar';")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO ||= 'bar';")).toBe(true);
+    expect(brauchtIsolation("process.env.FOO &&= 'bar';")).toBe(true);
+    expect(brauchtIsolation("delete process.env.FOO;")).toBe(true);
+    expect(brauchtIsolation("Object.assign(process.env, { FOO: 'bar' });")).toBe(true);
     expect(brauchtIsolation(`// ${"@vitest-"}environment jsdom`)).toBe(true);
     expect(brauchtIsolation("await setupTestDb({ freshDb: true });")).toBe(true);
     expect(brauchtIsolation("await pruefwertMail.runDuePruefwertMail(now);")).toBe(true);
@@ -73,6 +102,14 @@ describe("Vitest-Teile nach Dauer (scripts/ci/test-teil.ts)", () => {
     ]);
     // Ohne Messung bleibt die Schätzung
     expect(gewichteNachMessung(geschaetzt, {})).toEqual(geschaetzt);
+  });
+
+  it("warnt nur bei neuen Dateien über 30 Sekunden, mit Pfad vom Wurzelordner", () => {
+    const datei = (name: string, sekunden: number) => ({ name: `/repo/${name}`, startTime: 1_000, endTime: 1_000 + sekunden * 1000 });
+    const bericht = [datei("neu-langsam.test.ts", 31), datei("neu-schnell.test.ts", 30), datei("bekannt.test.ts", 90)];
+    const warnungen = warnungenNeueDateien(bericht, { "bekannt.test.ts": 80_000 }, "/repo");
+    expect(warnungen).toHaveLength(1);
+    expect(warnungen[0]).toMatch(/^::warning file=neu-langsam\.test\.ts::Neue Testdatei braucht 31 s/);
   });
 
   it("kennt aus vitest-laufzeiten.json Pfade, wie `vitest list` sie nennt", () => {

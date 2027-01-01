@@ -1,9 +1,14 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
 export const BASE = `${process.env.E2E_SERVER_COMMAND ? "https" : "http"}://localhost:3218`;
 export const ISSUER = `${process.env.E2E_SERVER_COMMAND ? "https" : "http"}://127.0.0.1:3216`;
 
 export const PORTAL = `${process.env.E2E_SERVER_COMMAND ? "https" : "http"}://localhost:3217`;
+
+/** Überfällige Rechnungen und nächste Frist für das Firmenportal (#4220); erst sso-firmenportal.spec.ts schreibt die Datei */
+export const PORTAL_ANSTEHEND = join(tmpdir(), "haben-e2e-portal-anstehend.json");
 
 /**
  * Zweite Haben-Instanz (#3918), nur im Produktionslauf gestartet. Unter 127.0.0.1 statt localhost: Cookies gelten je Host,

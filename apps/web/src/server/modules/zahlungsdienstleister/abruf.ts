@@ -1,13 +1,15 @@
-import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { schema } from "../../db/index.ts";
 import { fehlertext } from "../../fehlertext.ts";
-import { type AbrufAnbieter, type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
-import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, recordRefusedBatch, storeBatch, zuordnenNachImport } from "../bank/index.ts";
-import type { Lieferung } from "./adapter.ts";
-import { erneuereZugang } from "./zugang-erneuern.ts";
+import { type AbrufAusloeser, bewerteUmsatzlauf, mitAbrufprotokoll } from "../abrufprotokoll/index.ts";
+import { BankError, keinAbrufStillgelegt, kontenOhneAbruf, storeBatch, zuordnenNachImport } from "../bank/index.ts";
+import { type Abgerufen, leerAbgerufen, nachAbruf, standVorAbruf } from "./abrufstand.ts";
+import type { Fenster, Lieferung } from "./adapter.ts";
+import { protokollAnbieter } from "./anbieter.ts";
+import { lieferungSpeichern, stillgelegtesKonto } from "./lieferung-speichern.ts";
 import { bereinigeOAuth } from "./oauth.ts";
+import { erneuereZugang } from "./zugang-erneuern.ts";
 import { abrufFaellig, type Rhythmus } from "./regeln.ts";
 import { alleVerbindungen, kontoDerVerbindung, ladeVerbindung, type Verbindung } from "./verbindungen.ts";
 import { ZahlungsdienstleisterError } from "./psp-error.ts";
@@ -21,6 +23,7 @@ import { ZahlungsdienstleisterError } from "./psp-error.ts";
  * - Gespeichert wird über `storeBatch` mit der Kontokennung beim Anbieter als Quelle (Konto der Art „psp“). Umsätze, die vor der
  *   Quellenbindung aus dem CSV-Export kamen, verbindet `storeBatch` über den Dubletten-Hash mit ihrer Kennung, statt sie neu
  *   anzulegen; eine Lieferung, die der Vertrag ablehnt, speichert nichts und steht mit Grund im Importprotokoll.
+ * - Den lückenlos abgerufenen Zeitraum (`covered_from`, `covered_to`), erweitert auch ein Abruf ohne neue Umsätze (abrufstand.ts, #4137).
  * - Ein Fehler landet an der Verbindung (lastError) und im Ergebnis; der nächste Lauf versucht es erneut.
  * - Ohne Konto in Haben ist nichts gespeichert: Der Startpunkt bleibt, sonst holte kein späterer Abruf diese Umsätze mehr.
  */
@@ -50,12 +53,6 @@ export interface AbrufErgebnis {
 
 const laufend = new Map<string, Promise<AbrufErgebnis>>();
 
-/** Anbieter des Protokolls; die Adapter heißen wie ihre Werte */
-function anbieterVon(provider: string): AbrufAnbieter {
-  if (provider === "stripe" || provider === "paypal" || provider === "ebay") return provider;
-  throw new ZahlungsdienstleisterError(`Für „${provider}“ gibt es keinen Abruf.`);
-}
-
 /**
  * Ein Abruf je Verbindung zur Zeit: Zeitplan und „Jetzt abrufen“ können zusammenfallen. Läuft schon einer, bekommt der zweite
  * dessen Ergebnis, statt dieselben Umsätze gleichzeitig anzulegen.
@@ -68,8 +65,18 @@ export function abrufen(actor: string, id: string, now = new Date(), ausloeser: 
   return lauf;
 }
 
-function update(actor: string, id: string, values: Partial<typeof schema.pspConnections.$inferInsert>) {
-  return withActor(actor, (tx) => tx.update(schema.pspConnections).set(values).where(eq(schema.pspConnections.id, id)));
+/**
+ * Den Fehler von vor dem Abruf löschen, der noch steht, weil sich „Abruf ab“ währenddessen änderte. Ohne Fehler gälte last_sync_at
+ * als erfolgreicher Abruf ab dem neuen Tag, deshalb leer: Der Zeitplan ruft dann gleich ab (wie in speichereVerbindung).
+ */
+function altenFehlerLoeschen(actor: string, row: Verbindung["row"], fehler: string) {
+  const c = schema.pspConnections;
+  return withActor(actor, (tx) =>
+    tx
+      .update(c)
+      .set({ lastError: null, lastSyncAt: null })
+      .where(and(eq(c.id, row.id), eq(c.accountId, row.accountId), eq(c.lastError, fehler))),
+  );
 }
 
 async function abrufenEinmal(actor: string, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
@@ -84,8 +91,8 @@ async function protokolliert(actor: string, id: string, now: Date, ausloeser: Ab
   if (!verbindung) throw new ZahlungsdienstleisterError("Die Verbindung ist nicht eingerichtet (Bank › Konto verbinden).");
   return mitAbrufprotokoll(
     actor,
-    { anbieter: anbieterVon(verbindung.adapter.provider), verbindungId: id, verbindungName: verbindung.row.name, ausloeser },
-    () => abrufenMitVerbindung(actor, verbindung, id, now),
+    { anbieter: protokollAnbieter(verbindung.adapter.provider), verbindungId: id, verbindungName: verbindung.row.name, ausloeser },
+    () => abrufenMitVerbindung(actor, verbindung, id, now, ausloeser),
     (result) =>
       bewerteUmsatzlauf({
         neu: result.added,
@@ -108,7 +115,18 @@ async function protokolliert(actor: string, id: string, now: Date, ausloeser: Ab
   );
 }
 
-async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: string, now: Date): Promise<AbrufErgebnis> {
+/** Den Stand nach dem Abruf festhalten; hat jemand währenddessen Konto oder ersten Tag geändert, gilt die Einstellung (#4137) */
+function standFesthalten(actor: string, { row }: Verbindung, values: Partial<typeof schema.pspConnections.$inferInsert>) {
+  const { id, accountId, abrufStart } = schema.pspConnections;
+  return withActor(actor, (tx) =>
+    tx
+      .update(schema.pspConnections)
+      .set(values)
+      .where(and(eq(id, row.id), eq(accountId, row.accountId), eq(abrufStart, row.abrufStart))),
+  );
+}
+
+async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: string, now: Date, ausloeser: AbrufAusloeser): Promise<AbrufErgebnis> {
   const { row, adapter } = verbindung;
   const result: AbrufErgebnis = {
     entries: 0,
@@ -128,65 +146,51 @@ async function abrufenMitVerbindung(actor: string, verbindung: Verbindung, id: s
     return result;
   }
   const fenster = adapter.fenster(row.fetchFrom, now);
-  let neuerStart = adapter.standNachFehler === "bisher" ? row.fetchFrom : fenster.dateFrom;
+  const startNachFehler = adapter.standNachFehler === "bisher" ? row.fetchFrom : fenster.dateFrom;
   try {
     const zugang = adapter.zugangErneuern ? await erneuereZugang(actor, id, now) : verbindung.zugang;
     const lieferung = await adapter.holen(zugang, verbindung.config, { ...fenster, accountId: row.accountId, now });
     result.entries = lieferung.eintraege;
     result.messages.push(...lieferung.hinweise);
-    const konto = await kontoDerVerbindung(actor, row);
-    if (!konto) {
-      result.messages.push(
-        `Für ${adapter.name} gibt es noch kein Konto. Lege es unter Bank › Konto verbinden › Zahlungsdienstleister hinzufügen an; dann übernimmt Haben die Umsätze.`,
-      );
-    } else {
-      result.accountName = konto.name;
-      result.messages.push(...lieferung.meldungen);
-      if (!lieferung.leer) await speichern(actor, verbindung, konto.id, lieferung, now, result);
-      neuerStart = adapter.naechsterStart({ ...fenster, fetchFrom: row.fetchFrom }, now, lieferung);
-    }
-    await update(actor, id, { lastSyncAt: now, lastError: null, fetchFrom: neuerStart });
+    const stand = await uebernehmen(actor, verbindung, lieferung, fenster, now, result);
+    await standFesthalten(actor, verbindung, { lastSyncAt: now, lastError: null, fetchFrom: startNachFehler, ...stand });
+    if (row.lastError !== null) await altenFehlerLoeschen(actor, row, row.lastError);
   } catch (error) {
     const meldung = `Abruf fehlgeschlagen: ${fehlertext(error)}`;
     // Ein Konflikt hält nur das Konto an; der Abruf selbst lief (#2874)
     result.konflikt = error instanceof BankError;
-    await update(actor, id, { lastError: meldung, fetchFrom: neuerStart });
+    // Nach Zeitplan zählt der Fehlschlag als Anlauf; der nächste Versuch kommt nach einem Tag (abrufFaellig)
+    await standFesthalten(actor, verbindung, { lastError: meldung, fetchFrom: startNachFehler, ...(ausloeser === "zeitplan" ? { lastSyncAt: now } : {}) });
     result.error = meldung;
   }
   return result;
 }
 
-/**
- * Das Konto der Verbindung, wenn es stillgelegt ist (#2899). Dann fragt auch „Jetzt abrufen“ und „Alle abrufen“ den Anbieter
- * nicht: kein Anlauf, kein Fehler an der Verbindung, der Startpunkt bleibt für das Wiederaufnehmen.
- */
-async function stillgelegtesKonto(bankAccountId: string | null) {
-  if (!bankAccountId) return null;
-  const [konto] = await db
-    .select({ name: schema.bankAccounts.name, closedOn: schema.bankAccounts.closedOn })
-    .from(schema.bankAccounts)
-    .where(eq(schema.bankAccounts.id, bankAccountId));
-  return konto?.closedOn ? { name: konto.name, closedOn: konto.closedOn } : null;
+/** Die Lieferung ins Konto der Verbindung übernehmen, gibt den neuen Stand der Verbindung zurück; ohne Konto in Haben bleibt er */
+async function uebernehmen(actor: string, verbindung: Verbindung, lieferung: Lieferung, fenster: Fenster, now: Date, result: AbrufErgebnis) {
+  const { row, adapter } = verbindung;
+  const konto = await kontoDerVerbindung(actor, row);
+  if (!konto) {
+    result.messages.push(
+      `Für ${adapter.name} gibt es noch kein Konto. Lege es unter Bank › Konto verbinden › Zahlungsdienstleister hinzufügen an; dann übernimmt Haben die Umsätze.`,
+    );
+    return undefined;
+  }
+  result.accountName = konto.name;
+  result.messages.push(...lieferung.meldungen);
+  const stand = await standVorAbruf(row);
+  const abgerufen = lieferung.leer ? leerAbgerufen(stand, fenster) : await speichern(actor, verbindung, konto.id, mitStand(lieferung, stand.bis), now, result);
+  return {
+    ...nachAbruf(stand, abgerufen, fenster, now),
+    fetchFrom: adapter.naechsterStart({ ...fenster, fetchFrom: row.fetchFrom }, now, lieferung),
+  };
 }
 
-/** Die Lieferung ins Konto übernehmen; abgelehnt steht sie mit Grund im Importprotokoll */
-async function speichern(actor: string, { row }: Verbindung, kontoId: string, lieferung: Lieferung, now: Date, result: AbrufErgebnis) {
-  const sha256 = createHash("sha256")
-    .update(new TextEncoder().encode(JSON.stringify(lieferung.inhalt)))
-    .digest("hex");
-  const input = {
-    ...lieferung.input,
-    binding: { provider: row.provider, externalAccountId: row.accountId, accountKind: "psp" as const },
-    source: { filename: `${row.provider}-abruf-${now.toISOString().slice(0, 10)}.json`, sha256 },
-  };
-  let imported: Awaited<ReturnType<typeof storeBatch>>;
-  try {
-    imported = await withActor(actor, (tx) => storeBatch(tx, input, kontoId));
-  } catch (error) {
-    // Abgelehnt (Vertrag oder Konflikt): gespeichert ist nichts, der Grund steht wie bei Enable Banking im Importprotokoll
-    if (error instanceof BankError) await withActor(actor, (tx) => recordRefusedBatch(tx, kontoId, input, error));
-    throw error;
-  }
+const mitStand = (lieferung: Lieferung, coveredTo: string): Lieferung => ({ ...lieferung, input: { ...lieferung.input, coveredTo } });
+
+/** Die Lieferung ins Konto übernehmen, gibt ihren Abrufstand zurück */
+async function speichern(actor: string, { row }: Verbindung, kontoId: string, lieferung: Lieferung, now: Date, result: AbrufErgebnis): Promise<Abgerufen> {
+  const imported = await lieferungSpeichern(actor, row, kontoId, lieferung, { now, art: "abruf" }, storeBatch);
   result.added = imported.added;
   result.accountId = imported.accountId;
   result.periodFrom = imported.periodFrom;
@@ -195,6 +199,7 @@ async function speichern(actor: string, { row }: Verbindung, kontoId: string, li
   result.messages.push(...imported.warnings);
   if (imported.quelle) result.messages.push(imported.quelle);
   if (imported.gap) result.messages.push(imported.gap);
+  return { bis: imported.checkpoint, vollstaendig: imported.complete };
 }
 
 export interface Zeitplanergebnis {
@@ -219,11 +224,7 @@ export async function runDuePspSyncs(now = new Date()): Promise<Zeitplanergebnis
       summary.synced++;
       summary.added += result.added;
       summary.messages.push(...result.messages.map((m) => `${row.name}: ${m}`));
-      if (result.error) {
-        summary.errors.push(`${row.name}: ${result.error}`);
-        // Fehlschlag zählt als Anlauf; der nächste Versuch kommt nach einem Tag (abrufFaellig)
-        await update(actor, row.id, { lastSyncAt: now });
-      }
+      if (result.error) summary.errors.push(`${row.name}: ${result.error}`);
     } catch (error) {
       summary.errors.push(`${row.name}: ${fehlertext(error)}`);
     }

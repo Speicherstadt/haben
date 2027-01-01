@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -77,6 +77,51 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
     return { final: Object.fromEntries(final), drafts: Object.fromEntries(drafts) };
   };
 
+  it.each([
+    { modus: "automatisch", automatisch: true, manuell: null, datum: "2026-10-12", faellig: "2026-10-26" },
+    { modus: "manuell", automatisch: true, manuell: "2026-10-07", datum: "2026-10-07", faellig: "2026-10-21" },
+    { modus: "Altentwurf", automatisch: undefined, manuell: null, datum: "2026-10-05", faellig: "2026-10-19" },
+  ])("Rechnungsdatum beim Festschreiben ($modus)", async ({ automatisch, manuell, datum, faellig }) => {
+    await sql`update company set payment_term_days = 14 where id = 1`;
+    const confirmation = await bestaetigung();
+    const entwurf = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { dateOnFinalize: automatisch });
+    if (manuell) {
+      const { invoice, lines } = (await rechnungen.getInvoice(entwurf.id))!;
+      await rechnungen.updateDraft(actor, entwurf.id, { ...rechnungen.draftInputOf(invoice, lines), issueDate: manuell, dateOnFinalize: false });
+    }
+    vi.setSystemTime(new Date("2026-10-12T10:00:00Z"));
+    try {
+      const final = await rechnungen.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
+      expect(final).toMatchObject({ issueDate: datum, dueDate: faellig });
+      const { openPositions } = await import("../auswertungen/reports.ts");
+      expect((await openPositions("2026-10-12")).receivables).toContainEqual(expect.objectContaining({ id: final.id, dueDate: faellig }));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Zeitwechsel in Fremdwährung: alter Monatskurs reicht nicht, gleicher neuer Kurs erhält sein Datum", async () => {
+    await sql`update company set versteuerung = 'soll' where id = 1`;
+    await sql`insert into exchange_rates (month, currency, rate, source) values ('2026-10', 'CHF', 1.1, 'bmf')`;
+    const confirmation = await bestaetigung();
+    const entwurf = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { dateOnFinalize: true });
+    const { invoice, lines } = (await rechnungen.getInvoice(entwurf.id))!;
+    await rechnungen.updateDraft(actor, entwurf.id, { ...rechnungen.draftInputOf(invoice, lines), currency: "CHF" });
+    vi.setSystemTime(new Date("2026-11-02T10:00:00Z"));
+    try {
+      expect(await rechnungen.finalizeIssues(entwurf.id)).toEqual(expect.arrayContaining([expect.stringMatching(/Umrechnungskurs/)]));
+      await expect(rechnungen.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand)).rejects.toThrow(/Umrechnungskurs/);
+      await sql`insert into exchange_rates (month, currency, rate, source) values ('2026-11', 'CHF', 1.1, 'bmf')`;
+      expect(await rechnungen.finalizeIssues(entwurf.id)).toEqual([]);
+      expect(await rechnungen.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand)).toMatchObject({
+        issueDate: "2026-11-02",
+        exchangeRateDate: "2026-11-01",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Teilmenge, dann der Rest; Preis, Rabatt und Bezüge aus der Bestätigung", async () => {
     const confirmation = await bestaetigung();
     const erste = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { quantities: [{ position: 1, quantity: 3_000 }] });
@@ -105,6 +150,31 @@ describe.skipIf(!testDatabaseUrl)("Rechnung zur Auftragsbestätigung (Postgres)"
       [0, 10_000],
       [0, 4_000],
     ]);
+  });
+
+  it("Teilrechnung behält Überschrift und Zwischensumme einer Position, die sie nicht berechnet", async () => {
+    const position = (description: string, extra: object = {}) => ({ ...lines[0]!, description, quantity: 1_000, ...extra });
+    const confirmation = await bestaetigung({
+      lines: [
+        position("Fundament", { heading: "Vorbereitung" }),
+        position("Aushub"),
+        position("Montage", { heading: "Ausführung" }),
+        position("Abnahme", { subtotalAfter: true }),
+      ],
+    });
+    const gliederung = async (positionen: number[]) => {
+      const quantities = positionen.map((position) => ({ position, quantity: 1_000 }));
+      const invoice = await rechnungen.confirmationToInvoice(actor, confirmation.id, heute, { quantities });
+      return sql`select confirmation_position as position, heading, subtotal_after as zwischensumme from invoice_lines
+        where invoice_id = ${invoice.id} order by position`;
+    };
+    // „Vorbereitung“ geht auf den Aushub über, die Zwischensumme der Abnahme auf die Montage
+    expect(await gliederung([2, 3])).toEqual([
+      { position: 2, heading: "Vorbereitung", zwischensumme: false },
+      { position: 3, heading: "Ausführung", zwischensumme: true },
+    ]);
+    // Aus einem Abschnitt ohne berechnete Position kommt nichts mit; „Ausführung“ steht auch auf der zweiten Rechnung
+    expect(await gliederung([4])).toEqual([{ position: 4, heading: "Ausführung", zwischensumme: true }]);
   });
 
   it("eigene Auftragsnummer der Bestätigung geht als BT-14 in die Rechnung", async () => {

@@ -3,6 +3,7 @@ import { IMPORT_CONTRACT_VERSION, type ImportBatch, type ImportMovement, type Mo
 import { normalizeIban, normalizeText, parseDotAmount } from "../text.ts";
 import type { ParsedStatement, ParsedTransaction } from "../types.ts";
 import type { VividAccount, VividTransaction } from "./client.ts";
+import { begrenzteHinweise, kurz } from "../hinweise.ts";
 
 /*
  * Abruf über die Vivid Business API als Lieferung des Importvertrags (#306, #1393). Kontokennung ist die `id` des Kontos
@@ -159,7 +160,7 @@ export function vividAbruf(input: VividAbrufInput): { batch: ImportBatch; statem
   const vorgemerkt = unsupported.filter((u) => u.reason.startsWith("Vorgemerkt")).length;
   const verspaetet = movements
     .filter((m) => m.bookingDate < input.dateFrom)
-    .map((m) => `${m.sourceEventId}: Tag ${m.bookingDate} vor dem Abrufbeginn ${input.dateFrom}, erst danach gebucht.`);
+    .map((m) => `${kurz(m.sourceEventId)}: Tag ${m.bookingDate} vor dem Abrufbeginn ${input.dateFrom}, erst danach gebucht.`);
   const statement: ParsedStatement = {
     format: "vivid",
     accountIban: vividIban(input.account),
@@ -168,7 +169,7 @@ export function vividAbruf(input: VividAbrufInput): { batch: ImportBatch; statem
     periodFrom: input.dateFrom,
     periodTo: input.dateTo,
     transactions,
-    warnings: [...(vorgemerkt > 0 ? [`${vorgemerkt} vorgemerkte Umsätze folgen, sobald Vivid sie bucht.`] : []), ...verspaetet],
+    warnings: [...(vorgemerkt > 0 ? [`${vorgemerkt} vorgemerkte Umsätze folgen, sobald Vivid sie bucht.`] : []), ...begrenzteHinweise(verspaetet)],
   };
   const batch: ImportBatch = {
     contractVersion: IMPORT_CONTRACT_VERSION,

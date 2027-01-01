@@ -69,6 +69,7 @@ function maske(auslesung = toFields(antwort), gesamtText?: string) {
     document: { vorsteuerAbzug: true, abrechnung: auslesung.abrechnung ?? null, gross: auslesung.statedGross ?? 0 },
     privatanteilAmBeleg: false,
     kleinunternehmer: false,
+    kleinunternehmerStand: { aenderungen: [], aktuell: false },
     ohneVorsteuerabzug: false,
   } as unknown as Detail;
   const zeilen = {
@@ -107,7 +108,7 @@ describe("Abrechnung in der Maske: Kosten gegen die Kostensumme, Betrag gegen de
       ...m.positionen,
       {
         ...m.positionen[0]!,
-        key: 99,
+        key: -99,
         description: "Zähler",
         taxRate: 0,
         net: 1_200,

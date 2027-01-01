@@ -7,6 +7,7 @@ import {
   einzigeKontierung,
   positionenAusSaetzen,
   PRIVATENTNAHME,
+  taxOf,
   type BasisPoints,
   type Cents,
   type ExpenseCategory,
@@ -16,6 +17,7 @@ import {
   flaecheIssues,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 
@@ -187,16 +189,6 @@ function positionenZuGross(positionen: readonly { net: number; tax: number }[]):
 /** Eine Position zum Speichern, mit ihrem Anteil an der Steuer des Satzes */
 export type NeuePosition = Omit<Belegposition, "position">;
 
-/**
- * Sperrt die eigenen Konten der Positionen, wie es ihr Fremdschlüssel ohnehin tut, und zwar vor dem ersten Eintrag ins
- * Audit-Log der Transaktion: Ab dem hält sie die Hash-Kette. Wer gleichzeitig ein Konto umbenennt, hält dessen Zeile und
- * wartet auf die Kette; sperrte erst danach der Fremdschlüssel, wäre das ein Deadlock (#1978).
- */
-export async function sperreEigeneKonten(tx: Tx, positionen: readonly { ownAccountId?: string | null }[]): Promise<void> {
-  const konten = [...new Set(positionen.flatMap((p) => (p.ownAccountId ? [p.ownAccountId] : [])))];
-  if (konten.length > 0) await tx.select({ id: schema.ownAccounts.id }).from(schema.ownAccounts).where(inArray(schema.ownAccounts.id, konten)).for("key share");
-}
-
 /** Die verwendeten Kostenstellen vor dem ersten Audit-Eintrag in derselben Reihenfolge sperren wie ihre Stammdaten. */
 export async function sperreKostenstellen(tx: Tx, positionen: readonly Pick<Belegposition, "kost1Id" | "kost2Id">[]): Promise<void> {
   const ids = [...new Set(positionen.flatMap(({ kost1Id, kost2Id }) => [kost1Id, kost2Id].filter((id): id is string => id != null)))];
@@ -286,7 +278,7 @@ function euroNetto(zeilen: readonly { taxRate: BasisPoints; net: Cents }[], amou
  * gerundet und nach dem größten Rest verteilt (bruttoAnteileGruppe). Je Zeile gerundet hinge die Summe der Entnahmen davon
  * ab, in wie viele Zeilen der Beleg geschnitten ist: 13 Zeilen à 77,00 € zu 81,25 % ergeben zusammen 813,31 € statt 813,28 € aus 13 einzeln gerundeten Entnahmen.
  */
-function anteileJeZeile(
+export function anteileJeZeile(
   zeilen: readonly { taxRate: BasisPoints }[],
   netto: readonly Cents[],
   steuer: readonly Cents[],
@@ -302,6 +294,9 @@ function anteileJeZeile(
   return anteile;
 }
 
+/** Kontierung am ganzen Beleg für erkannte Zeilen; `abrechnung`: Die Zeilen sind die Kosten eines Zeitraums, die Beträge die Differenz */
+type Zeilenkontierung = Altbeleg & { privateShare: Prozent; fremd: boolean; abrechnung?: boolean };
+
 /** Eine erkannte Belegzeile, auf Wunsch mit eigener Kategorie und deren Privatanteil statt der des Belegs (#3636) */
 export type Belegzeile = {
   description: string;
@@ -313,7 +308,8 @@ export type Belegzeile = {
 /**
  * Positionen aus erkannten Belegzeilen (#1975): Jede Zeile wird eine betriebliche Position mit ihrer Beschreibung. Die
  * Steuer des Satzes verteilt allocateSplitTax nach Netto auf die Zeilen, damit sie zusammen genau die Steuer des Belegs
- * ergibt. Bei Fremdwährung tragen die Zeilen das Netto laut Beleg (originalNet), das Euro-Netto des Satzes wird danach
+ * ergibt. Bei einer Abrechnung über einen Zeitraum (#3005) sind die Beträge die Differenz und die Zeilen die Kosten; jede
+ * trägt dann die Steuer ihres eigenen Netto wie beim Speichern (positionenDerAbrechnung). Bei Fremdwährung tragen die Zeilen das Netto laut Beleg (originalNet), das Euro-Netto des Satzes wird danach
  * verteilt. Ein Privatanteil aus den Firmendaten wird je Steuersatz vom Brutto gerechnet (bruttoAnteileGruppe, #2303,
  * #3035): privat der kaufmännisch gerundete Anteil am Brutto der Gruppe, seine Steuer der gerundete Anteil an ihrer Steuer,
  * nach dem größten Rest auf die Zeilen verteilt, betrieblich der Rest; bei Fremdwährung auch das Netto laut Beleg. Jede Zeile bekommt ihre eigene Entnahmezeile mit Verweis (`parentId`),
@@ -322,19 +318,17 @@ export type Belegzeile = {
  * Privatentnahme. Die Summe bleibt die des Belegs. Eine Zeile mit eigener `kontierung` (#3636) nimmt deren Kategorie und
  * Privatanteil statt der des Belegs.
  */
-export function positionenAusZeilen(
-  zeilen: readonly Belegzeile[],
-  belegAlt: Altbeleg & { privateShare: Prozent; fremd: boolean },
-  amounts: readonly Satzbetrag[],
-): NeuePosition[] {
+export function positionenAusZeilen(zeilen: readonly Belegzeile[], belegAlt: Zeilenkontierung, amounts: readonly Satzbetrag[]): NeuePosition[] {
   if (zeilen.length === 0) return [];
   const { fremd } = belegAlt;
   const belege = zeilen.map(({ kontierung }) => ganzPrivatWieEntnahme({ ...belegAlt, ...(kontierung ? { ...kontierung, ownAccountId: null } : {}) }));
   const netto = euroNetto(zeilen, amounts, fremd);
-  const steuer = allocateSplitTax(
-    zeilen.map((zeile, i) => ({ category: (belege[i]!.category ?? "sonstiges") as ExpenseCategory, taxRate: zeile.taxRate, net: netto[i]! })),
-    [...amounts],
-  ).map((line) => line.tax);
+  const steuer = belegAlt.abrechnung
+    ? zeilen.map((zeile, i) => taxOf(netto[i]!, zeile.taxRate))
+    : allocateSplitTax(
+        zeilen.map((zeile, i) => ({ category: (belege[i]!.category ?? "sonstiges") as ExpenseCategory, taxRate: zeile.taxRate, net: netto[i]! })),
+        [...amounts],
+      ).map((line) => line.tax);
   const original = zeilen.map((zeile) => zeile.net);
   const anteile = anteileJeZeile(
     zeilen,
@@ -376,7 +370,7 @@ export async function schreibePositionenAusZeilen(
   tx: Tx,
   documentId: string,
   zeilen: readonly Belegzeile[],
-  beleg: Altbeleg & { privateShare: Prozent; fremd: boolean },
+  beleg: Zeilenkontierung,
   amounts: readonly Satzbetrag[],
 ): Promise<void> {
   await schreibePositionen(tx, documentId, positionenAusZeilen(zeilen, beleg, amounts));

@@ -193,7 +193,7 @@ describe("mapVoucher", () => {
 });
 
 describe("mapContact", () => {
-  it("Firma: Name, Kundennummer, Adresszusatz, erste E-Mail", () => {
+  it("Firma: Name, Kundennummer, Adresszusatz", () => {
     expect(mapContact(contact("contact-company.json"))).toEqual({
       lexofficeId: "97c5794f-8ab2-43ad-b459-c5980b055e4d",
       name: "Berliner Kindl GmbH",
@@ -204,9 +204,7 @@ describe("mapContact", () => {
       plz: "14089",
       ort: "Berlin",
       land: "DE",
-      email: "office@kindl.de",
       ustId: "DE123456789",
-      steuernummer: "12345/12345",
       isCustomer: true,
       isVendor: false,
       archived: false,
@@ -245,7 +243,6 @@ describe("mapContact", () => {
     expect(c.lieferantennummer).toBe("70001");
     expect(c.isCustomer && c.isVendor).toBe(true);
     expect(c.land).toBe("FR");
-    expect(c.email).toBe("inge@example.org");
     expect(c.ustId).toBe("");
     expect(c.archived).toBe(true);
   });

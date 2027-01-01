@@ -165,7 +165,10 @@ describe.skipIf(!testDatabaseUrl)("Review Stripe-Abruf (Postgres)", () => {
     await reset();
     imAbruf = [];
     aufrufe = 0;
-    const [a, b] = await Promise.all([stripe.syncStripe(actor, nowFn()), stripe.syncStripe("anderer", nowFn())]);
+    // Direkt über abrufen: syncStripe liest erst die ID, der zweite Start käme unter Last womöglich nach dem Ende des ersten
+    const { abrufen } = await import("./index.ts");
+    const [verbindung] = await sql`select id from psp_connections where provider = 'stripe'`;
+    const [a, b] = await Promise.all([abrufen(actor, verbindung!.id, nowFn()), abrufen("anderer", verbindung!.id, nowFn())]);
     expect(aufrufe).toBe(1);
     expect(a).toBe(b);
   });

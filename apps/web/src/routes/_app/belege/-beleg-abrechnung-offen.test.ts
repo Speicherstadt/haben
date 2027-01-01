@@ -52,7 +52,7 @@ async function oeffnen(gelesen: Extraction) {
     // Ohne Beträge schreibt die Auslesung eine Position ohne Betrag mit der gelesenen Kategorie
     positionen: [{ category: "miete", ownAccountId: null, description: "", taxRate: 1900, net: 0, tax: 0, originalNet: null }],
     ...{ amounts: felder.amounts, lautBeleg: lautBelegAus(felder), issues: [{ text: "Beträge fehlen" }] },
-    ...{ privatanteilAmBeleg: false, kleinunternehmer: false, ohneVorsteuerabzug: false },
+    ...{ privatanteilAmBeleg: false, kleinunternehmer: false, kleinunternehmerStand: { aenderungen: [], aktuell: false }, ohneVorsteuerabzug: false },
   } as unknown as Detail;
   const melden = vi.fn<(rows: DocumentRows) => void>();
   const root = createRoot(container);

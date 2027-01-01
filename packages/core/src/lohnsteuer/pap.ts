@@ -1,4 +1,5 @@
 import type { BasisPoints, Cents } from "../money.ts";
+import { mre4alte } from "./altersentlastung.ts";
 import {
   alsGanzzahl,
   type Dezimal,
@@ -25,10 +26,10 @@ import {
  * Die Seitenangaben beziehen sich auf den PAP 2026. Die Namen der Felder sind die des PAP. Der PAP rechnet
  * mit veränderlichen Feldern einer Java-Klasse; hier gibt jede Methode ihre Ergebnisse zurück.
  *
- * Übertragen ist nur der laufende Arbeitslohn ohne Versorgungsbezüge, Altersentlastungsbetrag, Freibetrag,
- * Hinzurechnungsbetrag und Faktorverfahren. Mit diesen Eingaben sind im PAP FVB, FVBZ, ALTE, JLFREIB und JLHINZU
- * null und f = 1; `lohnsteuer` in `index.ts` lehnt die übrigen Fälle ab, bevor sie hier ankommen. Sonstige
- * Bezüge (MSONST) fehlen ganz: Ohne SONSTB und MBV ändert MSONST an LSTLZZ, SOLZLZZ und BK nichts.
+ * Übertragen ist nur der laufende Arbeitslohn ohne Versorgungsbezüge, Freibetrag, Hinzurechnungsbetrag und
+ * Faktorverfahren. Mit diesen Eingaben sind im PAP FVB, FVBZ, JLFREIB und JLHINZU null und f = 1; `lohnsteuer` in
+ * `index.ts` lehnt die übrigen Fälle ab, bevor sie hier ankommen. Sonstige Bezüge (MSONST) fehlen ganz: Ohne SONSTB
+ * und MBV ändert MSONST an LSTLZZ, SOLZLZZ und BK nichts.
  */
 
 /** Werte eines Jahres, die im PAP als Zahlen in den Methoden stehen */
@@ -120,6 +121,10 @@ export interface PapEingabe {
   PVA: 0 | 1 | 2 | 3 | 4;
   /** Religionsgemeinschaft; größer 0 heißt kirchensteuerpflichtig */
   R: number;
+  /** 1, wenn das 64. Lebensjahr vor Beginn des Kalenderjahres vollendet war (Altersentlastungsbetrag, § 24a EStG) */
+  ALTER1: 0 | 1;
+  /** Auf die Vollendung des 64. Lebensjahres folgendes Kalenderjahr; 0 ohne ALTER1 */
+  AJAHR: number;
 }
 
 /** Ausgaben des PAP in Cent */
@@ -323,12 +328,12 @@ function msolz(e: PapEingabe, JBMG: Dezimal, KZTAB: 1 | 2, p: PapJahr): { SOLZLZ
 }
 
 /**
- * MAIN mit MRE4JL, MRE4ABZ und MBERECH (PAP Seiten 13, 15, 20 und 21). Die Lohnsteuer rechnet ohne,
+ * MAIN mit MRE4JL, MRE4ALTE, MRE4ABZ und MBERECH (PAP Seiten 13, 15, 17, 20 und 21). Die Lohnsteuer rechnet ohne,
  * Solidaritätszuschlag und Kirchensteuer mit den Freibeträgen für Kinder (§ 51a Abs. 2a EStG).
  */
 export function papLaufenderArbeitslohn(e: PapEingabe, p: PapJahr): PapAusgabe {
   const ZRE4J = mre4jl(e);
-  const ZRE4 = groesster(runden(ZRE4J, 2, "ab"), NULL);
+  const ZRE4 = groesster(runden(minus(ZRE4J, mre4alte(e, ZRE4J)), 2, "ab"), NULL);
   const { ZTABFB, KZTAB, KFB } = mztabfb(e, ZRE4, p);
   const VSP = p.jahr === 2025 ? upevp2025(e, ZRE4J, p) : upevp2026(e, ZRE4J, p);
 

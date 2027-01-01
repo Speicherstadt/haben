@@ -16,6 +16,8 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { advancePayments } from "./advance-payments.ts";
+import { abgrenzungAmAlttag, steuerAmAlttag } from "./altbuchung-plan.ts";
+import { grenztErloeseAb } from "./bilanz-kost1.ts";
 import { kettenErloese, schlussAbschlagKostenstellen } from "./rechnungs-kostenstellen.ts";
 import { kette, type Kette, type NeuerBeleg } from "./advance-vat-kette.ts";
 import { invoiceTaxReader, korrekturVorStart } from "./invoice-tax.ts";
@@ -32,11 +34,11 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
   const ids = invoices.map((i) => i.id);
   const byId = new Map(invoices.map((i) => [i.id, i]));
   const rows = await advancePayments(ids, q, "plan");
-  return rows.flatMap<AdvanceBalanceEvent>(({ invoiceId, date, kind, shares }) => {
+  return rows.flatMap<AdvanceBalanceEvent>(({ invoiceId, date, kind, shares, kaution }) => {
     // Rückzahlung oder Verrechnung einer Korrektur ohne Kennzeichen tilgt deren Anspruch; Verrechnen ist kein Zufluss.
     const claim = legacy(byId.get(invoiceId)!) ? { legacyClaim: { id: invoiceId, shares } } : {};
     if (kind === "settlement") return claim.legacyClaim ? [{ date, ...claim }] : [];
-    return kind === "payment" ? [{ date, paid: shares, ...claim }] : [{ date, kind, writtenOff: shares, ...claim }];
+    return kind === "payment" ? [{ date, paid: shares, kaution, ...claim }] : [{ date, kind, writtenOff: shares, kaution, ...claim }];
   });
 }
 
@@ -47,19 +49,20 @@ export async function paymentEvents(invoices: Invoice[], q: Db | Tx): Promise<Ad
 export function correctionEvents(
   original: Invoice,
   invoices: Invoice[],
-  totals: Map<string, { taxes: TaxShare[] }>,
-): (AdvanceVatEvent & { invoiceId: string })[] {
+  totals: Map<string, { taxes: TaxShare[]; kaution?: number }>,
+): (AdvanceBalanceEvent & { invoiceId: string })[] {
   const byId = new Map(invoices.map((i) => [i.id, i]));
   return invoices
     .filter((invoice) => invoice.kind !== "rechnung" && !ausAltenBuechern(invoice))
     .map((invoice) => {
-      const taxes = totals.get(invoice.id)!.taxes;
+      const { taxes, kaution = 0 } = totals.get(invoice.id)!;
       const target = invoice.correctsId === original.id ? undefined : byId.get(invoice.correctsId!);
       const claimOf = legacy(invoice) ? invoice.id : target && legacy(target) ? target.id : null;
       return {
         invoiceId: invoice.id,
         date: invoice.issueDate,
         correction: taxes,
+        kaution,
         ...(invoice.reductionRule === "rueckgewaehr" && claimOf === null ? { untilRefund: true } : {}),
         ...(claimOf ? { legacyClaim: { id: claimOf, shares: negate(taxes) } } : {}),
       };
@@ -132,8 +135,12 @@ export interface ManagedAdvancePlan {
   /** Sonderumsätze: normale Ausbuchungsbasis abziehen, damit deren Neutralisierung nicht doppelt gemeldet wird. */
   postingChanges: AdvanceVatChange[];
   balanceChanges: AdvanceBalanceChange[];
+  /** Bilanzierung mit Leistungsdatum: Erlöse und „Umsatzsteuer nicht fällig“ stehen nur in der Abgrenzung (grenztErloeseAb) */
+  abgegrenzt?: boolean;
   /** Die Leistung zählt, auch vordatiert; ein Storno vor der Leistung hebt das auf (planPerformance) */
   mitLeistung?: boolean;
+  /** Tage der festgeschriebenen Leistungen, auch der innergemeinschaftlichen Lieferungen und stornierter Schlussrechnungen */
+  leistungstage?: string[];
   /** Bei Alt-EÜR-Ketten nur Differenzen ab diesem Jahr buchen; frühere Werte stecken in der geprüften Eröffnung. */
   transitionYear?: number;
   /** Erster Tag des Wirtschaftsjahres `transitionYear` */
@@ -269,7 +276,7 @@ export async function loadAdvanceVatPlan(
   const replaced = new Set(invoices.flatMap((invoice) => (invoice.variant === null && invoice.replacesInvoiceId ? [invoice.replacesInvoiceId] : [])));
   const corrections = invoices.filter((invoice) => !(invoice.kind === "storno" && invoice.correctsId && replaced.has(invoice.correctsId)));
   const events = await paymentEvents(invoices, q);
-  const total = totals.get(original.id)!.taxes;
+  const { taxes: total, kaution } = totals.get(original.id)!;
   const korrekturen = corrections.filter((invoice) => invoice.kind !== "rechnung" && !ausAltenBuechern(invoice));
   const belege = { original, invoices, totals, korrekturen, neu };
   if (refundOnly(original)) return refundPlan(belege, events, taxes);
@@ -281,18 +288,19 @@ export async function loadAdvanceVatPlan(
     original.advanceAccounting === null &&
     original.issueDate < transitionStart;
   const bilanz = original.advanceAccounting === "deferred" && gewinnermittlungAmTag(company!, original.issueDate) === "bilanz";
-  const normal = original.variant === null && original.advanceAccounting === "deferred";
+  const abgegrenzt = grenztErloeseAb(original, company!);
   const performance = await planPerformance(original, invoices, corrections, q, taxes, transition, bilanz);
-  const erloese = bilanz && normal ? await kettenErloese(q, original.id, invoices, totals, neu) : undefined;
+  const erloese = abgegrenzt ? await kettenErloese(q, original.id, invoices, totals, neu) : undefined;
   for (const { invoiceId, ...event } of correctionEvents(original, corrections, totals)) {
     events.push({ ...event, erloesPositionen: erloese?.get(invoiceId) });
   }
   const special = sonderumsatzNachLeistung(original);
-  const changes = advanceUsesPayments(original.taxTreatment)
+  const geplant = advanceUsesPayments(original.taxTreatment)
     ? advanceVatSchedule(total, [...events, ...performance.vat])
     : special
       ? sonderumsatzAenderungen(total, events, performance)
       : [];
+  const changes = await steuerAmAlttag(q, original, geplant);
   const normalWriteOffs = events.flatMap((event) =>
     event.writtenOff?.length ? [{ date: event.date, shares: event.writtenOff.map((share) => ({ ...share, base: -share.base, tax: -share.tax })) }] : [],
   );
@@ -304,11 +312,14 @@ export async function loadAdvanceVatPlan(
       original.taxTreatment,
       original.taxDetails?.assetDisposal ?? false,
       erloesPositionen,
+      kaution,
     );
   return {
     original,
     kind: "advance",
+    abgegrenzt,
     mitLeistung: performance.balance.length > 0,
+    leistungstage: [...performance.vat, ...performance.balance, ...performance.lieferungen.flatMap((l) => l.leistungen)].map(({ date }) => date),
     invoiceIds: new Set(invoices.map((i) => i.id)),
     kette: {
       ...belege,
@@ -323,7 +334,7 @@ export async function loadAdvanceVatPlan(
           (change) => previewYear !== undefined || change.date >= transitionStart,
         )
       : bilanz
-        ? abgrenzung(erloese?.get(original.id))
+        ? await abgrenzungAmAlttag(q, original, company!.kontenrahmen, korrekturen, abgrenzung(erloese?.get(original.id)))
         : [],
   };
 }

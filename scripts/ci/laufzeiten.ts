@@ -10,11 +10,12 @@
  * Budget bleibt. Nur Läufe mit dem Zuschnitt von main nehmen: Ein Lauf, in dem Abschnitte neben anderen Servern liefen,
  * misst sie zu langsam (e2e/zuschnitt.ts).
  *
- * Braucht `gh` mit Lesezugriff auf das Repository. Die Logs reichen: Playwright (Reporter „list“) schreibt jede Zeile mit
- * Projekt, Datei und Dauer, GitHub stellt jeder Zeile die Uhrzeit voran; Vitest schreibt je Datei die Dauer.
+ * Braucht `gh` ab 2.97 mit Lesezugriff auf das Repository: Ohne `--allow-escape-sequences` bricht es bei den Farbcodes
+ * der Logs ab. Die Logs reichen: Playwright (Reporter „list“) schreibt jede Zeile mit Projekt, Datei und Dauer, GitHub
+ * stellt jeder Zeile die Uhrzeit voran; Vitest schreibt je Datei die Dauer.
  */
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { stripVTControlCharacters } from "node:util";
 
 /** Sekunden: Summe der Testdauern und Zeit vom ersten Beginn bis zum letzten Ende (bei Tests nacheinander gleich) */
@@ -101,6 +102,16 @@ export function zusammen<T>(karten: readonly Map<string, T>[], groesser: (a: T, 
   return Object.fromEntries([...ergebnis].sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** Behält den bisherigen Wert einer Datei, die in den Läufen nicht dran war (Tests von Migrationen laufen nicht immer), solange es sie gibt */
+export function mitBisherigen(
+  neu: Readonly<Record<string, number>>,
+  bisher: Readonly<Record<string, number>>,
+  vorhanden: (pfad: string) => boolean,
+): Record<string, number> {
+  const alt = Object.entries(bisher).filter(([pfad]) => neu[pfad] === undefined && vorhanden(pfad));
+  return Object.fromEntries([...Object.entries(neu), ...alt].sort(([a], [b]) => a.localeCompare(b)));
+}
+
 /** JSON mit einem Eintrag je Zeile, damit ein neuer Stand im Diff lesbar bleibt (so lässt Biome es stehen) */
 export function alsJson(daten: object): string {
   const zeilen = Object.entries(daten).map(([schluessel, wert]) => {
@@ -118,7 +129,7 @@ export function alsJson(daten: object): string {
 }
 
 const REPO = "Speicherstadt/haben";
-const gh = (pfad: string) => execFileSync("gh", ["api", pfad], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const gh = (pfad: string, ...optionen: string[]) => execFileSync("gh", ["api", pfad, ...optionen], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
 
 if (import.meta.main) {
   const laeufe = process.argv.slice(2);
@@ -131,7 +142,9 @@ if (import.meta.main) {
   );
   // Ein übersprungener Job (Lauf nur mit Doku) hat kein Log
   const logs = (praefix: string) =>
-    jobs.filter((job) => job.name.startsWith(praefix) && job.conclusion === "success").map((job) => gh(`repos/${REPO}/actions/jobs/${job.id}/logs`));
+    jobs
+      .filter((job) => job.name.startsWith(praefix) && job.conclusion === "success")
+      .map((job) => gh(`repos/${REPO}/actions/jobs/${job.id}/logs`, "--allow-escape-sequences"));
   const e2e = logs("e2e-teil").map(e2eAusLog);
   const vitest = logs("test-teil").map(vitestAusLog);
   if (e2e.length === 0 || vitest.length === 0) throw new Error(`Läufe ${laeufe.join(", ")}: keine Jobs e2e-teil oder test-teil`);
@@ -148,8 +161,17 @@ if (import.meta.main) {
       mehrArbeit,
     ),
   };
-  const vitestDaten: VitestLaufzeiten = { quelle, dateien: zusammen(vitest, (a, b) => a > b) };
   const ziel = (pfad: string) => new URL(pfad, import.meta.url);
+  const bisher = (JSON.parse(readFileSync(ziel("./vitest-laufzeiten.json"), "utf8")) as VitestLaufzeiten).dateien;
+  const vorhanden = (pfad: string) => existsSync(ziel(`../../${pfad}`));
+  const vitestDaten: VitestLaufzeiten = {
+    quelle,
+    dateien: mitBisherigen(
+      zusammen(vitest, (a, b) => a > b),
+      bisher,
+      vorhanden,
+    ),
+  };
   writeFileSync(ziel("../../apps/web/e2e/laufzeiten.json"), alsJson(e2eDaten));
   writeFileSync(ziel("./vitest-laufzeiten.json"), alsJson(vitestDaten));
   console.log(

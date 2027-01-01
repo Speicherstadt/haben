@@ -20,14 +20,15 @@ async function oeffnen(page: Page, pfad: string) {
   await expect(page.locator(".main > .page-head h1")).toBeVisible();
 }
 
-for (const [breite, rand, innen] of [
-  [375, 8, 16],
-  [640, 8, 16],
-  [641, 16, 20],
-] as const) {
-  test(`Rechnungseditor bei ${breite} px: Karten ${rand} px vom Rand, ${innen} px Innenabstand, Kopf und Leiste bündig`, async ({ page }) => {
+test("Rechnungseditor bei 375, 640 und 641 px: Karten mit passendem Rand und Innenabstand, Kopf und Leiste bündig", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await oeffnen(page, "/rechnungen/neu");
+  for (const [breite, rand, innen] of [
+    [375, 8, 16],
+    [640, 8, 16],
+    [641, 16, 20],
+  ] as const) {
     await page.setViewportSize({ width: breite, height: 812 });
-    await oeffnen(page, "/rechnungen/neu");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches), "Touch-Gerät").toBe(true);
     const leiste = page.locator(".main > .action-bar").getByRole("button", { name: "Speichern", exact: true });
     await expect(leiste).toBeVisible();
@@ -60,8 +61,8 @@ for (const [breite, rand, innen] of [
         .evaluate((el) => el.getBoundingClientRect().left),
       "erster Knopf der Aktionsleiste an der Kante der Karte",
     ).toBeCloseTo(m.links, 0);
-  });
-}
+  }
+});
 
 test("Am Handy rücken Umsätze, Verbindungen und Accordion des Editors um den Innenabstand der Karte ein", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -121,44 +122,45 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(INNENKANTE);
 });
 
-for (const breite of [375, 700]) {
-  test(`Navigationsleiste bei ${breite} px: Marke und Menüknopf fluchten mit den Karten`, async ({ page }) => {
+test("Bank bei 375, 700 und 1280 px: Marke, Menüknopf und die Kästchen der Umsätze fluchten mit den Karten", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await oeffnen(page, "/bank");
+  for (const breite of [375, 700]) {
     await page.setViewportSize({ width: breite, height: 812 });
-    await oeffnen(page, "/bank");
-    const m = await page.evaluate(() => {
-      const karte = document.querySelector(".main .card")!.getBoundingClientRect();
-      const marke = document.querySelector(".nav .brand :is(.brand-mark, .brand-logo)")!.getBoundingClientRect();
-      const menue = document.querySelector(".nav .nav-toggle")!.getBoundingClientRect();
-      return { links: Math.round(marke.left - karte.left), rechts: Math.round(menue.right - karte.right) };
+    await test.step(`Navigationsleiste bei ${breite} px: Marke und Menüknopf fluchten mit den Karten`, async () => {
+      const m = await page.evaluate(() => {
+        const karte = document.querySelector(".main .card")!.getBoundingClientRect();
+        const marke = document.querySelector(".nav .brand :is(.brand-mark, .brand-logo)")!.getBoundingClientRect();
+        const menue = document.querySelector(".nav .nav-toggle")!.getBoundingClientRect();
+        return { links: Math.round(marke.left - karte.left), rechts: Math.round(menue.right - karte.right) };
+      });
+      expect(m, "Marke links und Menüknopf rechts an der Kante der Karte").toEqual({ links: 0, rechts: 0 });
     });
-    expect(m, "Marke links und Menüknopf rechts an der Kante der Karte").toEqual({ links: 0, rechts: 0 });
-  });
-}
-
-for (const breite of [375, 1280]) {
-  test(`Umsätze bei ${breite} px: Kästchen der Vorschläge und „alle markieren“ an der Innenkante, Kopf bündig mit den Zeilen`, async ({ page }) => {
+  }
+  for (const breite of [375, 1280]) {
     await page.setViewportSize({ width: breite, height: 812 });
-    await oeffnen(page, "/bank");
-    const kaestchen = page.locator(".tx-wrap:not(.tx-kopf) > .tx-check input").first();
-    await expect(kaestchen).toBeVisible();
-    const m = await kaestchen.evaluate((input) => {
-      const karte = input.closest(".card")!;
-      const zeile = input.closest(".tx-wrap")!.querySelector(".tx-row > *")!;
-      const kopf = karte.querySelector(".table-row.head.tx-cols > *")!;
-      const box = input.getBoundingClientRect();
-      const ziel = input.closest(".tx-wrap")!.querySelector(".tx-row")!.getBoundingClientRect();
-      const alle = karte.querySelector(".tx-kopf > .tx-check input")!.getBoundingClientRect();
-      return {
-        kaestchen: Math.round(box.left - (window as unknown as MitKante).innenkante(input)),
-        alle: Math.round(alle.left - box.left),
-        kopf: Math.round(kopf.getBoundingClientRect().left - zeile.getBoundingClientRect().left),
-        // WCAG 2.2 (2.5.8): die Zeile beginnt mindestens 12 px rechts der Mitte des Kästchens
-        abstand: ziel.left - (box.left + box.width / 2) >= 12,
-      };
+    await test.step(`Umsätze bei ${breite} px: Kästchen der Vorschläge und „alle markieren“ an der Innenkante, Kopf bündig mit den Zeilen`, async () => {
+      const kaestchen = page.locator(".tx-wrap:not(.tx-kopf) > .tx-check input").first();
+      await expect(kaestchen).toBeVisible();
+      const m = await kaestchen.evaluate((input) => {
+        const karte = input.closest(".card")!;
+        const zeile = input.closest(".tx-wrap")!.querySelector(".tx-row > *")!;
+        const kopf = karte.querySelector(".table-row.head.tx-cols > *")!;
+        const box = input.getBoundingClientRect();
+        const ziel = input.closest(".tx-wrap")!.querySelector(".tx-row")!.getBoundingClientRect();
+        const alle = karte.querySelector(".tx-kopf > .tx-check input")!.getBoundingClientRect();
+        return {
+          kaestchen: Math.round(box.left - (window as unknown as MitKante).innenkante(input)),
+          alle: Math.round(alle.left - box.left),
+          kopf: Math.round(kopf.getBoundingClientRect().left - zeile.getBoundingClientRect().left),
+          // WCAG 2.2 (2.5.8): die Zeile beginnt mindestens 12 px rechts der Mitte des Kästchens
+          abstand: ziel.left - (box.left + box.width / 2) >= 12,
+        };
+      });
+      expect(m).toEqual({ kaestchen: 0, alle: 0, kopf: 0, abstand: true });
     });
-    expect(m).toEqual({ kaestchen: 0, alle: 0, kopf: 0, abstand: true });
-  });
-}
+  }
+});
 
 test("Am Handy: Referenz der Überweisung in Monospace auf einer Zeile, Punkte in „Zu erledigen“ und Ablage an der Innenkante", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });

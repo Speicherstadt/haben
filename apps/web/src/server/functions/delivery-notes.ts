@@ -77,16 +77,11 @@ export const getDeliveryNoteDetail = createServerFn({ method: "GET" })
       billing: note.status === "final" ? await billingState(data) : null,
       // Auch für einen archivierten Kunden des freien Entwurfs, der in der Auswahl fehlt
       customerLand: contact?.contact.land ?? land.inland,
-      // Kunde des Entwurfs, auch zur Auftragsbestätigung: Seine Textbausteine stehen im Fußtext zuerst
+      // Kunde des Entwurfs, auch zur Auftragsbestätigung: Seine Textbausteine stehen in Kopf- und Fußtext zuerst
       customerContactId: contactId ?? null,
       freeChoices: note.status === "draft" && !note.confirmation ? await freeDraftChoices() : null,
-      // Bausteine für den Fußtext des Entwurfs (Kopftext hat der Lieferschein nicht)
-      textBlocks:
-        note.status === "draft"
-          ? (await listTextBlocks())
-              .filter((block) => block.kind === "fuss")
-              .map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId }))
-          : [],
+      // Bausteine für Kopf- und Fußtext des Entwurfs
+      textBlocks: note.status === "draft" ? (await listTextBlocks()).map(({ id, name, kind, text, contactId }) => ({ id, name, kind, text, contactId })) : [],
     };
   });
 

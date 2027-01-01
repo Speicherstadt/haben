@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { buffer } from "node:stream/consumers";
 import { createServer } from "node:https";
+import { begrenzt } from "./verbindungen.ts";
 import { MAX_PLAETZE_BYTES, oeffnen, pruefeVolume } from "./volume.ts";
 
 const token = readFileSync("/run/haben-db/token", "utf8").trim();
@@ -40,13 +41,12 @@ async function anfrage(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
-const server = createServer(
+const https = createServer(
   {
     key: readFileSync("/run/haben-db/tls.key"),
     cert: readFileSync("/run/haben-db/tls.crt"),
     minVersion: "TLSv1.3",
     maxHeaderSize: 2048,
-    requestTimeout: 10000,
   },
   (req, res) => {
     void anfrage(req, res).catch(() => {
@@ -56,6 +56,5 @@ const server = createServer(
     });
   },
 );
-server.maxConnections = 16;
-server.setTimeout(15000);
+const server = begrenzt(https);
 server.listen(5433, "0.0.0.0", () => console.info("haben-db: wartet auf den Datenbankschlüssel."));

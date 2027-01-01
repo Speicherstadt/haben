@@ -4,7 +4,7 @@ import { db, schema } from "../../db/index.ts";
 import { userMessage } from "../../errors.ts";
 import { kassenbestandProblem } from "../bank/index.ts";
 import { datevKostenstellenProblem, datumGesperrt, openBooks, vorschauZeilen, type VorschauZeile } from "../buchhaltung/index.ts";
-import { loadCompany } from "../stammdaten/index.ts";
+import { firmaDesBelegs, loadCompany } from "../stammdaten/index.ts";
 import { ABRECHNUNG_NUR_EURO, abrechnungAmounts, betraegeDerEingabe, positionenDerAbrechnung, positionenDerEingabe } from "./beleg-eingabe.ts";
 import { euroAmounts } from "./belegbetraege.ts";
 import { belegbuchungPlanen, belegBuchungstagIn, leistungNochNichtAusgefuehrt, totalsOf, wirksameVorsteuer } from "./belegbuchung.ts";
@@ -16,6 +16,7 @@ import { resolveRate } from "./kurs.ts";
 import type { Document, DocumentAmount } from "./documents.ts";
 import { type Belegposition, belegKategorie } from "./positionen.ts";
 import { VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
+import { KEINE_ANLAGE, mitVorhandenenAnlagen } from "./vorhandene-anlagen.ts";
 
 /*
  * „So wird gebucht“ (#1975): die Buchungen, mit denen Haben den Beleg buchen würde, aus dem Stand des Formulars, ohne zu
@@ -60,8 +61,8 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
         const {
           amounts: _amounts,
           positions: _positions,
-          asset,
-          furtherAssets,
+          asset: gewaehlt,
+          furtherAssets: weitere,
           averageTaxRate: _satz,
           lautBelegVerworfen: _verworfen,
           statedGross: _gesamt,
@@ -86,12 +87,16 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
           ? abrechnungAmounts(kosten ?? [], abrechnung, gegebeneBetraege, Boolean(fields.reverseCharge))
           : (gespeichert?.amounts ?? euroAmounts({ ...parsed.data, amounts: betraegeDerEingabe(parsed.data), exchangeRate: rate.exchangeRate }));
         const positionen = gespeichert?.positionen ?? (kosten ?? positionenDerEingabe(parsed.data, amounts)).map((p, i) => ({ ...p, position: i + 1 }));
+        const { asset, furtherAssets } = await mitVorhandenenAnlagen(
+          tx,
+          belegKategorie(positionen) === "anlage" ? { asset: gewaehlt, furtherAssets: weitere } : KEINE_ANLAGE,
+        );
         const doc = {
           ...previous,
           ...fields,
           ...rate,
           abrechnung,
-          asset: belegKategorie(positionen) === "anlage" ? (asset ?? null) : null,
+          asset,
           furtherAssets,
           ...totalsOf(amounts, fields.reverseCharge),
         };
@@ -100,10 +105,11 @@ export async function buchungsvorschau(id: string, input: DocumentInput, gespeic
         // Was das Buchen ablehnt, nennt die Vorschau als Grund; in derselben Reihenfolge wie bookDocumentIn
         const satzzeilen = amounts.map((a) => ({ ...a, id: "", documentId: id, vorsteuerAnteil: a.vorsteuerAnteil ?? null }));
         const betriebe = await betriebeDerPositionen(tx, positionen, firma);
-        const { wirksameBetraege } = wirksameVorsteuer(firma, doc, satzzeilen, positionen, betriebe);
-        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, firma, wirksameBetraege, tag, false, betriebe);
+        const beimBezug = await firmaDesBelegs(tx, firma, doc);
+        const { wirksameBetraege } = wirksameVorsteuer(beimBezug, doc, satzzeilen, positionen, betriebe);
+        await pruefeBuchungsreife(tx, doc, satzzeilen, positionen, beimBezug, wirksameBetraege, tag, false, betriebe);
         const buchungstag = tag!;
-        const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { sperren: false, betriebe });
+        const { lines, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, beimBezug, buchungstag, { sperren: false, betriebe });
         const problem = (await datumGesperrt(tx, firma, buchungstag)) ?? datevKostenstellenProblem(firma, { date: buchungstag, description: "", lines });
         if (problem) return { problem };
         const buchungen: VorschauBuchung[] = [{ datum: buchungstag, art: "beleg", zeilen: await vorschauZeilen(tx, firma, buchungstag, "document", lines) }];

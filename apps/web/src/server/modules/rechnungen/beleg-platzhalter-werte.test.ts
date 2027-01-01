@@ -1,7 +1,14 @@
 import { paymentSentence, texts, type Buyer, type InvoiceDocument, type QuoteDocument } from "@haben/dokumente";
 import { describe, expect, it } from "vitest";
 import { BELEG_PLATZHALTER } from "@haben/core";
-import { angebotMitPlatzhaltern, angebotsWerte, kundenNamen, rechnungMitPlatzhaltern, rechnungsWerte } from "./beleg-platzhalter.ts";
+import {
+  abrufbestaetigungMitPlatzhaltern,
+  angebotMitPlatzhaltern,
+  angebotsWerte,
+  kundenNamen,
+  rechnungMitPlatzhaltern,
+  rechnungsWerte,
+} from "./beleg-platzhalter.ts";
 
 // Werte der Platzhalter in Einleitung und Hinweis (#1334), unabhängig von der Datenbank
 const rechnung = (extra: Partial<InvoiceDocument> = {}) =>
@@ -33,6 +40,15 @@ describe("Platzhalter in Einleitung und Hinweis (#1334)", () => {
     expect(doc.intro).toBe("Rechnung RE-2026-0042 vom 02.11.2026 für Hausverwaltung Musterhof GmbH");
     expect(doc.note).toBe("IBAN DE89 3704 0044 0532 0130 00, BIC COBADEFFXXX, {gibtsnicht}");
     expect(doc.number).toBe("RE-2026-0042");
+  });
+
+  it("übernimmt den Zahlungslink aus den Firmendaten, ohne Eintrag bleibt das Feld weg (#1912)", () => {
+    const zahlungslink = "https://paypal.me/muster/{betrag}";
+    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungslink, zahlungslinkText: "Per PayPal" }).paymentLink).toEqual({
+      vorlage: zahlungslink,
+      text: "Per PayPal",
+    });
+    expect(rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, zahlungslink: "", zahlungslinkText: "Per PayPal" })).not.toHaveProperty("paymentLink");
   });
 
   it("nennt den Leistungszeitraum, ein einzelnes Leistungsdatum oder nichts", () => {
@@ -107,6 +123,7 @@ describe("Platzhalter in Einleitung und Hinweis (#1334)", () => {
     it("bleibt aus dem Versand heraus: E-Mail-Vorlagen und Mahnungen bekommen keinen Wert (kundenNamen)", () => {
       expect(kundenNamen({ name: "Musterhof", ansprechpartner: { name: "Mara Muster", anrede: "Sehr geehrte Frau Muster" } } as Buyer)).toEqual({
         kunde: "Musterhof",
+        kundennummer: "",
         ansprechpartner: "Mara Muster",
       });
     });
@@ -159,6 +176,16 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
       rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, belegtexte: { "rechnung.zahlung.ueberweisung": { de: "{gueltig} {gueltig}" } } }),
     ).not.toHaveProperty("paymentText");
     expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, belegtexte: { "angebot.schlusssatz": { de: "{faellig}" } } })).not.toHaveProperty("closingText");
+  });
+
+  it("nennt auf der Bestätigung auf Abruf ihre Art und ihren Tag, keine Gültigkeit, und nie den Satz des Angebots (#4387)", () => {
+    const doc = abrufbestaetigungMitPlatzhaltern(
+      angebot({ intro: "{art} vom {datum}{gueltig}" }),
+      { ...vorgabe, belegtexte: { "angebot.schlusssatz": { de: "Angebot bis {gueltig}." } } },
+      "2026-11-05",
+    );
+    expect(doc.intro).toBe("Auftragsbestätigung vom 05.11.2026");
+    expect(doc.closingText).toBeUndefined();
   });
 
   it("hinterlässt bei leeren Werten keine doppelten Leerzeichen", () => {

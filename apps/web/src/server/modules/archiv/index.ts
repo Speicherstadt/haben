@@ -24,7 +24,7 @@ export { backupArchive, exportFilename, exportYear, exportYears } from "./export
 export { toReadableStream } from "./export-zip.ts";
 export { belegeZip } from "./belege-zip.ts";
 export { rechnungenZip } from "./rechnungen-zip.ts";
-export { archivJahre } from "./vollexport-jahre.ts";
+export { archivJahre, datevJahre } from "./vollexport-jahre.ts";
 export { openItemsOverview, openLegacyItems, takeOverAll, takeOverLegacyItem } from "./legacy-open.ts";
 export { legacyVouchersForContact } from "./kontakt-altbestand.ts";
 export { externalImportOverview, storeLegacyVoucher, storeLegacyOrder, type LegacyOriginalFile, type LegacyKnownPayment } from "./legacy-store.ts";
@@ -46,8 +46,10 @@ export { startSevdeskWebImport } from "./sevdesk-web.ts";
 export { sevdeskPlaceholders, sevdeskRecurringOrigin } from "./sevdesk-vorlagen.ts";
 export { fastbillRecurringOrigin } from "./fastbill-vorlagen.ts";
 export { mocoRecurringOrigin } from "./moco-vorlagen.ts";
+export { lexofficeRecurringOrigin } from "./lexoffice-vorlagen.ts";
 export { decideAccountingType } from "./sevdesk-kontoart-hand.ts";
 export { previewSevdeskAssets, takeOverSevdeskAssets, type SevdeskAssetPreview } from "./sevdesk-anlagen.ts";
+export { previewSevdeskTextBlocks, takeOverSevdeskTextBlocks } from "./sevdesk-textbausteine.ts";
 export {
   cancelFastbillImport,
   FASTBILL_PLANS,
@@ -78,6 +80,7 @@ export {
   savePapierkramKey,
   startPapierkramImport,
 } from "./papierkram.ts";
+export { attachLexofficeXml } from "./lexoffice-xrechnung.ts";
 export { attachPapierkramOriginal } from "./papierkram-originale.ts";
 export { fastbillArticlesCsv } from "./fastbill-artikel.ts";
 export { fastbillDatevYears } from "./fastbill-datev.ts";
@@ -149,3 +152,4 @@ export {
 export { gewerbesteuerCsv } from "./gbr-gewst-csv.ts";
 export { feststellungCsv } from "./feststellung.ts";
 export { archivQuoteWork, confirmArchivQuote, copyArchivQuote, decideArchivQuote, listImportedQuotes } from "./quote-continuation.ts";
+export { archivERechnung, archivERechnungAnhang } from "./e-rechnung.ts";

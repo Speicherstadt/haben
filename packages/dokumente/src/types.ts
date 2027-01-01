@@ -5,6 +5,8 @@ import type {
   Discount,
   InvoiceDocumentType,
   InvoiceTotals,
+  Kundenart,
+  LayoutAngabe,
   LegalInfo,
   LetterheadOptions,
   Millis,
@@ -13,6 +15,7 @@ import type {
   SkontoStufe,
   TaxTreatment,
   VatTerritory,
+  Zahlungslink,
 } from "@haben/core";
 
 /** Rechnung, Stornorechnung oder Rechnungskorrektur (Gutschrift) */
@@ -64,8 +67,8 @@ export interface Seller extends Address {
 }
 
 /**
- * Ansprechpartner des Käufers (#424), Stand beim Festschreiben. Im PDF steht nur der Name („z. Hd. …“), in der E-Rechnung
- * der Name als BT-56; E-Mail, Telefon und Funktion dienen Haben (Kontaktseite, Auswahl), nicht dem Beleg. Die Anrede (#3129)
+ * Ansprechpartner des Käufers (#424), Stand beim Festschreiben. Im PDF stehen Abteilung (#3958) und Name, in der
+ * E-Rechnung der Name als BT-56; E-Mail, Telefon und Funktion dienen Haben (Kontaktseite, Auswahl), nicht dem Beleg. Die Anrede (#3129)
  * dient nur dem Platzhalter {anrede} in den Texten des Belegs: Sie steht weder im PDF noch in der E-Rechnung und fehlt, wo
  * keine hinterlegt ist.
  */
@@ -74,6 +77,7 @@ export interface Ansprechpartner {
   email?: string;
   telefon?: string;
   funktion?: string;
+  abteilung?: string;
   anrede?: string;
 }
 
@@ -83,6 +87,12 @@ export interface Ansprechpartner {
  */
 export interface DeliveryAddress extends Address {
   name: string;
+}
+
+/** Empfänger der Rechnung hinter einem Sammelkontakt, wie E-Rechnung oder Angaben ihn nennen (#4484) */
+export interface Empfaenger extends Partial<Address> {
+  name: string;
+  email?: string;
 }
 
 export interface Buyer extends Address {
@@ -101,19 +111,40 @@ export interface Buyer extends Address {
   unsereLieferantennummer?: string;
   /** Anrede des Kontakts (#3847), nur für {anrede} ohne gewählten Ansprechpartner, wie dessen Anrede weder im PDF noch in der E-Rechnung */
   anrede?: string;
+  /**
+   * Nur im Käuferstand von Belegen auf einem Sammelkontakt (#4484), mitversiegelt; der Kontakt daneben bleibt unverändert.
+   * Belege, die Haben ausstellt, nennen ihn als Käufer (kaeuferAusEmpfaenger, #4486)
+   */
+  empfaenger?: Empfaenger;
+  /** Kundenart des Kontakts beim Festschreiben (#781), nur im Käuferstand von Angeboten ab dann; steht weder im PDF noch in der E-Rechnung */
+  kundenart?: Kundenart;
 }
 
 /**
- * Referenzen auf Bestellung, Auftrag und Lieferschein (EN 16931-1): je höchstens eine Nummer, leer = keine.
+ * Referenzen des ganzen Belegs (EN 16931-1, BT-11 bis BT-19): je höchstens eine Nummer, leer = keine.
  * Im XML an ihrem eigenen Feld statt als Freitext, im PDF im Kopfblock.
  */
 export interface OrderReferences {
+  /** Projekt (BT-11, Project reference) */
+  project?: string;
+  /** Vertrag (BT-12, Contract reference) */
+  contract?: string;
   /** Bestellnummer des Kunden (BT-13, Purchase order reference) */
   buyerOrder?: string;
   /** Eigene Auftragsnummer (BT-14, Sales order reference) */
   sellerOrder?: string;
+  /** Wareneingang beim Kunden (BT-15, Receiving advice reference) */
+  receivingAdvice?: string;
   /** Lieferschein (BT-16, Despatch advice reference) */
   despatchAdvice?: string;
+  /** Ausschreibung oder Los (BT-17, Tender or lot reference) */
+  tender?: string;
+  /** Abgerechnetes Objekt, etwa ein Zählpunkt (BT-18, Invoiced object identifier) */
+  invoicedObject?: string;
+  /** Schema dazu nach UNTDID 1153 (BT-18-1); nur mit invoicedObject */
+  invoicedObjectScheme?: string;
+  /** Wo der Kunde die Rechnung bucht, etwa seine Kostenstelle (BT-19, Buyer accounting reference) */
+  buyerAccounting?: string;
 }
 
 export interface InvoiceDocumentLine {
@@ -138,6 +169,8 @@ export interface InvoiceDocumentLine {
   discount?: Discount;
   /** Schlussrechnung: Abzug einer Abschlagsrechnung; zählt nicht zur Grundlage des Gesamtrabatts */
   deductionOf?: string;
+  /** Kaution (#1664): zählt nur zum Gesamtbetrag, ohne Umsatzsteuer; fehlt = Leistung */
+  kaution?: boolean;
   /** Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG, #712); ihr Anteil steht unter den Summen, fehlt = nein */
   arbeitskosten?: boolean;
   /** Nur dieser Teil der Position ist Arbeit (#3620): Prozent oder Betrag je Einheit, immer positiv; fehlt = die ganze */
@@ -162,11 +195,19 @@ export interface Logo {
   format: "png" | "jpg";
 }
 
+/** Bild als Datei neben der Vorlage */
+export interface Bilddatei {
+  name: string;
+  data: Uint8Array;
+}
+
 /** Briefkopf aus den Einstellungen; nur für das PDF, nicht für das XML */
 export interface Letterhead {
   logo?: Logo;
   /** Briefpapier als Bild hinter dem Beleg; PNG oder JPEG */
   background?: Logo;
+  /** Bilder der Positionen (#3342), die das Angebot selbst mitbringt (positionsbilder.ts); kein Teil des gespeicherten Briefkopfs */
+  bilder?: Bilddatei[];
   /** PDF-Briefpapier, das nach Typst unter den fertigen Beleg gelegt wird */
   backgroundPdf?: Uint8Array;
   /** #RRGGBB; fehlt = DEFAULT_ACCENT */
@@ -178,6 +219,8 @@ export interface Letterhead {
    * Es bestimmt Vorlage, Vorgaben für Schrift und Akzentfarbe und die erlaubten Stellen für das Logo.
    */
   layout?: { id: string; optionen?: Record<string, string> };
+  /** Eigenes Layout, das sich selbst beschreibt (#1472): seine Angaben und die gewählten Optionen, für look.options und die Stelle des Logos */
+  eigenesLayout?: { angabe: LayoutAngabe; optionen: Record<string, string> };
   /**
    * Eigenes Layout: bekommt die fertigen Daten der Vorlage und liefert das PDF, das statt der eingebauten Vorlage gilt.
    * Der Server nutzt das zweimal: einmal, um die Daten abzufangen (dort bricht pdfFrom mit einem Fehler ab), einmal mit
@@ -194,6 +237,8 @@ export interface Letterhead {
    * der Belegart aus demselben Profil (withCustomLayout in apps/web).
    */
   profil?: string;
+  /** Zweiter Versuch, wenn eine Glyphe fehlt: Texte, die niemand mehr ändern kann, mit □ statt des Zeichens (ersatzzeichen.ts) */
+  ersatzzeichen?: boolean;
 }
 
 /** Was eine Vorlage zum Setzen bekommt; data ist schon mit dem Briefkopf ergänzt (templateInputs) */
@@ -202,6 +247,7 @@ export interface PdfRequest {
   template: "rechnung.typ" | "mahnung.typ";
   data: object;
   date: string;
+  bilder?: Bilddatei[];
 }
 
 /**
@@ -224,6 +270,11 @@ export interface InvoiceDocument extends Letterhead {
   currency: string;
   seller: Seller;
   buyer: Buyer;
+  /**
+   * Gutschrift nach § 14 Abs. 2 Satz 5 UStG (#1208): Der Käufer schreibt die Rechnung, hier mit den Angaben seines
+   * Briefkopfs. seller bleibt der Leistende; das Blatt setzt self-billing.ts. Fehlt = der Verkäufer stellt aus.
+   */
+  selfBilledBy?: Seller;
   lines: InvoiceDocumentLine[];
   totals: InvoiceTotals;
   /** Abweichender Zahlungsempfänger und Hinweis zur Abtretung der Forderung. */
@@ -269,12 +320,14 @@ export interface InvoiceDocument extends Letterhead {
    * arbeitskosten ist der Anteil, den die Abschlagsrechnung nach § 35a EStG nennt (#1667)
    */
   deducted?: { number: string; issueDate: string; arbeitskosten?: number }[];
-  /** Bestell-, Auftrags- und Lieferscheinnummer (BT-13, BT-14, BT-16) */
+  /** Referenzen BT-11 bis BT-19 (#389, #688) */
   references?: OrderReferences;
   /** Abweichende Lieferanschrift (BT-70, BG-15); fehlt = die des Käufers */
   deliveryAddress?: DeliveryAddress;
   /** Einzug per SEPA-Lastschrift (#445); fehlt = Überweisung. Nur bei Rechnungen mit Zahlbetrag in Euro */
   directDebit?: DirectDebit;
+  /** Zahlungslink aus den Firmendaten (#1912), nur für das PDF; fehlt = keiner */
+  paymentLink?: Zahlungslink;
   /** Bereits vereinnahmte Zahlung, wie sie auf der Rechnung ausgewiesen wird. */
   paidPayment?: { paidVia: string; paidOn: string };
   /**

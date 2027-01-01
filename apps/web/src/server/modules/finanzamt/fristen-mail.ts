@@ -1,13 +1,15 @@
-import { datumDeutsch, germanDay, tageBis } from "@haben/core";
+import { datumDeutsch, formatEuro, formatPercent, germanDay, kalenderjahr, tageBis } from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
+import { type FaelligeZahlung, faelligeZahlungen, stockendeAbrufe, type StockenderAbruf } from "../bank/index.ts";
 import { baseUrl, berlinHour, escapeHtml, loadReminderSettings, MAIL_ACTOR, MailError, send } from "../mail/index.ts";
-import { type UngueltigeUstId, ungueltigeUstIdNrn } from "../umsatzsteuer/index.ts";
-import { listFristen, type Frist } from "./fristen.ts";
+import { monatswechselHinweis, type UngueltigeUstId, ungueltigeUstIdNrn } from "../umsatzsteuer/index.ts";
+import { type Frist, istSteuerfrist, listFristen } from "./fristen.ts";
 
 /**
- * Erinnerungen an Steuerfristen per E-Mail; Versand und Protokoll über mail. Dazu einmal je Antwort jede USt-IdNr. eines
- * Kunden, die das BZSt nicht gültig nennt (#1489), auch wenn gerade keine Frist ansteht.
+ * Erinnerungen an Steuer- und Vertragsfristen per E-Mail; Versand und Protokoll über mail. Dazu einmal je Antwort jede USt-IdNr. eines
+ * Kunden, die das BZSt nicht gültig nennt (#1489), und einmal je Störung jeden Kontoabruf, der stockt (#4221), beides auch wenn
+ * gerade keine Frist ansteht. Ebenso je Beleg einmal vor dem Ende seines Skontos und einmal, wenn er bald fällig oder überfällig ist (#4377).
  */
 
 /** Zeile, die in jeder Erinnerung unten steht, etwa die Warnung vor dem Mindestbestand (#1381); link ist ein Pfad in Haben */
@@ -23,48 +25,119 @@ function wann(tage: number): string {
   return `in ${tage} Tagen`;
 }
 
-/** Betreff: die Frist, sonst die Zahl der Fristen, ohne Fristen die USt-IdNrn. */
-function betreff(neu: { frist: Frist; tage: number }[], ustIds: readonly UngueltigeUstId[]): string {
-  if (neu.length === 1) return `Frist ${wann(neu[0]!.tage)}: ${neu[0]!.frist.titel}`;
-  if (neu.length > 1) return `${neu.length} Steuerfristen stehen an`;
+const istVertrag = ({ frist }: { frist: Frist }) => frist.art === "vertrag";
+
+/** Den Grund eines Fehlers, bei dem Haben es weiter versucht, nennt nur das Abrufprotokoll, sonst steht er an der Verbindung */
+const abrufLink = (grund: StockenderAbruf["grund"]) => `/einstellungen?bereich=bank${grund === "fehler" ? "#abrufprotokoll" : ""}`;
+
+const STAND: Record<StockenderAbruf["grund"], (seit: string) => string> = {
+  tan: () => "Freigabe nötig (TAN)",
+  abgelaufen: () => "Freigabe abgelaufen oder widerrufen",
+  angehalten: (seit) => `fehlgeschlagen seit ${datumDeutsch(seit)}, Haben versucht es nicht mehr von selbst`,
+  fehler: (seit) => `fehlgeschlagen seit ${datumDeutsch(seit)}`,
+};
+
+/** Was eine Erinnerung nennt; jeder Teil kann allein eine Mail auslösen */
+interface Inhalt {
+  /** Was heute erinnert wird */
+  fristen: { frist: Frist; tage: number }[];
+  monatswechsel: Awaited<ReturnType<typeof monatswechselHinweis>>;
+  /** Belege, die noch in keiner Mail standen */
+  zahlungen: readonly FaelligeZahlung[];
+  /** Stockende Kontoabrufe und ungültige Nummern, die noch in keiner Mail standen */
+  abrufe: readonly StockenderAbruf[];
+  ustIds: readonly UngueltigeUstId[];
+}
+
+/** Je Beleg und Anlass ein Schlüssel; ein neues Skontodatum erinnert wieder */
+const zahlungsSchluessel = (z: FaelligeZahlung) => `zahlung:${z.documentId}:${z.skonto ? `skonto:${z.datum}` : "faellig"}`;
+
+function zahlungsZeile(z: FaelligeZahlung, today: string): string {
+  const kopf = `${z.supplierName}: ${formatEuro(z.open)}`;
+  const tage = tageBis(z.datum, today);
+  return z.skonto
+    ? `${kopf}, ${formatPercent(z.skonto.percent)} Skonto (${formatEuro(z.skonto.amount)}) bis ${datumDeutsch(z.datum)} (${wann(tage)})`
+    : `${kopf}, fällig am ${datumDeutsch(z.datum)} (${wann(tage)})`;
+}
+
+function zahlungsBetreff(zahlungen: readonly FaelligeZahlung[], today: string): string {
+  const [erste, ...weitere] = zahlungen;
+  if (weitere.length > 0) return `${zahlungen.length} Belege zu überweisen`;
+  return erste!.skonto ? `Skonto läuft ${wann(tageBis(erste!.datum, today))} ab: ${erste!.supplierName}` : `Zu überweisen: ${erste!.supplierName}`;
+}
+
+/** Betreff: die Frist, sonst die Zahl der Fristen, danach Voranmeldungszeitraum, Zahlungen, Kontoabrufe und USt-IdNrn. */
+function betreff({ fristen, monatswechsel, zahlungen, abrufe, ustIds }: Inhalt, today: string): string {
+  if (fristen.length === 1) return `Frist ${wann(fristen[0]!.tage)}: ${fristen[0]!.frist.titel}`;
+  if (fristen.length > 1) {
+    const art = fristen.every(istVertrag) ? "Vertragsfristen" : fristen.every(({ frist }) => istSteuerfrist(frist)) ? "Steuerfristen" : "Fristen";
+    return `${fristen.length} ${art} stehen an`;
+  }
+  if (monatswechsel) return monatswechsel.titel;
+  if (zahlungen.length > 0) return zahlungsBetreff(zahlungen, today);
+  if (abrufe.length > 0) return abrufe.length === 1 ? `Kontoabruf stockt: ${abrufe[0]!.bank}` : `${abrufe.length} Kontoabrufe stocken`;
   return ustIds.length === 1 ? `USt-IdNr. von ${ustIds[0]!.kontakt} laut BZSt nicht gültig` : `${ustIds.length} USt-IdNrn. laut BZSt nicht gültig`;
 }
 
-/**
- * Inhalt einer Erinnerung; neu: was heute erinnert wird, ustIds: ungültige Nummern, die noch in keiner Mail standen,
- * hinweis: steht unter den Fristen, löst selbst keine Mail aus
- */
-function fristenMail(neu: { frist: Frist; tage: number }[], ustIds: readonly UngueltigeUstId[], today: string, hinweis: MailHinweis | null) {
-  const zeilen = neu.map(({ frist, tage }) => ({ frist, text: `${datumDeutsch(frist.datum)} (${wann(tage)}): ${frist.titel}` }));
-  const nummern = ustIds.map((u) => ({
-    link: `${baseUrl()}/kontakte/${u.contactId}`,
-    text: `${u.nummer} (${u.kontakt}): ${u.meldung}, Antwort vom ${datumDeutsch(germanDay(u.anfrageZeitpunkt))}`,
-  }));
-  const ustIdTitel = "USt-IdNr. laut BZSt nicht gültig; vor der nächsten Leistung mit dem Kunden klären:";
+/** Ein Abschnitt der Mail; link ist ein Pfad in Haben */
+interface Abschnitt {
+  titel?: string;
+  eintraege: { text: string; detail?: string; link: string }[];
+}
+
+/** Abschnitte in der Reihenfolge der Mail, leere entfallen. */
+function abschnitte({ fristen, monatswechsel, zahlungen, abrufe, ustIds }: Inhalt, today: string): Abschnitt[] {
+  const zeile = ({ frist, tage }: Inhalt["fristen"][number]) => ({
+    text: `${datumDeutsch(frist.datum)} (${wann(tage)}): ${frist.titel}`,
+    detail: frist.detail,
+    link: frist.link,
+  });
+  return [
+    { eintraege: fristen.filter((f) => !istVertrag(f)).map(zeile) },
+    { eintraege: monatswechsel ? [{ text: monatswechsel.titel, detail: monatswechsel.detail, link: monatswechsel.link }] : [] },
+    { titel: "Vertragsfristen; abhaken lassen sie sich an der Vorlage:", eintraege: fristen.filter(istVertrag).map(zeile) },
+    { titel: "Zu überweisen:", eintraege: zahlungen.map((z) => ({ text: zahlungsZeile(z, today), link: `/belege/${z.documentId}` })) },
+    {
+      titel: "Kontoabruf stockt; bis du ihn unter Einstellungen › Bank wieder in Gang bringst, fehlen neue Umsätze:",
+      eintraege: abrufe.map((a) => ({ text: `${a.bank}: ${STAND[a.grund](a.seit)}`, link: abrufLink(a.grund) })),
+    },
+    {
+      titel: "USt-IdNr. laut BZSt nicht gültig; vor der nächsten Leistung mit dem Kunden klären:",
+      eintraege: ustIds.map((u) => ({
+        text: `${u.nummer} (${u.kontakt}): ${u.meldung}, Antwort vom ${datumDeutsch(germanDay(u.anfrageZeitpunkt))}`,
+        link: `/kontakte/${u.contactId}`,
+      })),
+    },
+  ].filter((a) => a.eintraege.length > 0);
+}
+
+/** Inhalt einer Erinnerung; hinweis steht unter den Abschnitten und löst selbst keine Mail aus */
+function fristenMail(inhalt: Inhalt, today: string, hinweis: MailHinweis | null) {
+  const teile = abschnitte(inhalt, today);
   const text = [
     `Erinnerung von Haben, Stand ${datumDeutsch(today)}:`,
-    "",
-    ...zeilen.map(({ frist, text }) => `- ${text}\n  ${frist.detail}\n  ${baseUrl()}${frist.link}`),
-    ...(nummern.length ? [...(zeilen.length ? [""] : []), ustIdTitel, ...nummern.map((n) => `- ${n.text}\n  ${n.link}`)] : []),
-    ...(hinweis ? ["", `${hinweis.text}\n${baseUrl()}${hinweis.link}`] : []),
-    "",
+    ...teile.map(({ titel, eintraege }) =>
+      [
+        ...(titel ? [titel] : []),
+        ...eintraege.map((e) => [`- ${e.text}`, ...(e.detail === undefined ? [] : [e.detail]), `${baseUrl()}${e.link}`].join("\n  ")),
+      ].join("\n"),
+    ),
+    ...(hinweis ? [`${hinweis.text}\n${baseUrl()}${hinweis.link}`] : []),
     `Alle Fristen: ${baseUrl()}/fristen`,
-  ].join("\n");
-  const liste = (eintraege: string[]) => (eintraege.length ? ["<ul>", ...eintraege, "</ul>"] : []);
+  ].join("\n\n");
+  const verweis = (link: string, inhaltText: string) => `<a href="${escapeHtml(baseUrl() + link)}">${escapeHtml(inhaltText)}</a>`;
   const html = [
     `<p>Erinnerung von Haben, Stand ${datumDeutsch(today)}:</p>`,
-    ...liste(
-      zeilen.map(
-        ({ frist, text }) => `<li><a href="${escapeHtml(baseUrl() + frist.link)}">${escapeHtml(text)}</a><br><small>${escapeHtml(frist.detail)}</small></li>`,
-      ),
-    ),
-    ...(nummern.length
-      ? [`<p>${escapeHtml(ustIdTitel)}</p>`, ...liste(nummern.map((n) => `<li><a href="${escapeHtml(n.link)}">${escapeHtml(n.text)}</a></li>`))]
-      : []),
-    ...(hinweis ? [`<p><a href="${escapeHtml(baseUrl() + hinweis.link)}">${escapeHtml(hinweis.text)}</a></p>`] : []),
-    `<p><a href="${escapeHtml(`${baseUrl()}/fristen`)}">Alle Fristen in Haben</a></p>`,
+    ...teile.flatMap(({ titel, eintraege }) => [
+      ...(titel ? [`<p>${escapeHtml(titel)}</p>`] : []),
+      "<ul>",
+      ...eintraege.map((e) => `<li>${verweis(e.link, e.text)}${e.detail === undefined ? "" : `<br><small>${escapeHtml(e.detail)}</small>`}</li>`),
+      "</ul>",
+    ]),
+    ...(hinweis ? [`<p>${verweis(hinweis.link, hinweis.text)}</p>`] : []),
+    `<p>${verweis("/fristen", "Alle Fristen in Haben")}</p>`,
   ].join("\n");
-  return { subject: betreff(neu, ustIds), text, html };
+  return { subject: betreff(inhalt, today), text, html };
 }
 
 /** Schlüssel, zu denen schon erfolgreich erinnert wurde */
@@ -76,18 +149,8 @@ async function sentReminderKeys(): Promise<Set<string>> {
   return new Set(rows.flatMap((r) => r.keys));
 }
 
-/**
- * Für den Scheduler: Erinnert an offene Fristen, die heute genau eine der eingestellten Tageszahlen entfernt
- * sind, und an überfällige einmal. Jede Frist und Stufe nur einmal; mehrere Fristen in einer Mail.
- * Verpasste Stufen (Server war aus) holt der nächste Lauf nach, solange die Frist noch nicht vorbei ist. `hinweis` fragt
- * der Lauf nur, wenn er ohnehin eine Mail schickt; der Scheduler gibt die Warnung vor dem Mindestbestand mit, weil
- * liquiditaet über finanzamt liegt.
- */
-export async function runDueFristenMails(today: string, now = new Date(), hinweis: () => Promise<MailHinweis | null> = async () => null) {
-  const settings = await loadReminderSettings();
-  if (!settings?.remindersEnabled || berlinHour(now) < 7) return null;
-  const stufen = [...settings.reminderDays].sort((a, b) => b - a);
-  const [fristen, sent, ungueltig] = await Promise.all([listFristen(today), sentReminderKeys(), ungueltigeUstIdNrn(today)]);
+/** Was heute erinnert wird: je offene Frist die engste schon erreichte Stufe, Überfälliges einmal, nichts doppelt */
+function neueFristen(fristen: Frist[], stufen: number[], sent: Set<string>, today: string) {
   const neu: { frist: Frist; tage: number; key: string }[] = [];
   for (const frist of fristen) {
     if (frist.status === "erledigt") continue;
@@ -104,16 +167,56 @@ export async function runDueFristenMails(today: string, now = new Date(), hinwei
     const key = `${frist.id}:${stufe}`;
     if (!sent.has(key)) neu.push({ frist, tage, key });
   }
+  return neu;
+}
+
+/**
+ * Für den Scheduler: Erinnert an offene Fristen, die heute genau eine der eingestellten Tageszahlen entfernt
+ * sind, und an überfällige einmal. Jede Frist und Stufe nur einmal; mehrere Fristen in einer Mail.
+ * Verpasste Stufen (Server war aus) holt der nächste Lauf nach, solange die Frist noch nicht vorbei ist. `hinweis` fragt
+ * der Lauf nur, wenn er ohnehin eine Mail schickt; der Scheduler gibt die Warnung vor dem Mindestbestand mit, weil
+ * liquiditaet über finanzamt liegt.
+ */
+export async function runDueFristenMails(today: string, now = new Date(), hinweis: () => Promise<MailHinweis | null> = async () => null) {
+  const settings = await loadReminderSettings();
+  if (!settings?.remindersEnabled || berlinHour(now) < 7) return null;
+  const stufen = [...settings.reminderDays].sort((a, b) => b - a);
+  const sent = await sentReminderKeys();
+  const wechselKey = `voranmeldungszeitraum:${kalenderjahr(today)}`;
+  const [fristen, ungueltig, abrufe, faellig, monatswechsel] = await Promise.all([
+    listFristen(today),
+    ungueltigeUstIdNrn(today),
+    stockendeAbrufe(today, sent),
+    // Ein Fehler bei den Zahlungen hält die Erinnerung an Fristen nicht auf
+    faelligeZahlungen(today).catch((error: unknown) => {
+      console.warn("Fristen-Erinnerung: Zahlungen nicht berechnet", error);
+      return [];
+    }),
+    sent.has(wechselKey)
+      ? null
+      : monatswechselHinweis(today).catch((error: unknown) => {
+          console.warn("Fristen-Erinnerung: Voranmeldungszeitraum nicht berechnet", error);
+          return null;
+        }),
+  ]);
+  const neu = neueFristen(fristen, stufen, sent, today);
   // Je Antwort einmal: Eine neue ungültige Antwort zur selben Nummer erinnert wieder
   const ustIds = ungueltig.filter((u) => !sent.has(`ustid:${u.bestaetigungId}`));
-  if (neu.length === 0 && ustIds.length === 0) return { sent: 0 };
+  const zahlungen = faellig.filter((z) => !sent.has(zahlungsSchluessel(z)));
+  if (!monatswechsel && neu.length === 0 && zahlungen.length === 0 && ustIds.length === 0 && abrufe.length === 0) return { sent: 0 };
   // Ein Fehler im Hinweis hält die Erinnerung an Fristen nicht auf
   const zusatz = await hinweis().catch((error: unknown) => {
     console.warn("Fristen-Erinnerung: Hinweis nicht berechnet", error);
     return null;
   });
-  const mail = fristenMail(neu, ustIds, today, zusatz);
-  const reminderKeys = [...neu.map((n) => n.key), ...ustIds.map((u) => `ustid:${u.bestaetigungId}`)];
+  const mail = fristenMail({ fristen: neu, monatswechsel, zahlungen, abrufe, ustIds }, today, zusatz);
+  const reminderKeys = [
+    ...neu.map((n) => n.key),
+    ...(monatswechsel ? [wechselKey] : []),
+    ...zahlungen.map(zahlungsSchluessel),
+    ...abrufe.flatMap((a) => a.schluessel),
+    ...ustIds.map((u) => `ustid:${u.bestaetigungId}`),
+  ];
   const result = await send(MAIL_ACTOR, { kind: "fristen", to: settings.reminderTo, systemversand: "system" in settings, ...mail, reminderKeys });
   if (!result.ok) throw new MailError(`Erinnerung nicht gesendet: ${result.error}`);
   return { sent: neu.length };

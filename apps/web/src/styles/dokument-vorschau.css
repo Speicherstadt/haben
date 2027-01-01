@@ -18,13 +18,15 @@
 .dokument-angaben { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; }
 .dokument-angaben dt { color: var(--muted); }
 .dokument-angaben dd { margin: 0; overflow-wrap: anywhere; }
-/* Ein Beleg rollt in seiner Belegansicht, nicht das Fenster darum: Sie ist so hoch wie dessen sichtbarer Teil (cqh misst ohne den Innenabstand) */
+/* Ein Beleg rollt in seiner Belegansicht oder E-Rechnung, nicht das Fenster darum: Sie ist so hoch wie dessen sichtbarer Teil (cqh misst ohne den Innenabstand) */
 @media (min-width: 721px) {
-  .preview-dialog-body:has(> .dokument-fenster > .beleg-ansicht) { container-type: size; }
-  .dokument-fenster > .beleg-ansicht { height: 100cqh; }
+  .preview-dialog-body:has(> .dokument-fenster > :is(.beleg-ansicht, .e-rechnung, .beleg-mit-e-rechnung)) { container-type: size; }
+  .dokument-fenster > :is(.beleg-ansicht, .e-rechnung, .beleg-mit-e-rechnung) { height: 100cqh; max-height: none; }
 }
 @media (max-width: 720px) {
   .dokument-fenster { grid-template-columns: minmax(0, 1fr); }
   /* Die Angaben unter dem Beleg bleiben in Sicht */
   .dokument-fenster > .beleg-ansicht { height: 60dvh; }
+  .dokument-fenster > :is(.e-rechnung, .beleg-mit-e-rechnung) { max-height: 60dvh; }
 }
+.dokument-fenster > .beleg-mit-e-rechnung > .e-rechnung { max-height: none; }

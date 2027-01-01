@@ -11,6 +11,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
   let mcpServer: typeof import("../mcp/server.ts");
   let rechnungen: typeof import("../rechnungen/index.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
+  let bank: typeof import("../bank/index.ts");
   let schemas: typeof import("./uebersicht.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
@@ -24,6 +25,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     mcpServer = await import("../mcp/server.ts");
     rechnungen = await import("../rechnungen/index.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    bank = await import("../bank/index.ts");
     schemas = await import("./uebersicht.ts");
   }, 30_000);
 
@@ -33,28 +35,32 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
 
   beforeEach(async () => {
     mcpServer.resetRateLimitForTests();
-    await leeren(sql)`truncate mcp_calls, mcp_tokens, mail_log, external_imports, lexoffice_imports, journal_lines, journal_entries, documents,
+    await leeren(sql)`truncate mcp_calls, mcp_tokens, mail_log, external_imports, lexoffice_imports, cash_entries, journal_lines, journal_entries, documents,
       invoice_lines, invoice_taxes, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, ust_id, bundesland, iban, bic, bank, payment_term_days)
       values (1, 'Praxis Beispiel', 'Musterstraße 1', '93047', 'Regensburg', 'praxis@example.com', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank', 14)`;
     await mcp.setMcpEnabled(actor, true);
-    contactId = (
-      await stammdaten.createContact(actor, {
-        kundennummer: "10001",
-        name: "Erika Beispiel",
-        strasse: "Hafenstraße 5",
-        plz: "20457",
-        ort: "Hamburg",
-        land: "DE",
-        email: "erika@example.com",
-        ustId: "",
-        iban: "",
-        leitwegId: "",
-        defaultFormat: null,
-      })
-    ).id;
+    contactId = await kontakt("10001", "Erika Beispiel");
   }, 30_000);
+
+  const kontaktdaten = (kundennummer: string, name: string) => ({
+    kundennummer,
+    name,
+    strasse: "Hafenstraße 5",
+    plz: "20457",
+    ort: "Hamburg",
+    land: "DE" as const,
+    email: "erika@example.com",
+    ustId: "",
+    iban: "",
+    leitwegId: "",
+    defaultFormat: null,
+  });
+
+  async function kontakt(kundennummer: string, name: string) {
+    return (await stammdaten.createContact(actor, kontaktdaten(kundennummer, name))).id;
+  }
 
   async function token(scopes: Scope[]) {
     return (await mcp.createMcpToken({ name: "Praxissoftware", days: 30, scopes }, new Date(), actor)).token;
@@ -66,11 +72,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
   }
 
   /** Festgeschriebene Rechnung per Überweisung, seit September 2026 fällig: 119,00 € brutto, nichts bezahlt */
-  async function offeneRechnung(issueDate = "2026-09-01") {
+  async function offeneRechnung(issueDate = "2026-09-01", kunde = contactId) {
     const draft = await rechnungen.createDraft(
       actor,
       rechnungen.draftSchema.parse({
-        contactId,
+        contactId: kunde,
         issueDate,
         serviceFrom: issueDate,
         serviceTo: null,
@@ -128,11 +134,13 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
         id: rechnung.id,
         number: rechnung.number,
         party: "Erika Beispiel",
+        contactId,
         date: "2026-09-01",
         dueDate: "2026-09-15",
         gross: 11_900,
         open: 11_900,
         daysOverdue: expect.any(Number),
+        installment: null,
       },
     ]);
     expect(posten.receivables.data[0]!.daysOverdue).toBeGreaterThan(0);
@@ -144,9 +152,11 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     await offeneRechnung("2026-09-01");
     const neu = await offeneRechnung(today);
     // Verbindlichkeiten wie gebuchte Belege mit Zahlung per Bank: einer seit März 2026 fällig, einer erst 2099. Erfunden.
-    await sql`insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, category, document_date, due_date, net, tax, gross)
-      values ('alt.pdf', 'sha-alt', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-ALT', 'telefon', '2026-03-01', '2026-03-31', 20000, 0, 20000),
-             ('neu.pdf', 'sha-neu', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-NEU', 'telefon', '2026-03-01', '2099-01-31', 5000, 0, 5000)`;
+    await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, document_date, due_date, net, tax, gross)
+      values ('alt.pdf', 'sha-alt', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-ALT', '2026-03-01', '2026-03-31', 20000, 0, 20000),
+             ('neu.pdf', 'sha-neu', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-NEU', '2026-03-01', '2099-01-31', 5000, 0, 5000)
+      returning id, net, tax)
+      insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
 
     const posten = schemas.openItemsSchema.parse((await get(t, "/offene-posten")).json);
     expect(posten.receivables).toMatchObject({ sum: 23_800, overdueSum: 11_900, total: 2 });
@@ -216,6 +226,84 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     expect((await get(t, "/offene-posten?unbekannt=1")).status).toBe(400);
   });
 
+  const offenePosten = async (query: string) => {
+    const antwort = await get(await token(["uebersicht:lesen"]), `/offene-posten?${query}`);
+    expect(antwort.status, query).toBe(200);
+    return schemas.openItemsSchema.parse(antwort.json);
+  };
+
+  it("grenzt mit contactId auf die Posten eines Kontakts ein, auch bei gleichem Namen und nach dem Umbenennen (#4254)", async () => {
+    const namensvetter = await kontakt("10002", "Erika Beispiel");
+    const teilbezahlt = await offeneRechnung("2026-09-01");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: teilbezahlt.id, date: "2026-09-10", amount: 5_000 }, "2026-12-01");
+    const fremd = await offeneRechnung("2026-09-02", namensvetter);
+    // Bezahlt und danach storniert: 119,00 € sind zu erstatten
+    const erstattet = await offeneRechnung("2026-09-03");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: erstattet.id, date: "2026-09-10", amount: 11_900 }, "2026-12-01");
+    await rechnungen.cancelInvoice(actor, erstattet.id, "2026-09-11");
+    // Heute fällig, also offen, aber nicht überfällig
+    const { today } = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
+    const uebernommen = await rechnungen.adoptForeignInvoice(
+      actor,
+      { number: "BO-1042", issueDate: today, dueDate: today, contactId, taxes: [{ rate: 1900, net: 30_000, tax: 5_700 }] },
+      new TextEncoder().encode("%PDF-1.4\n% uebernommen\n%%EOF\n"),
+      (await import("../auswertungen/test-umsatz-stand.ts")).kleinunternehmerStand,
+    );
+    await stammdaten.updateContact(actor, contactId, kontaktdaten("10001", "Beispiel Bau GmbH"));
+
+    const eigene = await offenePosten(`contactId=${contactId}`);
+    expect(eigene.receivables.data.map((p) => p.open).sort((a, b) => a - b)).toEqual([-11_900, 6_900, 35_700]);
+    expect(eigene.receivables.data.map((p) => p.contactId)).toEqual([contactId, contactId, contactId]);
+    expect(eigene.receivables.data.map((p) => p.id)).toEqual(expect.arrayContaining([teilbezahlt.id, uebernommen.id]));
+    // 69,00 € − 119,00 € + 357,00 €; überfällig sind die 69,00 € und die Erstattung, soweit sie fällig ist
+    expect(eigene.receivables).toMatchObject({ sum: 30_700, total: 3 });
+    const ueberfaellig = eigene.receivables.data.filter((p) => p.daysOverdue > 0);
+    expect(eigene.receivables.overdueSum).toBe(-5_000);
+    expect(ueberfaellig.map((p) => p.id)).not.toContain(uebernommen.id);
+
+    // Die Summen zählen alle Posten des Kontakts, auch die außerhalb der Seite; die ID gilt auch in Großbuchstaben
+    const seite = await offenePosten(`contactId=${contactId.toUpperCase()}&limit=1&offset=1`);
+    expect(seite.receivables).toMatchObject({ sum: 30_700, total: 3 });
+    expect(seite.receivables.data).toEqual([eigene.receivables.data[1]]);
+
+    const andere = await offenePosten(`contactId=${namensvetter}`);
+    expect(andere.receivables.data.map((p) => p.id)).toEqual([fremd.id]);
+    expect(andere.receivables).toMatchObject({ sum: 11_900, overdueSum: 11_900, total: 1 });
+
+    // Ohne Filter bleiben alle, jeder mit seinem Kontakt
+    const alle = await offenePosten("");
+    expect(alle.receivables).toMatchObject({ sum: 42_600, total: 4 });
+    expect(new Set(alle.receivables.data.map((p) => p.contactId))).toEqual(new Set([contactId, namensvetter]));
+  }, 30_000);
+
+  it("grenzt auch die Verbindlichkeiten ein; ein frei eingetragener Lieferant hat keine contactId (#4254)", async () => {
+    await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, supplier_contact_id, invoice_number, document_date, due_date, net, tax, gross)
+      values ('k.pdf', 'sha-k', 'application/pdf', 1, 'gebucht', 'bank', 'Erika Beispiel', ${contactId}, 'R-K', '2026-03-01', '2026-03-31', 20000, 0, 20000),
+             ('f.pdf', 'sha-f', 'application/pdf', 1, 'gebucht', 'bank', 'Erika Beispiel', null, 'R-F', '2026-03-01', '2026-03-31', 5000, 0, 5000)
+      returning id, net, tax)
+      insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
+
+    const alle = await offenePosten("");
+    expect(alle.payables.data.map((p) => [p.number, p.contactId])).toEqual([
+      ["R-F", null],
+      ["R-K", contactId],
+    ]);
+    const eigene = await offenePosten(`contactId=${contactId}`);
+    expect(eigene.payables).toMatchObject({ sum: 20_000, overdueSum: 20_000, total: 1 });
+    expect(eigene.payables.data.map((p) => p.number)).toEqual(["R-K"]);
+  });
+
+  it("liefert für einen unbekannten Kontakt leere Listen, für eine ungültige ID 400 (#4254)", async () => {
+    await offeneRechnung();
+    const leer = { sum: 0, overdueSum: 0, total: 0, data: [] };
+    expect(await offenePosten("contactId=00000000-0000-4000-8000-000000000000")).toMatchObject({ receivables: leer, payables: leer });
+    const t = await token(["uebersicht:lesen"]);
+    for (const query of ["contactId=", "contactId=abc", "contactid=00000000-0000-4000-8000-000000000000"]) {
+      expect((await get(t, `/offene-posten?${query}`)).status, query).toBe(400);
+    }
+    expect((await get(await token(["rechnungen:lesen"]), `/offene-posten?contactId=${contactId}`)).status).toBe(403);
+  });
+
   it("steht mit beiden Pfaden, dem Recht und den Antwortschemas in der OpenAPI-Beschreibung", () => {
     const doc = api.openApiDocument() as unknown as {
       paths: Record<
@@ -258,10 +346,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
         lines: [{ description: "Behandlung", quantity: 1000, unit: "Stk.", unitPrice: 10_000, taxRate: 1900 }],
       }),
     );
-    await sql`insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, category, document_date, due_date, net, tax, gross)
-      values ('p1.pdf', 'sha-p1', 'application/pdf', 1, 'neu', 'bank', 'Nordlicht Technik GmbH', 'R-P1', 'telefon', '2026-03-01', '2026-03-31', 1000, 0, 1000),
-             ('p2.pdf', 'sha-p2', 'application/pdf', 1, 'neu', 'bank', 'Nordlicht Technik GmbH', 'R-P2', 'telefon', '2026-03-01', '2026-03-31', 1000, 0, 1000),
-             ('g1.pdf', 'sha-g1', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-G1', 'telefon', '2026-03-01', '2026-03-31', 1000, 0, 1000)`;
+    await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, document_date, due_date, net, tax, gross)
+      values ('p1.pdf', 'sha-p1', 'application/pdf', 1, 'neu', 'bank', 'Nordlicht Technik GmbH', 'R-P1', '2026-03-01', '2026-03-31', 1000, 0, 1000),
+             ('p2.pdf', 'sha-p2', 'application/pdf', 1, 'neu', 'bank', 'Nordlicht Technik GmbH', 'R-P2', '2026-03-01', '2026-03-31', 1000, 0, 1000),
+             ('g1.pdf', 'sha-g1', 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R-G1', '2026-03-01', '2026-03-31', 1000, 0, 1000)
+      returning id, net, tax)
+      insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
 
     const stand = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
     expect(stand.invoices).toMatchObject({ drafts: 1, openCount: 0, openSum: 0 });
@@ -277,7 +367,6 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     expect(stand.vatReturn!.dueDate >= `${stand.today.slice(0, 8)}01`).toBe(true);
   });
 
-  // Zuletzt: Der Wechsel zum Kleinunternehmer steht im Änderungsprotokoll und gälte für spätere Tests weiter
   it("nennt für Kleinunternehmer keine Voranmeldung, den Zeitraum aber weiter", async () => {
     // Haben liest den Stand je Zeitraum aus dem Änderungsprotokoll: also von Anfang an Kleinunternehmer, ohne frühere Einträge
     await leeren(sql)`truncate audit_log, mcp_tokens, company cascade`;
@@ -287,5 +376,16 @@ describe.skipIf(!testDatabaseUrl)("REST-API GET /uebersicht und /offene-posten (
     const stand = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
     expect(stand.vatReturn).toBeNull();
     expect(stand.vatPeriod).toMatch(/^\d{4}-(\d{2}|Q[1-4])$/);
+
+    // Schuldet er im selben Zeitraum selbst Steuer, etwa für eine Leistung aus Irland (§ 18 Abs. 4a UStG), steht sie da
+    await sql.begin(async (tx) => {
+      const [e] = await tx`insert into journal_entries (date, description, source_type, source_id, kontenrahmen)
+        values (${`${stand.vatPeriod}-01`}, 'Hosting aus Irland', 'import', gen_random_uuid(), 'SKR03') returning id`;
+      await tx`insert into journal_lines (entry_id, account, debit, credit, tax_code) values
+        (${e!.id}, '3123', 100000, 0, 'RC13bEU'), (${e!.id}, '3123', 19000, 0, 'keineVSt'), (${e!.id}, '1787', 0, 19000, null), (${e!.id}, '1600', 0, 100000, null)`;
+      await tx`update journal_entries set locked_at = now() where id = ${e!.id}`;
+    });
+    const mitSteuer = schemas.overviewSchema.parse((await get(await token(["uebersicht:lesen"]), "/uebersicht")).json);
+    expect(mitSteuer.vatReturn).toMatchObject({ status: "missing", payable: 19_000 });
   });
 });

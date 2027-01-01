@@ -154,7 +154,7 @@ export async function protocolSubmission<T>(vorgang: ElsterVorgang, result: Elst
     return await write();
   } catch (error) {
     if (vorgang !== "send" || !result.ok) throw error;
-    // Gewollte Ausnahme von der Regel, keine Daten ins Log zu schreiben (architektur.md): der Nachweis der Übermittlung.
+    // Gewollte Ausnahme von der Regel, keine Daten ins Log zu schreiben (architektur-elster.md): der Nachweis der Übermittlung.
     // Der Filter maskiert IBANs auch hier; der Nachweis ist das Transferticket.
     console.error("ELSTER: Echtübermittlung erfolgt, Protokoll nicht gespeichert", { transferTicket: result.transferTicket, requestXml: stand.xml, error });
     throw nichtGespeichert(result, stand, error);

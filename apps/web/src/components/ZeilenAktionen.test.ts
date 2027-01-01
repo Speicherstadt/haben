@@ -34,9 +34,35 @@ describe("baueZeilenMenue", () => {
     expect(result[1]?.disabled).toBe(true);
   });
 
+  it("bietet am Handy bei einer Rechnung ohne PDF den Download der XML-Datei an (#4203)", () => {
+    const [download] = baueZeilenMenue({ xmlUrl: "/api/rechnung/1/xml", items: [], includePdf: true });
+    expect(download).toMatchObject({ label: "XML herunterladen", href: "/api/rechnung/1/xml?download" });
+  });
+
   it("gibt ohne pdfUrl auch bei includePdf nur die vorhandenen Aktionen zurück", () => {
     const items = [{ key: "open", label: "Entwurf öffnen", href: "/lieferscheine/1" }];
     expect(baueZeilenMenue({ items, includePdf: true })).toEqual(items);
+  });
+});
+
+describe("Teilen im Menü der Zeile (#4054)", () => {
+  const items = [{ key: "open", label: "Öffnen", href: "/angebote/1" }];
+  const onTeilen = () => {};
+
+  it("steht am Handy zwischen Herunterladen und Drucken", () => {
+    const punkte = baueZeilenMenue({ pdfUrl: "/api/angebot/1", items, includePdf: true, onTeilen });
+    expect(punkte.map((punkt) => punkt.key)).toEqual(["pdf-download", "share", "pdf-print", "open"]);
+    expect(punkte[1]).toMatchObject({ label: "Teilen", onSelect: onTeilen });
+  });
+
+  it("steht am Desktop allein über den übrigen Punkten", () => {
+    const punkte = baueZeilenMenue({ pdfUrl: "/api/angebot/1", items, onTeilen });
+    expect(punkte.map((punkt) => punkt.key)).toEqual(["share", "open"]);
+    expect(punkte[1]?.trenner).toBe(true);
+  });
+
+  it("fehlt, wenn der Browser es nicht kann oder es ein Entwurf ist", () => {
+    expect(baueZeilenMenue({ pdfUrl: "/api/angebot/1", items, includePdf: true, onTeilen: undefined }).map((punkt) => punkt.key)).not.toContain("share");
   });
 });
 

@@ -14,3 +14,9 @@
 @media (max-width: 760px) {
   .dublette-merkmal { --datum: -12px; }
 }
+/* Nicht übernommene Anhänge aus E-Mails (#4424): „Abhaken“ bleibt rechts, auch am Handy; der Text daneben bricht um */
+.skipped-mails-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.skipped-mails-head > h2 { margin: 0; }
+.skipped-mail { flex-wrap: nowrap; }
+.skipped-mail > .verlauf-betreff { flex: 1 1 auto; }
+.skipped-mail > .btn { flex: none; }

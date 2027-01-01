@@ -3,7 +3,7 @@ import { privateUseRateIssues } from "./asset-methoden.ts";
 import type { Asset } from "./assets.ts";
 
 /*
- * Regeln für die Privatnutzung einer Anlage beim Anlegen und Ändern (docs/anlagen.md): Fahrzeuge nach der
+ * Regeln für die Privatnutzung einer Anlage beim Anlegen und Ändern (docs/anlagen-firmenwagen.md): Fahrzeuge nach der
  * Listenpreismethode, Fahrräder und E-Bikes nur mit Umsatzsteuer (#530). Die Rechnung steht in @haben/core (private-use.ts).
  */
 

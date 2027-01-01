@@ -1,4 +1,4 @@
-import { parseDateSearch, parseEuro } from "@haben/core";
+import { ohneUnsichtbares, parseDateSearch, parseEuro } from "@haben/core";
 import { saetzeOhnePosition } from "./-beleg-pruefung.ts";
 import type { DocumentFormState } from "./-beleg-zustand.ts";
 
@@ -25,7 +25,8 @@ export function gewaehltesZiel(gewaehlt: WortZiel, saetze: readonly number[]): W
 
 /** Der Text, den das Wort in das Feld setzt; null, wenn das Wort dafür nicht passt */
 export function wortAlsWert(ziel: WortZiel, wort: string): string | null {
-  const text = wort.trim();
+  // Was man im Beleg nicht sieht, soll nicht im Feld stehen
+  const text = ohneUnsichtbares(wort).trim();
   if (text === "") return null;
   if (ziel === "lieferant" || ziel === "nummer") return text;
   if (ziel === "datum") return parseDateSearch(text);

@@ -78,7 +78,13 @@ export function MailCard({ data, marken }: { data: Data; marken: boolean }) {
       </Field>
       {transport === "graph" && <MailGraphFields stored={s} auth={graphAuth} onAuthChange={setGraphAuth} />}
       {transport === "smtp" && (
-        <MailSmtpFields stored={s} presets={data.presets} server={server} set={(patch) => setServer((current) => ({ ...current, ...patch }))} />
+        <MailSmtpFields
+          stored={s}
+          presets={data.presets}
+          bounceCheck={data.bounceCheck}
+          server={server}
+          set={(patch) => setServer((current) => ({ ...current, ...patch }))}
+        />
       )}
       <div className="form-row cols-2">
         <Field label="Absender">{(control) => <input {...control} name="fromAddress" type="email" defaultValue={s?.fromAddress ?? ""} required />}</Field>
@@ -199,7 +205,7 @@ function TestButton({ data, busy, run }: ActionProps) {
 }
 
 interface MailActionsProps extends ActionProps {
-  /** Ein Markenprofil hat eigene Absender oder Vorlagen; sie stehen am Profil und überstehen das Entfernen (#245) */
+  /** Ein Markenprofil hat eigene Absender, Vorlagen oder Signaturen; sie stehen am Profil und überstehen das Entfernen (#245) */
   marken: boolean;
 }
 
@@ -224,11 +230,13 @@ function MailActions({ data, marken, busy, run }: MailActionsProps) {
         onClose={() => setRemoving(false)}
       >
         {data.systemRecipient ? (
-          <p>Haben entfernt Zugang, Erinnerungen und Vorlagen. Prüfwert und Fristen gehen danach wieder über den Betreiber an {data.systemRecipient}.</p>
+          <p>
+            Haben entfernt Zugang, Erinnerungen, Vorlagen und Signatur. Prüfwert und Fristen gehen danach wieder über den Betreiber an {data.systemRecipient}.
+          </p>
         ) : (
-          <p>Haben vergisst Server, Passwort, Erinnerungen und Vorlagen und kann keine E-Mails mehr senden, bis du den Zugang neu einrichtest.</p>
+          <p>Haben vergisst Server, Passwort, Erinnerungen, Vorlagen und Signatur und kann keine E-Mails mehr senden, bis du den Zugang neu einrichtest.</p>
         )}
-        {marken && <p>Absender und Vorlagen der Markenprofile bleiben und gelten mit dem nächsten Zugang wieder.</p>}
+        {marken && <p>Absender, Vorlagen und Signaturen der Markenprofile bleiben und gelten mit dem nächsten Zugang wieder.</p>}
       </ConfirmDialog>
       <div className="actions" style={{ flexWrap: "wrap" }}>
         {s && (

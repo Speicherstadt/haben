@@ -1,3 +1,5 @@
+import { createContext, type ReactNode, useContext, useId } from "react";
+
 const PATHS = {
   overview: (
     <>
@@ -69,6 +71,13 @@ const PATHS = {
     </>
   ),
   pauschale: <path d="M3 11l7-6 7 6M5 9.5V19h10V9.5M8.5 19v-5h3v5M19 4v16M19 8h2M19 14h2" />,
+  route: (
+    <>
+      <circle cx="6" cy="19" r="2.5" />
+      <circle cx="18" cy="5" r="2.5" />
+      <path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5" />
+    </>
+  ),
   assets: <path d="M5 17h14M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M3 17V12l2-5h11l3 5h2v5M7 12h12" />,
   article: (
     <>
@@ -125,6 +134,11 @@ const PATHS = {
     </>
   ),
   check: <path d="M5 12l5 5L20 7" />,
+  /** Regel aussetzen: zwei Balken */
+  pause: <path d="M9 5v14M15 5v14" />,
+  /** Ausgesetzte Regel wieder anwenden: Dreieck */
+  play: <path d="M8 5l11 7-11 7z" />,
+
   close: <path d="M6 6l12 12M18 6L6 18" />,
   /** Entfernen einer Zeile: Mülleimer */
   trash: <path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />,
@@ -171,6 +185,15 @@ const PATHS = {
   pencil: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />,
   /** Als Artikel speichern: Lesezeichen */
   bookmark: <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />,
+  /** Teilen-Menü des Geräts: ein Punkt, der sich verzweigt */
+  share: (
+    <>
+      <circle cx="18" cy="5" r="2.5" />
+      <circle cx="6" cy="12" r="2.5" />
+      <circle cx="18" cy="19" r="2.5" />
+      <path d="M8.2 10.7l7.6-4.4M8.2 13.3l7.6 4.4" />
+    </>
+  ),
   /** Belege hochladen: Pfeil aus der Ablage nach oben */
   upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
   /** Datei herunterladen: Pfeil in die Ablage nach unten */
@@ -248,7 +271,47 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+/** Symbole, die `IconVorrat` schon einmal abgelegt hat, mit dem Anfang ihrer Ids */
+const Vorrat = createContext<{ id: string; namen: readonly IconName[] } | null>(null);
+
+/**
+ * Legt die Formen dieser Symbole einmal ab, jedes `Icon` darin verweist nur darauf. Für lange Listen: Drei Symbole je Zeile
+ * waren bei 500 Rechnungen ein Drittel der ganzen Seite (#4128). Zu sehen ist kein Unterschied.
+ */
+export function IconVorrat({ namen, children }: { namen: readonly IconName[]; children: ReactNode }) {
+  const id = useId();
+  return (
+    <Vorrat value={{ id, namen }}>
+      <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
+        {namen.map((name) => (
+          <symbol
+            key={name}
+            id={`${id}${name}`}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {PATHS[name]}
+          </symbol>
+        ))}
+      </svg>
+      {children}
+    </Vorrat>
+  );
+}
+
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  const vorrat = useContext(Vorrat);
+  if (vorrat?.namen.includes(name)) {
+    return (
+      <svg data-icon={name} width={size} height={size} aria-hidden="true" style={{ flexShrink: 0 }}>
+        <use href={`#${vorrat.id}${name}`} />
+      </svg>
+    );
+  }
   return (
     <svg
       data-icon={name}

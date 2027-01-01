@@ -8,7 +8,7 @@ import { listFristen, openAppealDeadlines } from "../finanzamt/index.ts";
 import { invoiceSummary } from "../rechnungen/index.ts";
 import { companyIssueSentences, loadCompany } from "../stammdaten/index.ts";
 import { computedValues, dauerfristFor, returnsForPeriod } from "../umsatzsteuer/index.ts";
-import { filingPeriod, kleinunternehmerFor } from "./voranmeldung.ts";
+import { filingPeriod, ohneVoranmeldung } from "./voranmeldung.ts";
 
 /*
  * Stand auf einen Blick als Zahlen: Beträge in Cent, Seiten als Pfad in Haben. Das MCP-Werkzeug uebersicht
@@ -20,7 +20,7 @@ export interface Stand {
   firma: string;
   /** Sätze zu fehlenden Firmendaten, leer wenn alles da ist */
   firmendatenUnvollstaendig: string[];
-  /** null: Kleinunternehmer, keine Voranmeldung */
+  /** null: Kleinunternehmer, der im Zeitraum keine Steuer selbst schuldet, also keine Voranmeldung (§ 18 Abs. 4a UStG) */
   voranmeldung: {
     bezeichnung: string;
     faellig: string;
@@ -51,7 +51,7 @@ export async function ladeStand(today: string): Promise<Stand> {
   const period = await filingPeriod(today);
   const monat = today.slice(0, 7);
   const vormonat = previousMonthKey(today);
-  const [company, returns, computed, invoices, accounts, belegeZuPruefen, afa, appeals, certificate, fristen, kleinunternehmer, umsatz, umsatzVormonat] =
+  const [company, returns, computed, invoices, accounts, belegeZuPruefen, afa, appeals, certificate, fristen, nichtNoetig, umsatz, umsatzVormonat] =
     await Promise.all([
       loadCompany(),
       returnsForPeriod(period),
@@ -63,7 +63,7 @@ export async function ladeStand(today: string): Promise<Stand> {
       openAppealDeadlines(today),
       loadActiveCertificate(),
       listFristen(today),
-      kleinunternehmerFor(period),
+      ohneVoranmeldung(period),
       // Wie die Kachel der Übersicht: Erlöskonten nach Buchungsdatum, auch Buchungen ohne Rechnung in Haben
       umsatzImMonat(monat),
       umsatzImMonat(vormonat),
@@ -74,11 +74,11 @@ export async function ladeStand(today: string): Promise<Stand> {
     firma: company.name,
     firmendatenUnvollstaendig: companyIssueSentences(company),
     zeitraum: periodKey(period),
-    voranmeldung: kleinunternehmer
+    voranmeldung: nichtNoetig
       ? null
       : {
           bezeichnung: periodLabel(period),
-          faellig: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
+          faellig: dueDate(period, company.bundesland, await dauerfristFor(period)),
           status: current?.status === "sent" ? "gesendet" : current ? "entwurf" : "nicht angelegt",
           zahllast: current?.kz83 ?? computed.kz83,
           pfad: `/umsatzsteuer/${periodKey(period)}`,
@@ -100,8 +100,9 @@ export async function ladeStand(today: string): Promise<Stand> {
       fristende: a.frist!.fristende,
     })),
     elsterZertifikatGueltigBis: certificate?.validUntil ?? null,
+    // Ohne Kündigungstage (#4050): Die Übersicht nennt keine Art, sie sähen darin wie Steuerfristen aus
     naechsteFristen: fristen
-      .filter((f) => f.status === "offen")
+      .filter((f) => f.status === "offen" && f.art !== "vertrag")
       .slice(0, 5)
       .map((f) => ({ datum: f.datum, titel: f.titel, pfad: f.link })),
   };

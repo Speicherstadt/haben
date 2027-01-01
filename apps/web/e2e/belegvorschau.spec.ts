@@ -174,7 +174,8 @@ test("Belege: Vorschaubilder lädt die Liste erst, wenn ihre Zeile in Sicht komm
   page.on("request", (r) => {
     if (/\/api\/(vorschaubild\/beleg|beleg)\//.test(r.url())) angefordert.push(r.url());
   });
-  await gehe(page, "/belege");
+  // Parallele Tests laden weitere Belege hoch, auch solche ohne Vorschaubild: hier zählen nur die eigenen beiden
+  await gehe(page, "/belege?suche=listenfenster");
   await expect(knopf(page, neu)).toBeVisible();
   expect(angefordert).toHaveLength(1);
   await knopf(page, alt).scrollIntoViewIfNeeded();
@@ -206,8 +207,9 @@ test("Rechnungen: Fenster mit Rechnungsdaten, am Handy bedienbar", async ({ page
   await page.setViewportSize(HANDY);
   await gehe(page, "/rechnungen");
   const liste = page.getByRole("region", { name: "Rechnungsliste" });
+  // Festgeschriebene Rechnung öffnen (kein flüchtiger Entwurf eines parallelen mit-daten-Tests)
   await liste
-    .getByRole("button", { name: /^Vorschau von / })
+    .getByRole("button", { name: /^Vorschau von .*, (?!Entwurf$)/ })
     .first()
     .click();
   await expect(page.getByRole("dialog").getByRole("region", { name: "Rechnungsdaten" })).toContainText("%");

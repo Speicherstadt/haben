@@ -31,6 +31,17 @@ describe("Nicht-Text-Kontrast im Firmenportal (WCAG 1.4.11)", () => {
     expect(contrast(t["--accent"]!, t["--surface"]!)).toBeGreaterThanOrEqual(3);
   });
 
+  it.each([
+    ["hell", hell],
+    ["dunkel", dunkel],
+  ])("%s: Angaben zu Rechnungen und Fristen mindestens 4,5 : 1, auch beim Überfahren der Zeile (#4220)", (_modus, t) => {
+    const flaechen = [t["--surface"]!, t[/var\((--[\w-]+)\)/.exec(t["--firma-hover"]!)![1]!]!];
+    for (const flaeche of flaechen) {
+      expect(contrast(t["--warn-ink"]!, flaeche)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(t["--muted"]!, flaeche)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it("liest hell und dunkel getrennt: Karte weiß und #1a1a1d", () => {
     expect([hell["--surface"], dunkel["--surface"]]).toEqual(["#ffffff", "#1a1a1d"]);
   });

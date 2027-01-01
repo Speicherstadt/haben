@@ -1,10 +1,8 @@
-import { UserError } from "../../errors.ts";
 import {
   ACCOUNTS,
   addDays,
   germanDay,
   kalenderjahr,
-  PERSONENKONTO_LABEL,
   personenkontenBetroffen,
   personenkontenIm,
   personenkontoProblem,
@@ -12,25 +10,25 @@ import {
   wirtschaftsjahrZu,
 } from "@haben/core";
 import { aufSammelkreditor, buildDatevBuchungsstapel, type DatevExportEntry, personenkontenEinsetzen } from "@haben/import";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { ledgerRange } from "../buchhaltung/index.ts";
 import {
   type Company,
   loadCompany,
-  lockContacts,
   lockLedgerAccounts,
   personenkontoKey,
   sammelkreditorFreihalten,
   sammelkreditorVergeben,
-  vergibPersonenkonten,
   wirtschaftsjahrEinstellung,
 } from "../stammdaten/index.ts";
-import { ReadOnlyError, withActor } from "../../db/actor.ts";
+import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { darf, type Rolle } from "../../../lib/rollen.ts";
+import type { Rolle } from "../../../lib/rollen.ts";
+import { festschreiben, vergibFuerExport } from "./datev-festschreiben.ts";
+import { exportFesthalten } from "./datev-stand.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
-import { DatevExportError, datevJournal, exportZeilen, zeilenJeBuchung } from "./datev-journal.ts";
+import { DatevExportError, datevJournal, exportZeilen, steuerstapel, zeilenJeBuchung } from "./datev-journal.ts";
 
 /** DATEV-Buchungsstapel eines Jahres für die Steuerberatung */
 
@@ -49,6 +47,8 @@ export const datevNumbersSchema = z.object({
   personenkontenAb: z.optional(z.nullable(z.number().int().min(2000, "Jahr zwischen 2000 und 2100").max(2100, "Jahr zwischen 2000 und 2100"))),
   /** Sammelkreditor für Belege ohne Lieferant (#1439); null = solche Belege lehnt der Export ab, fehlt = unverändert */
   sammelkreditor: z.optional(z.nullable(z.number().int())),
+  /** Personenkonten aus Kunden- und Lieferantennummer vergeben (#4174); fehlt = unverändert */
+  personenkontoAusNummer: z.optional(z.boolean()),
   /** Bestätigt, dass die Änderung schon gebuchte Jahre bis heute betrifft */
   bestaetigt: z.boolean().optional(),
 });
@@ -64,6 +64,7 @@ export async function datevNumbers(now = new Date()) {
     kontenrahmen: company.kontenrahmen,
     personenkontenAb: company.datevPersonenkontenAb,
     sammelkreditor: company.datevSammelkreditor,
+    personenkontoAusNummer: company.datevPersonenkontoAusNummer,
     gebuchteJahre: await gebuchteJahre(),
     /** Jahre mit Storno-Paaren ohne Lieferanten; für die Bestätigung beim ersten Eintragen des Sammelkreditors */
     stornoJahre: await stornoOhneLieferantJahre(),
@@ -104,7 +105,7 @@ const jahreText = (years: number[]) =>
   years.length === 1 ? `den Buchungsstapel für ${years[0]}` : `die Buchungsstapel für ${years.slice(0, -1).join(", ")} und ${years.at(-1)}`;
 
 export async function saveDatevNumbers(actor: string, input: z.input<typeof datevNumbersSchema>, now = new Date()): Promise<void> {
-  const { beraterNr, mandantNr, personenkontenAb, sammelkreditor, bestaetigt } = datevNumbersSchema.parse(input);
+  const { beraterNr, mandantNr, personenkontenAb, sammelkreditor, personenkontoAusNummer, bestaetigt } = datevNumbersSchema.parse(input);
   const bereich = sammelkreditor == null ? null : personenkontoProblem("kreditor", sammelkreditor);
   if (bereich) throw new DatevExportError(bereich, { felder: ["sammelkreditor"] });
   const company = await loadCompany();
@@ -128,6 +129,7 @@ export async function saveDatevNumbers(actor: string, input: z.input<typeof date
         datevMandantNr: mandantNr,
         ...(personenkontenAb === undefined ? {} : { datevPersonenkontenAb: personenkontenAb }),
         ...(sammelkreditor === undefined ? {} : { datevSammelkreditor: sammelkreditor }),
+        ...(personenkontoAusNummer === undefined ? {} : { datevPersonenkontoAusNummer: personenkontoAusNummer }),
       })
       .where(eq(schema.company.id, 1));
   });
@@ -187,16 +189,29 @@ function personenkontenProblem(probleme: string[]): DatevExportError {
   );
 }
 
+/** Liest nur das Journal, ohne Personenkonten zu vergeben oder den Export festzuhalten. */
+export async function datevSteuerVorschau(year: number, zeitraum: string) {
+  const { journal, header } = await grundlage(await loadCompany(), year, new Date(), zeitraum);
+  return steuerstapel(journal, header.kontenrahmen).vorschau;
+}
+
 /** Wer exportiert; festschreiben darf nur eine Rolle mit Zugriff „inhaber“ */
 export interface DatevExporteur {
   id: string;
   role: Rolle;
+  /**
+   * Über den Knopf in Haben ausgelöst (Kopfzeile X-Haben-Export, die nur die eigene Seite mitschicken kann): Nur dann
+   * vergibt und schreibt der Export Personenkonten fest und steht danach im Protokoll der Exporte (#4056)
+   */
+  festhalten?: boolean;
 }
 
 /**
  * Mit Personenkonten (Schalter in den Firmendaten) hält der Export fest, welche Nummern er geschrieben hat; ab dann sind
- * sie am Kontakt fest (datev_personenkonten, Trigger in 0172). Neue Nummern festschreiben darf nur der Inhaber; wer nur
- * lesen darf, bekommt den Stapel, solange alle Nummern darin schon festgeschrieben sind, und schreibt dabei nichts (#452).
+ * sie am Kontakt fest (datev_personenkonten, Trigger in 0172). Neue Nummern vergibt und schreibt nur der Inhaber über
+ * den Knopf in Haben fest; jeder andere Aufruf liest nur und bekommt den Stapel, solange alle Nummern darin schon
+ * festgeschrieben sind (#452). Lädt ihn der Inhaber über den Knopf, steht ein fertiger Stapel danach im Protokoll der
+ * Exporte (datev-stand.ts).
  */
 export async function datevExport(
   year: number,
@@ -204,11 +219,18 @@ export async function datevExport(
   exporteur?: DatevExporteur,
   /** Monat „m3“ oder Quartal „q1“ im Wirtschaftsjahr wie in der Saldenliste; fehlt = das ganze Jahr */
   zeitraum?: string,
+  /** Nur beim Export mit Steuerschlüssel, Stand der angezeigten Ausnahmen. */
+  steuerStand?: string,
 ): Promise<{ bytes: Uint8Array; filename: string; bookings: number; warnings: string[] }> {
   const company = await loadCompany();
   if (!company.datevBeraterNr || !company.datevMandantNr) throw new DatevExportError("Berater- und Mandantennummer fehlen.");
-  const { journal, header, key } = await grundlage(company, year, now, zeitraum);
+  const { journal: original, header, key } = await grundlage(company, year, now, zeitraum);
   const { kontenrahmen } = header;
+  const stapel = steuerStand === undefined ? null : steuerstapel(original, kontenrahmen);
+  if (stapel && stapel.vorschau.stand !== steuerStand) {
+    throw new DatevExportError("Die getrennten Buchungen haben sich geändert. Prüfe die Vorschau erneut.");
+  }
+  const journal = stapel?.entries ?? original;
   let exportEntries: DatevExportEntry[] = journal;
   let verwendet: { rolle: "debitor" | "kreditor"; nummer: number }[] = [];
   if (personenkontenIm(company.datevPersonenkontenAb, year)) {
@@ -221,9 +243,7 @@ export async function datevExport(
         ? [{ contactId: e.contactId, rolle: e.bezug.rolle }]
         : [],
     );
-    // Vergeben schreibt wie das Festschreiben, deshalb nur durch den Inhaber (#452)
-    if (fehlend.length > 0 && (!exporteur || !darf(exporteur.role, "inhaber"))) throw ohneNummer(journal, fehlend);
-    const vergeben = fehlend.length > 0 ? await vergibFuerExport(exporteur!.id, fehlend) : new Map<string, number>();
+    const vergeben = fehlend.length > 0 ? await vergibFuerExport(exporteur, journal, fehlend) : new Map<string, number>();
     for (const e of journal) {
       const nummer = e.contactId && e.bezug?.kontakt ? vergeben.get(personenkontoKey(e.contactId, e.bezug.rolle)) : undefined;
       if (nummer !== undefined && e.bezug?.kontakt) e.bezug = { ...e.bezug, kontakt: { ...e.bezug.kontakt, nummer } };
@@ -233,82 +253,15 @@ export async function datevExport(
     exportEntries = result.entries;
     verwendet = result.verwendet;
   }
-  const { bytes, rows, warnings } = buildDatevBuchungsstapel(
-    { ...header, beraterNr: company.datevBeraterNr, mandantNr: company.datevMandantNr },
-    exportEntries,
-  );
+  const kopf = { ...header, beraterNr: company.datevBeraterNr, mandantNr: company.datevMandantNr };
+  const { bytes, rows, warnings } = buildDatevBuchungsstapel(kopf, exportEntries);
   if (verwendet.length > 0) await festschreiben(exporteur, verwendet, year);
-  return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
-}
-
-/** Ablehnung für jemanden ohne Recht zum Vergeben: welche Kontakte noch keine Nummer haben */
-function ohneNummer(
-  journal: readonly { contactId: string | null; bezug: { kontakt: { name: string } | null } | null }[],
-  fehlend: readonly { contactId: string; rolle: "debitor" | "kreditor" }[],
-): DatevExportError {
-  const namen = new Map(journal.flatMap((e) => (e.contactId && e.bezug?.kontakt ? [[e.contactId, e.bezug.kontakt.name] as const] : [])));
-  const liste = [...new Set(fehlend.map((f) => `${PERSONENKONTO_LABEL[f.rolle]} für ${namen.get(f.contactId) ?? "einen Kontakt"}`))].join(", ");
-  return new DatevExportError(
-    `Der erste Export mit neuen Personenkonten muss vom Inhaber kommen, weil er fehlende Nummern vergibt und festschreibt. Noch ohne Nummer: ${liste}.`,
+  await exportFesthalten(
+    exporteur,
+    { periodFrom: header.dateFrom, periodTo: header.dateTo },
+    journal.map((e) => e.id),
   );
-}
-
-/** Vergabe für den Export; ein voller Bereich kommt als DatevExportError, damit der Download die Meldung zeigt statt eines 500 */
-async function vergibFuerExport(actor: string, fehlend: Parameters<typeof vergibPersonenkonten>[1]): Promise<Map<string, number>> {
-  try {
-    return await vergibPersonenkonten(actor, fehlend);
-  } catch (error) {
-    if (error instanceof UserError && !(error instanceof ReadOnlyError)) throw new DatevExportError(error.message);
-    throw error;
-  }
-}
-
-/**
- * Exportierte Nummern festhalten, je Kontakt und Rolle einmal; der Trigger prüft, dass die Nummer noch am Kontakt steht.
- * Sind alle schon festgeschrieben, schreibt der Export nichts; sonst nur, wenn er vom Inhaber kommt.
- */
-async function festschreiben(
-  exporteur: DatevExporteur | undefined,
-  verwendet: { rolle: "debitor" | "kreditor"; nummer: number }[],
-  year: number,
-): Promise<void> {
-  const neu: { contactId: string; name: string; rolle: "debitor" | "kreditor"; nummer: number }[] = [];
-  for (const rolle of ["debitor", "kreditor"] as const) {
-    const nummern = verwendet.filter((v) => v.rolle === rolle).map((v) => v.nummer);
-    if (nummern.length === 0) continue;
-    const column = rolle === "debitor" ? schema.contacts.debitorNr : schema.contacts.kreditorNr;
-    const owners = await db
-      .select({ contactId: schema.contacts.id, name: schema.contacts.name, nummer: column })
-      .from(schema.contacts)
-      .where(inArray(column, nummern));
-    const fest = new Set(
-      (
-        await db
-          .select({ nummer: schema.datevPersonenkonten.nummer })
-          .from(schema.datevPersonenkonten)
-          .where(and(eq(schema.datevPersonenkonten.rolle, rolle), inArray(schema.datevPersonenkonten.nummer, nummern)))
-      ).map((r) => r.nummer),
-    );
-    neu.push(...owners.filter((o) => o.nummer !== null && !fest.has(o.nummer)).map((o) => ({ ...o, rolle, nummer: o.nummer! })));
-  }
-  if (neu.length === 0) return;
-  if (!exporteur || !darf(exporteur.role, "inhaber")) {
-    const liste = neu.map((n) => `${PERSONENKONTO_LABEL[n.rolle]} ${n.nummer} (${n.name})`).join(", ");
-    throw new DatevExportError(
-      `Der erste Export mit neuen Personenkonten muss vom Inhaber kommen, weil er die Nummern festschreibt. Noch nicht festgeschrieben: ${liste}.`,
-    );
-  }
-  await withActor(exporteur.id, async (tx) => {
-    // Der Fremdschlüssel sperrt die Kontakte erst je Zeile, ab der zweiten mit gehaltener Audit-Kette (#4049)
-    await lockContacts(
-      tx,
-      neu.map((n) => n.contactId),
-    );
-    await tx
-      .insert(schema.datevPersonenkonten)
-      .values(neu.map((n) => ({ contactId: n.contactId, rolle: n.rolle, nummer: n.nummer, jahr: year })))
-      .onConflictDoNothing();
-  });
+  return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
 }
 
 async function grundlage(company: Company, year: number, now: Date, zeitraum?: string) {

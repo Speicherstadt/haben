@@ -66,7 +66,7 @@ describe.skipIf(!testDatabaseUrl)("Konflikt im Abruf, #306 (Postgres)", () => {
         const from = url.searchParams.get("date_from")!;
         const to = url.searchParams.get("date_to")!;
         // Wie manche Banken ohne frische Anmeldung (siehe syncConnection): höchstens 90 Tage zurück
-        if (from < tag(to, -90)) return json({ message: "Wrong transactions period requested" }, 422);
+        if (from < tag(to, -90)) return json({ error: "WRONG_TRANSACTIONS_PERIOD", message: "Wrong transactions period requested" }, 422);
         const uid = url.pathname.split("/")[2]!;
         return json({ transactions: umsaetze[uid]!.filter((t) => t.booking_date >= from && t.booking_date <= to), continuation_key: null });
       }

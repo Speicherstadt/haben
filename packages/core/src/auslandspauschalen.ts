@@ -5,6 +5,7 @@ import t2023 from "./auslandspauschalen/2023.json" with { type: "json" };
 import t2024 from "./auslandspauschalen/2024.json" with { type: "json" };
 import t2025 from "./auslandspauschalen/2025.json" with { type: "json" };
 import t2026 from "./auslandspauschalen/2026.json" with { type: "json" };
+import t2027 from "./auslandspauschalen/2027.json" with { type: "json" };
 
 /**
  * Pauschbeträge für Verpflegungsmehraufwendungen im Ausland (§ 9 Abs. 4a Satz 5 EStG, für Betriebsausgaben über § 4
@@ -29,6 +30,8 @@ const SCHREIBEN: Record<number, { tabelle: Tabelle; quelle: string }> = {
   2024: { tabelle: t2024, quelle: "BMF-Schreiben vom 21. November 2023, IV C 5 - S 2353/19/10010 :005, BStBl I 2023 S. 2076" },
   2025: { tabelle: t2025, quelle: "BMF-Schreiben vom 2. Dezember 2024, IV C 5 - S 2353/19/10010 :006, BStBl I 2024 S. 1549" },
   2026: { tabelle: t2026, quelle: "BMF-Schreiben vom 5. Dezember 2025, IV C 5 - S 2353/00094/007/012, BStBl I 2025 S. 2078" },
+  // Fundstelle im BStBl I 2027 am 30.12.2026 noch nicht bekannt
+  2027: { tabelle: t2027, quelle: "BMF-Schreiben vom 22. Dezember 2026, IV C 5 - S 2353/00094/008/010" },
 };
 
 /** Jahre mit Auslandspauschalen in Haben */
@@ -43,7 +46,7 @@ export interface Auslandsort {
   klein: Cents;
 }
 
-// Im Fließtext der BMF-Schreiben 2020–2026 ausdrücklich zugeordnet, nicht der allgemeine Ersatzsatz Luxemburgs.
+// Im Fließtext der BMF-Schreiben 2020–2027 ausdrücklich zugeordnet, nicht der allgemeine Ersatzsatz Luxemburgs.
 const ZUGEORDNETE_STAATEN: Record<string, readonly string[]> = {
   Philippinen: ["Mikronesien"],
   "Trinidad und Tobago": ["Antigua und Barbuda", "Dominica", "Grenada", "Guyana", "St. Kitts und Nevis", "St. Lucia", "St. Vincent und Grenadinen", "Suriname"],

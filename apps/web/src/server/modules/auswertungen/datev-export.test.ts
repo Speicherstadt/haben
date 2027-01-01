@@ -2,6 +2,7 @@ import { parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 import { kleinunternehmerStand } from "./test-umsatz-stand.ts";
 
 describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
@@ -30,14 +31,10 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'DE89370400440532013000', 'ist', 'SKR03')`;
   });
 
-  it("exportiert das Journal mit Rechnungsnummern; Salden wie in der Saldenliste", async () => {
-    await expect(datev.datevExport(2026)).rejects.toThrow(/Berater- und Mandantennummer/);
-    await expect(datev.saveDatevNumbers(actor, { beraterNr: "12", mandantNr: "1" })).rejects.toThrow(/4 bis 7 Ziffern/);
-    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
-
-    const contact = await contacts.createContact(actor, {
+  function kunde(name: string) {
+    return contacts.createContact(actor, {
       kundennummer: "",
-      name: "Nordwerk GmbH",
+      name,
       strasse: "Hafenstraße 5",
       plz: "20457",
       ort: "Hamburg",
@@ -48,6 +45,14 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
       leitwegId: "",
       defaultFormat: null,
     });
+  }
+
+  it("exportiert das Journal mit Rechnungsnummern; Salden wie in der Saldenliste", async () => {
+    await expect(datev.datevExport(2026)).rejects.toThrow(/Berater- und Mandantennummer/);
+    await expect(datev.saveDatevNumbers(actor, { beraterNr: "12", mandantNr: "1" })).rejects.toThrow(/4 bis 7 Ziffern/);
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
+
+    const contact = await kunde("Nordwerk GmbH");
     const input = {
       contactId: contact.id,
       issueDate: "2026-09-01",
@@ -85,6 +90,8 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
 
     // Nach einem Wechsel des Kontenrahmens bleibt das Jahr im Rahmen seiner Buchungen exportierbar. Mitten im Jahr
     // lehnt die Datenbank den Wechsel ab (0065); gemischte Rahmen gibt es nur in Daten von vorher oder an Haben vorbei.
+    // Sie prüft das laufende Jahr, darum hier eine Buchung von heute.
+    await bucheFuer(contact.id, today(), 10_000);
     await expect(sql`update company set kontenrahmen = 'SKR04'`).rejects.toThrow(/schon Buchungen/);
     await sql.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -108,40 +115,59 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
     await expect(datev.datevExport(2026)).rejects.toThrow(/Buchungen in SKR03 und SKR04/);
   });
 
+  async function bucheFuer(contactId: string, issueDate: string, unitPrice: number) {
+    return invoices.finalizeInvoice(
+      actor,
+      (
+        await invoices.createDraft(actor, {
+          contactId,
+          issueDate,
+          serviceFrom: null,
+          serviceTo: null,
+          paymentTermDays: 14,
+          format: "zugferd" as const,
+          note: "",
+          lines: [{ description: `Leistung ${issueDate}`, quantity: 1000, unit: "Stk." as const, unitPrice, taxRate: 1900 as const }],
+        })
+      ).id,
+      kleinunternehmerStand,
+    );
+  }
+
+  it("liest die Steuerschlüssel aus dem Journal auch mit Personenkonten", async () => {
+    await sql`update company set versteuerung = 'soll'`;
+    const now = new Date(2026, 9, 4);
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: 2026 }, now);
+    const kontakt = await kunde("Partner GmbH");
+    await bucheFuer(kontakt.id, "2026-03-01", 300_00);
+    const vorschau = await datev.datevSteuerVorschau(2026, "m3");
+    expect(vorschau.buchungen).toEqual([]);
+    const mitSteuer = await datev.datevExport(2026, now, { id: actor, role: "inhaber", festhalten: true }, "m3", vorschau.stand);
+    expect(parseDatevBuchungsstapel(mitSteuer.bytes).bookings).toMatchObject([{ account: "10000", contraAccount: "8400", buKey: "", amount: 357_00 }]);
+  });
+
+  it("lehnt eine veraltete Vorschau vor der Nummernvergabe ab", async () => {
+    const now = new Date(2026, 9, 4);
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003", personenkontenAb: 2026 }, now);
+    const kontakt = await kunde("Test GmbH");
+    const leer = await datev.datevSteuerVorschau(2026, "m5");
+    const rechnung = await bucheFuer(kontakt.id, "2026-05-04", 100_00);
+    const exporteur = { id: actor, role: "inhaber" as const, festhalten: true };
+    const aktuell = await datev.datevSteuerVorschau(2026, "m5");
+    expect(aktuell.buchungen).toMatchObject([{ date: "2026-05-04", voucher: rechnung.number }]);
+    expect((await datev.datevSteuerVorschau(2026, "m6")).buchungen).toEqual([]);
+    await expect(datev.datevExport(2026, now, exporteur, "m5", leer.stand)).rejects.toThrow(/Vorschau/);
+    expect(await sql`select debitor_nr from contacts where id = ${kontakt.id}`).toMatchObject([{ debitor_nr: null }]);
+    expect(await sql`select * from datev_personenkonten`).toHaveLength(0);
+    expect(await sql`select * from datev_exports`).toHaveLength(0);
+    const stapel = await datev.datevExport(2026, now, exporteur, "m5", aktuell.stand);
+    expect(parseDatevBuchungsstapel(stapel.bytes).bookings).toContainEqual(expect.objectContaining({ account: "10000", contraAccount: "8400", buKey: "40" }));
+  });
+
   it("exportiert einen Monat oder ein Quartal; zwölf Monatsexporte ergeben den Jahresexport", async () => {
     await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
-    const contact = await contacts.createContact(actor, {
-      kundennummer: "",
-      name: "Südwind GmbH",
-      strasse: "Talstraße 2",
-      plz: "80331",
-      ort: "München",
-      land: "DE",
-      email: "",
-      ustId: "",
-      iban: "",
-      leitwegId: "",
-      defaultFormat: null,
-    });
-
-    const buche = async (issueDate: string, unitPrice: number) =>
-      invoices.finalizeInvoice(
-        actor,
-        (
-          await invoices.createDraft(actor, {
-            contactId: contact.id,
-            issueDate,
-            serviceFrom: null,
-            serviceTo: null,
-            paymentTermDays: 14,
-            format: "zugferd" as const,
-            note: "",
-            lines: [{ description: `Leistung ${issueDate}`, quantity: 1000, unit: "Stk." as const, unitPrice, taxRate: 1900 as const }],
-          })
-        ).id,
-        kleinunternehmerStand,
-      );
-
+    const contact = await kunde("Südwind GmbH");
+    const buche = (date: string, price: number) => bucheFuer(contact.id, date, price);
     const jan = await buche("2026-01-15", 10_000);
     const feb = await buche("2026-02-28", 20_000);
     const mar1 = await buche("2026-03-01", 30_000);

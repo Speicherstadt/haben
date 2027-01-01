@@ -25,8 +25,10 @@ import {
   loadDesign,
   loadLetterhead,
   logoInfo,
+  mitEigenemLayout,
   rendererFor,
   typstMeldung,
+  vorschauGrund,
 } from "../stammdaten/index.ts";
 import { draftSeller } from "./invoice-document.ts";
 
@@ -63,7 +65,12 @@ async function schluessel(ref: LayoutRef, optionen: Record<string, string> | und
     // Mit den Angaben des Zahlungskontos: Sie ändern sich, ohne dass sich Firma oder Profil ändern
     musterVerkaeufer(profil),
     fontsForRender(),
-    ref.kind === "eigen" ? db.select({ sha256: schema.belegLayouts.sha256 }).from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id)) : [],
+    ref.kind === "eigen"
+      ? db
+          .select({ sha256: schema.belegLayouts.sha256, selfDescription: schema.belegLayouts.selfDescription })
+          .from(schema.belegLayouts)
+          .where(eq(schema.belegLayouts.id, ref.id))
+      : [],
   ]);
   return JSON.stringify([
     ref,
@@ -73,13 +80,13 @@ async function schluessel(ref: LayoutRef, optionen: Record<string, string> | und
     background?.sha256 ?? null,
     verkaeufer,
     schriften.map((schrift) => schrift.sha256),
-    eigenStand[0]?.sha256 ?? null,
+    eigenStand[0] ?? null,
   ]);
 }
 
 export async function layoutMuster(
   ref: LayoutRef,
-  /** Ungespeicherte Optionen des eingebauten Layouts aus der Auswahl */
+  /** Ungespeicherte Optionen des Layouts aus der Auswahl */
   optionen: Record<string, string> | undefined,
   /** Gesetzt wird über den üblichen Render-Prozess; der Test reicht einen eigenen Renderer durch */
   renderer?: Pick<RenderClient, "render">,
@@ -101,7 +108,7 @@ async function setzen(
   profil: string | null,
 ): Promise<LayoutMuster> {
   // LayoutRef ist kein Verein mit eigener Art; hier getrennt übergeben
-  if (ref.kind === "eigen") return eigen({ kind: "eigen", id: ref.id }, renderer, profil);
+  if (ref.kind === "eigen") return eigen({ kind: "eigen", id: ref.id }, optionen, renderer, profil);
   return eingebaut({ kind: "eingebaut", id: ref.id }, optionen, renderer, profil);
 }
 
@@ -128,18 +135,21 @@ async function eingebaut(
     // Fehlende Schriften zählen nur bei eigenen Layouts (#1376); die eingebauten bringen ihre Schriften mit
     return { ...(await (renderer ?? layoutRenderer).render(job)), missingFonts: [] };
   } catch (error) {
-    throw new LayoutRenderError(
-      `Die Musteransicht ließ sich nicht erzeugen. ${error instanceof Error && error.message.includes("Zeitlimit") ? error.message : "Das PDF ist davon nicht betroffen."}`,
-    );
+    throw new LayoutRenderError(`Die Musteransicht ließ sich nicht erzeugen. ${vorschauGrund(error)}`);
   }
 }
 
 /** Eigenes Layout aus der Datenbank; Mahnungen mit ihrem Beispiel, alles andere mit der Beispielrechnung */
-async function eigen(ref: LayoutRef & { kind: "eigen" }, renderer: Pick<RenderClient, "render"> | undefined, profil: string | null): Promise<LayoutMuster> {
+async function eigen(
+  ref: LayoutRef & { kind: "eigen" },
+  optionen: Record<string, string> | undefined,
+  renderer: Pick<RenderClient, "render"> | undefined,
+  profil: string | null,
+): Promise<LayoutMuster> {
   const [layout] = await db.select().from(schema.belegLayouts).where(eq(schema.belegLayouts.id, ref.id));
   if (!layout) throw new LayoutError("Das Layout gibt es nicht mehr. Bitte ein anderes wählen.");
   // Kennt das Layout die Stelle der Pflichtangaben nicht, bekommt es sie nur über legal (#1651)
-  const letterhead = await loadLetterhead(db, profil);
+  const letterhead = await mitEigenemLayout(layout, await loadLetterhead(db, profil), optionen ?? {});
   const briefkopf = {
     ...letterhead,
     ...(letterhead.backgroundPdf ? { background: await backgroundPreview(profil) } : {}),

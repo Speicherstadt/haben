@@ -7,7 +7,9 @@ description: >-
 
 # Umzug aus FastBill
 
-Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei FastBill anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „FastBill“ und klickst **Import starten**.
+Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei FastBill anders ist.
+
+Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „FastBill“ und klickst **Import starten**.
 
 > [!WARNING]
 > Der Abruf ist gegen die [API-Dokumentation von FastBill](https://apidocs.fastbill.com/) gebaut, mit nachgestellten Antworten getestet und einmal vollständig gegen ein echtes Konto gelaufen (November 2026). Kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
@@ -23,28 +25,34 @@ Haben übernimmt deinen Bestand aus FastBill über die API. Den Ablauf, der für
 
 ## Schritt 1 und 2
 
-<a id="schritt-1-verbindung-zu-fastbill"></a><a id="schritt-2-kontakte-rechnungen-und-belege-abrufen"></a><a id="andere-api-adresse"></a>Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke **Prüfen und speichern**. Stimmt der Tarif nicht, wartet der Abruf zu kurz oder unnötig lange. **Alles abrufen** holt dann:
+Trag Login-E-Mail, Tarif und API-Schlüssel ein und klicke **Prüfen und speichern**. Stimmt der Tarif nicht, wartet der Abruf zu kurz oder unnötig lange. **Alles abrufen** holt dann:
 
 1. **Kunden** als Kontakte mit der Rolle Kunde, siehe [Kunden](#kunden). Lieferanten führt FastBill nicht als Kontakte; sie stehen in den Ausgaben nur als Name.
-2. **Rechnungen, Gutschriften und stornierte Rechnungen**, dazu die **Ausgaben** und die **Einnahmen**, die du in FastBill unter „Einnahmen“ erfasst hast, etwa die Gutschrift einer Plattform. Gibt der Tarif die Einnahmen nicht frei, läuft der Abruf mit den übrigen weiter und nennt den Fehler.
+2. **Rechnungen, Gutschriften und stornierte Rechnungen**, dazu die **Ausgaben** und die **Einnahmen**, die du in FastBill unter „Einnahmen“ erfasst hast, etwa die Gutschrift einer Plattform.
+
+    Gibt der Tarif die Einnahmen nicht frei, läuft der Abruf mit den übrigen weiter und nennt den Fehler.
 3. **Dateien:** je Rechnung und Gutschrift das PDF, je Ausgabe und Einnahme den hochgeladenen Beleg. Manche gibt FastBill nur im Browser heraus, siehe [unten](#belege-die-fastbill-nur-im-browser-herausgibt).
 4. **[Wiederkehrende Rechnungen](#wiederkehrende-rechnungen)** und **[Angebote](#angebote)**.
 
-<a id="dauer-und-stundengrenze"></a>**Stundengrenze:** Ist die Grenze deines Tarifs erreicht, wartet der Abruf und zeigt, bis wann. Unter „Verbindung zu FastBill“ steht, wie viele Anfragen in der letzten Stunde frei sind. Andere Programme mit demselben Schlüssel zählen bei FastBill mit, in Haben aber nicht. Artikel und offene Zeiten zählen auf dieselbe Grenze.
+**Stundengrenze:** Ist die Grenze deines Tarifs erreicht, wartet der Abruf und zeigt, bis wann. Unter „Verbindung zu FastBill“ steht, wie viele Anfragen in der letzten Stunde frei sind.
+
+Andere Programme mit demselben Schlüssel zählen bei FastBill mit, in Haben aber nicht. Artikel und offene Zeiten zählen auf dieselbe Grenze.
 
 ### Kunden
 
 | Übernommen | Nicht übernommen |
 | --- | --- |
-| Name, Adresse, Land, E-Mail, USt-IdNr., Kundennummer, Telefon, Leitweg-ID und DATEV-Debitor; die [Ansprechpartner](kontakte.md#ansprechpartner) mit Name, E-Mail, Telefon und Position als Funktion; [Tags](kontakte.md#tags) | Zahlungsziel je Kunde, Bankverbindung, Mandatsreferenz (FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht) |
+| Name, Adresse, Land, E-Mail, USt-IdNr., Kundennummer, Telefon, Leitweg-ID und DATEV-Debitor; die [Ansprechpartner](kontakte-ansprechpartner.md#ansprechpartner) mit Name, E-Mail, Telefon und Position als Funktion; [Tags](kontakte.md#tags) | Zahlungsziel je Kunde, Bankverbindung, Mandatsreferenz (FastBill nennt kein Datum der Unterschrift, ohne das kein gültiges SEPA-Mandat entsteht) |
 
-Telefon, Leitweg-ID und Debitor füllen nur leere Felder. Einen Debitor übernimmt Haben nur, wenn er frei ist und im Bereich liegt, wie [beim sevDesk-Umzug](sevdesk.md#kontaktrollen-und-nummern-prüfen); sonst nennt der Abruf den Kunden in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem.
+Telefon, Leitweg-ID und Debitor füllen nur leere Felder. Einen Debitor übernimmt Haben nur, wenn er frei ist und im Bereich liegt, wie [beim sevDesk-Umzug](sevdesk-kontakte.md#kontaktrollen-und-nummern-prüfen); sonst nennt der Abruf den Kunden in der Liste der fehlgeschlagenen Belege, angelegt ist er trotzdem.
 
-Für Tags gelten bei einem weiteren Abruf und bei zu langen Namen dieselben Regeln wie [beim sevDesk-Umzug](sevdesk.md#tags-kontaktfelder-und-verlauf). Umzüge aus der Zeit vor den Tags brauchen **Erneut abrufen**, weil Haben die Kundendaten von FastBill nicht archiviert.
+Für Tags gelten bei einem weiteren Abruf und bei zu langen Namen dieselben Regeln wie [beim sevDesk-Umzug](sevdesk-weiteres.md#tags-kontaktfelder-und-verlauf). Umzüge aus der Zeit vor den Tags brauchen **Erneut abrufen**, weil Haben die Kundendaten von FastBill nicht archiviert.
 
 ### Belege, die FastBill nur im Browser herausgibt
 
-Bei einem Teil der Ausgaben und Einnahmen gibt FastBill die Datei nur an einen angemeldeten Browser heraus. Damit solche Einträge nicht ohne Beleg im unveränderlichen Archiv landen, archiviert Haben sie erst mit Beleg und zeigt unter Schritt 2 den Kasten „Belege, die FastBill nur im Browser herausgibt“:
+Bei einem Teil der Ausgaben und Einnahmen gibt FastBill die Datei nur an einen angemeldeten Browser heraus.
+
+Damit solche Einträge nicht ohne Beleg im unveränderlichen Archiv landen, archiviert Haben sie erst mit Beleg und zeigt unter Schritt 2 den Kasten „Belege, die FastBill nur im Browser herausgibt“:
 
 1. In my.fastbill.com anmelden und die Konsole der Entwicklerwerkzeuge öffnen (F12).
 2. In Haben **Skript kopieren**, in der Konsole einfügen und mit Enter starten. Das Skript lädt genau die wartenden Belege und gibt sie als ZIP-Dateien zurück.
@@ -52,9 +60,11 @@ Bei einem Teil der Ausgaben und Einnahmen gibt FastBill die Datei nur an einen a
 4. In Schritt 2 **Erneut abrufen**: Haben übernimmt die Einträge jetzt mit ihrem Beleg.
 
 > [!WARNING]
-> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach ([Skripte im Browser](umzug.md#skripte-im-browser)).
+> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach ([Skripte im Browser](umzug-skripte.md#skripte-im-browser)).
 
-Solange Einträge warten, zeigt der Abgleich den offenen Punkt „Kein Beleg aus FastBill wartet auf seine Datei“. Gibt es zu einem Eintrag wirklich keinen Beleg, übernimmt **Rest ohne Beleg übernehmen** die übrigen beim nächsten Abruf ohne Datei; „Jeder Beleg hat eine Datei“ bleibt dann für das Jahr offen, und an einen archivierten Beleg lässt sich später keine Datei mehr hängen. Ohne Skript lädst du die Belege in FastBill selbst herunter (bei Ausgaben über den Sammeldownload unter **Finanzen › Ausgaben**) und legst sie je Jahr als „Sonstiges“ ab.
+Solange Einträge warten, zeigt der Abgleich den offenen Punkt „Kein Beleg aus FastBill wartet auf seine Datei“. Gibt es zu einem Eintrag wirklich keinen Beleg, übernimmt **Rest ohne Beleg übernehmen** die übrigen beim nächsten Abruf ohne Datei; „Jeder Beleg hat eine Datei“ bleibt dann für das Jahr offen, und an einen archivierten Beleg lässt sich später keine Datei mehr hängen.
+
+Ohne Skript lädst du die Belege in FastBill selbst herunter (bei Ausgaben über den Sammeldownload unter **Finanzen › Ausgaben**) und legst sie je Jahr als „Sonstiges“ ab.
 
 ### Wie FastBill-Belege abgebildet werden
 
@@ -66,9 +76,11 @@ Solange Einträge warten, zeigt der Abgleich den offenen Punkt „Kein Beleg aus
 | Ausgabe | Eingangsrechnung; mit negativem Betrag Gutschrift des Lieferanten |
 | Einnahme | Einnahmebeleg; mit negativem Betrag Einnahme-Gutschrift. Eine stornierte Einnahme übernimmt Haben nicht, weil FastBill keine Gegenbuchung liefert: mit FastBill abgleichen und den Beleg als „Sonstiges“ ablegen |
 
-Eine Gutschrift gilt nur als Storno, wenn sie eine stornierte Rechnung voll aufhebt. Ist eine Rechnung storniert, aber hebt keine Gutschrift sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich zeigt „Keine Rechnung mit Teilstorno zu prüfen“: Gleiche sie mit FastBill ab.
+Eine Gutschrift gilt nur als Storno, wenn sie eine stornierte Rechnung voll aufhebt.
 
-<a id="zahlungen"></a>**Zahlungen:** Die Einzelzahlungen einer Rechnung kommen mit. Ausgaben nennen nur ein Zahlungsdatum und gelten an diesem Tag als voll bezahlt. Wie Zahlungen im Abgleich zählen, steht unter [Umsatzsteuer je Monat](umzug.md#umsatzsteuer-je-monat).
+Ist eine Rechnung storniert, aber hebt keine Gutschrift sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich zeigt „Keine Rechnung mit Teilstorno zu prüfen“: Gleiche sie mit FastBill ab.
+
+**Zahlungen:** Die Einzelzahlungen einer Rechnung kommen mit. Ausgaben nennen nur ein Zahlungsdatum und gelten an diesem Tag als voll bezahlt. Wie Zahlungen im Abgleich zählen, steht unter [Umsatzsteuer je Monat](umzug-abgleich.md#umsatzsteuer-je-monat).
 
 ### Steuerarten im Abgleich
 
@@ -87,14 +99,14 @@ Bei Ausgaben zählt nur die Vorsteuer (Kz 66) im Monat des Belegs.
 
 ### Artikel
 
-Artikel kommen in den [Artikelkatalog](rechnungen-texte.md#artikelkatalog), nicht ins Archiv. Der Kasten **Artikel** unter dem Abruf öffnet mit **Artikel aus FastBill übernehmen** den [CSV-Import](csv-import.md#artikel); dort holt **Aus FastBill holen** den Katalog in dieselbe Vorschau wie bei einer Datei.
+Artikel kommen in den [Artikelkatalog](rechnungen-artikel.md#artikelkatalog), nicht ins Archiv. Der Kasten **Artikel** unter dem Abruf öffnet mit **Artikel aus FastBill übernehmen** den [CSV-Import](csv-import-artikel.md#artikel); dort holt **Aus FastBill holen** den Katalog in dieselbe Vorschau wie bei einer Datei.
 
 - **Preis:** FastBill liefert ihn immer netto. Brutto eingegebene Artikel legt Haben mit Endpreis an, auf den Cent gerundet.
-- **Einheit und Steuersatz** wie im [Artikel-Import](csv-import.md#artikel), Steuersätze 0, 7 und 19 %; andere und Preise in Fremdwährung zeigt die Vorschau als Fehler.
+- **Einheit und Steuersatz** wie im [Artikel-Import](csv-import-artikel.md#artikel), Steuersätze 0, 7 und 19 %; andere und Preise in Fremdwährung zeigt die Vorschau als Fehler.
 
 ### Wiederkehrende Rechnungen
 
-Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht FastBill und Haben dieselbe Rechnung schicken. Stoppe die Vorlage in FastBill, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an.
+Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen), **pausiert**, als Entwurf und ohne E-Mail, damit nicht FastBill und Haben dieselbe Rechnung schicken. Stoppe die Vorlage in FastBill, prüfe sie in Haben und hake dann unter **Am Termin** **Vorlage aktiv** an.
 
 - **Nächste Rechnung am** ist das Startdatum aus FastBill, liegt es in der Vergangenheit, der erste Termin ab heute. Prüfe es gegen die letzte Rechnung aus der Vorlage; bei einer Begrenzung auf eine Anzahl Rechnungen auch das Enddatum.
 - **Umsatzsteuer** wie unter [Steuerarten](#steuerarten-im-abgleich); alles außer regulär steht mit Hinweis zum Prüfen auf der Seite der Vorlage.
@@ -103,24 +115,28 @@ Jede Vorlage kommt als [wiederkehrende Rechnung](rechnungen.md#wiederkehrende-re
 
 ### Angebote
 
-Angebote liegen danach unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Beträgen und PDF. Sie buchen nichts und zählen nicht zum Abgleich. Fehlt ein PDF, reichst du es auf der Detailseite nach; ein neuer Abruf versucht es auch noch einmal. Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Eigene Auftragsnummer** ein ([Bestellnummer, Auftrag und Lieferschein](rechnungen.md#bestellnummer-auftrag-und-lieferschein)).
+Angebote liegen danach unter **Archiv › Auftragsdokumente** mit Status, Kontakt, Beträgen und PDF. Sie buchen nichts und zählen nicht zum Abgleich.
+
+Fehlt ein PDF, reichst du es auf der Detailseite nach; ein neuer Abruf versucht es auch noch einmal. Schreibst du die Rechnung zu einem Angebot in Haben, trag die Angebotsnummer als **Auftrag (vom Verkäufer)** ein ([Referenznummern](rechnungen-angaben.md#referenznummern)).
 
 ### Offene Zeiten
 
-Der Ablauf steht unter [Offene Zeiten](umzug.md#offene-zeiten-fastbill-und-moco). Übernommen werden Arbeitstag, Dauer, abrechenbare Dauer (0 heißt nicht abrechenbar), Tätigkeit und Projektname; Stundensatz ist der des Projekts, sonst der des Kunden in Haben. Nicht übernommen:
+Der Ablauf steht unter [Offene Zeiten](umzug-abruf.md#offene-zeiten-fastbill-und-moco). Übernommen werden Arbeitstag, Dauer, abrechenbare Dauer (0 heißt nicht abrechenbar), Tätigkeit und Projektname; Stundensatz ist der des Projekts, sonst der des Kunden in Haben. Nicht übernommen:
 
 - Zeiten, die FastBill einer Rechnung zuordnet; prüfe das bei Rechnungsentwürfen und Stornos in FastBill,
 - Zeiten ohne Datum oder Dauer oder mit mehr als 24 Stunden,
 - Zeiten zu Projekten in anderer Währung oder zu einem Kunden, der in Haben fehlt, archiviert oder kein Kunde ist,
 - Laufzeit, Kostenstelle, Projektnummer und Steuersatz des Projekts; Projekte gibt es in Haben nicht.
 
-<a id="grenzen-des-aktuellen-imports"></a>Die Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben nicht.
+Die Projektverwaltung und die Dokumentenablage von FastBill übernimmt Haben nicht.
 
 ## Schritt 3 bis 5
 
-Offene Posten, Exporte und Abgleich laufen wie unter [Umzug nach Haben](umzug.md#schritt-3-offene-posten-übernehmen). Bei FastBill:
+Offene Posten, Exporte und Abgleich laufen wie beim Umzug aus jedem Programm ([offene Posten](umzug-offene-posten.md#schritt-3-offene-posten-übernehmen), [Exporte](umzug-exporte.md#schritt-4-exporte-ablegen), [Abgleich je Jahr](umzug-abgleich.md#schritt-5-abgleich-je-jahr)). Bei FastBill:
 
-- Die API liefert keine Buchungen und keine Bankumsätze. Lege unter **Import & Export** in FastBill je Geschäftsjahr „Buchungen im DATEV-Format“ als **DATEV-Buchungsstapel** ab, für alle Jahre auf einmal mit dem [Skript](#buchungsstapel-per-skript), und „DATEV XML-Schnittstelle online“ (ZIP mit Rechnungsdaten und Belegbildern) als **Sonstiges**.
+- Die API liefert keine Buchungen und keine Bankumsätze.
+
+    Lege unter **Import & Export** in FastBill je Geschäftsjahr „Buchungen im DATEV-Format“ als **DATEV-Buchungsstapel** ab, für alle Jahre auf einmal mit dem [Skript](#buchungsstapel-per-skript), und „DATEV XML-Schnittstelle online“ (ZIP mit Rechnungsdaten und Belegbildern) als **Sonstiges**.
 - Einen Export für die Betriebsprüfung (IDEA) bietet FastBill nicht an; „IDEA-Export archiviert“ bleibt offen.
 
 ### Buchungsstapel per Skript
@@ -132,7 +148,7 @@ Den Buchungsstapel erzeugt FastBill nur Monat für Monat. Solange für ein Jahr 
 3. Die ZIP in Schritt 4 mit **Ins Archiv legen** hochladen; Art und Geschäftsjahr gelten für sie nicht. Haben legt jeden Stapel einzeln ab und nennt Jahre ohne Buchungen oder ohne Datei.
 
 > [!WARNING]
-> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach ([Skripte im Browser](umzug.md#skripte-im-browser)).
+> Füge in die Konsole nur dieses Skript aus deiner eigenen Haben-Instanz ein, nie Code, den dir jemand schickt. Kein Support fragt dich danach ([Skripte im Browser](umzug-skripte.md#skripte-im-browser)).
 
 | Wenn | Was du tust |
 | --- | --- |

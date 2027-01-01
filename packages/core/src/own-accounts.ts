@@ -2,10 +2,12 @@ import { ASSET_ACCOUNT_NAMES, ASSET_ACCOUNTS } from "./afa.ts";
 import { kostenartOf } from "./bwa-kostenart.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
 import { EBILANZ_KONTEN, ebilanzPosition } from "./ebilanz.ts";
+import { istAusgabe, type OwnAccountParent } from "./elternkonto.ts";
+import { ERTRAG_ELTERN, ertragNummern, ertragNummernText, istErtragEltern, type ErtragEltern } from "./ertragskonten.ts";
 import { bereichPosten } from "./hgb.ts";
 import { GEWST_HINZURECHNUNG_STANDARDKONTEN, hinzurechnungArt, hinzurechnungText } from "./gewerbesteuer.ts";
 import { KAPG_STEUER_KONTEN } from "./koerperschaft.ts";
-import { LOHN_KONTEN } from "./lohn-buchung.ts";
+import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
 import { KONTENAENDERUNGEN } from "./kontenaenderungen.ts";
 import { ledgerManagedAccounts, SACHENTNAHME_KONTEN } from "./manual.ts";
 import { PAUSCHALE_KONTEN } from "./pauschalen.ts";
@@ -13,12 +15,19 @@ import { ACCOUNT_NAMES, ACCOUNTS, EXPENSE_CATEGORIES, kategorienMit, type Expens
 import { PRIVATE_USE_ACCOUNT_NAMES, PRIVATE_USE_ACCOUNTS } from "./private-use.ts";
 import { STEUER_KONTEN } from "./steuerzahlung.ts";
 import { VORTRAG_ACCOUNTS } from "./vortrag.ts";
+import { istZinsPrivatEltern, ZINS_PRIVAT_ELTERN, type ZinsPrivatEltern, zinsPrivatNummern, zinsPrivatNummernText } from "./zins-privatkonten.ts";
 
 /*
- * Eigene Sachkonten (#270, Stufe 1): ein Aufwandskonto mit eigener Nummer und eigenem Namen. Für Steuer, EÜR und E-Bilanz
- * zählt es wie seine Elternkategorie; die Auswertungen nach Kontonummer lösen es vorher auf deren Konto auf. Nummer und
- * Elternkategorie prüft dieselbe Regel beim Anlegen, im Server und in der Oberfläche.
+ * Eigene Sachkonten: ein Aufwandskonto (#270), ein Erlöskonto (#1281, ertragskonten.ts) oder ein Zins- oder Privatkonto (#3593,
+ * zins-privatkonten.ts) mit eigener Nummer und eigenem Namen. Für Steuer, EÜR und E-Bilanz zählt es wie seine Elternkategorie; die Auswertungen nach Kontonummer lösen es vorher auf
+ * deren Konto auf. Nummer und Elternkategorie prüft dieselbe Regel beim Anlegen, im Server und in der Oberfläche.
  */
+
+/** Alle Elternkategorien, wie own_accounts.parent_category sie speichert */
+export const OWN_ACCOUNT_PARENTS = [...kategorienMit("eigenesKonto"), ...Object.keys(ERTRAG_ELTERN), ...Object.keys(ZINS_PRIVAT_ELTERN)] as [
+  OwnAccountParent,
+  ...OwnAccountParent[],
+];
 
 /**
  * Aufwandsklasse des Kontenrahmens: SKR03 4000 bis 4999 (betriebliche Aufwendungen), SKR04 6000 bis 6999. Im SKR04 liegen dort neben den sonstigen
@@ -27,8 +36,10 @@ import { VORTRAG_ACCOUNTS } from "./vortrag.ts";
  */
 const CLASS_PREFIX: Record<Kontenrahmen, string> = { SKR03: "4", SKR04: "6" };
 const CLASS_RANGE: Record<Kontenrahmen, string> = { SKR03: "4000 bis 4999", SKR04: "6000 bis 6999" };
+const ERTRAG_PREFIX: Record<Kontenrahmen, string> = { SKR03: "8", SKR04: "4" };
+const ERTRAG_RANGE: Record<Kontenrahmen, string> = { SKR03: "8000 bis 8999", SKR04: "4000 bis 4999" };
 
-/** Elternkategorien, die ein eigenes Konto im Kontenrahmen haben darf: Aufwand mit Konto in der Aufwandsklasse */
+/** Ausgabekategorien, die ein eigenes Konto im Kontenrahmen haben darf: Aufwand mit Konto in der Aufwandsklasse. Für Erträge, Zinsen und Privat: ERTRAG_ELTERN, ZINS_PRIVAT_ELTERN */
 export function ownAccountParents(kontenrahmen: Kontenrahmen): ExpenseCategory[] {
   return kategorienMit("eigenesKonto").filter((kategorie) => EXPENSE_CATEGORIES[kategorie][kontenrahmen].startsWith(CLASS_PREFIX[kontenrahmen]));
 }
@@ -58,6 +69,7 @@ const BEBUCHT = [
   PRIVATE_USE_ACCOUNTS,
   PAUSCHALE_KONTEN,
   LOHN_KONTEN,
+  LOHN_SACHBEZUG_KONTEN,
   STEUER_KONTEN,
   DARLEHEN_KONTEN,
   KAPG_STEUER_KONTEN,
@@ -115,8 +127,10 @@ function festBelegteKonten(kontenrahmen: Kontenrahmen): ReadonlySet<string> {
  * sie zählt. Etwa SKR03 4810 „Mietleasing bewegliche Wirtschaftsgüter für technische Anlagen und Maschinen“ unter der Kategorie
  * auf 4965; nicht 4810 unter „Kfz: Leasing“, das in der BWA bei den Fahrzeugkosten steht.
  */
-function wieKontoDerKategorie(kontenrahmen: Kontenrahmen, account: string, parentCategory: ExpenseCategory): boolean {
-  if (festBelegteKonten(kontenrahmen).has(account) || !Object.hasOwn(EXPENSE_CATEGORIES, parentCategory)) return false;
+function wieKontoDerKategorie(kontenrahmen: Kontenrahmen, account: string, parentCategory: OwnAccountParent): boolean {
+  if (festBelegteKonten(kontenrahmen).has(account)) return false;
+  if (istZinsPrivatEltern(parentCategory)) return zinsPrivatNummern(kontenrahmen, parentCategory).includes(account);
+  if (!istAusgabe(parentCategory)) return false;
   const konto = EXPENSE_CATEGORIES[parentCategory][kontenrahmen];
   const art = hinzurechnungArt(kontenrahmen, account);
   return (
@@ -143,7 +157,7 @@ export function reservedAccountNumbers(kontenrahmen: Kontenrahmen): ReadonlySet<
  * das Konto der Elternkategorie (wieKontoDerKategorie); ohne Elternkategorie (null) zählt jede gesperrte Nummer. Ein Unterkonto
  * der Hinzurechnung ist gesperrt, wenn die Elternkategorie nicht zu seiner Gruppe zählt (#1348).
  */
-export function ownAccountNumberReserved(kontenrahmen: Kontenrahmen, account: string, parentCategory: ExpenseCategory | null): boolean {
+export function ownAccountNumberReserved(kontenrahmen: Kontenrahmen, account: string, parentCategory: OwnAccountParent | null): boolean {
   if (!reservedAccountNumbers(kontenrahmen).has(account)) return ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory) !== null;
   return parentCategory === null || !wieKontoDerKategorie(kontenrahmen, account, parentCategory);
 }
@@ -152,7 +166,7 @@ export interface OwnAccountInput {
   kontenrahmen: Kontenrahmen;
   account: string;
   name: string;
-  parentCategory: ExpenseCategory;
+  parentCategory: OwnAccountParent;
 }
 
 export const OWN_ACCOUNT_NAME_MAX = 80;
@@ -173,17 +187,26 @@ export function ownAccountNumberProblem({
 }: {
   kontenrahmen: Kontenrahmen;
   account: string;
-  parentCategory: ExpenseCategory | null;
+  parentCategory: OwnAccountParent | null;
 }): string | null {
   if (!/^\d{4}$/.test(account)) return "Die Kontonummer hat genau vier Ziffern.";
-  if (!account.startsWith(CLASS_PREFIX[kontenrahmen])) return `Im ${kontenrahmen} liegen Aufwandskonten von ${CLASS_RANGE[kontenrahmen]}.`;
+  if (parentCategory !== null && istErtragEltern(parentCategory)) return ertragNummerProblem(kontenrahmen, account, parentCategory);
+  if (parentCategory !== null && istZinsPrivatEltern(parentCategory)) return zinsPrivatNummerProblem(kontenrahmen, account, parentCategory);
+  if (parentCategory === null && ZINS_PRIVAT_KEYS.some((eltern) => zinsPrivatNummern(kontenrahmen, eltern).includes(account))) return null;
+  if (!account.startsWith(CLASS_PREFIX[kontenrahmen])) {
+    const aufwand = `Im ${kontenrahmen} liegen Aufwandskonten von ${CLASS_RANGE[kontenrahmen]}`;
+    if (parentCategory !== null) return `${aufwand}.`;
+    if (!account.startsWith(ERTRAG_PREFIX[kontenrahmen])) {
+      return `${aufwand} und Ertragskonten von ${ERTRAG_RANGE[kontenrahmen]}. Für Zins- und Privatkonten nennt die Elternkategorie die Nummern.`;
+    }
+  }
   if (ownAccountNumberReserved(kontenrahmen, account, parentCategory)) {
     const konflikt = ownAccountHinzurechnungKonflikt(kontenrahmen, account, parentCategory);
     if (!konflikt) return `Das Konto ${account} ist in Haben schon belegt.`;
     return `Das Konto ${account} zählt im DATEV-Kontenrahmen zur Hinzurechnung bei der Gewerbesteuer (${konflikt.gruppe}), die Elternkategorie ${konflikt.kategorie} nicht dorthin. Wähle eine Elternkategorie aus derselben Gruppe oder eine andere Nummer.`;
   }
   if (parentCategory === null) return null;
-  if (!ownAccountParents(kontenrahmen).includes(parentCategory)) return "Diese Elternkategorie kann kein eigenes Konto haben.";
+  if (!istAusgabe(parentCategory) || !ownAccountParents(kontenrahmen).includes(parentCategory)) return "Diese Elternkategorie kann kein eigenes Konto haben.";
   // Die Steuerberatung bekommt im DATEV-Stapel die eigene Nummer und legt sie nach dem Kontenrahmen aus: Liegt sie in einem
   // anderen Bereich als das Konto der Kategorie, zählt das Konto dort als andere Art Aufwand als in Haben (#270)
   const eigen = bereichPosten(kontenrahmen, account);
@@ -192,6 +215,22 @@ export function ownAccountNumberProblem({
     return `Die Nummer muss im Bereich von ${EXPENSE_CATEGORIES[parentCategory][kontenrahmen]} (${EXPENSE_CATEGORIES[parentCategory].label}) liegen, sonst legt die Steuerberatung das Konto im DATEV-Export als andere Art Aufwand aus.`;
   }
   return null;
+}
+
+const ZINS_PRIVAT_KEYS = Object.keys(ZINS_PRIVAT_ELTERN) as ZinsPrivatEltern[];
+
+/** Zins- und Privatkonten gehen nur auf Nummern, die DATEV wie das Elternkonto auslegt (zins-privatkonten.ts) */
+function zinsPrivatNummerProblem(kontenrahmen: Kontenrahmen, account: string, eltern: ZinsPrivatEltern): string | null {
+  if (zinsPrivatNummern(kontenrahmen, eltern).includes(account) && !ownAccountNumberReserved(kontenrahmen, account, eltern)) return null;
+  if (reservedAccountNumbers(kontenrahmen).has(account)) return `Das Konto ${account} ist in Haben schon belegt.`;
+  return `Unter „${ZINS_PRIVAT_ELTERN[eltern].label}“ passen im ${kontenrahmen} nur die Nummern ${zinsPrivatNummernText(kontenrahmen, eltern)}. Andere legt DATEV anders aus.`;
+}
+
+/** Ein Ertragskonto geht nur auf Nummern, die DATEV wie das Elternkonto auslegt (ertragskonten.ts) */
+function ertragNummerProblem(kontenrahmen: Kontenrahmen, account: string, eltern: ErtragEltern): string | null {
+  if (reservedAccountNumbers(kontenrahmen).has(account)) return `Das Konto ${account} ist in Haben schon belegt.`;
+  if (ertragNummern(kontenrahmen, eltern).includes(account)) return null;
+  return `Unter „${ERTRAG_ELTERN[eltern].label}“ passen im ${kontenrahmen} nur die Nummern ${ertragNummernText(kontenrahmen, eltern)}. Andere legt DATEV anders aus.`;
 }
 
 /**
@@ -203,9 +242,9 @@ export function ownAccountNumberProblem({
 export function ownAccountHinzurechnungKonflikt(
   kontenrahmen: Kontenrahmen,
   account: string,
-  parentCategory: ExpenseCategory | null,
+  parentCategory: OwnAccountParent | null,
 ): { gruppe: string; kategorie: string } | null {
-  if (parentCategory === null || !Object.hasOwn(EXPENSE_CATEGORIES, parentCategory) || festBelegteKonten(kontenrahmen).has(account)) return null;
+  if (parentCategory === null || !istAusgabe(parentCategory) || festBelegteKonten(kontenrahmen).has(account)) return null;
   const art = hinzurechnungArt(kontenrahmen, account);
   const kategorie = EXPENSE_CATEGORIES[parentCategory];
   if (art === undefined || art === hinzurechnungArt(kontenrahmen, kategorie[kontenrahmen])) return null;
@@ -217,11 +256,4 @@ export function ownAccountNameProblem(name: string): string | null {
   // Zeichen wie die Datenbank zählt (length), nicht UTF-16-Einheiten
   const nameLength = Array.from(name.trim()).length;
   return nameLength === 0 || nameLength > OWN_ACCOUNT_NAME_MAX ? `Der Name fehlt oder ist länger als ${OWN_ACCOUNT_NAME_MAX} Zeichen.` : null;
-}
-
-/** Das Konto, mit dem Steuer, EÜR und E-Bilanz rechnen: bei einem eigenen Konto das seiner Elternkategorie, sonst unverändert */
-export function resolveOwnAccount(kontenrahmen: Kontenrahmen, account: string, eigene: ReadonlyMap<string, ExpenseCategory>): string {
-  const parent = eigene.get(account);
-  // Eine Elternkategorie, die es nicht mehr gibt, lässt das Konto, wie es ist, statt jede Auswertung abbrechen zu lassen
-  return parent && parent in EXPENSE_CATEGORIES ? EXPENSE_CATEGORIES[parent][kontenrahmen] : account;
 }

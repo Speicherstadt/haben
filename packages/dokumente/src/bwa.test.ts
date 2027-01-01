@@ -115,7 +115,7 @@ describe("BWA als PDF", () => {
   });
 
   it("quer auf A4, der Kontennachweis ab einer neuen Seite", async () => {
-    const pdf = await PDFDocument.load(buildBwaPdf(beispiel));
+    const pdf = await PDFDocument.load(await buildBwaPdf(beispiel));
     const groesse = pdf.getPage(0).getSize();
     expect([Math.round(groesse.width), Math.round(groesse.height)]).toEqual([842, 595]);
     expect(pdf.getPageCount()).toBe(2);
@@ -124,7 +124,7 @@ describe("BWA als PDF", () => {
   it("Titel und Untertitel aus einer Zeile zusammen als Überschrift H1, der Titel mit Firma im Fenster (#2399, #2497)", async () => {
     const { title, untertitel, docTitle } = bwaPdfData(beispiel);
     expect(docTitle).toBe("BWA März 2026 Nordlicht Software GmbH");
-    const { h1, fenstertitel } = await lesbar(buildBwaPdf(beispiel));
+    const { h1, fenstertitel } = await lesbar(await buildBwaPdf(beispiel));
     expect(fenstertitel).toBe(true);
     expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual([`${title} ${untertitel}`]);
   });

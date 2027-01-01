@@ -12,14 +12,15 @@ import { WIRTSCHAFTSJAHR_KALENDERJAHR, wirtschaftsjahr, wirtschaftsjahrBis, wirt
  * in Haben an und braucht dort den offenen Posten.
  */
 
-/** Zahlungsarten in Lexoffice, die Geld bewegen; Skonto, Mahnkosten, Kursdifferenz und Forderungsausfall zählen nicht als Entgelt */
-export const LEGACY_PAYMENT_TYPES: ReadonlySet<string> = new Set([
-  "payment",
-  "partPaymentFinancialTransaction",
-  "partPaymentCashBox",
-  "manualPayment",
-  "partPaymentCreditNote",
-]);
+/**
+ * Zahlungsarten, mit denen bei Ist-Versteuerung Entgelt vereinnahmt ist (§ 13 Abs. 1 Nr. 1 Buchst. b UStG); Skonto, Mahnkosten,
+ * Kursdifferenz und Forderungsausfall zählen nicht. Auch die Verrechnung mit einer Gutschrift nicht: Die zur selben Rechnung mindert
+ * das Entgelt (§ 17 Abs. 1 UStG); bei einer freien zählt dann keine der beiden Seiten
+ */
+export const LEGACY_RECEIPT_TYPES: ReadonlySet<string> = new Set(["payment", "partPaymentFinancialTransaction", "partPaymentCashBox", "manualPayment"]);
+
+/** Zahlungsarten in Lexoffice, die den offenen Betrag wie eine Zahlung ausgleichen: vereinnahmtes Entgelt und die Verrechnung mit einer Gutschrift */
+export const LEGACY_PAYMENT_TYPES: ReadonlySet<string> = new Set([...LEGACY_RECEIPT_TYPES, "partPaymentCreditNote"]);
 
 /**
  * Was den offenen Betrag mindert, ohne Geld zu bewegen. Nach dem Stichtag gehören Skonto und Forderungsausfall in die

@@ -126,7 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice-Sicherung: Buchung ohne Beleg best�
   });
 
   it.each([
-    ["lexoffice", "lexware-web", "Eine neue Sicherung mit der fehlenden Datei importieren."],
+    ["lexoffice", "lexware-web", "Lade es in Lexware Office herunter und reiche es am Beleg unter „Dateistand“ nach."],
     ["lexoffice", null, "Im Umzug „Erneut abrufen“ wählen."],
     ["sevdesk", null, "Im Umzug „Erneut abrufen“ wählen."],
   ] as const)("nennt für fehlendes XML bei %s (%s) den passenden Importweg", (source, quelle, action) => {

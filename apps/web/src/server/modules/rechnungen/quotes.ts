@@ -1,5 +1,4 @@
 import {
-  arbeitskostenFelder,
   addDays,
   countsInTotal,
   discountFromColumns,
@@ -17,6 +16,7 @@ import {
 import { buildQuotePdf, companyFilename, texts } from "@haben/dokumente";
 import { asc, eq } from "drizzle-orm";
 import { land } from "../../../lib/land.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import {
   ansprechpartnerSnapshot,
   contactPersonProblem,
@@ -28,19 +28,21 @@ import {
   kontaktMarkenprofil,
 } from "../stammdaten/index.ts";
 import { withActor } from "../../db/actor.ts";
+import { lockFilesFirst } from "../../datei-entfernen.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflict, documentNumber, peekNumber, takeNumber } from "./number-counter.ts";
-import { lineLayout } from "./draft-line.ts";
 import { openAbschlaege } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
-import { belegSaetze, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
+import { belegSaetze, folgerechnungTexte, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import type { ExternalReference } from "./external-reference.ts";
-import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf, lineDiscountOf } from "./invoice-document.ts";
+import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
-import { orderLines } from "./quote-calculation.ts";
+import { calcLines, orderCalculation, orderLines, recurringCalculation } from "./quote-calculation.ts";
 import { quoteDocumentFor } from "./quote-document.ts";
+import { angebotspositionAus, positionAus } from "./quote-draft-input.ts";
+import { lineImageFiles, withLineImages } from "./quote-images.ts";
 import { quoteDraftSchema, type Quote, type QuoteDraftInput, type QuoteLine } from "./quote-draft-schema.ts";
 import { insertQuoteDraft } from "./quote-drafts.ts";
 import { nextRevision, revisionNumbering } from "./quote-revision.ts";
@@ -53,10 +55,10 @@ import { withLineDetails } from "./quote-line-details.ts";
 import { quoteCurrencyIssues } from "./quote-currency.ts";
 import type { Invoice } from "./invoices.ts";
 import { markenKostenstellenSperren } from "./marken-kostenstellen.ts";
-import { copyQuoteAttachments } from "./quote-attachments.ts";
+import { copyQuoteAttachments, listQuoteAttachments } from "./quote-attachments.ts";
 import { storeQuoteChoices } from "./quote-choices.ts";
 import { confirmationInvoiceOfQuote } from "./quote-billing.ts";
-import { referenceColumns, referencesFromQuote } from "./order-references.ts";
+import { referencesFromQuote } from "./order-references.ts";
 import { angebotMitPlatzhaltern, mitVorlage, textMitVorlage } from "./beleg-platzhalter.ts";
 import { generatedPdf, storeGeneratedPdf } from "../../erzeugtes-pdf.ts";
 
@@ -106,11 +108,17 @@ export async function quoteIssues(id: string): Promise<string[]> {
   }
   issues.push(...buyerIssues(company.quoteNumberFormat, contact));
   if (lines.length === 0) issues.push("Keine Positionen");
-  if (quote.gross <= 0) issues.push("Angebotssumme muss positiv sein");
+  // Einmaliges und Laufendes je für sich (#4218); nur Laufendes: dann zählt allein dessen Summe
+  const laufend = lines.some((l) => l.recurring);
+  const einmalig = lines.some(countsInTotal);
+  if (quote.gross <= 0 && (einmalig || !laufend)) issues.push("Angebotssumme muss positiv sein");
+  if (laufend && recurringCalculation(calcLines(lines), quote.priceMode).totals.gross <= 0) issues.push("Summe der laufenden Positionen muss positiv sein");
+  if (quote.paymentPlan.length > 0 && !einmalig) issues.push("Ein Zahlungsplan gilt nur für einmalige Leistungen");
   const kindProblem = quoteLineKindProblem(lines);
   if (kindProblem) issues.push(kindProblem);
   // Nur die Positionen, die zur Summe zählen: Aus ihnen entsteht der Zahlungsplan (#516)
-  issues.push(...quoteCurrencyIssues(quote, lines.filter(countsInTotal), company));
+  const berechnet = lines.filter((l) => countsInTotal(l) || l.recurring);
+  issues.push(...quoteCurrencyIssues(quote, berechnet, company));
   const planIssue = planProblem(quote.paymentPlan, quote.priceMode === "brutto" ? quote.gross : quote.net);
   if (planIssue) issues.push(planIssue);
   return issues;
@@ -160,11 +168,15 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
     const lines = await tx.select().from(schema.quoteLines).where(eq(schema.quoteLines.quoteId, id)).orderBy(asc(schema.quoteLines.position));
     const [contact] = await tx.select().from(schema.contacts).where(eq(schema.contacts.id, quote.contactId!));
     const seller = await draftSeller(tx, company, quote);
-    const buyer = buyerFrom(contact!, await ansprechpartnerSnapshot(tx, quote.contactPersonId));
+    // Mit der Kundenart (#781): Die festgeschriebene Fassung behält sie, auch wenn der Kontakt sich ändert
+    const buyer = { ...buyerFrom(contact!, await ansprechpartnerSnapshot(tx, quote.contactPersonId)), kundenart: contact!.kundenart };
     const numbering = quote.replacesQuoteId ? await revisionNumbering(tx, quote) : await counterNumbering(tx, company, quote, contact!, buyer.kundennummer);
     const { number } = numbering;
     // Platzhalter in Einleitung und Hinweis (#1334) auflösen; so stehen sie auch im Angebot
-    const doc = angebotMitPlatzhaltern(quoteDocumentFor(quote, lines, seller, buyer, number), await belegSaetze(tx, company, { seller }));
+    const doc = angebotMitPlatzhaltern(
+      await withLineImages(tx, quoteDocumentFor(quote, lines, seller, buyer, number), lines),
+      await belegSaetze(tx, company, { seller }),
+    );
     const briefkopf = await loadLetterhead(tx, quote.letterheadProfileId);
     const pdf = await withCustomLayout("angebot", briefkopf, (letterhead) => buildQuotePdf({ ...doc, ...letterhead }), tx);
     const pdfSha256 = await storeGeneratedPdf(tx, pdf);
@@ -198,38 +210,22 @@ export async function finalizeQuote(actor: string, id: string, version?: string)
   });
 }
 
-/** Abschlag: eine Position zum Steuersatz mit dem größten Anteil am Angebot, Betrag offen */
-function abschlagPosition(
-  lines: { quantity: number; unitPrice: number; taxRate: number }[],
-  quote: { number: string | null; issueDate: string },
-  t: ReturnType<typeof texts>,
-) {
-  const mainRate = lines.reduce<{ rate: number; amount: number } | null>((best, line) => {
-    const amount = Math.abs(line.quantity * line.unitPrice);
-    return !best || amount > best.amount ? { rate: line.taxRate, amount } : best;
-  }, null)?.rate;
+/**
+ * Abschlag ohne Zahlungsplan: eine Position zum Steuersatz mit dem größten Nettoanteil am Auftrag nach der Auswahl des
+ * Kunden und allen Rabatten, Betrag offen. Bei gleichem Anteil gilt der höhere Satz.
+ */
+function abschlagPosition(quote: Quote, lines: QuoteLine[], choices: number[]) {
+  const { taxes } = orderCalculation(quote, lines, choices).totals;
+  const main = taxes.toSorted((a, b) => b.base - a.base || b.rate - a.rate)[0];
+  const t = texts(quote.language);
   return {
     description: t.abschlagFromQuote(quote.number ?? "", t.date(quote.issueDate)),
     quantity: 1000,
     unit: "Psch." as UnitLabel,
     unitPrice: 0,
-    taxRate: (mainRate ?? 0) as 1900 | 700 | 0,
+    taxRate: (main?.rate ?? 0) as 1900 | 700 | 0,
   };
 }
-
-/** Position des Angebots als Eingabe für Rechnung oder neues Angebot, mit Rabatt und Gliederung */
-const positionAus = (line: Omit<QuoteLine, "net">) => ({
-  description: line.description,
-  detail: line.detail,
-  itemNumber: line.itemNumber,
-  quantity: line.quantity,
-  unit: line.unit as UnitLabel,
-  unitPrice: line.unitPrice,
-  taxRate: line.taxRate as 1900 | 700 | 0,
-  ...lineDiscountOf(line),
-  ...arbeitskostenFelder(line),
-  ...lineLayout(line),
-});
 
 /**
  * Rechnungsentwurf aus dem Angebot: Kunde, Positionen, Leistungszeitraum und Umsatzsteuer übernommen,
@@ -249,6 +245,7 @@ export async function quoteToInvoice(
   today: string,
   variant: "abschlag" | "schluss" | null = null,
   options: {
+    dateOnFinalize?: boolean;
     choices?: number[] | null;
     planLines?: PlanLinesFor;
     extraLines?: DraftInput["lines"];
@@ -276,10 +273,11 @@ export async function quoteToInvoice(
     }
     const { lines: allLines, contact, choices } = (await getQuote(id, tx))!;
     const lines = withLineDetails(orderLines(allLines, choices), options.lineDetails ?? []);
+    if (lines.length === 0 && !options.extraLines?.length) {
+      throw new InvoiceError("Halte zuerst fest, welche optionalen Positionen der Kunde nimmt; laufende werden zur wiederkehrenden Rechnung.");
+    }
     const company = await loadCompany(tx);
-    const t = texts(locked.language);
     const planned = variant === "abschlag" && options.planLines ? await options.planLines(tx, locked, allLines, choices) : null;
-    const abschlagLine = abschlagPosition(lines, locked, t);
     const advances =
       variant === "schluss"
         ? (await openAbschlaege(null, tx)).filter((a) => a.quoteId === id && a.contactId === locked.contactId && a.taxTreatment === locked.taxTreatment)
@@ -298,6 +296,7 @@ export async function quoteToInvoice(
       const discountProblem = documentDiscountProblem(invoiceLines, invoiceDiscountOf(locked).discount);
       if (discountProblem) throw new InvoiceError(discountProblem);
     }
+    const bezug = texts(locked.language).fromQuote(locked.number ?? "", texts(locked.language).date(locked.issueDate));
     const invoice = await insertDraft(
       tx,
       {
@@ -306,12 +305,12 @@ export async function quoteToInvoice(
         bankverbindungId: await uebernommeneBankverbindung(tx, locked),
         letterheadProfileId,
         issueDate: today,
+        dateOnFinalize: options.dateOnFinalize,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
         ...zahlungsVorgabe(company, contact),
         format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
-        intro: mitVorlage(locked).intro,
-        note: texts(locked.language).fromQuote(locked.number ?? "", texts(locked.language).date(locked.issueDate)),
+        ...(await folgerechnungTexte(tx, letterheadProfileId, mitVorlage(locked).intro, bezug)),
         ...referencesFromQuote(locked),
         taxTreatment: locked.taxTreatment,
         exemptionReason: locked.exemptionReason,
@@ -326,7 +325,7 @@ export async function quoteToInvoice(
         quoteId: id,
         // Der Abschlag ist schon rabattiert berechnet; Rechnung und Schlussrechnung übernehmen die Rabatte des Angebots
         ...(variant === "abschlag" ? {} : invoiceDiscountOf(locked)),
-        lines: variant === "abschlag" ? (planned?.lines ?? [abschlagLine]) : invoiceLines,
+        lines: variant === "abschlag" ? (planned?.lines ?? [abschlagPosition(locked, allLines, choices)]) : invoiceLines,
       },
       { ...(planned ? { paymentPlanRow: planned.row } : {}), ...options.reference },
     );
@@ -362,7 +361,7 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
     serviceTo: revision ? quote.serviceTo : null,
     // Mit Platzhaltern, wie im Entwurf des Originals, nicht mit dessen Werten (#1334)
     ...mitVorlage(quote),
-    ...referenceColumns(quote),
+    ...referenzWerte(quote),
     taxTreatment: quote.taxTreatment,
     exemptionReason: quote.exemptionReason,
     taxDetails: quote.taxDetails,
@@ -374,10 +373,14 @@ export async function copyQuote(actor: string, id: string, today: string, revisi
     discount: discountFromColumns(quote.discountPercent, quote.discountAmount),
     paymentPlan: quote.paymentPlan,
     paymentPlanInConfirmation: quote.paymentPlanInConfirmation,
-    lines: lines.map((line) => ({ ...positionAus(line), kind: line.kind })),
+    recurrence: quote.recurrence,
+    minTermMonths: quote.minTermMonths,
+    noticePeriod: quote.noticePeriod,
+    lines: lines.map(angebotspositionAus),
   };
   const parsed = quoteDraftSchema.parse(input);
   return withActor(actor, async (tx) => {
+    await lockFilesFirst(tx, [...lineImageFiles(parsed.lines), ...(await listQuoteAttachments(id, tx))]);
     const copy = await insertQuoteDraft(tx, parsed, undefined, revision ? await nextRevision(tx, id) : undefined);
     await copyQuoteAttachments(tx, id, copy.id);
     return copy;

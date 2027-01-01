@@ -1,7 +1,7 @@
 import { mitArbeitskostenHinweis } from "./arbeitskosten-hinweis.ts";
 import { join } from "node:path";
 import type { RenderJob } from "./render-protocol.ts";
-import { compileWith, getCompiler, PACKAGE_DIR } from "./typst-compiler.ts";
+import { PACKAGE_DIR } from "./typst-compiler.ts";
 import {
   accountHolder,
   activeFactoring,
@@ -13,13 +13,15 @@ import {
   pdfPaymentText,
   referenceMeta,
 } from "./format.ts";
-import { fileSafe } from "./dateiname.ts";
 import { correctedTexts, invoiceKindTitle, texts, TEXTS, type Texts } from "./i18n.ts";
 import { columnAmount, discountText, sheetLines } from "./positionen.ts";
+import { asDraft, draftFilename, type DraftPdf } from "./entwurf.ts";
+import { mitErsatzzeichen } from "./ersatzzeichen.ts";
+import { renderBilder } from "./positionsbilder.ts";
+import { setzeVorlage } from "./satz.ts";
 import { layoutTemplate, templateInputs } from "./vorlage-eingaben.ts";
-
-export { belegText, layoutTemplate, templateInputs };
 import { girocodeSvg } from "./qr.ts";
+import { invoicePaymentLink } from "./zahlungslink.ts";
 import {
   needsSellerVatId,
   TAX_TREATMENTS,
@@ -39,12 +41,13 @@ import {
 import type { InvoiceDocument, InvoiceDocumentLine, Letterhead, Logo } from "./types.ts";
 import { authorData, deliveryAddressData, recipientLines, sellerLines, senderData, senderLine } from "./anschrift.ts";
 
-const TEMPLATE = join(PACKAGE_DIR, "templates", "rechnung.typ");
-const DUNNING_TEMPLATE = join(PACKAGE_DIR, "templates", "mahnung.typ");
-const STEUERBESCHEINIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "steuerbescheinigung.typ");
-const HINTERLEGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "hinterlegung.typ");
-const USTID_BESTAETIGUNG_TEMPLATE = join(PACKAGE_DIR, "templates", "ustid-bestaetigung.typ");
-const STUNDENNACHWEIS_TEMPLATE = join(PACKAGE_DIR, "templates", "stundennachweis.typ");
+export { asDraft, belegText, draftFilename, type DraftPdf, layoutTemplate, templateInputs };
+
+const TEMPLATE = "rechnung.typ";
+const DUNNING_TEMPLATE = "mahnung.typ";
+const STEUERBESCHEINIGUNG_TEMPLATE = "steuerbescheinigung.typ";
+const HINTERLEGUNG_TEMPLATE = "hinterlegung.typ";
+const USTID_BESTAETIGUNG_TEMPLATE = "ustid-bestaetigung.typ";
 /** Spaltenköpfe und Seitenzahl für das Template; bei Bruttopreisen steht in der letzten Spalte der Bruttobetrag */
 export function templateLabels(t: Texts, gross = false) {
   return {
@@ -72,7 +75,7 @@ function documentDiscountRows(doc: Pick<InvoiceDocument, "lines" | "totals" | "d
   if (!doc.discount) return [];
   const allowances = documentAllowances(doc.lines, doc.totals, gross ? "brutto" : "netto");
   if (allowances.length === 0) return [];
-  const subtotal = doc.lines.reduce((s, l) => s + columnAmount(l, gross), 0);
+  const subtotal = doc.lines.reduce((s, l) => (l.kaution ? s : s + columnAmount(l, gross)), 0);
   const reduction = allowances.reduce((s, a) => s + a.amount, 0);
   return [
     { label: t.subtotal, value: t.money(subtotal) },
@@ -126,6 +129,8 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     { label: t.includedNet(multipleRates ? t.rate(tax.rate) : undefined), value: t.money(tax.base) },
     { label: t.vat(t.rate(tax.rate)), value: t.money(tax.tax) },
   ]);
+  // Die Kaution steht zwischen Umsatzsteuer und Gesamtbetrag, bei Bruttopreisen unter „darin enthalten“
+  const depositRows = doc.totals.kaution ? [{ label: t.deposit, value: t.money(doc.totals.kaution) }] : [];
   return {
     ...authorData(seller),
     labels: templateLabels(t, gross),
@@ -135,8 +140,8 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
     deliveryAddress: deliveryAddressData(doc.deliveryAddress, seller.land, t).deliveryAddress,
     ...itemNumberColumn(doc.lines, doc.options),
     lines: sheetLines(doc.lines, t, { gross, treatment, counts, grouped: doc.groupedNumbering }),
-    totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [{ label: t.totalNet, value: t.money(doc.totals.net) }, ...taxRows])],
-    included: gross ? { label: t.included, rows: includedRows } : null,
+    totalRows: [...documentDiscountRows(doc, gross, t), ...(gross ? [] : [{ label: t.totalNet, value: t.money(doc.totals.net) }, ...taxRows, ...depositRows])],
+    included: gross ? { label: t.included, rows: [...includedRows, ...depositRows] } : null,
     grossLabel: (label: string) => (gross ? t.inclVat(label) : label),
     taxNote: mitArbeitskostenHinweis(t.note(treatment, doc.exemptionReason), doc, t),
     hideVatColumn: !showsVatColumn(doc.options?.vatColumn ?? true, TAX_TREATMENTS[treatment].showsVat ? distinctVatRates(doc.lines) : doc.totals.taxes.length),
@@ -147,7 +152,8 @@ export function documentPdfData<L extends InvoiceDocumentLine>(
 }
 
 /** Druckfertige Texte für das Typst-Template; formatiert wird ausschließlich hier. */
-export function pdfData(doc: InvoiceDocument) {
+export function pdfData(beleg: InvoiceDocument) {
+  const doc = mitErsatzzeichen(beleg);
   const { buyer } = doc;
   const t = texts(doc.language, doc.currency);
   const title = invoiceKindTitle(t, doc);
@@ -185,6 +191,24 @@ export function pdfData(doc: InvoiceDocument) {
         ],
       }
     : null;
+  // GiroCode nur für Rechnungen mit Zahlbetrag in Euro und Überweisungskonto (SEPA kennt nur Euro); nicht bei
+  // Lastschrift, sonst zahlt der Kunde doppelt
+  const girocode =
+    doc.kind === "rechnung" &&
+    doc.currency === "EUR" &&
+    doc.totals.gross > 0 &&
+    account.iban &&
+    doc.options?.giroCode !== false &&
+    !paid &&
+    !collectedByDirectDebit(doc)
+      ? girocodeSvg({
+          name: account.name,
+          iban: account.iban,
+          ...(account.bic ? { bic: account.bic } : {}),
+          amount: doc.totals.gross,
+          text: t.girocodeText(doc.number),
+        })
+      : null;
   return {
     ...body,
     // Bestehendes Pflichtfeld des Feldvertrags: auch eingefrorene v1-Layouts drucken und prüfen diesen Text.
@@ -195,100 +219,70 @@ export function pdfData(doc: InvoiceDocument) {
     meta,
     totals: { rows: totalRows, gross: { label: grossLabel(t.totalGross), value: t.money(doc.totals.gross) }, included, euroTax },
     payment: pdfPaymentText(doc, t),
-    // GiroCode nur für Rechnungen mit Zahlbetrag in Euro und Überweisungskonto (SEPA kennt nur Euro); nicht bei
-    // Lastschrift, sonst zahlt der Kunde doppelt
-    qr:
-      doc.kind === "rechnung" &&
-      doc.currency === "EUR" &&
-      doc.totals.gross > 0 &&
-      account.iban &&
-      doc.options?.giroCode !== false &&
-      !paid &&
-      !collectedByDirectDebit(doc)
-        ? girocodeSvg({
-            name: account.name,
-            iban: account.iban,
-            ...(account.bic ? { bic: account.bic } : {}),
-            amount: doc.totals.gross,
-            text: t.girocodeText(doc.number),
-          })
-        : null,
+    qr: girocode,
+    ...invoicePaymentLink(doc, t, girocode),
+    totalAmount: doc.totals.gross,
   };
 }
 
 /** Sichtbare Rechnung als PDF/A-3b (Grundlage für ZUGFeRD). */
-export function renderInvoicePdf(doc: InvoiceDocument): Uint8Array {
+export function renderInvoicePdf(doc: InvoiceDocument): Promise<Uint8Array> {
   return compilePdf(TEMPLATE, pdfData(doc), doc.issueDate, "Rechnungs-PDF", doc);
-}
-
-/** Entwurfs-PDF und sein Dateiname */
-export interface DraftPdf {
-  pdf: Uint8Array;
-  filename: string;
-}
-
-/**
- * Daten der Vorlage als Entwurf (Issue #342): „ENTWURF“ über jeder Seite (templates/entwurf.typ), statt des GiroCodes
- * ein Platzhalter gleicher Größe, damit niemand einen Entwurf bezahlt
- */
-export function asDraft<T extends object>(data: T & { qr?: string | null }, t: Pick<Texts, "draft">) {
-  return { ...data, qr: null, draft: t.draft.mark, qrPlaceholder: data.qr ? t.draft.girocode : null };
-}
-
-/** Dateiname eines Entwurfs, z. B. „Rechnung-Entwurf-2026-10-02.pdf“ oder „Invoice-Draft-2026-10-02.pdf“ */
-export function draftFilename(title: string, date: string, t: Pick<Texts, "draft">): string {
-  return `${fileSafe(title)}-${t.draft.file}-${date}.pdf`;
 }
 
 /**
  * Rechnungsentwurf als PDF/A-3b aus derselben Vorlage wie die festgeschriebene Rechnung, ohne eingebettetes XML;
  * statt der Nummer steht „ENTWURF“ im Kopf
  */
-export function renderInvoiceDraftPdf(doc: Omit<InvoiceDocument, "number">): DraftPdf {
+export async function renderInvoiceDraftPdf(doc: Omit<InvoiceDocument, "number">): Promise<DraftPdf> {
   const t = texts(doc.language, doc.currency);
   const data = pdfData({ ...doc, number: t.draft.mark });
-  return { pdf: compilePdf(TEMPLATE, asDraft(data, t), doc.issueDate, "Entwurfs-PDF", doc), filename: draftFilename(data.title, doc.issueDate, t) };
+  return { pdf: await compilePdf(TEMPLATE, asDraft(data, t), doc.issueDate, "Entwurfs-PDF", doc), filename: draftFilename(data.title, doc.issueDate, t) };
 }
 
 /** Angebot als PDF/A-3b; die Daten kommen fertig formatiert aus quotePdfData */
-export function renderQuotePdfData(data: object, date: string, letterhead: Letterhead): Uint8Array {
+export function renderQuotePdfData(data: object, date: string, letterhead: Letterhead): Promise<Uint8Array> {
   return compilePdf(TEMPLATE, data, date, "Angebots-PDF", letterhead);
 }
 
 /** Mahnung als PDF/A-3b; die Daten kommen fertig formatiert aus dunningPdfData */
-export function renderDunningPdf(data: object, date: string, letterhead: Letterhead): Uint8Array {
+export function renderDunningPdf(data: object, date: string, letterhead: Letterhead): Promise<Uint8Array> {
   return compilePdf(DUNNING_TEMPLATE, data, date, "Mahnungs-PDF", letterhead);
 }
 
 /** Steuerbescheinigung als PDF/A-3b; die Daten kommen fertig formatiert aus steuerbescheinigungPdfData */
-export function renderSteuerbescheinigungPdf(data: object, date: string, letterhead: Letterhead): Uint8Array {
+export function renderSteuerbescheinigungPdf(data: object, date: string, letterhead: Letterhead): Promise<Uint8Array> {
   return compilePdf(STEUERBESCHEINIGUNG_TEMPLATE, data, date, "Steuerbescheinigung", letterhead);
 }
 
-/** Bilanz zur Hinterlegung als PDF/A-3b, ohne Logo und Akzentfarbe; die Daten kommen aus hinterlegungPdfData */
-export function renderHinterlegungPdf(data: object, date: string): Uint8Array {
+/** Bilanz zur Hinterlegung oder Eröffnungsbilanz als PDF/A-3b, ohne Logo und Akzentfarbe; die Daten kommen aus hinterlegungPdfData bzw. eroeffnungsbilanzPdfData */
+export function renderHinterlegungPdf(data: object, date: string): Promise<Uint8Array> {
   return compilePdf(HINTERLEGUNG_TEMPLATE, data, date, "Bilanz-PDF", {});
 }
 
-/** Stundennachweis zu einer Rechnung als PDF/A-3b mit dem Logo des Briefkopfs; die Daten kommen aus timesheetPdfData (#417) */
-export function renderStundennachweisPdf(data: object, date: string, letterhead: Letterhead): Uint8Array {
-  return compilePdf(STUNDENNACHWEIS_TEMPLATE, data, date, "Stundennachweis", letterhead);
-}
-
 /** Antwort des BZSt zu einer USt-IdNr. als PDF/A-3b, ohne Logo; die Daten kommen aus ustidBestaetigungPdfData */
-export function renderUstidBestaetigungPdf(data: object, date: string): Uint8Array {
+export function renderUstidBestaetigungPdf(data: object, date: string): Promise<Uint8Array> {
   return compilePdf(USTID_BESTAETIGUNG_TEMPLATE, data, date, "Bestätigung-PDF", {});
 }
 
-/** Entgeltabrechnung, Lohnkonto, BWA, Kassenbuch, Kostenstellen und Eigenbeleg der Kasse als PDF/A-3b, ohne Briefkopf; die Daten kommen fertig formatiert aus lohnabrechnungPdfData, lohnkontoPdfData, bwaPdfData, cashBookPdfData, kostenstellenPdfData bzw. cashVoucherPdfData */
-export function renderLohnPdf(
-  template: `${"lohnabrechnung" | "lohnkonto" | "lohnsteuerbescheinigung" | "bwa" | "kassenbuch" | "kostenstellen" | "eigenbeleg-kasse"}.typ`,
-  data: object,
-  date: string,
-  label: string,
-  letterhead: Letterhead,
-): Uint8Array {
-  return compilePdf(join(PACKAGE_DIR, "templates", template), data, date, label, letterhead);
+/** Vorlagen ohne wählbares Layout; die Daten kommen fertig formatiert aus der …PdfData des jeweiligen Dokuments */
+type Blattvorlage =
+  | "lohnabrechnung.typ"
+  | "lohnkonto.typ"
+  | "lohnsteuerbescheinigung.typ"
+  | "bwa.typ"
+  | "kassenbuch.typ"
+  | "fahrtenbuch.typ"
+  | "kostenstellen.typ"
+  | "eigenbeleg-kasse.typ"
+  | "zaehlprotokoll-kasse.typ"
+  | "stundennachweis.typ"
+  | "offene-rechnungen.typ"
+  | "ratenzahlung.typ";
+
+/** Ein Blatt mit eigener Vorlage als PDF/A-3b; Logo und Fuß des Briefkopfs nimmt, wer sie in der Vorlage setzt */
+export function renderBlattPdf(template: Blattvorlage, data: object, date: string, label: string, letterhead: Letterhead): Promise<Uint8Array> {
+  return compilePdf(template, data, date, label, letterhead);
 }
 
 /** Fußzeile wie auf der Rechnung: Kontakt, Bank, Steuernummern und WEEE-Reg.-Nr. */
@@ -363,38 +357,25 @@ export function logoFormat(data: Uint8Array): Logo["format"] | null {
 export const showsCustomerNumber = (doc: Letterhead & { buyer: { kundennummer?: string } }): boolean =>
   Boolean(doc.buyer.kundennummer) && doc.options?.customerNumber !== false;
 
-/** Auftrag für den Render-Prozess: gleiche Vorlage und Daten wie beim PDF, Logo und Briefpapier als Dateien neben der Vorlage */
+/** Auftrag für den Render-Prozess: gleiche Vorlage und Daten wie beim PDF, die Bilder als Dateien neben der Vorlage */
 export function renderJob(art: "beleg" | "mahnung", data: object, letterhead: Letterhead): RenderJob {
   const template = layoutTemplate(art, letterhead);
   const workspace = join(PACKAGE_DIR, "templates");
-  const files = [
-    ...(letterhead.logo ? [{ name: `logo.${letterhead.logo.format}`, base64: Buffer.from(letterhead.logo.data).toString("base64") }] : []),
-    ...(letterhead.background
-      ? [{ name: `briefpapier.${letterhead.background.format}`, base64: Buffer.from(letterhead.background.data).toString("base64") }]
-      : []),
-  ];
-  return { workspace, main: join(workspace, template), data: templateInputs(data, letterhead), files };
+  return { workspace, main: join(workspace, template), data: templateInputs(data, letterhead), files: renderBilder(letterhead) };
 }
 
-function compilePdf(template: string, data: object, date: string, label: string, letterhead: Letterhead): Uint8Array {
-  if (letterhead.pdfFrom && (template === TEMPLATE || template === DUNNING_TEMPLATE)) {
-    return letterhead.pdfFrom({ template: template === TEMPLATE ? "rechnung.typ" : "mahnung.typ", data: templateInputs(data, letterhead), date });
+async function compilePdf(template: string, data: object, date: string, label: string, letterhead: Letterhead): Promise<Uint8Array> {
+  const { bilder } = letterhead;
+  const art = template === TEMPLATE ? "beleg" : template === DUNNING_TEMPLATE ? "mahnung" : null;
+  if (letterhead.pdfFrom && art) {
+    return letterhead.pdfFrom({
+      template: art === "beleg" ? "rechnung.typ" : "mahnung.typ",
+      data: templateInputs(data, letterhead),
+      date,
+      ...(bilder ? { bilder } : {}),
+    });
   }
   // Eingebautes Layout der Belegart statt der bisherigen Vorlage
-  const vorlage =
-    template === TEMPLATE || template === DUNNING_TEMPLATE
-      ? join(PACKAGE_DIR, "templates", layoutTemplate(template === TEMPLATE ? "beleg" : "mahnung", letterhead))
-      : template;
-  const typst = getCompiler();
-  // Logo und Briefpapier liegen nur für diesen Lauf als Dateien neben der Vorlage
-  const shadows = [
-    ...(letterhead.logo ? [[`logo.${letterhead.logo.format}`, letterhead.logo.data] as const] : []),
-    ...(letterhead.background ? [[`briefpapier.${letterhead.background.format}`, letterhead.background.data] as const] : []),
-  ].map(([file, bytes]) => [join(PACKAGE_DIR, "templates", file), bytes] as const);
-  for (const [path, bytes] of shadows) typst.mapShadow(path, Buffer.from(bytes));
-  try {
-    return compileWith(typst, vorlage, templateInputs(data, letterhead), date, label);
-  } finally {
-    for (const [path] of shadows) typst.unmapShadow(path);
-  }
+  const vorlage = art ? layoutTemplate(art, letterhead) : template;
+  return setzeVorlage(vorlage, templateInputs(data, letterhead), date, label, renderBilder(letterhead));
 }

@@ -15,6 +15,8 @@ const jobs = vi.hoisted(() => ({
   runDueFristenMails: vi.fn(),
   runDueAmazonAbruf: vi.fn(),
   runDueMomentaufnahme: vi.fn(),
+  runDueScheduledMails: vi.fn(),
+  runDueBounceCheck: vi.fn(),
 }));
 
 vi.mock("./modules/auswertungen/index.ts", () => ({
@@ -49,7 +51,10 @@ vi.mock("./modules/rechnungen/index.ts", () => ({
   applyPublishedRatesToDrafts: vi.fn(async () => 0),
   runDueBaseRate: vi.fn(async () => null),
   runDueRecurring: vi.fn(async () => ({ created: 0, finalized: 0, mailed: 0, errors: [] })),
+  runDueScheduledMails: jobs.runDueScheduledMails,
 }));
+// Nur der Job ist ersetzt, er läse sonst die Einstellungen aus der Datenbank
+vi.mock(import("./modules/mail/index.ts"), async (importOriginal) => ({ ...(await importOriginal()), runDueBounceCheck: jobs.runDueBounceCheck }));
 vi.mock("./modules/stores/index.ts", () => ({ runDueStoreSyncs: vi.fn(async () => ({ synced: 0, added: 0, errors: [] })) }));
 vi.mock("./modules/ablage/index.ts", () => ({ runDueArchiveDeliveries: vi.fn(async () => null) }));
 vi.mock("./modules/etsy/index.ts", () => ({ runDueEtsySyncs: vi.fn(async () => ({ added: 0, errors: [] })) }));
@@ -80,6 +85,7 @@ describe("Scheduler", () => {
     vi.resetModules();
     vi.clearAllMocks();
     jobs.runDuePruefwertMail.mockResolvedValue(null);
+    jobs.runDueScheduledMails.mockResolvedValue({ sent: 0, dropped: 0, errors: [] });
     jobs.runDueBankSyncs.mockResolvedValue({ synced: 0, added: 0, errors: [] });
     jobs.runExistingDuplicateCheck.mockResolvedValue(null);
     jobs.runDueFintsSyncs.mockResolvedValue({ synced: 0, added: 0, errors: [] });
@@ -108,6 +114,34 @@ describe("Scheduler", () => {
     expect({ host: host[0], database }).toEqual({ host: target.hostname, database: target.pathname.slice(1) });
   });
 
+  it("sucht jede Minute nach fälligem geplantem Versand, ohne einen laufenden zu überholen (#4062)", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("HABEN_SCHEDULER", "on");
+    const state = globalThis as { __habenScheduler?: boolean; __habenWebhooks?: boolean };
+    // Der Webhook-Takt bräuchte die Datenbank; hier zählt nur der Minutentakt
+    Object.assign(state, { __habenScheduler: false, __habenWebhooks: true });
+    let fertig = () => {};
+    jobs.runDueScheduledMails.mockImplementationOnce(() => new Promise((resolve) => (fertig = () => resolve({ sent: 1, dropped: 0, errors: [] }))));
+    jobs.runDueFileCheck.mockResolvedValue(null);
+    try {
+      scheduler.startScheduler();
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(jobs.runDueScheduledMails).not.toHaveBeenCalled();
+      // Der erste Lauf hängt am Mailserver: Bis er fertig ist, beginnt kein zweiter, auch nicht der stündliche
+      await vi.advanceTimersByTimeAsync(61 * 60_000);
+      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(1);
+      fertig();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(jobs.runDueScheduledMails).toHaveBeenCalledTimes(3);
+    } finally {
+      fertig();
+      vi.clearAllTimers();
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+      Object.assign(state, { __habenScheduler: undefined, __habenWebhooks: undefined });
+    }
+  });
+
   it("meldet einen ausgefallenen PDF-Leser und kündigt den nächsten Versuch an", async () => {
     jobs.runDueFileCheck.mockResolvedValue(null);
     jobs.runDueTextebene.mockResolvedValueOnce({ ausgelesen: 0, ohneDatei: 0, lesefehler: true });
@@ -131,7 +165,8 @@ describe("Scheduler", () => {
     }
     const ende = debug.lines.filter((z) => z.level === "debug" && typeof z.durationMs === "number");
     const { JOBS } = await import("./metriken.ts");
-    expect(new Set(ende.map((z) => z.component))).toEqual(new Set(JOBS));
+    // Der geplante Versand läuft im eigenen Minutentakt
+    expect(new Set(ende.map((z) => z.component))).toEqual(new Set(JOBS.filter((task) => task !== "scheduled_mails")));
     // Der Kontoabruf ohne fällige Verbindung hat nichts zu melden, läuft aber sichtbar
     expect(ende.find((z) => z.component === "bank_sync")).toMatchObject({ msg: "Kontoabruf: fertig", ok: true });
     expect(debug.lines.find((z) => z.component === "bank_sync" && z.msg === "Kontoabruf: gestartet")).toBeDefined();
@@ -154,6 +189,15 @@ describe("Scheduler", () => {
     for (const davor of [jobs.runDueBankSyncs, jobs.runDueFintsSyncs, jobs.runDueVividSyncs, automatischZuordnen, runDuePspSyncs])
       expect(davor).toHaveBeenCalledBefore(jobs.runDueMomentaufnahme);
     expect(jobs.runDueMomentaufnahme).toHaveBeenCalledOnce();
+  });
+
+  it("sucht stündlich nach Zustellberichten und nennt im Log nur ihre Zahl (#4222)", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    jobs.runDueBounceCheck.mockResolvedValueOnce({ found: 2 });
+    await scheduler.runScheduledJobs();
+    expect(jobs.runDueBounceCheck).toHaveBeenCalledOnce();
+    expect(log.mock.calls).toContainEqual(["Zustellberichte: 2 Empfänger nicht erreicht"]);
+    log.mockRestore();
   });
 
   it("bestätigt die USt-IdNrn. vor der Fristen-Erinnerung und erinnert auch nach einem Fehler dabei", async () => {

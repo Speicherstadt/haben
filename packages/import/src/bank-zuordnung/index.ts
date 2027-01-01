@@ -8,6 +8,8 @@ export {
   sameHeader,
   sampleValue,
   suggestBankMapping,
+  unassignedDirection,
   type BankCsvFile,
 } from "./lesen.ts";
+export { FEHLERZEILEN_EINZELN } from "../hinweise.ts";
 export { bankMappingProblem, parseMappedStatement, type MappedRow, type MappedStatement } from "./parse.ts";

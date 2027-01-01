@@ -69,6 +69,20 @@ beforeEach(() => {
   for (const fn of Object.values(aufrufe)) fn.mockReset().mockResolvedValue({ ok: true });
 });
 
+describe("Gelernte Kostenstellen im Formular (#4522)", () => {
+  const stelle = (id: string, dimension: string) => ({ id, code: id, name: id, dimension, archivedAt: null });
+  const kostenstellen = [stelle("laden", "kost1"), stelle("werkstatt", "kost1"), stelle("umbau", "kost2")];
+  const angebot = { ...optionen, kostenstellen, kostenVorgabe: { kost1Id: "werkstatt", kost2Id: null } } as unknown as Optionen;
+
+  it("stehen statt der Vorgabe des Kontos da, und eine andere Wahl bleibt", () => {
+    const rendern = hook({ direct: { kind: "kategorie", kosten: { kost1: ["laden"], kost2: ["umbau"] } } }, transaction, angebot);
+    expect(rendern().wahl.kostenZumBuchen).toEqual({ kost1Id: "laden", kost2Id: "umbau" });
+    const { kosten } = rendern().wahl;
+    kosten.onChange({ ...kosten.wert, kost1Id: null });
+    expect(rendern().wahl.kostenZumBuchen).toEqual({ kost1Id: null, kost2Id: "umbau" });
+  });
+});
+
 describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeigt, und den Rest, den der Knopf nennt (haben#3790)", () => {
   it.each([
     ["Rechnung zuordnen", treffer({}), undefined, { kind: "invoice", invoiceId: "r" }],
@@ -104,15 +118,11 @@ describe("Jede Buchung aus dem Panel schickt den offenen Betrag mit, den es zeig
     expect(aufrufe.restFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ ...ziel, transactionId: "t", offen: 9_000 }) });
   });
 
-  it("Skonto erhalten: Bei einem Ausgang sind Umsatz und Rest negativ, wie auf dem Server", async () => {
+  it.each(["skontoErhalten", "nachlassDritter"] as const)("%s: Bei einem Ausgang sind Umsatz und Rest negativ, wie auf dem Server", async (rest) => {
     const beleg = { type: "document", id: "b", number: "L-1", date: "2026-10-01", open: -11_900, partyName: "Codewerk" };
-    await panel({ suggestions: [{ item: beleg, amount: -9_000 }] }, undefined, { ...transaction, amount: -10_000, open: -9_000 }).rest.bookRest(
-      "skontoErhalten",
-    );
+    await panel({ suggestions: [{ item: beleg, amount: -9_000 }] }, undefined, { ...transaction, amount: -10_000, open: -9_000 }).rest.bookRest(rest);
     const target = { kind: "document", documentId: "b" };
-    expect(aufrufe.restFn).toHaveBeenCalledExactlyOnceWith({
-      data: expect.objectContaining({ target, rest: "skontoErhalten", offen: -9_000, restBetrag: -2_900 }),
-    });
+    expect(aufrufe.restFn).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ target, rest, offen: -9_000, restBetrag: -2_900 }) });
   });
 });
 

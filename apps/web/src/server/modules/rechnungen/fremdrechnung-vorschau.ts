@@ -128,8 +128,8 @@ async function buchungenDer(tx: Tx, { beleg, corrects, description, hinweis }: U
   const buchungen: Posting[] = await rechnungsBuchungen(tx, invoice, beleg.totals, beleg.company, corrects, description, zugeordnet?.positionen);
   buchungen.push(...(await umbuchungen(tx, gedacht, beleg)));
   const angezeigt: UebernahmeBuchung[] = [];
-  for (const { date, description: titel, lines: zeilen } of buchungen) {
-    const gesperrt = await datumGesperrt(tx, beleg.company, date);
+  for (const { date, description: titel, lines: zeilen, zurAltbuchung } of buchungen) {
+    const gesperrt = await datumGesperrt(tx, beleg.company, date, zurAltbuchung);
     if (gesperrt) return { problem: gesperrt };
     angezeigt.push({ datum: date, titel, zeilen: await vorschauZeilen(tx, beleg.company, date, "invoice", zeilen) });
   }

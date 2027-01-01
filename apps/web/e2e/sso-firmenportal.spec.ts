@@ -1,5 +1,7 @@
+import { rmSync, writeFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import { PORTAL_ANSTEHEND } from "./sso-helfer.ts";
 import { warteAufHydrierung } from "./warten.ts";
 
 /*
@@ -186,6 +188,45 @@ test("Firmenportal: Logos jeder Form bleiben in ihrer Kachel, skaliert wie in Ha
     expect(await kanten(page, ".fuss .btn"), `${width}px`).toEqual({ zeichen: 0, ueberschrift: 0, kachel: 0, knopf: 0 });
   }
   await ohneVerstoesse(page);
+  await page.context().close();
+});
+
+test("Firmenportal: überfällige Rechnungen und nächste Frist, nur bei den eigenen Firmen (#4220)", async ({ browser }) => {
+  const angabe = (ueberfaelligeRechnungen: number, name: string, tag: string) => ({
+    stand: new Date().toISOString(),
+    ueberfaelligeRechnungen,
+    naechsteFrist: { name, tag },
+  });
+  const angaben = {
+    "https://west.example.de": angabe(3, "Umsatzsteuer-Voranmeldung Dezember 2026", "2999-01-11"),
+    "https://klein.example.de": angabe(41, "Gewerbesteuererklärung 2025", "2999-02-28"),
+  };
+  const page = await portalAnmelden(browser, "haben-west-inhaber, haben-ost-inhaber");
+  await page.waitForURL(`${PORTAL}/`);
+  // Ohne die Datei steht nur der Name da
+  await expect(firmen(page).nth(0)).toHaveText("AAtelier West");
+  try {
+    writeFileSync(PORTAL_ANSTEHEND, JSON.stringify(angaben));
+    // Das laufende Firmenportal liest die Datei alle paar Sekunden
+    await expect(async () => {
+      await page.reload();
+      await expect(page.getByText("3 Rechnungen überfällig")).toBeVisible({ timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.getByText("Nächste Frist am 11.01.2999: Umsatzsteuer-Voranmeldung Dezember 2026")).toBeVisible();
+    // Was im Link zu sehen ist, steht auch in seinem Namen (WCAG 2.5.3), der Name der Firma zuerst
+    await expect(firmen(page).nth(0)).toHaveAccessibleName(/^Atelier West 3 Rechnungen überfällig Nächste Frist am 11\.01\.2999: .* Stand /);
+    await expect(firmen(page).nth(1)).toHaveAccessibleName("Bäckerei Ost");
+    const html = await page.content();
+    for (const fremd of ["Kanzlei Klein", "klein.example.de", "41 Rechnungen", "Gewerbesteuer"]) expect(html).not.toContain(fremd);
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 812 });
+      await ohneVerstoesse(page);
+      expect(await kanten(page, ".fuss .btn"), `${width}px`).toEqual({ zeichen: 0, ueberschrift: 0, kachel: 0, knopf: 0 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBe(0);
+    }
+  } finally {
+    rmSync(PORTAL_ANSTEHEND, { force: true });
+  }
   await page.context().close();
 });
 

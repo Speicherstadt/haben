@@ -11,13 +11,24 @@ import { Leistung } from "./-beleg-weitere-angaben.tsx";
 import { Bezahlung } from "./-beleg-bezahlung.tsx";
 import { BelegUmsaetze } from "./-beleg-umsaetze.tsx";
 import type { UmsatzAmBeleg } from "./-beleg-umsatz.ts";
+import { firmaImFormular } from "./-beleg-vorsteuer.ts";
 import { BelegUmsatzsteuer } from "../../../components/BelegUmsatzsteuer.tsx";
 
 /**
  * Erste Karte des Belegformulars (#1975): Lieferant und Rechnungsnummer, Belegdatum und Leistung, Fälligkeit und Bezahlung,
  * Umsatzsteuer; die Kontierung steht in den Positionen, Seltenes in den Abschnitten darunter
  */
-export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data: Detail; onZuordnen?: (umsatz: UmsatzAmBeleg) => void }) {
+export function Belegdaten({
+  f,
+  data,
+  datum,
+  onZuordnen,
+}: {
+  f: DocumentFormState;
+  data: Detail;
+  datum: string | null;
+  onZuordnen?: (umsatz: UmsatzAmBeleg) => void;
+}) {
   const { fieldsDisabled, invoiceNumber, setInvoiceNumber, documentDate, setDocumentDate, touch } = f;
   return (
     <fieldset className="card" disabled={fieldsDisabled} style={{ margin: 0 }} aria-describedby={extractionSource(data, f.running) ? SOURCE_ID : undefined}>
@@ -53,6 +64,8 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
             </>
           }
           className="bd-datum"
+          hint={datum}
+          announceHint
         >
           {(control) => <DatumFeld {...control} data-fund="documentDate" value={documentDate} onChange={touch(setDocumentDate)} disabled={fieldsDisabled} />}
         </Field>
@@ -69,7 +82,13 @@ export function Belegdaten({ f, data, onZuordnen }: { f: DocumentFormState; data
         </Field>
         <Bezahlung f={f} data={data} />
         <BelegUmsaetze f={f} data={data} onZuordnen={onZuordnen} />
-        <BelegUmsatzsteuer value={f.reverseCharge} onChange={f.chooseReverseCharge} looksLikeReverseCharge={f.looksLikeReverseCharge} />
+        <BelegUmsatzsteuer
+          value={f.reverseCharge}
+          onChange={f.chooseReverseCharge}
+          looksLikeReverseCharge={f.looksLikeReverseCharge}
+          // Wie am Tag der Leistung; mit Vorsteuer gebucht bleibt es bei der Erklärung mit Abzug
+          kleinunternehmer={firmaImFormular(data, f).kleinunternehmer && !(data.document.lockedAt && data.document.vorsteuerAbzug)}
+        />
         <Referenzen referenzen={data.referenzen} />
       </EditorHeaderGrid>
     </fieldset>
@@ -109,6 +128,7 @@ const SOURCE_ID = "beleg-ausgelesen";
 
 /** Woher die Felder kommen: „mit KI ausgelesen am 05.11.“; von Hand erfasst und während der Auslesung nichts */
 function extractionSource(data: Detail, running: boolean): string | null {
+  if (data.selfBillingNumber) return "von Haben geschrieben";
   const { extractedBy } = data.document;
   if (!extractedBy || extractedBy === "manuell" || running) return null;
   const woher = extractedBy === "ki" ? "mit KI" : `aus ${extractedBy === "zugferd" ? "ZUGFeRD" : "XRechnung"}`;

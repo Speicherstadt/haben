@@ -63,9 +63,9 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    Belege hochladen, E-Rechnungen direkt und PDFs per KI auslesen, prüfen und buchen; dazu Pauschalen, Kasse und Anlagen.
+    Belege hochladen, E-Rechnungen direkt und PDFs per KI auslesen, prüfen und buchen; dazu Pauschalen, Fahrtenbuch, Kasse und Anlagen.
 
-    [Belege bezahlen](belege-bezahlen.md) · [Pauschalen](pauschalen.md) · [Kassenbuch](kasse.md) · [Anlagen und AfA](anlagen.md)
+    [E-Mail](belege-email.md) · [Belege bezahlen](belege-bezahlen.md) · [Ausland](belege-ausland.md) · [Dauerbelege](belege-dauerbelege.md) · [Bewirtung](belege-bewirtung.md) · [Pauschalen](pauschalen.md) · [Fahrtenbuch](fahrtenbuch.md) · [Kassenbuch](kasse.md) · [Anlagen und AfA](anlagen.md)
 
 - :material-bank-outline:{ .lg .middle } **[Bank](bank.md)**
 
@@ -93,7 +93,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     ---
 
-    EÜR, offene Posten, BWA, Liquidität und Verträge; DATEV-Export für die Kanzlei und Jahresarchiv für die Aufbewahrung.
+    EÜR, offene Posten, BWA, Planung, Liquidität und Verträge; DATEV-Export für die Kanzlei und Jahresarchiv für die Aufbewahrung.
 
     [DATEV-Export und Jahresarchiv](exporte.md) · [BWA](bwa.md) · [Liquidität](liquiditaet.md)
 
@@ -103,7 +103,7 @@ Den Rundgang in Bildern gibt die [Startseite](index.md). Hier der Einstieg je Be
 
     Mitarbeiter monatlich abrechnen, Lohnsteuer-Anmeldung per ELSTER, Buchungen im Journal.
 
-    [Plan und offene Punkte](lohn-plan.md)
+    [Monat abrechnen](lohn-abrechnung.md) · [Lohnsteuer-Anmeldung](lohn-steueranmeldung.md) · [SV-Meldeportal](lohn-sv.md)
 
 - :material-domain:{ .lg .middle } **[Rechtsformen](gmbh.md)**
 

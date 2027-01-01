@@ -1,4 +1,10 @@
+import { formatLongDate } from "../src/lib/format.ts";
+import { receiptJpeg } from "./belegbild.ts";
+import { nettoEintragen } from "./beleg-positionen.ts";
+import { waehleKategorie } from "./kategorie.ts";
+import { bezeichnungFeld } from "./positionen.ts";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -7,11 +13,11 @@ import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { sampleDocument } from "../../../packages/dokumente/src/samples.ts";
 import { day } from "./daten.ts";
-import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
+import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, enterFreeText, kontaktAnlegen, kundeWaehlen } from "./einrichtung.ts";
 import { databaseUrlFuer } from "./durchlaeufe.ts";
 import { datei, formularOeffnen, fremdesPdf, uebernehmen } from "./fremdrechnung-formular.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
-import { gehe } from "./warten.ts";
+import { abgearbeitet, gehe } from "./warten.ts";
 
 /**
  * Eigener Durchlauf zur Karte „Zu übernehmen“, damit fremdrechnung unter der Grenze der Dauer bleibt (e2e/dauern.ts): PDFs,
@@ -272,7 +278,7 @@ test("Zu übernehmen: ein Fremdsystem liefert über die REST-API ein, die Angabe
     await gehe(page, "/rechnungen");
     const karte = page.getByRole("region", { name: "Zu übernehmen" });
     await expect(karte.getByText("REST-API · Webshop-Anbindung")).toBeVisible();
-    await karte.getByRole("button", { name: "Übernehmen API-1" }).click();
+    await karte.getByRole("button", { name: /^Übernehmen .*API-1/ }).click();
     await expect(page.getByText("Über die REST-API (Webshop-Anbindung):")).toContainText("Rechnung-API-1.pdf");
     await expect(page.getByLabel("Rechnungsnummer")).toHaveValue("API-1");
     await expect(page.getByLabel("Netto 1 (€)")).toHaveValue("100,00");
@@ -306,8 +312,8 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
               buyer: kaeufer,
               lines: [{ description: "Bestellung", quantity: 1000, unit: "Stk.", unitPrice: 2_513, taxRate: 1900 }],
             }),
-            issueDate: day(-3),
-            dueDate: day(11),
+            issueDate: nummer === "EI-1" ? day(-3) : day(52),
+            dueDate: nummer === "EI-1" ? day(11) : day(66),
             serviceFrom: day(-3),
             serviceTo: day(-3),
           })
@@ -319,12 +325,21 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
 
     await gehe(page, "/rechnungen");
     const karte = page.getByRole("region", { name: "Zu übernehmen" });
-    await karte.getByRole("button", { name: "Alle eindeutigen übernehmen" }).click();
-    // Wie beim Festschreiben: Anzahl, Summe und je Rechnung Nummer, Kunde und Betrag; gebucht ist noch nichts
+    const alleEindeutigen = karte.getByRole("button", { name: "Alle eindeutigen übernehmen" });
     const dialog = page.getByRole("dialog", { name: "2 Ausgangsrechnungen übernehmen?" });
+    // Per Tastatur abgebrochen steht der Fokus wieder auf dem Knopf, nicht am Seitenanfang
+    await alleEindeutigen.press("Enter");
+    await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(alleEindeutigen).toBeFocused();
+
+    await alleEindeutigen.click();
+    // Wie beim Festschreiben: Anzahl, Summe und je Rechnung Nummer, Kunde und Betrag; gebucht ist noch nichts
     await expect(dialog).toContainText("59,80 €");
     await expect(dialog).toContainText(`EI-1 · ${kunde.name} · 19 % USt · 29,90 €`);
     await expect(dialog).toContainText("Eine weitere braucht das Formular");
+    await expect(dialog).toContainText(formatLongDate(day(52)));
     expect(await axeVerstoesse(page)).toEqual([]);
     expect(await sql`select count(*)::int as n from invoices where number like 'EI-%'`).toEqual([{ n: 0 }]);
     await dialog.getByRole("button", { name: "Übernehmen" }).click();
@@ -343,6 +358,275 @@ test("Zu übernehmen: „Alle eindeutigen übernehmen“ übernimmt nach der Rü
     await expect(karte.getByText("1 offen")).toBeVisible();
     expect(pageErrors).toEqual([]);
   });
+});
+
+const alsPdf = (name: string, buffer: Buffer) => ({ name, mimeType: "application/pdf", buffer });
+
+/** Dateien auf die Dateiauswahl ziehen und dort ablegen */
+async function hineinziehen(dateien: { name: string; buffer: Buffer }[]): Promise<void> {
+  const dataTransfer = await page.evaluateHandle(
+    (inhalt) => {
+      const transfer = new DataTransfer();
+      for (const { name, base64 } of inhalt) {
+        const bytes = Uint8Array.from(atob(base64), (zeichen) => zeichen.charCodeAt(0));
+        transfer.items.add(new File([bytes], name, { type: "application/pdf" }));
+      }
+      return transfer;
+    },
+    dateien.map(({ name, buffer }) => ({ name, base64: buffer.toString("base64") })),
+  );
+  await page.locator(".file-picker").dispatchEvent("drop", { dataTransfer });
+}
+
+test("Ausgangsrechnung hochladen: mehrere auf einmal warten unter „Zu übernehmen“, gebucht ist nichts (#4170)", async () => {
+  await mitDatenbank(async (sql) => {
+    await sql`delete from inbox_outgoing`;
+    const rechnungen = async () => (await sql`select count(*)::int as n from invoices`)[0]!.n as number;
+    const vorher = await rechnungen();
+    const ohneXml = await fremdesPdf(page, "UP-1");
+    // EI-1 ist im Test davor übernommen worden
+    const vergeben = Buffer.from((await buildEInvoice(sampleDocument({ number: "EI-1" }))).pdf);
+    await formularOeffnen(page);
+    const karte = page.getByRole("region", { name: "Ausgangsrechnung hochladen" });
+    const auswahl = page.locator("input[type=file]");
+
+    await auswahl.setInputFiles(Array.from({ length: 51 }, (_, n) => alsPdf(`${n}.pdf`, ohneXml)));
+    await expect(karte.getByRole("alert")).toContainText("Höchstens 50 Dateien auf einmal; gewählt sind 51.");
+
+    await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("kein.pdf", Buffer.from("kein PDF")), alsPdf("EI-1.pdf", vergeben)]);
+    await expect(karte.getByRole("status")).toContainText("2 von 3 Dateien warten unter „Zu übernehmen“. Gebucht ist noch nichts.");
+    await expect(karte.getByText("Abgelehnt")).toBeVisible();
+    await expect(karte.getByText("Nummer gibt es schon")).toBeVisible();
+    const liste = page.getByRole("region", { name: "Zu übernehmen" });
+    await expect(liste.getByText("2 offen")).toBeVisible();
+    expect(await rechnungen()).toBe(vorher);
+    expect(await axeVerstoesse(page)).toEqual([]);
+
+    const groesse = page.viewportSize()!;
+    await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 375, height: 812 });
+    expect(await axeVerstoesse(page)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.emulateMedia({ colorScheme: null, reducedMotion: null });
+    await page.setViewportSize(groesse);
+
+    await hineinziehen([
+      { name: "scan.pdf", buffer: ohneXml },
+      { name: "neu.pdf", buffer: await fremdesPdf(page, "UP-2") },
+    ]);
+    await expect(karte.getByText("wartet schon")).toBeVisible();
+    await expect(liste.getByText("3 offen")).toBeVisible();
+
+    // Eine hineingezogene Nicht-PDF-Datei lässt das Formular der vorher gewählten nicht stehen
+    await auswahl.setInputFiles([alsPdf("UP-3.pdf", await fremdesPdf(page, "UP-3"))]);
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+    await hineinziehen([{ name: "foto.png", buffer: Buffer.from("kein PDF") }]);
+    await expect(karte.getByRole("alert")).toContainText("foto.png: Ausgangsrechnungen übernimmt Haben nur als PDF oder E-Rechnung (XML).");
+    await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeHidden();
+
+    // Eine Antwort, die nach einer neuen Auswahl kommt, zählt nicht mehr
+    let lesen = () => {};
+    const liest = new Promise<void>((resolve) => (lesen = resolve));
+    let erste = true;
+    await page.route("**/_serverFn/**", async (route) => {
+      const warten = route.request().method() === "POST" && erste;
+      if (warten) erste = false;
+      if (warten) await liest;
+      await route.continue();
+    });
+    await auswahl.setInputFiles([alsPdf("spaet.pdf", await fremdesPdf(page, "UP-4"))]);
+    await expect.poll(() => erste).toBe(false);
+    await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("scan3.pdf", ohneXml)]);
+    await expect(karte.getByRole("status")).toContainText("unter „Zu übernehmen“");
+    const antwort = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("_serverFn"));
+    lesen();
+    await (await antwort).finished();
+    await page.unroute("**/_serverFn/**");
+    await expect(page.getByText("spaet.pdf")).toHaveCount(0);
+
+    // Während des Hochladens abgelegt: Der Browser darf die Datei nicht öffnen
+    let weiter = () => {};
+    const gehalten = new Promise<void>((resolve) => (weiter = resolve));
+    await page.route("**/_serverFn/**", async (route) => {
+      if (route.request().method() === "POST") await gehalten;
+      await route.continue();
+    });
+    await auswahl.setInputFiles([alsPdf("scan.pdf", ohneXml), alsPdf("scan2.pdf", ohneXml)]);
+    await expect(auswahl).toBeDisabled();
+    const abgefangen = await page
+      .locator(".file-picker")
+      .evaluate((flaeche) => ["dragover", "drop"].map((art) => !flaeche.dispatchEvent(new DragEvent(art, { bubbles: true, cancelable: true }))));
+    weiter();
+    await expect(auswahl).toBeEnabled();
+    await page.unroute("**/_serverFn/**");
+    expect(abgefangen).toEqual([true, true]);
+
+    // Eine hochgeladene öffnet im Formular wie jede andere
+    await liste.getByRole("button", { name: "Übernehmen scan" }).click();
+    await expect(page.getByText("Hochgeladen:")).toContainText("scan.pdf");
+    expect(pageErrors).toEqual([]);
+  });
+});
+
+test("Eine reine E-Rechnung als XML übernehmen: Darstellung statt PDF, die Datei bleibt, wie sie ist (#4203)", async () => {
+  const xml = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url));
+  await formularOeffnen(page);
+  await page.locator("input[type=file]").setInputFiles({ name: "hosting.xml", mimeType: "application/xml", buffer: xml });
+  await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await expect(page).toHaveURL(/\/rechnungen\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+  await expect(page.getByRole("link", { name: "PDF herunterladen" })).toHaveCount(0);
+  const herunterladen = page.waitForEvent("download");
+  await page.getByRole("link", { name: "XML herunterladen" }).click();
+  expect(readFileSync(await (await herunterladen).path())).toEqual(xml);
+  expect(await axeVerstoesse(page)).toEqual([]);
+});
+
+test("Reine E-Rechnung: in „Zu übernehmen“ ansehen, in der Liste direkt herunterladen (#4203)", async () => {
+  const fixture = readFileSync(new URL("../src/test-fixtures/erechnung/cii-prefixes.xml", import.meta.url), "utf8");
+  const xml = (nummer: string) => ({ name: `${nummer}.xml`, mimeType: "application/xml", buffer: Buffer.from(fixture.replace("RE-2026/0815", nummer)) });
+  await mitDatenbank(async (sql) => {
+    await sql`delete from inbox_outgoing`;
+  });
+  await formularOeffnen(page);
+  await page.locator("input[type=file]").setInputFiles([xml("XR-1"), xml("XR-2")]);
+  const liste = page.getByRole("region", { name: "Zu übernehmen" });
+  await expect(liste.getByText("2 offen")).toBeVisible();
+  await liste.getByRole("button", { name: "Weitere Aktionen zu XR-1" }).click();
+  await page.getByRole("menuitem", { name: "Ansehen" }).click();
+  const fenster = page.getByRole("dialog", { name: "E-Rechnung XR-1" });
+  await expect(fenster.getByRole("region", { name: "E-Rechnung", exact: true })).toContainText("Netzwerk Hosting GmbH");
+  expect(await axeVerstoesse(page)).toEqual([]);
+  await fenster.getByRole("button", { name: "Schließen" }).click();
+  await expect(fenster).toHaveCount(0);
+
+  // Sofort die nächste Zeile, während das alte Fenster noch hinausfährt; dann während des Ladens schließen: Die späte Antwort öffnet es nicht wieder
+  let freigeben = () => {};
+  const warten = new Promise<void>((resolve) => {
+    freigeben = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    if (route.request().headers()["content-type"]?.startsWith("multipart/")) await warten;
+    await route.continue();
+  });
+  await liste.getByRole("button", { name: "Weitere Aktionen zu XR-2" }).click();
+  await page.getByRole("menuitem", { name: "Ansehen" }).click();
+  const zweites = page.getByRole("dialog", { name: "E-Rechnung XR-2" });
+  await expect(zweites.getByRole("status")).toHaveText("Vorschau wird geladen …");
+  await zweites.getByRole("button", { name: "Schließen" }).click();
+  // Auch aus dem Dokument, nicht nur unsichtbar
+  await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+  const antwort = page.waitForResponse((r) => r.request().headers()["content-type"]?.startsWith("multipart/") ?? false);
+  freigeben();
+  await (await antwort).finished();
+  await abgearbeitet(page, 50);
+  await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+  await page.unroute("**/_serverFn/**");
+
+  // Die im Test davor übernommene Rechnung steht in der Liste mit einem direkten Knopf für ihre Datei
+  await page.goto("/rechnungen");
+  const herunterladen = page.waitForEvent("download");
+  await page.getByRole("link", { name: /^XML herunterladen: RE-2026\/0815/ }).click();
+  expect(readFileSync(await (await herunterladen).path(), "utf8")).toBe(fixture);
+});
+
+test("Auffällige Tage am Beleg und beim Festschreiben einer Rechnung (#4416)", async ({ browser }) => {
+  await gehe(page, "/belege");
+  await page
+    .locator("input[type=file][multiple]")
+    .setInputFiles([{ name: "daten.jpg", mimeType: "image/jpeg", buffer: await receiptJpeg(browser, "Mobilfunk") }]);
+  await page
+    .getByRole("link", { name: /daten\.jpg/ })
+    .first()
+    .click();
+  await page.getByLabel("Lieferant", { exact: true }).fill("Mobilfunk");
+  await page.getByLabel("Rechnungsnummer").fill("MF-4416");
+  const tag = page.getByLabel("Belegdatum", { exact: true });
+  await tag.fill("2006-05-01");
+  await expect(tag).toHaveAccessibleDescription(/1\. Mai 2006/);
+  await waehleKategorie(page.getByLabel("Kategorie"), "telefon");
+  await nettoEintragen(page, "38,57");
+  await page.locator(".page-head").getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("heading", { name: "Mobilfunk" })).toBeVisible();
+  await gehe(page, "/belege");
+  const zeile = page.getByRole("link", { name: /MF-4416/ }).first();
+  await expect(zeile).toBeVisible();
+  await expect(zeile).toContainText("Datum prüfen");
+  await expect(zeile).not.toContainText("Zu prüfen");
+  await zeile.click();
+  const formular = page.locator("#beleg-form");
+  await expect(formular).toBeVisible();
+  await expect(tag).toHaveAccessibleDescription(/1\. Mai 2006/);
+  const buchen = page.getByRole("button", { name: "Buchen", exact: true });
+  await buchen.click();
+  const dialog = page.getByRole("dialog", { name: "Beleg buchen?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("1. Mai 2006");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await tag.fill(day(45));
+  await buchen.click();
+  await expect(dialog).toContainText(formatLongDate(day(45)));
+  await dialog.getByRole("button", { name: "Buchen", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".page-head").getByRole("button", { name: "Buchen", exact: true })).toHaveCount(0);
+
+  await gehe(page, "/rechnungen/neu");
+  await kundeWaehlen(page, KUNDE);
+  await page.getByLabel("Rechnungsdatum").fill(day(65));
+  await enterFreeText(bezeichnungFeld(page, 1), "Beratung");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("90,00");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  const frage = page.getByRole("dialog", { name: "Rechnung festschreiben?" });
+  await expect(frage).toBeVisible();
+  await expect(frage).toContainText(formatLongDate(day(65)));
+  await frage.getByRole("button", { name: "Festschreiben" }).click();
+  await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible({ timeout: 30000 });
+});
+
+test("Über die API gemeldeter Versand: Nach dem Übernehmen ist die Rechnung als versendet markiert (#4536)", async () => {
+  await gehe(page, "/einstellungen?bereich=ki");
+  const zugang = page.getByLabel("Zugang für KI-Assistenten und API einschalten");
+  if (!(await zugang.isChecked())) await zugang.click();
+  await expect(zugang).toBeChecked();
+  const form = page.getByRole("form", { name: "Neues Token" });
+  await form.getByLabel("Name").fill("Webshop");
+  const rechte = form.getByRole("group", { name: "Rechte" });
+  await rechte.getByRole("group", { name: "KI-Assistent (MCP)" }).getByRole("button", { name: "Aus" }).click();
+  await rechte.getByText("Weitere Rechte", { exact: true }).click();
+  await rechte.getByRole("checkbox", { name: /rechnungen:extern/ }).check();
+  await sitzungAuffrischen("fremdrechnung-eingang");
+  await form.getByRole("button", { name: "Token anlegen" }).click();
+  const headers = { Authorization: `Bearer ${await page.getByLabel(/Token für „Webshop“/).inputValue()}` };
+
+  const eingeliefert = await page.request.post("/api/v1/rechnungen/extern", {
+    headers,
+    multipart: { datei: { name: "Rechnung-VS-1.pdf", mimeType: "application/pdf", buffer: await fremdesPdf(page, "VS-1") } },
+  });
+  expect(eingeliefert.status()).toBe(201);
+  const { id } = (await eingeliefert.json()) as { id: string };
+  const gemeldet = await page.request.post(`/api/v1/rechnungen/extern/${id}/versendet`, { headers, data: { sentOn: day(-1), sentChannel: "post" } });
+  expect(gemeldet.status()).toBe(200);
+
+  await gehe(page, "/rechnungen");
+  await page
+    .getByRole("region", { name: "Zu übernehmen" })
+    .getByRole("button", { name: /^Übernehmen .*VS-1/ })
+    .click();
+  await expect(page.getByRole("form", { name: "Angaben zur Rechnung" })).toBeVisible();
+  await angabenEintragen("VS-1");
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+
+  const bereich = page.getByRole("region", { name: "Versand" });
+  await expect(bereich).toContainText("Als versendet markiert");
+  await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
 });
 
 test("Keine Seitenfehler im ganzen Durchlauf", () => {

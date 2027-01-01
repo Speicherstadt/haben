@@ -22,7 +22,7 @@ export function CreateDunningDialog({ draft, form, changed, onConfirm, onClose }
       confirmLabel={`${label} erstellen`}
       facts={[
         { label: belegartWorte(draft.invoice.documentType).wort, value: draft.invoice.number },
-        { label: "Kunde", value: draft.invoice.customer },
+        { label: "Kunde", value: draft.invoice.customerLabel },
         { label: "Neue Zahlungsfrist", value: formatDate(form.dueDate) },
         { label: "Zu zahlen", value: formatEuro(form.amounts.total), strong: true },
       ]}

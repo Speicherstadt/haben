@@ -1,5 +1,6 @@
-import { belegartWorte, discountedSelection, discountFromColumns, negateDiscount } from "@haben/core";
+import { belegartWorte, discountedSelection, discountFromColumns, KORREKTUR_MIT_KAUTION, negateDiscount } from "@haben/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { sperreEigeneKonten } from "../../db/eigene-konten-sperre.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
 import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
@@ -9,13 +10,14 @@ import { remainingLines } from "./correction-remainder.ts";
 import { originalProblem, reductionProblem } from "./correction-checks.ts";
 import type { CorrectionSelection, LineInput } from "./draft-schema.ts";
 import { copyInvoiceAttachments } from "./attachments.ts";
+import { nachfolgeFormat } from "./fremdrechnung-original.ts";
 import { insertDraft, lineInputOf } from "./invoice-drafts.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { finalizeDraft } from "./invoice-finalize.ts";
 import { sameTaxRows, storeInvoiceTaxes } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { circleContact, circleFor, countsPerCustomer, lockNumbering } from "./number-counter.ts";
-import { referenceColumns } from "./order-references.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { lockQuotes, quotesTouching } from "./quote-billing.ts";
 import { OHNE_UMSATZSTAND } from "./umsatzgrenze.ts";
 import { invoiceWrittenOff } from "./zahlungsstand.ts";
@@ -143,6 +145,8 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           .orderBy(asc(schema.invoiceLines.position))
       : [];
     await prepareCostCenterCodes(tx, [...lines, ...correctionLines]);
+    // Alle Konten vor dem ersten Storno: Ab dessen Audit-Eintrag sperrte das zweite Konto zu spät (#4361)
+    await sperreEigeneKonten(tx, [...lines, ...correctionLines]);
     const stornoOf = async (target: Invoice, targetLines: InvoiceLine[]) => {
       const draft = await insertDraft(
         tx,
@@ -152,12 +156,12 @@ export async function cancelInvoice(actor: string, id: string, today: string): P
           serviceFrom: target.serviceFrom,
           serviceTo: target.serviceTo,
           paymentTermDays: 0,
-          format: target.format,
+          format: await nachfolgeFormat(tx, target),
           note: "",
           propertyRetention: target.propertyRetention,
           groupedNumbering: target.groupedNumbering,
           // Storno und Korrektur beziehen sich auf dieselbe Bestellung und Lieferung wie die Rechnung (#389, #913)
-          ...referenceColumns(target),
+          ...referenzWerte(target),
           deliveryAddress: target.deliveryAddress,
           taxTreatment: target.taxTreatment,
           exemptionReason: target.exemptionReason,
@@ -199,6 +203,7 @@ function correctionItems(invoice: Invoice, lines: InvoiceLine[], ids?: string[])
 export async function createCorrection(actor: string, id: string, today: string, selection?: CorrectionSelection): Promise<Invoice> {
   return withActor(actor, async (tx) => {
     const { invoice, lines } = await finalOriginal(tx, id);
+    if (lines.some((line) => line.kaution)) throw new InvoiceError(`${KORREKTUR_MIT_KAUTION}.`);
     const items =
       selection?.kind === "rest" ? { lines: await remainingLines(invoice, tx), discount: null } : correctionItems(invoice, lines, selection?.lineIds);
     const draft = await insertDraft(
@@ -209,13 +214,13 @@ export async function createCorrection(actor: string, id: string, today: string,
         serviceFrom: invoice.serviceFrom,
         serviceTo: invoice.serviceTo,
         paymentTermDays: 0,
-        format: invoice.format,
+        format: await nachfolgeFormat(tx, invoice),
         note: "",
         propertyRetention: invoice.propertyRetention,
         groupedNumbering: invoice.groupedNumbering,
         // Die Anhänge kommen mit, ob sie ins XML gehen, auch
         attachmentsInEInvoice: invoice.attachmentsInEInvoice,
-        ...referenceColumns(invoice),
+        ...referenzWerte(invoice),
         deliveryAddress: invoice.deliveryAddress,
         taxTreatment: invoice.taxTreatment,
         exemptionReason: invoice.exemptionReason,

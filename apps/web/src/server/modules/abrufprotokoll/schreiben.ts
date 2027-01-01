@@ -1,6 +1,6 @@
 import { withActor } from "../../db/actor.ts";
 import { schema } from "../../db/index.ts";
-import type { AbrufBezug, AbrufErgebnis } from "../../../lib/abrufprotokoll.ts";
+import type { AbrufBezug, AbrufErgebnis, AbrufKonto } from "../../../lib/abrufprotokoll.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { type AbrufBewertung, type AbrufLaufStamm, bereinigeMeldung } from "./bewerten.ts";
 
@@ -13,6 +13,18 @@ export interface AbrufLaufEintrag extends AbrufLaufStamm {
   geaenderteKurse?: number;
   meldung?: string | null;
   bezug?: AbrufBezug[];
+}
+
+/** Konten, die ein Lauf abrufen soll und laut seinem Bezug nicht geholt hat */
+export function nichtGeholteKonten(konten: readonly AbrufKonto[], bezug: readonly AbrufBezug[]): AbrufKonto[] {
+  const geholt = new Set(bezug.flatMap((b) => (b.art === "konto" ? [b.kontoId] : [])));
+  return konten.filter((k) => !geholt.has(k.kontoId));
+}
+
+/** Bezug mit den Konten, die der Lauf nicht geholt hat; ein ganz gelungener Lauf hat keine */
+function bezugMitOffenen({ ergebnis, konten = [], bezug = [] }: AbrufLaufEintrag): AbrufBezug[] {
+  if (ergebnis === "ok" || ergebnis === "nichts_neu") return bezug;
+  return [...bezug, ...nichtGeholteKonten(konten, bezug).map(({ kontoId, kontoName }) => ({ art: "konto_offen" as const, kontoId, kontoName }))];
 }
 
 const zahl = (n: number | undefined) => Math.max(0, Math.trunc(n ?? 0));
@@ -37,7 +49,7 @@ export async function schreibeAbrufLauf(actor: string, eintrag: AbrufLaufEintrag
         neueKurse: zahl(eintrag.neueKurse),
         geaenderteKurse: zahl(eintrag.geaenderteKurse),
         meldung: meldung ?? (eintrag.ergebnis === "fehler" ? "Abruf fehlgeschlagen." : eintrag.ergebnis === "teilweise" ? "Teilweise übernommen." : null),
-        bezug: eintrag.bezug ?? [],
+        bezug: bezugMitOffenen(eintrag),
       }),
     );
   } catch (error) {

@@ -186,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Vorsteuer nach Leistungsdatum: Journal und Ne
     expect(await beideQuellen(monate)).toEqual({ journal: [616, 0], nebenbuecher: [616, 0] });
   });
 
-  // Bar oder privat bezahlt ist der Beleg mit der Buchung ausgeglichen (docs/umsatzsteuer.md, Vorsteuer Kz 66; belegbuchung.ts
+  // Bar oder privat bezahlt ist der Beleg mit der Buchung ausgeglichen (docs/umsatzsteuer-vorsteuer.md, Vorsteuer Kz 66; belegbuchung.ts
   // parkt deshalb nichts): gezahlt vor der Ausführung, also abziehbar im Monat der Zahlung (UStAE 15.3 Abs. 1 Satz 2).
   // Journal und Nebenbücher müssen denselben Monat nennen
   it("Journal als Quelle: privat bezahlt vor der Ausführung, Journal und Nebenbücher im selben Monat", async () => {

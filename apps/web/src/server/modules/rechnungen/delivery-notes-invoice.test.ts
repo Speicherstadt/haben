@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { kleinunternehmerGespeichertAm } from "../../db/test-protokoll.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
@@ -49,6 +50,14 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
         { id: crypto.randomUUID() },
       )
     ).confirmation;
+  /** Bestätigung zu einem angenommenen Angebot */
+  const ausAngebot = async (extra: Record<string, unknown>, lines = [SG] as unknown[]) => {
+    const kopf = { contactId, issueDate: "2026-10-01", validUntil: "2026-10-31", serviceFrom: null, serviceTo: null, note: "", lines };
+    const quote = await r.finalizeQuote(actor, (await r.createQuoteDraft(actor, { ...kopf, ...extra } as never)).id);
+    await r.setQuoteDecision(actor, quote.id, "angenommen");
+    await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
+    return (await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() })).confirmation;
+  };
   const geliefert = async (confirmationId: string, tag: string, lines: { position: number; quantity: number; detail?: string }[]) => {
     const draft = await r.createDeliveryNoteDraft(actor, confirmationId, tag, { deliveryDate: tag, lines: lines as never });
     return r.finalizeDeliveryNote(actor, draft.id);
@@ -94,6 +103,13 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '+49 941 123456', '198/113/10010', 'DE123456789', 'BY',
               'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank')`;
     contactId = await kunde("Nordwerk Software GmbH");
+  });
+
+  it("hängt den Fußtext aus dem Standard für Rechnungen an den Bezug auf die Lieferscheine (#4387)", async () => {
+    await sql`insert into text_blocks (id, name, kind, text, standard_fuer) values (gen_random_uuid(), 'Gruß', 'fuss', 'Viele Grüße', 'rechnung')`;
+    const note = await frei();
+    const invoice = await abrechnen(note.id);
+    expect(invoice.note).toBe(`Gemäß unserem Lieferschein ${note.number}.\n\nViele Grüße`);
   });
 
   it("fasst Lieferscheine zu zwei Bestätigungen zusammen; jede Position behält ihren Lieferschein", async () => {
@@ -163,6 +179,66 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     });
     const invoice = await fest(draft.id);
     expect(await xml(invoice.id)).toMatch(new RegExp(`<ram:DespatchAdviceReferencedDocument>\\s*<ram:IssuerAssignedID>${ls.number}<`));
+  });
+
+  describe("Referenzen BT-11 bis BT-19 (#688)", () => {
+    const vorgabe = () => sql`update contacts set buyer_order_reference = 'PO-VORGABE', contract_reference = 'V-VORGABE' where id = ${contactId}`;
+
+    it("übernimmt, was an allen Lieferscheinen gleich ist, und lässt weg, was sich unterscheidet", async () => {
+      const gemeinsam = { contractReference: "V-7", projectReference: "PRJ-7", invoicedObjectIdentifier: "DE-001", invoicedObjectScheme: "AVE" };
+      const a = await ausAngebot({ ...gemeinsam, tenderReference: "Los 1" });
+      const b = await ausAngebot({ ...gemeinsam, tenderReference: "Los 2" }, [KABEL]);
+      const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+      const ls2 = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 40_000 }]);
+      const draft = await abrechnen(ls1.id, ls2.id);
+      expect(draft).toMatchObject({ ...gemeinsam, tenderReference: null, buyerAccountingReference: null });
+      const inhalt = await xml((await fest(draft.id)).id);
+      expect(inhalt).toMatch(/<ram:ContractReferencedDocument>\s*<ram:IssuerAssignedID>V-7</);
+      expect(inhalt).not.toContain("Los ");
+    });
+
+    it("gleiche Nummer des Abrechnungsobjekts nach verschiedenen Schemata bezeichnet Verschiedenes: keine davon", async () => {
+      const a = await ausAngebot({ invoicedObjectIdentifier: "4711", invoicedObjectScheme: "AVE" });
+      const b = await ausAngebot({ invoicedObjectIdentifier: "4711", invoicedObjectScheme: "MG" }, [KABEL]);
+      const ls1 = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+      const ls2 = await geliefert(b.id, "2026-10-12", [{ position: 1, quantity: 40_000 }]);
+      expect(await abrechnen(ls1.id, ls2.id)).toMatchObject({ invoicedObjectIdentifier: null, invoicedObjectScheme: null });
+    });
+
+    it("eine Kopie nennt weder Lieferschein noch Wareneingang der alten Lieferung, der Ersatz beide", async () => {
+      const a = await ausAngebot({ contractReference: "V-7" });
+      const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+      const entwurf = await abrechnen(ls.id);
+      await speichern(entwurf.id, (input) => ({ ...input, receivingAdviceReference: "WE-5501" }));
+      const invoice = await fest(entwurf.id);
+      expect(await r.copyInvoice(actor, invoice.id, heute)).toMatchObject({
+        contractReference: "V-7",
+        despatchAdviceReference: "",
+        receivingAdviceReference: null,
+      });
+      await r.cancelInvoice(actor, invoice.id, heute);
+      expect(await r.copyInvoice(actor, invoice.id, heute, { replacement: true })).toMatchObject({
+        despatchAdviceReference: ls.number,
+        receivingAdviceReference: "WE-5501",
+      });
+    });
+
+    it("freier Lieferschein: Bestellung und Vertrag kommen vom Kunden", async () => {
+      await vorgabe();
+      const ls = await frei();
+      expect(await abrechnen(ls.id)).toMatchObject({
+        buyerOrderReference: "PO-VORGABE",
+        contractReference: "V-VORGABE",
+        despatchAdviceReference: ls.number,
+      });
+    });
+
+    it("freier Lieferschein neben einer Bestätigung mit eigener Bestellung: Es bleibt nur der gemeinsame Vertrag", async () => {
+      await vorgabe();
+      const a = await ausAngebot({ buyerOrderReference: "PO-1", contractReference: "V-VORGABE" });
+      const ls = await geliefert(a.id, "2026-10-05", [{ position: 1, quantity: 10_000 }]);
+      expect(await abrechnen(ls.id, (await frei()).id)).toMatchObject({ buyerOrderReference: "", contractReference: "V-VORGABE", sellerOrderReference: "" });
+    });
   });
 
   it("rechnet einen Lieferschein nicht zweimal ab, erst nach Löschen des Entwurfs oder Storno wieder", async () => {
@@ -762,13 +838,6 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
   });
 
   it("zwei Angebote mit verschiedenen Zahlungskonten und Ansprechpartnern: Es gilt die Vorgabe des Kunden", async () => {
-    const ausAngebot = async (extra: Record<string, unknown>) => {
-      const kopf = { contactId, issueDate: "2026-10-01", validUntil: "2026-10-31", serviceFrom: null, serviceTo: null, note: "", lines: [SG] };
-      const quote = await r.finalizeQuote(actor, (await r.createQuoteDraft(actor, { ...kopf, ...extra } as never)).id);
-      await r.setQuoteDecision(actor, quote.id, "angenommen");
-      await sql`update quotes set decided_at = '2026-10-01T10:00:00+02:00' where id = ${quote.id}`;
-      return (await confirmations.createOrderConfirmation(actor, { quoteId: quote.id }, heute, { id: crypto.randomUUID() })).confirmation;
-    };
     const stammdaten = await import("../stammdaten/index.ts");
     await sql`delete from bankverbindungen`;
     const nord = { bezeichnung: "Objekt Nord", iban: "DE02120300000000202051", bic: "BYLADEM1001", bank: "DKB", kontoinhaber: "Testfirma" };
@@ -865,7 +934,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       await sql`update contacts set land = 'AT', plz = '1010', ort = 'Wien' where id = ${contactId}`;
     });
 
-    it("zwei verschiedene Arten der Leistung gehen auf getrennte Rechnungen (docs/rechnungen.md, Grenzen)", async () => {
+    it("zwei verschiedene Arten der Leistung gehen auf getrennte Rechnungen (docs/rechnungen-grenzen.md)", async () => {
       await expect(abrechnen(await lieferung(privat("electronic_or_distance")), await lieferung(privat("other_supply")))).rejects.toThrow("getrennt ab");
     });
 
@@ -953,7 +1022,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
       const lines = [{ description: "Beratung", quantity: 1_000, unit: "Std.", unitPrice: 10_000, taxRate: 1900 }];
       const beleg = r.draftSchema.parse({ ...vorgaben, contactId, issueDate: "2025-11-05", serviceFrom: "2025-11-05", lines });
       await fest((await r.createDraft(actor, beleg)).id);
-      await sql`update company set kleinunternehmer = true`;
+      await kleinunternehmerGespeichertAm(sql, "2026-01-10");
       await expect(abrechnen(november.id, dezember.id)).rejects.toThrow("November 2025 und Dezember 2025");
       // Eine Rechnung hat eine Umsatzsteuer, auch bei Ist
       const januar = await am("2026-01-15");

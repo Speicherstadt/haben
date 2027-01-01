@@ -26,7 +26,7 @@ describe("Grenze beim Entpacken", () => {
     expect(() => unzipBegrenzt(zipSync({ a: nullen, b: nullen }), budget(15_000))).toThrow(EntpackGrenzeError);
   });
 
-  it("meldet ein kaputtes ZIP weiter mit dem Fehler von fflate, nicht als Grenze", () => {
+  it("meldet ein kaputtes ZIP mit eigenem Fehler, nicht als Grenze", () => {
     let fehler: unknown;
     try {
       unzipBegrenzt(strToU8("kein zip"));

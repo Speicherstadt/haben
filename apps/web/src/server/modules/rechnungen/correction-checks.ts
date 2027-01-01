@@ -1,18 +1,26 @@
-import { belegartWorte, cancellationProblem, correctionBalance, formatEuro, type TaxBreakdown, type TaxShare } from "@haben/core";
+import { belegartWorte, cancellationProblem, correctionBalance, formatEuro, KORREKTUR_MIT_KAUTION, type TaxBreakdown, type TaxShare } from "@haben/core";
 import { and, eq, gt, inArray, ne } from "drizzle-orm";
 import { formatDate } from "../../../lib/format.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { today } from "../../today.ts";
 import { deductedElsewhere } from "./advance-deductions.ts";
-import { correctionBasis } from "./invoice-taxes.ts";
+import { correctionBasis, invoiceTotalsById } from "./invoice-taxes.ts";
 import { listInvoices, type Invoice, type InvoiceLine } from "./invoices.ts";
 import { korrekturAusGesamtstand } from "./korrektur-gesamtstand.ts";
 import { invoiceEntgeltWrittenOff } from "./zahlungsstand.ts";
 
 /* Was gegen Storno oder Korrektur einer Rechnung spricht; geprüft beim Anlegen und beim Festschreiben */
 
-/** Was gegen Storno oder Korrektur einer Rechnung spricht; null = in Ordnung */
+/**
+ * Storno und Korrektur nennen den Käufer der ursprünglichen Rechnung (beleg-kaeufer.ts), also gehören sie auch zu ihrem
+ * Kunden: Sonst stünde der Beleg bei einem Kunden und ginge an dessen Adresse, der darauf nicht genannt ist.
+ */
+export const gehoertZumKunden = (original: Pick<Invoice, "contactId">, contactId: string | null) =>
+  original.contactId === null || original.contactId === contactId;
+
+/** Was gegen Storno oder Korrektur (`of`) einer Rechnung spricht; null = in Ordnung */
 export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: Invoice): Promise<string | null> {
+  if (of && !gehoertZumKunden(original, of.contactId)) return "Der Entwurf nennt einen anderen Kunden als die ursprüngliche Rechnung";
   if (original.lexofficeVoucherId) {
     const [source] = await q
       .select({ source: schema.lexofficeVouchers.source })
@@ -45,6 +53,7 @@ export async function originalProblem(original: Invoice, q: Db | Tx = db, of?: I
  */
 export async function reductionProblem(invoice: Invoice, original: Invoice, q: Db | Tx = db, neueZeilen?: InvoiceLine[]): Promise<string | null> {
   if (invoice.kind !== "korrektur") return null;
+  if ((await invoiceTotalsById([original.id], q)).get(original.id)!.kaution) return KORREKTUR_MIT_KAUTION;
   const rest = await gesamtstand(invoice, q, neueZeilen);
   const { wort } = belegartWorte(original.documentType);
   if (rest.netto < 0) return `Die Korrekturen mindern die ${wort} unter 0`;

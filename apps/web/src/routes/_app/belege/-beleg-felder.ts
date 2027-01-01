@@ -89,8 +89,8 @@ function useSteuerFields(doc: Detail["document"], issues: Detail["issues"], rate
   const [exchangeRateGeladen] = useState(istTabellenkurs(doc.exchangeRateSource) ? doc.exchangeRate : null);
   // „Steuer und Währung“ steht offen, wo der Abschnitt gebraucht wird: bei Fremdwährung (Kurs) und wenn ein Hinweis „Vor dem
   // Buchen“ an einem Feld darin liegt, etwa an der USt-IdNr. beim Erwerb
-  // Dazu bei anteiligem Vorsteuerabzug: Gilt laut Firmendaten keiner (ohne Vorsteuerabzug) oder steht am Beleg ein eigener
-  // Anteil, steht das Feld offen; sonst braucht es fast niemand (#433)
+  // Dazu bei anteiligem Vorsteuerabzug: Gilt laut Firmendaten keiner (ohne Vorsteuerabzug), steht am Beleg ein eigener
+  // Anteil oder war die Firma am Tag der Leistung anders besteuert, steht das Feld offen; sonst braucht es fast niemand (#433)
   const [steuerOffen, setSteuerOffen] = useState(
     () => doc.currency !== "EUR" || issues.some((issue) => abschnittVon(issue.feld) === "steuer") || anteilWeichtAb,
   );
@@ -142,8 +142,8 @@ export type DocumentFields = ReturnType<typeof useDocumentFields>;
 /**
  * Tragen die gespeicherten Beträge eine frühere Rechnung? Bei § 13b ließ die frühere Maske die selbst geschuldete Steuer
  * von Hand ändern. Bei einer Abrechnung über einen Zeitraum zählte eine Minus-Position beim Aufteilen der Differenz wie
- * eine Plus-Position, und bei § 13b und Erwerb rechnete Haben die Steuer aus dem Nettobetrag heraus; beides meldet der Server
- * am Feld `amounts` (abrechnungBetragIssues).
+ * eine Plus-Position, bei § 13b und Erwerb rechnete Haben die Steuer aus dem Nettobetrag heraus, und eine Entnahme trug die
+ * Steuer der Differenz; das meldet der Server am Feld `amounts` (abrechnungBetragIssues).
  */
 export function betraegeVeraltet({
   document: doc,
@@ -166,7 +166,9 @@ export function useDocumentRows(data: Detail, aenderbar: boolean) {
   // auf dem Beleg, so zeigen die Positionen sie wie gelesen
   const [basis, setBasis] = useState<Basis>(doc.reverseCharge || data.lautBeleg?.zeilen ? "netto" : "brutto");
   const [positionen, setPositionen] = useState<PositionState[]>(() => {
-    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis, Boolean(doc.reverseCharge));
+    // Der Prozentsatz am Beleg zählt nur am gebuchten Altbeleg; ein offener Entwurf bekäme sonst beim Speichern Entnahmen
+    const privatanteil = doc.status === "gebucht" ? doc.privateShare : 0;
+    const geladen = positionenAusDetail(data.positionen, amounts, fremd, basis, Boolean(doc.reverseCharge), privatanteil);
     return geladen.length > 0 ? geladen : [neuePosition([], 1900)];
   });
   // Steuer laut Beleg je Satz: ausgelesen (KI, E-Rechnung) steht sie da, wie sie auf dem Beleg steht; von Hand erfasst nur,

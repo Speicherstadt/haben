@@ -1,5 +1,5 @@
 import type { VatTerritory } from "@haben/core";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { matchRanges } from "../lib/combobox.ts";
 import { CONTACT_CHUNK, contactList } from "../lib/contact-picker.ts";
 import { Combobox } from "./Combobox.tsx";
@@ -16,6 +16,8 @@ export interface ContactChoice {
   ort: string;
   /** Kundennummer, bei Lieferanten die Lieferantennummer */
   nummer: string | null;
+  /** Fragt beim Übernehmen nach dem Empfänger (#4484) */
+  isSammelkontakt?: boolean | undefined;
   isCustomer: boolean;
   isSupplier: boolean;
   ustId: string;
@@ -39,6 +41,7 @@ export const savedAsChoice = (saved: SavedContact): ContactChoice => ({
   land: saved.land,
   plz: saved.plz,
   vatTerritory: saved.vatTerritory,
+  isSammelkontakt: saved.isSammelkontakt,
   isCustomer: saved.isCustomer ?? true,
   isSupplier: saved.isSupplier ?? false,
   lastUsed: new Date().toISOString(),
@@ -62,6 +65,7 @@ export function replaceContactChoice(list: readonly ContactChoice[], saved: Save
           land: saved.land,
           plz: saved.plz,
           vatTerritory: saved.vatTerritory,
+          isSammelkontakt: saved.isSammelkontakt ?? c.isSammelkontakt,
           nummer: (rolle === "kunde" ? saved.kundennummer : saved.lieferantennummer) || null,
           isCustomer: saved.isCustomer ?? c.isCustomer,
           isSupplier: saved.isSupplier ?? c.isSupplier,
@@ -89,17 +93,6 @@ const ROLE_TEXT: Record<ContactRole, { placeholder: string; createNamed: (name: 
 const inRole = (c: ContactChoice, rolle: ContactRole) => (rolle === "kunde" ? c.isCustomer : c.isSupplier);
 
 const contactText = (c: ContactChoice) => `${c.name}${c.ort ? ` · ${c.ort}` : ""}`;
-
-/**
- * Nach dem Dialog steht der Fokus wieder am Stift, der ihn geöffnet hat (der Dialog verschwindet aus dem Dokument); erst
- * nach dem Schließen. Der Knopf bleibt auch beim Neuladen nach dem Speichern derselbe; ist er weg, das Feld.
- */
-function restoreFocus(pencil: HTMLButtonElement | null, fieldId: string | undefined) {
-  requestAnimationFrame(() => {
-    const target = pencil?.isConnected ? pencil : fieldId ? document.getElementById(fieldId) : null;
-    target?.focus();
-  });
-}
 
 /** Der Name mit den Stellen, die zur Suche passen, als <mark> */
 function highlight(name: string, searchText: string): ReactNode {
@@ -145,6 +138,7 @@ export function ContactCombobox({
   icons = [],
   onContactSaved,
   storedName,
+  noHits,
   ...control
 }: FieldControlProps & {
   contacts: ContactChoice[];
@@ -167,6 +161,8 @@ export function ContactCombobox({
    * Auswahl ist, etwa archiviert; ohne Stift und ohne ihn erneut anzubieten
    */
   storedName?: string;
+  /** Statt „Kein Kunde passt.“, etwa solange die Kontakte noch laden */
+  noHits?: string;
 }) {
   const text = ROLE_TEXT[rolle];
   /** Was gerade getippt ist; null = es steht der gewählte Kontakt im Feld */
@@ -175,8 +171,6 @@ export function ContactCombobox({
   const [editing, setEditing] = useState<string | null>(null);
   // Kontakte legt „vertrieb“ weder an noch ändert es sie (#607)
   const vertrieb = useVertrieb();
-  /** Der Stift, der den Dialog geöffnet hat; danach steht der Fokus wieder dort (der Dialog verschwindet aus dem Dokument) */
-  const pencilButton = useRef<HTMLButtonElement | null>(null);
   /** Der Kontakt für den Dialog lädt noch */
   const [loading, setLoading] = useState(false);
   const choosable = useMemo(() => contacts.filter((c) => inRole(c, rolle) || c.id === contactId), [contacts, rolle, contactId]);
@@ -206,16 +200,7 @@ export function ContactCombobox({
   const actions = onCreate && !vertrieb ? [createAction(rolle, typed, () => create(typed))] : [];
   // Der Stift braucht einen gewählten Kontakt; solange getippt wird, gilt der noch nicht (DESIGN.md, Symbole im Feld)
   const pencil = chosen && !disabled && !vertrieb && (freitext || query === null) && (
-    <FieldIcon
-      key="edit"
-      label={`${chosen.name} bearbeiten`}
-      icon="pencil"
-      busy={loading}
-      onClick={(event) => {
-        pencilButton.current = event.currentTarget;
-        setEditing(chosen.id);
-      }}
-    />
+    <FieldIcon key="edit" label={`${chosen.name} bearbeiten`} icon="pencil" busy={loading} onClick={() => setEditing(chosen.id)} />
   );
 
   return (
@@ -249,7 +234,7 @@ export function ContactCombobox({
         onPick={(c) => choose(c.id)}
         actions={actions}
         // Ohne Kontakte und ohne Suche passt „Kein Kunde passt.“ nicht; dann steht nur das Anlegen da
-        noHits={searchText.trim() !== "" || actions.length === 0 ? text.noHits : null}
+        noHits={noHits ?? (searchText.trim() !== "" || actions.length === 0 ? text.noHits : null)}
         chunk={CONTACT_CHUNK}
         placeholder={placeholder ?? text.placeholder}
         disabled={disabled}
@@ -261,15 +246,7 @@ export function ContactCombobox({
           else setQuery(null);
         }}
       />
-      <EditContactDialog
-        contactId={editing}
-        onLoading={setLoading}
-        onSaved={onContactSaved}
-        onClose={() => {
-          setEditing(null);
-          restoreFocus(pencilButton.current, control.id);
-        }}
-      />
+      <EditContactDialog contactId={editing} onLoading={setLoading} onSaved={onContactSaved} onClose={() => setEditing(null)} />
     </>
   );
 }

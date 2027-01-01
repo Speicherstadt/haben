@@ -92,6 +92,6 @@ export function ustidBestaetigungPdfData(doc: UstidBestaetigungDocument) {
   };
 }
 
-export function buildUstidBestaetigungPdf(doc: UstidBestaetigungDocument): Uint8Array {
+export function buildUstidBestaetigungPdf(doc: UstidBestaetigungDocument): Promise<Uint8Array> {
   return renderUstidBestaetigungPdf(ustidBestaetigungPdfData(doc), doc.heute);
 }

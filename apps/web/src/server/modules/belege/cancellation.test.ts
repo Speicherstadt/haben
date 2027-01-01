@@ -24,6 +24,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg stornieren (Postgres)", () => {
   let documents: typeof import("./documents.ts");
   let belegliste: typeof import("./belegliste.ts");
   let cancellation: typeof import("./cancellation.ts");
+  let dauer: typeof import("./dauerbelege.ts");
+  let lauf: typeof import("./dauerbelege-lauf.ts");
   let vat: typeof import("../umsatzsteuer/vat-figures.ts");
   let reports: typeof import("../auswertungen/reports.ts");
   let abgleich: typeof import("../auswertungen/abgleich.ts");
@@ -38,6 +40,8 @@ describe.skipIf(!testDatabaseUrl)("Beleg stornieren (Postgres)", () => {
     documents = await import("./documents.ts");
     belegliste = await import("./belegliste.ts");
     cancellation = await import("./cancellation.ts");
+    dauer = await import("./dauerbelege.ts");
+    lauf = await import("./dauerbelege-lauf.ts");
     vat = await import("../umsatzsteuer/vat-figures.ts");
     reports = await import("../auswertungen/reports.ts");
     abgleich = await import("../auswertungen/abgleich.ts");
@@ -51,7 +55,7 @@ describe.skipIf(!testDatabaseUrl)("Beleg stornieren (Postgres)", () => {
 
   async function reset(kontenrahmen: "SKR03" | "SKR04", versteuerung: "ist" | "soll") {
     await leeren(sql)`truncate document_cancellations, vat_returns, annual_submissions, write_offs, allocations, bank_transactions, bank_imports, bank_accounts,
-      cash_entries, asset_depreciations, assets, journal_lines, journal_entries, document_amounts, documents, year_closings, company cascade`;
+      cash_entries, asset_depreciations, assets, journal_lines, journal_entries, document_amounts, documents, recurring_documents, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${versteuerung}, ${kontenrahmen})`;
   }
@@ -423,5 +427,54 @@ describe.skipIf(!testDatabaseUrl)("Beleg stornieren (Postgres)", () => {
     const draft = await cancellation.reenterDocument(actor, other.id);
     await documents.deleteDocument(actor, draft);
     expect(await cancellation.reenterDocument(actor, other.id)).not.toBe(draft);
+  });
+
+  it("Neu erfassen eines Dauerbelegs übernimmt Vorlage und Periode (#4525)", async () => {
+    await reset("SKR03", "soll");
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Miete Arbeitszimmer",
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        reference: "",
+        payment: "privat",
+        amounts: [{ category: "miete", taxRate: 1900, net: 30_000, tax: 5_700, description: "" }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2026-09-10",
+        endDate: null,
+        dueDays: 0,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Vertrag\n%%EOF\n"), filename: "miete.pdf" },
+    );
+    await lauf.runDueDauerbelege("2026-09-10");
+    const [termin] = await sql<{ id: string; recurring_period: string }[]>`
+      select id, recurring_period::text from documents where recurring_document_id = ${vorlage.id}`;
+    await documents.bookDocument(actor, termin!.id);
+    await cancellation.cancelDocument(actor, termin!.id, {}, "2026-10-05");
+
+    const reentry = await cancellation.reenterDocument(actor, termin!.id);
+    const [kopie] = await sql`select recurring_document_id, recurring_period from documents where id = ${reentry}`;
+    expect(kopie).toEqual({ recurring_document_id: vorlage.id, recurring_period: termin!.recurring_period });
+    // Der stornierte Beleg behält seinen Verweis
+    const [alt] = await sql`select recurring_document_id, recurring_period from documents where id = ${termin!.id}`;
+    expect(alt).toEqual({ recurring_document_id: vorlage.id, recurring_period: termin!.recurring_period });
+    // Die Periode entsteht durch die Neuerfassung kein zweites Mal: ein weiterer Terminbeleg derselben Vorlage und Periode
+    // wird abgewiesen (den Schutz des Laufs selbst prüft dauerbelege.test.ts)
+    await expect(
+      sql`insert into documents (sha256, filename, mime_type, size, recurring_document_id, recurring_period)
+        values (${"b".repeat(64)}, 'x.pdf', 'application/pdf', 1, ${vorlage.id}, ${termin!.recurring_period})`,
+    ).rejects.toThrow();
+
+    // Altfall: eine Neuerfassung aus der Zeit vor dem Fix trägt das Paar nicht; die nächste Neuerfassung findet es über die
+    // Ersetzt-Kette am Vorfahren
+    await sql`update documents set recurring_document_id = null, recurring_period = null where id = ${reentry}`;
+    await documents.bookDocument(actor, reentry);
+    await cancellation.cancelDocument(actor, reentry, {}, "2026-10-06");
+    const zweite = await cancellation.reenterDocument(actor, reentry);
+    const [kopieZwei] = await sql`select recurring_document_id, recurring_period from documents where id = ${zweite}`;
+    expect(kopieZwei).toEqual({ recurring_document_id: vorlage.id, recurring_period: termin!.recurring_period });
   });
 });

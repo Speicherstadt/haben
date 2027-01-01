@@ -22,6 +22,7 @@ import {
   ohneAxeVerstoesse,
   belegLoeschen,
 } from "./einrichtung.ts";
+import { kombinationen } from "./nacht.ts";
 import { abzugEinspielen } from "./abzug.ts";
 import { receiptJpeg } from "./belegbild.ts";
 import { ustIdBestaetigungPruefen, zmBestaetigungPruefen } from "./ustid-bestaetigung.ts";
@@ -305,6 +306,57 @@ test("Voranmeldung vierteljährlich: Zeitraum einstellen, Quartal prüfen und te
   await expect(page.getByText(`Für 1. Quartal ${next} passt die Voranmeldung nicht zum eingestellten Zeitraum (monatlich).`)).toBeVisible();
 });
 
+test("Befreit: Zusammenfassende Meldung jährlich einstellen, die Seite zeigt das Kalenderjahr", async () => {
+  // Zwei Jahre voraus, damit die übrigen Seiten und die Meldungen des Folgejahres beim Quartal bleiben
+  const jahr = YEAR + 2;
+  await go(`/umsatzsteuer/${jahr}-01`);
+  await fristenOeffnen(page);
+  const card = page.getByRole("form", { name: `Voranmeldungszeitraum ${jahr}` });
+  const meldung = card.getByRole("combobox", { name: "Zusammenfassende Meldung" });
+  await expect(meldung).toBeHidden();
+  await card.getByRole("combobox", { name: "Zeitraum" }).selectOption("keine");
+  await meldung.click();
+  await card.getByRole("option", { name: /^jährlich/ }).click();
+  await card.getByRole("button", { name: "Zeitraum speichern" }).click();
+  await expect(card).toContainText("Eingestellt: keine Voranmeldung (befreit), Zusammenfassende Meldung jährlich");
+
+  // Das Quartal führt zum Kalenderjahr, der Pfeil zurück zum letzten Quartal des Vorjahres
+  await go(`/umsatzsteuer/zm/${jahr}-Q1`);
+  await expect(page.getByRole("navigation", { name: "Zeitraum wählen" }).getByRole("link", { name: `Kalenderjahr ${jahr}`, exact: true })).toBeVisible();
+  await page.getByRole("link", { name: `Zur Meldung Kalenderjahr ${jahr}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Kalenderjahr ${jahr}` })).toBeVisible();
+  await expect(page.getByText(/Fällig am/)).toContainText(`Januar ${jahr + 1}`);
+  await page.getByRole("link", { name: `Vorquartal 4. Quartal ${jahr - 1}` }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `4. Quartal ${jahr - 1}` })).toBeVisible();
+
+  await go(`/umsatzsteuer/${jahr}-01`);
+  await fristenOeffnen(page);
+  await card.getByRole("combobox", { name: "Zeitraum" }).selectOption("monatlich");
+  await card.getByRole("button", { name: "Zeitraum speichern" }).click();
+  await expect(card).toContainText("Eingestellt: monatlich");
+});
+
+test("Dauerfristverlängerung vorschlagen: Der Hinweis führt zum Antrag und lässt sich abstellen (#4345)", async () => {
+  await go(`/umsatzsteuer/${YEAR + 1}-01`);
+  const hinweis = page.getByRole("region", { name: "Vorschlag Dauerfristverlängerung" });
+  await expect(hinweis).toContainText("Dafür zahlst du einmal im Jahr eine Sondervorauszahlung");
+  await hinweis.getByRole("button", { name: "Zum Antrag" }).click();
+  await expect(page.getByRole("heading", { name: `Dauerfristverlängerung ${YEAR + 1}` })).toBeFocused();
+  await expect(page.getByRole("region", { name: `Dauerfristverlängerung ${YEAR + 1}` })).toBeInViewport();
+
+  await hinweis.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  const frage = page.getByRole("dialog", { name: "Dauerfristverlängerung nicht mehr vorschlagen?" });
+  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(hinweis).toBeVisible();
+  await hinweis.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await frage.getByRole("button", { name: "Nicht mehr vorschlagen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Haben schlägt die Dauerfristverlängerung nicht mehr vor." })).toBeFocused();
+  await expect(hinweis).toBeHidden();
+  await go(`/umsatzsteuer/${YEAR + 1}-02`);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`Februar ${YEAR + 1}`);
+  await expect(hinweis).toBeHidden();
+});
+
 test("Dauerfristverlängerung: Sondervorauszahlung prüfen und testweise senden, Kz 39 im Dezember", async () => {
   // Im Folgejahr, damit die übrigen Seiten und Bilder ohne Dauerfristverlängerung bleiben
   const next = YEAR + 1;
@@ -526,10 +578,11 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.getByLabel("Stufe 1: Frist in Tagen").fill("7");
 
   // Editor mit Skontostufe für axe, am Desktop und am Handy (WCAG 2.2 AA wie barrierefreiheit.spec.ts)
-  async function axe(path: string, ready: (p: Page) => Promise<void>) {
+  async function axe(path: string, breiteImPr: number, ready: (p: Page) => Promise<void>) {
     const context = await browser.newContext({ storageState: await page.context().storageState() });
     const axePage = await context.newPage();
-    for (const width of [1440, 390]) {
+    // Im Pull Request je Seite eine Breite, nachts beide (nacht.ts)
+    for (const width of kombinationen([1440, 390], (w) => w === breiteImPr)) {
       await axePage.setViewportSize({ width, height: 900 });
       await gehe(axePage, new URL(path, page.url()).toString());
       await ready(axePage);
@@ -548,7 +601,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await warteAufSeite(page);
   const invoicePath = new URL(page.url()).pathname;
-  await axe(invoicePath, async (p) => {
+  await axe(invoicePath, 390, async (p) => {
     await editorAbschnittOeffnen(p, "Zahlung");
     await expect(p.getByLabel("Stufe 1: Skonto in %")).toHaveValue("3");
   });
@@ -593,7 +646,7 @@ test("Skonto: Vorgabe und Kunde, Rechnung mit Skonto, Zahlung mit Skonto abgleic
   const panel = page.getByRole("complementary", { name: "Zuordnung" });
   await expect(panel.getByRole("heading", { name: "Kontor Lindner KG" })).toBeVisible();
   await erwarteErklaerung(panel, "Betrag stimmt mit 3 % Skonto (35,70 €), in der Frist");
-  await axe(new URL(page.url()).pathname + new URL(page.url()).search, (p) =>
+  await axe(new URL(page.url()).pathname + new URL(page.url()).search, 1440, (p) =>
     expect(p.getByRole("button", { name: "Zuordnen, Rest 35,70 € als Skonto" })).toBeVisible(),
   );
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Zuordnen, Rest 35,70 € als Skonto" }).click());

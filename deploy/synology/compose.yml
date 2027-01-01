@@ -9,6 +9,11 @@
 
 name: haben
 
+# Optional: getrennte App- und Eigentümerzugänge (docs/synology.md). Leer bleibt der bisherige Zugang aus db-passwort.
+x-datenbank: &datenbank
+  DATABASE_URL: ""
+  MIGRATION_DATABASE_URL: ""
+
 # Gemeinsam für das tägliche Backup und das Wiederherstellen (Image aus deploy/backup)
 x-backup: &backup
   image: tristanteu/haben-backup:latest
@@ -18,7 +23,7 @@ x-backup: &backup
   environment:
     # Passwort der Datenbank für pg_dump und psql, auch bei docker compose exec
     PGPASSFILE: /run/haben/pgpass
-    # Standard: Volume backups auf der Synology. Besser ein zweites System: s3:… oder rest:… (docs/installation-backup.md)
+    # Standard: Volume backups auf der Synology. Besser ein zweites System: s3:… oder rest:… (docs/installation-backup-ziel.md)
     RESTIC_REPOSITORY: /backups
     RESTIC_PASSWORD_FILE: /run/haben/backup-passwort
     BACKUP_HOST: haben
@@ -30,7 +35,7 @@ x-backup: &backup
     AWS_SECRET_ACCESS_KEY: ""
     # Region für S3, sonst leer; für Cloudflare R2 auto
     AWS_DEFAULT_REGION: ""
-    # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup.md)
+    # Pfad der rclone-Konfiguration im Container, nur für ein rclone:Ziel (docs/installation-backup-ziel.md)
     RCLONE_CONFIG: "/var/lib/haben-backup/rclone.conf"
 
 services:
@@ -41,6 +46,8 @@ services:
     restart: "no"
     volumes:
       - schluessel:/run/haben
+    environment:
+      <<: *datenbank
     entrypoint:
       - bash
       - -c
@@ -56,6 +63,8 @@ services:
         neu backup-passwort
         # Die App läuft als Nutzer 1000; Datenbank und Backup lesen als root
         chown 1000:1000 db-passwort auth-secret encryption-key backup-passwort
+        # Mit eigenem Zugang der App liest das Passwort des Eigentümers nur noch root
+        [ -z "$${DATABASE_URL:-}" ] || chown 0:0 db-passwort
         chmod 400 db-passwort auth-secret encryption-key backup-passwort
         # Für pg_dump und psql im Backup (root); libpq liest die Datei nur, wenn andere sie nicht lesen dürfen
         printf '*:*:*:haben:%s\n' "$$(cat db-passwort)" > pgpass
@@ -112,11 +121,9 @@ services:
         export DATABASE_URL="$${DATABASE_URL:-postgres://haben:$$(cat /run/haben/db-passwort)@db:5432/haben}"
         exec haben-entrypoint
     environment:
+      <<: *datenbank
       # HIER ÄNDERN: die Adresse, unter der du Haben aufrufst, mit https://. Passkeys hängen daran; später nicht mehr ändern.
       BETTER_AUTH_URL: https://haben.DEINNAME.synology.me
-      # Optional: getrennte App- und Eigentümerzugänge (docs/synology.md). Leer bleibt der bisherige Zugang aus db-passwort.
-      DATABASE_URL: ""
-      MIGRATION_DATABASE_URL: ""
       # Optional: ERiC beim Start von download.elster.de laden (ja = Zustimmung zu den Nutzungsbedingungen von ERiC),
       # nur auf Geräten mit Intel- oder AMD-Prozessor. Alternativ unter Einstellungen › ELSTER › ERiC per Knopf.
       ERIC_AUTO_INSTALL: ""
@@ -134,7 +141,7 @@ services:
       HABEN_FIRMEN: ""
       # Optional: KI-Auslesung von Belegen mit Claude (Anthropic-API)
       ANTHROPIC_API_KEY: ""
-      # Oder über eine OpenAI-kompatible Schnittstelle (Ollama, OpenRouter, …), siehe docs/installation-anbindungen.md
+      # Oder über eine OpenAI-kompatible Schnittstelle (Ollama, OpenRouter, …), siehe docs/installation-ki.md
       EXTRACTION_BASE_URL: ""
       EXTRACTION_MODEL: ""
       EXTRACTION_API_KEY: ""

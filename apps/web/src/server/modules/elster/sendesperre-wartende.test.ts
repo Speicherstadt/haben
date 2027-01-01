@@ -48,7 +48,12 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
     vi.restoreAllMocks();
   });
 
-  const wartende = async () => (await sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`)[0]!.n as number;
+  // pg_locks gilt für den ganzen Server; parallele Testdateien warten in ihren eigenen Datenbanken
+  const wartende = async () =>
+    (
+      await sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted
+        and database = (select oid from pg_database where datname = current_database())`
+    )[0]!.n as number;
 
   /** ERiC antwortet auf die erste Sendung erst, wenn jemand an der Sendesperre wartet, und zwar mit `erste`; ein Fehler kommt sofort */
   function eric(erste: Partial<ElsterResult> | Error) {
@@ -145,9 +150,9 @@ describe.skipIf(!testDatabaseUrl)("Wartende an der Sendesperre (Postgres)", () =
   it("ein Vermerk wartet auf eine Dauerfristverlängerung ohne Antwort und schreibt sie nicht fest", async () => {
     const { client, gesendet } = eric(ZEITGRENZE);
     const angaben = { year: 2026, sondervorauszahlung: 400_000, berichtigt: false };
-    const a = await starten("dauerfrist.2026", () => dauerfrist.submitDauerfrist(actor, client, { ...optionen, ...angaben }));
+    const a = await starten("dauerfrist.2026", () => dauerfrist.submitDauerfrist(actor, client, { ...optionen, ...angaben }, "2026-01-15"));
     await expect.poll(() => gesendet.length).toBe(1);
-    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 100_000 })).rejects.toThrow(
+    await expect(dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: 100_000, fromMonth: null })).rejects.toThrow(
       "Kläre das zuerst an der Abgabe",
     );
     expect(await ende(a)).toMatchObject({ status: "unklar" });

@@ -4,15 +4,15 @@ import { z } from "zod";
  * Schemas der Sicherung aus der Web-Oberfläche von Lexware Office (apps/web/public/lexware-sicherung.js).
  * Die Antworten stammen von nicht dokumentierten Endpunkten, die die Web-Oberfläche selbst aufruft.
  * Geprüft wird nur, was Haben liest; alles ist "loose", damit die Antworten unverändert archiviert werden.
- * Beobachtet im November 2026 an einem echten Konto, siehe docs/lexoffice.md.
+ * Beobachtet im November 2026 an einem echten Konto, siehe docs/lexoffice-sicherung.md.
  */
 
 export const WEB_EXPORT_FORMAT = "haben-lexware-web";
 /**
- * 2: mit Buchungen ohne Beleg (financialvoucher), 3: mit Artikeln (artikel.json). Ältere Versionen von Haben
- * ließen beides stillschweigend weg.
+ * 2: mit Buchungen ohne Beleg (financialvoucher), 3: mit Artikeln (artikel.json), 4: mit Angeboten,
+ * Auftragsbestätigungen und Lieferscheinen (#1911). Ältere Versionen von Haben ließen das stillschweigend weg.
  */
-export const WEB_EXPORT_VERSION = 3;
+export const WEB_EXPORT_VERSION = 4;
 
 const str = z.string().nullish();
 const num = z.number().nullish();
@@ -69,6 +69,9 @@ export const webContactSchema = z.looseObject({
   /** emailAddressType "BUSINESS" | "OFFICE" | "PRIVATE" | "OTHER" */
   emailAddresses: z.array(z.looseObject({ emailAddressType: str, emailAddress: str })).nullish(),
   phoneNumbers: z.array(z.looseObject({ phoneNumberType: str, number: str })).nullish(),
+  /** Beobachtet sind nur leere Listen; welche Felder ein Eintrag hat, ist unbekannt */
+  contactPersons: z.array(z.unknown()).nullish(),
+  bankAccounts: z.array(z.unknown()).nullish(),
 });
 export type WebContact = z.infer<typeof webContactSchema>;
 
@@ -96,7 +99,7 @@ export const webListItemSchema = z.looseObject({
   entityId: z.string(),
   /** "salesvoucher" | "bookkeepingvoucher" | "financialvoucher" (Buchung ohne Beleg, vom Skript gebildet) */
   entityType: z.string(),
-  /** z. B. "Invoice", "PurchaseInvoice" */
+  /** z. B. "Invoice", "PurchaseInvoice", "Quotation" */
   entitySubType: z.string(),
   identificationNumber: str,
   /** "open" | "overdue" | "paid" | "paidoff" | "voided" | "sepa_debit" | … */

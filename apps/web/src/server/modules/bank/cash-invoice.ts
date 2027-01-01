@@ -1,5 +1,15 @@
 import { insertCashEntry } from "./settlement-store.ts";
-import { advancePaymentDateProblem, formatEuro, invoiceCashPaymentPosting, invoiceOpen, type Cents, type SkontoZahlfrist, inCents } from "@haben/core";
+import {
+  advancePaymentDateProblem,
+  formatEuro,
+  invoiceCashPaymentPosting,
+  invoiceOpen,
+  type Cents,
+  type SkontoZahlfrist,
+  inCents,
+  kontaktMitEmpfaenger,
+  kaeuferAnzeige,
+} from "@haben/core";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -98,7 +108,7 @@ export async function createCashInvoiceEntry(actor: string, input: CashInvoiceIn
     const ausfall = parsed.skonto ? await ausfallNachErstattung(tx, invoice.id, open - parsed.amount) : undefined;
     const { shares: taxShares, kost1 } = await zahlungMitAusbuchung(tx, invoice.id, totals, parsed.amount, ausfall);
     const id = crypto.randomUUID();
-    const text = parsed.text || `Rechnung ${invoice.number} · ${invoice.buyer?.name ?? ""}`.replace(/ · $/, "");
+    const text = parsed.text || `Rechnung ${invoice.number} · ${kaeuferAnzeige(invoice.buyer)}`.replace(/ · $/, "");
     const journalEntryId = await post(tx, books, {
       date: parsed.date,
       description: text,
@@ -118,22 +128,26 @@ export async function createCashInvoiceEntry(actor: string, input: CashInvoiceIn
         ),
       ),
     });
-    const [row] = await insertCashEntry(tx, {
-      id,
-      number: await nextNumber(tx),
-      date: parsed.date,
-      amount: parsed.amount,
-      kind: "rechnung",
-      text,
-      invoiceId: invoice.id,
-      taxShares,
-      taxSharesInvoiceId: invoice.id,
-      journalEntryId,
-    });
+    const [row] = await insertCashEntry(
+      tx,
+      {
+        id,
+        number: await nextNumber(tx),
+        date: parsed.date,
+        amount: parsed.amount,
+        kind: "rechnung",
+        text,
+        invoiceId: invoice.id,
+        taxShares,
+        taxSharesInvoiceId: invoice.id,
+        journalEntryId,
+      },
+      ausfall,
+    );
     // Der ganze Rest, wie im Formular: Mindern offene Korrekturen ihn, weist das Ausbuchen ab und nennt den möglichen Betrag (#2136)
     if (parsed.skonto) {
       const skonto = { kind: "skonto", invoiceId: invoice.id, date: parsed.date, cashEntryId: id, amount: open - parsed.amount } as const;
-      await bookWriteOff(tx, books, skonto, ausfall && { taxShares: ausfall });
+      await bookWriteOff(tx, books, skonto, ausfall && { taxShares: ausfall.shares });
     }
     // Der Teil über dem Rechnungsbetrag ist eine eigene Zeile mit der nächsten Nummer, gebucht wie eine Bareinnahme ohne
     // Rechnung; scheitert sie (etwa am Kleinunternehmer-Stand), bucht die Transaktion auch den Rechnungsteil nicht
@@ -171,7 +185,7 @@ export async function cashInvoiceCandidates(): Promise<CashInvoiceCandidate[]> {
       id: i.id,
       number: i.number,
       date: i.date,
-      customer: i.partyName,
+      customer: kontaktMitEmpfaenger(i.partyName, i.empfaenger),
       open: i.open,
       skonto: i.skonto ?? [],
       offeneKorrektur: (i.openCorrections?.length ?? 0) > 0,

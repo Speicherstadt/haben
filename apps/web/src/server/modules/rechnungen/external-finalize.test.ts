@@ -4,6 +4,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
+
+vi.mock("../../today.ts", () => ({ today: () => "2026-12-01" }));
 
 describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben und versenden (#1918)", () => {
   let rechnungen: typeof import("./index.ts");
@@ -128,10 +131,18 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
   it("fasst keine Entwürfe einer anderen Quelle und keine ohne externe Referenz an", async () => {
     const etsy = await ebayDraft({}, { externalSource: "etsy", externalId: "4711" });
     expect(await run(etsy.id)).toMatchObject({ ok: false, code: "forbidden" });
-    const manual = await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...(await rechnungen.getInvoice(etsy.id))!.invoice, lines: [] }));
+    const { invoice } = (await rechnungen.getInvoice(etsy.id))!;
+    const manual = await rechnungen.createDraft(actor, rechnungen.draftSchema.parse({ ...invoice, ...referenzWerte(invoice), lines: [] }));
     expect(await run(manual.id)).toMatchObject({ ok: false, code: "unprocessable" });
     expect(await status(etsy.id)).toBe("draft");
   }, 30_000);
+
+  it("schreibt keinen Entwurf mit der Quelle übernommener Rechnungen fest, auch nicht einen aus einer früheren Version", async () => {
+    const draft = await ebayDraft({}, { externalSource: "fremdsystem", externalId: "RE-2026-0001" });
+    const result = await external.finalizeExternalDraft(apiActor, draft.id, { source: "fremdsystem", senden: false, umsatzStand: kleinunternehmerStand });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    expect((await rechnungen.getInvoice(draft.id))!.invoice.status).toBe("draft");
+  });
 
   it("verlangt „Bereits bezahlt“ und meldet die Hinweise des Editors, ohne etwas zu schreiben", async () => {
     const offen = await ebayDraft(UEBERWEISUNG, { externalSource: "ebay", externalId: "1" });
@@ -392,6 +403,17 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer externen Quelle festschreiben
     expect(await runUnbezahlt(offen.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/storniert/) });
     expect(await run(bezahlt.id, true)).toMatchObject({ ok: false, code: "unprocessable", message: expect.stringMatching(/storniert/) });
     expect(await runUnbezahlt(offen.id)).toMatchObject({ ok: true, finalized: false, versand: { status: "nicht_verlangt" } });
+    expect(sent).toHaveLength(0);
+  }, 30_000);
+
+  it("sendet eine von Hand als versendet markierte Rechnung bei einem wiederholten Aufruf nicht noch einmal (#4488)", async () => {
+    await mailSettings();
+    const draft = await ebayDraft();
+    mailFails = true;
+    expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: true, versand: { status: "fehlgeschlagen" } });
+    mailFails = false;
+    await rechnungen.markDispatched(actor, { invoiceId: draft.id, sentOn: "2026-09-02", channel: "post" }, "2026-09-02");
+    expect(await run(draft.id, true)).toMatchObject({ ok: true, finalized: false, versand: { status: "schon_gesendet" } });
     expect(sent).toHaveLength(0);
   }, 30_000);
 

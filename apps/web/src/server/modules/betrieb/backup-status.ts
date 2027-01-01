@@ -1,6 +1,6 @@
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
-import { isLocalRepository, ohneZugangsdaten } from "./restic-ziel.ts";
+import { isLocalRepository, ohneZugangsdaten, ohneZugangsdatenImZiel } from "./restic-ziel.ts";
 
 /**
  * Stand des Backups aus der Tabelle backup_status, die der Backup-Container (deploy/backup) nach jedem Lauf
@@ -47,7 +47,7 @@ async function latestTarget(): Promise<BackupTarget | null> {
   const t = schema.backupStatus;
   const [row] = await db.select({ target: t.target }).from(t).where(isNotNull(t.target)).orderBy(desc(t.at), desc(t.id)).limit(1);
   if (!row?.target) return null;
-  const repository = ohneZugangsdaten(row.target);
+  const repository = ohneZugangsdatenImZiel(row.target);
   return { repository, local: isLocalRepository(repository) };
 }
 

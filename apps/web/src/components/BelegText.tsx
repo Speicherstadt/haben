@@ -5,7 +5,7 @@ import { TextBlockField, type TextBlockOption } from "./TextBlockField.tsx";
 /**
  * Kopftext über den Positionen oder Fußtext unter den Summen (DESIGN.md, Beleg-Editoren). Ohne Text ein leiser Knopf, bis er
  * gebraucht wird; was einen Wert hat oder einmal geöffnet wurde, bleibt als Feld stehen. Für Rechnung, Angebot,
- * Auftragsbestätigung, Serie und (nur Fußtext) Lieferschein gleich.
+ * Auftragsbestätigung, Serie und Lieferschein gleich.
  */
 export function BelegText(props: {
   art: "kopf" | "fuss";

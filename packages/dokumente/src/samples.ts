@@ -1,5 +1,5 @@
 import { computeInvoice, negateDiscount, type Discount, type InvoiceLineInput, type PriceMode, type TaxTreatment } from "@haben/core";
-import type { Buyer, InvoiceDocument, InvoiceFormat, InvoiceKind, Seller } from "./types.ts";
+import type { Buyer, InvoiceDocument, InvoiceFormat, InvoiceKind, OrderReferences, Seller } from "./types.ts";
 
 // Beispielbelege für Tests und KoSIT-Prüfung
 
@@ -55,7 +55,7 @@ interface SampleOptions {
   format?: InvoiceFormat;
   number?: string;
   buyer?: Buyer;
-  lines?: (InvoiceLineInput & { discount?: Discount; deductionOf?: string })[];
+  lines?: (InvoiceLineInput & { discount?: Discount; deductionOf?: string; kaution?: boolean })[];
   /** Gesamtrabatt; bei Storno und Korrektur mit umgekehrtem Vorzeichen übernommen */
   discount?: Discount;
   intro?: string;
@@ -103,6 +103,7 @@ export function sampleDocument(options: SampleOptions = {}): InvoiceDocument {
       net: lineNets[index]!,
       ...(line.discount ? { discount: line.discount } : {}),
       ...(line.deductionOf ? { deductionOf: line.deductionOf } : {}),
+      ...(line.kaution ? { kaution: true } : {}),
     })),
     totals,
     ...(discount ? { discount } : {}),
@@ -158,4 +159,19 @@ export const thirdCountryBuyer: Buyer = {
   land: "CH",
   email: "invoices@matterhorn.example",
   ustId: "CHE-123.456.789 MWST",
+};
+
+/** Bestellung, eigener Auftrag und Lieferschein (#389) */
+export const orderReferences: OrderReferences = { buyerOrder: "4500012345", sellerOrder: "AN-2026-007", despatchAdvice: "LS-0815" };
+
+/** Alle Referenzen zugleich, das Abrechnungsobjekt als Zählpunkt (UNTDID 1153, AVE) */
+export const ALLE_REFERENZEN: OrderReferences = {
+  ...orderReferences,
+  project: "PRJ-77",
+  contract: "RV-2026-03",
+  receivingAdvice: "WE-5501",
+  tender: "2026/S 114-Los 2",
+  invoicedObject: "DE0001234567",
+  invoicedObjectScheme: "AVE",
+  buyerAccounting: "KST 4711",
 };

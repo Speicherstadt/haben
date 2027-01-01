@@ -14,12 +14,15 @@ const l = schema.legacyBankTransactions;
  * Haben und kommt nicht ein zweites Mal ins Archiv (#472). Haben führt einen Tag, wenn ihn der Zeitraum eines Kontoauszugs
  * oder Abrufs abdeckt; ein einzelner Umsatz reicht nicht, denn dann fehlten die übrigen des Tages in beiden Teilen. Im
  * Zweifel bleibt die Zeile drin: Ein fehlender Umsatz wiegt schwerer als ein doppelter. Verglichen wird nach Buchungstag
- * und tageweise, nicht Umsatz für Umsatz, weil Banken den Verwendungszweck je Weg anders schreiben (docs/bank.md).
+ * und tageweise, nicht Umsatz für Umsatz, weil Banken den Verwendungszweck je Weg anders schreiben (docs/bank-dubletten.md).
  *
  * Den letzten Tag eines Imports führt Haben nur, wenn der Import nach diesem Tag lief; ein Abruf am Mittag kennt die
  * Umsätze des Nachmittags nicht. Importe nach Beginn des Exports zählen nicht: Der Haben-Teil bank/ ist dann schon
  * gelesen, sonst fehlte ein Umsatz in beiden Teilen. Den Beginn misst die Uhr der Datenbank wie `created_at`; die des
  * App-Servers kann abweichen.
+ *
+ * Nachgeholte Bankgutschriften (#2504) decken keinen Tag ab: Die übrigen Umsätze des Zeitraums holt dieser Abruf nicht. Zu
+ * erkennen sind sie wie in `standVorAbruf` (zahlungsdienstleister) an einer Lieferung ohne Stand, die nichts offen ließ.
  *
  * Das Konto erkennt Haben an der IBAN. PayPal hat keine; dort gilt das PayPal-Konto nur, wenn es auf beiden Seiten genau
  * eines gibt.
@@ -31,6 +34,7 @@ export const inHabenGefuehrt = (importsUntil?: Date) => sql<boolean>`exists (
     and ${l.date} >= i.period_from
     and (${l.date} < i.period_to
       or (${l.date} = i.period_to and i.created_at >= (i.period_to + 1)::timestamp at time zone 'Europe/Berlin'))
+    and not exists (select 1 from import_batches b where b.bank_import_id = i.id and b.part_last and b.checkpoint is null and b.blocking = 0)
   where ${bankAccountArchivedSql("a.id")}
     and ((${l.accountIban} is not null and a.iban = ${l.accountIban})
       or (${l.accountKind} = 'paypal' and a.provider = 'paypal'

@@ -74,8 +74,8 @@ export function ForeignCorrectionForm({
           <Icon name="info" />
           <span>
             Die Datei korrigiert die {wort} {korrigiert.number} vom {formatDate(korrigiert.issueDate)} über {formatEuro(korrigiert.gross)}
-            {korrigiert.contactName ? ` an ${korrigiert.contactName}` : ""}. Haben bucht die Korrektur zu ihrem Datum wie eine eigene; Nummer und PDF bleiben
-            wie im Fremdsystem.
+            {korrigiert.contactName ? ` an ${korrigiert.contactName}` : ""}. Haben bucht die Korrektur zu ihrem Datum wie eine eigene; Nummer und Original
+            bleiben wie im Fremdsystem.
           </span>
         </div>
         <FehlerBanner text={error} />

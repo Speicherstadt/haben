@@ -19,7 +19,7 @@ describe.skipIf(!testDatabaseUrl)("EÜR und DATEV mit der geparkten Steuer nach 
   let abgleich: typeof import("./abgleich.ts");
   let datev: typeof import("./datev-export.ts");
   const actor = "euer-13b-parken";
-  const inhaber = { id: actor, role: "inhaber" as const };
+  const inhaber = { id: actor, role: "inhaber" as const, festhalten: true };
 
   beforeAll(async () => {
     sql = await setupTestDb();

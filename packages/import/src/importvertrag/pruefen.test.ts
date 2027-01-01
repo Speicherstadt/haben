@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_CONTRACT_VERSION, type SourceBinding, validateBatch } from "./index.ts";
+import { externalBatchSchema, IMPORT_CONTRACT_VERSION, type SourceBinding, validateBatch } from "./index.ts";
 
 const binding: SourceBinding = { provider: "beispielbank", externalAccountId: "konto-1", accountKind: "bank" };
 
@@ -52,6 +52,29 @@ describe("validateBatch", () => {
     expect(problems(batch({ externalAccountId: "konto-2" }))).toEqual([
       "Die Lieferung gehört zu beispielbank/konto-2, das Konto ist mit beispielbank/konto-1 verknüpft.",
     ]);
+  });
+
+  it("begrenzt Texte einer Lieferung von außen und nennt Feld und Grenze; ein Abruf von Haben selbst bleibt unbegrenzt", () => {
+    const lang = batch({
+      idempotencyKey: "k".repeat(501),
+      movements: [
+        movement({ purpose: "z".repeat(2001), counterpartyName: "n".repeat(501), references: { orderId: "o".repeat(501) } }),
+        movement({ sourceEventId: "e".repeat(501), purpose: "z".repeat(2000), counterpartyName: "n".repeat(500) }),
+      ],
+      unsupported: [{ reason: "g".repeat(1001) }],
+    });
+    const result = validateBatch(lang, binding, externalBatchSchema);
+    expect(result.ok ? [] : result.problems.sort()).toEqual([
+      "Feld idempotencyKey ist zu lang, höchstens 500 Zeichen.",
+      "Feld movements.0.counterpartyName ist zu lang, höchstens 500 Zeichen.",
+      "Feld movements.0.purpose ist zu lang, höchstens 2000 Zeichen.",
+      "Feld movements.0.references.orderId ist zu lang, höchstens 500 Zeichen.",
+      "Feld movements.1.sourceEventId ist zu lang, höchstens 500 Zeichen.",
+      "Feld unsupported.0.reason ist zu lang, höchstens 1000 Zeichen.",
+    ]);
+    expect(validateBatch(lang, binding).ok).toBe(true);
+    // Unbekannte Felder lehnt auch die Fassung für Lieferungen von außen ab
+    expect(validateBatch(batch({ movements: [movement({ netto: 1 })] }), binding, externalBatchSchema).ok).toBe(false);
   });
 
   it("meldet ungültige Felder mit Pfad, ohne Teile anzunehmen", () => {
@@ -171,6 +194,21 @@ describe("validateBatch", () => {
     ];
     const result = validateBatch(batch({ unsupported }), binding);
     expect(result.ok && [result.blocking, result.openFrom]).toEqual([2, "2026-10-12"]);
+  });
+
+  it("nimmt vor dem Stichtag nur an, was ein Nachholabruf ausdrücklich ausnimmt (#2504)", () => {
+    const gutschrift = movement({ sourceEventId: "E-1", bookingDate: "2026-10-01", kind: "adjustment", amount: 699 });
+    const zahlung = movement({ sourceEventId: "E-2", bookingDate: "2026-10-01", amount: -699 });
+    const lieferung = batch({ movements: [gutschrift, zahlung] });
+    const mitStichtag: SourceBinding = { ...binding, cutoverDate: "2026-10-03" };
+
+    const ohneAusnahme = validateBatch(lieferung, mitStichtag);
+    expect(ohneAusnahme).toMatchObject({ ok: true, accepted: [] });
+
+    const nachgeholt = validateBatch(lieferung, { ...mitStichtag, vorStichtag: (m) => m.kind === "adjustment" });
+    if (!nachgeholt.ok) throw new Error("Lieferung wurde abgelehnt");
+    expect(nachgeholt.accepted.map((m) => m.sourceEventId)).toEqual(["E-1"]);
+    expect(nachgeholt.rejected).toEqual([expect.objectContaining({ sourceEventId: "E-2", reason: expect.stringContaining("Vor dem Stichtag 2026-10-03") })]);
   });
 
   it("lässt nicht eingeordnete Ereignisse vor dem Fenster oder dem Stichtag den Zeitraum nicht offen", () => {

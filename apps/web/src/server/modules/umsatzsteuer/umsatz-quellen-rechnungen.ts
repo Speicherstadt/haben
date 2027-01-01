@@ -1,4 +1,4 @@
-import { recordedTaxShares, kalenderjahr } from "@haben/core";
+import { recordedTaxShares, kalenderjahr, kaeuferAnzeige } from "@haben/core";
 import { and, asc, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
 import { schema, type Db, type Tx } from "../../db/index.ts";
 import { igMinderungVorLieferung, invoiceTotalsById, mixNachVerrechnungen } from "../rechnungen/index.ts";
@@ -44,7 +44,7 @@ export async function rechnungsQuellen(q: Db | Tx, context: VatFiguresContext, s
     issued.map((i) => i.id),
     q,
   );
-  await context.taxes.preload(issued.map((i) => i.id));
+  await context.taxes.preload(issued.flatMap((i) => [i.id, i.correctsId]));
   for (const inv of issued) {
     if (advanceIds.has(inv.id)) continue;
     if (!(await context.taxes.invoicePostingAllowed(inv))) continue;
@@ -57,7 +57,7 @@ export async function rechnungsQuellen(q: Db | Tx, context: VatFiguresContext, s
         date,
         invoiceId: inv.id,
         number: inv.number ?? "",
-        customer: inv.buyer?.name ?? "",
+        customer: kaeuferAnzeige(inv.buyer),
         treatment: inv.taxTreatment,
         exemptionReason: inv.exemptionReason,
         rate: t.rate,

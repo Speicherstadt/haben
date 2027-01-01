@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, fakeEigeneSeite, firstLink, SESSION, YEAR } from "./daten.ts";
+import { BELEG_GRUNDBESTAND, currentYear, day, fakeEigeneSeite, firstLink, RECHNUNGEN_FESTGESCHRIEBEN, SESSION, YEAR } from "./daten.ts";
 import { bilder, gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
@@ -12,24 +12,29 @@ test.use({ storageState: SESSION });
 
 async function routes(page: Page): Promise<[string, string | null][]> {
   const details = {
-    rechnung: await firstLink(page, "/rechnungen", /^\/rechnungen\/[0-9a-f-]{36}$/),
-    beleg: await firstLink(page, "/belege", /^\/belege\/[0-9a-f-]{36}$/),
+    rechnung: await firstLink(page, RECHNUNGEN_FESTGESCHRIEBEN, /^\/rechnungen\/[0-9a-f-]{36}$/),
+    beleg: await firstLink(page, BELEG_GRUNDBESTAND, /^\/belege\/[0-9a-f-]{36}$/),
     kontakt: await firstLink(page, "/kontakte", /^\/kontakte\/[0-9a-f-]{36}$/),
     eigeneSeite: await firstLink(page, "/einstellungen?bereich=seiten", /^\/seiten\/[0-9a-f-]{36}$/),
     mitarbeiter: await firstLink(page, "/lohn", /^\/lohn\/mitarbeiter\/[0-9a-f-]{36}$/),
     dauerbeleg: await firstLink(page, "/dauerbelege", /^\/dauerbelege\/[0-9a-f-]{36}$/),
   };
+  const kontaktId = details.kontakt?.split("/").at(-1);
+  const rechnungId = details.rechnung?.split("/").at(-1);
   const month = Number(day(-12).slice(5, 7));
   return [
     ["uebersicht", "/"],
     ["rechnungen", "/rechnungen"],
     ["rechnung-neu", "/rechnungen/neu"],
+    ["gutschrift-neu", "/rechnungen/gutschrift"],
     ["angebote", "/angebote"],
     ["auftragsbestaetigungen", "/auftragsbestaetigungen"],
     ["auftragsbestaetigung-neu", "/auftragsbestaetigungen/neu"],
     ["lieferscheine", "/lieferscheine"],
     ["rechnung", details.rechnung],
+    ["ratenzahlung", details.rechnung && `/rechnungen/${rechnungId}/raten`],
     ["mahnwesen", "/rechnungen/mahnwesen"],
+    ["mahnwesen-freigeben", "/rechnungen/mahnwesen/freigeben"],
     ["wiederkehrend", "/rechnungen/wiederkehrend"],
     ["freigeben", "/rechnungen/freigeben"],
     ["lastschriften", "/lastschriften"],
@@ -43,7 +48,9 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["dauerbeleg", details.dauerbeleg],
     ["ueberweisungen", "/ueberweisungen"],
     ["pauschalen", "/pauschalen"],
+    ["fahrtenbuch", "/fahrtenbuch"],
     ["kasse", "/kasse"],
+    ["kasse-zaehlen", "/kasse/zaehlen"],
     ["darlehen", "/darlehen"],
     ["bank", "/bank"],
     ["bank-auszuege", "/bank/auszuege"],
@@ -74,10 +81,12 @@ async function routes(page: Page): Promise<[string, string | null][]> {
     ["bwa", `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`],
     ["liquiditaet", "/auswertungen/liquiditaet?horizont=12m"],
     ["liquiditaet-rueckblick", "/auswertungen/liquiditaet/rueckblick"],
+    ["planung", "/auswertungen/planung"],
     ["vertraege", "/auswertungen/vertraege"],
     ["vorpruefung", `/auswertungen/vorpruefung?monat=${YEAR}-01`],
     ["kunden", `/auswertungen/kunden?jahr=${YEAR}`],
     ["kontakte", "/kontakte"],
+    ["offene-rechnungen", details.kontakt && `/kontakte/${kontaktId}/offene-rechnungen`],
     ["kontakt", details.kontakt],
     ["archiv", "/archiv"],
     ["archiv-auftraege", "/archiv?ansicht=auftraege"],
@@ -223,16 +232,21 @@ test("Mahnung zu einer unbekannten Rechnung: 404 wie bei den anderen Detailseite
 });
 
 test("Ungültiger Wert in der Adresse: deutsche Fehlerseite statt englischer Meldung", async ({ page }) => {
-  for (const path of ["/auswertungen?jahr=1999", "/buchungen?jahr=1999&monat=1"]) {
+  for (const path of ["/auswertungen?jahr=1999", "/buchungen?jahr=10000&monat=1"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: "Seite konnte nicht geladen werden" }), path).toBeVisible();
     await expect(page.getByText("Something went wrong")).toHaveCount(0);
   }
 });
 
+test("Buchungen öffnen auch in einem vertippten Jahr, damit sich eine solche Buchung stornieren lässt", async ({ page }) => {
+  await page.goto("/buchungen?jahr=1026&monat=11");
+  await expect(page.getByRole("heading", { level: 1, name: "Buchungen November 1026" })).toBeVisible();
+});
+
 test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Folgejahr per Pfeil", async ({ page }) => {
   // Das Vorjahr von heute: Das laufende Jahr steht immer in der Liste und ist zugleich das Folgejahr
-  const jahr = new Date().getFullYear() - 1;
+  const jahr = currentYear() - 1;
   await page.goto(`/auswertungen?jahr=${jahr}`);
   const nav = page.getByRole("navigation", { name: "Jahr wählen" });
   await expect(nav.getByLabel("Jahr", { exact: true })).toHaveValue(String(jahr));
@@ -247,20 +261,22 @@ test("Jahreswechsler der Auswertungen: jedes Jahr höchstens einmal, Vor- und Fo
 test("Jahr im Seitenkopf: Auswahl und Pfeile wechseln das Jahr, Neu laden und Zurück behalten es (#2112)", async ({ page }) => {
   const kopf = page.locator(".page-head");
   const auswahl = kopf.getByRole("navigation", { name: "Zeitraum wählen" }).getByLabel("Jahr", { exact: true });
+  // Ohne Angabe das laufende Jahr, bis zum 19. Februar also nicht das des Grundbestands (YEAR)
+  const jahr = currentYear();
   await gehe(page, "/kasse");
-  await expect(auswahl).toHaveValue(String(YEAR));
-  await auswahl.selectOption(String(YEAR - 1));
-  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 1}`);
-  await expect(page).toHaveURL(new RegExp(`jahr=${YEAR - 1}(&|$)`));
+  await expect(auswahl).toHaveValue(String(jahr));
+  await auswahl.selectOption(String(jahr - 1));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${jahr - 1}`);
+  await expect(page).toHaveURL(new RegExp(`jahr=${jahr - 1}(&|$)`));
   await page.reload();
-  await expect(auswahl).toHaveValue(String(YEAR - 1));
+  await expect(auswahl).toHaveValue(String(jahr - 1));
   // Der Pfeil geht über die Auswahl hinaus, das gezeigte Jahr kommt in die Liste
-  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 2}` }).click();
-  await kopf.getByRole("link", { name: `Vorjahr ${YEAR - 3}` }).click();
-  await expect(auswahl).toHaveValue(String(YEAR - 3));
+  await kopf.getByRole("link", { name: `Vorjahr ${jahr - 2}` }).click();
+  await kopf.getByRole("link", { name: `Vorjahr ${jahr - 3}` }).click();
+  await expect(auswahl).toHaveValue(String(jahr - 3));
   await page.goBack();
-  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${YEAR - 2}`);
-  await expect(auswahl).toHaveValue(String(YEAR - 2));
+  await expect(kopf.getByRole("heading", { level: 1 })).toHaveText(`Kassenbuch ${jahr - 2}`);
+  await expect(auswahl).toHaveValue(String(jahr - 2));
 });
 
 test("Monat im Journal: Monat und Jahr zur Auswahl, Filter bleiben stehen (#2112)", async ({ page }) => {
@@ -389,7 +405,7 @@ test("Jahres- und Monatswechsel enden an den Grenzen der gültigen Jahre", async
   await expect(page.getByRole("link", { name: /2101/ })).toHaveCount(0);
 });
 
-test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und keine Überlappung", async ({ page }) => {
+test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf, keine Überlappung, die Kontosuche nicht abgeschnitten", async ({ page }) => {
   const month = Number(day(-12).slice(5, 7));
   const tabletSeiten = [
     "/rechnungen",
@@ -398,8 +414,10 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
     `/buchungen?jahr=${YEAR}&monat=${month}`,
     "/buchungen/neu",
     `/konten/1200?jahr=${YEAR}`,
+    "/auswertungen",
     `/auswertungen/bwa?jahr=${YEAR}&zeitraum=jahr`,
     "/auswertungen/liquiditaet?horizont=12m",
+    "/auswertungen/planung",
     "/auswertungen/vertraege",
     `/auswertungen/vorpruefung?monat=${YEAR}-01`,
     "/einstellungen?bereich=rechnungen",
@@ -414,6 +432,45 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
       await warteAufHydrierung(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect.soft(overflow, `${pfad} bei ${viewport.width}px ohne Seitenüberlauf`).toBeLessThanOrEqual(1);
+      if (viewport.width !== 861) continue;
+      // Listen: keine Zelle läuft in die nächste Spalte
+      if (["/rechnungen", "/belege", "/dauerbelege"].includes(pfad)) {
+        const fehler = await page.evaluate(() => {
+          const out: string[] = [];
+          for (const row of document.querySelectorAll<HTMLElement>(".table-row")) {
+            const zellen = [...row.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.getBoundingClientRect().width > 0);
+            for (const z of zellen) {
+              if (z.scrollWidth > z.clientWidth + 2 && getComputedStyle(z).overflowX === "visible") {
+                out.push(`Zelle läuft über (${z.scrollWidth} > ${z.clientWidth}): "${z.textContent?.trim().slice(0, 30)}"`);
+              }
+            }
+          }
+          return out;
+        });
+        expect.soft(fehler, `${pfad} bei 861px ohne überlaufende Spaltenzellen`).toEqual([]);
+      }
+      // Die Liste der Kontosuche wird von der Tabelle nicht abgeschnitten
+      if (pfad === "/buchungen/neu") {
+        const input = page.locator(".account-combobox input[role='combobox']").first();
+        await input.click();
+        const popup = page.locator(".account-combobox .combobox-popup").first();
+        await expect(popup).toBeVisible();
+        const clip = await page.evaluate(() => {
+          const p = document.querySelector<HTMLElement>(".account-combobox .combobox-popup");
+          const t = p?.closest("table");
+          if (!p || !t) return null;
+          const pRect = p.getBoundingClientRect();
+          const tRect = t.getBoundingClientRect();
+          const cs = getComputedStyle(t);
+          return {
+            overflowY: cs.overflowY,
+            popupBottom: Math.round(pRect.bottom),
+            tableBottom: Math.round(tRect.bottom),
+            clippedPx: cs.overflowY !== "visible" ? Math.round(pRect.bottom - tRect.bottom) : 0,
+          };
+        });
+        expect.soft(clip?.clippedPx ?? 0, `Combobox-Liste abgeschnitten: ${JSON.stringify(clip)}`).toBeLessThanOrEqual(0);
+      }
     }
   }
   // Zahlungsplan-Vorlagen in Einstellungen › Rechnungen: Auswahl „%/€ netto“ überlappt kein Nachbarfeld
@@ -449,102 +506,6 @@ test("Tablet (768 px, 861 px) und schmales Handy (320 px): kein Überlauf und ke
   }
 });
 
-test("Kontosuche auf /buchungen/neu wird bei Tablet-Breite nicht abgeschnitten", async ({ page }) => {
-  await page.setViewportSize({ width: 861, height: 1100 });
-  await page.goto("/buchungen/neu");
-  await warteAufHydrierung(page);
-  const input = page.locator(".account-combobox input[role='combobox']").first();
-  await input.click();
-  const popup = page.locator(".account-combobox .combobox-popup").first();
-  await expect(popup).toBeVisible();
-  const clip = await page.evaluate(() => {
-    const p = document.querySelector<HTMLElement>(".account-combobox .combobox-popup");
-    const t = p?.closest("table");
-    if (!p || !t) return null;
-    const pRect = p.getBoundingClientRect();
-    const tRect = t.getBoundingClientRect();
-    const cs = getComputedStyle(t);
-    return {
-      overflowY: cs.overflowY,
-      popupBottom: Math.round(pRect.bottom),
-      tableBottom: Math.round(tRect.bottom),
-      clippedPx: cs.overflowY !== "visible" ? Math.round(pRect.bottom - tRect.bottom) : 0,
-    };
-  });
-  expect(clip?.clippedPx ?? 0, `Combobox-Liste abgeschnitten: ${JSON.stringify(clip)}`).toBeLessThanOrEqual(0);
-});
-
-test("Spalten in /rechnungen, /belege, /dauerbelege bei 861 px ohne Überlappung", async ({ page }) => {
-  await page.setViewportSize({ width: 861, height: 1100 });
-  for (const pfad of ["/rechnungen", "/belege", "/dauerbelege"]) {
-    await page.goto(pfad);
-    await warteAufHydrierung(page);
-    const fehler = await page.evaluate(() => {
-      const out: string[] = [];
-      for (const row of document.querySelectorAll<HTMLElement>(".table-row")) {
-        const zellen = [...row.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el.getBoundingClientRect().width > 0);
-        for (const z of zellen) {
-          if (z.scrollWidth > z.clientWidth + 2 && getComputedStyle(z).overflowX === "visible") {
-            out.push(`Zelle läuft über (${z.scrollWidth} > ${z.clientWidth}): "${z.textContent?.trim().slice(0, 30)}"`);
-          }
-        }
-      }
-      return out;
-    });
-    expect(fehler, `${pfad} bei 861px ohne überlaufende Spaltenzellen`).toEqual([]);
-  }
-});
-
-/* #2465: Lange Rechnungsnummern in „Letzte Rechnungen“ auf der Übersicht. Die Nummern werden nur im Browser eingesetzt
-   (nichts gespeichert): eine mit 16 Zeichen ohne Trennstelle und eine mit 36 Zeichen (MAX_DOCUMENT_NUMBER_LENGTH) */
-test("Übersicht: Lange Rechnungsnummern in „Letzte Rechnungen“ überdecken den Kunden nicht (#2465)", async ({ page }) => {
-  // breit: Bis 1100 px steht die Karte allein in der Zeile (.grid-main); bei 1440 px kann „Letzte Voranmeldungen“ daneben stehen
-  for (const [viewport, breit] of [
-    [{ width: 1440, height: 900 }, false],
-    [{ width: 1100, height: 900 }, true],
-    [{ width: 861, height: 1100 }, true],
-    [{ width: 375, height: 812 }, false],
-  ] as const) {
-    await page.setViewportSize(viewport);
-    await page.goto("/");
-    await warteAufHydrierung(page);
-    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
-    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
-    const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
-      rows[0]!.children[0]!.textContent = "RE_202612_000006";
-      rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
-      const probleme: string[] = [];
-      for (const row of rows) {
-        const zellen = [...row.children] as HTMLElement[];
-        for (const z of zellen)
-          if (z.scrollWidth > z.clientWidth + 1 && getComputedStyle(z).overflowX === "visible")
-            probleme.push(`läuft über (${z.scrollWidth} > ${z.clientWidth}): ${z.textContent?.trim().slice(0, 40)}`);
-        const boxen = zellen.map((z) => z.getBoundingClientRect());
-        for (let i = 0; i < boxen.length; i++)
-          for (let j = i + 1; j < boxen.length; j++) {
-            const [a, b] = [boxen[i]!, boxen[j]!];
-            if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
-              probleme.push(`${zellen[i]!.textContent?.trim().slice(0, 40)} überdeckt ${zellen[j]!.textContent?.trim().slice(0, 40)}`);
-          }
-      }
-      const zeilenDerNummer = (row: HTMLElement) => {
-        const range = document.createRange();
-        range.selectNodeContents(row.children[0]!);
-        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-      };
-      return {
-        probleme,
-        kurzeNummerZeilen: zeilenDerNummer(rows[0]!),
-        kundeLinks: new Set(rows.map((row) => Math.round(row.children[1]!.getBoundingClientRect().left))).size,
-      };
-    });
-    expect(befund.probleme, `${viewport.width} px: keine Zelle läuft über oder überdeckt eine andere`).toEqual([]);
-    // Die Spalte richtet sich nach der Nummer: Bei voller Breite passen 16 Zeichen in eine Zeile; der Kunde steht bündig
-    if (breit) expect(befund.kurzeNummerZeilen, `${viewport.width} px: RE_202612_000006 in einer Zeile`).toBe(1);
-    if (viewport.width > 720) expect(befund.kundeLinks, `${viewport.width} px: Kunde in allen Zeilen an derselben Stelle`).toBe(1);
-  }
-});
-
 /* #2465: In der Rechnungsliste (feste Nummernspalte, wie Angebote) bricht eine lange Nummer ohne Trennstelle um, statt in die
    nächste Spalte zu laufen. Die Nummer wird nur im Browser eingesetzt. Das Mahnwesen prüft app.spec.ts: Im Grundbestand ist
    keine Rechnung mehr überfällig */
@@ -566,115 +527,165 @@ test("Rechnungsliste: Eine Nummer mit 36 Zeichen bricht in ihrer Spalte um (#246
   }
 });
 
-/* #2465: Ab 1101 px steht „Letzte Rechnungen“ neben „Letzte Voranmeldungen“ (2fr von .grid-main, Seitenleiste offen); bei
-   1101 px ist die Liste schmaler als am Handy (267 gegen 301 px). Eine Nummer mit 16 Zeichen darf nicht in einzelne Zeichen zerfallen */
-test("Übersicht: Neben „Letzte Voranmeldungen“ bleibt eine Rechnungsnummer lesbar (#2465)", async ({ page }) => {
-  for (const width of [1101, 1200, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/");
-    await warteAufHydrierung(page);
-    await expect(page.getByRole("heading", { name: "Letzte Voranmeldungen", exact: true }), "Karte daneben (Regelbesteuerung)").toBeVisible();
-    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
-    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
-    const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
-      rows[0]!.children[0]!.textContent = "RE_202612_000006";
-      rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
-      const range = document.createRange();
-      range.selectNodeContents(rows[0]!.children[0]!);
-      return {
-        zeilen: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
-        breite: Math.round(rows[0]!.children[0]!.getBoundingClientRect().width),
-      };
-    });
-    expect(befund.zeilen, `${width} px: RE_202612_000006 in höchstens zwei Zeilen (Spalte ${befund.breite} px)`).toBeLessThanOrEqual(2);
-  }
-});
-
-/* #2465: In der zweizeiligen Ansicht (Handy, neben „Letzte Voranmeldungen“) steht der Status rechts unter dem Betrag. Eine lange
-   Auskunft endet dort mit „…“, statt Nummer und Kunde zusammenzudrücken. Nummer, Wort und Auskunft (wie in InvoiceStatus) werden
-   nur im Browser gesetzt */
-test("Übersicht: Eine lange Auskunft im Status drückt Nummer und Kunde nicht zusammen (#2465)", async ({ page }) => {
-  for (const viewport of [
-    { width: 375, height: 812 },
-    { width: 1101, height: 900 },
-  ]) {
-    await page.setViewportSize(viewport);
-    await page.goto("/");
-    await warteAufHydrierung(page);
-    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
-    expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
-    const probleme = await zeilen.evaluateAll((rows: HTMLElement[]) => {
-      const faelle = [
-        ["status status-neutral", "Ausgebucht", "als Forderungsausfall"],
-        ["status status-warn status-urgent", "Überfällig", "seit 40 Tagen, 1.234,56 € offen"],
-      ] as const;
-      return faelle.flatMap(([klasse, wort, auskunft], i) => {
-        const row = rows[i]!;
-        row.children[0]!.textContent = "RE_202612_000006";
-        const status = row.querySelector<HTMLElement>(".status")!;
-        status.className = klasse;
-        status.querySelector(".status-text")!.textContent = wort;
-        let detail = status.querySelector(".status-detail");
-        if (!detail) {
-          detail = document.createElement("span");
-          detail.className = "status-detail";
-          status.append(detail);
+/* #2465: „Letzte Rechnungen“ auf der Übersicht. Einmal geladen, dann nur die Fensterbreite gewechselt: Das Layout ist reines CSS,
+   und jeder Schritt setzt seine Texte selbst ein */
+test("Übersicht: Rechnungsnummern und Status in „Letzte Rechnungen“ bleiben lesbar und überdecken nichts (#2465)", async ({ page }) => {
+  await page.goto("/");
+  await warteAufHydrierung(page);
+  /* #2465: Lange Rechnungsnummern in „Letzte Rechnungen“ auf der Übersicht. Die Nummern werden nur im Browser eingesetzt
+     (nichts gespeichert): eine mit 16 Zeichen ohne Trennstelle und eine mit 36 Zeichen (MAX_DOCUMENT_NUMBER_LENGTH) */
+  await test.step("Lange Nummern überdecken den Kunden nicht", async () => {
+    // breit: Bis 1100 px steht die Karte allein in der Zeile (.grid-main); bei 1440 px kann „Letzte Voranmeldungen“ daneben stehen
+    for (const [viewport, breit] of [
+      [{ width: 1440, height: 900 }, false],
+      [{ width: 1100, height: 900 }, true],
+      [{ width: 861, height: 1100 }, true],
+      [{ width: 375, height: 812 }, false],
+    ] as const) {
+      await page.setViewportSize(viewport);
+      const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+      expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+      const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+        rows[0]!.children[0]!.textContent = "RE_202612_000006";
+        rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
+        const probleme: string[] = [];
+        for (const row of rows) {
+          const zellen = [...row.children] as HTMLElement[];
+          for (const z of zellen) {
+            // In der schmalen Liste ragt die Fläche von „Überfällig“ absichtlich 8 px in den Rand (margin-right in styles.css)
+            const wort = z.querySelector(".status-label");
+            const ueberstand = wort ? Math.min(8, Math.max(0, -Number.parseFloat(getComputedStyle(wort).marginRight))) : 0;
+            if (z.scrollWidth > z.clientWidth + ueberstand + 1 && getComputedStyle(z).overflowX === "visible")
+              probleme.push(`läuft über (${z.scrollWidth} > ${z.clientWidth}): ${z.textContent?.trim().slice(0, 40)}`);
+          }
+          const boxen = zellen.map((z) => z.getBoundingClientRect());
+          for (let i = 0; i < boxen.length; i++)
+            for (let j = i + 1; j < boxen.length; j++) {
+              const [a, b] = [boxen[i]!, boxen[j]!];
+              if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
+                probleme.push(`${zellen[i]!.textContent?.trim().slice(0, 40)} überdeckt ${zellen[j]!.textContent?.trim().slice(0, 40)}`);
+            }
         }
-        detail.textContent = auskunft;
-        const range = document.createRange();
-        range.selectNodeContents(row.children[0]!);
-        const zeilenDerNummer = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-        const kunde = row.children[1]!.getBoundingClientRect();
-        const box = status.getBoundingClientRect();
-        const out: string[] = [];
-        if (zeilenDerNummer > 2) out.push(`${wort}: RE_202612_000006 in ${zeilenDerNummer} Zeilen`);
-        if (kunde.width < 79) out.push(`${wort}: Kunde nur ${Math.round(kunde.width)} px breit`);
-        if (box.left < kunde.right - 1 && box.top < kunde.bottom - 1 && kunde.top < box.bottom - 1) out.push(`${wort}: Status überdeckt den Kunden`);
-        return out;
+        const zeilenDerNummer = (row: HTMLElement) => {
+          const range = document.createRange();
+          range.selectNodeContents(row.children[0]!);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        };
+        return {
+          probleme,
+          kurzeNummerZeilen: zeilenDerNummer(rows[0]!),
+          kundeLinks: new Set(rows.map((row) => Math.round(row.children[1]!.getBoundingClientRect().left))).size,
+        };
       });
-    });
-    expect(probleme, `${viewport.width} px: Nummer in höchstens zwei Zeilen, Kunde mindestens 5rem, nichts überdeckt`).toEqual([]);
-  }
-});
-
-/* #2465: Die Nummernspalte in „Letzte Rechnungen“ ist so breit wie die längste Nummer (der Kunde bekommt den Rest),
-   höchstens 40 % der Liste. Die Nummern werden nur im Browser eingesetzt */
-test("Übersicht: Die Spalte der Rechnungsnummer ist so breit wie die längste Nummer, höchstens 40 % (#2465)", async ({ page }) => {
-  const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
-  const breiten = (nummern: string[]) =>
-    zeilen.evaluateAll((rows: HTMLElement[], nummern: string[]) => {
-      rows.forEach((row, i) => {
-        row.children[0]!.textContent = nummern[i % nummern.length]!;
-      });
-      const text = (zelle: Element) => {
+      expect(befund.probleme, `${viewport.width} px: keine Zelle läuft über oder überdeckt eine andere`).toEqual([]);
+      // Die Spalte richtet sich nach der Nummer: Bei voller Breite passen 16 Zeichen in eine Zeile; der Kunde steht bündig
+      if (breit) expect(befund.kurzeNummerZeilen, `${viewport.width} px: RE_202612_000006 in einer Zeile`).toBe(1);
+      if (viewport.width > 720) expect(befund.kundeLinks, `${viewport.width} px: Kunde in allen Zeilen an derselben Stelle`).toBe(1);
+    }
+  });
+  /* #2465: Ab 1101 px steht „Letzte Rechnungen“ neben „Letzte Voranmeldungen“ (2fr von .grid-main, Seitenleiste offen); bei
+     1101 px ist die Liste schmaler als am Handy (267 gegen 301 px). Eine Nummer mit 16 Zeichen darf nicht in einzelne Zeichen zerfallen */
+  await test.step("Neben „Letzte Voranmeldungen“ bleibt eine Nummer lesbar", async () => {
+    for (const width of [1101, 1200, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.getByRole("heading", { name: "Letzte Voranmeldungen", exact: true }), "Karte daneben (Regelbesteuerung)").toBeVisible();
+      const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+      expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+      const befund = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+        rows[0]!.children[0]!.textContent = "RE_202612_000006";
+        rows[1]!.children[0]!.textContent = "RE2026120000000000000000000000000007";
         const range = document.createRange();
-        range.selectNodeContents(zelle);
-        return Math.max(...[...range.getClientRects()].map((r) => r.width));
-      };
-      return {
-        spalte: rows[0]!.children[0]!.getBoundingClientRect().width,
-        laengste: Math.max(...rows.map((row) => text(row.children[0]!))),
-        liste: rows[0]!.parentElement!.getBoundingClientRect().width,
-      };
-    }, nummern);
+        range.selectNodeContents(rows[0]!.children[0]!);
+        return {
+          zeilen: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+          breite: Math.round(rows[0]!.children[0]!.getBoundingClientRect().width),
+        };
+      });
+      expect(befund.zeilen, `${width} px: RE_202612_000006 in höchstens zwei Zeilen (Spalte ${befund.breite} px)`).toBeLessThanOrEqual(2);
+    }
+  });
+  /* #2465: In der zweizeiligen Ansicht (Handy, neben „Letzte Voranmeldungen“) steht der Status rechts unter dem Betrag. Eine lange
+     Auskunft endet dort mit „…“, statt Nummer und Kunde zusammenzudrücken. Nummer, Wort und Auskunft (wie in InvoiceStatus) werden
+     nur im Browser gesetzt */
+  await test.step("Eine lange Auskunft im Status drückt Nummer und Kunde nicht zusammen", async () => {
+    for (const viewport of [
+      { width: 375, height: 812 },
+      { width: 1101, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+      expect(await zeilen.count(), "mindestens zwei Rechnungen auf der Übersicht").toBeGreaterThanOrEqual(2);
+      const probleme = await zeilen.evaluateAll((rows: HTMLElement[]) => {
+        const faelle = [
+          ["status status-neutral", "Ausgebucht", "als Forderungsausfall"],
+          ["status status-warn status-urgent", "Überfällig", "seit 40 Tagen, 1.234,56 € offen"],
+        ] as const;
+        return faelle.flatMap(([klasse, wort, auskunft], i) => {
+          const row = rows[i]!;
+          row.children[0]!.textContent = "RE_202612_000006";
+          const status = row.querySelector<HTMLElement>(".status")!;
+          status.className = klasse;
+          status.querySelector(".status-text")!.textContent = wort;
+          let detail = status.querySelector(".status-detail");
+          if (!detail) {
+            detail = document.createElement("span");
+            detail.className = "status-detail";
+            status.append(detail);
+          }
+          detail.textContent = auskunft;
+          const range = document.createRange();
+          range.selectNodeContents(row.children[0]!);
+          const zeilenDerNummer = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+          const kunde = row.children[1]!.getBoundingClientRect();
+          const box = status.getBoundingClientRect();
+          const out: string[] = [];
+          if (zeilenDerNummer > 2) out.push(`${wort}: RE_202612_000006 in ${zeilenDerNummer} Zeilen`);
+          if (kunde.width < 79) out.push(`${wort}: Kunde nur ${Math.round(kunde.width)} px breit`);
+          if (box.left < kunde.right - 1 && box.top < kunde.bottom - 1 && kunde.top < box.bottom - 1) out.push(`${wort}: Status überdeckt den Kunden`);
+          return out;
+        });
+      });
+      expect(probleme, `${viewport.width} px: Nummer in höchstens zwei Zeilen, Kunde mindestens 5rem, nichts überdeckt`).toEqual([]);
+    }
+  });
+  /* #2465: Die Nummernspalte in „Letzte Rechnungen“ ist so breit wie die längste Nummer (der Kunde bekommt den Rest),
+     höchstens 40 % der Liste. Die Nummern werden nur im Browser eingesetzt */
+  await test.step("Die Spalte ist so breit wie die längste Nummer, höchstens 40 %", async () => {
+    const zeilen = page.locator("section.card", { has: page.getByRole("heading", { name: "Letzte Rechnungen", exact: true }) }).locator(".table-row");
+    const breiten = (nummern: string[]) =>
+      zeilen.evaluateAll((rows: HTMLElement[], nummern: string[]) => {
+        rows.forEach((row, i) => {
+          row.children[0]!.textContent = nummern[i % nummern.length]!;
+        });
+        const text = (zelle: Element) => {
+          const range = document.createRange();
+          range.selectNodeContents(zelle);
+          return Math.max(...[...range.getClientRects()].map((r) => r.width));
+        };
+        return {
+          spalte: rows[0]!.children[0]!.getBoundingClientRect().width,
+          laengste: Math.max(...rows.map((row) => text(row.children[0]!))),
+          liste: rows[0]!.parentElement!.getBoundingClientRect().width,
+        };
+      }, nummern);
 
-  // Volle Kartenbreite, nur kurze Nummern: Die Spalte ist so breit wie die Nummer, nicht breiter
-  await page.setViewportSize({ width: 1100, height: 900 });
-  await page.goto("/");
-  await warteAufHydrierung(page);
-  const kurz = await breiten(["RE-2026-0001", "RE-2026-0002"]);
-  expect(Math.abs(kurz.spalte - kurz.laengste), `Spalte ${kurz.spalte} px, längste Nummer ${kurz.laengste} px`).toBeLessThanOrEqual(2);
+    // Volle Kartenbreite, nur kurze Nummern: Die Spalte ist so breit wie die Nummer, nicht breiter
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // Neu laden: Die Schritte davor haben den Status verändert
+    await page.goto("/");
+    await warteAufHydrierung(page);
+    const kurz = await breiten(["RE-2026-0001", "RE-2026-0002"]);
+    expect(Math.abs(kurz.spalte - kurz.laengste), `Spalte ${kurz.spalte} px, längste Nummer ${kurz.laengste} px`).toBeLessThanOrEqual(2);
 
-  // Vierspaltig neben der Seitenleiste (Liste ab 420 px): Eine Nummer mit 36 Zeichen nimmt höchstens 40 % der Liste
-  await page.setViewportSize({ width: 861, height: 1100 });
-  await page.goto("/");
-  await warteAufHydrierung(page);
-  const lang = await breiten(["RE2026120000000000000000000000000007"]);
-  expect(lang.spalte, `Spalte ${lang.spalte} px von ${lang.liste} px`).toBeLessThanOrEqual(lang.liste * 0.4 + 1);
+    // Vierspaltig neben der Seitenleiste (Liste ab 420 px): Eine Nummer mit 36 Zeichen nimmt höchstens 40 % der Liste
+    await page.setViewportSize({ width: 861, height: 1100 });
+    const lang = await breiten(["RE2026120000000000000000000000000007"]);
+    expect(lang.spalte, `Spalte ${lang.spalte} px von ${lang.liste} px`).toBeLessThanOrEqual(lang.liste * 0.4 + 1);
+  });
 });
 
 test("Beleg am Handy: Blättern in einer Zeile, Position mittig, nichts ragt aus dem Bild", async ({ page }) => {
-  const beleg = await firstLink(page, "/belege", /^\/belege\/[0-9a-f-]{36}$/);
+  const beleg = await firstLink(page, BELEG_GRUNDBESTAND, /^\/belege\/[0-9a-f-]{36}$/);
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(beleg!);

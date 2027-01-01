@@ -163,13 +163,23 @@ describe.skipIf(!testDatabaseUrl)("KI-Assistent: Schutz beim Bankabruf (Postgres
       expect(meldung).not.toContain("PIN ungültig");
     });
 
-    it("Enable Banking: Zugangsdaten in einer Fehlermeldung fallen weg, eine lange wird gekürzt", async () => {
-      await ebVerbinden();
-      Object.assign(eb.zustand, { status: 500, meldung: `Authorization: Bearer eyJhbGciOiJSUzI1NiJ9.GEHEIM access_token=GEHEIM ${"x".repeat(50_000)}` });
-      const { meldung } = await eine();
-      expect(meldung).toContain("[entfernt]");
-      expect(meldung).not.toContain("GEHEIM");
-      expect(meldung.length).toBeLessThanOrEqual(4000);
+    describe("Enable Banking: Zugangsdaten in einer Fehlermeldung", () => {
+      const text = `Authorization: Bearer eyJhbGciOiJSUzI1NiJ9.GEHEIM access_token=GEHEIM ${"x".repeat(50_000)}`;
+
+      it("aus der Antwort stehen nicht in der Meldung", async () => {
+        await ebVerbinden();
+        Object.assign(eb.zustand, { status: 500, meldung: text });
+        expect((await eine()).meldung).toBe("Abruf fehlgeschlagen: Enable Banking hat gerade eine Störung (HTTP 500). Versuche es später noch einmal.");
+      });
+
+      it("aus einem Netzwerkfehler fallen weg, ein langer wird gekürzt", async () => {
+        await ebVerbinden();
+        eb.zustand.netzfehler = text;
+        const { meldung } = await eine();
+        expect(meldung).toContain("[entfernt]");
+        expect(meldung).not.toContain("GEHEIM");
+        expect(meldung.length).toBeLessThanOrEqual(4000);
+      });
     });
 
     it("ein ausgeschlossenes Konto: weder Name noch Kennung, und es lässt sich nicht wählen", async () => {

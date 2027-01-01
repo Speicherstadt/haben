@@ -95,6 +95,7 @@ function graphClient(mailbox: string, deps: GraphInboxDeps) {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
       },
       ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch((error: unknown) => {
       throw new InboxError(`Keine Verbindung zu Microsoft 365: ${error instanceof Error ? error.message : String(error)}`);
@@ -248,7 +249,7 @@ export function graphConnector(mailbox: string, deps: GraphInboxDeps) {
         messages.clear();
         for (const [index, message] of (await unreadMessages(client, source)).entries()) {
           const uid = index + 1;
-          // hasAttachments zählt keine Anhänge mit isInline, auch kein PDF, das so verschickt wurde: solche Mails bleiben liegen (belege.md)
+          // hasAttachments zählt keine Anhänge mit isInline, auch kein PDF, das so verschickt wurde: solche Mails bleiben liegen (docs/belege-email.md)
           messages.set(uid, {
             id: message.id,
             head: {

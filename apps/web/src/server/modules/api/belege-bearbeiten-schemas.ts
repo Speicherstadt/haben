@@ -51,6 +51,12 @@ const anlage = z
     kind: z.enum(ASSET_KIND_KEYS),
     method: z.enum(ASSET_METHOD_KEYS),
     usefulLifeMonths: z.number().int().min(1).max(600).nullable(),
+    assetId: z
+      .uuid()
+      .optional()
+      .describe(
+        "Vorhandene Anlage (GET /anlagen), deren Anschaffungskosten der Beleg erhöht, statt eine neue anzulegen; die übrigen Angaben kommen dann von ihr",
+      ),
   })
   .strict();
 
@@ -160,6 +166,7 @@ export const documentBookSchema = z
       .min(1)
       .optional()
       .describe("Nur in der GbR, wenn die Buchung ein Privatkonto berührt: die Nummer des Gesellschafters wie in Haben; fehlt sie dann, kommt 422"),
+    confirmedDate: isoDate.optional().describe("Bei dateWarning das geprüfte Belegdatum (JJJJ-MM-TT) dieser Version. Fehlt es oder weicht es ab, kommt 409."),
     duplicateConfirmed: z
       .boolean()
       .optional()
@@ -200,6 +207,11 @@ export const documentBookingPreviewSchema = z
         ),
       }),
     ),
+    dateWarning: z.string().nullable().describe("Rückfrage bei auffälligem Belegdatum. Zum Buchen mit confirmedDate bestätigen."),
+    hospitalityNotice: z
+      .string()
+      .nullable()
+      .describe("Was zu einer Bewirtung von Geschäftspartnern noch fehlt oder nicht bestätigt ist (Anlass, Teilnehmer, Ort, Tag); hält das Buchen nicht auf"),
     hint: z.string().nullable().describe("Was nach dem Buchen noch folgt, etwa die Freigabe der Vorsteuer im Monat der Ausführung"),
     duplicates: z
       .array(

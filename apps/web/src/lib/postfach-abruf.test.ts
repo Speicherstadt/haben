@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abrufText } from "./postfach-abruf.ts";
+import { abrufText, ungelesenText } from "./postfach-abruf.ts";
 
 describe("abrufText: Meldung von „Jetzt abrufen“ beim Postfach für Belege", () => {
   const leer = { messages: 0, documents: 0, duplicates: 0, skipped: 0, rejected: 0 };
@@ -18,5 +18,12 @@ describe("abrufText: Meldung von „Jetzt abrufen“ beim Postfach für Belege",
     expect(abrufText({ ...leer, messages: 3, documents: 2, duplicates: 1, outgoing: 1, withoutReceipt: 4 })).toBe(
       "3 Mails abgerufen: 2 neue Belege, 1 Ausgangsrechnungen zum Übernehmen, 1 schon vorhanden. 4 Mails ohne möglichen Beleg ungelesen gelassen.",
     );
+  });
+});
+
+describe("ungelesenText: was in den Einstellungen nach „Zuletzt abgerufen“ steht", () => {
+  it("nennt nur, was liegen blieb", () => {
+    expect(ungelesenText({ rejected: 0, withoutReceipt: 0 })).toBe("");
+    expect(ungelesenText({ rejected: 0, withoutReceipt: 3 })).toBe(" 3 Mails ohne möglichen Beleg ungelesen gelassen.");
   });
 });

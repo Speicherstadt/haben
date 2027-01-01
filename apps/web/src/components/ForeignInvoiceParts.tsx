@@ -1,5 +1,5 @@
 import { type Belegart, belegartWorte } from "@haben/core";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { ConfirmDialog, type ConfirmFact } from "./ConfirmDialog.tsx";
 import { ContactCombobox } from "./ContactCombobox.tsx";
 import type { SavedContact } from "./ContactForm.tsx";
@@ -64,6 +64,7 @@ export function UebernahmeRueckfrage({
   open,
   title,
   confirmLabel,
+  datumsfrage,
   facts,
   onConfirm,
   onClose,
@@ -72,12 +73,18 @@ export function UebernahmeRueckfrage({
   title: string;
   confirmLabel: string;
   facts: readonly ConfirmFact[];
+  datumsfrage?: string | null;
   onConfirm: () => void;
   onClose: () => void;
 }) {
   return (
     <ConfirmDialog open={open} title={title} confirmLabel={confirmLabel} facts={facts} onConfirm={onConfirm} onClose={onClose}>
-      <p>Haben schreibt fest und bucht; Nummer und PDF bleiben die aus dem Fremdsystem. Danach lässt sich nichts mehr ändern.</p>
+      {datumsfrage && (
+        <p>
+          <strong>{datumsfrage}</strong>
+        </p>
+      )}
+      <p>Haben schreibt fest und bucht; Nummer und Original bleiben die aus dem Fremdsystem. Danach lässt sich nichts mehr ändern.</p>
     </ConfirmDialog>
   );
 }
@@ -109,6 +116,7 @@ export function CustomerSection({
   onContactId,
   onNewContact,
   onContactSaved,
+  children,
 }: {
   art?: Belegart;
   proposal: Read["proposal"];
@@ -122,6 +130,8 @@ export function CustomerSection({
   /** Öffnet den Dialog mit diesem Namen als Vorgabe */
   onNewContact: (name: string) => void;
   onContactSaved: (saved: SavedContact) => void;
+  /** Weitere Felder zum Kunden */
+  children?: ReactNode;
 }) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -157,6 +167,7 @@ export function CustomerSection({
           Neuen Kunden anlegen
         </button>
       </div>
+      {children}
     </section>
   );
 }

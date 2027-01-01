@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { type Bundesland, lohnabrechnung, type LohnabrechnungErgebnis, monatsgrenzen, monatsname, inCents } from "@haben/core";
+import { type Bundesland, lohnabrechnung, type LohnabrechnungErgebnis, monatsgrenzen, monatsname, inCents, sachbezugKfzAus } from "@haben/core";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
@@ -63,7 +63,14 @@ export function berechne(
   const mitarbeiter = payslipMitarbeiter(e);
   const fehler = stammdatenFehler(mitarbeiter);
   if (fehler) return { ok: false, grund: "ungueltig", meldung: fehler, mitarbeiter };
-  const r = lohnabrechnung({ jahr: year, monat: month, stammdaten: mitarbeiter.lohn, bundesland: land, ...(entgelt ? { entgelt } : {}) });
+  const r = lohnabrechnung({
+    jahr: year,
+    monat: month,
+    stammdaten: mitarbeiter.lohn,
+    geburtsdatum: mitarbeiter.geburtsdatum,
+    bundesland: land,
+    ...(entgelt ? { entgelt } : {}),
+  });
   return r.ok ? { ...r, hinweise: [...hinweiseZuStammdaten(mitarbeiter), ...r.hinweise], mitarbeiter } : { ...r, mitarbeiter };
 }
 
@@ -167,7 +174,7 @@ export async function monatsuebersicht(year: number, month: number) {
         vorschau:
           vorschau &&
           (vorschau.ok
-            ? { ok: true as const, netto: vorschau.netto, brutto: vorschau.brutto }
+            ? { ok: true as const, netto: vorschau.netto, brutto: vorschau.brutto, auszahlung: vorschau.auszahlung }
             : { ok: false as const, grund: vorschau.grund, meldung: vorschau.meldung }),
       };
     });
@@ -182,7 +189,8 @@ function veraltet(p: Payslip, e: Employee): boolean {
 
 /**
  * Der Entwurf hat die Werte, die die Rechnung jetzt mit seinem Entgelt ergibt. Das Bundesland der Firma (Kirchensteuer,
- * Pflegeversicherung in Sachsen) steht nicht in der Abrechnung; ändert es sich nach dem Entwurf, fiele das sonst nicht auf.
+ * Pflegeversicherung in Sachsen) steht nicht in der Abrechnung; ändert es sich nach dem Entwurf oder rechnet Haben nach
+ * einem Update anders, fiele das sonst nicht auf.
  */
 function wieGerechnet(p: Payslip, r: Extract<ReturnType<typeof berechne>, { ok: true }>): boolean {
   return Object.entries(werte(r)).every(([k, v]) => isDeepStrictEqual(p[k as keyof Payslip], v));
@@ -210,7 +218,7 @@ async function lohnlauf(tx: Tx, year: number, month: number, zahltag: string): P
 export async function abrechnen(actor: string, input: z.input<typeof abrechnenSchema>) {
   const { year, month, zahltag } = abrechnenSchema.parse(input);
   return withActor(actor, async (tx) => {
-    // Zuerst die Zeilen sperren, dann schreiben (Reihenfolge der Sperren, docs/architektur.md)
+    // Zuerst die Zeilen sperren, dann schreiben (Reihenfolge der Sperren, docs/architektur-ablauf.md)
     const alle = await beschaeftigteImMonat(year, month, tx, true);
     const employees = alle.filter((e) => e.art !== "beschaeftigt");
     if (alle.length && !employees.length)
@@ -293,10 +301,13 @@ export async function festschreiben(actor: string, input: z.input<typeof festsch
   await withActor(actor, async (tx) => {
     const { p, e } = await entwurfZumAendern(tx, id);
     if (veraltet(p, e)) throw new LohnError("Die Stammdaten haben sich seit dem Entwurf geändert. Den Entwurf neu berechnen und prüfen.");
-    const r = berechne(e, p.year, p.month, await bundesland(tx), p.brutto);
+    // Nachgerechnet wird mit dem Barlohn des Entwurfs; den Sachbezug Dienstwagen im Brutto rechnet die Abrechnung selbst hinzu
+    const r = berechne(e, p.year, p.month, await bundesland(tx), p.brutto - sachbezugKfzAus(p.bestandteile));
     if (!r.ok) throw new LohnError(r.meldung);
     if (!wieGerechnet(p, r)) {
-      throw new LohnError("Mit den aktuellen Firmendaten (etwa dem Bundesland) ergibt sich ein anderes Ergebnis. Den Entwurf neu berechnen und prüfen.");
+      throw new LohnError(
+        "Haben rechnet inzwischen ein anderes Ergebnis, etwa wegen eines anderen Bundeslands oder nach einem Update. Den Entwurf neu berechnen und prüfen.",
+      );
     }
     const fehlt = fehlendeAngaben(p.mitarbeiter);
     if (fehlt.length > 0) throw new LohnError(`Für die Entgeltbescheinigung fehlt: ${fehlt.join(", ")}.`);

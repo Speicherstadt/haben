@@ -1,4 +1,5 @@
 import {
+  elternkonto,
   istAnlagenabgangKonto,
   istRechnungsErloesKonto,
   type Erloeswaehrung,
@@ -10,9 +11,12 @@ import {
 import { and, eq } from "drizzle-orm";
 import { schema, type Tx } from "../../db/index.ts";
 import { datevKostenstellenProblem, type openBooks, post, type Posting, reverseLinesIn } from "../buchhaltung/index.ts";
+import { loadOwnAccountParents } from "../eigene-konten/index.ts";
+import { buchungstagAmAlttag, istAlttag } from "./altbuchung.ts";
 import { invoiceBookings } from "./invoice-booking-plan.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { normalReplacementId } from "./invoice-replacement.ts";
+import { paymentsReportVat } from "./invoice-tax.ts";
 import type { Invoice } from "./invoices.ts";
 
 /** Die Rechnung dokumentiert dieselbe Leistung. Nur die bereits gebuchten Zeilen ihres Papierstornos ausgleichen. */
@@ -25,6 +29,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
     .where(and(eq(invoices.correctsId, replacedId), eq(invoices.kind, "storno"), eq(invoices.status, "final")));
   for (const { entry } of entries) {
     const lines = await tx.select().from(journalLines).where(eq(journalLines.entryId, entry.id));
+    const kontenrahmen = entry.kontenrahmen as Kontenrahmen;
     await post(tx, books, {
       date: entry.date,
       description: `Rechnungsaustausch · ${description}`,
@@ -32,7 +37,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
       sourceId: replacementId,
       reversesId: entry.id,
       lines: reverseLinesIn(
-        entry.kontenrahmen as Kontenrahmen,
+        kontenrahmen,
         books.kontenrahmen,
         lines.map((line) => ({
           account: line.account,
@@ -44,6 +49,7 @@ async function restorePaperCancellation(tx: Tx, books: Awaited<ReturnType<typeof
           kost2: line.kost2,
           euerGruppierung: line.euerGruppierung,
         })),
+        await loadOwnAccountParents(kontenrahmen, tx),
       ),
     });
   }
@@ -78,13 +84,19 @@ export async function rechnungsBuchungen(
 ): Promise<Posting[]> {
   const assetDisposal = await alsAnlagenverkauf(tx, invoice, corrects);
   const bookings = await invoiceBookings(tx, invoice, totals, company.kontenrahmen, assetDisposal, corrects, positionen, waehrung);
-  return bookings.flatMap((booking) => {
-    const lines = invoice.igAdvanceOnDelivery ? booking.lines.map((line) => ({ ...line, taxCode: null })) : booking.lines;
-    const problem = datevKostenstellenProblem(company, { ...booking, lines, description });
-    if (problem) throw new InvoiceError(problem);
+  const postings: Posting[] = [];
+  for (const booking of bookings) {
+    if (!booking.lines.length) continue;
+    // Storno und Korrektur einer Rechnung mit vertipptem Jahr; ist ihr eigenes Datum vertippt, lehnt das Hauptbuch sie ab
+    const alttag = corrects && booking.date !== invoice.issueDate && istAlttag(booking.date);
+    const date = alttag ? await buchungstagAmAlttag(tx, company, invoice, booking.date, await paymentsReportVat(invoice, tx)) : booking.date;
     // Die Forderung der EÜR bleibt gebucht. Kz 41 erhält ihre Basis aus dem Plan zur Schlusslieferung.
-    return booking.lines.length ? [{ date: booking.date, description, sourceType: "invoice" as const, sourceId: invoice.id, lines }] : [];
-  });
+    const lines = invoice.igAdvanceOnDelivery ? booking.lines.map((line) => ({ ...line, taxCode: null })) : booking.lines;
+    const problem = datevKostenstellenProblem(company, { ...booking, date, lines, description });
+    if (problem) throw new InvoiceError(problem);
+    postings.push({ date, description, sourceType: "invoice", sourceId: invoice.id, lines, ...(alttag && { zurAltbuchung: true }) });
+  }
+  return postings;
 }
 
 /**
@@ -96,13 +108,15 @@ export async function rechnungsBuchungen(
 async function alsAnlagenverkauf(tx: Tx, invoice: Invoice, corrects: Invoice | undefined): Promise<boolean> {
   const kennzeichen = invoice.taxDetails?.assetDisposal ?? false;
   if (!corrects) return kennzeichen;
-  const { journalEntries, journalLines } = schema;
+  const { journalEntries, journalLines, ownAccounts } = schema;
   const lines = await tx
-    .select({ account: journalLines.account, kontenrahmen: journalEntries.kontenrahmen })
+    .select({ account: journalLines.account, kontenrahmen: journalEntries.kontenrahmen, parent: ownAccounts.parentCategory })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
+    .leftJoin(ownAccounts, and(eq(ownAccounts.kontenrahmen, journalEntries.kontenrahmen), eq(ownAccounts.account, journalLines.account)))
     .where(and(eq(journalEntries.sourceType, "invoice"), eq(journalEntries.sourceId, corrects.id)));
   if (lines.some((l) => istAnlagenabgangKonto(l.kontenrahmen as Kontenrahmen, l.account))) return true;
-  if (lines.some((l) => istRechnungsErloesKonto(l.kontenrahmen as Kontenrahmen, l.account))) return false;
+  if (lines.some((l) => istRechnungsErloesKonto(l.kontenrahmen as Kontenrahmen, elternkonto(l.kontenrahmen as Kontenrahmen, l.account, l.parent))))
+    return false;
   return kennzeichen;
 }

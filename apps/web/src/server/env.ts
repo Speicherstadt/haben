@@ -132,6 +132,7 @@ export const envSchema = z
     ERIC_WORKER_PATH: z.string().optional().meta({ intern: true }),
     // Neben dem gebündelten Baustein fehlt der Einstieg für den PDF-Worker. Das Image setzt ihn explizit.
     PDF_WORKER_PATH: z.string().optional().meta({ intern: true }),
+    GIROCODE_WORKER_PATH: z.string().optional().meta({ intern: true }),
     BRIEFPAPIER_PDF_WORKER_PATH: z.string().optional().meta({ intern: true }),
     ERIC_WORKER_COMMAND: z
       .string()
@@ -243,6 +244,10 @@ export const envSchema = z
       description: "Beim Einrichten nur die Challenge beantworten und noch keine Löschmeldungen annehmen.",
     }),
     STRIPE_API_URL: testAdresse,
+    STRIPE_ALLOW_TEST_KEYS: schalter.meta({
+      ebene: "instanz",
+      description: "Schlüssel des Testmodus von Stripe annehmen, nur für Entwicklungsumgebungen. Nie in einer Instanz mit echten Büchern setzen.",
+    }),
     AMAZON_SP_API_URL: testAdresse,
     AMAZON_LWA_TOKEN_URL: testAdresse,
     HABEN_FIRMEN: z.string().optional().meta({
@@ -260,6 +265,10 @@ export const envSchema = z
       description: "Anmelden, Lesen und Exportieren erlauben, fachliche Änderungen und Hintergrundjobs anhalten.",
     }),
     HABEN_READONLY_HINWEIS: leseHinweis.meta({ ebene: "instanz", description: "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung." }),
+    HABEN_NUR_OEFFENTLICHE_ZIELE: schalter.meta({
+      ebene: "betreiber",
+      description: "Für gehostete Instanzen: ausgehende Verbindungen nur an öffentliche Adressen, nicht ins eigene Netz.",
+    }),
     HABEN_BETREIBER_DIR: z
       .string()
       .optional()

@@ -74,21 +74,28 @@ const ADRESSFELDER = {
   ustId: schema.contacts.ustId,
   isCustomer: schema.contacts.isCustomer,
   isSupplier: schema.contacts.isSupplier,
+  archivedAt: schema.contacts.archivedAt,
 };
 
 export type ContactAddress = Pick<typeof schema.contacts.$inferSelect, keyof typeof ADRESSFELDER>;
 
 /**
- * Kontakte für den KI-Assistenten (#1517), ohne archivierte: Suche über Name, Kunden- und Lieferantennummer und USt-IdNr.
+ * Kontakte für den KI-Assistenten (#1517), archivierte nur auf Wunsch: Suche allein über Name, Kunden- und Lieferantennummer
+ * und USt-IdNr. Über andere Felder suchte er sonst Angaben heraus, die er nicht zu sehen bekommt.
  * Bei gleichem Namen ordnet die ID, damit beim Blättern keiner fehlt oder doppelt kommt.
  */
-export async function searchContactAddresses(query: string): Promise<ContactAddress[]> {
+export async function searchContactAddresses(query: string, { mitArchivierten = false } = {}): Promise<ContactAddress[]> {
   const { contacts } = schema;
   const text = feldsuche(query);
   return db
     .select(ADRESSFELDER)
     .from(contacts)
-    .where(and(isNull(contacts.archivedAt), or(text(contacts.name), text(contacts.kundennummer), text(contacts.lieferantennummer), text(contacts.ustId))))
+    .where(
+      and(
+        mitArchivierten ? undefined : isNull(contacts.archivedAt),
+        or(text(contacts.name), text(contacts.kundennummer), text(contacts.lieferantennummer), text(contacts.ustId)),
+      ),
+    )
     .orderBy(asc(contacts.name), asc(contacts.id));
 }
 
@@ -133,6 +140,7 @@ function contactFieldIds(query: string, listFields: boolean) {
   const persons = schema.contactPersons;
   const pattern = likePattern(query);
   const text = feldsuche(query);
+  const iban = /^\d{4,}$/.test(query);
   const eigene = or(
     text(contacts.name),
     text(contacts.kundennummer),
@@ -142,7 +150,7 @@ function contactFieldIds(query: string, listFields: boolean) {
     text(contacts.ustId),
     unaccentIlike(sql`${contacts.debitorNr}::text`, pattern),
     unaccentIlike(sql`${contacts.kreditorNr}::text`, pattern),
-    /^\d{4,}$/.test(query) ? unaccentIlike(contacts.iban, `%${query}`) : undefined,
+    iban ? unaccentIlike(contacts.iban, `%${query}`) : undefined,
     listFields ? text(contacts.telefon) : undefined,
     listFields ? text(contacts.plz) : undefined,
   );
@@ -152,5 +160,19 @@ function contactFieldIds(query: string, listFields: boolean) {
       .select({ id: persons.contactId })
       .from(persons)
       .where(or(text(persons.name), text(persons.email))),
+    // Weitere IBANs (#915) als eigene Abfrage: Im OR oben läse Postgres jeden Kontakt und prüfte ihn mit haben_unaccent
+    ...(iban
+      ? [
+          db
+            .select({ id: contacts.id })
+            .from(contacts)
+            .where(
+              and(
+                sql`${contacts.bankverbindungen} <> '[]'`,
+                sql`exists (select 1 from jsonb_array_elements(${contacts.bankverbindungen}) as b where b ->> 'iban' like ${`%${query}`})`,
+              ),
+            ),
+        ]
+      : []),
   ];
 }

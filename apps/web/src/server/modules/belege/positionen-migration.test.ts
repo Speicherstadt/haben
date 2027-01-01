@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { altbestandSchreiben, leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { mitKontierung } from "./test-kontierung.ts";
 
 /*
@@ -193,7 +193,11 @@ describe.skipIf(!testDatabaseUrl)("Migration 0352: offene Belege werden Position
     );
     // Zurück in die Form der bisherigen Version: die Kontierung am Beleg, ohne Positionen
     await sql`delete from document_splits where document_id = ${id}`;
-    await sql`update documents set category = ${fall.category}, own_account_id = ${ownAccountId}, private_share = ${fall.privateShare ?? 0} where id = ${id}`;
+    await altbestandSchreiben(
+      sql,
+      (tx) =>
+        tx`update documents set category = ${fall.category}, own_account_id = ${ownAccountId}, private_share = ${fall.privateShare ?? 0} where id = ${id}`,
+    );
     return id;
   }
 
@@ -222,8 +226,8 @@ describe.skipIf(!testDatabaseUrl)("Migration 0352: offene Belege werden Position
   ] as const) {
     it(`${kontenrahmen}, ${versteuerung}${kleinunternehmer ? ", Kleinunternehmer" : ""}: jede Buchung bleibt Konto für Konto gleich`, async () => {
       const eigenesKonto = await reset(kontenrahmen, versteuerung, kleinunternehmer);
-      // Als Kleinunternehmer bucht Haben weder den Erwerb (Erwerbsschwelle, § 1a Abs. 3 UStG) noch Einfuhrumsatzsteuer für sich
-      const faelle = FAELLE.filter((fall) => !kleinunternehmer || (fall.extra?.reverseCharge !== "ig_erwerb" && fall.category !== "einfuhrumsatzsteuer"));
+      // Als Kleinunternehmer bucht Haben keine Einfuhrumsatzsteuer für sich
+      const faelle = FAELLE.filter((fall) => !kleinunternehmer || fall.category !== "einfuhrumsatzsteuer");
       const paare = [];
       for (const fall of faelle) paare.push({ fall, vorher: await altEntwurf(fall, eigenesKonto), nachher: await altEntwurf(fall, eigenesKonto) });
       for (const { vorher } of paare) await documents.bookDocument(actor, vorher);

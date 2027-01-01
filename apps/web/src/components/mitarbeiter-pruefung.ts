@@ -3,11 +3,13 @@ import {
   type Beschaeftigungsart,
   type BasisPoints,
   type Cents,
+  DIENSTWAGEN_LISTENPREIS_MIN,
   formatDecimal,
   formatHundredths,
   germanDay,
   isValidIban,
   type Konfession,
+  type LohnDienstwagen,
   parseEuro,
   parsePercent,
 } from "@haben/core";
@@ -18,6 +20,7 @@ import type { FieldErrors } from "../lib/use-submit-check.ts";
  * Stammdaten eines Mitarbeiters für die Lohnabrechnung und ihre Prüfung vor dem Speichern (#1277). Beträge in Euro, Sätze in
  * Prozent, Faktor und Kinderfreibeträge mit Komma; gespeichert wird in Cent, Basispunkten und Tausendsteln. Die Grenzen sind
  * die von `employeeSchema` (server/modules/lohn/employees.ts); nur die Prüfziffer der Steuer-ID prüft allein der Server.
+ * Den Dienstwagen (#2293) gibt es als Ganzes oder gar nicht: Ohne ihn meldet sich keines seiner Felder.
  */
 
 export interface MitarbeiterWerte {
@@ -34,6 +37,8 @@ export interface MitarbeiterWerte {
   konfession: Konfession | null;
   art: Beschaeftigungsart;
   monatsgehalt: number;
+  /** Dienstwagen für den Sachbezug; null ohne */
+  dienstwagen: LohnDienstwagen | null;
   krankenversicherung: "gesetzlich" | "privat";
   krankenkasse: string;
   krankenkasseBetriebsnummer: string;
@@ -70,6 +75,7 @@ export const NEUER_MITARBEITER: MitarbeiterWerte = {
   konfession: null,
   art: "ggf",
   monatsgehalt: 0,
+  dienstwagen: null,
   krankenversicherung: "gesetzlich",
   krankenkasse: "",
   krankenkasseBetriebsnummer: "",
@@ -102,8 +108,19 @@ export function parseTausendstel(text: string): number | null {
   return Number(m[1]) * 1000 + Number((m[2] ?? "").padEnd(3, "0"));
 }
 
+/**
+ * Vorgabe beim Ankreuzen: Verbrenner, Listenpreis und Beginn fehlen noch. Kein vorbelegter Beginn: Ein falscher Tag
+ * brächte beim Nachholen früherer Monate Sachbezug, Lohnsteuer und Umsatzsteuer, die es nicht gab.
+ */
+export const neuerDienstwagen = (): LohnDienstwagen => ({ listenpreis: 0, antrieb: "verbrenner", entfernungKm: 0, ab: "", bis: null });
+
+/** Zahlen direkt in den Werten, die als Text bearbeitet werden */
+type ZahlFeld = "monatsgehalt" | "zusatzbeitrag" | "pkvBasisbeitrag" | "pkvZuschuss" | "faktor" | "kinderfreibetraege" | "kinderUnter25";
+/** Felder des Dienstwagens mit eigener Meldung */
+type DienstwagenFeld = "dienstwagenListenpreis" | "dienstwagenKm" | "dienstwagenAb" | "dienstwagenBis";
+
 /** Felder, die als Text bearbeitet und erst beim Speichern gelesen werden */
-export type Texte = Record<"monatsgehalt" | "zusatzbeitrag" | "pkvBasisbeitrag" | "pkvZuschuss" | "faktor" | "kinderfreibetraege" | "kinderUnter25", string>;
+export type Texte = Record<ZahlFeld | "dienstwagenListenpreis" | "dienstwagenKm", string>;
 
 export function texte(w: MitarbeiterWerte): Texte {
   return {
@@ -114,6 +131,8 @@ export function texte(w: MitarbeiterWerte): Texte {
     faktor: alsZahl(w.faktor),
     kinderfreibetraege: alsZahl(w.kinderfreibetraege),
     kinderUnter25: String(w.kinderUnter25),
+    dienstwagenListenpreis: w.dienstwagen?.listenpreis ? formatDecimal(w.dienstwagen.listenpreis) : "",
+    dienstwagenKm: String(w.dienstwagen?.entfernungKm ?? 0),
   };
 }
 
@@ -137,7 +156,8 @@ export type MitarbeiterFeld =
   | "svNummer"
   | "personengruppe"
   | "beitragsgruppen"
-  | "taetigkeitsschluessel";
+  | "taetigkeitsschluessel"
+  | DienstwagenFeld;
 
 /** Höchstbetrag wie `cents` im Schema des Servers */
 const HOECHSTBETRAG: Cents = 10_000_000_00;
@@ -151,10 +171,12 @@ function lesen<T>(wert: T | null, bisher: T, meldung: string): Gelesen<T> {
   return wert === null ? { wert: bisher, fehler: meldung } : { wert, fehler: null };
 }
 
-function monatsgehaltLesen(text: string, bisher: Cents): Gelesen<Cents> {
+/** Betrag, der nicht leer bleiben darf: das Monatsgehalt über 0, der Listenpreis ab `min` */
+function pflichtbetragLesen(text: string, bisher: Cents, subjekt?: string, min?: Cents): Gelesen<Cents> {
   const cents = parseEuro(text);
-  if (cents === null) return { wert: bisher, fehler: amountError() };
-  if (cents <= 0 || cents > HOECHSTBETRAG) return { wert: bisher, fehler: amountError(`einen Betrag über 0 bis ${formatDecimal(HOECHSTBETRAG)}`) };
+  if (cents === null) return { wert: bisher, fehler: amountError(subjekt) };
+  const ab = min === undefined ? "über 0" : `von ${formatDecimal(min)}`;
+  if (cents < (min ?? 1) || cents > HOECHSTBETRAG) return { wert: bisher, fehler: amountError(`einen Betrag ${ab} bis ${formatDecimal(HOECHSTBETRAG)}`) };
   return { wert: cents, fehler: null };
 }
 
@@ -191,7 +213,7 @@ function zahlenLesen(w: MitarbeiterWerte, t: Texte) {
   const freibetraege = parseTausendstel(t.kinderfreibetraege);
   const faktor = parseTausendstel(t.faktor);
   return {
-    monatsgehalt: monatsgehaltLesen(t.monatsgehalt, w.monatsgehalt),
+    monatsgehalt: pflichtbetragLesen(t.monatsgehalt, w.monatsgehalt),
     zusatzbeitrag: nurSichtbar(gesetzlich, satzLesen(t.zusatzbeitrag, w.zusatzbeitrag)),
     pkvBasisbeitrag: nurSichtbar(!gesetzlich, beitragLesen(t.pkvBasisbeitrag, w.pkvBasisbeitrag)),
     pkvZuschuss: nurSichtbar(!gesetzlich, beitragLesen(t.pkvZuschuss, w.pkvZuschuss)),
@@ -209,8 +231,31 @@ function zahlenLesen(w: MitarbeiterWerte, t: Texte) {
   };
 }
 
+/** Der Server nimmt nur JJJJ-MM-TT an (`z.iso.date`); das Datumsfeld lässt auch Jahre mit fünf und sechs Ziffern zu */
+const tagMitVierstelligemJahr = (tag: string) => /^\d{4}-\d{2}-\d{2}$/.test(tag);
+const JAHR_VIERSTELLIG = "Trag ein Datum mit vierstelligem Jahr ein.";
+
+const OHNE_DIENSTWAGEN: FieldErrors<DienstwagenFeld> = { dienstwagenListenpreis: null, dienstwagenKm: null, dienstwagenAb: null, dienstwagenBis: null };
+
+/** Dienstwagen aus Werten und Texten, Grenzen wie `dienstwagenSchema` des Servers; eine leere Entfernung ist 0 */
+function dienstwagenLesen(d: LohnDienstwagen | null, t: Texte): { wert: LohnDienstwagen | null; fehler: FieldErrors<DienstwagenFeld> } {
+  if (!d) return { wert: null, fehler: OHNE_DIENSTWAGEN };
+  const preis = pflichtbetragLesen(t.dienstwagenListenpreis, d.listenpreis, "den Listenpreis", DIENSTWAGEN_LISTENPREIS_MIN);
+  const text = t.dienstwagenKm.trim();
+  const km = text === "" ? 0 : /^\d+$/.test(text) && Number(text) <= 1000 ? Number(text) : null;
+  return {
+    wert: { ...d, listenpreis: preis.wert, entfernungKm: km ?? d.entfernungKm },
+    fehler: {
+      dienstwagenListenpreis: preis.fehler,
+      dienstwagenKm: km === null ? "Trag die Entfernung in vollen Kilometern von 0 bis 1.000 ein." : null,
+      dienstwagenAb: !d.ab ? "Wähle den Tag, ab dem der Dienstwagen überlassen ist." : tagMitVierstelligemJahr(d.ab) ? null : JAHR_VIERSTELLIG,
+      dienstwagenBis: !d.bis ? null : !tagMitVierstelligemJahr(d.bis) ? JAHR_VIERSTELLIG : d.ab && d.bis < d.ab ? "Wähle einen Tag ab „Überlassen ab“." : null,
+    },
+  };
+}
+
 /** Meldungen der Felder, die als Text in den Werten stehen */
-function angabenPruefen(w: MitarbeiterWerte, kinderUnter25: number): FieldErrors<Exclude<MitarbeiterFeld, keyof Texte>> {
+function angabenPruefen(w: MitarbeiterWerte, kinderUnter25: number): FieldErrors<Exclude<MitarbeiterFeld, ZahlFeld | DienstwagenFeld>> {
   const minijob = w.art === "minijob";
   const steuerId = w.steuerId.trim();
   const svNummer = w.svNummer.trim().toUpperCase();
@@ -239,7 +284,11 @@ function angabenPruefen(w: MitarbeiterWerte, kinderUnter25: number): FieldErrors
  */
 export function auswerten(w: MitarbeiterWerte, t: Texte): { werte: MitarbeiterWerte; fehler: FieldErrors<MitarbeiterFeld> } {
   const zahlen = zahlenLesen(w, t);
-  const werte = Object.fromEntries(Object.entries(zahlen).map(([key, g]) => [key, g.wert])) as Pick<MitarbeiterWerte, keyof Texte>;
-  const zahlenFehler = Object.fromEntries(Object.entries(zahlen).map(([key, g]) => [key, g.fehler])) as FieldErrors<keyof Texte>;
-  return { werte: { ...w, ...werte }, fehler: { ...angabenPruefen(w, werte.kinderUnter25), ...zahlenFehler } };
+  const werte = Object.fromEntries(Object.entries(zahlen).map(([key, g]) => [key, g.wert])) as Pick<MitarbeiterWerte, ZahlFeld>;
+  const zahlenFehler = Object.fromEntries(Object.entries(zahlen).map(([key, g]) => [key, g.fehler])) as FieldErrors<ZahlFeld>;
+  const wagen = dienstwagenLesen(w.dienstwagen, t);
+  return {
+    werte: { ...w, ...werte, dienstwagen: wagen.wert },
+    fehler: { ...angabenPruefen(w, werte.kinderUnter25), ...zahlenFehler, ...wagen.fehler },
+  };
 }

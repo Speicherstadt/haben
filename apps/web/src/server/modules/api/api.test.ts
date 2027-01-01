@@ -562,6 +562,42 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect((await call(t, "POST", "/rechnungen", draft({ buyerOrderReference: "x".repeat(101) }))).status).toBe(400);
     });
 
+    it("liest und schreibt alle Referenzen nach EN 16931; ein PATCH leert nur genannte (#688)", async () => {
+      const t = await token(["rechnungen:entwuerfe"]);
+      const refs = {
+        ...{ projectReference: "P-4711", contractReference: "RV-7", receivingAdviceReference: "WE-99", tenderReference: "VG-3 Los 2" },
+        ...{ invoicedObjectIdentifier: "DE0001234567", invoicedObjectScheme: "AVE", buyerAccountingReference: "4200" },
+      };
+      const created = await call(t, "POST", "/rechnungen", draft(refs));
+      expect(created.status).toBe(201);
+      const invoice = schemas.invoiceSchema.parse(created.json);
+      expect(invoice).toMatchObject(refs);
+      const patched = await call(t, "PATCH", `/rechnungen/${invoice.id}`, { invoicedObjectIdentifier: "", tenderReference: "VG-4" });
+      expect(patched.json).toMatchObject({ ...refs, tenderReference: "VG-4", invoicedObjectIdentifier: "", invoicedObjectScheme: "" });
+      // Ohne Referenz steht wie bei den drei von #389 ein leerer Text, nicht null
+      expect((await call(t, "POST", "/rechnungen", draft())).json).toMatchObject({ projectReference: "", contractReference: "" });
+      expect((await call(t, "POST", "/rechnungen", draft({ ...refs, invoicedObjectScheme: "Zähler" }))).status).toBe(400);
+      expect((await call(t, "POST", "/rechnungen", draft({ contractReference: "x".repeat(101) }))).status).toBe(400);
+    });
+
+    it("belegt Bestellung und Vertrag vom Kunden vor, eine genannte geht vor, ein neuer Kunde bringt seine mit (#688)", async () => {
+      const t = await token(["rechnungen:entwuerfe", "kontakte:schreiben"]);
+      const kunde = async (name: string, refs: object) => {
+        const response = await call(t, "POST", "/kontakte", { name, ...refs });
+        expect(response.json).toMatchObject(refs);
+        return response.json!.id as string;
+      };
+      const rahmen = await kunde("Rahmen GmbH", { buyerOrderReference: "B-RAHMEN", contractReference: "RV-1" });
+      const anderer = await kunde("Andere GmbH", { buyerOrderReference: "", contractReference: "RV-2" });
+      const vorbelegt = await call(t, "POST", "/rechnungen", draft({ contactId: rahmen }));
+      expect(vorbelegt.json).toMatchObject({ buyerOrderReference: "B-RAHMEN", contractReference: "RV-1" });
+      const abruf = await call(t, "POST", "/rechnungen", draft({ contactId: rahmen, buyerOrderReference: "Abruf 17" }));
+      expect(abruf.json).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "RV-1" });
+      expect((await call(t, "POST", "/rechnungen", draft({ contactId: rahmen, buyerOrderReference: "" }))).json).toMatchObject({ buyerOrderReference: "" });
+      const gewechselt = await call(t, "PATCH", `/rechnungen/${abruf.json!.id}`, { contactId: anderer });
+      expect(gewechselt.json).toMatchObject({ buyerOrderReference: "Abruf 17", contractReference: "RV-2" });
+    });
+
     it("liest und schreibt die Artikelnummer einer Position; PATCH ohne lines behält sie (#388)", async () => {
       const t = await token(["rechnungen:entwuerfe"]);
       const line = { description: "Dichtungssatz", itemNumber: "ET-1042", quantity: 3000, unit: "Stk.", unitPrice: 1_250, taxRate: 1900 };
@@ -727,6 +763,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(half.status).toBe(400);
       expect(half.json!.error!.message).toMatch(/zusammen/);
       expect((await call(t, "POST", "/rechnungen", draft({ externalSource: "Etsy Shop", externalId: "1" }))).status).toBe(400);
+      // Die Quelle übernommener Rechnungen, die sich über ihre Nummer wiederfinden, steht keinem Programm offen
+      const reserviert = await call(t, "POST", "/rechnungen", draft({ externalSource: "fremdsystem", externalId: "RE-2026-0001" }));
+      expect(reserviert.status).toBe(400);
+      expect(JSON.stringify(reserviert.json)).toContain("reserviert für übernommene Rechnungen");
     });
 
     /** Entwurf über die API anlegen und in Haben festschreiben */
@@ -1082,7 +1122,10 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
     it("liefert die Beschreibung ohne Token, mit allen Endpunkten und Rechten", async () => {
       const response = await call(null, "GET", "/openapi.json");
       expect(response.status).toBe(200);
-      const doc = response.json as { openapi: string; paths: Record<string, Record<string, { security: { token: string[] }[] }>> };
+      const doc = response.json as {
+        openapi: string;
+        paths: Record<string, Record<string, { security: { token: string[] }[]; parameters?: { name: string; in: string }[] }>>;
+      };
       expect(doc.openapi).toBe("3.1.0");
       expect(Object.keys(doc.paths).sort()).toEqual([
         "/angebote",
@@ -1106,10 +1149,12 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/belege/{id}/buchen",
         "/belege/{id}/buchungsvorschau",
         "/belege/{id}/datei",
+        "/ist-kosten",
         "/kontakte",
         "/kontakte/nummernkreis",
         "/kontakte/{id}",
         "/kontakte/{id}/mandate",
+        "/kontoauszuege",
         "/leistungen",
         "/leistungen/{id}",
         "/lieferscheine",
@@ -1122,6 +1167,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen",
         "/rechnungen/extern",
         "/rechnungen/extern/{id}",
+        "/rechnungen/extern/{id}/versendet",
         "/rechnungen/nummernkreis",
         "/rechnungen/wiederkehrend",
         "/rechnungen/wiederkehrend/{id}",
@@ -1132,6 +1178,7 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
         "/rechnungen/{id}/mahnungen",
         "/rechnungen/{id}/mahnungen/{mahnungId}/pdf",
         "/rechnungen/{id}/pdf",
+        "/rechnungen/{id}/versendet",
         "/tags",
         "/uebersicht",
         "/webhooks",
@@ -1146,10 +1193,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API /api/v1 (Postgres)", () => {
       expect(doc.paths["/angebote"]!.get!.security).toEqual([{ token: ["angebote:lesen"] }]);
       expect(doc.paths["/bankimporte"]!.post!.security).toEqual([{ token: ["bank:importieren"] }]);
       expect(doc.paths["/bankumsaetze"]!.get!.security).toEqual([{ token: ["bank:lesen"] }]);
+      expect(doc.paths["/kontoauszuege"]!.post!.security).toEqual([{ token: ["kontoauszuege:anlegen"] }]);
       expect(doc.paths["/rechnungen/{id}/festschreiben"]!.post!.security).toEqual([{ token: ["rechnungen:festschreiben"] }]);
       expect(doc.paths["/rechnungen/extern"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
+      expect(doc.paths["/rechnungen/{id}/versendet"]!.post!.security).toEqual([{ token: ["rechnungen:versand-melden"] }]);
+      expect(doc.paths["/rechnungen/extern/{id}/versendet"]!.post!.security).toEqual([{ token: ["rechnungen:extern"] }]);
       expect(doc.paths["/uebersicht"]!.get!.security).toEqual([{ token: ["uebersicht:lesen"] }]);
       expect(doc.paths["/anlagen/{id}"]!.get!.security).toEqual([{ token: ["anlagen:lesen"] }]);
+      expect(doc.paths["/ist-kosten"]!.get!.security).toEqual([{ token: ["ist-kosten:lesen"] }]);
+      expect(doc.paths["/ist-kosten"]!.get!.parameters).toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: "kost1", in: "query" }), expect.objectContaining({ name: "after", in: "query" })]),
+      );
     });
   });
 });

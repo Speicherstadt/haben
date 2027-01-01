@@ -124,12 +124,12 @@ export async function domainImCaddy(k: Kontext, domain: string, name: string): P
   return undefined;
 }
 
-/** Caddyfile und der Eintrag der Instanz in sites/, gleich für Compose und Quadlets */
-export async function caddyDateien(k: Kontext, name: string, domain: string): Promise<void> {
+/** Caddyfile und der Eintrag der Instanz in sites/; `kopf` ist alles vor dem Import, bei Quadlets mit den Ports von systemd */
+export async function caddyDateien(k: Kontext, name: string, domain: string, kopf = GLOBALE_OPTIONEN): Promise<void> {
   const dir = proxyDir(k);
   await mkdir(join(dir, "sites"), { recursive: true });
   if (!existsSync(join(dir, "Caddyfile")))
-    await writeFile(join(dir, "Caddyfile"), `# Eine Datei je Instanz, angelegt von haben-instanzen.ts\n${GLOBALE_OPTIONEN}\nimport sites/*.caddy\n`);
+    await writeFile(join(dir, "Caddyfile"), `# Eine Datei je Instanz, angelegt von haben-instanzen.ts\n${kopf}\nimport sites/*.caddy\n`);
   await writeFile(join(dir, "sites", `${name}.caddy`), caddyBlock(domain, name));
 }
 

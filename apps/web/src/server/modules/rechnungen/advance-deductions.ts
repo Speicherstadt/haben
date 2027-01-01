@@ -13,6 +13,7 @@ import {
 import { texts } from "@haben/dokumente";
 import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
+import { referenzWerte } from "../../../lib/referenzen.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { effectivePriceMode, type DraftInput, type LineInput } from "./draft-schema.ts";
 import { DRAFT_CHANGED } from "./draft-version.ts";
@@ -90,6 +91,8 @@ async function nichtAbgezogene(exceptInvoiceId: string | null, q: Db | Tx) {
     exemptionReason: r.exemptionReason,
     taxDetails: r.taxDetails,
     priceMode: r.priceMode,
+    /** Für die Schlussrechnung, die von hier aus beginnt (#688) */
+    references: referenzWerte(r),
     ...abzug(staende.get(r.id)!.document),
   }));
 }
@@ -105,6 +108,13 @@ export type OpenAbschlag = Awaited<ReturnType<typeof nichtAbgezogene>>[number];
 /** Abschlagsrechnungen, die eine Schlussrechnung noch abziehen kann */
 export async function openAbschlaege(exceptInvoiceId: string | null = null, q: Db | Tx = db): Promise<OpenAbschlag[]> {
   return (await nichtAbgezogene(exceptInvoiceId, q)).filter((a) => a.rates.length > 0);
+}
+
+/** Abzugspositionen, deren Abschlagsrechnung der Editor für diesen Kunden anbietet */
+export async function waehlbareAbzuege<L extends { deductionOf?: string | undefined }>(lines: L[], contactId: string | null): Promise<L[]> {
+  if (lines.length === 0) return [];
+  const waehlbar = new Set((await openAbschlaege()).filter((a) => a.contactId === contactId).map((a) => a.id));
+  return lines.filter((line) => line.deductionOf && waehlbar.has(line.deductionOf));
 }
 
 /**
@@ -353,17 +363,21 @@ export const abzugNettoInEuro = (abschlag: typeof schema.invoices) =>
     else (select round(${schema.invoiceLines.net}::numeric * t.base / nullif(t.original_base, 0)) from invoice_taxes t
       where t.invoice_id = ${abschlag.id} and t.rate = ${schema.invoiceLines.taxRate}) end`.mapWith(Number);
 
-/** Je Rechnung die Summe ihrer Abzugspositionen für Anzahlungen zur Leistung (negativ, anzahlungZurLeistung) */
-export async function anzahlungsAbzuege(ids: string[], q: Db | Tx): Promise<Map<string, number>> {
-  if (ids.length === 0) return new Map();
+/** Die Abzugspositionen der Belege für Anzahlungen zur Leistung (anzahlungZurLeistung), negativ, im Storno positiv */
+export async function abzuegeZurLeistung(ids: string[], q: Db | Tx): Promise<{ invoiceId: string; anzahlungId: string; net: number }[]> {
+  if (ids.length === 0) return [];
   const l = schema.invoiceLines;
   const abschlag = schema.invoices;
-  const rows = await q
-    .select({ invoiceId: l.invoiceId, net: abzugNettoInEuro(abschlag) })
+  return q
+    .select({ invoiceId: l.invoiceId, anzahlungId: abschlag.id, net: abzugNettoInEuro(abschlag) })
     .from(l)
     .innerJoin(abschlag, eq(abschlag.id, l.deductionOf))
     .where(and(inArray(l.invoiceId, ids), anzahlungZurLeistung(abschlag)));
+}
+
+/** Je Rechnung die Summe ihrer Abzugspositionen für Anzahlungen zur Leistung (abzuegeZurLeistung) */
+export async function anzahlungsAbzuege(ids: string[], q: Db | Tx): Promise<Map<string, number>> {
   const result = new Map<string, number>();
-  for (const r of rows) result.set(r.invoiceId, (result.get(r.invoiceId) ?? 0) + r.net);
+  for (const r of await abzuegeZurLeistung(ids, q)) result.set(r.invoiceId, (result.get(r.invoiceId) ?? 0) + r.net);
   return result;
 }

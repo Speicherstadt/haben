@@ -1,8 +1,10 @@
-import type { Cents } from "@haben/core";
+import { type Cents, datumDeutsch } from "@haben/core";
 import { applyStatedBalance } from "../common.ts";
+import { StatementParseError } from "../errors.ts";
 import { normalizeIban, normalizeText, parseDotAmount } from "../text.ts";
 import type { ParsedStatement, ParsedTransaction } from "../types.ts";
 import type { EbAccount, EbBalance, EbTransaction } from "./client.ts";
+import { begrenzteHinweise, kurz } from "../hinweise.ts";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -16,18 +18,40 @@ function cents(amount: string): Cents | null {
 /** Tag eines Umsatzes: Buchungstag, sonst Wertstellung oder Tag der Zahlung; undefined, wenn die Bank keinen nennt */
 export const enableBankingTag = (t: EbTransaction) => day(t.booking_date) ?? day(t.value_date) ?? day(t.transaction_date);
 
+const waehrung = (t: EbTransaction) => t.transaction_amount.currency || "EUR";
+
+/**
+ * Die Richtung steht in `credit_debit_indicator` (Pflicht, https://enablebanking.com/docs/api/reference/#transaction). Ein Eingang
+ * mit negativem Betrag widerspricht sich: Ohne sein Minus würde aus einer Rücknahme still ein Eingang (#4212), und
+ * ausgelassen fehlte er im Kontostand. Deshalb gilt der ganze Abruf des Kontos nicht, wie bei CAMT. Umsätze, die Haben ohnehin
+ * nicht übernimmt, halten ihn nicht auf: stornierte, gebuchte ohne Tag und vorgemerkte in Fremdwährung.
+ */
+function negativenEingangAblehnen(t: EbTransaction, amount: Cents): void {
+  if (amount >= 0 || t.credit_debit_indicator !== "CRDT") return;
+  const tag = enableBankingTag(t);
+  const vorgemerkt = t.status === "PDNG";
+  const gebucht = !t.status || t.status === "BOOK";
+  const uebernommen = vorgemerkt ? waehrung(t) === "EUR" : gebucht && tag !== undefined;
+  if (!uebernommen) return;
+  const umsatz = [vorgemerkt ? "vorgemerkter Umsatz" : "Umsatz", t.entry_reference || t.transaction_id, tag ? `vom ${datumDeutsch(tag)}` : "ohne Tag"]
+    .filter(Boolean)
+    .join(" ");
+  throw new StatementParseError(`Negativer Betrag „${t.transaction_amount.amount}“ bei einem Eingang (${umsatz}); nichts gespeichert.`);
+}
+
 /** Betrag, Gegenseite und Text eines Umsatzes, gebucht oder vorgemerkt; null ohne lesbaren Betrag */
 export function enableBankingInhalt(
   t: EbTransaction,
 ): Pick<ParsedTransaction, "amount" | "currency" | "purpose" | "type" | "counterpartyName" | "counterpartyIban"> | null {
   const amount = cents(t.transaction_amount.amount);
   if (amount === null) return null;
+  negativenEingangAblehnen(t, amount);
   const incoming = t.credit_debit_indicator === "CRDT";
   const party = incoming ? t.debtor : t.creditor;
   const partyAccount = incoming ? t.debtor_account : t.creditor_account;
   return {
     amount: incoming ? Math.abs(amount) : -Math.abs(amount),
-    currency: t.transaction_amount.currency || "EUR",
+    currency: waehrung(t),
     counterpartyName: normalizeText(party?.name ?? ""),
     counterpartyIban: normalizeIban(partyAccount?.iban ?? undefined),
     purpose: normalizeText((t.remittance_information ?? []).join(" ")),
@@ -91,16 +115,15 @@ export function enableBankingStatement(input: {
   const mapped: ParsedTransaction[] = [];
   let pending = 0;
   input.transactions.forEach((t, i) => {
-    const ref = t.entry_reference ?? t.transaction_id ?? i + 1;
+    const ref = kurz(String(t.entry_reference ?? t.transaction_id ?? i + 1));
     if (t.status === "PDNG") pending++;
-    else if (t.status && t.status !== "BOOK") warnings.push(`Umsatz ${ref} mit Status ${t.status} übersprungen.`);
+    else if (t.status && t.status !== "BOOK") warnings.push(`Umsatz ${ref} mit Status ${kurz(t.status)} übersprungen.`);
     else {
       const tx = mapEnableBankingTransaction(t, i);
       if (tx) mapped.push(tx);
       else warnings.push(`Umsatz ${ref} ohne gültiges Datum oder Betrag übersprungen.`);
     }
   });
-  if (pending > 0) warnings.push(`${pending} vorgemerkte Umsätze folgen, sobald die Bank sie bucht.`);
   const transactions = mapped
     .map((t, order) => ({ t, order }))
     .sort((a, b) => a.t.bookingDate.localeCompare(b.t.bookingDate) || a.order - b.order)
@@ -119,7 +142,7 @@ export function enableBankingStatement(input: {
     periodFrom: input.dateFrom,
     periodTo: input.dateTo,
     transactions,
-    warnings,
+    warnings: [...begrenzteHinweise(warnings), ...(pending > 0 ? [`${pending} vorgemerkte Umsätze folgen, sobald die Bank sie bucht.`] : [])],
   };
   applyStatedBalance(statement, balance ? { date: balance.date ?? input.dateTo, amount: balance.amount } : undefined, inWindow);
   return statement;

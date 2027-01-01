@@ -22,6 +22,9 @@ function allocationRowsForTransaction(id: string) {
       createdAt: schema.allocations.createdAt,
       invoiceId: schema.allocations.invoiceId,
       invoiceNumber: schema.invoices.number,
+      /** Aus einem Fremdsystem übernommen: Die Vorschau zeigt dann die E-Rechnung (#3902) */
+      invoiceUebernommen: sql<boolean>`coalesce(${schema.invoices.externalSource} = ${schema.FREMDSYSTEM}, false)`.mapWith(Boolean),
+      invoiceNurXml: sql<boolean>`${schema.invoices.xmlFileSha256} is not null`.mapWith(Boolean),
       documentId: schema.allocations.documentId,
       documentSupplier: schema.documents.supplierName,
       documentNumber: schema.documents.invoiceNumber,
@@ -50,7 +53,7 @@ function allocationRowsForTransaction(id: string) {
       taxRate: schema.allocations.taxRate,
       taxExemption: schema.allocations.taxExemption,
       serviceDate: schema.allocations.serviceDate,
-      /** Eigenes Aufwandskonto der Zuordnung (#270): Nummer und Name stehen in own_accounts, darum der Join */
+      /** Eigenes Konto der Zuordnung (#270, #1281, #3593): Nummer und Name stehen in own_accounts, darum der Join */
       ownAccountId: schema.allocations.ownAccountId,
       ownAccountNumber: schema.ownAccounts.account,
       ownAccountName: schema.ownAccounts.name,

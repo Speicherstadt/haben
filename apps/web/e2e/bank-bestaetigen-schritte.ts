@@ -1,32 +1,31 @@
 import { expect, type Page } from "@playwright/test";
-import { buchungsabruf, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
+import { buchungsabruf, direktBuchen, serverAnhalten, umsatzWaehlen } from "./bank-panel.ts";
 import { abgearbeitet, gehe } from "./warten.ts";
 
 /* Daten und Schritte zu bank-bestaetigen.spec.ts; die Umgebung (Datenbank, Schlüssel) setzt der Test, bevor er sie aufruft */
 
-/** Datum, Gegenpartei, Verwendungszweck und Betrag eines Eingangs */
-export type DkbZeile = [datum: string, name: string, zweck: string, betrag: string];
+/** Datum, Gegenpartei, Verwendungszweck und Betrag eines Eingangs, dazu auf Wunsch die IBAN des Absenders */
+export type DkbZeile = [datum: string, name: string, zweck: string, betrag: string, iban?: string];
 
 export function dkbCsv(rows: readonly DkbZeile[]) {
   const header = `"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n`;
   const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
   const body = rows
-    .map(([date, name, purpose, amount]) =>
-      [date, date, "Gebucht", name, "Mustermann IT", purpose, "Eingang", "", amount, "", "", ""].map((c) => `"${c}"`).join(";"),
+    .map(([date, name, purpose, amount, iban = ""]) =>
+      [date, date, "Gebucht", name, "Mustermann IT", purpose, "Eingang", iban, amount, "", "", ""].map((c) => `"${c}"`).join(";"),
     )
     .join("\n");
   return { bytes: new TextEncoder().encode(`﻿${header}${columns}${body}\n`), filename: "auszug.csv" };
 }
 
 /** Ein Übertrag vom Konto der Datei auf ein zweites, neues Konto: Ausgang dort, Eingang hier, jeweils mit dem anderen Konto als Gegenkonto */
-export async function uebertragAnlegen(actor: string) {
+export async function uebertragAnlegen(actor: string, { zweck = "Uebertrag Ruecklage", betrag = "600,00" } = {}) {
   const bank = await import("../src/server/modules/bank/index.ts");
   const csv = (kontoIban: string, zeile: string[]) => {
     const header = `"Girokonto";"${kontoIban}"\n""\n`;
     const columns = `"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n`;
     return { bytes: new TextEncoder().encode(`﻿${header}${columns}${zeile.map((c) => `"${c}"`).join(";")}\n`), filename: "uebertrag.csv" };
   };
-  const zweck = "Uebertrag Ruecklage";
   await bank.importStatement(
     actor,
     csv("DE12 1203 0000 1234 5678 90", [
@@ -38,7 +37,7 @@ export async function uebertragAnlegen(actor: string) {
       zweck,
       "Ausgang",
       "DE02120300000000202051",
-      "-600,00",
+      `-${betrag}`,
       "",
       "",
       "",
@@ -56,13 +55,45 @@ export async function uebertragAnlegen(actor: string) {
       zweck,
       "Eingang",
       "DE12120300001234567890",
-      "600,00",
+      betrag,
       "",
       "",
       "",
     ]),
     null,
   );
+}
+
+/** Umbuchung ohne Klick (#4057): Erst wenn beide Konten den Haken haben, ordnet der nächste Import das Paar zu */
+export async function umbuchungOhneKlick(page: Page, actor: string) {
+  const bank = await import("../src/server/modules/bank/index.ts");
+  const konten = (await bank.listAccounts()).filter((k) => k.iban === "DE12120300001234567890" || k.iban === "DE02120300000000202051");
+  expect(konten).toHaveLength(2);
+  const seiten = (zweck: string) => page.locator(".tx-wrap").filter({ hasText: zweck });
+  for (const [i, konto] of konten.entries()) {
+    await gehe(page, `/bank?filter=alle&konto=${konto.id}`);
+    await page.getByRole("button", { name: `Aktionen für ${konto.name}` }).click();
+    await page.getByRole("menuitem", { name: "Name und Zweck …" }).click();
+    const dialog = page.getByRole("dialog", { name: "Name und Zweck" });
+    const haken = dialog.getByRole("checkbox", { name: "Umbuchungen zwischen eigenen Konten automatisch zuordnen" });
+    await expect(haken).not.toBeChecked();
+    await expect(haken).toHaveAccessibleDescription(/Auch das andere Konto braucht diesen Haken/);
+    await haken.check();
+    await dialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(dialog).toBeHidden();
+    if (i > 0) continue;
+    // Ein Haken allein bucht nichts
+    await uebertragAnlegen(actor, { zweck: "Ruecklage einseitig", betrag: "210,00" });
+    await gehe(page, "/bank?konto=alle&filter=alle");
+    await expect(seiten("Ruecklage einseitig")).toHaveCount(2);
+    await expect(seiten("Ruecklage einseitig").first()).toContainText("Vorschlag: Geldtransit mit");
+  }
+  await uebertragAnlegen(actor, { zweck: "Ruecklage ohne Klick", betrag: "220,00" });
+  await gehe(page, "/bank?konto=alle&filter=alle");
+  for (const zweck of ["Ruecklage einseitig", "Ruecklage ohne Klick"]) {
+    await expect(seiten(zweck)).toHaveCount(2);
+    for (const seite of await seiten(zweck).all()) await expect(seite).toContainText(/Zugeordnet[\s\S]*automatisch zugeordnet/);
+  }
 }
 
 /**
@@ -181,4 +212,61 @@ export async function zeileBestaetigen(page: Page, actor: string) {
   await page.keyboard.press("Enter");
   await expect(zeile("Wartung sechs")).toHaveCount(0);
   await expect(gebucht).toBeFocused();
+}
+
+/** Gelernte KOST1 und KOST2 (#4522): Die Zeile nennt sie, das Panel hat sie gewählt, und Bestätigen bucht sie */
+export async function kostenstellenGelernt(page: Page, actor: string) {
+  const bank = await import("../src/server/modules/bank/index.ts");
+  const { createCostCenter } = await import("../src/server/modules/kostenstellen/index.ts");
+  const client = (await import("../src/server/db/index.ts")).db.$client;
+  const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "LADEN", name: "Ladengeschäft", sphaere: null });
+  const kost2Id = await createCostCenter(actor, { dimension: "kost2", code: "P1", name: "Umbau", sphaere: null });
+  await bank.importStatement(
+    actor,
+    dkbCsv([
+      ["01.10.26", "Nordwind KG", "Wartungsvertrag eins", "119,00"],
+      ["02.10.26", "Nordwind KG", "Wartungsvertrag zwei", "119,00"],
+      ["03.10.26", "Nordwind KG", "Wartungsvertrag drei", "119,00"],
+    ]),
+    null,
+  );
+  const umsaetze = await client<{ id: string; purpose: string }[]>`select id, purpose from bank_transactions where counterparty_name = 'Nordwind KG'`;
+  for (const { id } of umsaetze.filter((u) => u.purpose !== "Wartungsvertrag drei"))
+    await bank.allocate(actor, {
+      kind: "kategorie",
+      transactionId: id,
+      amount: 119_00,
+      kategorie: { kategorie: "erloese", steuersatz: 1900 },
+      kost1Id,
+      kost2Id,
+    });
+
+  await gehe(page, "/bank?filter=alle&suche=Wartungsvertrag");
+  const zeile = page.locator(".tx-wrap").filter({ hasText: "Wartungsvertrag drei" });
+  await expect(zeile).toContainText("Vorschlag: Erlöse 19 % KOST1 LADEN · KOST2 P1");
+  // Auch am Handy stehen beide Kostenstellen ganz da und lassen Platz für die Gegenpartei
+  const breite = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await zeile.locator(".tx-name").evaluate((e) => e.clientWidth)).toBeGreaterThan(100);
+  expect(await zeile.locator(".status-detail").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  if (breite) await page.setViewportSize(breite);
+
+  await umsatzWaehlen(zeile.getByRole("link"));
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await direktBuchen(panel);
+  await expect(panel.getByLabel("KOST1", { exact: true })).toHaveText("LADEN Ladengeschäft");
+  await expect(panel.getByLabel("KOST2", { exact: true })).toHaveText("P1 Umbau");
+
+  await zeile.getByRole("button", { name: /^Bestätigen: Nordwind KG, / }).click();
+  await expect(zeile).toContainText("Zugeordnet");
+  // Die Erlöszeile trägt beide, die Umsatzsteuer nur die KOST1
+  expect(
+    await client`select l.kost1, l.kost2 from journal_lines l join journal_entries e on e.id = l.entry_id
+      join allocations a on a.id = e.source_id join bank_transactions t on t.id = a.transaction_id
+     where t.purpose = 'Wartungsvertrag drei' and l.kost1 is not null order by l.kost2 nulls last`,
+  ).toEqual([
+    { kost1: "LADEN", kost2: "P1" },
+    { kost1: "LADEN", kost2: null },
+  ]);
 }

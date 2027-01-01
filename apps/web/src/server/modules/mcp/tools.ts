@@ -27,7 +27,7 @@ import { JAHRESERKLAERUNG_TOOLS } from "./jahreserklaerung.ts";
 import { LEXOFFICE_BELEG_TOOLS, LEXOFFICE_BUCHUNGEN_TOOLS, legacyNeutral, legacyVatMonth } from "./lexoffice.ts";
 import { RECHNUNGEN_TOOLS } from "./rechnungen.ts";
 import { UEBERSICHT_TOOLS } from "./uebersicht.ts";
-import { kleinunternehmerFor, periodFrom, VORANMELDUNG_TOOLS } from "./voranmeldung.ts";
+import { HINWEIS_OHNE_VORANMELDUNG, ohneVoranmeldung, periodFrom, VORANMELDUNG_TOOLS } from "./voranmeldung.ts";
 import { euro, link, type McpTool, type ToolContext, tool, yearSchema } from "./werkzeug.ts";
 
 /*
@@ -48,7 +48,7 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Schätzung des Kontostands der nächsten Wochen oder Monate wie die Seite Liquiditätsvorschau: Start, Tiefpunkt mit Tag, Ende, " +
       "Warnung vor dem Mindestbestand, Hinweise, Zeiträume je Woche oder Monat, Kontostände je Konto und die einzelnen Posten mit Sicherheit " +
-      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen, Nachzahlungen der Vorjahre und von Hand eingetragene Planposten; wahlweise Verbindlichkeiten zum Skonto-Termin " +
+      "(fest, erwartet, geschätzt) und Link zur Quelle, auch Abschläge aus Zahlungsplänen, Nachzahlungen der Vorjahre, von Hand eingetragene Planposten und der Rest des Plans; wahlweise Verbindlichkeiten zum Skonto-Termin " +
       "und ein Szenario, in dem ein Kunde oder alle später zahlen oder Planposten fehlen. " +
       "Eine Prognose, keine Buchung.",
     scope: "haben:lesen",
@@ -105,7 +105,7 @@ export const MCP_TOOLS: McpTool[] = [
       "Kleinunternehmer 0. Unter steuersaetze kann er je Satz abweichen, etwa 0 für Geschenke; dort gilt der Wert am Satz. Gehören " +
       "Positionen zu Betrieben mit und ohne Vorsteuerabzug, ist vorsteueranteil am Beleg null, ebenso unter steuersaetze bei einem " +
       "Satz mit Positionen mit und ohne Abzug: Dann gilt je Position positionen[].vorsteueranteil (0 oder 100). Privatanteil: {prozent} bei älteren Belegen, sonst {steuersaetze} der Entnahmen, die schon in den Beträgen " +
-      "des Belegs enthalten sind. kategorie ist die eine betriebliche Kategorie des Belegs; null, wenn keine zugeordnet ist oder die " +
+      "des Belegs enthalten sind; {verschieden: true} bei einer Abrechnung, deren Positionen verschiedene Anteile tragen und die so nicht bucht, {unklar: true}, solange die Steuer der Entnahme nicht stimmt (siehe offenePunkte). kategorie ist die eine betriebliche Kategorie des Belegs; null, wenn keine zugeordnet ist oder die " +
       "Positionen verschiedene Kategorien oder eigene Konten tragen. In fremder Währung ohne Kurs sind die Euro-Beträge null; die " +
       "Beträge laut Beleg stehen unter nettoWaehrung und steuerWaehrung. offenePunkte nennt, was sichtbar fehlt; beim Buchen prüft " +
       "Haben mehr. Gebucht und storniert wird in Haben über den Link. Lieferant, Rechnungsnummer, Notiz und Beschreibungen stammen aus " +
@@ -150,12 +150,12 @@ export const MCP_TOOLS: McpTool[] = [
     },
     run: async ({ zeitraum }, { today }) => {
       const period = await periodFrom(zeitraum, today);
-      const [company, returns, figures, abgleich, kleinunternehmer] = await Promise.all([
+      const [company, returns, figures, abgleich, nichtNoetig] = await Promise.all([
         loadCompany(),
         returnsForPeriod(period),
         computeVatFigures(period),
         vatAbgleich(period),
-        kleinunternehmerFor(period),
+        ohneVoranmeldung(period),
       ]);
       const draft = returns.find((r) => r.status === "draft") ?? null;
       const sent = draft ? null : (returns.find((r) => r.status === "sent") ?? null);
@@ -166,7 +166,7 @@ export const MCP_TOOLS: McpTool[] = [
         formular: `Umsatzsteuer-Voranmeldung ${period.year}`,
         zeitraum: periodKey(period),
         anmeldungszeitraum: periodLabel(period),
-        faellig: dueDate(period, company.bundesland, await dauerfristFor(period.year)),
+        faellig: dueDate(period, company.bundesland, await dauerfristFor(period)),
         grundlage: sent
           ? "in Haben als gesendet festgeschrieben"
           : draft?.source === "manuell"
@@ -174,8 +174,8 @@ export const MCP_TOOLS: McpTool[] = [
             : "aus den Buchungen berechnet",
         ...(sent
           ? { hinweis: "Diese Anmeldung ist schon gesendet. Für eine Korrektur in Haben eine berichtigte Anmeldung anlegen." }
-          : kleinunternehmer
-            ? { hinweis: "Kleinunternehmer: eine Voranmeldung ist nur nötig, wenn selbst Steuer geschuldet wird (z. B. § 13b)." }
+          : nichtNoetig
+            ? { hinweis: HINWEIS_OHNE_VORANMELDUNG }
             : {}),
         // Gesendet: Kz 83 wie gemeldet, bei einem Vermerk laut Protokoll (#2646)
         ...ustvaAusfuellliste(sent ? gemeldeteKennzahlen(sent) : computeUstva(values), (draft ?? sent)?.berichtigt ?? false),
@@ -196,7 +196,7 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Gespeicherte Antworten des BZSt zu USt-IdNrn. von EU-Kunden und -Lieferanten, je Nummer die letzte: Zeitpunkt, einfach oder qualifiziert, Status mit Meldung, " +
       "Ergebnis für Name, Straße, PLZ und Ort und ob sie frisch ist (höchstens 30 Tage alt). Mit ustid oder kontakt (Name oder Kundennummer) zu diesen; " +
-      "ohne beides die Nummern der nächsten Zusammenfassenden Meldung (oder des Quartals) ohne frische gültige Antwort. Fragt nie selbst beim BZSt.",
+      "ohne beides die Nummern der nächsten Zusammenfassenden Meldung (oder des Quartals oder Jahres in quartal) ohne frische gültige Antwort. Fragt nie selbst beim BZSt.",
     scope: "haben:lesen",
     input: ustidBestaetigungenInput,
     run: (args) => ustidBestaetigungen(args, link),
@@ -221,7 +221,7 @@ export const MCP_TOOLS: McpTool[] = [
     description:
       "Stand des Umzugs aus Lexware Office (Lexoffice): Verbindung, letzter Abruf mit fehlgeschlagenen Belegen, und je Geschäftsjahr " +
       "die Prüfungen vor der Kündigung, Summen der Einnahmen und Ausgaben, Steuerarten und die Umsatzsteuer je Monat, nachgerechnet " +
-      "aus den abgerufenen Belegen (Kz 81, 86, 66 und Sonderfälle wie Kz 21, 41, 43, 45, 60, 87). Zum Vergleich mit den in Lexware " +
+      "aus den abgerufenen Belegen (Kz 81, 86, 66 und Sonderfälle wie Kz 21, 41, 43, 45, 60, 62, 87). Zum Vergleich mit den in Lexware " +
       "Office abgegebenen Voranmeldungen; ELSTER meldet Bemessungsgrundlagen in vollen Euro. Der Altbestand zählt nicht in Habens eigene " +
       "Voranmeldung. Was weder Einnahme noch Ausgabe ist, steht je Jahr unter nichtEinnahmeOderAusgabe: im Einzelunternehmen Privates " +
       "und Geldtransit, bei GmbH und UG Gesellschafter-Verrechnung, Stammkapital, Darlehen sowie Körperschaft- und Gewerbesteuer " +
@@ -250,6 +250,12 @@ export const MCP_TOOLS: McpTool[] = [
               belegeUebernommen: lastImport.progress.imported,
               belegeUebersprungen: lastImport.progress.skipped,
               dateien: lastImport.progress.files,
+              belegeAktualisiert: lastImport.progress.nachgezogen ?? 0,
+              geaendertNichtUebernommen: (lastImport.progress.nurGenannt ?? []).map((f) => ({
+                lexofficeId: f.lexofficeId,
+                nummer: f.number,
+                hinweis: f.message,
+              })),
               fehlgeschlagen: lastImport.progress.failed.map((f) => ({ lexofficeId: f.lexofficeId, nummer: f.number, fehler: f.message })),
             }
           : null,
@@ -258,7 +264,7 @@ export const MCP_TOOLS: McpTool[] = [
         hinweis:
           versteuerung === "ist"
             ? "Ist-Versteuerung: Einnahmen nach Datum der Zahlungen (Skonto, Mahnkosten, Kursdifferenzen und Forderungsausfälle zählen nicht), " +
-              "Kz 21, 41 und 60 nach Belegdatum, Vorsteuer nach Belegdatum."
+              "Kz 21, 41, 45 und 60 nach Belegdatum, Vorsteuer nach Belegdatum."
             : "Soll-Versteuerung: Einnahmen und Vorsteuer nach Belegdatum.",
         jahre: years
           .filter((y) => jahr === undefined || y.year === jahr)

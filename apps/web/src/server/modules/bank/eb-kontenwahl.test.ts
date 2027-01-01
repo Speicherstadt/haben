@@ -586,11 +586,8 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       await conn`select id from bank_connections where id = ${r.connectionId} for update`;
       const lauf = sync.chooseConnectionAccounts(ACTOR, r.connectionId, [uid(giro), uid(tagesgeld)]).catch((e: Error) => e);
       // Warten, bis chooseConnectionAccounts auf die gesperrte Zeile wartet (ohne FOR UPDATE erst beim UPDATE → Deadlock mit audit_log)
-      for (let i = 0; i < 100; i++) {
-        const [{ n } = { n: 0 }] = await conn<{ n: number }[]>`select count(*)::int as n from pg_locks where not granted`;
-        if (n > 0) break;
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      const wartet = () => conn`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), 10_000);
       await conn`delete from bank_connections where id = ${r.connectionId}`;
       await conn`commit`;
       const err = await lauf;
@@ -688,7 +685,8 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
           vierte = await freigeben([giro]);
         },
       );
-      expect(await zeilen()).toEqual([[vierte!.connectionId, "fehler", expect.stringContaining("Code ungültig")]]);
+      const grund = "Die Verbindung konnte nicht abgeschlossen werden: Enable Banking hat die Anfrage abgelehnt (HTTP 422).";
+      expect(await zeilen()).toEqual([[vierte!.connectionId, "fehler", grund]]);
       const neu = await freigeben([giro]);
       expect(await zeilen()).toEqual([[neu.connectionId, "aktiv", null]]);
     });
@@ -866,7 +864,8 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       );
       expect(ergebnisse).toEqual([expect.stringContaining("haben-ebay")]);
       expect(await zeilen()).toEqual([[connectionId, "fehler", OHNE_KONTO]]);
-      expect(beendet(ab)).toEqual([]);
+      // Nur die neue Sitzung endet, die der stehen gebliebenen Zeile nicht (#4117)
+      expect(beendet(ab)).toEqual([`sess-${api.state.sessions}`]);
     });
 
     it("bleibt samt Sitzung stehen, wenn das Speichern des neuen Fehlversuchs scheitert", async () => {
@@ -910,8 +909,11 @@ describe.skipIf(!testDatabaseUrl)("Konten wählen beim Verbinden über Enable Ba
       api.state.konten = [giro, tagesgeld];
       await mitApi(
         async (pfad) => {
-          // Während Haben den Code einlöst, startet jemand in einem anderen Tab neu
-          if (pfad === "/sessions") await starten();
+          // Während Haben den Code einlöst, startet jemand in einem anderen Tab neu; verworfen wird erst, was älter als eine Stunde ist (#4117)
+          if (pfad === "/sessions") {
+            await sql`update bank_connections set created_at = now() - interval '61 minutes' where status = 'wartet'`;
+            await starten();
+          }
           return undefined;
         },
         async () => {

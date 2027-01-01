@@ -1,17 +1,20 @@
-import { formatDecimal, formatEuro, formatTaxRate, restLautBeleg, type Cents } from "@haben/core";
+import { bewirtungsbetraege, formatDecimal, formatEuro, formatTaxRate, restLautBeleg, restNachTrinkgeld, type Cents } from "@haben/core";
 import { and, eq, gt, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { datumsfrage } from "../../../lib/datumspruefung.ts";
+import { datumsstand } from "../buchhaltung/index.ts";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { bookDocumentIn } from "./beleg-buchen.ts";
 import { belegBeruehrtPrivatkonto } from "./beleg-gesellschafter.ts";
 import { eingabeAusStand } from "./beleg-stand-eingabe.ts";
+import { hospitalityNotice, hospitalityVersions } from "./bewirtung.ts";
 import { buchungsvorschau, type Buchungsvorschau } from "./buchungsvorschau.ts";
 import { getDocument, type Document } from "./documents.ts";
 import { belegeMitGleicherNummer, type GleicheNummer } from "./gleiche-nummer.ts";
 import { lautBelegGelesen } from "./laut-beleg.ts";
-import { loadPositionen } from "./positionen.ts";
+import { type Belegposition, loadPositionen } from "./positionen.ts";
 import { inVorlageLautKi, VORLAGE_BUCHEN_TEXT, vorlagegrundlageInTx } from "./vorlagegrundlage.ts";
 import { type FreigabeHinweis, type FreigabeAblehnung, abgelehnt, belegVersion, nurImFormular, versionsProblem, alsAblehnung } from "./beleg-version.ts";
 
@@ -28,6 +31,15 @@ import { type FreigabeHinweis, type FreigabeAblehnung, abgelehnt, belegVersion, 
  * zeigt die Vorschau, und das Buchen verlangt dann eine ausdrückliche Bestätigung.
  */
 
+/** Jede Position samt ihrem Privatanteil, wie das Formular sie zeigt: Auf der Rechnung steht der ganze Betrag */
+const mitPrivatanteil = (positionen: readonly Belegposition[]): Belegposition[] =>
+  positionen.map((position, i) => {
+    const teile = [position, ...positionen.filter((p) => p.parentId === i + 1)];
+    const summe = (betrag: (p: Belegposition) => Cents | null) => teile.reduce((s, p) => s + (betrag(p) ?? 0), 0);
+    const originalNet = position.originalNet === null ? null : summe((p) => p.originalNet);
+    return { ...position, net: summe((p) => p.net), tax: summe((p) => p.tax), originalNet };
+  });
+
 /**
  * Was die Oberfläche vor dem Buchen im Formular prüft, bevor sie den Server fragt (NUR_BEIM_BUCHEN in
  * -beleg-pruefung.ts): Die Positionen ergeben das Gesamt laut Beleg auf den Cent, und kein gelesener Satz laut Beleg ist
@@ -39,7 +51,8 @@ async function formularPruefung(tx: Db | Tx, doc: Document): Promise<FreigabeHin
   const fremd = doc.currency !== "EUR";
   const zeige = (cents: Cents) => (fremd ? `${formatDecimal(cents)} ${doc.currency}` : formatEuro(cents));
   const saetze = amounts.map((a) => (fremd ? { net: a.originalNet ?? 0, tax: a.originalTax ?? 0 } : { net: a.net, tax: a.tax }));
-  const rest = restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge));
+  const { gross, tip } = bewirtungsbetraege(mitPrivatanteil(positionen), { ...doc, amounts });
+  const rest = restNachTrinkgeld(restLautBeleg(doc.statedGross, saetze, Boolean(doc.reverseCharge)), tip, gross - tip);
   const hinweise: FreigabeHinweis[] = [];
   if (rest !== null && rest !== 0 && doc.statedGross !== null) {
     const fehlt = doc.statedGross < 0 ? rest < 0 : rest > 0;
@@ -75,7 +88,7 @@ async function gesellschafterFehlt(tx: Tx, doc: Document, gewaehlt: number | und
 const nochNichtBereit = (hinweise: readonly FreigabeHinweis[]) => `Noch nicht bereit: ${hinweise.map((h) => h.message).join(" ")}`;
 
 export type BuchenErgebnis = { ok: true; gebucht: boolean } | FreigabeAblehnung;
-type BuchenOptionen = { gbrPartnerNumber?: number; dubletteBestaetigt?: boolean };
+type BuchenOptionen = { gbrPartnerNumber?: number; dubletteBestaetigt?: boolean; bestaetigtesDatum?: string };
 
 /**
  * Ob der gebuchte oder wartende Stand aus der Freigabe genau dieser Version stammt: Die Zeile im Änderungsprotokoll, die
@@ -150,7 +163,7 @@ async function dublettenProblem(tx: Tx, doc: Document): Promise<FreigabeAblehnun
  * ein zweites Mal und antwortet mit gebucht: false; zwei gleichzeitige Aufrufe warten aufeinander an der Zeilensperre.
  */
 export async function belegMitVersionBuchen(actor: string, id: string, version: string, optionen: BuchenOptionen): Promise<BuchenErgebnis> {
-  const { dubletteBestaetigt, ...buchen } = optionen;
+  const { dubletteBestaetigt, bestaetigtesDatum, ...buchen } = optionen;
   try {
     return await withActor(actor, async (tx): Promise<BuchenErgebnis> => {
       const [doc] = await tx.select().from(schema.documents).where(eq(schema.documents.id, id)).for("update");
@@ -168,6 +181,11 @@ export async function belegMitVersionBuchen(actor: string, id: string, version: 
       if (ohneGesellschafter) return ohneGesellschafter;
       const dublette = dubletteBestaetigt ? null : await dublettenProblem(tx, doc);
       if (dublette) return dublette;
+      if (doc.documentDate && bestaetigtesDatum !== doc.documentDate) {
+        const frage = datumsfrage(doc.documentDate, await datumsstand(tx));
+        if (frage)
+          return abgelehnt("conflict", `${frage} Bestätige das Belegdatum mit confirmedDate oder ändere es.`, [{ path: "confirmedDate", message: frage }]);
+      }
       await bookDocumentIn(tx, id, buchen);
       return { ok: true, gebucht: true };
     });
@@ -176,18 +194,32 @@ export async function belegMitVersionBuchen(actor: string, id: string, version: 
   }
 }
 
+/** Worauf sich die Vorschau bezieht, und was der Buchungsdialog in Haben dazu sagt */
+interface VorschauStand {
+  version: string;
+  gleicheNummer: GleicheNummer[];
+  datumsfrage: string | null;
+  /** Was an den Angaben zur Bewirtung fehlt (#4055), ein Hinweis ohne Namen; null, wenn nichts fehlt */
+  bewirtung: string | null;
+}
+
 /** „So wird gebucht“ zum gespeicherten Stand, mit der Version und möglichen Dubletten, auf die sich die Vorschau bezieht; null ohne Beleg */
-export async function belegBuchungsvorschau(id: string): Promise<({ version: string; gleicheNummer: GleicheNummer[] } & Buchungsvorschau) | null> {
+export async function belegBuchungsvorschau(id: string): Promise<(VorschauStand & Buchungsvorschau) | null> {
   const geladen = await getDocument(id);
   if (!geladen) return null;
   const { document: doc, amounts, positionen } = geladen;
   const version = belegVersion(doc);
-  if (doc.lockedAt) return { version, gleicheNummer: [], problem: "Der Beleg ist schon gebucht." };
-  const gleicheNummer = await belegeMitGleicherNummer(doc);
+  if (doc.lockedAt) return { version, gleicheNummer: [], datumsfrage: null, bewirtung: null, problem: "Der Beleg ist schon gebucht." };
+  const stand: VorschauStand = {
+    version,
+    gleicheNummer: await belegeMitGleicherNummer(doc),
+    datumsfrage: doc.status === "wartend" ? null : datumsfrage(doc.documentDate, await datumsstand()),
+    bewirtung: hospitalityNotice(await hospitalityVersions(id), positionen, { ...doc, amounts }),
+  };
   const grund = nurImFormular(doc);
-  if (grund) return { version, gleicheNummer, problem: `${grund} Die Vorschau steht dort auf der Seite des Belegs.` };
+  if (grund) return { ...stand, problem: `${grund} Die Vorschau steht dort auf der Seite des Belegs.` };
   // Bei einer Vorlagegrundlage nennt buchungsvorschau den Grund, nicht Hinweise zu Beträgen
   const hinweise = doc.abgelegtAm || (await inVorlageLautKi(id)) ? [] : await formularPruefung(db, doc);
-  if (hinweise.length > 0) return { version, gleicheNummer, problem: nochNichtBereit(hinweise) };
-  return { version, gleicheNummer, ...(await buchungsvorschau(id, eingabeAusStand(doc, amounts, positionen), { amounts, positionen })) };
+  if (hinweise.length > 0) return { ...stand, problem: nochNichtBereit(hinweise) };
+  return { ...stand, ...(await buchungsvorschau(id, eingabeAusStand(doc, amounts, positionen), { amounts, positionen })) };
 }

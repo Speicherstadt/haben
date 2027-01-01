@@ -15,6 +15,8 @@ export interface ContactChoice {
   land?: string | undefined;
   plz?: string | undefined;
   vatTerritory?: VatTerritory | null | undefined;
+  /** Nur in Formularen, die bei einem Sammelkontakt nach dem Empfänger fragen (#4484) */
+  isSammelkontakt?: boolean | undefined;
   isCustomer: boolean;
   isSupplier: boolean;
   /** Zuletzt in der Rolle verwendet (ISO-Zeitpunkt), für „Zuletzt verwendet“ in der Auswahl; null = nie */
@@ -28,7 +30,7 @@ const isoUtc = (column: unknown) => sql<string>`to_char(max(${column}) at time z
  * Wann jeder Kontakt zuletzt in der Rolle verwendet wurde, für „Zuletzt verwendet“ in der Kontaktauswahl: als Kunde das
  * Anlegen der neuesten Rechnung oder des neuesten Angebots, als Lieferant die letzte Änderung eines Belegs, denn den
  * Lieferanten setzt meist erst die Prüfung nach dem Hochladen. Liest die Tabellen von rechnungen und belege; lesen darf
- * jedes Modul (docs/architektur.md, Module im Server).
+ * jedes Modul (docs/architektur-module.md, Module im Server).
  */
 export async function contactsLastUsed(role: ContactRole): Promise<Map<string, string>> {
   const queries =
@@ -92,7 +94,7 @@ export async function listCustomerChoicesWithDelivery() {
 
 /** Kunden zur Auswahl beim Übernehmen einer Fremdrechnung, dazu Land und Sondergebiet für die Frage nach Privatkunden im EU-Ausland (#3656) */
 export async function listCustomerChoicesWithCountry(): Promise<ContactChoice[]> {
-  return choices("kunde", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory }));
+  return choices("kunde", (c) => ({ land: c.land, plz: c.plz, vatTerritory: c.vatTerritory, isSammelkontakt: c.isSammelkontakt }));
 }
 
 async function choices<T extends object>(role: ContactRole, extra: (contact: Contact) => T): Promise<(ContactChoice & T)[]> {

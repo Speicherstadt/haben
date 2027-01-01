@@ -1,12 +1,15 @@
 import { issueDateBeforeLastFinalized } from "@haben/core";
 import { and, asc, desc, eq, isNotNull, notInArray, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "../../db/index.ts";
-import { reportInternalError, userMessage } from "../../errors.ts";
+import type { BetroffeneVoranmeldung } from "../../../lib/voranmeldung-frage.ts";
+import { VoranmeldungFrage } from "../buchhaltung/index.ts";
+import { einzeln } from "./einzeln.ts";
 import { loadCompany } from "../stammdaten/index.ts";
 import { listInvoiceAttachments } from "./attachments.ts";
 import { cancelledIds } from "./cancelled-invoices.ts";
 import { withDraftVersion } from "./draft-version.ts";
 import { pruefeEuSchwelle } from "./eu-schwelle.ts";
+import { empfaengerFehlt } from "./beleg-kaeufer.ts";
 import { finalizeChecked, mailProblem, sendOnce, type Versand } from "./external-finalize.ts";
 import { KI_ASSISTENT_QUELLE } from "./external-reference.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -14,6 +17,7 @@ import { finalizeIssues } from "./invoice-finalize.ts";
 import { invoiceTotalsById } from "./invoice-taxes.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
 import { lastFinalizedByCircle } from "./number-counter.ts";
+import { manualDispatchesFor } from "./manual-dispatch.ts";
 import { pruefeNullsatz } from "./nullsatz.ts";
 import { pruefeUmsatzgrenze, type UmsatzStand } from "./umsatzgrenze.ts";
 
@@ -35,9 +39,10 @@ const NICHT_IM_LAUF = "Gehört nicht mehr zu diesem Lauf.";
 const GEAENDERT = "Der Entwurf wurde seit der Prüfung geändert. Prüfe den Lauf noch einmal.";
 
 const SCHON_FEST = "Ist inzwischen schon festgeschrieben. Eine fehlende E-Mail sendest du unten nach.";
+const MARKIERT = "Ist inzwischen als versendet markiert. Keine Mail gesendet.";
 const MIT_ANHAENGEN = "Hat zusätzliche Anhänge. Sie gehen nur mit, wenn du die Rechnung einzeln sendest.";
 
-const { invoices, contacts, mailLog } = schema;
+const { invoices, contacts, mailLog, manualDispatches } = schema;
 
 /**
  * Quellen ohne gemeinsame Freigabe: Mit FREMDSYSTEM stehen dort festgeschriebene und versendete Rechnungen, für die hier nichts
@@ -51,7 +56,9 @@ const imLauf = ({ quelle, datum }: Lauf) => and(ausQuelle, eq(invoices.externalS
 
 const mailVersuch = (ok: boolean) =>
   sql`exists (select 1 from ${mailLog} where ${mailLog.invoiceId} = ${invoices.id} and ${mailLog.kind} = 'rechnung' and ${mailLog.ok} = ${ok})`;
-const ohneMail = sql`${invoices.status} = 'final' and not ${mailVersuch(true)} and ${invoices.id} not in (${cancelledIds})`;
+// Von Hand als versendet markiert (#4488): schon beim Kunden, eine Mail von hier käme doppelt
+const markiert = sql`exists (select 1 from ${manualDispatches} where ${manualDispatches.invoiceId} = ${invoices.id})`;
+const ohneMail = sql`${invoices.status} = 'final' and not ${mailVersuch(true)} and not ${markiert} and ${invoices.id} not in (${cancelledIds})`;
 
 /** Läufe mit offenen Entwürfen oder gescheiterten E-Mails, der jüngste zuerst */
 export async function freigabeLaeufe(): Promise<(Lauf & { entwuerfe: number; fehlgeschlagen: number })[]> {
@@ -128,6 +135,9 @@ function nurEinzeln(invoice: Invoice): string | null {
   return null;
 }
 
+/** Den Hinweis dazu zeigt erst die Rückfrage beim einzelnen Festschreiben (#4486) */
+const OHNE_EMPFAENGER = "Der Beleg nennt den Sammelkontakt statt des Empfängers. Schreibe diese Rechnung einzeln fest.";
+
 /** Hinweise und Rückfragen des Festschreibens, ohne zu schreiben; null, wenn es ohne Rückfrage geht */
 async function hinweise(tx: Tx, invoice: Invoice, umsatzStand: UmsatzStand): Promise<string | null> {
   const issues = await finalizeIssues(invoice.id, tx);
@@ -154,15 +164,6 @@ async function versandProblem(invoice: Invoice): Promise<string | null> {
   return (await listInvoiceAttachments(invoice.id)).length > 0 ? MIT_ANHAENGEN : null;
 }
 
-/** Ein Fehler bei einer Rechnung hält die übrigen nicht auf; was am Fehler nicht für Menschen ist, geht nur ins Protokoll */
-async function einzeln<T>(wobei: string, arbeit: () => Promise<T>, gescheitert: (grund: string) => T): Promise<T> {
-  try {
-    return await arbeit();
-  } catch (error) {
-    return gescheitert(userMessage(error) ?? reportInternalError(wobei, error));
-  }
-}
-
 /** Ein geprüfter Entwurf: `grund` steht dem Festschreiben entgegen, `mailGrund` nur dem Versand */
 export type Pruefung = { id: string; version: string; grund: string | null; mailGrund: string | null };
 
@@ -172,7 +173,8 @@ async function pruefeEntwurf(id: string, lauf: Lauf, umsatzStand: UmsatzStand): 
       async (tx) => {
         const invoice = (await getInvoice(id, tx))?.invoice;
         if (invoice?.status !== "draft" || !gehoertDazu(invoice, lauf)) return { invoice: null, grund: NICHT_IM_LAUF };
-        return { invoice, grund: nurEinzeln(invoice) ?? (await hinweise(tx, invoice, umsatzStand)) };
+        const einzelnWegen = nurEinzeln(invoice) ?? ((await empfaengerFehlt(invoice, tx)) ? OHNE_EMPFAENGER : null);
+        return { invoice, grund: einzelnWegen ?? (await hinweise(tx, invoice, umsatzStand)) };
       },
       { accessMode: "read only" },
     ),
@@ -196,12 +198,25 @@ export async function pruefeFreigabe(ids: readonly string[], lauf: Lauf, umsatzS
   return ergebnis;
 }
 
-/** `fehler` steht, wenn dieser Lauf die Rechnung nicht festgeschrieben hat; `versand` nur, wenn sie per E-Mail gehen sollte */
-export type Freigabe = { id: string; nummer: string | null; fehler: string | null; versand: Versand | null };
+/**
+ * `fehler` steht, wenn dieser Lauf die Rechnung nicht festgeschrieben hat; `versand` nur, wenn sie per E-Mail gehen sollte.
+ * `voranmeldungen` nennt die abgegebenen Voranmeldungen, nach denen vorher zu fragen ist (umsatzsteuer/voranmeldung-frage.ts).
+ */
+export type Freigabe = { id: string; nummer: string | null; fehler: string | null; versand: Versand | null; voranmeldungen?: BetroffeneVoranmeldung[] };
 
 const abgelehnt = (id: string, fehler: string, nummer: string | null = null): Freigabe => ({ id, nummer, fehler, versand: null });
 
 type FreigabeOptionen = Lauf & { senden: boolean; umsatzStand: UmsatzStand };
+
+/** Festschreiben; ändert das eine abgegebene Voranmeldung, bleibt der Entwurf, und die Seite fragt für alle zusammen nach (#4413) */
+async function mitRueckfrage(id: string, festschreiben: () => Promise<Freigabe>): Promise<Freigabe> {
+  try {
+    return await festschreiben();
+  } catch (error) {
+    if (!(error instanceof VoranmeldungFrage)) throw error;
+    return { ...abgelehnt(id, error.message), voranmeldungen: error.betroffen };
+  }
+}
 
 async function gibFrei(actor: string, { id, version }: { id: string; version: string }, optionen: FreigabeOptionen): Promise<Freigabe> {
   const { senden, umsatzStand } = optionen;
@@ -221,7 +236,9 @@ export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: 
   const ergebnis: Freigabe[] = [];
   for (const entwurf of entwuerfe) {
     const kaputt = (grund: string) => abgelehnt(entwurf.id, grund);
-    ergebnis.push(await einzeln("Festschreiben bei der gemeinsamen Freigabe", () => gibFrei(actor, entwurf, optionen), kaputt));
+    ergebnis.push(
+      await einzeln("Festschreiben bei der gemeinsamen Freigabe", () => mitRueckfrage(entwurf.id, () => gibFrei(actor, entwurf, optionen)), kaputt),
+    );
   }
   return ergebnis;
 }
@@ -229,11 +246,12 @@ export async function gibEntwuerfeFrei(actor: string, entwuerfe: readonly { id: 
 async function sendeNach(actor: string, id: string, lauf: Lauf): Promise<Freigabe> {
   const invoice = (await getInvoice(id))?.invoice;
   if (!invoice || invoice.status === "draft" || !gehoertDazu(invoice, lauf)) return abgelehnt(id, NICHT_IM_LAUF);
-  const problem = await versandProblem(invoice);
+  // Ohne eigenen Grund zählte die Seite sie als per E-Mail gesendet
+  const problem = (await manualDispatchesFor([id])).has(id) ? MARKIERT : await versandProblem(invoice);
   return { id, nummer: invoice.number, fehler: null, versand: problem ? { status: "fehlgeschlagen", fehler: problem } : await sendOnce(actor, id) };
 }
 
-/** Holt den Versand festgeschriebener Rechnungen des Laufs nach; was schon gegangen oder storniert ist, bleibt liegen */
+/** Holt den Versand festgeschriebener Rechnungen des Laufs nach; was schon gegangen, als versendet markiert oder storniert ist, bleibt liegen */
 export async function sendeFreigegebene(actor: string, ids: readonly string[], lauf: Lauf): Promise<Freigabe[]> {
   const ergebnis: Freigabe[] = [];
   for (const id of ids) {

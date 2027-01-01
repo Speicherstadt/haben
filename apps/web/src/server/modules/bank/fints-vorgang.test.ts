@@ -151,6 +151,8 @@ describe("Ablehnungen der Bank", () => {
   it("erklärt auch den Code der DK für ein nicht registriertes Produkt (9078)", () => {
     const text = fintsAblehnung({ meldung: "Dialog abgebrochen – FinTS-Produkt ist nicht registriert. (9078)", codes: [9800, 9078] });
     expect(text).toMatch(/\(9078\) Die Bank kennt die Registrierungsnummer von Haben nicht oder noch nicht\./);
+    // Am Konto kürzt kontoFehler auf 300 Zeichen; was zu tun ist, steht am Ende
+    expect(text.length).toBeLessThanOrEqual(300);
   });
 
   it("lässt andere Ablehnungen, wie die Bank sie schreibt", () => {

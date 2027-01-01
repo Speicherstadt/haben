@@ -31,7 +31,7 @@ function worte(pdf: Uint8Array): Wort[] | null {
   }
 }
 
-const hatPdftotext = worte(renderInvoicePdf(sampleDocument())) !== null;
+const hatPdftotext = worte(await renderInvoicePdf(sampleDocument())) !== null;
 
 // Vier, zwei, eine und drei Zeilen; leere Zeilen am Anfang und in der Mitte
 const SPALTEN = ["{firma}\n{strasse}\n{plz} {ort}\nLETZTEZEILE", "\nBANKMARKE", "STEUERMARKE {steuernummer}", "MITTEOBEN\n\nMITTEUNTEN"];
@@ -74,8 +74,8 @@ describe.skipIf(!hatPdftotext)("Fußzeile: leere Zeilen und Ausrichtung der Spal
     ["Rechnung", rechnung],
     ["Mahnung", mahnung],
   ] as const)("%s", (_art, setzen) => {
-    it.each(VORLAGEN)("$name: oben bündig, leere Zeilen am Anfang und in der Mitte bleiben stehen", ({ layout }) => {
-      const alle = worte(setzen(layout, "oben"))!;
+    it.each(VORLAGEN)("$name: oben bündig, leere Zeilen am Anfang und in der Mitte bleiben stehen", async ({ layout }) => {
+      const alle = worte(await setzen(layout, "oben"))!;
       const zeile = hoehe(alle, "Lindenstraße") - hoehe(alle, "Erika");
       expect(zeile).toBeGreaterThan(0);
       expect(hoehe(alle, "STEUERMARKE")).toBeCloseTo(hoehe(alle, "Erika"), 0);
@@ -85,9 +85,9 @@ describe.skipIf(!hatPdftotext)("Fußzeile: leere Zeilen und Ausrichtung der Spal
       expect(hoehe(alle, "MITTEUNTEN")).toBeCloseTo(hoehe(alle, "10969"), 0);
     });
 
-    it.each(VORLAGEN)("$name: unten bündig auf der letzten Zeile, der Fuß bleibt gleich hoch", ({ layout }) => {
-      const oben = worte(setzen(layout, "oben"))!;
-      const unten = worte(setzen(layout, "unten"))!;
+    it.each(VORLAGEN)("$name: unten bündig auf der letzten Zeile, der Fuß bleibt gleich hoch", async ({ layout }) => {
+      const oben = worte(await setzen(layout, "oben"))!;
+      const unten = worte(await setzen(layout, "unten"))!;
       const letzte = hoehe(unten, "LETZTEZEILE");
       expect(hoehe(unten, "BANKMARKE")).toBeCloseTo(letzte, 0);
       expect(hoehe(unten, "STEUERMARKE")).toBeCloseTo(letzte, 0);
@@ -98,17 +98,18 @@ describe.skipIf(!hatPdftotext)("Fußzeile: leere Zeilen und Ausrichtung der Spal
     });
   });
 
-  it("die automatische Fußzeile steht unten bündig ebenso", () => {
-    const automatisch = (footerAlign: FooterAlign) => worte(renderInvoicePdf({ ...sampleDocument(), options: { ...DEFAULT_OPTIONS, footerAlign } }))!;
+  it("die automatische Fußzeile steht unten bündig ebenso", async () => {
+    const automatisch = async (footerAlign: FooterAlign) =>
+      worte(await renderInvoicePdf({ ...sampleDocument(), options: { ...DEFAULT_OPTIONS, footerAlign } }))!;
     // Kontakt hat mehr Zeilen als die Steuernummern: unten bündig rückt deren erste Zeile nach unten
-    expect(hoehe(automatisch("unten"), "Steuernummer")).toBeGreaterThan(hoehe(automatisch("oben"), "Steuernummer") + 1);
+    expect(hoehe(await automatisch("unten"), "Steuernummer")).toBeGreaterThan(hoehe(await automatisch("oben"), "Steuernummer") + 1);
   });
 
   it.each([
     ["Elegant", { id: "elegant", optionen: { fuss: "rechts" } }],
     ["Atelier", { id: "atelier", optionen: { fuss: "rechts" } }],
-  ] as const)("%s mit Fuß in der Randspalte setzt die leeren Zeilen mit", (_name, layout) => {
-    const alle = worte(rechnung(layout, "unten"))!;
+  ] as const)("%s mit Fuß in der Randspalte setzt die leeren Zeilen mit", async (_name, layout) => {
+    const alle = worte(await rechnung(layout, "unten"))!;
     expect(hoehe(alle, "MITTEUNTEN") - hoehe(alle, "MITTEOBEN")).toBeGreaterThan(1.5 * (hoehe(alle, "Lindenstraße") - hoehe(alle, "Erika")));
   });
 });
@@ -148,8 +149,8 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     return found!;
   }
 
-  it.each(VORLAGEN)("$name richtet Werte aus und bricht lange Werte innerhalb ihrer Spalte um", ({ layout }) => {
-    const words = worte(renderInvoicePdf({ ...sampleDocument(), ...(layout ? { layout } : {}), options }))!;
+  it.each(VORLAGEN)("$name richtet Werte aus und bricht lange Werte innerhalb ihrer Spalte um", async ({ layout }) => {
+    const words = worte(await renderInvoicePdf({ ...sampleDocument(), ...(layout ? { layout } : {}), options }))!;
     const web = wort(words, "WEBMARKE");
     const mail = wort(words, "POSTMARKE");
     const lang = wort(words, "WERTMARKE");
@@ -163,34 +164,34 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     expect(words.some((word) => word.text === "|")).toBe(false);
   });
 
-  it.each(layouts)("$name richtet Werte auch auf der Mahnung aus und setzt Nutzereingaben wörtlich", ({ layout }) => {
+  it.each(layouts)("$name richtet Werte auch auf der Mahnung aus und setzt Nutzereingaben wörtlich", async ({ layout }) => {
     const footerColumns = ['Web: | WEBMARKE\n*E-Mail:* | POSTMARKE\nCode: | #panic("nur Text")', "Steuer: | {steuernummer}"];
-    const words = worte(mahnung(layout, "oben", { ...options, footerColumns }))!;
+    const words = worte(await mahnung(layout, "oben", { ...options, footerColumns }))!;
     expect(wort(words, "WEBMARKE").x).toBeCloseTo(wort(words, "POSTMARKE").x, 1);
     expect(words.some((word) => word.text.startsWith("#panic"))).toBe(true);
   });
 
-  it("richtet Werte auch dann bündig aus, wenn der erste ausgezeichnete Platzhalter leer ist", () => {
+  it("richtet Werte auch dann bündig aus, wenn der erste ausgezeichnete Platzhalter leer ist", async () => {
     const footerColumns = ["Web: | webshop.example\nKontakt: | *{telefon}* {email}", "Steuer: | {steuernummer}"];
     const seller = { ...sampleSeller, telefon: "" };
-    const words = worte(renderInvoicePdf({ ...sampleDocument(), seller, options: { ...options, footerColumns } }))!;
+    const words = worte(await renderInvoicePdf({ ...sampleDocument(), seller, options: { ...options, footerColumns } }))!;
     expect(wort(words, seller.email).x).toBeCloseTo(wort(words, "webshop.example").x, 1);
   });
 
-  it.each(layouts)("$name setzt das PDF auch, wenn eine Beschriftung nur aus einem leeren Platzhalter besteht", ({ layout }) => {
+  it.each(layouts)("$name setzt das PDF auch, wenn eine Beschriftung nur aus einem leeren Platzhalter besteht", async ({ layout }) => {
     const footerColumns = ["{bank} | {iban}\nWeb: | webshop.example", "Steuer: | {steuernummer}"];
     const seller = { ...sampleSeller, bank: "" };
-    const words = worte(renderInvoicePdf({ ...sampleDocument(), seller, ...(layout ? { layout } : {}), options: { ...options, footerColumns } }))!;
+    const words = worte(await renderInvoicePdf({ ...sampleDocument(), seller, ...(layout ? { layout } : {}), options: { ...options, footerColumns } }))!;
     expect(words.some((word) => word.text === "webshop.example")).toBe(true);
-    const dunning = worte(mahnung(layout, "oben", { ...options, footerColumns }))!;
+    const dunning = worte(await mahnung(layout, "oben", { ...options, footerColumns }))!;
     expect(dunning.some((word) => word.text === "webshop.example")).toBe(true);
   });
 
   it.each([
     ["elegant", "Web:"],
     ["atelier", "WEB:"],
-  ])("%s setzt in der Randspalte die Beschriftung über den Wert, im Stil der Angaben zum Beleg", (id, label) => {
-    const words = worte(renderInvoicePdf({ ...sampleDocument(), layout: { id, optionen: { fuss: "rechts" } }, options }))!;
+  ])("%s setzt in der Randspalte die Beschriftung über den Wert, im Stil der Angaben zum Beleg", async (id, label) => {
+    const words = worte(await renderInvoicePdf({ ...sampleDocument(), layout: { id, optionen: { fuss: "rechts" } }, options }))!;
     const web = wort(words, "WEBMARKE");
     const beschriftung = wort(words, label);
     expect(beschriftung.x).toBeCloseTo(web.x, 0);
@@ -199,7 +200,7 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     expect(web.x).toBeGreaterThan(400);
   });
 
-  it.each(["elegant", "atelier"])("%s setzt einen vollen Randfuß in eine Zeile je Angabe, statt die Angaben zum Beleg zu überdrucken", (id) => {
+  it.each(["elegant", "atelier"])("%s setzt einen vollen Randfuß in eine Zeile je Angabe, statt die Angaben zum Beleg zu überdrucken", async (id) => {
     const spalte = (marke: string) =>
       [`${marke}: | {firma}`, "Straße: | {strasse}", "Ort: | {plz} {ort}", "E-Mail: | {email}", "Steuer: | {steuernummer}"].join("\n");
     const footerColumns = [spalte("FUSSANFANG"), spalte("Zwei"), spalte("Drei"), spalte("Vier")];
@@ -207,14 +208,16 @@ describe.skipIf(!hatPdftotext)("Fußzeile: ausgerichtete Werte (#2047)", () => {
     const buyer = { ...sampleBuyer, ustId: "ATU12345678", unsereLieferantennummer: "L-4711", leitwegId: "04011000-1234512345-06" };
     const references = { buyerOrder: "B-1001", sellerOrder: "A-2002", despatchAdvice: "L-3003" };
     const document = { ...sampleDocument(), seller: gmbhSeller, buyer, references, layout: { id, optionen: { fuss: "rechts" } } };
-    const words = worte(renderInvoicePdf({ ...document, options: { ...options, footerColumns } }))!;
+    const words = worte(await renderInvoicePdf({ ...document, options: { ...options, footerColumns } }))!;
     const start = wort(words, "FUSSANFANG:");
     // Die Angaben zum Beleg (zuletzt die USt-IdNr. des Kunden) enden über dem Fuß, die Beschriftung steht vor dem Wert
     expect(wort(words, "ATU12345678").y).toBeLessThan(start.y);
     const firma = words.find((word) => Math.abs(word.y - start.y) < 1 && word.x > start.x);
     expect(firma, "Wert neben der Beschriftung").toBeDefined();
     // Ein üblicher Fuß bleibt gestapelt: Beschriftung über dem Wert
-    const knapp = worte(renderInvoicePdf({ ...document, options: { ...options, footerColumns: ["FUSSANFANG: | {firma}", "Steuer: | {steuernummer}"] } }))!;
+    const knapp = worte(
+      await renderInvoicePdf({ ...document, options: { ...options, footerColumns: ["FUSSANFANG: | {firma}", "Steuer: | {steuernummer}"] } }),
+    )!;
     const oben = wort(knapp, "FUSSANFANG:");
     expect(knapp.some((word) => Math.abs(word.y - oben.y) < 1 && word.x > oben.x)).toBe(false);
   });

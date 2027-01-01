@@ -40,7 +40,8 @@ export async function einliefernGutschrift(actor: string, documentId: string): P
   if (await inVorlageLautKi(documentId)) throw new DocumentError("Der Beleg ist in eine Vorlage übernommen und wird über den Dauerbeleg gebucht.");
   if (!doc.extraction?.gutschrift) throw new DocumentError("Haben erkennt in diesem Beleg keine Gutschrift. Nutze „Ausgangsrechnung hochladen“.");
   const bytes = new Uint8Array(await loadFile(doc.sha256));
-  if (sniff(bytes)?.kind !== "pdf") throw new DocumentError("Eine Gutschrift übernimmt Haben nur als PDF.");
+  const art = sniff(bytes)?.kind;
+  if (art !== "pdf" && art !== "xml") throw new DocumentError("Eine Gutschrift übernimmt Haben nur als PDF oder E-Rechnung (XML).");
   const amounts = await db
     .select({ taxRate: schema.documentAmounts.taxRate, net: schema.documentAmounts.net, tax: schema.documentAmounts.tax })
     .from(schema.documentAmounts)

@@ -284,6 +284,38 @@ describe.skipIf(!testDatabaseUrl)("Etsy-Zahlungsverlauf (Postgres)", () => {
     }
   });
 
+  it("holt Zeilen nicht noch einmal, die früher als unbekannter Typ einzeln ins Konto kamen (#4256)", async () => {
+    const zeile = (entry_id: number, ledger_type: string, amount: number): EtsyLedgerEntry => ({
+      entry_id,
+      amount,
+      currency: "EUR",
+      ledger_type,
+      created_timestamp: am("2023-06-29"),
+    });
+    try {
+      // Stand vor der Zuordnung der Typen: unbekannt, also einzeln im Konto
+      imAbruf = [zeile(401, "frueher_unbekannt", -912), zeile(402, "frueher_unbekannt", 21)];
+      // Jeder Abruf zu seiner Zeit: dieselbe Uhrzeit wäre dieselbe Lieferung mit anderem Inhalt
+      expect((await etsy.syncEtsy(actor, new Date("2023-07-20T10:00:00Z"))).added).toBe(2);
+
+      imAbruf = [zeile(401, "tier_2_subscription", -912), zeile(402, "etsy_plus_credit", 21), zeile(403, "etsy_plus_credit", 57)];
+      const result = await etsy.syncEtsy(actor, new Date("2023-07-21T10:00:00Z"));
+      expect(result.error).toBeNull();
+      expect(result.added).toBe(1);
+      expect(result.messages.join(" ")).toContain("2 Zeilen stehen schon einzeln im Konto");
+      const umsaetze = await sql`
+        select purpose, amount from bank_transactions
+        where bank_reference in ('etsy-401', 'etsy-402', 'etsy-403', 'etsy-abo-2023-06', 'etsy-aktionsrabatt-2023-06') order by amount`;
+      expect(umsaetze.map((u) => [u.purpose, Number(u.amount)])).toEqual([
+        ["Etsy frueher_unbekannt · 2023-06-29", -912],
+        ["Etsy frueher_unbekannt · 2023-06-29", 21],
+        ["Gebühr · Aktionsrabatt (Promotional discount) 2023-06", 57],
+      ]);
+    } finally {
+      imAbruf = verlauf;
+    }
+  });
+
   it("hält eine abgelehnte Lieferung im Importprotokoll fest und speichert nichts von ihr", async () => {
     // Zweimal dieselbe entry_id lehnt der Vertrag ab; wie bei Enable Banking steht der Grund im Importprotokoll
     const doppelt: EtsyLedgerEntry = {
@@ -450,6 +482,65 @@ describe.skipIf(!testDatabaseUrl)("Etsy-Zahlungsverlauf (Postgres)", () => {
       expect(await verbinden()).toMatchObject({ ok: true });
       expect(await konten()).toHaveLength(1);
     } finally {
+      tausch.mockRestore();
+    }
+  });
+
+  it("verwirft beim neuen Verbinden nach einem Fehler den Stand des gescheiterten Anlaufs, wie bei Stripe und PayPal (#2096)", async () => {
+    await leeren(sql)`truncate bank_accounts, import_sources, etsy_connections cascade`;
+    const tausch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(JSON.stringify({ access_token: "gut", refresh_token: "erneuern", expires_in: 3600 })));
+    const verbinden = async () => {
+      const state = new URL(await etsy.startEtsyConnection(actor)).searchParams.get("state") ?? "";
+      return etsy.completeEtsyConnection(actor, { state, code: "code" });
+    };
+    const stand = async () => (await sql`select (last_sync_at at time zone 'UTC')::text as zuletzt, last_error as fehler from etsy_connections`)[0];
+    const abruf = async (zuletzt: string, fehler: string | null) => sql`update etsy_connections set last_sync_at = ${zuletzt}, last_error = ${fehler}`;
+    try {
+      await etsy.saveEtsyConnection(actor, { keystring: "abc", sharedSecret: "geheim", fetchFrom: "2023-06" });
+      expect(await verbinden()).toMatchObject({ ok: true });
+      // Ein gelungener Abruf bleibt stehen und zählt weiter für die BWA (kontoAbdeckung)
+      await abruf("2026-11-20 08:00+00", null);
+      expect(await verbinden()).toMatchObject({ ok: true });
+      expect(await stand()).toEqual({ zuletzt: "2026-11-20 08:00:00", fehler: null });
+      // Der Zeitplan setzt last_sync_at auch beim Fehler; ohne den Fehler sähe der Anlauf wie ein gelungener Abruf aus
+      await abruf("2026-11-21 08:00+00", "Token abgelaufen");
+      expect(await verbinden()).toMatchObject({ ok: true });
+      expect(await stand()).toEqual({ zuletzt: null, fehler: null });
+      // Ebenso ein neuer App-Schlüssel
+      await abruf("2026-11-21 08:00+00", "Token abgelaufen");
+      await etsy.saveEtsyConnection(actor, { keystring: "neu", sharedSecret: "geheim", fetchFrom: "2023-06" });
+      expect(await stand()).toEqual({ zuletzt: null, fehler: null });
+      // Und das Trennen
+      await abruf("2026-11-21 08:00+00", "Token abgelaufen");
+      await etsy.disconnectEtsyConnection(actor);
+      expect(await stand()).toEqual({ zuletzt: null, fehler: null });
+    } finally {
+      tausch.mockRestore();
+    }
+  });
+
+  it("zählt den Abruf eines anderen Shops nicht für den neuen, wie ein anderes Stripe-Konto (#2096)", async () => {
+    await leeren(sql)`truncate bank_accounts, import_sources, etsy_connections cascade`;
+    const tausch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(JSON.stringify({ access_token: "gut", refresh_token: "erneuern", expires_in: 3600 })));
+    const verbinden = async () => {
+      const state = new URL(await etsy.startEtsyConnection(actor)).searchParams.get("state") ?? "";
+      return etsy.completeEtsyConnection(actor, { state, code: "code" });
+    };
+    try {
+      await etsy.saveEtsyConnection(actor, { keystring: "abc", sharedSecret: "geheim", fetchFrom: "2023-06" });
+      expect(await verbinden()).toMatchObject({ ok: true });
+      await sql`update etsy_connections set last_sync_at = '2026-11-20 08:00+00', last_error = null`;
+      // Dieselbe App, aber freigegeben für einen anderen Shop: Von dem ist noch nichts abgerufen
+      etsy.setEtsyClientFactory(() => ({ ...fakeClient(), shop: async () => ({ shopId: "9999", shopName: "Anderer Shop" }) }));
+      expect(await verbinden()).toMatchObject({ ok: true });
+      const [stand] = await sql`select shop_id, last_sync_at from etsy_connections`;
+      expect(stand).toEqual({ shop_id: "9999", last_sync_at: null });
+    } finally {
+      etsy.setEtsyClientFactory(() => fakeClient());
       tausch.mockRestore();
     }
   });

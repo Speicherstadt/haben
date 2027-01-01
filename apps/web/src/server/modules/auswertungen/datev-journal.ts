@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { datevSteuerstapel } from "@haben/import";
 import type { Kontenrahmen } from "@haben/core";
 import { and, asc, gte, inArray, lt } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
@@ -41,6 +43,7 @@ export async function datevJournal(year: number, start: string, end: string, sta
       locked: e.lockedAt !== null,
       sonstigerErtrag: e.sourceType === "allocation" && sonstigeErtraege.has(e.sourceId),
       anlage: e.sourceType === "asset",
+      vonHand: e.sourceType === "manuell" || e.sourceType === "eroeffnung",
       lines: exportZeilen(kontenrahmen, byEntry.get(e.id) ?? []),
       bezug: vorgang?.bezug ?? null,
       contactId: vorgang?.contactId ?? null,
@@ -62,7 +65,11 @@ export async function zeilenJeBuchung(entries: { id: string }[]) {
         )
     : [];
   const byEntry = new Map<string, typeof lines>();
-  for (const line of lines) byEntry.set(line.entryId, [...(byEntry.get(line.entryId) ?? []), line]);
+  for (const line of lines) {
+    const gruppe = byEntry.get(line.entryId);
+    if (gruppe) gruppe.push(line);
+    else byEntry.set(line.entryId, [line]);
+  }
   return byEntry;
 }
 
@@ -70,7 +77,7 @@ export async function zeilenJeBuchung(entries: { id: string }[]) {
 export function exportZeilen(kontenrahmen: Kontenrahmen, zeilen: readonly (typeof schema.journalLines.$inferSelect)[]) {
   return datevZeilen(
     kontenrahmen,
-    zeilen.map(({ account, debit, credit, kost1, kost2, euerGruppierung }) => ({ account, debit, credit, kost1, kost2, euerGruppierung })),
+    zeilen.map(({ account, debit, credit, taxCode, kost1, kost2, euerGruppierung }) => ({ account, debit, credit, taxCode, kost1, kost2, euerGruppierung })),
   );
 }
 
@@ -79,4 +86,12 @@ async function stornierte(ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await db.select({ id: schema.journalEntries.reversesId }).from(schema.journalEntries).where(inArray(schema.journalEntries.reversesId, ids));
   return new Set(rows.flatMap((r) => (r.id ? [r.id] : [])));
+}
+
+/** Die Vorschau nennt nur die Ausnahmen. Ändert sich die Liste, muss die Kanzlei die neue Liste bekommen. */
+export function steuerstapel(journal: Awaited<ReturnType<typeof datevJournal>>["journal"], kr: Kontenrahmen) {
+  const { entries, getrennt } = datevSteuerstapel(journal, kr);
+  const buchungen = getrennt.map(({ id, date, description, voucher }) => ({ id, date, description, voucher }));
+  const stand = createHash("sha256").update(JSON.stringify(buchungen)).digest("hex");
+  return { entries, vorschau: { buchungen, stand } };
 }

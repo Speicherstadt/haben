@@ -358,6 +358,13 @@
         "type": "string",
         "enum": ["true", "false"]
       },
+      "STRIPE_ALLOW_TEST_KEYS": {
+        "ebene": "instanz",
+        "description": "Schlüssel des Testmodus von Stripe annehmen, nur für Entwicklungsumgebungen. Nie in einer Instanz mit echten Büchern setzen.",
+        "default": "false",
+        "type": "string",
+        "enum": ["true", "false"]
+      },
       "HABEN_FIRMEN": {
         "ebene": "instanz",
         "description": "Eigene Firmen für den Wechsel in der Navigation. Einträge im Format Name|https://adresse mit Semikolon trennen; mit SSO dahinter wahlweise |Gruppe|Farbe, dann sieht die Firma nur, wer in ihrer Inhaber-Gruppe ist.",
@@ -381,6 +388,13 @@
         "description": "Zusatz zum Hinweis auf den Nur-Lese-Modus nach der Anmeldung.",
         "type": "string",
         "maxLength": 500
+      },
+      "HABEN_NUR_OEFFENTLICHE_ZIELE": {
+        "ebene": "betreiber",
+        "description": "Für gehostete Instanzen: ausgehende Verbindungen nur an öffentliche Adressen, nicht ins eigene Netz.",
+        "default": "false",
+        "type": "string",
+        "enum": ["true", "false"]
       },
       "HABEN_BETREIBER_DIR": {
         "ebene": "betreiber",

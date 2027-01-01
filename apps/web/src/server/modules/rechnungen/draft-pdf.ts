@@ -8,11 +8,13 @@ import { invoiceDocumentTotals, invoiceTotalsById } from "./invoice-taxes.ts";
 import { deductedRefs } from "./advance-deductions.ts";
 import { belegKaeufer } from "./beleg-kaeufer.ts";
 import { buyerFrom, documentFor, draftSeller } from "./invoice-document.ts";
-import { documentReference } from "./invoice-finalize-columns.ts";
+import { today } from "../../today.ts";
+import { documentReference, mitFestschreibdatum } from "./invoice-finalize-columns.ts";
 import { loadReplacement } from "./invoice-replacement.ts";
 import { getInvoice } from "./invoices.ts";
 import { timesheetEntries } from "./stundennachweis.ts";
 import { quoteDocumentFor } from "./quote-document.ts";
+import { withLineImages } from "./quote-images.ts";
 import { getQuote } from "./quotes-read.ts";
 import { belegSaetze } from "./beleg-markenprofil.ts";
 import { angebotMitPlatzhaltern, rechnungMitPlatzhaltern } from "./beleg-platzhalter.ts";
@@ -32,7 +34,8 @@ type InvoiceData = NonNullable<Awaited<ReturnType<typeof getInvoice>>>;
 
 /** Empfänger des Entwurfs, wie beim Festschreiben */
 async function draftBuyer({ invoice, contact, corrects }: InvoiceData, company: Company): Promise<Buyer> {
-  const buyer = contact ? await belegKaeufer(db, company, { original: corrects, contact, contactPersonId: invoice.contactPersonId }) : corrects?.buyer;
+  const ersetzt = await loadReplacement(invoice, db);
+  const buyer = contact ? await belegKaeufer(db, company, { original: corrects, ersetzt, contact, contactPersonId: invoice.contactPersonId }) : corrects?.buyer;
   if (!buyer) throw new DraftPdfError(NO_CUSTOMER);
   return buyer;
 }
@@ -41,8 +44,9 @@ async function draftBuyer({ invoice, contact, corrects }: InvoiceData, company: 
 export async function invoiceDraftPdf(id: string, optionen: { ibanGekuerzt?: boolean } = {}): Promise<DraftPdf | null> {
   const data = await getInvoice(id);
   if (data?.invoice.status !== "draft") return null;
-  const { invoice, lines, corrects } = data;
+  const { lines, corrects } = data;
   const company = await loadCompany();
+  const invoice = mitFestschreibdatum(data.invoice, today(), company.bundesland);
   const buyer = await draftBuyer(data, company);
   const prior = corrects ?? (await loadReplacement(invoice, db));
   // Die Nummer setzt renderInvoiceDraftPdf
@@ -75,8 +79,8 @@ export async function timesheetDraftPdf(id: string): Promise<DraftPdf | null> {
   if (data?.invoice.status !== "draft") return null;
   const entries = await timesheetEntries(db, id);
   if (entries.length === 0) return null;
-  const { invoice } = data;
   const company = await loadCompany();
+  const invoice = mitFestschreibdatum(data.invoice, today(), company.bundesland);
   const buyer = await draftBuyer(data, company);
   const seller = await draftSeller(db, company, invoice);
   const { issueDate, currency, language } = invoice;
@@ -92,12 +96,16 @@ export async function quoteDraftPdf(id: string): Promise<DraftPdf | null> {
   if (!data.contact) throw new DraftPdfError(NO_CUSTOMER);
   const company = await loadCompany();
   const { number: _none, ...doc } = angebotMitPlatzhaltern(
-    quoteDocumentFor(
-      data.quote,
+    await withLineImages(
+      db,
+      quoteDocumentFor(
+        data.quote,
+        data.lines,
+        await draftSeller(db, company, data.quote),
+        buyerFrom(data.contact, await ansprechpartnerSnapshot(db, data.quote.contactPersonId)),
+        "",
+      ),
       data.lines,
-      await draftSeller(db, company, data.quote),
-      buyerFrom(data.contact, await ansprechpartnerSnapshot(db, data.quote.contactPersonId)),
-      "",
     ),
     await belegSaetze(db, company, data.quote),
   );

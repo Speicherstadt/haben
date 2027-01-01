@@ -38,6 +38,7 @@ const schreibe = (cwd: string, pfad: string, inhalt: string) => {
 
 const BESTAND = {
   "docs/seite.md": "alt\n",
+  "website/astro.config.ts": "alt\n",
   "README.md": "alt\n",
   LICENSE: "alt\n",
   "src/a.ts": "alt\n",
@@ -72,8 +73,11 @@ const filterFuer = (aenderung: Aenderung, umgebung: Record<string, string> = {})
   git(cwd, "switch", "-q", "main");
   git(cwd, "merge", "-q", "--no-ff", "-m", "Merge", "pr");
 
+  // Ein Push auf main vergleicht mit dem Stand davor; das eigene Repository steht hier für origin
+  git(cwd, "remote", "add", "origin", cwd);
+  const vorher = git(cwd, "rev-parse", "HEAD^1").toString().trim();
   const ausgabe = join(cwd, ".git", "github-output");
-  execFileSync("bash", ["-c", filterSkript()], { cwd, env: { ...process.env, ...umgebung, GITHUB_OUTPUT: ausgabe }, stdio: "pipe" });
+  execFileSync("bash", ["-c", filterSkript()], { cwd, env: { ...process.env, VORHER: vorher, ...umgebung, GITHUB_OUTPUT: ausgabe }, stdio: "pipe" });
   return Object.fromEntries(
     readFileSync(ausgabe, "utf8")
       .trim()
@@ -85,6 +89,21 @@ const filterFuer = (aenderung: Aenderung, umgebung: Record<string, string> = {})
 describe("Filter des Jobs changes in ci.yml", () => {
   it("überspringt die Prüfungen bei geändertem oder neuem Markdown, docs/ und LICENSE", () => {
     expect(filterFuer({ schreiben: { "docs/seite.md": "neu\n", "docs/neu.md": "neu\n", "README.md": "neu\n", LICENSE: "neu\n" } }).code).toBe("false");
+  });
+
+  it("überspringt die Prüfungen bei der Website der Doku, die docs.yml baut und prüft", () => {
+    const ausgabe = filterFuer(
+      { schreiben: { "website/astro.config.ts": "neu\n", "website/package.json": "neu\n", "website/bun.lock": "neu\n" } },
+      { EREIGNIS: "pull_request" },
+    );
+    expect(ausgabe).toMatchObject({ code: "false", erechnung: "false", deploy: "false", migrationen: "false", bild: "false", sso: "false", webkit: "false" });
+  });
+
+  it("prüft bei Code neben der Website, bei ähnlichen Namen und bei gelöschten Dateien darin", () => {
+    expect(filterFuer({ schreiben: { "website/astro.config.ts": "neu\n", "src/a.ts": "neu\n" } }).code).toBe("true");
+    expect(filterFuer({ schreiben: { "apps/web/src/website/a.ts": "neu\n" } }).code).toBe("true");
+    expect(filterFuer({ schreiben: { "website-alt/a.ts": "neu\n" } }).code).toBe("true");
+    expect(filterFuer({ loeschen: ["website/astro.config.ts"] }).code).toBe("true");
   });
 
   it("prüft bei geändertem Code", () => {
@@ -106,7 +125,7 @@ describe("Filter des Jobs changes in ci.yml", () => {
 
   it("prüft auch nicht zugeordnetes Markdown im Migrationsverzeichnis", () => {
     const ausgabe = filterFuer({ schreiben: { "apps/web/drizzle/alt.md": "Rest" } });
-    expect(ausgabe).toMatchObject({ code: "true", migrationen: "true" });
+    expect(ausgabe).toMatchObject({ code: "true", tests: "true", migrationen: "true" });
   });
 
   // kosit und zugferd prüfen nur, was packages/dokumente mit @speicherstadt/einvoice erzeugt (neue Version: bun.lock); backup und db-upgrade nur Images und Migrationen
@@ -138,6 +157,7 @@ describe("Filter des Jobs changes in ci.yml", () => {
     ["apps/web/src/server/db/auth-schema.ts", "true"],
     ["apps/web/src/server/db/trigger-inventory.json", "true"],
     ["scripts/migrationen/kette.ts", "true"],
+    ["apps/web/src/server/test-db.ts", "true"],
     [".github/workflows/ci.yml", "true"],
     ["src/a.ts", "false"],
     ["docs/seite.md", "false"],
@@ -145,7 +165,20 @@ describe("Filter des Jobs changes in ci.yml", () => {
     expect(filterFuer({ schreiben: { [pfad]: "neu" } }).migrationen).toBe(erwartet);
   });
 
-  // container und dev-compose im Pull Request nur bei Image, Compose-Datei oder Abhängigkeiten
+  it("prüft das Synology-Paket nur bei Änderungen in deploy/ und Abhängigkeiten, nicht bei jeder Migration", () => {
+    expect(filterFuer({ schreiben: { "apps/web/drizzle/0002_neu.sql": "neu\n" } }).synology).toBe("false");
+    expect(filterFuer({ schreiben: { "deploy/synology/start.sh": "neu\n" } }).synology).toBe("true");
+    expect(filterFuer({ schreiben: { "bun.lock": "neu\n" } }).synology).toBe("true");
+  });
+
+  it("wählt container, dev-compose und e2e-sso auf main nach denselben Regeln wie im Pull Request", () => {
+    const push = { EREIGNIS: "push" };
+    expect(filterFuer({ schreiben: { "src/a.ts": "neu\n" } }, push)).toMatchObject({ code: "true", bild: "false", sso: "false", deploy: "false" });
+    expect(filterFuer({ schreiben: { Containerfile: "neu\n" } }, push)).toMatchObject({ bild: "true", sso: "false" });
+    expect(filterFuer({ schreiben: { "apps/firmenportal/src/server.ts": "neu\n" } }, push)).toMatchObject({ bild: "false", sso: "true" });
+  });
+
+  // container und dev-compose nur bei Image, Compose-Datei oder Abhängigkeiten
   it.each([
     ["Code in apps/web", { schreiben: { "src/a.ts": "neu\n" } }, "false"],
     ["Containerfile", { schreiben: { Containerfile: "neu\n" } }, "true"],
@@ -185,6 +218,29 @@ describe("Filter des Jobs changes in ci.yml", () => {
     const ausgabe = filterFuer(aenderung, { EREIGNIS: "pull_request" });
     expect(ausgabe.sso).toBe(sso);
     expect(ausgabe.webkit).toBe(webkit);
+  });
+
+  it("überspringt Vitest-Jobs nur bei reinen E2E-Änderungen ohne von Vitest importierte E2E-Helfer", () => {
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n" } })).toMatchObject({ code: "true", tests: "false" });
+    expect(filterFuer({ schreiben: { "apps/web/e2e/vorbereiten.ts": "neu\n", "docs/seite.md": "neu\n" } })).toMatchObject({ code: "true", tests: "false" });
+    // Diese E2E-Dateien werden von Vitest-Tests importiert oder gelesen
+    for (const pfad of [
+      "apps/web/e2e/vorab.ts",
+      "apps/web/e2e/keep-alive.ts",
+      "apps/web/e2e/durchlaeufe.ts",
+      "apps/web/e2e/zuschnitt.ts",
+      "apps/web/e2e/dauer-reporter.ts",
+      "apps/web/e2e/dauern.ts",
+      "apps/web/e2e/server-env.ts",
+      "apps/web/e2e/ustid-bestaetigung.ts",
+      "apps/web/e2e/seiten.spec.ts",
+      "apps/web/e2e/barrierefreiheit.spec.ts",
+      "apps/web/e2e/laufzeiten.json",
+    ]) {
+      expect(filterFuer({ schreiben: { [pfad]: "neu\n" } }).tests, pfad).toBe("true");
+    }
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n", "src/a.ts": "neu\n" } }).tests).toBe("true");
+    expect(filterFuer({ schreiben: { "apps/web/e2e/layouts.ts": "neu\n" }, loeschen: ["docs/seite.md"] }).tests).toBe("true");
   });
 
   it("prüft auf main alles, wenn der Stand vor dem Push fehlt, und lässt bild, sso und webkit leer", () => {

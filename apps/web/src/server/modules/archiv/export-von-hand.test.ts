@@ -21,7 +21,8 @@ it.skipIf(!testDatabaseUrl)(
       const eintrag = (amount: number, counterpartyName: string) => ({
         id: crypto.randomUUID(),
         bankAccountId: konto.id,
-        bookingDate: `${year}-01-15`,
+        // Ein Umsatz von Hand liegt nie in der Zukunft; der 1. Januar ist an jedem Tag des Jahres vorbei
+        bookingDate: `${year}-01-01`,
         amount,
         counterpartyName,
         reference: "Auszug 1, Position 2",
@@ -40,7 +41,7 @@ it.skipIf(!testDatabaseUrl)(
       expect(header).toBe("Konto;Buchungsdatum;Betrag;Gegenpartei;Fundstelle;Fundstelle eingetragen;Storno von;Eingetragen von;Eingetragen;Umsatz-ID");
       expect(rows).toHaveLength(3);
       const zeile = (id: string) => rows.find((r) => r.endsWith(`;${id}`))!;
-      expect(zeile(bleibt.transactionId)).toMatch(new RegExp(`^DE45120300001234567890;${year}-01-15;-49,90;Büromarkt Nord;Auszug 1, Position 3;.+;;${actor};`));
+      expect(zeile(bleibt.transactionId)).toMatch(new RegExp(`^DE45120300001234567890;${year}-01-01;-49,90;Büromarkt Nord;Auszug 1, Position 3;.+;;${actor};`));
       expect(zeile(falsch.transactionId)).toContain(";12,00;Kundin Meyer;Auszug 1, Position 2;");
       // Die Gegenzeile hat keine Fundstelle und verweist auf den stornierten Umsatz
       expect(zeile(storno.transactionId)).toContain(`;-12,00;Kundin Meyer;;;${falsch.transactionId};${actor};`);

@@ -1,11 +1,12 @@
 import { accountingTypeKinds, type AccountingTypeKinds, taxTypeOf } from "../auswertungen/index.ts";
-import { effectivePayDate, effectivePayment, effectiveStatus, paymentHistoryIssue, unclearFrom } from "../auswertungen/index.ts";
+import { effectivePayDate, effectivePayment, effectiveStatus, gueltigeFassung, paymentHistoryIssue, unclearFrom } from "../auswertungen/index.ts";
 import { accountingTypeIssue } from "./sevdesk-kontoart.ts";
 import { effectiveAmount, effectiveContactName, effectiveDirection, effectiveTaxes, effectiveType } from "../auswertungen/index.ts";
 import {
   LEGACY_DISCOUNT_TYPES,
   LEGACY_PAYMENT_ADJUSTMENTS,
   LEGACY_PAYMENT_TYPES,
+  LEGACY_RECEIPT_TYPES,
   legacyNeutralKind,
   legacyNeutralSums,
   type LegacyAccountKind,
@@ -32,13 +33,14 @@ import { LexofficeError } from "./umzug-gemeinsam.ts";
 
 /**
  * Zahlungen, die bei Ist-Versteuerung als Entgelt zählen, mit dem Vorzeichen des Belegs (Gutschriften mindern die Umsätze).
- * Eine Zuordnung über 0 € ist keine Zahlung (#472).
+ * Eine Zuordnung über 0 € ist keine Zahlung (#472), die Verrechnung mit einer Gutschrift auch nicht: Zu einer Gutschrift, die sich
+ * auf eine Rechnung bezieht, liefert Lexware Office laut API-Doku keine Zahlungsdaten, sie zählt selbst mit 0 (#4519).
  */
 export function legacyPayments(v: LegacyPaymentSource) {
   if (paymentHistoryIssue(v)) return [];
   const direction = moneyDirection(v.payment);
   const items = (v.payment?.items ?? []).filter((p) => p.date && p.amount !== 0);
-  const payments = items.filter((p) => LEGACY_PAYMENT_TYPES.has(p.type)).map((p) => ({ date: p.date, amount: Math.sign(v.gross) * Math.abs(p.amount) }));
+  const payments = items.filter((p) => LEGACY_RECEIPT_TYPES.has(p.type)).map((p) => ({ date: p.date, amount: Math.sign(v.gross) * Math.abs(p.amount) }));
   // Mahngebühr und Kursschwankung (sevDesk, #3629) berichtigen die Zahlung auf das Entgelt. Sie gehen in die Zahlung desselben
   // Tages bzw. die letzte davor ein, damit die Steuer nicht für beide getrennt gerundet wird; ohne solche Zahlung stehen sie allein
   for (const adjustment of items.filter((p) => LEGACY_PAYMENT_ADJUSTMENTS.has(p.type))) {
@@ -203,13 +205,13 @@ export async function legacyVouchersForPeriod(filter: {
           ? sql`or (${effectiveDirection("v")} = 'einnahme' and exists (
               select 1 from jsonb_array_elements(coalesce((${effectivePayment("v")})->'items', '[]'::jsonb)) i
               where i->>'date' like ${like} and i->>'type' in (${sql.join(
-                [...LEGACY_PAYMENT_TYPES].map((t) => sql`${t}`),
+                [...LEGACY_RECEIPT_TYPES].map((t) => sql`${t}`),
                 sql`, `,
               )})))`
           : sql``
       })
       -- Belege aus BuchhaltungsButler und der Export-ZIP von sevDesk gehen nicht in die Umsatzsteuer ein, wie im Abgleich (Summen aus dem DATEV-Stapel)
-      and v.source not in ('buchhaltungsbutler', 'sevdesk-export')
+      and v.source not in ('buchhaltungsbutler', 'sevdesk-export') and ${gueltigeFassung("v")}
       ${filter.direction === "alle" ? sql`` : sql`and ${effectiveDirection("v")} = ${filter.direction}`}
       ${term ? sql`and (v.number ilike ${term} or ${effectiveContactName("v")} ilike ${term} or v.remark ilike ${term})` : sql``}
     order by v.date, v.number, v.id`),

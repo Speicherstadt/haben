@@ -1,4 +1,4 @@
-import { formatEuro } from "@haben/core";
+import { formatEuro, periodLabel } from "@haben/core";
 import type { getVatPeriod } from "../../server/functions/vat.ts";
 import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import type { ElsterSetup } from "../ElsterSubmit.tsx";
@@ -11,12 +11,13 @@ type Seite = Awaited<ReturnType<typeof getVatPeriod>>;
 /** Was eingestellt ist, für die Überschrift des zugeklappten Bereichs: „2026: monatlich · Dauerfristverlängerung besteht, Sondervorauszahlung 1.200,00 €“ */
 export function fristenKurz(frequency: Seite["frequency"], dauerfrist: Seite["dauerfrist"]): string {
   const sondervorauszahlung = dauerfrist.own?.sondervorauszahlung;
+  const ab = dauerfrist.own?.fromMonth && dauerfrist.beginn ? ` ab ${periodLabel(dauerfrist.beginn)}` : "";
   // Befreit gibt es keine Dauerfristverlängerung, die Karte sagt es auch
   const dauer =
     dauerfrist.frequency === "keine"
       ? ""
       : dauerfrist.active
-        ? `Dauerfristverlängerung besteht${sondervorauszahlung ? `, Sondervorauszahlung ${formatEuro(sondervorauszahlung)}` : ""}`
+        ? `Dauerfristverlängerung besteht${ab}${sondervorauszahlung ? `, Sondervorauszahlung ${formatEuro(sondervorauszahlung)}` : ""}`
         : "Dauerfristverlängerung nicht eingetragen";
   return [`${frequency.year}: ${zeitraumKurz(frequency)}`, dauer].filter(Boolean).join(" · ");
 }

@@ -1,4 +1,17 @@
-import { BEISPIEL_PNG, fehlendeAngaben, layoutBeispiele, type Letterhead, type RenderClient, type RenderFont, ungenutztePflichtfelder } from "@haben/dokumente";
+import { LAYOUT_ANGABE_LABEL, type LayoutAngabe, layoutAngabe } from "@haben/core";
+import {
+  BEISPIEL_DATEIEN,
+  BEISPIEL_PNG,
+  fehlendeAngaben,
+  fehlendesZeichen,
+  layoutBeispiele,
+  type Letterhead,
+  type RenderClient,
+  type RenderedSheet,
+  type RenderFont,
+  ungenutztePflichtfelder,
+  zeichenName,
+} from "@haben/dokumente";
 import { isPdfError } from "@speicherstadt/pdf";
 import { UserError } from "../../errors.ts";
 import { layoutSeiten } from "./layout-pdf.ts";
@@ -6,7 +19,8 @@ import { customLayoutJob, layoutRenderer } from "./layout-renderer.ts";
 
 /*
  * Prüfung eines eigenen Layouts vor dem Speichern (#113): Haben setzt es mit jedem Beispiel seiner Art im Render-Prozess
- * (Zeitlimit 5 s, kein Netz) und liest das PDF, um die Pflichtangaben zu finden. Erst wenn alles passt, wird gespeichert.
+ * (Zeitlimit 5 s, Speichergrenze 1 GB, kein Netz) und liest das PDF, um die Pflichtangaben zu finden. Erst wenn alles
+ * passt, wird gespeichert.
  */
 
 export class LayoutError extends UserError {}
@@ -69,6 +83,8 @@ export function packagesIn(source: string): { name: string; version: string }[] 
 export function typstMeldung(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   if (text.includes("Zeitlimit")) return text;
+  const zeichen = fehlendesZeichen(error);
+  if (zeichen !== undefined) return `Haben kann das Zeichen ${zeichenName(zeichen)} nicht drucken`;
   const paket = new RegExp(`failed to download package[^"]*?${PAKET_ADRESSE.source}`, "i").exec(text);
   if (paket) return `Das Paket @${paket[1]}/${paket[2]}:${paket[3]} ist nicht freigegeben oder fehlt im Cache.`;
   try {
@@ -80,7 +96,14 @@ export function typstMeldung(error: unknown): string {
   return text.slice(0, 300);
 }
 
-const probeLetterhead: Letterhead = { logo: { data: BEISPIEL_PNG, format: "png" }, background: { data: BEISPIEL_PNG, format: "png" } };
+/** Alle Dateien der Beispiele, auch das Artikelbild (#3342) */
+const probeLetterhead: Letterhead = { bilder: BEISPIEL_DATEIEN.map((name) => ({ name, data: BEISPIEL_PNG })) };
+
+/** Das Blatt mit dem ersten Beispiel seiner Art, mit den Elementen zur Angabe des Layouts über sich selbst */
+async function erstesBeispiel(layout: { id: string; source: string; art: "beleg" | "mahnung" }, renderer: RenderClient, fonts: RenderFont[]) {
+  const [beispiel] = layoutBeispiele().filter((b) => b.art === layout.art);
+  return renderer.render({ ...(await customLayoutJob(layout, beispiel!.data, probeLetterhead, fonts)), query: LAYOUT_ANGABE_LABEL });
+}
 
 /**
  * Schriftfamilien, die das Layout nennt, die Haben aber nicht hat (#1376), aus den Warnungen von Typst beim ersten Beispiel
@@ -91,16 +114,36 @@ export async function fehlendeSchriften(
   renderer: RenderClient,
   fonts: RenderFont[],
 ): Promise<string[]> {
-  const [beispiel] = layoutBeispiele().filter((b) => b.art === layout.art);
-  return (await renderer.render(await customLayoutJob(layout, beispiel!.data, probeLetterhead, fonts))).missingFonts;
+  return (await erstesBeispiel(layout, renderer, fonts)).missingFonts;
 }
 
-/** Setzt das Layout mit allen Beispielen seiner Art; wirft LayoutError mit allem, was fehlt oder scheitert, und nennt fehlende Schriften */
+/** Was das Layout über sich selbst sagt (#1472); null ohne Angabe. Wirft LayoutError, wenn die Form nicht stimmt */
+function angabeLesen(found: RenderedSheet["found"] = []): LayoutAngabe | null {
+  const [erste, ...weitere] = found;
+  if (!erste) return null;
+  if (weitere.length > 0 || erste.func !== "metadata") {
+    throw new LayoutError(`Das Label ${LAYOUT_ANGABE_LABEL} darf nur einmal vorkommen, an #metadata((…)).`);
+  }
+  const gelesen = layoutAngabe(erste.value);
+  if ("fehler" in gelesen) throw new LayoutError(`Die Angabe ${LAYOUT_ANGABE_LABEL} des Layouts stimmt nicht. ${gelesen.fehler}`);
+  return gelesen.angabe;
+}
+
+export interface GeprueftesLayout {
+  missingFonts: string[];
+  /** Optionen und Stellen des Logos, die das Layout selbst nennt; null = keine Angabe */
+  selfDescription: LayoutAngabe | null;
+}
+
+/**
+ * Setzt das Layout mit allen Beispielen seiner Art; wirft LayoutError mit allem, was fehlt oder scheitert, und nennt
+ * fehlende Schriften und die Angabe des Layouts über sich selbst
+ */
 export async function checkLayout(
   layout: { id: string; source: string; art: "beleg" | "mahnung" },
   fonts: RenderFont[],
   renderer: RenderClient = layoutRenderer,
-): Promise<string[]> {
+): Promise<GeprueftesLayout> {
   // Vor dem Setzen: Ein Pflichtfeld, das der Quelltext nicht nennt, kann auf keinem Blatt stehen
   const ungenutzt = ungenutztePflichtfelder(layout.source, layout.art);
   if (ungenutzt.length > 0) {
@@ -131,5 +174,6 @@ export async function checkLayout(
     if (fehlt.length > 0) probleme.push(`${beispiel.name}: Es fehlt ${fehlt.slice(0, 5).join(", ")}${fehlt.length > 5 ? " und mehr" : ""}`);
   }
   if (probleme.length > 0) throw new LayoutError(`Das Layout lässt sich so nicht verwenden. ${probleme.join(" · ")}`);
-  return fehlendeSchriften(layout, renderer, fonts);
+  const blatt = await erstesBeispiel(layout, renderer, fonts);
+  return { missingFonts: blatt.missingFonts, selfDescription: angabeLesen(blatt.found) };
 }

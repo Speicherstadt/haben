@@ -65,7 +65,10 @@ export function templateInputs(data: object, letterhead: Letterhead): object {
   const { logo, background, options = DEFAULT_OPTIONS } = letterhead;
   const { layout, optionen } = katalogLayout(letterhead);
   const size = LOGO_SIZES[options.logoSize];
-  const stelle = logoStelle(layout, optionen, options.logoPosition);
+  // Ein eigenes Layout, das sich selbst beschreibt (#1472), nennt Stellen und Optionen wie der Katalog
+  const eigenes = letterhead.eigenesLayout;
+  const wahl = eigenes ? layoutOptionen(eigenes.angabe, eigenes.optionen) : optionen;
+  const stelle = logoStelle(eigenes?.angabe ?? layout, wahl, options.logoPosition);
   const look = {
     logoHeight: size.height,
     logoWidth: size.width,
@@ -77,8 +80,8 @@ export function templateInputs(data: object, letterhead: Letterhead): object {
     legalPosition: legalPosition(letterhead, layout, optionen),
     // Ältere gespeicherte Gestaltung kennt die Wahl nicht (#2046)
     footerAlign: options.footerAlign ?? "oben",
-    // Feldvertrag: leer bei eigenen Layouts; die tragen kein eingebautes Layout im Briefkopf (withCustomLayout)
-    options: letterhead.layout ? optionen : {},
+    // Feldvertrag: leer bei eigenen Layouts, die keine Optionen nennen; die tragen kein eingebautes Layout im Briefkopf (withCustomLayout)
+    options: letterhead.layout || eigenes ? wahl : {},
   };
   // „Wie im Layout“: Schrift und Akzentfarbe aus den Vorgaben des Layouts, eine eigene Wahl gilt immer
   const vorgaben = layoutVorgaben(layout, optionen);

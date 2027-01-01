@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLocalRepository, ohneZugangsdaten } from "./restic-ziel.ts";
+import { isLocalRepository, ohneZugangsdaten, ohneZugangsdatenImZiel } from "./restic-ziel.ts";
 
 /** Formen von RESTIC_REPOSITORY nach der restic-Doku (Abschnitt „Preparing a new repository“) und den Verbindungszeichenketten von rclone */
 describe("ohneZugangsdaten", () => {
@@ -77,6 +77,25 @@ describe("ohneZugangsdaten", () => {
   it("entfernt Nutzer und Passwort einer rclone-Verbindungszeichenkette", () => {
     expect(ohneZugangsdaten("rclone::sftp,host=backup.example,user=nutzer,pass=GEHEIM:haben")).toBe("rclone::sftp:haben");
     expect(ohneZugangsdaten("rclone:fern,pass='a:GEHEIM':haben")).toBe("rclone:fern:haben");
+    // Namen dürfen bei rclone auch Leerzeichen, +, @ und Umlaute haben
+    for (const name of ["mein speicher", "büro", "a+b", "max@fern"]) {
+      expect(ohneZugangsdaten(`Fatal: rclone:${name},pass=GEHEIM:haben`)).toBe(`Fatal: rclone:${name}:haben`);
+    }
+    expect(ohneZugangsdaten("rclone:fern,pass=GE HEIM:haben")).toBe("rclone:fern:haben");
+    // Ein Anführungszeichen mitten im Wert beginnt keinen neuen, ein verdoppeltes beendet ihn nicht
+    expect(ohneZugangsdaten("rclone:fern,user=O'Brien,pass='a:GEHEIM':haben")).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten('rclone:fern,user=5",pass="a:GEHEIM":haben')).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten("rclone:fern,pass='a'':GEHEIM':haben")).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten('rclone:fern,pass="a"":GEHEIM",key_pem:haben')).toBe("rclone:fern:haben");
+    expect(ohneZugangsdaten(JSON.stringify({ message: 'rclone:fern,pass="a"":GEHEIM":haben' }))).toBe('{"message":"rclone:fern:haben"}');
+    expect(ohneZugangsdaten("rclone::webdav,url='https://dav.example',user=max@firma.example,pass='a:GEHEIM':haben")).toBe("rclone::webdav:haben");
+    // Ohne schließendes Anführungszeichen ist nicht zu sehen, wo das Passwort endet
+    expect(ohneZugangsdaten("rclone:fern,pass='a:GEHEIM:haben")).toBe("rclone:fern");
+    // Anführungszeichen an der falschen Stelle: um den ganzen Parameter oder nach einem Leerzeichen
+    for (const falsch of [`"pass=a:GEHEIM"`, `'pass=a:GEHEIM'`, `pass = "a:GEHEIM"`, `pass= "a:GEHEIM"`]) {
+      expect(ohneZugangsdaten(`rclone:fern,${falsch}:haben`)).toBe("rclone:fern:haben");
+      expect(ohneZugangsdaten(JSON.stringify({ message: `rclone:fern,${falsch}:haben` }))).toBe('{"message":"rclone:fern:haben"}');
+    }
   });
 
   it("entfernt Zugangsdaten auch in s3-Adressen", () => {
@@ -90,6 +109,38 @@ describe("ohneZugangsdaten", () => {
   it("lässt Ziele ohne Zugangsdaten und gewöhnliche Meldungen unverändert", () => {
     for (const text of ["s3:s3.example.com/haben-backup", "rclone:fern:haben", "/repo", "b2:bucket:pfad", "Kette und Siegel geprüft, Mail an max@example.com"])
       expect(ohneZugangsdaten(text)).toBe(text);
+  });
+});
+
+describe("Namen einer rclone-Verbindung, die rclone selbst nicht zulässt", () => {
+  const namen = ["fern!", "a(b)", "a&b", "n#2", "a'b", "a/b", "a[1]", 'a"b', "a\\b"];
+  const formen = namen.flatMap((name) => ["rclone:", "rclone::"].map((art) => `${art}${name}`));
+
+  it.each(formen)("im Ziel fallen die Parameter weg: %s", (form) => {
+    expect(ohneZugangsdatenImZiel(`${form},pass=GEHEIM:haben`)).toBe(`${form}:haben`);
+  });
+
+  it.each(["fern!", "a(b)", "a&b", "n#2", "a/b"])("auch in einer Meldung, der Text darum bleibt: %s", (name) => {
+    expect(ohneZugangsdaten(`Fatal (1, neu): rclone::${name},pass=GEHEIM:haben: exit status 1, Ende`)).toBe(
+      `Fatal (1, neu): rclone::${name}:haben: exit status 1, Ende`,
+    );
+  });
+
+  it("in einer Meldung endet der Name an Anführungszeichen, \\, [ ] und Steuerzeichen; der Text dahinter bleibt", () => {
+    for (const ende of ['"', "'", "\\", "[", "]", "\n", "\t", "\u0007"]) {
+      const text = `unknown remote rclone:fern${ende}, see the docs`;
+      expect(ohneZugangsdaten(text)).toBe(text);
+    }
+  });
+
+  it("bleibt auch bei langen Eingaben schnell", () => {
+    const start = performance.now();
+    for (const teil of ["rclone:", " rclone:a", "rclone:a,", "rclone:a, ", "rclone:a,b=' ", " ", ",", "a"]) {
+      const lang = `rclone:a,${teil.repeat(20_000)}`;
+      ohneZugangsdaten(lang);
+      ohneZugangsdatenImZiel(lang);
+    }
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 });
 

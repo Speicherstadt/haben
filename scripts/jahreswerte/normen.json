@@ -42,7 +42,7 @@
       "norm": "§ 18a UStG",
       "url": "https://www.gesetze-im-internet.de/ustg_1980/__18a.html",
       "zweck": "Zusammenfassende Meldung: Haben erstellt sie nicht, erinnert aber bei Reverse Charge daran",
-      "stellen": ["docs/rechnungen.md", "docs/umsatzsteuer.md"],
+      "stellen": ["docs/rechnungen-steuerbehandlungen.md", "docs/umsatzsteuer-zm.md"],
       "sha256": "33676a6072f42ae9da9be8dfa8926ffc3ea0915208b07077da674200b32f35a0"
     },
     {
@@ -78,6 +78,7 @@
         "packages/core/src/ustva.ts",
         "packages/core/src/dauerfrist.ts",
         "packages/elster/src/dauerfrist.ts",
+        "apps/web/src/server/modules/umsatzsteuer/dauerfrist-beginn.ts",
         "apps/web/src/server/modules/finanzamt/fristen-arten.ts"
       ],
       "sha256": "4b6af8f2f58f39af62301a64b340f1c0c89e94ecc4a0744f8a505bfe57e65c9b"
@@ -143,7 +144,7 @@
       "norm": "§ 41 EStG",
       "url": "https://www.gesetze-im-internet.de/estg/__41.html",
       "zweck": "Lohnkonto (geplante Lohnabrechnung)",
-      "stellen": ["docs/lohn-plan.md"],
+      "stellen": ["docs/lohn-pflichten.md"],
       "sha256": "b18a84204c30d7c9b5c130bfd352f0d011f06588d03429379adef0a76bd2edcf"
     },
     {

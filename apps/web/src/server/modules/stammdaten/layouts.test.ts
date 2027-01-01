@@ -2,7 +2,16 @@ import { EINGEBAUTE_LAYOUTS, LAYOUT_DOCUMENT_TYPES, layoutVarianten } from "@hab
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { dunningAmounts } from "@haben/core";
-import { buildDeliveryNotePdf, buildDunningPdf, buildEInvoice, eingebautesLayoutAlsDatei, LAYOUT_PFLICHTFELDER, startvorlage } from "@haben/dokumente";
+import {
+  buildDeliveryNotePdf,
+  buildDunningPdf,
+  buildEInvoice,
+  eingebautesLayoutAlsDatei,
+  LAYOUT_PFLICHTFELDER,
+  RenderProcessError,
+  startvorlage,
+  ZeichenFehler,
+} from "@haben/dokumente";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { gmbhSeller, sampleBuyer, sampleDocument, sampleSeller } from "../../../../../../packages/dokumente/src/samples.ts";
@@ -49,6 +58,7 @@ const mitPaket = `#import "@preview/demo:0.1.0": marke\n${eigene("beleg")}\n#mar
 
 describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
   let layouts: typeof import("./layouts.ts");
+  let setzen: typeof import("./layout-setzen.ts");
   let liste: typeof import("./layout-liste.ts");
   let letterhead: typeof import("./letterhead.ts");
   let sql: postgres.Sql;
@@ -57,6 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
   beforeAll(async () => {
     sql = await setupTestDb();
     layouts = await import("./layouts.ts");
+    setzen = await import("./layout-setzen.ts");
     liste = await import("./layout-liste.ts");
     letterhead = await import("./letterhead.ts");
   }, 30_000);
@@ -92,13 +103,15 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
         .replace(/(?<![A-Za-z0-9_])qr(?![A-Za-z0-9_])/g, "ohneqr")
         .replaceAll("look.foldMarks", "false")
         .replaceAll("foldMarks: true, ", "");
-    const schlicht = await anlegen({ name: "Schlicht", art: "beleg", source: ohne("beleg") });
+    // Ohne die Felder des Zahlungslinks, wie jedes Layout von vor #1912
+    const ohneLink = (art: "beleg" | "mahnung") => ohne(art).replace(/paymentLink/g, "ohneLink");
+    const schlicht = await anlegen({ name: "Schlicht", art: "beleg", source: ohneLink("beleg") });
     const voll = await anlegen({ name: "Voll", art: "beleg", source: eigene("beleg") });
-    const mahnung = await anlegen({ name: "Schlicht Mahnung", art: "mahnung", source: ohne("mahnung") });
+    const mahnung = await anlegen({ name: "Schlicht Mahnung", art: "mahnung", source: ohneLink("mahnung") });
     const gelistet = await liste.listLayouts();
-    expect(gelistet.find((l) => l.id === schlicht.id)?.ungenutzt).toEqual(["foldMarks", "giroCode"]);
+    expect(gelistet.find((l) => l.id === schlicht.id)?.ungenutzt).toEqual(["foldMarks", "giroCode", "paymentLink"]);
     expect(gelistet.find((l) => l.id === voll.id)?.ungenutzt).toEqual([]);
-    expect(gelistet.find((l) => l.id === mahnung.id)?.ungenutzt).toEqual(["foldMarks", "giroCode"]);
+    expect(gelistet.find((l) => l.id === mahnung.id)?.ungenutzt).toEqual(["foldMarks", "giroCode", "paymentLink"]);
     // Den Quelltext schickt die Liste nicht mit
     expect(gelistet.every((l) => !("source" in l))).toBe(true);
 
@@ -141,8 +154,16 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await expect(anlegen({ name: "Kaputt", art: "beleg", source: `#let d = 1\n#nichtda${FELDER}` })).rejects.toThrow(/Zeile 2: unknown variable: nichtda/);
   }, 60_000);
 
+  it("nennt ein Zeichen, das keine Schrift setzt (#4573); U+50000 ist nicht vergeben", async () => {
+    await expect(anlegen({ name: "Zeichen", art: "beleg", source: `#"\\u{50000}"\n${eigene("beleg")}` })).rejects.toThrow(
+      /: Haben kann das Zeichen U\+50000 nicht drucken/,
+    );
+  }, 60_000);
+
   it("bricht eine zu lange Vorlage nach dem Zeitlimit ab", async () => {
-    await expect(anlegen({ name: "Lang", art: "beleg", source: `#{ for i in range(4000000000) { } }${FELDER}` })).rejects.toThrow(/Zeitlimit/);
+    // Verschachtelt, damit die Vorlage lange läuft, aber keinen Arbeitsspeicher belegt (range legt die ganze Liste an)
+    const source = `#{ for i in range(100000) { for j in range(100000) { } } }${FELDER}`;
+    await expect(anlegen({ name: "Lang", art: "beleg", source })).rejects.toThrow(/Zeitlimit/);
   }, 60_000);
 
   it("fragt bei Paketen erst nach und speichert nichts ohne Freigabe", async () => {
@@ -175,7 +196,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     const [row] = await sql`select packages, approved_sha256 = sha256 as frei from beleg_layouts where id = ${id}`;
     expect(row).toMatchObject({ packages: [{ name: "@preview/demo", version: "0.1.0" }], frei: true });
     await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id });
-    const { pdf } = await layouts.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
+    const { pdf } = await setzen.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
     expect(await pdfText(pdf)).toContain("AUS DEM PAKET");
   }, 60_000);
 
@@ -192,7 +213,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     const { id } = await anlegen({ name: "Restore", art: "beleg", source: mitPaket, approve: ["@preview/demo:0.1.0"] }, { fetch: universum() });
     rmSync(join(process.env.DOCUMENTS_DIR!, "vorlagen", id, "pakete"), { recursive: true, force: true });
     expect((await liste.listLayouts()).find((l) => l.id === id)?.packagesMissing).toBe(true);
-    await layouts.reloadPackages(id, { fetch: universum() });
+    await layouts.reloadPackages(actor, id, { fetch: universum() });
     expect((await liste.listLayouts()).find((l) => l.id === id)?.packagesMissing).toBe(false);
   }, 60_000);
 
@@ -211,7 +232,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id });
     await expect(layouts.replaceLayoutSource(actor, id, `#nichtda${FELDER}`, undefined, { fetch })).rejects.toThrow(/Zeile 1/);
     expect((await liste.listLayouts()).find((l) => l.id === id)?.packagesMissing).toBe(false);
-    const { pdf } = await layouts.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
+    const { pdf } = await setzen.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
     expect(await pdfText(pdf)).toContain("AUS DEM PAKET");
   }, 60_000);
 
@@ -282,12 +303,21 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id });
     expect((await letterhead.loadDesign()).layouts.rechnung).toEqual({ kind: "eigen", id });
     expect((await letterhead.loadDesign()).layouts.angebot).toEqual({ kind: "eingebaut", id: "klar" });
-    const { pdf, xml } = await layouts.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
+    const { pdf, xml } = await setzen.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
     expect(await pdfText(pdf)).toContain("EIGENES LAYOUT");
     // Das XML hängt Haben weiter an, auch an ein eigenes Layout
     expect(Buffer.from(pdf).toString("latin1")).toContain("factur-x.xml");
     expect(xml).toContain("2026-034");
   }, 60_000);
+
+  it("fehlt eine Glyphe, gilt nach dem zweiten Versuch dessen Fehler (#4418, #4573)", async () => {
+    const setze = (zweiter: Error) => {
+      const fehler = [new ZeichenFehler("Haben kann das Zeichen „東“ (U+6771) nicht drucken."), zweiter];
+      return setzen.withCustomLayout("rechnung", {}, () => Promise.reject(fehler.shift()));
+    };
+    await expect(setze(new Error("etwas anderes"))).rejects.toThrow("etwas anderes");
+    await expect(setze(new RenderProcessError("Der Arbeitsspeicher reichte nicht."))).rejects.toThrow("Arbeitsspeicher");
+  });
 
   it("setzt die eingebaute Vorlage nicht mit und erzeugt das XML nur einmal (#609)", async () => {
     const beleg = await anlegen({ name: "Ein Lauf", art: "beleg", source: eigene("beleg") });
@@ -296,7 +326,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await layouts.assignLayout(actor, "mahnung", { kind: "eigen", id: mahnung.id });
     // Fertig wird buildEInvoice erst nach dem PDF und dem XML; ein zweites Fertig hieße eingebaute Vorlage und XML doppelt
     let rechnungen = 0;
-    const { pdf, xml } = await layouts.withCustomLayout("rechnung", {}, async (lh) => {
+    const { pdf, xml } = await setzen.withCustomLayout("rechnung", {}, async (lh) => {
       const ergebnis = await buildEInvoice({ ...sampleDocument(), ...lh });
       rechnungen++;
       return ergebnis;
@@ -317,8 +347,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
       closing: "Danke.",
       amounts: dunningAmounts({ open: 100_000, dueDate: "2026-09-16", date: "2026-10-16", fee: 0, flatFee: false, interestRate: 0 }),
     };
-    const mahnPdf = await layouts.withCustomLayout("mahnung", {}, (lh) => {
-      const ergebnis = buildDunningPdf({ ...doc, ...lh } as Parameters<typeof buildDunningPdf>[0]);
+    const mahnPdf = await setzen.withCustomLayout("mahnung", {}, async (lh) => {
+      const ergebnis = await buildDunningPdf({ ...doc, ...lh } as Parameters<typeof buildDunningPdf>[0]);
       mahnungen++;
       return ergebnis;
     });
@@ -366,8 +396,8 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await sql.begin(async (t) => {
       await t`select 1 from letterhead_profiles where is_default for update`;
       loeschen = layouts.deleteLayout(actor, id);
-      while ((await t`select 1 from pg_stat_activity where wait_event_type = 'Lock' and pid <> pg_backend_pid()`).length === 0)
-        await new Promise((r) => setTimeout(r, 20));
+      const wartet = () => t`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`;
+      await vi.waitFor(async () => expect(await wartet()).not.toHaveLength(0), 10_000);
       await t`update letterhead_profiles set updated_at = now() where is_default`;
     });
     await loeschen;
@@ -379,7 +409,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id });
     // Wie ein Layout, das nach einem Update von Typst nicht mehr setzt
     await sql`update beleg_layouts set source = '#nichtda' where id = ${id}`;
-    await expect(layouts.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }))).rejects.toThrow(
+    await expect(setzen.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }))).rejects.toThrow(
       /Layout „Bricht“ ließ sich nicht setzen.*ein anderes wählen/,
     );
   }, 60_000);
@@ -405,7 +435,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     ]);
     expect(ergebnisse.map((e) => (e.status === "fulfilled" ? "ok" : String(e.reason).slice(0, 200)))).toContain("ok");
     expect((await liste.listLayouts()).find((l) => l.id === id)?.packagesMissing).toBe(false);
-    const { pdf } = await layouts.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
+    const { pdf } = await setzen.withCustomLayout("rechnung", {}, (lh) => buildEInvoice({ ...sampleDocument(), ...lh }));
     expect(await pdfText(pdf)).toMatch(/FASSUNG [AB]/);
   }, 60_000);
 
@@ -486,17 +516,17 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     ];
     await letterhead.saveDesign(actor, { footerColumns: fuss });
     const head = await letterhead.loadLetterhead();
-    const setzen = async (source: string, name: string) => {
+    const blatt = async (source: string, name: string) => {
       const { id } = await anlegen({ name, art: "beleg", source });
       await layouts.assignLayout(actor, "rechnung", { kind: "eigen", id });
-      const { pdf } = await layouts.withCustomLayout("rechnung", head, (lh) => buildEInvoice({ ...sampleDocument(), seller: gmbhSeller, ...lh }));
+      const { pdf } = await setzen.withCustomLayout("rechnung", head, (lh) => buildEInvoice({ ...sampleDocument(), seller: gmbhSeller, ...lh }));
       return pdfText(pdf);
     };
     // Vor #1651 geschrieben: kennt look.legalPosition nicht
-    const alt = await setzen(eigene("beleg").replaceAll("legalPosition", "altePosition"), "Altes Layout");
+    const alt = await blatt(eigene("beleg").replaceAll("legalPosition", "altePosition"), "Altes Layout");
     expect(alt).toContain("Registergericht: Amtsgericht Charlottenburg");
     expect(alt).not.toContain("Sitzplatz");
-    const neu = await setzen(eigene("beleg"), "Neues Layout");
+    const neu = await blatt(eigene("beleg"), "Neues Layout");
     expect(neu).toContain("Sitzplatz Berlin");
     expect(neu).not.toContain("Registergericht:");
   }, 60_000);
@@ -506,7 +536,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
     const mahnung = await anlegen({ name: "Für Mahnungen", art: "mahnung", source: eigene("mahnung", "EIGENE MAHNUNG") });
     await layouts.assignLayout(actor, "lieferschein", { kind: "eigen", id: beleg.id });
     await layouts.assignLayout(actor, "mahnung", { kind: "eigen", id: mahnung.id });
-    const lieferschein = await layouts.withCustomLayout("lieferschein", {}, (lh) =>
+    const lieferschein = await setzen.withCustomLayout("lieferschein", {}, (lh) =>
       buildDeliveryNotePdf({
         reference: { kind: "rechnung", number: "2026-034", issueDate: "2026-10-02" },
         deliveryDate: "2026-10-01",
@@ -529,7 +559,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Belegvorlagen (Postgres)", () => {
       closing: "Danke.",
       amounts: dunningAmounts({ open: 100_000, dueDate: "2026-09-16", date: "2026-10-16", fee: 0, flatFee: false, interestRate: 0 }),
     };
-    const pdf = await layouts.withCustomLayout("mahnung", {}, (lh) => buildDunningPdf({ ...doc, ...lh } as Parameters<typeof buildDunningPdf>[0]));
+    const pdf = await setzen.withCustomLayout("mahnung", {}, (lh) => buildDunningPdf({ ...doc, ...lh } as Parameters<typeof buildDunningPdf>[0]));
     expect(await pdfText(pdf)).toContain("EIGENE MAHNUNG");
   }, 60_000);
 });

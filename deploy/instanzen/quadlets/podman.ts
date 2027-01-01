@@ -48,6 +48,19 @@ export async function warnenOhneLinger(k: Kontext): Promise<void> {
     k.fehler("Warnung: Ohne linger enden die Instanzen mit deiner Anmeldung und starten nicht beim Booten. Einschalten: loginctl enable-linger");
 }
 
+/**
+ * Quadlets eines Benutzers warten vor dem Start bis zu 90 Sekunden auf network-online.target des Systems
+ * (podman-user-wait-network-online.service). systemd erreicht es nur, wenn ein Dienst des Systems es anfordert, auf einem
+ * Server ohne Docker oft keiner. Abschalten hieße, Container ohne Netz zu starten; einschalten kann es nur root.
+ */
+export async function warnenOhneNetzziel(k: Kontext): Promise<void> {
+  const r = await aufrufen(k, ["systemctl", "is-active", "network-online.target"], {});
+  if (r.stdout.trim() === "inactive")
+    k.fehler(
+      "Warnung: network-online.target ist auf diesem System nicht aktiv, jeder Start kann deshalb 90 Sekunden warten. Einmal als root: systemctl add-wants multi-user.target network-online.target && systemctl start network-online.target",
+    );
+}
+
 /** Namen aus `podman <art> ls`; bricht ab, wenn podman nicht antwortet */
 export async function namen(k: Kontext, art: "volume" | "network" | "secret" | "container"): Promise<Set<string>> {
   const befehl = { volume: ["volume", "ls"], network: ["network", "ls"], secret: ["secret", "ls"], container: ["ps", "-a"] }[art];

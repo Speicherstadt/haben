@@ -1,20 +1,20 @@
 import {
   addDays,
   addMonthsAnchored,
+  annehmbarerZeitraum,
   dueDate,
-  filingPeriodOfMonth,
   formatEuro,
-  frequencyAt,
   gewinnermittlungAmTag,
   kalenderjahr,
   kontenNurBis,
   lastMonthOfPeriod,
+  abzugebenderZeitraum,
   periodKey,
   periodLabel,
   periodRange,
   stichtag,
+  stichtagMonatlich,
   unvollstaendigText,
-  zeitraumZaehlt,
   type KontoAbdeckung,
   type VatPeriod,
   type Zeitraum,
@@ -22,7 +22,7 @@ import {
 import { formatDate } from "../../../lib/format.ts";
 import { today } from "../../today.ts";
 import { transitOffenAm } from "../buchhaltung/index.ts";
-import { kleinunternehmerForMonth, loadCompany } from "../stammdaten/index.ts";
+import { loadCompany } from "../stammdaten/index.ts";
 import {
   abgegebeneZeitraeume,
   ausstehendeFreigaben,
@@ -30,7 +30,9 @@ import {
   dauerfristFor,
   ersterVoranmeldungszeitraum,
   gesendeteAbweichungen,
+  kleinunternehmerAmMonatsende,
   kuenftigeFreigaben,
+  ladeSelbstGeschuldet,
   loadFrequencies,
   preflight,
   uebernommeneJahre,
@@ -39,6 +41,7 @@ import {
 } from "../umsatzsteuer/index.ts";
 import { ersterVorgang, faelligeVorlagen, kontoAbdeckung } from "../vollstaendigkeit/index.ts";
 import { abgleichIssues, vatAbgleich, type Abgleich } from "./abgleich.ts";
+import { vertipptesJahrHinweis } from "./vertipptes-jahr.ts";
 
 /*
  * Vorprüfung: was in einem Zeitraum noch fehlt. Eine Abfrage für die Voranmeldung, das KI-Werkzeug und die Ansicht je Monat
@@ -92,6 +95,7 @@ export async function vorpruefung(
 ): Promise<PreflightIssue[]> {
   const zeitraum = tage(period);
   return [
+    ...(await vertipptesJahrHinweis(meldung)),
     ...(await kontenZuKurz(zeitraum, heute)),
     ...(await faelligeVorlagenHinweise(zeitraum, heute)),
     ...(await preflight(period, figures, meldung)),
@@ -117,7 +121,7 @@ export interface MonatsVorpruefung {
   hinweise: PreflightIssue[];
   /** Mindestens ein Konto hat Umsätze bis zum Ende des Monats, bei einem laufenden bis gestern */
   bankAktuell: boolean;
-  /** Die Voranmeldung, zu der der Monat gehört; null, wenn keine abzugeben ist */
+  /** Die Voranmeldung, zu der der Monat gehört; null, wenn keine abgegeben und keine abzugeben ist */
   voranmeldung: {
     key: string;
     bezeichnung: string;
@@ -129,15 +133,15 @@ export interface MonatsVorpruefung {
 }
 
 async function voranmeldungDesMonats(monat: VatPeriod, heute: string): Promise<MonatsVorpruefung["voranmeldung"]> {
-  const settings = await loadFrequencies();
-  const zeitraum = filingPeriodOfMonth(monat, frequencyAt(settings, monat));
-  if (!zeitraum) return null;
-  const ende = lastMonthOfPeriod(zeitraum);
-  if (!zeitraumZaehlt(settings, await ersterVoranmeldungszeitraum(heute), zeitraum, await kleinunternehmerForMonth(ende.year, ende.month))) return null;
+  const [settings, kleinunternehmerAm] = [await loadFrequencies(), await kleinunternehmerAmMonatsende()];
+  const angenommen = annehmbarerZeitraum(settings, monat, kleinunternehmerAm);
+  const abgegeben = angenommen !== null && (await abgegebeneZeitraeume()).some((z) => periodKey(z) === periodKey(angenommen));
+  // Abgegeben bleibt sie zu prüfen, auch wenn eine Gutschrift die selbst geschuldete Steuer danach aufhebt (§ 153 AO)
+  const zeitraum = abgegeben ? angenommen : abzugebenderZeitraum(settings, monat, kleinunternehmerAm, (await ladeSelbstGeschuldet()).imZeitraum);
+  if (!zeitraum || periodKey(lastMonthOfPeriod(zeitraum)) < periodKey(await ersterVoranmeldungszeitraum(heute))) return null;
   const key = periodKey(zeitraum);
-  const abgegeben = (await abgegebeneZeitraeume()).some((z) => periodKey(z) === key);
   const { bundesland } = await loadCompany();
-  const faellig = dueDate(zeitraum, bundesland, await dauerfristFor(zeitraum.year));
+  const faellig = dueDate(zeitraum, bundesland, await dauerfristFor(zeitraum));
   const offen = faellig < heute ? "ueberfaellig" : "offen";
   return {
     key,
@@ -152,11 +156,13 @@ async function voranmeldungDesMonats(monat: VatPeriod, heute: string): Promise<M
 const geaenderteKennzahlen = async (zeitraum: VatPeriod) => (await gesendeteAbweichungen([zeitraum.year], undefined, zeitraum)).map((a) => a.feld);
 
 /** Konten, die `kontenNurBis` auslässt: ohne jeden Umsatz oder seit mehr als drei Monaten ohne neue */
-function kontenOhneStand(konten: readonly KontoAbdeckung[], zeitraum: Zeitraum, tag: string): PreflightIssue[] {
+function kontenOhneStand(konten: readonly KontoAbdeckung[], zeitraum: Zeitraum, tag: string | null, tagMonatlich: string | null): PreflightIssue[] {
   const seit = addMonthsAnchored(zeitraum.von, -3, 1);
   return konten.flatMap((k): PreflightIssue[] => {
+    const bisSpaetestens = k.monatlich ? tagMonatlich : tag;
+    if (!bisSpaetestens) return [];
     if (k.bis === null) return [{ tone: "info", text: `Zum Konto „${k.name}“ gibt es noch keine Umsätze.`, link: "/bank", konto: k.id, kenntnis: true }];
-    if (k.bis >= seit || k.bis >= tag) return [];
+    if (k.bis >= seit || k.bis >= bisSpaetestens) return [];
     return [
       {
         tone: "info",
@@ -190,10 +196,11 @@ export async function monatsVorpruefung(monat: VatPeriod, heute = today()): Prom
   const meldung = voranmeldung !== null;
   const konten = await kontoAbdeckung();
   const tag = stichtag(zeitraum, heute);
+  const tagMonatlich = stichtagMonatlich(zeitraum, heute);
   const hinweise = [
     ...(await freigabenHinweise(monat, heute, meldung)),
     ...(await vorpruefung(monat, await computeVatFigures(monat), { heute, meldung })),
-    ...(tag ? kontenOhneStand(konten, zeitraum, tag) : []),
+    ...kontenOhneStand(konten, zeitraum, tag, tagMonatlich),
     ...(await geldtransitHinweis(zeitraum.bis)),
   ];
   const beginn = await ersterVorgang();
@@ -203,7 +210,10 @@ export async function monatsVorpruefung(monat: VatPeriod, heute = today()): Prom
     zeitraum,
     stand: leer ? "leer" : zeitraum.bis >= heute ? "laeuft" : "vorbei",
     hinweise: leer ? [] : hinweise,
-    bankAktuell: tag !== null && konten.some((k) => k.bis !== null && k.bis >= tag),
+    bankAktuell: konten.some((k) => {
+      const bis = k.monatlich ? tagMonatlich : tag;
+      return bis !== null && k.bis !== null && k.bis >= bis;
+    }),
     voranmeldung,
   };
 }

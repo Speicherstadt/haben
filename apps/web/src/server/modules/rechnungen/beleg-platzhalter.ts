@@ -27,9 +27,9 @@ export { fillTemplate };
 
 type Werte = Record<keyof typeof BELEG_PLATZHALTER, string>;
 
-/** Namen aus dem Beleg, auch für den Versand. {anrede} gehört nicht dazu: Sie gilt nur im Text des Belegs (gemeinsameWerte). */
+/** Kundendaten aus dem Beleg, auch für den Versand. {anrede} gehört nicht dazu: Sie gilt nur im Text des Belegs (gemeinsameWerte). */
 export function kundenNamen(buyer: Buyer | null) {
-  return { kunde: buyer?.name ?? "", ansprechpartner: buyer?.ansprechpartner?.name ?? "" };
+  return { kunde: buyer?.name ?? "", kundennummer: buyer?.kundennummer ?? "", ansprechpartner: buyer?.ansprechpartner?.name ?? "" };
 }
 
 function gemeinsameWerte(doc: InvoiceDocument | NumberedConfirmationDocument, t: ReturnType<typeof texts>) {
@@ -83,19 +83,29 @@ export function mitPlatzhaltern<D extends InvoiceDocument | NumberedConfirmation
 }
 
 /** Festgeschriebene Auftragsbestätigung (#1572): Werte der bestätigten Auswahl und ihrer eigenen Nummer */
-export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument): NumberedConfirmationDocument {
+export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument, saetze: Saetze): NumberedConfirmationDocument {
   const t = texts(doc.language, doc.currency);
-  return mitPlatzhaltern(doc, {
+  const werte = {
     ...gemeinsameWerte(doc, t),
     art: t.confirmation,
     betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
     faellig: "",
     gueltig: "",
-  });
+  };
+  const closingText = eigenerBelegtext(saetze, "auftragsbestaetigung.schlusssatz", doc.language ?? "de", werte);
+  return { ...mitPlatzhaltern(doc, werte), ...(closingText ? { closingText } : {}) };
+}
+
+/** Auftragsbestätigung auf Abruf: Werte wie beim Angebot, unter der Summe aber ihr eigener Satz, nie der des Angebots (#1211) */
+export function abrufbestaetigungMitPlatzhaltern(doc: QuoteDocument, saetze: Saetze, datum: string): QuoteDocument {
+  const t = texts(doc.language, doc.currency);
+  const werte = { ...angebotsWerte(doc), art: t.confirmation, datum: t.date(datum), gueltig: "" };
+  const closingText = eigenerBelegtext(saetze, "auftragsbestaetigung.schlusssatz", doc.language ?? "de", werte);
+  return { ...mitPlatzhaltern(doc, werte), closingText };
 }
 
 /** Eigene Sätze unter der Summe aus den Firmendaten (#1211); leer = Vorgabe */
-type Saetze = Pick<Company, "zahlungssatz" | "schlusssatzAngebot"> & Partial<Pick<Company, "belegtexte">>;
+type Saetze = Pick<Company, "zahlungssatz" | "schlusssatzAngebot"> & Partial<Pick<Company, "belegtexte" | "zahlungslink" | "zahlungslinkText">>;
 
 function eigenerBelegtext(saetze: Saetze, slug: BelegtextSlug, sprache: BelegtextSprache, werte: Record<string, string>): string | undefined {
   const vorlage = saetze.belegtexte?.[slug]?.[sprache];
@@ -107,7 +117,12 @@ function eigenerBelegtext(saetze: Saetze, slug: BelegtextSlug, sprache: Belegtex
   );
 }
 
-/** Rechnung mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Zahlungssatz */
+/** Zahlungslink aus den Firmendaten (#1912) für Rechnung und Mahnung; Betrag und Nummer setzt packages/dokumente ein */
+export function zahlungslinkAus(firma: Partial<Pick<Company, "zahlungslink" | "zahlungslinkText">>): Pick<InvoiceDocument, "paymentLink"> {
+  return firma.zahlungslink ? { paymentLink: { vorlage: firma.zahlungslink, text: firma.zahlungslinkText ?? "" } } : {};
+}
+
+/** Rechnung mit aufgelösten Platzhaltern in Einleitung, Hinweis und dem eigenen Zahlungssatz, dazu der Zahlungslink */
 export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): InvoiceDocument {
   const werte = rechnungsWerte(doc);
   const sprache = doc.language ?? "de";
@@ -166,6 +181,7 @@ export function rechnungMitPlatzhaltern(doc: InvoiceDocument, saetze: Saetze): I
     ...(paymentText ? { paymentText } : {}),
     ...(statusPaymentText ? { statusPaymentText } : {}),
     ...(skontoTexts ? { skontoTexts } : {}),
+    ...zahlungslinkAus(saetze),
   };
 }
 

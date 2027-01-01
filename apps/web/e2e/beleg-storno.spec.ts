@@ -7,7 +7,9 @@ import { currentDay, day } from "./daten.ts";
 import { databaseUrlFuer, portFuer } from "./durchlaeufe.ts";
 import { einrichten } from "./einrichtung.ts";
 import { kategorieName } from "./kategorie.ts";
+import { kombinationen } from "./nacht.ts";
 import { abgearbeitet, gehe, warteAufSeite } from "./warten.ts";
+import { weiterberechnen } from "./weiterberechnung-schritte.ts";
 import { kategorieFeld } from "./beleg-positionen.ts";
 
 /** Beleg und zugeordnete Bankzahlung in eigener Datenbank; der Storno läuft durch die echte Oberfläche (#653). */
@@ -230,7 +232,7 @@ test("gebuchter Beleg: alle gesperrten Felder sehen gleich aus, der Status steht
 });
 
 test("gebuchtes Anlagegut verspricht keinen Storno zum Aufteilen", async ({ browser }) => {
-  // Anlagegüter lassen sich weder stornieren noch aufteilen (docs/belege.md, „Nicht stornieren lassen sich“)
+  // Anlagegüter lassen sich weder stornieren noch aufteilen (docs/belege-stornieren.md, „Nicht stornieren lassen sich“)
   const documents = await import("../src/server/modules/belege/index.ts");
   const image = await browser.newPage({ viewport: { width: 620, height: 400 } });
   await image.setContent(`<body style="font: 16px sans-serif; padding: 32px"><h2>Rechenwerk Hardware</h2><p>Notebook 1.000,00 €</p></body>`);
@@ -286,6 +288,11 @@ test("Beleg duplizieren: neue Datei mit den Feldern des Originals und Datum heut
   await expect(page).toHaveURL(new RegExp(`/belege/${kopie}\\?vorhanden=true`));
   await expect(page.getByText("Die gewählte Datei liegt schon in Haben; das ist ihr Beleg, dupliziert wurde nichts.")).toBeVisible();
   expect((await sql`select count(*)::int as n from documents where supplier_name = 'Papierhaus Petersen'`)[0]!.n).toBe(2);
+});
+
+test("gebuchter Beleg: an zwei Kunden weiterberechnen, abrechnen und stornieren, ohne dass sich seine Buchung ändert (#1519)", async ({ browser }) => {
+  // Vor dem Abschluss des Jahres weiter unten, damit der Storno noch geht
+  await weiterberechnen(page, sql, await receipt(browser, "Netzbedarf Vogel GmbH", "NV-118"), "Netzbedarf Vogel GmbH");
 });
 
 test("gleiche Rechnungsnummer desselben Lieferanten: Hinweis mit Link und im Buchungsdialog, ohne Sperre (#1314)", async ({ browser }) => {
@@ -406,7 +413,8 @@ test("Fehlermeldung bei abgeschlossenem Jahr bleibt vor der Aktionsleiste vollst
   const [counts] = await sql`select (select count(*) from journal_entries) as journal, (select count(*) from document_cancellations) as cancellations`;
   await sql`insert into year_closings (year) values (${Number(currentDay().slice(0, 4))})`;
   const hidden: string[] = [];
-  for (const theme of ["light", "dark"])
+  // Die Überdeckung hängt nicht an den Farben: dunkel läuft nur nachts (nacht.ts)
+  for (const theme of kombinationen(["light", "dark"], (t) => t === "light"))
     for (const [device, viewport] of [
       ["desktop", { width: 1440, height: 900 }],
       ["handy", { width: 390, height: 844 }],
@@ -446,7 +454,7 @@ test("Belegliste: ohne Sortierung der zuletzt hochgeladene oben und so benannt, 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/belege?status=alle");
   const zeilen = page.locator("a.table-row.document-cols");
-  // Ohne Sortierung nach dem Hochladen, der neueste oben, gleich ob gebucht oder nicht (docs/belege.md, „Liste und Status“, #1735)
+  // Ohne Sortierung nach dem Hochladen, der neueste oben, gleich ob gebucht oder nicht (docs/belege-liste.md, #1735)
   const hochgeladen = (await sql`select id from documents order by uploaded_at desc, id desc`).map((d) => `/belege/${d.id}`);
   await expect.poll(async () => zeilen.evaluateAll((links) => links.map((a) => a.getAttribute("href")))).toEqual(hochgeladen);
   // Kein Spaltenkopf trägt dann einen Pfeil, deshalb nennt der Zähler der Filterleiste die Reihenfolge (#1974)

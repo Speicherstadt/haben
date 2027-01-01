@@ -1,4 +1,13 @@
-import { BESCHAEFTIGUNGSARTEN, KONFESSIONEN, lohnkonto, lohnkontoCsv, type Lohnkonto, type LohnkontoZeile, type LohnStammdaten } from "@haben/core";
+import {
+  BESCHAEFTIGUNGSARTEN,
+  KONFESSIONEN,
+  lohnkonto,
+  lohnkontoCsv,
+  sachbezugKfzAus,
+  type Lohnkonto,
+  type LohnkontoZeile,
+  type LohnStammdaten,
+} from "@haben/core";
 import { buildLohnkontoPdf, companyFilename, namePart } from "@haben/dokumente";
 import type { PayslipMitarbeiter } from "../../db/schema.ts";
 import { loadCompany } from "../stammdaten/index.ts";
@@ -44,6 +53,7 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
     storno: false,
     merkmale: merkmale(a.mitarbeiter.lohn, true),
     brutto: a.brutto,
+    sachbezug: sachbezugKfzAus(a.bestandteile),
     steuerBrutto: a.steuerBrutto,
     steuerfrei: 0,
     pauschalBrutto: a.pauschalBrutto,
@@ -65,6 +75,7 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
       zahltag: a.storno.date,
       storno: true,
       brutto: negativ(zeile.brutto),
+      sachbezug: negativ(zeile.sachbezug),
       steuerBrutto: negativ(zeile.steuerBrutto),
       pauschalBrutto: negativ(zeile.pauschalBrutto),
       lohnsteuer: negativ(zeile.lohnsteuer),
@@ -78,12 +89,12 @@ function zeilen(a: Abrechnung): LohnkontoZeile[] {
   ];
 }
 
-/** Lohnkonto aus den festgeschriebenen Abrechnungen; Kopf mit dem Stand der letzten, sonst der Stammdaten */
+/** Lohnkonto aus den festgeschriebenen Abrechnungen; Kopf mit dem Stand der letzten nicht stornierten, sonst der Stammdaten */
 export async function lohnkontoDesJahres(employeeId: string, year: number): Promise<{ konto: Lohnkonto; employee: Employee } | null> {
   const employee = await getEmployee(employeeId);
   if (!employee) return null;
   const abrechnungen = await abrechnungenDesJahres(employeeId, year);
-  const m = abrechnungen.at(-1)?.mitarbeiter ?? payslipMitarbeiter(employee);
+  const m = abrechnungen.findLast((a) => !a.storno)?.mitarbeiter ?? payslipMitarbeiter(employee);
   const konto = lohnkonto(
     year,
     {
@@ -116,7 +127,7 @@ export async function lohnkontoDatei(
   const company = await loadCompany();
   const filename = companyFilename(`Lohnkonto-${year}-${personImDateinamen(r.employee)}`, company.name, format);
   if (format === "csv") return { format, csv: lohnkontoCsv(r.konto), filename };
-  const pdf = buildLohnkontoPdf({
+  const pdf = await buildLohnkontoPdf({
     lohnkonto: r.konto,
     arbeitgeber: { name: company.name, strasse: company.strasse, plz: company.plz, ort: company.ort },
     heute,

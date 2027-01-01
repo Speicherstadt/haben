@@ -233,7 +233,57 @@ test("Umsatz von Hand eintragen, Fundstelle nachtragen und stornieren", async ({
   await test.step("Nach einer Teilbuchung zurück in eine schon geladene Liste: gebucht wird einmal", () => zurueckInGeladeneListe(page, dienstleisterId));
   await test.step("In einem zweiten Tab eine Zahlung desselben Belegs aufgehoben: Der alte Rest wird nicht ausgebucht", () =>
     restNachAufhebung(page, kontoId, dienstleisterId, posten.beleg));
+  await test.step("Zuordnen in eine abgegebene Voranmeldung: Haben fragt vorher, Abbrechen bucht nicht (#4413)", () =>
+    inAbgegebeneVoranmeldung(page, dienstleisterId));
 });
+
+/** Der August ist abgegeben; die Einnahme von damals kommt erst jetzt dazu */
+async function inAbgegebeneVoranmeldung(page: Page, kontoId: string) {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e-bank-voranmeldung', true)`;
+      await tx`insert into vat_returns (year, month, status, source, sent_at, locked_at) values (2026, 8, 'sent', 'manuell', now(), now())`;
+    });
+  } finally {
+    await sql.end();
+  }
+  await gehe(page, `/bank?konto=${kontoId}&filter=alle`);
+  await umsatzEintragen(page, "Broker Provisionen");
+  const eintrag = page.getByRole("dialog", { name: "Umsatz eintragen: Broker Provisionen" });
+  await eintrag.getByLabel("Eingang (Geld kommt an)").check();
+  await eintrag.getByLabel("Buchungstag").fill("2026-08-14");
+  await eintrag.getByLabel("Betrag in €").fill("119,00");
+  await eintrag.getByLabel("Gegenpartei", { exact: true }).fill("Beispiel Broker AG");
+  await eintrag.getByLabel("Verwendungszweck").fill("Vermittlung August");
+  await eintrag.getByRole("button", { name: "Eintragen" }).click();
+  // Der Eintrag allein bucht nichts, also fragt er auch nicht
+  await expect(eintrag).toBeHidden();
+
+  const panel = page.getByRole("complementary", { name: "Zuordnung" });
+  await expect(panel).toContainText("Vermittlung August");
+  await direktBuchen(panel);
+  await panel.getByLabel("Buchen als").selectOption("kategorie");
+  const buchen = panel.getByRole("button", { name: "Buchen", exact: true });
+  const frage = page.getByRole("dialog", { name: "Trotz abgegebener Voranmeldung August 2026 buchen?" });
+  await buchen.click();
+  await expect(frage).toContainText("+19,00 € Umsatzsteuer");
+  await expect(frage).toContainText("Fehlte das in der Voranmeldung, war zu wenig Steuer gemeldet.");
+  await frage.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(frage).toBeHidden();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+
+  // Nichts gebucht: Das Formular steht noch da, mit demselben offenen Betrag
+  await buchen.click();
+  await frage.getByRole("button", { name: "Trotzdem buchen" }).click();
+  const hinweis = page.getByRole("status").filter({ hasText: "Das ändert die Kennzahlen der abgegebenen Voranmeldung August 2026" });
+  await expect(hinweis).toBeVisible();
+  await expect(page.locator(".tx-row", { hasText: "Vermittlung August" })).not.toContainText("offen");
+  await hinweis.getByRole("button", { name: "Hinweis schließen" }).click();
+  await expect(hinweis).toHaveCount(0);
+  // Der Knopf ist weg; der Fokus steht im Inhalt, nicht am Anfang der Seite
+  await expect(page.locator("#inhalt")).toBeFocused();
+}
 
 /** Bucht einen Teil als privat */
 async function teilBuchen(panel: Locator, betrag: string) {

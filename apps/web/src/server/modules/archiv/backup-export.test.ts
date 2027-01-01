@@ -103,7 +103,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv im Backup (Postgres, #1093)", ()
     expect(await sql`select * from datev_personenkonten`).toHaveLength(0);
 
     await datev.saveDatevNumbers("test", { beraterNr: "29098", mandantNr: "55003" });
-    await datev.datevExport(2026, now, { role: "inhaber", id: "test" });
+    await datev.datevExport(2026, now, { role: "inhaber", id: "test", festhalten: true });
     const fest = await stand();
     const mitNummer = await entpacken(archiv.backupArchive(2026, now));
     expect(parseDatevBuchungsstapel(mitNummer[stapel]!).bookings.every((b) => b.account === "10042")).toBe(true);

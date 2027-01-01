@@ -10,23 +10,34 @@ import {
   UebersichtAufgaben,
   angebotAufgaben,
   belegeAufgaben,
+  dauerbelegAufgaben,
+  erinnerungsAufgaben,
+  freigabeAufgaben,
   fristAufgaben,
+  mailAufgaben,
+  undeliveredAufgaben,
   mindestbestandAufgaben,
   ordneAufgaben,
   type Todo,
+  vertragAufgaben,
 } from "../../components/UebersichtAufgaben.tsx";
-import { umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
+import { zahlungsAufgaben } from "../../components/uebersicht-zahlungen.ts";
+import { sendetVoranmeldung, umsatzsteuerAufgaben, voranmeldungStand } from "../../components/uebersicht-umsatzsteuer.ts";
 import { UebersichtAnpassen } from "../../components/UebersichtAnpassen.tsx";
+import { verjaehrungsAufgaben } from "../../components/uebersicht-verjaehrung.ts";
 import { UebersichtKarten, type KartenInhalt } from "../../components/UebersichtKarten.tsx";
 import { LetzteRechnungen } from "../../components/UebersichtRechnungen.tsx";
 import { LetzteVoranmeldungen } from "../../components/UebersichtVoranmeldungen.tsx";
 import { UebersichtKennzahlen, ohneKennzahlen, type UebersichtDaten } from "../../components/UebersichtKennzahlen.tsx";
 import { getBackupStatus } from "../../server/functions/backup.ts";
+import { getDauerbelegPreise } from "../../server/functions/bank-dauerbelege.ts";
 import { getInvoiceSummary } from "../../server/functions/invoices.ts";
 import { getMindestbestandWarnung } from "../../server/functions/liquiditaet.ts";
 import { getExpiringQuotes } from "../../server/functions/quotes.ts";
+import { getFaelligeZahlungen } from "../../server/functions/sepa.ts";
 import { getOverviewCards } from "../../server/functions/uebersicht.ts";
 import { getOverview } from "../../server/functions/vat.ts";
+import { getErinnerungenAnzahl } from "../../server/functions/zahlungserinnerung.ts";
 import { einrichtungsAufgaben } from "../../lib/einrichtung.ts";
 import { offeneAfaText } from "../../lib/offene-afa.ts";
 import { ermutigung, gruss } from "../../lib/begruessung.ts";
@@ -35,15 +46,18 @@ import styles from "../../styles/uebersicht.css?url";
 
 export const Route = createFileRoute("/_app/")({
   loader: async () => {
-    const [vat, invoices, backup, mindestbestand, angebote, karten] = await Promise.all([
+    const [vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen, zahlungen] = await Promise.all([
       getOverview(),
       getInvoiceSummary(),
       getBackupStatus(),
       getMindestbestandWarnung(),
       getExpiringQuotes(),
+      getDauerbelegPreise(),
       getOverviewCards(),
+      getErinnerungenAnzahl(),
+      getFaelligeZahlungen(),
     ]);
-    return { ...vat, invoices, backup, mindestbestand, angebote, karten };
+    return { ...vat, invoices, backup, mindestbestand, angebote, dauerbelegPreise, karten, erinnerungen, zahlungen };
   },
   head: () => ({ meta: [{ title: tabTitel("Übersicht") }], links: [{ rel: "stylesheet", href: styles }] }),
   component: OverviewPage,
@@ -113,17 +127,19 @@ function bankAufgaben(data: UebersichtDaten): Todo[] {
 
 /**
  * Was in den Einstellungen fehlt: Firmendaten, ELSTER-Zertifikat und Backup. Ohne `elsterHinweise` (die Steuerberatung gibt
- * die Meldungen ab, #3248) fehlt die Aufgabe, ein Zertifikat zu hinterlegen; ein hinterlegtes meldet weiter seinen Ablauf
+ * die Meldungen ab, #3248) fehlt die Aufgabe, ein Zertifikat zu hinterlegen; ein hinterlegtes meldet weiter seinen Ablauf.
+ * Kleinunternehmer brauchen beides erst, wenn sie eine Voranmeldung senden (`sendetVoranmeldung`)
  */
 function einstellungsAufgaben(data: UebersichtDaten, backup: Awaited<ReturnType<typeof getBackupStatus>>, elsterHinweise: boolean): Todo[] {
   const todos: Todo[] = [];
   const certificateDays = data.certificate?.validUntil ? daysUntil(data.certificate.validUntil) : null;
-  if (data.companyIssues.length > 0 && !data.kleinunternehmer) {
+  const meldet = sendetVoranmeldung(data);
+  if (data.companyIssues.length > 0 && meldet) {
     const detail = data.companyIssues.join(" ");
     todos.push({ title: "Firmendaten vervollständigen", detail, action: "Ergänzen", tone: "warn", to: "/einstellungen", bereich: "firma" });
   }
   if (!data.certificate) {
-    if (!data.kleinunternehmer && elsterHinweise)
+    if (meldet && elsterHinweise)
       todos.push({
         title: "ELSTER-Zertifikat hinterlegen",
         detail: "Die .pfx-Datei aus Mein ELSTER wird zum Senden gebraucht",
@@ -176,6 +192,18 @@ function einstellungsAufgaben(data: UebersichtDaten, backup: Awaited<ReturnType<
   return todos;
 }
 
+/** Abschreibung und Privatnutzung abgeschlossener Jahre, je Jahr eine Aufgabe */
+function afaAufgaben(offen: { year: number; count: number; vehicles: number }[]): Todo[] {
+  return offen.map((afa) => ({
+    id: `afa-${afa.year}`,
+    title: afa.count > 0 ? `${afa.vehicles > 0 ? "AfA und Privatnutzung" : "Abschreibung (AfA)"} ${afa.year} buchen` : `Privatnutzung ${afa.year} buchen`,
+    detail: `Noch nicht gebucht für ${offeneAfaText({ anlagen: afa.count, fahrzeuge: afa.vehicles })}`,
+    action: "Öffnen",
+    tone: "info",
+    to: "/anlagen",
+  }));
+}
+
 function OverviewPage() {
   const data = Route.useLoaderData();
   const { user, einrichtung } = Route.useRouteContext();
@@ -188,12 +216,19 @@ function OverviewPage() {
   const mahnwesen = useBereichAktiv("mahnwesen");
   const elsterHinweise = useBereichAktiv("elsterhinweise");
   const angebote = useBereichAktiv("/angebote");
+  const ueberweisen = useBereichAktiv("/ueberweisungen");
   const todos: Todo[] = [...einrichtungsAufgaben(einrichtung), ...ustIdAufgaben(data.ustIdUngueltig)];
   todos.push(
     ...fristAufgaben(data.fristenUeberfaellig, ueberfaellig),
+    ...freigabeAufgaben(data.fristenUeberfaellig),
     ...umsatzsteuerAufgaben(data, stand),
     ...mindestbestandAufgaben(data.mindestbestand),
+    ...mailAufgaben(data.invoices.failedMails),
+    ...undeliveredAufgaben(data.invoices.undelivered),
     ...(angebote ? angebotAufgaben(data.angebote) : []),
+    ...vertragAufgaben(data.vertragsfristen),
+    ...dauerbelegAufgaben(data.dauerbelegPreise),
+    ...zahlungsAufgaben(data.zahlungen, ueberweisen),
     ...bankAufgaben(data),
   );
   if (data.invoices.overdueCount > 0) {
@@ -205,6 +240,8 @@ function OverviewPage() {
       to: mahnwesen ? "/rechnungen/mahnwesen" : "/rechnungen",
     });
   }
+  if (mahnwesen) todos.push(...erinnerungsAufgaben(data.erinnerungen));
+  todos.push(...verjaehrungsAufgaben(data.invoices.verjaehrung));
   for (const appeal of data.appeals) {
     const days = daysUntil(appeal.fristende);
     todos.push({
@@ -218,16 +255,7 @@ function OverviewPage() {
       erledigen: { id: appeal.id },
     });
   }
-  for (const afa of data.afaPending) {
-    todos.push({
-      id: `afa-${afa.year}`,
-      title: afa.count > 0 ? `${afa.vehicles > 0 ? "AfA und Privatnutzung" : "Abschreibung (AfA)"} ${afa.year} buchen` : `Privatnutzung ${afa.year} buchen`,
-      detail: `Noch nicht gebucht für ${offeneAfaText({ anlagen: afa.count, fahrzeuge: afa.vehicles })}`,
-      action: "Öffnen",
-      tone: "info",
-      to: "/anlagen",
-    });
-  }
+  todos.push(...afaAufgaben(data.afaPending));
   if (data.invoices.drafts > 0) {
     todos.push({
       title: `${data.invoices.drafts} ${data.invoices.drafts === 1 ? "Rechnungsentwurf" : "Rechnungsentwürfe"}`,
@@ -276,7 +304,7 @@ function OverviewPage() {
 
       <p className="begruessung begruessung-fluss">{satz}</p>
 
-      {data.mode === "simuliert" && vatRequired && elsterHinweise && <EricHinweis />}
+      {data.mode === "simuliert" && (vatRequired || (data.kleinunternehmer && sendetVoranmeldung(data))) && elsterHinweise && <EricHinweis />}
 
       {data.kleinunternehmerStand && <KleinunternehmerHinweise stand={data.kleinunternehmerStand} />}
 

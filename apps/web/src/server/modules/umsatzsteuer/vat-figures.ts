@@ -31,6 +31,8 @@ export interface RevenueSource {
   assetId?: string;
   /** Bei der Privatnutzung eines gemieteten oder geleasten Fahrzeugs (#3085): das Fahrzeug */
   vehicleId?: string;
+  /** Beim Privatanteil nach dem Fahrtenbuch (#1092): das Fahrzeug dort */
+  tripVehicleId?: string;
   /** Bei Ausbuchungen: Skonto gewährt oder Forderungsausfall (dieser zählt bei 19 %, 7 % und 0 % zusätzlich in Kz 50) */
   writeOffKind?: "skonto" | "forderungsausfall";
   /** Bei Direktbuchungen: der Bankumsatz */
@@ -57,8 +59,9 @@ export interface RevenueSource {
    */
   ohneKennzahl?: boolean;
   /**
-   * Bei bis zur Rückzahlung gehaltenen Minderungen im Bericht je Betrieb: `base` je KOST1 geteilt (Summe gleich `base`). Der Betrag
-   * folgt den Stornos und Korrekturen der Kette, die mindern, nicht der Rechnung (`invoiceId`, der Anfang der Kette).
+   * Im Bericht je Betrieb `base` je KOST1 geteilt (Summe gleich `base`). Eine bis zur Rückzahlung gehaltene Minderung folgt den Stornos
+   * und Korrekturen der Kette, die mindern, nicht der Rechnung (`invoiceId`, der Anfang der Kette); bei Soll sind es die Teile der
+   * Anzahlungen, die eine Schlussrechnung abzieht.
    */
   kost1Teile?: Kost1Betrag[];
 }
@@ -93,7 +96,7 @@ export interface IgErwerbSource extends InputTaxSource {
  */
 export interface VatFigures {
   versteuerung: "ist" | "soll";
-  /** Kleinunternehmer geben keine Voranmeldung ab */
+  /** Kleinunternehmer am Ende des Zeitraums; Voranmeldung nur mit selbst geschuldeter Steuer (§ 18 Abs. 4a UStG) */
   kleinunternehmer: boolean;
   /** Bemessungsgrundlagen und Steuer, wie gebucht (noch nicht auf volle Euro abgeschnitten) */
   kz81: Cents;
@@ -215,6 +218,8 @@ export interface PreflightIssue {
   konto?: string;
   /** Nur bei `/konten`: das Sachkonto, um das es geht */
   sachkonto?: string;
+  /** Nur bei `/buchungen`: der Monat, den die Seite zeigen soll */
+  buchungsmonat?: VatPeriod;
   /** Nur bei `/belege`: Filter der Liste. Belege, die auf die Umbuchung warten, zeigt „Gebucht“, nicht „Zu prüfen“ (#2872) */
   belegFilter?: "gebucht";
   /** Nur zur Kenntnis: Zu tun ist womöglich nichts, der Zeitraum gilt trotzdem als erledigt (Monatsansicht) */

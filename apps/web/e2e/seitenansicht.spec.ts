@@ -382,7 +382,24 @@ test("Bildbeleg: dasselbe Blatt mit Zoom und Drehen, als Dokument mit einer Seit
   // Eine Seite: kein Feld für die Seite und keine Pfeile
   await expect(leiste(page).getByRole("textbox", { name: "Seite" })).toHaveCount(0);
   await expect(leiste(page).getByRole("button", { name: "Nächste Seite" })).toHaveCount(0);
-  await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
+  await test.step("Beleg mit einer Seite neben dem Formular: Leiste und „Öffnen“ in einer Zeile, auch in der Spalte von 300 px", async () => {
+    try {
+      // Kein eigener Kopf mehr: „Öffnen“ steht am Ende der Leiste, rechts neben Zoom und Drehen
+      await expect(page.locator(".beleg-ansicht-kopf")).toHaveCount(0);
+      // Ein Bild hat keine Wahl „Wort übernehmen in“: keine leere Zeile unter der Leiste
+      await expect(page.locator(".beleg-ansicht-wahl")).toHaveCount(0);
+      await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
+      expect(await zeilen(page)).toBe(1);
+      expect(await ueberstand(page)).toBe(0);
+      // Spalte 300 px: „Öffnen“ nur als Symbol, mit Namen; weiter eine Zeile
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveClass(/btn-icon/);
+      await expect.poll(() => zeilen(page)).toBe(1);
+      expect(await ueberstand(page)).toBe(0);
+    } finally {
+      await page.setViewportSize(LAPTOP);
+    }
+  });
   // Ein Bild hat keinen Text: auch im Blatt keine Suche, aber Drucken
   const ganz = await vergroessern(page);
   await expect(leiste(ganz).getByRole("button", { name: "Drucken" })).toBeVisible();
@@ -400,31 +417,13 @@ test("Bildbeleg: dasselbe Blatt mit Zoom und Drehen, als Dokument mit einer Seit
   expect((await groesse(blatt)).width).toBeCloseTo(quer.width * 1.25, 0);
 });
 
-test("Beleg mit einer Seite neben dem Formular: Leiste und „Öffnen“ in einer Zeile, auch in der Spalte von 300 px", async ({ page }) => {
-  try {
-    const datei = await oeffnen(page, BON);
-    await geladen(seiten(page).getByRole("img", { name: `Beleg ${BON}` }));
-    // Kein eigener Kopf mehr: „Öffnen“ steht am Ende der Leiste, rechts neben Zoom und Drehen
-    await expect(page.locator(".beleg-ansicht-kopf")).toHaveCount(0);
-    // Ein Bild hat keine Wahl „Wort übernehmen in“: keine leere Zeile unter der Leiste
-    await expect(page.locator(".beleg-ansicht-wahl")).toHaveCount(0);
-    await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveAttribute("href", datei);
-    expect(await zeilen(page)).toBe(1);
-    expect(await ueberstand(page)).toBe(0);
-    // Spalte 300 px: „Öffnen“ nur als Symbol, mit Namen; weiter eine Zeile
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await expect(kopf(page).getByRole("link", { name: "Öffnen" })).toHaveClass(/btn-icon/);
-    await expect.poll(() => zeilen(page)).toBe(1);
-    expect(await ueberstand(page)).toBe(0);
-  } finally {
-    await page.setViewportSize(LAPTOP);
-  }
-});
-
-test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF", async ({ page }) => {
+test("Handy: Der Beleg öffnet als Blatt von unten, auch ein PDF; die Leiste passt ab dem ersten Bild hinein (#3008)", async ({ page }) => {
   await page.setViewportSize(HANDY);
   const datei = await oeffnen(page, RECHNUNG);
-  await page.locator(".action-bar").getByRole("button", { name: "Beleg" }).click();
+  // Die Leiste im Blatt passt ab dem ersten Bild hinein (#3008)
+  const knopf = page.locator(".action-bar").getByRole("button", { name: "Beleg" });
+  const proben = await ueberstandBeimOeffnen(page, "dialog .pdf-viewer-toolbar", () => knopf.click());
+  expect(proben.filter((wert) => wert > 0)).toEqual([]);
   // Ein Knopf, kein Link in einen eigenen Tab (#2155)
   await expect(page.locator(".action-bar").getByRole("link", { name: "Beleg" })).toHaveCount(0);
   const blatt = page.getByRole("dialog", { name: "Beleg" });
@@ -652,14 +651,6 @@ async function ueberstandBeimOeffnen(page: Page, selektor: string, aufmachen: ()
   await expect.poll(async () => (await proben()).length).toBe(6);
   return proben();
 }
-
-test("Handy: Die Leiste im Blatt passt ab dem ersten Bild hinein (#3008)", async ({ page }) => {
-  await page.setViewportSize(HANDY);
-  await oeffnen(page, RECHNUNG);
-  const blatt = page.locator(".action-bar").getByRole("button", { name: "Beleg" });
-  const proben = await ueberstandBeimOeffnen(page, "dialog .pdf-viewer-toolbar", () => blatt.click());
-  expect(proben.filter((wert) => wert > 0)).toEqual([]);
-});
 
 test("Fenster der Belegliste: Die Leiste passt ab dem ersten Bild hinein, wo der Beleg schmaler als 400 px steht (#3008)", async ({ page }) => {
   // Im Fenster steht der Beleg links in einer Spalte von rund 370 px

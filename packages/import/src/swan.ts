@@ -1,5 +1,6 @@
 import { finish, indexed, optional, type Tx } from "./common.ts";
 import { isBlankRow } from "./csv.ts";
+import { begrenzteHinweise } from "./hinweise.ts";
 import { Columns } from "./table.ts";
 import { normalizeIban, normalizeText, parseDate, parseGermanAmount, requireDate } from "./text.ts";
 import type { ParsedStatement } from "./types.ts";
@@ -71,6 +72,9 @@ export function parseSwan(rows: string[][], headerRow: number): ParsedStatement 
   const bisDatum = parseDate(meta.get("bis") ?? "");
   const alt = parseGermanAmount(meta.get("alter kontostand") ?? "");
   const neu = parseGermanAmount(meta.get("neuer kontostand") ?? "");
+  if (alt !== null && neu !== null && list.reduce((acc, t) => acc + t.amount, alt) !== neu) {
+    warnings.push("Alter und neuer Kontostand gehen nicht mit den Umsätzen auf; vermutlich fehlen Umsätze in der Datei.");
+  }
 
   return finish({
     format: "swan-csv",
@@ -81,6 +85,6 @@ export function parseSwan(rows: string[][], headerRow: number): ParsedStatement 
     openingBalance: alt ?? undefined,
     closingBalance: neu ?? undefined,
     transactions: indexed(list),
-    warnings,
+    warnings: begrenzteHinweise(warnings),
   });
 }

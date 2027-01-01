@@ -2,6 +2,7 @@ import { ASSET_ACCOUNTS } from "./afa.ts";
 import { istAnlagenabgangKonto, istRechnungsErloesKonto } from "./anlagenverkauf.ts";
 import { kostenartOf } from "./bwa-kostenart.ts";
 import { DARLEHEN_KONTEN } from "./darlehen.ts";
+import { istSphaerenEinnahme, type SphaerenEinnahme } from "./sphaeren-einnahmen.ts";
 import { euerKostenanteile, saldierteKostenanteile, type EuerKostenanteil } from "./euer-kostenanteile.ts";
 import { istErgebnisverwendung } from "./ergebnisverwendung.ts";
 import { EUER_LABELS, type EuerLineKey } from "./euer.ts";
@@ -11,9 +12,9 @@ import type { JournalZeile } from "./journal-kennzahlen.ts";
 import { heutigesKonto } from "./kontenaenderungen.ts";
 import { kontoart } from "./ledger.ts";
 import { isSachentnahmeKonto } from "./manual.ts";
-import { LOHN_KONTEN } from "./lohn-buchung.ts";
+import { LOHN_KONTEN, LOHN_SACHBEZUG_KONTEN } from "./lohn-buchung.ts";
 import { roundHalfAwayFromZero, type Cents } from "./money.ts";
-import { resolveOwnAccount } from "./own-accounts.ts";
+import { type OwnAccountParent, resolveOwnAccount } from "./elternkonto.ts";
 import { pauschaleArtDesKontos } from "./pauschalen.ts";
 import { ACCOUNTS, EXPENSE_CATEGORIES, hatEigenschaft, type ExpenseCategory, type Kontenrahmen } from "./posting.ts";
 import { isLegacyLineOnNewInputTaxAccount } from "./legacy-input-tax-lines.ts";
@@ -81,6 +82,7 @@ export type EuerHerkunft =
   | "importZahlung"
   | "kartenCashback"
   | "sonstigeErtraege"
+  | SphaerenEinnahme
   | "sonst";
 
 /**
@@ -159,12 +161,17 @@ function kontoZuordnung(
   if (account === a.schadenersatz) return steuerfrei;
   // Direkt als sonstiger betrieblicher Ertrag mit Umsatzsteuer gebucht (#2347); andere Buchungen auf dem Konto bleiben
   if (account === a.sonstigeErtraege && herkunft === "sonstigeErtraege") return "einnahmenSteuerpflichtig";
-  // Das Konto für sonstige betriebliche Erträge allein belegt keine nicht steuerbare Gutschrift.
-  if (account === a.kartenCashback && herkunft === "kartenCashback") return steuerfrei;
+  // Das Konto für sonstige betriebliche Erträge allein belegt keine nicht steuerbare Einnahme (Cashback, Spende, Zuschuss).
+  if (account === a.sonstigeErtraege && (herkunft === "kartenCashback" || istSphaerenEinnahme(herkunft))) return steuerfrei;
   const steuer = STEUER_KONTEN[kontenrahmen];
   if (account === a.zinsertraege || account === steuer.erstattungszinsen) return steuerfrei;
   if (account === a.kursErtrag) return "kursgewinne";
   if (account === a.kursAufwand) return "kursverluste";
+  // Sachbezug Dienstwagen aus dem Lohn (#3052): Leistung an Beschäftigte gegen Arbeitsleistung, Anleitung EÜR 2025 Zeile 15
+  // „umsatzsteuerpflichtige Betriebseinnahmen“, ohne Umsatzsteuer (Kleinunternehmer) wie die übrigen steuerfreien Einnahmen
+  const sachbezug = LOHN_SACHBEZUG_KONTEN[kontenrahmen];
+  if (account === sachbezug.kfz) return "einnahmenSteuerpflichtig";
+  if (account === sachbezug.kfzOhneUst) return steuerfrei;
   // Privatnutzung von Fahrzeugen
   const privat = PRIVATE_USE_ACCOUNTS[kontenrahmen];
   if (account === privat.mitUst || account === privat.ohneUst) return "privateKfz";
@@ -189,6 +196,8 @@ function kontoZuordnung(
   // Personal: Aufwand der Lohnabrechnung und, bei der Zahlung, die Verbindlichkeiten daraus
   const lohn = LOHN_KONTEN[kontenrahmen];
   if (Object.values(lohn).includes(account as never)) return "personal";
+  // Sachbezug und steuerfreier Fahrtkostenzuschuss aus dem Lohn (#3052) sind Teil des Personalaufwands
+  if (account === sachbezug.sachzuwendungen || account === sachbezug.sachzuwendungenGgf || account === sachbezug.fahrtkosten) return "personal";
   // Aufwand je Kategorie; Anlagegut und Einfuhrumsatzsteuer oben bzw. ohne Wirkung
   for (const [kategorie, konten] of Object.entries(EXPENSE_CATEGORIES) as [ExpenseCategory, (typeof EXPENSE_CATEGORIES)[ExpenseCategory]][]) {
     if (!hatEigenschaft(kategorie, "aufwand")) continue;
@@ -207,7 +216,7 @@ export function istAusbuchung(kontenrahmen: Kontenrahmen, zeilen: readonly { acc
  * Ob ein Erfolgskonto keine Zeile der EÜR hat: Eine Buchung darauf fiele aus der EÜR. Die freie Buchung und der Import lehnen
  * es deshalb im Einzelunternehmen und in der GbR ab (#2650). Ein eigenes Konto (#270) hat die Zeile seiner Elternkategorie.
  */
-export function ohneEuerZeile(kontenrahmen: Kontenrahmen, account: string, eigene: ReadonlyMap<string, ExpenseCategory> = new Map()): boolean {
+export function ohneEuerZeile(kontenrahmen: Kontenrahmen, account: string, eigene: ReadonlyMap<string, OwnAccountParent> = new Map()): boolean {
   return erfolgskonto(kontenrahmen, account) && euerZuordnung(kontenrahmen, resolveOwnAccount(kontenrahmen, account, eigene)) === null;
 }
 
@@ -222,7 +231,7 @@ const erfolgskonto = (kontenrahmen: Kontenrahmen, account: string) => /^\d{4}$/.
 export function kontenOhneEuerZeile(
   kontenrahmen: Kontenrahmen,
   zeilen: readonly { account: string }[],
-  eigene: ReadonlyMap<string, ExpenseCategory> = new Map(),
+  eigene: ReadonlyMap<string, OwnAccountParent> = new Map(),
 ): string[] {
   if (istAusbuchung(kontenrahmen, zeilen)) return [];
   return [...new Set(zeilen.map((z) => z.account).filter((account) => ohneEuerZeile(kontenrahmen, account, eigene)))];

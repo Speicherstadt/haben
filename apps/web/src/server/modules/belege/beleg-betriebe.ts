@@ -69,7 +69,7 @@ export function anteileGegenBetriebe(
 /**
  * Was bei Positionen in mehreren Betrieben gegen das Buchen spricht (nur mit `anteile`, wirksameAnteile): ein abweichender Anteil am Beleg
  * oder Satz gilt für alle Positionen und damit für alle Betriebe nicht; und ein Satz mit Positionen mit und ohne Abzug
- * trägt jede Zeile einzeln, was § 13b, geparkte Vorsteuer, erstattetes Bezahltes und die Abrechnung nicht können (docs/belege.md).
+ * trägt jede Zeile einzeln, was § 13b, geparkte Vorsteuer, erstattetes Bezahltes und die Abrechnung nicht können (docs/belege-buchen.md).
  */
 export function betriebeVorsteuerHinweise(
   doc: { vorsteuerAnteil: number | null; reverseCharge: string | null; erstattetBezahltes: boolean; abrechnung: unknown },

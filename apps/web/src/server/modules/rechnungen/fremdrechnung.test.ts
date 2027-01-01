@@ -6,6 +6,7 @@ import { pdfWithXml } from "../../test-pdf.ts";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { pdfOf } from "../../test-erzeugtes-pdf.ts";
+import { today as heute } from "../../today.ts";
 
 /**
  * Ausgangsrechnung aus einem Fremdsystem übernehmen (#660): fremde Nummer und Original-PDF bleiben, gebucht wird wie beim
@@ -299,6 +300,36 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     expect(await sql`select note from invoices where id = ${id}`).toEqual([{ note: expect.stringContaining("Gutschrift") }]);
   }, 30_000);
 
+  it("liest die Referenzen der E-Rechnung mit; was die eigenen Felder nicht annähmen, bleibt nur in der Datei (#688)", async () => {
+    await company("SKR03", "soll");
+    const contactId = await customer();
+    const draft = await invoices.createDraft(actor, {
+      ...(await invoices.newDraftDefaults("2026-09-15")),
+      ...{ contactId, buyerOrderReference: "PO-77812", despatchAdviceReference: "LS-0815", projectReference: "P-4711", contractReference: "RV-7" },
+      ...{ receivingAdviceReference: "WE-99", tenderReference: "VG-3", invoicedObjectIdentifier: "DE0001234567", invoicedObjectScheme: "AVE" },
+      buyerAccountingReference: "4200",
+      lines: [{ description: "Wartung", quantity: 1000, unit: "Psch.", unitPrice: 10_000, taxRate: 1900 }],
+    });
+    const own = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const uebernommen = async (number: string, xml: string) => {
+      const file = { bytes: pdfWithXml(xml.replace(own.number!, number)), filename: `${number}.pdf`, mimeType: "application/pdf" };
+      const proposal = await foreign.foreignInvoiceProposal(file);
+      const { id } = await foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, file, kleinunternehmerStand);
+      return (await invoices.getInvoice(id))!.invoice;
+    };
+    const alle = {
+      ...{ buyerOrderReference: "PO-77812", despatchAdviceReference: "LS-0815", projectReference: "P-4711", contractReference: "RV-7" },
+      ...{ receivingAdviceReference: "WE-99", tenderReference: "VG-3", invoicedObjectIdentifier: "DE0001234567", invoicedObjectScheme: "AVE" },
+      buyerAccountingReference: "4200",
+    };
+    expect(await uebernommen("FS-1", own.xml!)).toMatchObject(alle);
+    const krumm = own.xml!.replace("RV-7", "x".repeat(101)).replace(">AVE<", ">QQQ<").replace("P-4711", " ");
+    expect(krumm).toContain("QQQ");
+    expect(await uebernommen("FS-2", krumm)).toMatchObject({ ...alle, contractReference: null, invoicedObjectScheme: null, projectReference: null });
+    // Ein Zeichen ohne Glyphe bräche das PDF jedes späteren Stornos ab, und ändern ließe sich die Nummer nicht mehr
+    expect(await uebernommen("FS-3", own.xml!.replace("RV-7", "RV-7 ✅"))).toMatchObject({ ...alle, contractReference: null });
+  }, 30_000);
+
   it("lehnt ab, was nicht stimmt: Steuer nicht centgenau, kein PDF, Fälligkeit vor Rechnungsdatum, unbekannter Steuersatz, fehlende USt-IdNr.", async () => {
     await company("SKR03", "soll");
     const contactId = await customer();
@@ -514,7 +545,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     const plain = await foreign.foreignInvoiceProposal({ bytes: pdf, filename: "re.pdf", mimeType: "application/pdf" });
     expect(plain).toMatchObject({ from: null, number: "", taxes: [], contactId: null });
     expect(plain.warnings).toHaveLength(1);
-    // Eine reine XML ist kein Original-PDF: abgelehnt, es entsteht keine zweite Rechnung
+    // Dieselbe Rechnung als reine XML: die Nummer ist vergeben, es entsteht keine zweite Rechnung
     await expect(
       foreign.adoptForeignInvoiceFile(
         actor,
@@ -522,7 +553,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
         { bytes: new TextEncoder().encode(xml), filename: "re.xml", mimeType: "application/xml" },
         kleinunternehmerStand,
       ),
-    ).rejects.toThrow(/PDF/);
+    ).rejects.toThrow(/gibt es in Haben schon/);
     expect(await sql`select 1 from invoices`).toHaveLength(1);
   }, 30_000);
   it("lehnt ab, was beim Festschreiben einer eigenen Rechnung auch scheitert: negativer Betrag, Steuerzeichen in der Nummer (Schrägstrich geht, #3491), Zahlungsziel, Rundung je Satz", async () => {
@@ -568,7 +599,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
 
     // Kleinunternehmer: Umsatzgrenze wie beim Festschreiben
     await sql`update company set kleinunternehmer = true, versteuerung = 'ist' where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     await expect(
       foreign.adoptForeignInvoice(
         actor,
@@ -591,7 +622,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     await company("SKR03", "ist");
     const contactId = await customer();
     await sql`update company set kleinunternehmer = true where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     const verkauf = (number: string, assetDisposal: boolean) =>
       input(contactId, {
         number,
@@ -611,7 +642,7 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     await company("SKR03", "ist");
     const contactId = await customer();
     await sql`update company set kleinunternehmer = true where id = 1`;
-    const year = new Date().getFullYear();
+    const year = Number(heute().slice(0, 4));
     const big = input(contactId, {
       number: "K2",
       issueDate: `${year}-01-10`,
@@ -834,8 +865,8 @@ describe.skipIf(!testDatabaseUrl)("Fremde Ausgangsrechnung übernehmen (Postgres
     const file = { bytes: new TextEncoder().encode(split), filename: "re.xml", mimeType: "application/xml" };
     const proposal = await foreign.foreignInvoiceProposal(file);
     expect(proposal.taxes).toEqual([{ rate: 1900, net: 10_000, tax: 1_900 }]);
-    // Die E-Rechnung passt zu den Angaben; abgelehnt wird erst, dass eine reine XML kein Original-PDF ist
-    await expect(foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, file, kleinunternehmerStand)).rejects.toThrow(/PDF/);
+    // Die E-Rechnung passt zu den Angaben; die eigene Rechnung mit dieser Nummer gibt es aber schon
+    await expect(foreign.adoptForeignInvoiceFile(actor, { ...proposal, contactId }, file, kleinunternehmerStand)).rejects.toThrow(/gibt es in Haben schon/);
   }, 30_000);
 
   it("schlägt für einen Kleinunternehmer nur die Behandlung nach § 19 vor", async () => {

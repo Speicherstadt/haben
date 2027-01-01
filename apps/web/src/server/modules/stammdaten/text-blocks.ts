@@ -32,12 +32,10 @@ export const textBlockInputSchema = z.object({
 
 export type TextBlockInput = z.input<typeof textBlockInputSchema>;
 
-/** Was gegen den Standard spricht: Ein Standard gilt für alle Kunden, und der Lieferschein hat nur einen Hinweis (Fußtext) */
+/** Was gegen den Standard spricht: Er gilt für alle Kunden, und ein Markenprofil gibt es nur an ihm */
 function standardProblem(values: z.output<typeof textBlockInputSchema>): string | null {
   if (!values.standardFuer) return values.letterheadProfileId ? "Ein Markenprofil passt nur zu einem Standard; wähle zuerst, wofür er gilt." : null;
   if (values.contactId) return "Ein Standard gilt für alle Kunden; ein Baustein für einen Kunden kann kein Standard sein.";
-  if (values.standardFuer === "lieferschein" && values.kind === "kopf")
-    return "Der Lieferschein hat nur einen Hinweis; als Standard geht dort nur ein Fußtext.";
   return null;
 }
 
@@ -110,15 +108,23 @@ export async function createTextBlock(actor: string, input: TextBlockInput): Pro
 
 /**
  * createTextBlock in der Transaktion des Aufrufers. `uebernommen`: aus einer anderen Instanz (#488); die Zuordnung bestand
- * dort schon und bleibt wie bei updateTextBlock, auch wenn der Kontakt inzwischen kein Kunde mehr ist
+ * dort schon und bleibt wie bei updateTextBlock, auch wenn der Kontakt inzwischen kein Kunde mehr ist. `sevdeskId`: Kennung
+ * der Vorlage in sevDesk (#3775)
  */
-export async function insertTextBlock(tx: Tx, input: TextBlockInput, { uebernommen = false }: { uebernommen?: boolean } = {}): Promise<TextBlock> {
+export async function insertTextBlock(
+  tx: Tx,
+  input: TextBlockInput,
+  { uebernommen = false, sevdeskId = null }: { uebernommen?: boolean; sevdeskId?: string | null } = {},
+): Promise<TextBlock> {
   const values = textBlockInputSchema.parse(input);
   if (!uebernommen) await checkContact(tx, values.contactId);
   else if (values.contactId && (await tx.select({ id: schema.contacts.id }).from(schema.contacts).where(eq(schema.contacts.id, values.contactId))).length === 0)
     throw new TextBlockError("Kontakt nicht gefunden.");
   await standardAbloesen(tx, values, null);
-  const [row] = await tx.insert(schema.textBlocks).values(values).returning();
+  const [row] = await tx
+    .insert(schema.textBlocks)
+    .values({ ...values, sevdeskId })
+    .returning();
   return row!;
 }
 

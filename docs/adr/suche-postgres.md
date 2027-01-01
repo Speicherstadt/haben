@@ -8,7 +8,7 @@ description: >-
 # Entscheidung: Die Suche bleibt in PostgreSQL
 
 **Status:** umgesetzt mit dem Pull Request zu [#1051](https://github.com/Speicherstadt/haben/issues/1051).
-**Bezug:** [Schnellsuche](../architektur.md#schnellsuche), [Suchen](../suche.md), [#617](https://github.com/Speicherstadt/haben/issues/617) (Technik der Schnellsuche), [#1038](https://github.com/Speicherstadt/haben/pull/1038) (erste Messwerte), [#2075](https://github.com/Speicherstadt/haben/issues/2075) (Positionen und Texte), [#2160](https://github.com/Speicherstadt/haben/issues/2160) (Textebene der PDFs).
+**Bezug:** [Schnellsuche](../architektur-suche.md#schnellsuche), [Suchen](../suche.md), [#617](https://github.com/Speicherstadt/haben/issues/617) (Technik der Schnellsuche), [#1038](https://github.com/Speicherstadt/haben/pull/1038) (erste Messwerte), [#2075](https://github.com/Speicherstadt/haben/issues/2075) (Positionen und Texte), [#2160](https://github.com/Speicherstadt/haben/issues/2160) (Textebene der PDFs).
 
 **Anlass:** Mit jedem neuen Bereich kam die Frage, ob ein eigener Suchdienst (Elasticsearch, Meilisearch, Typesense, Redis Search o. Ä.) besser wäre.
 
@@ -16,6 +16,7 @@ description: >-
 
 - **Kein eigener Suchdienst.** Die Schnellsuche fragt die Tabellen selbst ab: Trigramm-Indizes (`pg_trgm`) über `haben_unaccent` für Text, btree-Indizes für Betrag und Datum. Ein Suchdienst bräuchte eine Kopie der Finanz- und Personendaten außerhalb der gesperrten Datenbank. Diese Kopie kann vom Stand der Datenbank abweichen (GoBD), braucht eigene Rechte für die Steuerberatung, eigenes Backup und eigene Verschlüsselung, und auf einem kleinen Server stünde sie neben PostgreSQL im Wettbewerb um dieselben Kerne. Auch eine Erweiterung wie ParadeDB (`pg_search`) kommt nicht in Frage: Sie steckt nicht im offiziellen Image, Haben müsste je Version von PostgreSQL ein eigenes bauen (#617).
 - **Ziel:** p95 unter 100 ms je Eingabe mit den Mengen aus #617 und #1038: 5.000 Kontakte, 10.000 Rechnungen mit je drei Positionen, 2.000 Angebote, 20.000 Belege mit Positionen, 100.000 Bankumsätze und 100.000 Buchungen. Gemessen wird allein und mit zwei Nutzern gleichzeitig.
+- **Nächtliche Prüfung** (Nachtrag, 28.12.2026, #4071): Damit das Ergebnis nicht am Tempo des Runners hängt, misst `search-messung.test.ts` im selben Lauf eine feste Bezugsabfrage ohne Tabellen. Das p95 jeder Eingabe muss unter dem Fünffachen des p50 der Bezugsabfrage bleiben; das sind rund 100 ms, wo die Bezugsabfrage 19 ms braucht. Mit zwei Nutzern läuft auch sie doppelt; auf wenigen Kernen ist die Grenze dort weiter.
 - **Regeln für die Abfragen**, die das Ziel halten:
     - Jede Bedingung trifft einen Index, auch das Datum, wo die Tabelle groß werden kann.
     - Bedingungen über eine andere Tabelle (Ansprechpartner, Positionen, Buchungszeilen) stehen nicht im `OR`, sondern als eigene Abfrage von Ids (`inEinerVon` in `lib/search.ts`). Ein `OR` mit Unterabfrage lässt PostgreSQL jede Zeile der Tabelle lesen und mit `haben_unaccent` prüfen.
@@ -44,4 +45,4 @@ Vorher durchsuchte die Suche keine Positionen; „Objekt Nord“ fand dort also 
 
 Langer Text wie die Textebene der PDFs (#2160) wird zuerst in PostgreSQL gelöst, mit `tsvector`; die Wahl gegenüber Trigrammen hält #2160 in einer eigenen Entscheidung fest ([Entscheidung](suche-pdf-text.md)).
 
-Die Messung wiederholen: siehe [Tests](../entwicklung.md#tests), `HABEN_SUCHMESSUNG`.
+Die Messung wiederholen: siehe [Tests](../entwicklung-tests.md#tests), `HABEN_SUCHMESSUNG`.

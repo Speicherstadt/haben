@@ -1,4 +1,18 @@
-import { formatDecimal, formatEuro, formatTaxRate, isCustomRate, parsePercent, parseTaxRate, type BasisPoints, type Cents } from "@haben/core";
+import {
+  formatDecimal,
+  formatEuro,
+  formatTaxRate,
+  isCustomRate,
+  LAENDER,
+  landName,
+  normalizeUstId,
+  parsePercent,
+  parseTaxRate,
+  ustIdAufbauProblem,
+  ustIdProblem,
+  type BasisPoints,
+  type Cents,
+} from "@haben/core";
 
 /*
  * Ausgelesene Steuersätze (#2805): vom Dezimaltext der KI in Basispunkte, dazu die Hinweise am Beleg, die für die KI-Auslesung
@@ -25,13 +39,15 @@ const NICHT_LESBAR = "Steuersatz nicht lesbar";
 const KEINE_VORSTEUER = "Ausländische Umsatzsteuer, etwa aus Österreich, ist keine Vorsteuer";
 /** Halbsatz im Hinweis zum eigenen Satz; ohne Vorsteuerabzug zeigt das Formular keinen Haken (`hinweiseAmBeleg`) */
 const HAKEN = "; dann setz den Haken unter den Positionen";
+/** Daran erkennt `hinweiseAmBeleg` den Hinweis zu ausländischer Steuer; der Anfang könnte auch in einer Anmerkung der KI stehen */
+const FRAGE_AUSLAND = "Ist das deutsche Umsatzsteuer? Ausländische ist keine Vorsteuer";
 /** Bei § 13b und Erwerb nimmt das Buchen nur 19 und 7 % an, unabhängig vom Datum (taxRatesOn) */
 const DEUTSCHER_SATZ = "Bei § 13b und innergemeinschaftlichem Erwerb gilt der deutsche Satz: Ergänze die Position mit dem Nettobetrag zu 19 oder 7 %";
 /**
- * Ausländische Umsatzsteuer zählt zum Aufwand. Netto eingegeben ließe der Wechsel auf 0 % die Steuer als Rest stehen, und an
- * der gelesenen Steuer ohne Position hält das Buchen an (Belegseite, „Satz ohne Position“).
+ * Ausländische Umsatzsteuer und Versicherungsteuer (#4478) zählen zum Aufwand. Netto eingegeben ließe der Wechsel auf 0 %
+ * die Steuer als Rest stehen, und an der gelesenen Steuer ohne Position hält das Buchen an (Belegseite, „Satz ohne Position“).
  */
-const bruttoNull = (saetze: readonly string[]) =>
+export const bruttoNull = (saetze: readonly string[]) =>
   `Stell „Beträge“ auf „Brutto“, wähle den Satz 0 % und entferne in den Summen die ${saetze.length > 1 ? "Zeilen" : "Zeile"} zu ${saetze.join(" und ")}`;
 
 const prozentAus = (text: string) => (text.length > MAX_ZEICHEN ? null : parsePercent(text));
@@ -73,13 +89,15 @@ export function satzFehltHinweis({ steuersatz, net, tax }: ZeileOhneSatz, betrag
 /** Satz im Hinweistext, mit gewöhnlichem Leerzeichen wie in den übrigen Hinweisen der Auslesung: 490 → „4,9 %“ */
 export const satzText = (rate: BasisPoints): string => formatTaxRate(rate).replace("\u00a0", " ");
 
+type SatzBetrag = { taxRate: BasisPoints; tax: Cents };
+
 /**
  * Hinweis zu eigenen Sätzen (#696), also solchen, die am Tag der Leistung (`date`) keine Vorgabe waren (§ 27 Abs. 1 UStG);
  * null ohne einen. Er verspricht nur, was customRateProblem beim Buchen zulässt: die Bestätigung nach § 24 UStG für einen
  * Satz und nur in Euro.
  */
-export function eigenerSatzHinweis(rates: readonly BasisPoints[], date: string, currency: string): string | null {
-  const eigene = [...new Set(rates.filter((rate) => isCustomRate(rate, date)))];
+function eigenerSatzHinweis(amounts: readonly SatzBetrag[], date: string, currency: string): string | null {
+  const eigene = [...new Set(amounts.map((a) => a.taxRate).filter((rate) => isCustomRate(rate, date)))];
   if (eigene.length === 0) return null;
   const saetze = eigene.map(formatTaxRate);
   if (currency !== "EUR") return `${saetze.join(" und ")}: Ausländische Umsatzsteuer ist keine Vorsteuer. ${bruttoNull(saetze)}`;
@@ -90,8 +108,61 @@ export function eigenerSatzHinweis(rates: readonly BasisPoints[], date: string, 
   return `${saetze.join(" und ")}: ${bestaetigen}. ${KEINE_VORSTEUER}: ${bruttoNull(saetze)}`;
 }
 
-/** Die Hinweise der Auslesung, wie sie am Beleg stehen: ohne den zum Kurs, wenn es ihn gibt, und ohne Vorsteuerabzug ohne den Haken § 24 */
-export function hinweiseAmBeleg(fields: { currency: string; warnings: readonly string[] }, mitKurs: boolean, vorsteuerAbzug: boolean): string[] {
-  const hinweise = mitKurs ? fields.warnings.filter((w) => !w.startsWith(`Währung ${fields.currency}`)) : fields.warnings;
-  return hinweise.map((w) => (vorsteuerAbzug ? w : w.replace(HAKEN, "")));
+/** USt-IdNr. und Ländercode der Anschrift, wie gelesen */
+export interface Rechnungssteller {
+  ustId: string;
+  land: string | null | undefined;
+}
+
+/** Wo das Kennzeichen der USt-IdNr. vom Ländercode abweicht: Griechenland und Nordirland, nach der Übersicht des BZSt (zm.ts in @haben/core) */
+const LAND_ZUM_KENNZEICHEN: Readonly<Record<string, string>> = { EL: "GR", XI: "GB" };
+
+/**
+ * Sitz als Ländercode: laut USt-IdNr., sonst laut Anschrift; null, wenn beide kein Land nennen. Eine ausländische USt-IdNr.
+ * zählt nur mit dem Aufbau ihres Mitgliedstaats (wie in igErwerbIssues), sonst käme „HRB 12345“ aus Kroatien.
+ */
+function sitzland({ ustId, land }: Rechnungssteller): string | null {
+  const nummer = normalizeUstId(ustId);
+  if (/^DE\d/.test(nummer)) return "DE";
+  if ((ustIdProblem(nummer, "L") ?? ustIdAufbauProblem(nummer)) === null) {
+    const kennzeichen = nummer.slice(0, 2);
+    return LAND_ZUM_KENNZEICHEN[kennzeichen] ?? kennzeichen;
+  }
+  const code = land?.trim().toUpperCase() ?? "";
+  return (LAENDER as readonly string[]).includes(code) ? code : null;
+}
+
+/**
+ * Hinweis zu ausgewiesener Steuer mit einem deutschen Satz von einem Rechnungssteller im Ausland (#4480): 19 % gelten auch in
+ * Zypern, 7 % sind auf den Kanaren IGIC, und Vorsteuer ist nur nach dem deutschen UStG geschuldete Steuer (UStAE 15.2 Abs. 1
+ * Satz 3). Nur eine Frage, denn auch ausländische Unternehmer weisen zu Recht deutsche Umsatzsteuer aus; mit deutscher
+ * USt-IdNr. entfällt er. Die übrigen Sätze nennt `eigenerSatzHinweis`.
+ */
+function auslandssteuerHinweis(amounts: readonly SatzBetrag[], date: string, rechnungssteller: Rechnungssteller): string | null {
+  const land = sitzland(rechnungssteller);
+  if (land === null || land === "DE") return null;
+  const deutsche = amounts.filter((a) => a.tax !== 0 && a.taxRate !== 0 && !isCustomRate(a.taxRate, date));
+  if (deutsche.length === 0) return null;
+  const saetze = [...new Set(deutsche.map((a) => formatTaxRate(a.taxRate)))];
+  return `Rechnungssteller im Ausland (${landName(land)}): ${FRAGE_AUSLAND}: ${bruttoNull(saetze)}`;
+}
+
+/** Die Hinweise zu den gelesenen Sätzen am Tag der Leistung (`date`), für KI-Auslesung und E-Rechnung gleich */
+export function satzHinweise(amounts: readonly SatzBetrag[], date: string, currency: string, rechnungssteller: Rechnungssteller): string[] {
+  return [eigenerSatzHinweis(amounts, date, currency), auslandssteuerHinweis(amounts, date, rechnungssteller)].filter((h) => h !== null);
+}
+
+/**
+ * Die Hinweise der Auslesung, wie sie am Beleg stehen: ohne den zum Kurs, wenn es ihn gibt, und ohne Vorsteuerabzug ohne den
+ * Haken § 24. `selbstGeschuldet`: Am Beleg ist § 13b oder Erwerb gewählt, dort lässt sich der Rat zu 0 % nicht buchen.
+ */
+export function hinweiseAmBeleg(
+  fields: { currency: string; warnings: readonly string[] },
+  mitKurs: boolean,
+  vorsteuerAbzug: boolean,
+  selbstGeschuldet = false,
+): string[] {
+  return fields.warnings
+    .filter((w) => !(mitKurs && w.startsWith(`Währung ${fields.currency}`)) && !(selbstGeschuldet && w.includes(FRAGE_AUSLAND)))
+    .map((w) => (vorsteuerAbzug ? w : w.replace(HAKEN, "")));
 }

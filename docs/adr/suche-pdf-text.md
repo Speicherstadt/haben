@@ -51,8 +51,12 @@ Die übrigen Eingaben aus [Die Suche bleibt in PostgreSQL](suche-postgres.md) bl
 - Die Fundstelle zeigt ein Stück um die ganze Eingabe oder, wo sie so nicht steht, um ihr erstes Wort.
 - Neu bewerten, wenn Teilwörter im PDF ausdrücklich gewünscht werden oder p95 mit den Mengen aus #617 über 100 ms steigt.
 
-Die Messung wiederholen: siehe [Tests](../entwicklung.md#tests), `HABEN_SUCHMESSUNG`. Den Vergleich der drei Indizes gibt es nicht als Test; er ist mit diesem Pull Request einmal gelaufen.
+Die Messung wiederholen: siehe [Tests](../entwicklung-tests.md#tests), `HABEN_SUCHMESSUNG`. Den Vergleich der drei Indizes gibt es nicht als Test; er ist mit diesem Pull Request einmal gelaufen.
 
 ## Ergänzung zu [#3384](https://github.com/Speicherstadt/haben/issues/3384)
 
 Bei Fremdrechnungen gibt es keinen Archivbeleg. Deshalb verweist `file_texts.invoice_id` direkt auf die Rechnung. Haben liest das Original nach der Buchung aus. Der bestehende Job `document_texts` holt ältere Fremdrechnungen nach.
+
+## Ergänzung zu [#1685](https://github.com/Speicherstadt/haben/issues/1685)
+
+Den OCR-Text aus dem API-Upload speichert Haben mit der Herkunft `api-ocr`. Er lässt sich nicht aus der Datei neu erzeugen, deshalb ersetzt die Textebene ihn nie. Für die KI-Auslesung geht der Text der Datei trotzdem vor.

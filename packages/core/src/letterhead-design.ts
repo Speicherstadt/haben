@@ -80,11 +80,15 @@ export interface LetterheadOptions {
   logoPosition: LogoPosition;
   foldMarks: boolean;
   giroCode: boolean;
+  /** Zweiter QR-Code mit dem Zahlungslink (#1912), sobald in den Firmendaten einer steht */
+  paymentLink: boolean;
   customerNumber: boolean;
   /** Spalte Art.-Nr., sobald eine Position eine Nummer hat; im XML (BT-155) steht sie unabhängig davon */
   itemNumber: boolean;
   /** Spalte USt je Position; bei mehreren Steuersätzen bleibt sie stehen, siehe showsVatColumn */
   vatColumn: boolean;
+  /** Feld „Datum, Unterschrift“ auf dem Lieferschein */
+  receiptConfirmation: boolean;
   /** Eigene Spalten der Fußzeile mit Platzhaltern; null = noch nie welche gespeichert */
   footerColumns: string[] | null;
   /**
@@ -113,7 +117,7 @@ export interface LetterheadDesign extends LetterheadOptions {
   footerCustom: boolean;
   footerAlignValues: boolean;
   layouts: LayoutAssignment;
-  /** Gewählte Optionen je eingebautem Layout, etwa { atelier: { fuss: "rechts" } }; aufgelöst mit layoutOptionen */
+  /** Gewählte Optionen je Layout (Name im Katalog oder ID eines eigenen), etwa { atelier: { fuss: "rechts" } }; aufgelöst mit layoutOptionen */
   layoutOptions: Record<string, Record<string, string>>;
   /** #RRGGBB */
   accent: string;
@@ -124,9 +128,11 @@ export const DEFAULT_OPTIONS: LetterheadOptions = {
   logoPosition: "rechts",
   foldMarks: true,
   giroCode: true,
+  paymentLink: true,
   customerNumber: true,
   itemNumber: true,
   vatColumn: true,
+  receiptConfirmation: true,
   footerColumns: null,
   legalPosition: "layout",
   footerAlign: "oben",
@@ -178,9 +184,11 @@ export const letterheadDesignInputSchema = z
     logoPosition: z.enum(["links", "mitte", "rechts"]),
     foldMarks: z.boolean(),
     giroCode: z.boolean(),
+    paymentLink: z.boolean(),
     customerNumber: z.boolean(),
     itemNumber: z.boolean(),
     vatColumn: z.boolean(),
+    receiptConfirmation: z.boolean(),
     font: z.enum(["layout", ...Object.keys(LETTERHEAD_FONTS)] as ["layout", ...LetterheadFont[]]),
     accentFromLayout: z.boolean(),
     layoutOptions: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(64))),

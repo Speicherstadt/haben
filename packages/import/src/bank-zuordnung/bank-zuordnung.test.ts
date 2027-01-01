@@ -126,6 +126,37 @@ describe("parseMappedStatement", () => {
     expect(b.transactions.map((t) => t.amount)).toEqual(a.transactions.map((t) => t.amount));
   });
 
+  it("übernimmt ein Minus unter Haben nicht als Eingang, die Zeile steht mit Grund im Hinweis (#4116)", () => {
+    const file = csv("Tag;Text;Soll;Haben\n01.10.2026;A;5,00;\n02.10.2026;B;-5,00;\n03.10.2026;C;;5,00\n04.10.2026;D;;-5,00\n05.10.2026;E;;+5,00\n");
+    const result = parseMappedStatement(file.records, 0, mapping(file, { debit: 2, credit: 3, purpose: 1 }));
+    expect(result.rows.map((r) => r.transaction?.amount ?? null)).toEqual([-500, -500, 500, null, 500]);
+    const grund = "Unter „Haben“ steht „-5,00“ mit Minus; ob das ein Storno ist, sagt die Datei nicht (Doku: Richtung und Vorzeichen).";
+    expect(result.rows[3]!.errors).toEqual([grund]);
+    expect(result.statement!.warnings).toEqual([`Zeile 5 nicht übernommen: ${grund}`]);
+  });
+
+  it.each([
+    ["5,00-", "de"],
+    ["\u22125,00 €", "de"],
+    ["-1.234,56", "de"],
+    ["-1,234.56", "en"],
+  ] as const)("erkennt das Minus unter Haben auch als „%s“ (%s)", (betrag, format) => {
+    const file = csv(`Datum;Soll;Haben\n01.10.2026;1;\n02.10.2026;;${betrag}\n03.10.2026;0;${betrag}\n04.10.2026;1;${betrag}\n`);
+    const { rows } = parseMappedStatement(file.records, 0, mapping(file, { debit: 1, credit: 2 }, format));
+    expect(rows.map((r) => r.transaction?.amount ?? null)).toEqual([-100, null, null, null]);
+    for (const row of rows.slice(1, 3)) expect(row.errors).toEqual([expect.stringMatching(/^Unter „Haben“ steht „.+“ mit Minus;/)]);
+    expect(rows[3]!.errors).toEqual(["Soll und Haben sind beide gefüllt."]);
+  });
+
+  it("eine Null mit Minus unter Haben zählt wie eine leere Spalte", () => {
+    const file = csv("Datum;Soll;Haben\n01.10.2026;5,00;-0,00\n02.10.2026;;-0,00\n");
+    const { rows } = parseMappedStatement(file.records, 0, mapping(file, { debit: 1, credit: 2 }));
+    expect(rows.map((r) => [r.transaction?.amount ?? null, r.errors])).toEqual([
+      [-500, []],
+      [null, ["Der Betrag ist 0,00 €."]],
+    ]);
+  });
+
   it("meldet Zeilen mit Soll und Haben zugleich, ohne Betrag oder mit kaputtem Datum und übernimmt sie nicht", () => {
     const file = csv("Datum;Soll;Haben\n01.10.2026;5,00;6,00\n02.10.2026;;\n31.02.2026;1,00;\n03.10.2026;1,00;\n");
     const result = parseMappedStatement(file.records, 0, mapping(file, { debit: 1, credit: 2 }));
@@ -137,6 +168,23 @@ describe("parseMappedStatement", () => {
     ]);
     expect(result.statement!.transactions).toHaveLength(1);
     expect(result.statement!.warnings).toHaveLength(3);
+  });
+
+  it("hält die Hinweise bei vielen fehlerhaften Zeilen und langen Zellen kurz", () => {
+    const lang = "x".repeat(50_000);
+    const kopf = ["Tag", "Wert", "Betrag", "Währung", "Richtung"];
+    const kaputt = Array.from({ length: 5_000 }, (_, i) => ({ line: i + 3, cells: [lang, lang, lang, lang, lang] }));
+    const { rows, statement } = parseMappedStatement([{ line: 1, cells: kopf }, { line: 2, cells: ["01.10.2026", "", "1,00", "", "H"] }, ...kaputt], 0, {
+      header: kopf,
+      columns: { bookingDate: 0, valueDate: 1, amount: 2, currency: 3, direction: 4 },
+      amountFormat: "de",
+    });
+    expect(rows).toHaveLength(5_001);
+    expect(rows[1]!.errors.join(" ")).toContain(`Buchungstag „${"x".repeat(100)}…“ ist kein Datum.`);
+    expect(statement!.warnings).toHaveLength(101);
+    expect(statement!.warnings[0]).toMatch(/^Zeile 3 nicht übernommen: /);
+    expect(statement!.warnings.at(-1)).toBe("4900 weitere Zeilen nicht übernommen.");
+    expect(statement!.warnings.join("").length).toBeLessThan(100_000);
   });
 
   it("liest englische Beträge nur mit Zahlenformat en, und schlägt es vor", () => {

@@ -14,7 +14,7 @@ aufgebaut ist, steht unter [Issues schreiben](https://haben.app/mitwirken.html#i
 gehen auf [Discord](https://discord.gg/CT2GQytSYH).
 
 **Keine echten Belegdaten, Steuernummern, IBANs oder Zugangsdaten** in Issues, auf Discord, in Screenshots oder Logs. Sicherheitslücken
-bitte privat melden, siehe [SECURITY.md](SECURITY.md).
+bitte nie als Issue, der Weg steht in [SECURITY.md](SECURITY.md).
 
 ## Etwas übernehmen
 
@@ -65,7 +65,7 @@ Lokal in zwei Stufen: vor dem ersten Push einmal lint, typecheck, alle Tests mit
 was die neuen Commits treffen; die volle Suite prüft die CI. Stufen und Befehle stehen unter
 [Mitwirken](https://haben.app/mitwirken.html). Die Tests leeren ihre Datenbanken; nie auf einen Server mit
 echten Daten zeigen lassen. Ohne Bun auf dem Rechner laufen dieselben Prüfungen im Dev-Container, siehe
-[Prüfungen ohne Bun auf dem Rechner](https://haben.app/entwicklung.html#prüfungen-ohne-bun-auf-dem-rechner).
+[Prüfungen ohne Bun auf dem Rechner](https://haben.app/entwicklung-umgebung.html#prüfungen-ohne-bun-auf-dem-rechner).
 
 ## Lizenz
 

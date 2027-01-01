@@ -1,4 +1,4 @@
-import { batchSchema } from "@haben/import";
+import { externalBatchSchema } from "@haben/import";
 import { z } from "zod";
 import { externalSources, importExternalBatch } from "../bank/index.ts";
 import { fail, ok, type ApiRequest, type ApiResult } from "./http.ts";
@@ -11,7 +11,7 @@ import { CENTS, isoDate, requestSchemas, responseSchemas, timestamp } from "./sc
  * Speichern und Abrufstand macht das Modul bank (externe-quellen.ts).
  */
 
-batchSchema.register(requestSchemas, { id: "BankImport" });
+externalBatchSchema.register(requestSchemas, { id: "BankImport" });
 
 export const bankImportResultSchema = z
   .object({

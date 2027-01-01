@@ -206,8 +206,8 @@ describe.skipIf(!testDatabaseUrl)("Belege: wartend auf den Umrechnungskurs (Post
     const id = await beleg(eingabe("ig_erwerb"));
     await documents.bookDocument(actor, id);
     expect((await stand(id)).status).toBe("wartend");
-    // Inzwischen Kleinunternehmer: Den Erwerb bucht Haben dann nicht (Erwerbsschwelle, § 1a Abs. 3 UStG)
-    await sql`update company set kleinunternehmer = true`;
+    // Inzwischen nur steuerfreie Umsätze: Den Erwerb bucht Haben dann nicht (Erwerbsschwelle, § 1a Abs. 3 UStG)
+    await sql`update company set ohne_vorsteuerabzug = true`;
 
     await stammdaten.storeExchangeRates(actor, [NOVEMBER], "bmf");
     expect(await documents.applyPublishedRates(actor)).toBe(1);

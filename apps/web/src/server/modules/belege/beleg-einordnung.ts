@@ -22,13 +22,13 @@ export const belegEinordnungSchema = {
     .boolean()
     .default(false)
     .describe(
-      "true, wenn der genannte Betrag erst künftig fällig wird (Abschlag, Rate, Vorschreibung, Vorauszahlung) und das Dokument keine Leistung abrechnet: Vertragsbestätigung, Willkommensschreiben; sonst false",
+      "true, wenn der genannte Betrag erst künftig fällig wird (Abschlag, Rate, Vorschreibung, Vorauszahlung) und das Dokument keine Leistung abrechnet: Vertragsbestätigung, Willkommensschreiben; sonst false, auch bei der Beitragsrechnung einer Versicherung",
     ),
   abschlagszahlung: z
     .boolean()
     .default(false)
     .describe(
-      "true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt, auch als Abschlagsplan mit ausgewiesener Steuer oder als Anschreiben zum ersten Abschlag; false, wenn es eine erbrachte Leistung abrechnet oder eine Ratenzahlung über eine erbrachte Lieferung ist; bei einer Zeitraum-Abrechnung (abrechnung) löst das Feld den Hinweis nicht aus, auch wenn sie künftige Abschläge nennt",
+      "true, wenn das Dokument einen Abschlag oder eine Vorauszahlung auf eine noch nicht erbrachte Leistung nennt oder ankündigt, auch als Abschlagsplan mit ausgewiesener Steuer oder als Anschreiben zum ersten Abschlag; false, wenn es eine erbrachte Leistung abrechnet, eine Ratenzahlung über eine erbrachte Lieferung oder die Beitragsrechnung einer Versicherung ist; bei einer Zeitraum-Abrechnung (abrechnung) löst das Feld den Hinweis nicht aus, auch wenn sie künftige Abschläge nennt",
     ),
   vertragsnummer: z
     .array(z.string())

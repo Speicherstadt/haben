@@ -1,5 +1,14 @@
 /** Texte zum Postfach für Belege, ohne Serverfunktionen, damit Tests sie laden können */
 
+const mails = (n: number) => `${n} ${n === 1 ? "Mail" : "Mails"}`;
+
+/** Was der Abruf ungelesen im Postfach ließ, als Sätze mit Leerzeichen davor; leer, wenn nichts */
+export const ungelesenText = ({ rejected, withoutReceipt = 0 }: { rejected: number; withoutReceipt?: number }) =>
+  [
+    rejected ? ` ${mails(rejected)} nicht freigegebener Absender ungelesen gelassen.` : "",
+    withoutReceipt ? ` ${mails(withoutReceipt)} ohne möglichen Beleg ungelesen gelassen.` : "",
+  ].join("");
+
 /** Was „Jetzt abrufen“ meldet; Mails nicht freigegebener Absender und Mails ohne möglichen Beleg bleiben ungelesen und zählen nur als Hinweis */
 export function abrufText(r: {
   messages: number;
@@ -10,11 +19,7 @@ export function abrufText(r: {
   withoutReceipt?: number;
   outgoing?: number;
 }): string {
-  const mails = (n: number) => `${n} ${n === 1 ? "Mail" : "Mails"}`;
-  const ungelesen = [
-    r.rejected ? ` ${mails(r.rejected)} nicht freigegebener Absender ungelesen gelassen.` : "",
-    r.withoutReceipt ? ` ${mails(r.withoutReceipt)} ohne möglichen Beleg ungelesen gelassen.` : "",
-  ].join("");
+  const ungelesen = ungelesenText(r);
   if (r.messages === 0) return `Keine neuen Mails.${ungelesen}`;
   const teile = [
     `${r.documents} neue Belege`,

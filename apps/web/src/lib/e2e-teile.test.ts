@@ -147,6 +147,8 @@ describe("E2E-Teile", () => {
     const voll = readFileSync(new URL("../../../../.github/workflows/ci-voll.yml", import.meta.url), "utf8");
     for (const teil of Object.keys(NACHTLAUF_TEILE)) expect(voll, teil).toContain(`E2E_TEIL: ${teil}`);
     expect(voll).toContain('E2E_VOLL: "1"');
+    // Alle Kombinationen (e2e/nacht.ts) laufen in der Barrierefreiheit und in jedem Teil des Nachtlaufs
+    expect(voll.match(/E2E_NACHT: "1"/g)).toHaveLength(2);
     // Der vorab übersetzte Server läuft durch dieselben Teile und die SSO-Specs, sonst fielen Projekte still heraus
     expect(voll).toContain(`teil: [${matrixTeile().join(", ")}, sso]`);
     expect(voll).toContain(`format('{0}/${anzahl}', matrix.teil)`);
@@ -208,7 +210,7 @@ describe("Schätzung eines Teils (e2e/zuschnitt.ts)", () => {
     projekte: { rechnungen: messung(20), "rechnungen-kontakte": messung(100), gmbh: messung(50), steuerbefreiung: messung(80), "ohne-daten": messung(80, 40) },
     mitDaten: {},
   };
-  const leer = { "mit-daten": [], "mit-daten-2": [], "mit-daten-3": [], "mit-daten-4": [] };
+  const leer = { "mit-daten": [], "mit-daten-2": [], "mit-daten-3": [], "mit-daten-4": [], "mit-daten-5": [] };
 
   it("teilt eine Messung in so viele Stränge, wie Tests gleichzeitig liefen, höchstens vier", () => {
     expect(straenge(messung(100))).toEqual([100]);

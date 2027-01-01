@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { altbestandSchreiben, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 
 // Keine KI-Auslesung im Test
 vi.mock("../belege/extraction.ts", async (importOriginal) => ({
@@ -104,7 +104,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresarchiv mit Belegpositionen (Postgres)",
     const altbestand = async (supplier: string, extra: Record<string, unknown>) => {
       const id = await entwurf(supplier, extra);
       await sql`delete from document_splits where document_id = ${id}`;
-      await sql`update documents set category = 'telefon', private_share = 40 where id = ${id}`;
+      await altbestandSchreiben(sql, (tx) => tx`update documents set category = 'telefon', private_share = 40 where id = ${id}`);
     };
     await altbestand("Altbestand KG", { positions: [{ category: "telefon", taxRate: 1900, net: 10_000 }] });
     await altbestand("Altbestand Overseas", {

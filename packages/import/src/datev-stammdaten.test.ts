@@ -35,6 +35,12 @@ describe("isDatevStammdaten", () => {
 });
 
 describe("parseDatevStammdaten", () => {
+  it("lehnt eine Datei ab, die mitten in einem Umlaut aufhört (#4420)", () => {
+    const voll = utf8(row({ Konto: "70001", "Name (Adressattyp Unternehmen)": "Bürohaus Grü" }));
+    const abgebrochen = voll.slice(0, voll.lastIndexOf(0xc3) + 1);
+    expect(parseDatevStammdaten(abgebrochen)).toEqual({ ok: false, error: expect.stringContaining("mitten in einem Zeichen auf") });
+  });
+
   it("liest den GP-Stamm aus Buchhaltung 2.0 (UTF-8): zwei Kreditoren", () => {
     const { encoding, rows } = parsed(fixture("2.0"));
     expect(encoding).toBe("utf-8");
@@ -187,6 +193,18 @@ describe("parseDatevStammdaten", () => {
       [[], "+49(0)30/1234567"],
       [[], "0301234567-89"],
     ]);
+  });
+
+  it("nimmt Telefonnummern mit Bindestrich nach dem Plus an und lehnt Formeln weiter ab (#4166)", () => {
+    const nummern = ["+49-171-2345678", "+49 (0)171/234-5678", "=1+1", "@SUM(A1)", "+Partner"];
+    const { rows } = parsed(
+      utf8(...nummern.map((Telefon, i) => row({ Konto: String(10020 + i), "Name (Adressatentyp Unternehmen)": "Erfundene Werkstatt", Telefon }))),
+    );
+    expect(rows.slice(0, 2).map((r) => [r.errors, r.telefon])).toEqual([
+      [[], "+49-171-2345678"],
+      [[], "+49 (0)171/234-5678"],
+    ]);
+    for (const r of rows.slice(2)) expect(r.errors).toEqual(["Telefon: nur Ziffern, Leerzeichen und + ( ) / - ."]);
   });
 
   it("meldet eine Telefonnummer, die nach dem Apostroph keine ist", () => {

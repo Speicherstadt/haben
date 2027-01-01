@@ -87,7 +87,7 @@ const BESTAND: Record<number, Omit<LstbAbrechnung, "stammdaten" | "monat" | "zah
 function abrechnung(stammdaten: LohnStammdaten, monat: number, jahr = 2026, entgelt?: number): LstbAbrechnung {
   if (stammdaten.art === "beschaeftigt")
     return { ...BESTAND[stammdaten.monatsgehalt]!, stammdaten, monat, zahltag: `2026-${String(monat).padStart(2, "0")}-28` };
-  const r = lohnabrechnung({ jahr, monat, stammdaten, entgelt, bundesland: "HB" });
+  const r = lohnabrechnung({ jahr, monat, stammdaten, geburtsdatum: "1980-04-12", entgelt, bundesland: "HB" });
   if (!r.ok) throw new Error(r.meldung);
   return {
     monat,

@@ -1,18 +1,16 @@
 /**
- * DATEV-Buchungsstapel (EXTF, Formatkategorie 21, Version 13) aus dem Journal von Haben, für die Steuerberatung. Jede
- * Buchung mit mehreren Zeilen wird in Buchungssätze Konto an Gegenkonto zerlegt; die Summe je Konto bleibt exakt wie in
- * den übergebenen Zeilen, außer bei der Bruttozeile (datev-brutto.ts, #2347) und beim Verrechnungskonto, über das eine
- * Umlage (#3680) und wegen der Kennung geteilte Sätze (#3991) laufen: Es bekommt zusätzlich gleich viel Soll
- * und Haben. Auf DATEV-Automatikkonten setzt der Export den BU-Schlüssel 40 (Aufhebung der Automatik), weil die
- * Umsatzsteuer schon als eigene Zeile im Journal steht und DATEV sie sonst ein zweites Mal herausrechnen würde.
+ * DATEV-Buchungsstapel (EXTF 21, Version 13). Auf Automatikkonten verhindert BU 40 eine zweite Steuer.
+ * Für Bruttozeilen und selbst geschuldete Steuer gilt der Schlüssel aus datev-brutto.ts bzw. datev-export-steuer.ts.
  */
 
-import { ACCOUNTS, voucherField, type Cents } from "@haben/core";
+import { ACCOUNTS, ertragKontenMitAutomatik, LOHN_SACHBEZUG_KONTEN, voucherField, type Cents } from "@haben/core";
+import { encodeCp1252 } from "./cp1252.ts";
 import { type BruttoZeile, bruttoZeilen } from "./datev-brutto.ts";
-import { bekaemeFremdeKennung, kostenstellencode } from "./datev-kost.ts";
+import { bekaemeFremdeKennung, kostenstellencode, verschiedeneKennungen } from "./datev-kost.ts";
 
 export interface DatevExportLine {
   account: string;
+  taxCode?: string | null;
   debit: Cents;
   credit: Cents;
   kost1?: string | null;
@@ -36,6 +34,8 @@ export interface DatevExportEntry {
   sonstigerErtrag?: boolean;
   /** Buchung einer Anlage (Eröffnung, Abschreibung, Abgang, Entnahme): Das GWG-Konto ist dort Bestand */
   anlage?: boolean;
+  /** Von Hand erfasst: Jede Zeile hat ihre eigenen Kostenstellen, auch verschiedene in Soll und Haben (#4521) */
+  vonHand?: boolean;
 }
 
 export interface DatevExportHeader {
@@ -78,12 +78,12 @@ export interface DatevBookingRow {
  * AM-Konten ohne Steuer: Wie bei den Erlösen aus Ausfuhr und innergemeinschaftlicher Lieferung (8120/8125 bzw. 4120/4125)
  * rechnet DATEV dort keine Steuer heraus und ordnet nur die Kennzahl zu, deshalb kein BU 40; ebenso auf „Erlöse 0 % USt“
  * (SKR03 8290, SKR04 4290, Kz 87, § 12 Abs. 3 UStG, #3407). Ein Verkauf zu 7 %, steuerfrei nach § 4 Nr. 2 bis 7 und
- * Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar bleibt auf dem normalen Erlöskonto. Quelle: DATEV-Kontenrahmen
- * SKR03 Art.-Nr. 11174 und SKR04 Art.-Nr. 11175, gültig für 2026.
+ * Nr. 8 ff., nach § 13b, ins Drittland oder nicht steuerbar bleibt auf dem normalen Erlöskonto. Dazu die Automatikkonten für
+ * eigene Erlöskonten (#1281). Quelle: DATEV-Kontenrahmen SKR03 Art.-Nr. 11174 und SKR04 Art.-Nr. 11175, gültig für 2026.
  */
 export const DATEV_AUTOMATIC_ACCOUNTS: Record<DatevExportHeader["kontenrahmen"], ReadonlySet<string>> = {
-  SKR03: new Set(["8400", "8300", "8910", "8915", "8921", "8820", "8801"]),
-  SKR04: new Set(["4400", "4300", "4620", "4610", "4630", "4645", "4845", "6885"]),
+  SKR03: new Set(["8400", "8300", "8910", "8915", "8921", "8820", "8801", LOHN_SACHBEZUG_KONTEN.SKR03.kfz, ...ertragKontenMitAutomatik("SKR03")]),
+  SKR04: new Set(["4400", "4300", "4620", "4610", "4630", "4645", "4845", "6885", LOHN_SACHBEZUG_KONTEN.SKR04.kfz, ...ertragKontenMitAutomatik("SKR04")]),
 };
 
 /** Mindestens so viel vom Buchungstext bleibt vor einer Notiz stehen */
@@ -110,14 +110,15 @@ function buchungssatz(
   amount: Cents,
 ): DatevBookingRow {
   const automatic = DATEV_AUTOMATIC_ACCOUNTS[kontenrahmen];
-  // Der Steuerschlüssel gilt dem Gegenkonto: Steht der Ertrag im Soll (Erstattung, Gegenbuchung), tauschen die Seiten
+  // Die Zeile mit Schlüssel steht im Gegenkonto, auch bei Erstattung oder Gegenbuchung. Leer heißt Automatik.
   const tauschen = debit.buKey !== undefined;
+  const schluessel = debit.buKey ?? credit.buKey;
   return {
     amount,
     side: tauschen ? "H" : "S",
     account: tauschen ? credit.account : debit.account,
     contraAccount: tauschen ? debit.account : credit.account,
-    buKey: automatic.has(debit.account) || automatic.has(credit.account) ? "40" : (debit.buKey ?? credit.buKey ?? ""),
+    buKey: schluessel !== "" && (automatic.has(debit.account) || automatic.has(credit.account)) ? "40" : (schluessel ?? ""),
     kost1: kostenstellencode("KOST1", debit.kost1, credit.kost1, entry.description),
     kost2: kostenstellencode("KOST2", debit.kost2, credit.kost2, entry.description),
     date: entry.date,
@@ -160,9 +161,13 @@ export function splitEntry(entry: DatevExportEntry, kontenrahmen: DatevExportHea
     const credit = credits[c]!;
     const amount = Math.min(debit.rest, credit.rest);
     const satz = (soll: Satzseite, haben: Satzseite) => buchungssatz(entry, kontenrahmen, soll, haben, amount);
-    // Zuerst als ein Satz: Zwei verschiedene Kennungen lehnt er ab, auch wenn die andere Dimension geteilt werden müsste.
-    const gemeinsam = satz(debit, credit);
-    rows.push(...(bekaemeFremdeKennung(kontenrahmen, entry, debit, credit) ? [satz(debit, verrechnung), satz(verrechnung, credit)] : [gemeinsam]));
+    const geteilt = () => [satz(debit, verrechnung), satz(verrechnung, credit)];
+    if (entry.vonHand && verschiedeneKennungen(debit, credit)) rows.push(...geteilt());
+    else {
+      // Zuerst als ein Satz: Zwei verschiedene Kennungen lehnt er ab, auch wenn die andere Dimension geteilt werden müsste.
+      const gemeinsam = satz(debit, credit);
+      rows.push(...(bekaemeFremdeKennung(kontenrahmen, entry, debit, credit) ? geteilt() : [gemeinsam]));
+    }
     debit.rest -= amount;
     credit.rest -= amount;
     if (debit.rest === 0) d++;
@@ -347,44 +352,6 @@ function bookingLine(row: DatevBookingRow): string {
   // DATEV-Format, Buchungsstapel, Feld 118: Kennzeichen zur bereits getauschten Buchungsrichtung (#2582, Kanzleistapel in #2602).
   if (row.generalReversal) set("Generalumkehr (GU)", text("1"));
   return fields.join(";");
-}
-
-/** Windows-1252, wie DATEV EXTF-Dateien erwartet; nicht darstellbare Zeichen werden zu „?“ */
-const CP1252: Record<string, number> = {
-  "€": 0x80,
-  "‚": 0x82,
-  ƒ: 0x83,
-  "„": 0x84,
-  "…": 0x85,
-  "†": 0x86,
-  "‡": 0x87,
-  ˆ: 0x88,
-  "‰": 0x89,
-  Š: 0x8a,
-  "‹": 0x8b,
-  Œ: 0x8c,
-  Ž: 0x8e,
-  "‘": 0x91,
-  "’": 0x92,
-  "“": 0x93,
-  "”": 0x94,
-  "•": 0x95,
-  "–": 0x96,
-  "—": 0x97,
-  "˜": 0x98,
-  "™": 0x99,
-  š: 0x9a,
-  "›": 0x9b,
-  œ: 0x9c,
-  ž: 0x9e,
-  Ÿ: 0x9f,
-};
-
-export function encodeCp1252(value: string): Uint8Array {
-  return Uint8Array.from(value, (ch) => {
-    const code = ch.codePointAt(0)!;
-    return CP1252[ch] ?? (code < 0x80 || (code >= 0xa0 && code <= 0xff) ? code : 0x3f);
-  });
 }
 
 /** `warnings`: Nummern, die nach dem Bereinigen dasselbe Belegfeld 1 ergeben */

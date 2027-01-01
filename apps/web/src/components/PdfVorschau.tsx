@@ -17,12 +17,12 @@ function usePdfAnzeige(): boolean | null {
 }
 
 /**
- * Gespeichertes PDF auf der Seite von Rechnung, Angebot und Lieferschein (#2113); ein Beleg steht in der Seitenansicht. Darunter „PDF öffnen“ in einem eigenen Tab, für
- * Browser, die eingebettet nur die erste Seite zeigen (Safari auf dem iPad); am Handy steht nur der Knopf. Ohne PDF-Anzeige
- * im Browser bliebe der Rahmen leer: dann eine Karte mit „PDF öffnen“ und kein Rahmen, der das PDF lädt. Herunterladen
- * steht im Seitenkopf dieser Seiten, nicht in der Vorschau unter „Zugeordnet“ auf der Bankseite (#2187): Dort führt
- * der Text der Zuordnung auf die Seite der Rechnung. Bis der Browser das sagt, steht ein leerer Rahmen in
- * derselben Größe da, damit nichts springt.
+ * Gespeichertes PDF auf der Seite von Rechnung, Angebot, Auftragsbestätigung und Lieferschein (#2113); ein Beleg steht in
+ * der Seitenansicht. Darunter „PDF öffnen“ in einem eigenen Tab, für Browser, die eingebettet nur die erste Seite zeigen
+ * (Safari auf dem iPad); am Handy steht nur der Knopf. Ohne PDF-Anzeige im Browser bliebe der Rahmen leer: dann eine Karte
+ * mit „PDF öffnen“ und kein Rahmen, der das PDF lädt. Herunterladen steht im Seitenkopf dieser Seiten, nicht in der Vorschau
+ * unter „Zugeordnet“ auf der Bankseite (#2187): Dort führt der Text der Zuordnung auf die Seite der Rechnung. Bis der
+ * Browser das sagt, steht ein leerer Rahmen in derselben Größe da, damit nichts springt.
  */
 export function PdfVorschau({ src, title }: { src: string; title: string }) {
   const anzeige = usePdfAnzeige();

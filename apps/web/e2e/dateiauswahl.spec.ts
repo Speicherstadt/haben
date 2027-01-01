@@ -1,5 +1,5 @@
 import { devices, expect, type Page, test } from "@playwright/test";
-import { filePickerPruefen, uploadButtonPruefen } from "./dateiauswahl.ts";
+import { filePickerPruefen, genauEinDialog, uploadButtonPruefen } from "./dateiauswahl.ts";
 import { SESSION } from "./daten.ts";
 import { bilder, gehe } from "./warten.ts";
 
@@ -36,7 +36,7 @@ test("Die Tastatur öffnet den Dateidialog am Eingabefeld", async ({ page }) => 
   await oeffnen(page, "/csv-import?art=kontakte");
   await page.locator(".file-picker input[type=file]").first().focus();
 
-  await Promise.all([page.waitForEvent("filechooser", { timeout: 5000 }), page.keyboard.press("Enter")]);
+  await genauEinDialog(page, () => page.keyboard.press("Enter"), "CSV-Import, Tastatur");
 });
 
 test("Nach dem Klick auf Datei wählen liegt der Fokus auf dem Eingabefeld, Tab führt zum nächsten Feld", async ({ page }) => {
@@ -61,6 +61,8 @@ test("CSV-Datei des BMF: FilePicker im Feld, Klick und Tastatur öffnen je genau
 test("Graph-Versand: Datei wählen öffnet den Dialog ohne umschließendes label, der Hinweis beschreibt das Eingabefeld", async ({ page }) => {
   await oeffnen(page, "/einstellungen?bereich=email");
   await page.getByLabel("Versandweg").selectOption("graph");
+  const zertifikat = page.locator(".field", { has: page.getByText("Zertifikat (PEM)", { exact: true }) });
+  await genauEinDialog(page, () => zertifikat.locator(".file-picker .btn").click(), "Zertifikat, Klick");
   const feld = page.locator(".field", { has: page.getByText("Privater Schlüssel (PEM)", { exact: true }) });
   await expect(feld.locator("input[type=file]")).toHaveAccessibleDescription("Ohne Passwort. Bleibt verschlüsselt auf dem Server.");
   const chooser = await filePickerPruefen(page, feld, "Privater Schlüssel");

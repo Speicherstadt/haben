@@ -3,6 +3,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { testClient } from "../src/server/test-db-client.ts";
 import { databaseUrlFuer, FINTS_BANK_PORT, FINTS_PRODUKT_E2E } from "./durchlaeufe.ts";
 import { axeVerstoesse, bankVerbinden, bestaetigen, durchlaufSeite, einrichten, kontoVerbinden } from "./einrichtung.ts";
+import { pruefeFintsFormular } from "./fints-formular.ts";
+import { kombinationen, NACHT } from "./nacht.ts";
 import { gehe, mitServerAufrufen } from "./warten.ts";
 
 /**
@@ -32,12 +34,17 @@ const ZWEIT_GIRO = "DE39500105175407324924";
 /** Zweite Verbindung zu einer Bank, die ebenfalls „Testbank“ heißt, mit eigenem Girokonto (#1677) */
 const DRITT_BLZ = "37040044";
 const DRITT_GIRO = "DE62370400440532013001";
+/** Bank, deren erster Abruf abbricht (#4211) */
+const VIERT_BLZ = "21050170";
+const VIERT_GIRO = "DE68210501700012345678";
+const VIERT_RUECKLAGE = "DE41210501700012345679";
 
 let page: Page;
 let pageErrors: string[] = [];
 let bank: FintsTestbank;
 let zweit: FintsTestbank | undefined;
 let dritt: FintsTestbank | undefined;
+let viert: FintsTestbank | undefined;
 const umsaetze: Record<string, FintsTestbankUmsatz[]> = {
   [GIRO]: [
     { tag: tag(-20), betrag: "1190,00", name: "Muster GmbH", iban: "DE89370400440532013000", zweck: "Rechnung RE-2026-0042", ref: "G1" },
@@ -65,6 +72,7 @@ test.afterAll(async () => {
   await bank?.schliessen();
   await zweit?.schliessen();
   await dritt?.schliessen();
+  await viert?.schliessen();
 });
 
 test.afterEach(() => {
@@ -172,14 +180,7 @@ test("prüft den Zugang im Formular, bevor Haben die Bank fragt", async () => {
   // Ohne Konto und ohne Verbindung erscheint das Formular trotzdem im Bereich „Automatischer Abruf“
   await fintsVerbinden();
   const form = abruf().getByRole("form", { name: "Über FinTS verbinden" });
-  await form.getByLabel("Bankleitzahl").fill("1203");
-  await form.getByLabel("FinTS-Adresse der Bank").fill("http://bank.example/fints");
-  await form.getByRole("button", { name: "Verbinden" }).click();
-  await expect(form.getByText("Die Bankleitzahl hat acht Ziffern.")).toBeVisible();
-  await expect(form.getByText("Die FinTS-Adresse beginnt mit https://.")).toBeVisible();
-  await expect(form.getByText("Der Anmeldename fehlt.")).toBeVisible();
-  await expect(form.getByText("Die PIN fehlt.")).toBeVisible();
-  await expect(form.getByLabel("Bankleitzahl")).toBeFocused();
+  await pruefeFintsFormular(form);
   expect(bank.zustand.anfragen).toHaveLength(0);
   await form.getByRole("button", { name: "Abbrechen" }).click();
 });
@@ -326,6 +327,25 @@ test("„Bank hinzufügen › FinTS“ bei offenem „Zugang ändern“ öffnet 
   await expect(form).toHaveCount(0);
 });
 
+test("Bank nicht erreichbar: „Fehlgeschlagen“ an Kachel, Hinweis und Zeile, bis „Jetzt abrufen“ am Status gelingt", async () => {
+  bank.zustand.nichtErreichbar = true;
+  await gehe(page, "/bank?filter=alle");
+  await page.locator(".page-head").getByRole("button", { name: "Jetzt abrufen" }).click();
+  await expect(page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name: /Testbank Girokonto …2051/ })).toContainText("Fehlgeschlagen");
+  await expect(page.locator(".konto-hinweis")).toContainText(
+    /Der letzte Abruf ist fehlgeschlagen: .*503\. Haben versucht es beim nächsten planmäßigen Abruf wieder\./,
+  );
+  await gehe(page, "/einstellungen?bereich=bank");
+  const status = zeile("Testbank").locator(".spalte-status");
+  await expect(status).toHaveText(/^Fehlgeschlagen.*503/);
+
+  bank.zustand.nichtErreichbar = false;
+  await zeile("Testbank").getByRole("button", { name: "Jetzt abrufen", exact: true }).click();
+  await expect(status).toHaveText("Aktiv");
+  // Der Knopf am Status ist weg, der Fokus steht auf der Meldung
+  await expect(abruf().getByText("Testbank, 0 neue Umsätze.")).toBeFocused();
+});
+
 test("nach einer abgelehnten PIN den Zugang ändern und dabei ein Konto dazunehmen", async () => {
   // Wie nach einer neuen PIN bei der Bank: der Abruf im Hintergrund hat aufgehört, die Verbindung steht auf „Fehler“
   const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
@@ -341,6 +361,7 @@ test("nach einer abgelehnten PIN den Zugang ändern und dabei ein Konto dazunehm
   const form = page.getByRole("form", { name: "Über FinTS verbinden" });
   await expect(form.getByLabel("Bankleitzahl")).toHaveValue("12030000");
   await expect(form.getByLabel("FinTS-Adresse der Bank")).toHaveValue(bank.url);
+  await expect(form.getByRole("combobox", { name: "Bank (optional)" })).toHaveValue("");
   await expect(form.getByLabel("Anmeldename")).toHaveValue("max");
   await expect(form.getByLabel("PIN")).toHaveValue("");
   await form.getByLabel("PIN").fill("12345");
@@ -353,7 +374,8 @@ test("nach einer abgelehnten PIN den Zugang ändern und dabei ein Konto dazunehm
   await expect(kontenwahl().getByRole("checkbox", { name: "Tagesgeld …9890" })).not.toBeChecked();
   await kontenwahl().getByRole("checkbox", { name: "Tagesgeld …9890" }).check();
   await kontenwahl().getByRole("button", { name: "Weiter" }).click();
-  await expect(abruf().getByText("Testbank verbunden, 0 neue Umsätze.")).toBeVisible();
+  // „Zugang ändern“ am Status ist weg, den Fokus bekommt die Meldung
+  await expect(abruf().getByText("Testbank verbunden, 0 neue Umsätze.")).toBeFocused();
   await expect(abruf().getByText(/^Neu angelegt: Testbank Tagesgeld …9890\. /)).toBeVisible();
   await expect(fintsZeilen()).toHaveCount(2);
   await expect(fintsZeilen().filter({ hasText: "Testbank Tagesgeld …9890" })).toHaveCount(1);
@@ -622,6 +644,24 @@ test("zweite Verbindung über FinTS zu einer anderen Bank", async () => {
   // Beide Verbindungen stehen in der Tabelle, jede an ihren Konten
   await expect(zeile("Testbank")).toBeVisible();
   await expect(zeile("Zweitbank")).toBeVisible();
+
+  await test.step("Formular oben offen bei zwei Verbindungen: jede Zeile nennt den Grund einmal", async () => {
+    const grund = "„Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald das Verbinden über FinTS oben fertig oder abgebrochen ist.";
+    const form = page.getByRole("form", { name: "Über FinTS verbinden" });
+    await fintsVerbinden();
+    await expect(form).toBeVisible();
+    const zeilen = await fintsZeilen().count();
+    expect(zeilen).toBeGreaterThan(1);
+    for (let i = 0; i < zeilen; i++) {
+      const z = fintsZeilen().nth(i);
+      await expect(z.getByText(/wieder, sobald/)).toHaveText(grund);
+      await knoepfeStand(z, true, grund, ["Zugang ändern", "Jetzt abrufen"]);
+    }
+    // Die IDs der Gründe sind je Zeile eigen, auch bei zwei Konten derselben Verbindung
+    expect(await axeVerstoesse(page), "Gründe an mehreren Zeilen").toEqual([]);
+    await form.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(banken().getByText(/wieder, sobald/)).toHaveCount(0);
+  });
 });
 
 test("„Alle abrufen“ bei „Alle Konten“ auf der Bankseite fragt beide Banken und legt nichts doppelt an (#2099)", async () => {
@@ -646,7 +686,7 @@ const nochNicht = () => abruf().getByText(/noch nicht abgerufen/);
 const kachel = (name: RegExp) => page.getByRole("navigation", { name: "Konten" }).getByRole("link", { name });
 
 // Die zuletzt verbundene „Zweitbank“ kommt zuerst dran. Ihre TAN-Abfrage bleibt stehen, die Testbank wartet (#3815)
-for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
+const orteAlleAbrufen = [
   {
     ort: "auf der Bankseite",
     pfad: "/bank?konto=alle&filter=alle",
@@ -662,7 +702,10 @@ for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
     alleAbrufen: () => page.getByRole("button", { name: "Alle abrufen" }),
     testbankAbrufen: () => abrufKnopf(zeile("Testbank")).click(),
   },
-]) {
+];
+
+// Beide Prüfungen gelten an beiden Orten: im Pull Request je eine an einem Ort, nachts beide an beiden (nacht.ts)
+for (const { ort, pfad, alleAbrufen, testbankAbrufen } of kombinationen(orteAlleAbrufen, (o) => o.ort === "auf der Bankseite")) {
   test(`„Alle abrufen“ ${ort} hält an der TAN-Abfrage der ersten Bank an (#3815)`, async () => {
     await gehe(page, pfad);
     zweit!.zustand.scaBeiUmsaetzen = true;
@@ -685,7 +728,9 @@ for (const { ort, pfad, alleAbrufen, testbankAbrufen } of [
       zweit!.zustand.scaBeiUmsaetzen = false;
     }
   });
+}
 
+for (const { ort, pfad, alleAbrufen, testbankAbrufen } of kombinationen(orteAlleAbrufen, (o) => o.ort === "unter Einstellungen › Bank")) {
   test(`„Alle abrufen“ ${ort}: nach „Abbrechen“ stehen die Banken da, die noch fehlen (#3863)`, async () => {
     await gehe(page, pfad);
     zweit!.zustand.scaBeiUmsaetzen = true;
@@ -768,6 +813,8 @@ test("Solange „Alle abrufen“ läuft, startet unter Einstellungen › Bank ke
 });
 
 test("Solange „Alle abrufen“ läuft, startet auf der Bankseite keine Aktion für FinTS (#3863)", async () => {
+  // Unter Einstellungen › Bank prüft es der Test davor auch im Pull Request
+  test.skip(!NACHT, "nur nachts (nacht.ts)");
   const grund = "„Trennen“, „Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald „Alle abrufen“ fertig ist.";
   await alleHaengtVorFints("/bank?konto=alle&filter=alle", async () => {
     await kachel(/Testbank Girokonto …2051/).click();
@@ -784,6 +831,8 @@ test("Solange „Alle abrufen“ läuft, startet auf der Bankseite keine Aktion 
 });
 
 test("Solange „Über FinTS verbinden“ offen ist, wartet „Alle abrufen“ an beiden Stellen (#3863)", async () => {
+  // Die Sperre selbst prüft -bank-abruf.test.ts
+  test.skip(!NACHT, "nur nachts (nacht.ts)");
   // Hielte der Abruf an einer TAN-Abfrage, ersetzte sie den Schritt, auf den die Bank beim Verbinden wartet
   const grund = "„Alle abrufen“ geht wieder, sobald das Verbinden über FinTS fertig oder abgebrochen ist.";
   const form = page.getByRole("form", { name: "Über FinTS verbinden" });
@@ -810,24 +859,6 @@ test("Solange „Über FinTS verbinden“ offen ist, wartet „Alle abrufen“ a
   await gesperrtBisAbbrechen();
 });
 
-test("Formular oben offen bei zwei Verbindungen: jede Zeile nennt den Grund einmal", async () => {
-  const grund = "„Zugang ändern“ und „Jetzt abrufen“ gehen wieder, sobald das Verbinden über FinTS oben fertig oder abgebrochen ist.";
-  const form = page.getByRole("form", { name: "Über FinTS verbinden" });
-  await fintsVerbinden();
-  await expect(form).toBeVisible();
-  const zeilen = await fintsZeilen().count();
-  expect(zeilen).toBeGreaterThan(1);
-  for (let i = 0; i < zeilen; i++) {
-    const z = fintsZeilen().nth(i);
-    await expect(z.getByText(/wieder, sobald/)).toHaveText(grund);
-    await knoepfeStand(z, true, grund, ["Zugang ändern", "Jetzt abrufen"]);
-  }
-  // Die IDs der Gründe sind je Zeile eigen, auch bei zwei Konten derselben Verbindung
-  expect(await axeVerstoesse(page), "Gründe an mehreren Zeilen").toEqual([]);
-  await form.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(banken().getByText(/wieder, sobald/)).toHaveCount(0);
-});
-
 test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Grund ihrer gesperrten Knöpfe", async () => {
   // Ein zweiter Schritt ersetzte den offenen, ohne dass Haben den Vorgang bei der Bank verwirft (#1662). Der Schritt steht
   // im Bereich über der Tabelle und nennt seine Bank
@@ -849,6 +880,7 @@ test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Gru
     await knoepfeStand(oben, false, "");
   };
 
+  await gehe(page, "/einstellungen?bereich=bank");
   bank.zustand.scaBeiUmsaetzen = true;
   await abrufKnopf(unten).click();
   await expect(tan).toBeVisible();
@@ -869,6 +901,8 @@ test("Ist an einer Zeile ein Schritt der Bank offen, nennen die übrigen den Gru
 test("Zeigt eine Zeile „Rufe ab …“, nennen die übrigen den Grund ihrer gesperrten Knöpfe", async () => {
   // Die Bank kann auf den Abruf mit einem Schritt antworten, der sonst einen anderen ersetzte (#1662); mit „Zugang ändern“
   // an einer Verbindung mit Fehler
+  // Den offenen Schritt statt „Rufe ab …“ prüft der Test davor auch im Pull Request
+  test.skip(!NACHT, "nur nachts (nacht.ts)");
   const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
   const oben = zeile("Zweitbank");
   const unten = zeile("Testbank");
@@ -1006,4 +1040,92 @@ test("Eine Verbindung über Enable Banking ohne Konto bleibt sichtbar und lässt
   await (await punkt(leer, "Trennen")).click();
   await bestaetigen(page, "Trennen");
   await expect(leer).toHaveCount(0);
+});
+
+/** Legt ein Konto mit einem Umsatz an, als käme er aus einer Datei */
+async function kontoAusDatei(iban: string, name: string, tag: string) {
+  const sql = testClient(databaseUrlFuer("fints-abruf"), { max: 1, onnotice: () => {} });
+  try {
+    await sql.begin(async (tx) => {
+      await tx`select set_config('haben.actor', 'e2e', true)`;
+      await tx`
+        with konto as (insert into bank_accounts (name, iban) values (${name}, ${iban}) returning id),
+        datei as (
+          insert into bank_imports (bank_account_id, filename, sha256, format, period_from, period_to, added, skipped)
+          select id, 'umsaetze.csv', ${iban}, 'csv', ${tag}, ${tag}, 1, 0 from konto returning id, bank_account_id)
+        insert into bank_transactions (bank_account_id, import_id, booking_date, amount, purpose, dedup_hash)
+        select bank_account_id, id, ${tag}, 700, 'Aus einer Datei', ${iban} from datei`;
+    });
+  } finally {
+    await sql.end();
+  }
+}
+
+test("Nach abgebrochenem erstem Abruf behält „Zugang ändern“ den gewählten Tag, ein Konto mit Datei schließt an sie an (#4211)", async () => {
+  // Nicht tag(): Der Tag darf im Vorjahr liegen, er ist gewählt
+  const vorTagen = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const deutsch = (iso: string) => iso.split("-").reverse().join(".");
+  const gewaehlt = deutsch(vorTagen(10));
+  viert = await startFintsTestbank({
+    produktId: FINTS_PRODUKT_E2E,
+    bankname: "Viertbank",
+    blz: VIERT_BLZ,
+    konten: [
+      { iban: VIERT_GIRO, nummer: "0012345678", name: "Girokonto" },
+      { iban: VIERT_RUECKLAGE, nummer: "0012345679", name: "Rücklage" },
+    ],
+    umsaetze: {
+      [VIERT_GIRO]: [
+        { tag: vorTagen(20), betrag: "12,00", name: "Bank", zweck: "Vor dem Umzug", ref: "V1" },
+        { tag: vorTagen(5), betrag: "300,00", name: "Kunde AG", zweck: "RE-2026-0070", ref: "V2" },
+      ],
+      [VIERT_RUECKLAGE]: [
+        { tag: vorTagen(12), betrag: "40,00", name: "Bank", zweck: "Nach der Datei", ref: "V3" },
+        { tag: vorTagen(4), betrag: "50,00", name: "Bank", zweck: "Zinsen", ref: "V4" },
+      ],
+    },
+  });
+  await kontoAusDatei(VIERT_RUECKLAGE, "Rücklage", vorTagen(15));
+  const form = page.getByRole("form", { name: "Über FinTS verbinden" });
+  const ab = form.getByLabel("Umsätze abrufen ab");
+  const ruecklage = kontenwahl().getByRole("checkbox", { name: "Rücklage …5679" });
+  const zurKontenwahl = async () => {
+    await freigabe().getByLabel("TAN-Verfahren").selectOption({ label: "chipTAN manuell" });
+    await freigabe().getByRole("button", { name: "Weiter" }).click();
+    await expect(ruecklage).toBeVisible();
+  };
+  const weiter = () => kontenwahl().getByRole("button", { name: "Weiter" }).click();
+  /** „Zugang ändern“ zeigt den gewählten Tag, die Person trägt nur die PIN ein */
+  const nurPinAendern = async () => {
+    await (await punkt(zeile("Viertbank"), "Zugang ändern")).click();
+    await expect(ab).toHaveValue(gewaehlt);
+    await form.getByLabel("PIN").fill("12345");
+    await form.getByRole("button", { name: "Verbinden" }).click();
+    await zurKontenwahl();
+  };
+
+  await gehe(page, "/einstellungen?bereich=bank");
+  await fintsVerbinden();
+  await ab.fill(gewaehlt);
+  await zugangEingeben("12345", viert, VIERT_BLZ);
+  await zurKontenwahl();
+  await ruecklage.uncheck();
+  viert.zustand.scaBeiUmsaetzen = true;
+  await weiter();
+  await expect(freigabe().getByLabel("TAN", { exact: true })).toBeVisible();
+  await freigabe().getByRole("button", { name: "Abbrechen" }).click();
+  await expect(freigabe()).toHaveCount(0);
+  viert.zustand.scaBeiUmsaetzen = false;
+
+  await nurPinAendern();
+  await weiter();
+  await expect(abruf().getByText("Viertbank verbunden, 1 neue Umsätze.")).toBeVisible();
+
+  await nurPinAendern();
+  await ruecklage.check();
+  await weiter();
+  await expect(abruf().getByText("Viertbank verbunden, 2 neue Umsätze.")).toBeVisible();
+  const zwecke = (await umsaetzeInHaben()).map((u) => u.purpose);
+  expect(zwecke).toContain("Nach der Datei");
+  expect(zwecke).not.toContain("Vor dem Umzug");
 });

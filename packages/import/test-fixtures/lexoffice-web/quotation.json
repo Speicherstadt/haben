@@ -1,0 +1,68 @@
+{
+  "list": {
+    "entityId": "40000000-0000-4000-8000-000000000001",
+    "entityType": "salesvoucher",
+    "entitySubType": "Quotation",
+    "identificationNumber": "AG0001",
+    "totalGrossAmount": 595,
+    "billingStatus": "accepted",
+    "archived": false,
+    "voucherDate": "2025-09-01T00:00:00.000+02:00",
+    "createdDate": "2025-09-01T09:12:40.000+02:00",
+    "contactId": "c0000000-0000-4000-8000-000000000001",
+    "contactName": "Musterbau GmbH",
+    "title": "Angebot"
+  },
+  "details": {},
+  "document": {
+    "id": "d4",
+    "salesVoucherId": "40000000-0000-4000-8000-000000000001",
+    "organizationId": "aaaaaaaa-0000-4000-8000-000000000000",
+    "created": "2025-09-01T07:12:40.118Z",
+    "lastModified": "2025-09-03T08:01:02.660Z",
+    "version": 2,
+    "voucher": {
+      "voucherType": "Quotation",
+      "relatedVouchers": [],
+      "billingStatus": "accepted",
+      "identificationNumber": "AG0001",
+      "language": "de",
+      "contactId": "c0000000-0000-4000-8000-000000000001",
+      "address": {
+        "name": "Musterbau GmbH",
+        "street": "Hauptstr. 1",
+        "zip": "10115",
+        "city": "Berlin",
+        "countryAlpha2Code": "DE"
+      },
+      "items": [
+        {
+          "quantity": 5,
+          "name": "Einrichtung",
+          "itemType": "service",
+          "description": "Lagersoftware vor Ort einrichten",
+          "netPrice": 100,
+          "grossPrice": 119,
+          "rowAmount": 500,
+          "unitName": "Stunde",
+          "taxRatePercentage": 19,
+          "discountPercentage": 0
+        }
+      ],
+      "taxAmounts": [
+        {
+          "percent": 19,
+          "taxAmount": 95,
+          "amount": 595
+        }
+      ],
+      "taxType": "net",
+      "voucherDate": "2025-09-01T09:12:00.000+02:00",
+      "totalGrossAmount": 595,
+      "totalNetAmount": 500,
+      "title": "Angebot",
+      "introduction": "Gern bieten wir Ihnen an:",
+      "remark": "Wir freuen uns auf Ihren Auftrag."
+    }
+  }
+}

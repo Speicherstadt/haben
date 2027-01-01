@@ -10,9 +10,9 @@ import { type NavMarkStand, readNavMark } from "../stammdaten/index.ts";
 import { datenbankBytes, verzeichnisBytes } from "./speicher.ts";
 
 /**
- * Stand einer Instanz für Betreiber: Version, ERiC, letzte Sicherung, Speicher und Zeichen der Firma. `haben status --json` gibt ihn aus; das
- * Werkzeug für mehrere Instanzen (deploy/instanzen) liest ihn über `docker compose exec -T app`, statt Pfade und
- * Tabellen der App selbst zu kennen.
+ * Stand einer Instanz für Betreiber: Version, ERiC, letzte Sicherung, Speicher und Zeichen der Firma. `haben status --json` gibt
+ * ihn aus, ergänzt um `anstehend` (Modul instanzstatus); das Werkzeug für mehrere Instanzen (deploy/instanzen) liest ihn über
+ * `docker compose exec -T app`, statt Pfade und Tabellen der App selbst zu kennen.
  */
 export interface BetriebsStatus {
   /** Format dieser Ausgabe; steigt, wenn ein Feld entfällt oder seine Bedeutung ändert. Neue Felder zählen nicht */

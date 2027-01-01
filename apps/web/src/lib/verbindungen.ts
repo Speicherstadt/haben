@@ -1,5 +1,6 @@
 import { PAYMENT_PROVIDERS } from "@haben/core";
 import type { KartenStatus, Kontokarte } from "./kontenkarten.ts";
+import { AUSZUG_FEHLT } from "./letzter-bankstand.ts";
 
 /*
  * Was zu einem Status eines Kontos zu tun ist (#1951): ein Knopf, der ihn löst, und der Satz im Hinweis unter der
@@ -51,11 +52,12 @@ export function statusOhneKonto(status: string): KartenStatus | null {
 }
 
 /**
- * Knopf zum Status, null ohne Status. Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei
- * FinTS und den Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store, Etsy oder Amazon
- * (#2900, #3138) führt der Knopf zu dessen Verbindung, einen Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur,
- * wo Haben eine Datei annimmt; sonst führt der Knopf zur Einrichtung des Stores oder zum Eintragen von Hand. Liefert eine
- * externe Quelle die Umsätze, gibt es am Konto nichts zu tun (#3940)
+ * Knopf zum Status, null ohne Status. Nach einem Fehlschlag hilft ein neuer Abruf, solange der Zugang zur Bank weiter gilt
+ * (`versuchtWieder`). Bei Enable Banking erneuert eine neue Anmeldung bei der Bank die Zustimmung; bei FinTS, Vivid und den
+ * Zahlungsdienstleistern steht der Zugang in Haben und wird dort geändert; bei einem Store, Etsy oder Amazon (#2900, #3138)
+ * führt der Knopf zu dessen Verbindung, einen Abruf am Konto gibt es nicht. „Datei importieren“ gibt es nur, wo Haben eine Datei annimmt; sonst führt der Knopf zur
+ * Einrichtung des Stores oder zum Eintragen von Hand. Liefert eine externe Quelle die Umsätze, gibt es am Konto nichts zu tun
+ * (#3940)
  */
 export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei" | "einrichten" | "externeQuelle">): Loesung | null {
   const { status, zugang } = karte;
@@ -67,8 +69,12 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
       return { art: "klaeren", label: "Klären" };
     case "Freigabe nötig":
       return ABRUFEN;
+    case "Fehlgeschlagen":
+      return store ?? (zugang?.versuchtWieder ? ABRUFEN : ZUGANG);
     case WAHL_OFFEN:
       return WAEHLEN;
+    case AUSZUG_FEHLT:
+      return karte.externeQuelle || karte.ohneDatei ? null : DATEI;
     case "Veraltet":
       if (store) return store;
       if (zugang) return ABRUFEN;
@@ -76,7 +82,7 @@ export function loesungFuer(karte: Pick<Karte, "status" | "zugang" | "ohneDatei"
       if (karte.einrichten) return EINRICHTEN;
       return karte.ohneDatei ? VON_HAND : DATEI;
     default:
-      // Fehlgeschlagen, Abgelaufen, Läuft ab
+      // Abgelaufen, Läuft ab
       return store ?? (bank ? ERNEUERN : ZUGANG);
   }
 }
@@ -88,7 +94,7 @@ const storeName = (verbindungId: string): string => PAYMENT_PROVIDERS[verbindung
 const mitStore = (karte: Pick<Karte, "name">, store: string, praeposition: "bei" | "von") => (karte.name.includes(store) ? "" : ` ${praeposition} ${store}`);
 
 /** Hängt einen Punkt an, wenn der Satz keinen Schlusspunkt hat */
-const mitPunkt = (satz: string) => (/[.!?]$/.test(satz) ? satz : `${satz}.`);
+const mitPunkt = (satz: string) => (/[.!?…]$/.test(satz) ? satz : `${satz}.`);
 
 /** Was bei „Veraltet“ zu tun ist, wenn keine Store-Verbindung besteht */
 function wasTun(karte: Karte): string {
@@ -96,6 +102,18 @@ function wasTun(karte: Karte): string {
   if (karte.externeQuelle) return "Die Umsätze liefert eine externe Quelle. Prüfe den Dienst.";
   if (karte.einrichten) return "Richte den Abruf ein.";
   return karte.ohneDatei ? "Trag neue Umsätze von Hand ein." : "Importiere eine neuere Datei oder verbinde das Konto.";
+}
+
+/**
+ * Wer bei „Auszug fehlt“ die fehlenden Tage bringt. Bei Bankabruf und Vivid überspringt der Import einer Datei Umsätze ab dem
+ * Stichtag des Abrufs (docs/bank-dubletten.md); eine Datei, die weiter reicht als die Lücke, brächte sonst Dubletten
+ */
+function auszugErgaenzen(karte: Karte): string {
+  if (karte.externeQuelle) return "die externe Quelle ihn nachliefert.";
+  if (karte.ohneDatei) return "ein Abruf ihn nachliefert.";
+  return karte.zugang
+    ? "du ihn importierst. Nimm nur die fehlenden Tage; überspringt Haben sie, wähle in der Meldung „Trotzdem übernehmen“."
+    : "du ihn importierst.";
 }
 
 /** Satz im Hinweis zum gewählten Konto, ohne den Namen des Kontos davor */
@@ -106,15 +124,14 @@ export function hinweisText(karte: Karte): string {
   const store = zugang?.art === "store" ? storeName(zugang.verbindungId) : null;
   const pruefen = zugang?.art === "store" && verbindungsAnker(zugang.verbindungId) === "stores" ? "Prüfe die Store-Verbindung." : "Prüfe die Verbindung.";
   switch (status.text) {
-    case "Fehlgeschlagen":
-      // FinTS, die Zahlungsdienstleister und die Stores schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
-      if (store) {
-        const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
-        return `Der letzte Abruf${mitStore(karte, store, "bei")} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."} ${pruefen}`;
-      }
-      return karte.fehler
-        ? `Der letzte Abruf ist fehlgeschlagen: ${karte.fehler.replace(/^Abruf fehlgeschlagen:\s*/, "")}`
-        : "Der letzte Abruf ist fehlgeschlagen.";
+    case "Fehlgeschlagen": {
+      // FinTS, Vivid, die Zahlungsdienstleister und die Stores schreiben „Abruf fehlgeschlagen: …“ an die Verbindung; das steht hier schon
+      const grund = karte.fehler?.replace(/^Abruf fehlgeschlagen:\s*/, "");
+      const satz = `Der letzte Abruf${store ? mitStore(karte, store, "bei") : ""} ist fehlgeschlagen${grund ? `: ${mitPunkt(grund)}` : "."}`;
+      if (store) return `${satz} ${pruefen}`;
+      if (!zugang?.versuchtWieder) return satz;
+      return `${satz.replace(/ Versuche es später noch einmal\.$/, "")} Haben versucht es beim nächsten planmäßigen Abruf wieder.`;
+    }
     case "Abgelaufen":
       return `${wer} ist abgelaufen. Bis du ${zugang?.art === "enablebanking" ? "sie" : "ihn"} erneuerst, ruft Haben nichts mehr ab.`;
     case "Läuft ab":
@@ -125,6 +142,8 @@ export function hinweisText(karte: Karte): string {
       return "Die Bank hat die Konten freigegeben. Haben ruft ab, sobald du gewählt hast, welche es übernimmt.";
     case "Konflikt":
       return `Der Abruf liefert ${status.detail ?? "Umsätze"} anders als beim ersten Mal. Bis du entscheidest, übernimmt Haben davon nichts.`;
+    case AUSZUG_FEHLT:
+      return `Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn ${auszugErgaenzen(karte)}`;
     case "Veraltet":
       // Das Datum endet mit einem Punkt („13.11.“), der zugleich den Satz beendet
       if (store) return `Der letzte Stand ist vom ${status.detail} Haben hat seitdem nichts${mitStore(karte, store, "von")} abgerufen. ${pruefen}`;

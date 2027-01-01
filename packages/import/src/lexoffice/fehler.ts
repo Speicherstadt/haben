@@ -29,6 +29,16 @@ export function isStatus(e: unknown, ...statuses: number[]): boolean {
   return e instanceof LexofficeApiError && !(e instanceof LexofficeSchemaError) && statuses.includes(e.status);
 }
 
+/** null, wenn die API mit einem dieser Status antwortet: Dann gibt es das Gefragte nicht */
+export async function nullOn<T>(request: Promise<T>, ...statuses: number[]): Promise<T | null> {
+  try {
+    return await request;
+  } catch (e) {
+    if (isStatus(e, ...statuses)) return null;
+    throw e;
+  }
+}
+
 export function errorMessage(status: number, path: string, body: string): string {
   if (status === 401) return "API-Schlüssel ungültig oder abgelaufen";
   if (status === 403) {

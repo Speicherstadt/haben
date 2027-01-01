@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     invoices = await import("./index.ts");
     contacts = await import("../stammdaten/contacts.ts");
     vat = await import("../umsatzsteuer/index.ts");
-    rechnungPdf = (await buildEInvoice(sampleDocument())).pdf;
+    rechnungPdf = (await buildEInvoice({ ...sampleDocument(), references: { contract: "RV-7", invoicedObject: "ZP-1", invoicedObjectScheme: "AVE" } })).pdf;
     // Das Beispiel-Storno nennt die Rechnung mit dem Datum aus samples.ts; hier das der Beispiel-Rechnung (BT-26)
     const stornoDoc = { ...sampleDocument({ kind: "storno" }), corrects: { number: "2026-034", issueDate: "2026-10-02" } };
     stornoPdf = (await buildEInvoice(stornoDoc)).pdf;
@@ -136,6 +136,25 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
         r.saldo,
       ]),
     );
+
+  it("Rechnung und Storno als reine XML: die Salden heben sich auf, beide Dateien sind das Original (#4203)", async () => {
+    const contactId = await company("SKR03", "soll");
+    const xml = async (doc: ReturnType<typeof sampleDocument>) => ({
+      bytes: new TextEncoder().encode((await buildEInvoice(doc)).xml),
+      filename: "rechnung.xml",
+      mimeType: "application/xml",
+    });
+    const rechnung = await xml(sampleDocument());
+    const gegen = await xml({ ...sampleDocument({ kind: "storno" }), corrects: { number: "2026-034", issueDate: "2026-10-02" } });
+    await foreign.adoptForeignInvoiceFile(actor, { ...(await foreign.foreignInvoiceProposal(rechnung)), contactId }, rechnung, kleinunternehmerStand);
+    const proposal = await foreign.foreignInvoiceProposal(gegen);
+    await storno.adoptForeignCancellationFile(actor, { invoiceId: proposal.cancels!.invoiceId, number: proposal.number, issueDate: proposal.issueDate }, gegen);
+    expect(await balances()).toEqual({});
+    expect(await sql`select pdf_sha256, note like '%die XML-Datei ist das Original.' as xml from invoices where xml_file_sha256 is not null`).toEqual([
+      { pdf_sha256: null, xml: true },
+      { pdf_sha256: null, xml: true },
+    ]);
+  }, 60_000);
 
   // #3491: Nummern mit Schrägstrich, BT-25 nennt die Rechnung mit Schrägstrich
   it("Storno zu einer Rechnung mit Schrägstrich in der Nummer wird zugeordnet und übernommen", async () => {
@@ -235,7 +254,7 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     expect(beleg!.buyer).toEqual(rechnung!.buyer);
   }, 60_000);
 
-  it("erbt Bestell- und Auftragsnummer der Rechnung wie das Storno in Haben, nicht ihren Verwendungszweck (#2554)", async () => {
+  it("erbt die Referenzen der Rechnung wie das Storno in Haben, nicht ihren Verwendungszweck (#2554, #688)", async () => {
     // Die Erstattung beim Zahlungsdienstleister nennt die Bestellnummer; über sie findet der Abgleich das Storno (#389)
     const contactId = await company("SKR03", "ist");
     await rechnungUebernehmen(contactId, {
@@ -244,8 +263,12 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
       paymentReference: "Shop-Bestellung 2026-1042-AX",
     });
     const { id } = await stornoUebernehmen();
-    const [beleg] = await sql`select buyer_order_reference, seller_order_reference, payment_reference from invoices where id = ${id}`;
-    expect(beleg).toEqual({ buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", payment_reference: "" });
+    const [beleg] = await sql`select buyer_order_reference, seller_order_reference, contract_reference, invoiced_object_identifier, invoiced_object_scheme,
+      payment_reference from invoices where id = ${id}`;
+    expect(beleg).toEqual({
+      ...{ buyer_order_reference: "PO-77812", seller_order_reference: "AU-1042", contract_reference: "RV-7" },
+      ...{ invoiced_object_identifier: "ZP-1", invoiced_object_scheme: "AVE", payment_reference: "" },
+    });
   }, 60_000);
 
   it("lehnt ab, wenn die Rechnung eine Korrektur hat; ohne übernommene Rechnung gibt es keinen Vorschlag, ein Teilstorno ist eine Korrektur", async () => {
@@ -292,6 +315,33 @@ describe.skipIf(!testDatabaseUrl)("Storno aus dem Fremdsystem übernehmen (Postg
     expect(detail?.suggestions[0]?.item.id).toBe(id);
     expect(detail?.suggestions[0]?.reasons).toContain("Bestellnummer im Verwendungszweck (PO-77812)");
   }, 60_000);
+
+  it("kennzeichnet auch ein als XML übernommenes Storno mit offener Erstattung als reine XML-Rechnung (#4203)", async () => {
+    const contactId = await company("SKR03", "soll");
+    const bank = await import("../bank/index.ts");
+    const rechnung = await rechnungUebernehmen(contactId);
+    await zahle(bank, rechnung.id);
+    const { readEInvoice } = await import("@haben/dokumente");
+    const xml = (await readEInvoice({ bytes: stornoPdf, mimeType: "application/pdf", filename: "2026-035.pdf" }))!.xml;
+    const { id } = await storno.adoptForeignCancellationFile(
+      actor,
+      { invoiceId: rechnung.id, number: "2026-035", issueDate: "2026-10-02" },
+      { bytes: new TextEncoder().encode(xml), filename: "2026-035.xml", mimeType: "application/xml" },
+    );
+    expect(await sql`select xml_file_sha256 is not null as nur_xml from invoices where id = ${id}`).toEqual([{ nur_xml: true }]);
+    expect((await bank.openItems()).find((posten) => posten.id === id)).toMatchObject({ nurXml: true });
+  }, 60_000);
+
+  async function zahle(bank: typeof import("../bank/index.ts"), invoiceId: string) {
+    const head = '"Girokonto";"DE12 1203 0000 1234 5678 90"\n""\n"Kontostand vom 20.10.2026:";"0,00 €"\n""\n';
+    const columns =
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"\n';
+    const row = ["05.10.26", "05.10.26", "Gebucht", "Musterkunde GmbH", "Erika Mustermann", "2026-034", "Umsatz", "", "17.409,58", "", "", ""];
+    const csv = `\uFEFF${head}${columns}${row.map((v) => `"${v}"`).join(";")}\n`;
+    await bank.importStatement(actor, { bytes: new TextEncoder().encode(csv), filename: "z.csv" }, null);
+    const [payment] = await sql`select id from bank_transactions where amount = 1740958`;
+    await bank.allocate(actor, { kind: "invoice", transactionId: payment!.id, invoiceId, amount: 1_740_958 });
+  }
 
   it("rollt das Storno zurück, wenn gleichzeitig der durchlaufende Zähler eingeschaltet wird (#2569)", async () => {
     const formats = await import("./number-formats.ts");

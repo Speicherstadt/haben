@@ -3,7 +3,7 @@ import { schema, type Tx } from "../../db/index.ts";
 import { melden } from "../webhooks/index.ts";
 import { addDocumentCashEntry, lockCash } from "../bank/index.ts";
 import { openBooks } from "../buchhaltung/index.ts";
-import { gbrPartnerWahl } from "../stammdaten/index.ts";
+import { firmaDesBelegs, gbrPartnerWahl } from "../stammdaten/index.ts";
 import { freigabeAmAusfuehrung } from "../umsatzsteuer/index.ts";
 import { anlagenAusBeleg } from "./beleg-anlage.ts";
 import { betriebeDerPositionen } from "./beleg-betriebe.ts";
@@ -14,24 +14,28 @@ import { belegZahlungBuchen, belegZahlungstag, zahlungGetrennt } from "./belegza
 import { pruefeBuchungsreife } from "./buchungsreife.ts";
 import { kursAusstehend } from "./kurs.ts";
 import { loadPositionen } from "./positionen.ts";
+import { mitVorhandenenAnlagen } from "./vorhandene-anlagen.ts";
 
 /** Wie bookDocument, in einer laufenden Transaktion; etwa zusammen mit der Zuordnung im Bankabgleich */
 export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOptionen = {}): Promise<void> {
-  const doc = await lockOpen(tx, id, optionen.version);
+  const offen = await lockOpen(tx, id, optionen.version);
   // Kasse vor der ersten Buchung sperren, wie beim Kassenbuch selbst (siehe lockCash)
-  if (doc.payment === "kasse") await lockCash(tx);
+  if (offen.payment === "kasse") await lockCash(tx);
+  // Vorhandene Anlagen (#3938) wie die AfA vor der ersten Buchung sperren, mit ihren heutigen Angaben
+  const doc = await mitVorhandenenAnlagen(tx, offen, { lock: true });
   const company = await openBooks(tx);
   const amounts = await tx.select().from(schema.documentAmounts).where(eq(schema.documentAmounts.documentId, id));
   const positionen = await loadPositionen(id, tx);
   // Abziehbarer Anteil der Vorsteuer: beim Buchen am Beleg festgehalten, damit spätere Auswertungen stimmen
   const betriebe = await betriebeDerPositionen(tx, positionen, company);
-  const { vorsteuerAnteil, wirksameBetraege, vorsteuerAbzug, anteile } = wirksameVorsteuer(company, doc, amounts, positionen, betriebe);
+  const firma = await firmaDesBelegs(tx, company, doc);
+  const { vorsteuerAnteil, wirksameBetraege, vorsteuerAbzug, anteile } = wirksameVorsteuer(firma, doc, amounts, positionen, betriebe);
   // Vor der Prüfung, die die Anlage an diesem Tag prüft; ohne Belegdatum lehnt die Prüfung ab
   const tag = await belegBuchungstagIn(tx, doc, company);
   // Kurs des Monats noch nicht veröffentlicht: Alles andere muss passen, dann wartet der Beleg und applyPublishedRates
   // bucht ihn mit dem Kurs, sobald er da ist. Jede Änderung am Beleg nimmt das zurück (updateDocumentIn)
   const kursMonat = kursAusstehend(doc, company.tageskurs);
-  await pruefeBuchungsreife(tx, doc, amounts, positionen, company, wirksameBetraege, tag, kursMonat !== null, betriebe);
+  await pruefeBuchungsreife(tx, doc, amounts, positionen, firma, wirksameBetraege, tag, kursMonat !== null, betriebe);
   if (kursMonat) {
     // Schon vor dem Warten prüfen: Der Beleg hält die Nummer fest, gebucht wird erst mit dem Kurs
     const gbrPartnerNumber = await gbrPartnerWahl(tx, belegBeruehrtPrivatkonto(company, doc, positionen), optionen.gbrPartnerNumber);
@@ -51,7 +55,7 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
   // Bar oder privat bezahlt und früher gebucht (#2147) oder privat mit „Bezahlt am“ (#3625): der Beleg gegen
   // Verbindlichkeiten, die Zahlung zum Tag der Zahlung; dann parkt er wie über die Bank bezahlt, die Zahlung gibt den
   // Rest der Steuer nach § 13b frei (#2182)
-  const { lines, getrennt, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, company, buchungstag, { betriebe });
+  const { lines, getrennt, wieBank } = await belegbuchungPlanen(tx, doc, amounts, positionen, firma, buchungstag, { betriebe });
   const gesellschafter = await belegGesellschafter(tx, company, lines, getrennt && doc.payment === "privat", optionen.gbrPartnerNumber);
   const entryId = await bucheBelegzeilen(tx, company, {
     date: buchungstag,
@@ -87,7 +91,18 @@ export async function bookDocumentIn(tx: Tx, id: string, optionen: BelegBuchenOp
       .where(and(eq(schema.documentSplits.documentId, id), eq(schema.documentSplits.position, position)));
   await tx
     .update(schema.documents)
-    .set({ status: "gebucht", gbrPartnerNumber: null, wartendVon: null, wartendFehler: null, vorsteuerAbzug, vorsteuerAnteil, lockedAt: now, updatedAt: now })
+    .set({
+      status: "gebucht",
+      asset: doc.asset,
+      furtherAssets: doc.furtherAssets,
+      gbrPartnerNumber: null,
+      wartendVon: null,
+      wartendFehler: null,
+      vorsteuerAbzug,
+      vorsteuerAnteil,
+      lockedAt: now,
+      updatedAt: now,
+    })
     .where(eq(schema.documents.id, id));
   await anlagenAusBeleg(tx, doc, positionen, company, buchungstag, wirksameBetraege, vorsteuerAnteil ?? true, anteile);
   await melden(tx, "beleg.gebucht", id);

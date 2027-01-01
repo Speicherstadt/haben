@@ -1,6 +1,6 @@
 import { land } from "../../../lib/land.ts";
 import { formatEuro, kalenderjahr, leistungsdatum, outgoingTaxIssues, type Versteuerung } from "@haben/core";
-import { readEInvoice, type IncomingInvoice } from "@haben/dokumente";
+import type { IncomingInvoice } from "@haben/dokumente";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -9,8 +9,10 @@ import { formatDate } from "../../../lib/format.ts";
 import { openBooks } from "../buchhaltung/index.ts";
 import { sellerIssues, versteuerungForYear, type Company } from "../stammdaten/index.ts";
 import { assertForeignNumberingCurrent, raiseCounterForForeignNumber } from "./fremdnummer-kreis.ts";
-import { referenzenDerDatei } from "./fremdrechnung-referenzen.ts";
-import { fremdNummerSchema, looksLikePdf, type NachDemBuchen } from "./fremdsystem.ts";
+import { referenzenDerDatei, weitereReferenzenDerDatei } from "./fremdrechnung-referenzen.ts";
+import { assertOriginal, originalSatz } from "./fremdrechnung-original.ts";
+import { leseFremdeERechnung } from "./fremdrechnung-zeichen.ts";
+import { fremdNummerSchema, type NachDemBuchen } from "./fremdsystem.ts";
 import { korrekturVorStartKonflikt } from "./fremdkorrektur-konflikt.ts";
 import { behandlungDerKorrektur, korrekturVorStartProblem, rechnungDerKorrektur, type KorrekturBehandlung } from "./fremdkorrektur-pruefung.ts";
 import { InvoiceError } from "./invoice-error.ts";
@@ -18,11 +20,12 @@ import { postInvoice } from "./invoice-replacement-posting.ts";
 import { kleinunternehmerAmLeistungstag } from "./kleinunternehmer-leistung.ts";
 import { rebuildInvoiceLines } from "./positionen-nachbilden.ts";
 import { postForeignInvoice, createTakenOverInvoice, type TakenOverInvoice } from "./rechnung-uebernehmen.ts";
+import { buchungsName } from "./sammelkontakt-empfaenger.ts";
 import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 /*
  * Storno oder Rechnungskorrektur aus dem Fremdsystem zu einer Rechnung vor dem Start in Haben (#2911): Die Rechnung steht in
- * den alten Büchern (docs/umzug.md: keine alte Rechnung als neue Leistung anlegen), die Korrektur entsteht danach und gehört
+ * den alten Büchern (docs/wiso.md: keine alte Rechnung als neue Leistung anlegen), die Korrektur entsteht danach und gehört
  * nach Haben. Haben legt sie als festgeschriebene Korrektur ohne Original an (wie die Gutschrift aus dem Altprogramm, #472),
  * mit Nummer, PDF und XML aus dem Fremdsystem und der Minderung je Steuersatz aus der E-Rechnung, voll oder teilweise.
  *
@@ -39,7 +42,7 @@ import { versteuerungIssues } from "./versteuerung-pruefung.ts";
 
 export const korrekturVorStartSchema = z.object({
   contactId: z.uuid(),
-  /** Nummer der Korrektur im Fremdsystem; sie bleibt unverändert */
+  /** Nummer der Korrektur im Fremdsystem */
   number: fremdNummerSchema,
   issueDate: z.iso.date(),
   /** Im alten Programm bezahlt: Nur dann bucht Haben, sonst lehnt es ab (ablegen statt übernehmen) */
@@ -109,10 +112,12 @@ export async function korrekturVorStartVorschlag(xml: IncomingInvoice, company: 
 
 /** Die E-Rechnung; ohne lesbare lehnt Haben ab: Nur sie belegt Bezug (BT-25, BT-26), Steuerkategorie und Beträge */
 export async function leseKorrekturVorStart(file: { bytes: Uint8Array; filename: string; mimeType: string }) {
-  if (!looksLikePdf(file.bytes)) throw new InvoiceError("Das Original muss ein PDF sein.");
-  const read = await readEInvoice(file).catch(() => null);
+  assertOriginal(file.bytes);
+  const read = await leseFremdeERechnung(file).catch(() => null);
   if (!read)
-    throw new InvoiceError("Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD) im PDF.");
+    throw new InvoiceError(
+      "Ein Storno oder eine Korrektur zu einer Rechnung vor dem Start übernimmt Haben nur aus einer E-Rechnung (ZUGFeRD im PDF oder XML-Datei).",
+    );
   return read;
 }
 
@@ -121,7 +126,7 @@ export async function bereiteKorrekturVorStartVor(
   tx: Tx,
   input: z.output<typeof korrekturVorStartSchema>,
   read: Awaited<ReturnType<typeof leseKorrekturVorStart>>,
-  pdf: Uint8Array,
+  datei: Uint8Array,
   startInHaben: StartInHaben,
 ) {
   const xml = read.invoice;
@@ -148,16 +153,16 @@ export async function bereiteKorrekturVorStartVor(
     serviceTo: leistung.serviceTo,
     serviceDate: leistung.leistungstag,
     taxTreatment: behandlung,
-    note: `Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, aus dem Fremdsystem übernommen; das PDF ist das Original.`,
+    note: `Korrektur der Rechnung ${rechnung.number} vom ${formatDate(rechnung.issueDate)} aus den alten Büchern, aus dem Fremdsystem übernommen; ${originalSatz(datei)}`,
     // Die Erstattung beim Zahlungsdienstleister nennt die Bestellung; der Verwendungszweck gehört zur Zahlung der Rechnung (#2554)
-    referenzen: { ...referenzenDerDatei(xml), paymentReference: "" },
+    referenzen: { ...weitereReferenzenDerDatei(xml), ...referenzenDerDatei(xml), paymentReference: "" },
     ...rebuild(xml, input.number),
-    pdf,
+    original: datei,
     xml: read.xml,
     origin: { externalSource: schema.FREMDSYSTEM, externalId: input.number },
     korrektur: { correctsId: null },
   };
-  return { beleg, description: `Korrektur ${input.number} zu Rechnung ${rechnung.number} aus dem Fremdsystem · ${contact.name}` };
+  return { beleg, description: `Korrektur ${input.number} zu Rechnung ${rechnung.number} aus dem Fremdsystem · ${buchungsName(beleg)}` };
 }
 
 /** Übernimmt die Korrektur als festgeschriebenen Beleg und bucht sie */

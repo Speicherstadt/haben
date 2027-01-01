@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { z } from "zod/mini";
 import { ErrorBanner } from "../../../components/ErrorBanner.tsx";
 import { Status } from "../../../components/Status.tsx";
+import { SkippedAttachments } from "../../../components/SkippedAttachments.tsx";
 import { DocumentUpload } from "../../../components/DocumentUpload.tsx";
 import { BelegFilterChips, BelegeLeer, belegZaehler, filterName } from "../../../components/BelegeFilter.tsx";
 import { FilterLeiste, FilterSuche, grenzeText, useTextInAdresse } from "../../../components/ListenFilter.tsx";
@@ -11,7 +12,8 @@ import { ListeAlsZip } from "../../../components/ListeAlsZip.tsx";
 import { textInAdresse } from "../../../lib/text-in-adresse.ts";
 import { ZeitraumPicker } from "../../../components/ZeitraumPicker.tsx";
 import { isoDatum, zeitraumGesetzt } from "../../../lib/listen-zeitraum.ts";
-import { BELEG_FILTER, BELEG_SPALTEN, BELEG_SUCHE_HOECHSTENS, belegeZipAdresse, RICHTUNGEN, sucheBelege } from "../../../lib/belegliste.ts";
+import { BELEG_FILTER, BELEG_SPALTEN, RICHTUNGEN } from "../../../lib/belegliste-filter.ts";
+import { BELEG_SUCHE_HOECHSTENS, belegeZipAdresse, sucheBelege } from "../../../lib/belegliste.ts";
 import { formatDateTime } from "../../../lib/format.ts";
 import { menueGruppe } from "../../../lib/menue-gruppe.ts";
 import { useTextTreffer } from "../../../lib/use-text-treffer.ts";
@@ -140,7 +142,7 @@ function PostfachHinweise({ inbox, inhaber, leer }: { inbox: Postfach; inhaber: 
 }
 
 function DocumentsPage() {
-  const { documents, anzahl, suche: geladeneSuche, aiAvailable, inbox, queue } = Route.useLoaderData();
+  const { documents, anzahl, suche: geladeneSuche, aiAvailable, inbox, skippedMails, queue } = Route.useLoaderData();
   const { user, kontenrahmen } = Route.useRouteContext();
   const inhaber = user.role === "inhaber";
   const { suche, status, sort, dir, von, bis } = Route.useSearch();
@@ -185,6 +187,7 @@ function DocumentsPage() {
       </p>
       {inhaber && <DocumentUpload aiAvailable={aiAvailable} kompakt={anzahl.alle > 0} knopfRef={hochladen} />}
       <PostfachHinweise inbox={inbox} inhaber={inhaber} leer={anzahl.alle === 0} />
+      {skippedMails && <SkippedAttachments {...skippedMails} />}
       {anzahl.alle > 0 && (
         <FilterLeiste
           label="Belege filtern"
@@ -209,6 +212,7 @@ function DocumentsPage() {
             keinBelegCount={anzahl.keinBeleg}
             inVorlageCount={anzahl.inVorlage}
             abgelegtCount={anzahl.abgelegt}
+            rechargeCount={anzahl.weiterberechnungOffen}
             filter={status}
           />
         </FilterLeiste>

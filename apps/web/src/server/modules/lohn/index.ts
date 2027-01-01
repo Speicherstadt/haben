@@ -1,7 +1,7 @@
 /*
- * Lohn (docs/lohn-plan.md, PR 3 und 4): Stammdaten der Mitarbeiter, Lohnabrechnung je Monat (Entwurf, festschreiben,
+ * Lohn (docs/lohn-abrechnung.md, docs/lohn-buchung.md): Stammdaten der Mitarbeiter, Lohnabrechnung je Monat (Entwurf, festschreiben,
  * Storno), Buchung ins Journal, Entgeltabrechnung als PDF und Lohnkonto je Jahr als PDF und CSV, Lohnsteuer-Anmeldung
- * über ELSTER (PR 5) und Lohnsteuerbescheinigung (PR 7). Gerechnet wird in @haben/core.
+ * über ELSTER und Lohnsteuerbescheinigung. Gerechnet wird in @haben/core.
  *
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
@@ -18,6 +18,7 @@ export {
   type Employee,
   type EmployeeInput,
 } from "./employees.ts";
+export { lohnAuszahlungen, spaetereLohnAuszahlungen, type LohnAuszahlung } from "./auszahlungen.ts";
 export { searchEmployees, type EmployeeHit } from "./search.ts";
 export {
   abrechnen,

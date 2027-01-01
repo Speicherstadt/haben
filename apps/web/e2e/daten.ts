@@ -26,7 +26,7 @@ export const currentDay = () => today();
 /** Das laufende Jahr in Deutschland */
 export const currentYear = () => Number(currentDay().slice(0, 4));
 
-// Alle Daten im selben Jahr: Anfang Januar rechnet der Test im Dezember des Vorjahres
+// Alle Daten im selben Jahr: In den ersten 50 Tagen (bis zum 19. Februar) rechnet der Test ab dem 20. Dezember des Vorjahres
 const todayUtcMidnight = new Date(`${currentDay()}T00:00:00Z`);
 const startOfYear = new Date(Date.UTC(todayUtcMidnight.getUTCFullYear(), 0, 1));
 const base =
@@ -61,6 +61,18 @@ export async function firstLink(p: Page, list: string, pattern: RegExp): Promise
     return links.map((a) => a.getAttribute("href") ?? "").find((h) => re.test(h)) ?? null;
   }, pattern.source);
 }
+
+/**
+ * Liste für `firstLink` mit nur dem gebuchten Mobilfunkbeleg aus dem Grundbestand. Der erste Beleg der ganzen Liste kann
+ * einem Test gehören, der gleichzeitig läuft und ihn wieder löscht (fundstellen.spec.ts)
+ */
+export const BELEG_GRUNDBESTAND = "/belege?suche=MF-0815";
+
+/**
+ * Liste für `firstLink` ohne Entwürfe; im Grundbestand ist eine Rechnung offen. Oben in der ganzen Liste kann der Entwurf
+ * eines Tests stehen, der gleichzeitig läuft und ihn wieder löscht (belegliste-schnellaktionen.spec.ts)
+ */
+export const RECHNUNGEN_FESTGESCHRIEBEN = "/rechnungen?status=offen";
 
 /** Für browser.newContext(): ohne Sitzung, auch wenn die Datei sonst SESSION verwendet */
 export const ANONYMOUS = { storageState: { cookies: [], origins: [] } };

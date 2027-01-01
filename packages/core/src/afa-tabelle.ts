@@ -4,7 +4,7 @@
  * Position 6.19.4.2 mit der Grenze in Euro aus dem BMF-Schreiben vom 14.12.2001, IV D 2 - S 1551 - 497/01.
  *
  * Nicht dabei sind Abschnitt 1 (unbewegliches Anlagevermögen) und 2 (Grundstückseinrichtungen): Haben führt keine Gebäude
- * (docs/anlagen.md, Grenzen). Für das wenige Bewegliche darin, etwa Bierzelte, verweist die Doku auf die Tabelle.
+ * (docs/anlagen-abschreibung.md, Quelle der Tabelle). Für das wenige Bewegliche darin, etwa Bierzelte, verweist die Doku auf die Tabelle.
  */
 
 export interface AfaEintrag {

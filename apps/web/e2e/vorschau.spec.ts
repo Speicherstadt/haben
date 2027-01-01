@@ -264,55 +264,47 @@ test("Großer Bildschirm: ohne gespeicherte Wahl angeheftet", async ({ browser }
   await page.context().close();
 });
 
-test("Handy: nur Überblendung, ohne Pfeil und ohne waagrechtes Scrollen", async ({ browser }) => {
+test("Handy: nur Überblendung ohne Pfeil und waagrechtes Scrollen, oben rund, am Griff nach unten wegziehen", async ({ browser }) => {
   const page = await editor(browser, HANDY);
-  const vorschau = page.locator(".main > .action-bar").getByRole("button", { name: "Vorschau", exact: true });
-  await expect(vorschau).toBeVisible();
-  await expect(pfeil(page)).toHaveCount(0);
-  await expect(seitenansicht(page)).toHaveCount(0);
-  await vorschau.click();
-  await expect(dialog(page)).toBeVisible();
-  // Von unten über die ganze Breite, oben bleibt ein Streifen der Seite sichtbar
-  const lage = await lageNachDerFahrt(page);
-  expect(lage.left).toBe(0);
-  expect(lage.right).toBe(HANDY.width);
-  expect(lage.bottom).toBe(HANDY.height);
-  expect(lage.top).toBeGreaterThan(0);
-  expect(await dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
-  expect(await axe(page), "Überblendung am Handy").toEqual([]);
-  await dialog(page).getByRole("button", { name: "Schließen" }).click();
-  await expect(vorschau).toBeFocused();
-  await page.context().close();
-});
+  await test.step("Handy: nur Überblendung, ohne Pfeil und ohne waagrechtes Scrollen", async () => {
+    const vorschau = page.locator(".main > .action-bar").getByRole("button", { name: "Vorschau", exact: true });
+    await expect(vorschau).toBeVisible();
+    await expect(pfeil(page)).toHaveCount(0);
+    await expect(seitenansicht(page)).toHaveCount(0);
+    await vorschau.click();
+    await expect(dialog(page)).toBeVisible();
+    // Von unten über die ganze Breite, oben bleibt ein Streifen der Seite sichtbar
+    const lage = await lageNachDerFahrt(page);
+    expect(lage.left).toBe(0);
+    expect(lage.right).toBe(HANDY.width);
+    expect(lage.bottom).toBe(HANDY.height);
+    expect(lage.top).toBeGreaterThan(0);
+    expect(await dialog(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await axe(page), "Überblendung am Handy").toEqual([]);
+    await dialog(page).getByRole("button", { name: "Schließen" }).click();
+    await expect(vorschau).toBeFocused();
+  });
+  await test.step("Handy: Die Überblendung ist oben rund und lässt sich am Griff nach unten wegziehen", async () => {
+    await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+    const vorschau = page.locator(".main > .action-bar").getByRole("button", { name: "Vorschau", exact: true });
+    await vorschau.click();
+    const griff = dialog(page).locator(".sheet-grip");
+    await expect(griff).toBeVisible();
+    await lageNachDerFahrt(page);
+    expect(await dialog(page).evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("16px");
 
-test("Handy: Die Überblendung ist oben rund und lässt sich am Griff nach unten wegziehen", async ({ browser }) => {
-  const page = await editor(browser, HANDY);
-  const vorschau = page.locator(".main > .action-bar").getByRole("button", { name: "Vorschau", exact: true });
-  await vorschau.click();
-  const griff = dialog(page).locator(".sheet-grip");
-  await expect(griff).toBeVisible();
-  await lageNachDerFahrt(page);
-  expect(await dialog(page).evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("16px");
+    await ziehen(page, griff, 30);
+    expect(Math.round((await dialog(page).boundingBox())!.y + (await dialog(page).boundingBox())!.height)).toBe(HANDY.height + 30);
+    await page.mouse.up();
+    await expect(dialog(page)).toBeVisible();
+    expect(Math.round((await dialog(page).boundingBox())!.y + (await dialog(page).boundingBox())!.height)).toBe(HANDY.height);
 
-  await ziehen(page, griff, 30);
-  expect(Math.round((await dialog(page).boundingBox())!.y + (await dialog(page).boundingBox())!.height)).toBe(HANDY.height + 30);
-  await page.mouse.up();
-  await expect(dialog(page)).toBeVisible();
-  expect(Math.round((await dialog(page).boundingBox())!.y + (await dialog(page).boundingBox())!.height)).toBe(HANDY.height);
-
-  await ziehen(page, dialog(page).getByRole("heading", { name: "Vorschau" }), 120);
-  await page.mouse.up();
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(vorschau).toBeFocused();
-  await page.context().close();
-});
-
-test("Laptop: Die Überblendung zeigt keinen Griff", async ({ browser }) => {
-  const page = await editor(browser, LAPTOP);
-  await vorschauKnopf(page).click();
-  await expect(dialog(page)).toBeVisible();
-  await expect(dialog(page).locator(".sheet-grip")).toBeHidden();
+    await ziehen(page, dialog(page).getByRole("heading", { name: "Vorschau" }), 120);
+    await page.mouse.up();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(vorschau).toBeFocused();
+  });
   await page.context().close();
 });
 
@@ -386,88 +378,86 @@ test("Gesperrter Speicher: Der Editor öffnet, Anheften gilt bis zum Neuladen", 
   await context.close();
 });
 
-test("Überblendung: Das Mausrad bewegt die Seite dahinter nicht", async ({ browser }) => {
+test("Überblendung am Laptop: Mausrad, Textauswahl, ohne Griff, Menü und Fokus", async ({ browser }) => {
   const page = await editor(browser, LAPTOP);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(200);
-  await vorschauKnopf(page).click();
-  await lageNachDerFahrt(page);
-  await page.mouse.move(4, 400);
-  await page.mouse.wheel(0, 600);
-  // Ein Bildlauf begänne in den Bildern nach dem Rad (auch der weiche)
-  await bilder(page, 3);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await page.context().close();
-});
-
-test("Überblendung: Eine Textauswahl, die neben dem Blatt endet, schließt sie nicht", async ({ browser }) => {
-  const page = await editor(browser, LAPTOP);
-  await vorschauKnopf(page).click();
-  const lage = await lageNachDerFahrt(page);
-  // Der Browser meldet den Klick am gemeinsamen Vorfahren von Drücken und Loslassen: dem Dialog, wie beim Klick daneben
-  await page.mouse.move(lage.left + 200, 400);
-  await page.mouse.down();
-  await page.mouse.move(4, 400, { steps: 5 });
-  await page.mouse.up();
-  // Der Klick schlösse den Dialog sofort (close()), auch wenn er danach noch hinausfährt
-  await abgearbeitet(page);
-  expect(await page.locator("dialog.preview-dialog").evaluate((el: HTMLDialogElement) => el.open)).toBe(true);
-  await page.context().close();
-});
-
-test("Menü: Ein Klick auf „Vorschau“ schließt es", async ({ browser }) => {
-  const page = await editor(browser, LAPTOP);
-  await pfeil(page).click();
-  await expect(page.getByRole("menu")).toBeVisible();
-  await vorschauKnopf(page).click();
-  await expect(dialog(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(pfeil(page)).toHaveAttribute("aria-expanded", "false");
-  await page.context().close();
-});
-
-test("Überblendung: Der Fokus kehrt zurück, auch wenn der Browser Knöpfe beim Klick nicht fokussiert", async ({ browser }) => {
-  const page = await editor(browser, LAPTOP);
-  // Safari und Firefox auf dem Mac: Der Klick lässt den Fokus auf <body>; in Chromium nachgestellt
-  await vorschauKnopf(page).evaluate((button) => {
-    (document.activeElement as HTMLElement | null)?.blur();
-    (button as HTMLElement).click();
+  await test.step("Überblendung: Das Mausrad bewegt die Seite dahinter nicht", async () => {
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(200);
+    await vorschauKnopf(page).click();
+    await lageNachDerFahrt(page);
+    await page.mouse.move(4, 400);
+    await page.mouse.wheel(0, 600);
+    // Ein Bildlauf begänne in den Bildern nach dem Rad (auch der weiche)
+    await bilder(page, 3);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
   });
-  await expect(dialog(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(vorschauKnopf(page)).toBeFocused();
-  await page.context().close();
-});
-
-test("Laptop: Der Fokus bleibt auf „Vorschau“, wenn der Pfeil beim Verkleinern entfällt", async ({ browser }) => {
-  const page = await editor(browser, LAPTOP);
-  await expect(pfeil(page)).toBeVisible();
-  await vorschauKnopf(page).focus();
-  // Auch Browser-Zoom ändert die Breite (WCAG 1.4.4); der Knopf darf dabei nicht neu aufgebaut werden
-  await page.setViewportSize({ width: 800, height: 800 });
-  await expect(pfeil(page)).toHaveCount(0);
-  // Unter 861 px steht „Vorschau“ in der Aktionsleiste (#396, #355 Variante E); der Fokus geht mit und beim Vergrößern zurück
-  const inDerLeiste = page.locator(".main > .action-bar").getByRole("button", { name: "Vorschau", exact: true });
-  await expect(inDerLeiste).toBeFocused();
-  await page.setViewportSize(LAPTOP);
-  await expect(vorschauKnopf(page)).toBeFocused();
-  await page.context().close();
-});
-
-test("Überblendung: Ein Fokus, den man während der Fahrt hinaus setzt, bleibt", async ({ browser }) => {
-  const page = await editor(browser, LAPTOP);
-  await vorschauKnopf(page).click();
-  await lageNachDerFahrt(page);
-  await page.keyboard.press("Escape");
-  // Die Leiste fährt noch; wer schon ins Formular klickt, tippt sonst ins Leere
-  const feld = bezeichnungFeld(page, 1);
-  await feld.focus();
-  await expect(dialog(page)).toHaveCount(0);
-  // Nach der Fahrt ist der Dialog aus dem DOM; dann darf der Fokus nicht zurückspringen
-  await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
-  await abgearbeitet(page);
-  await expect(feld).toBeFocused();
+  await test.step("Überblendung: Eine Textauswahl, die neben dem Blatt endet, schließt sie nicht", async () => {
+    await vorschauKnopf(page).click();
+    const lage = await lageNachDerFahrt(page);
+    // Der Browser meldet den Klick am gemeinsamen Vorfahren von Drücken und Loslassen: dem Dialog, wie beim Klick daneben
+    await page.mouse.move(lage.left + 200, 400);
+    await page.mouse.down();
+    await page.mouse.move(4, 400, { steps: 5 });
+    await page.mouse.up();
+    // Der Klick schlösse den Dialog sofort (close()), auch wenn er danach noch hinausfährt
+    await abgearbeitet(page);
+    expect(await page.locator("dialog.preview-dialog").evaluate((el: HTMLDialogElement) => el.open)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+  });
+  await test.step("Laptop: Die Überblendung zeigt keinen Griff", async () => {
+    await vorschauKnopf(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).locator(".sheet-grip")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+  });
+  await test.step("Menü: Ein Klick auf „Vorschau“ schließt es", async () => {
+    await pfeil(page).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await vorschauKnopf(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(pfeil(page)).toHaveAttribute("aria-expanded", "false");
+  });
+  await test.step("Überblendung: Der Fokus kehrt zurück, auch wenn der Browser Knöpfe beim Klick nicht fokussiert", async () => {
+    // Safari und Firefox auf dem Mac: Der Klick lässt den Fokus auf <body>; in Chromium nachgestellt
+    await vorschauKnopf(page).evaluate((button) => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      (button as HTMLElement).click();
+    });
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(vorschauKnopf(page)).toBeFocused();
+  });
+  await test.step("Überblendung: Ein Fokus, den man während der Fahrt hinaus setzt, bleibt", async () => {
+    await vorschauKnopf(page).click();
+    await lageNachDerFahrt(page);
+    await page.keyboard.press("Escape");
+    // Die Leiste fährt noch; wer schon ins Formular klickt, tippt sonst ins Leere
+    const feld = bezeichnungFeld(page, 1);
+    await feld.focus();
+    await expect(dialog(page)).toHaveCount(0);
+    // Nach der Fahrt ist der Dialog aus dem DOM; dann darf der Fokus nicht zurückspringen
+    await expect(page.locator("dialog.preview-dialog")).toHaveCount(0);
+    await abgearbeitet(page);
+    await expect(feld).toBeFocused();
+  });
+  await test.step("Laptop: Der Fokus bleibt auf „Vorschau“, wenn der Pfeil beim Verkleinern entfällt", async () => {
+    await expect(pfeil(page)).toBeVisible();
+    await vorschauKnopf(page).focus();
+    // Auch Browser-Zoom ändert die Breite (WCAG 1.4.4); der Knopf darf dabei nicht neu aufgebaut werden
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect(pfeil(page)).toHaveCount(0);
+    // Unter 861 px steht „Vorschau“ in der Aktionsleiste (#396, #355 Variante E); der Fokus geht mit und beim Vergrößern zurück
+    const inDerLeiste = page.locator(".main > .action-bar").getByRole("button", { name: "Vorschau", exact: true });
+    await expect(inDerLeiste).toBeFocused();
+    await page.setViewportSize(LAPTOP);
+    await expect(vorschauKnopf(page)).toBeFocused();
+  });
   await page.context().close();
 });

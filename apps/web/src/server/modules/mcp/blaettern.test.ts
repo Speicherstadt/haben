@@ -24,9 +24,11 @@ describe.skipIf(!testDatabaseUrl)("MCP-Listen mit offset weiterblättern (Postgr
 
     await sql`insert into invoices (kind, status, number, locked_at, issue_date, due_date, net, tax, gross)
       select 'rechnung', 'final', 'RE-' || lpad(g::text, 4, '0'), now(), '2026-03-05', '2026-04-05', 10000 + g, 0, 10000 + g from generate_series(1, 120) g`;
-    await sql`insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, category, document_date, due_date, net, tax, gross)
-      select 'beleg.pdf', 'sha-' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R1', 'telefon', '2026-03-01', '2026-03-31',
-             20000 + g, 0, 20000 + g from generate_series(1, 120) g`;
+    await sql`with beleg as (insert into documents (filename, sha256, mime_type, size, status, payment, supplier_name, invoice_number, document_date, due_date, net, tax, gross)
+      select 'beleg.pdf', 'sha-' || g, 'application/pdf', 1, 'gebucht', 'bank', 'Nordlicht Technik GmbH', 'R1', '2026-03-01', '2026-03-31',
+             20000 + g, 0, 20000 + g from generate_series(1, 120) g
+      returning id, net, tax)
+      insert into document_splits (document_id, position, category, tax_rate, net, tax) select id, 1, 'telefon', 0, net, tax from beleg`;
     // Alle mit demselben Namen: Nur die ID ordnet sie
     await sql`insert into contacts (name, kundennummer) select 'Filiale Nord GmbH', 'F-' || g from generate_series(1, 120) g`;
     // 120 Mitarbeiter mit demselben Namen; die 59 Minijobs ergeben im Oktober einen Beitragsnachweis, 59 An- und
@@ -251,6 +253,18 @@ describe.skipIf(!testDatabaseUrl)("MCP-Listen mit offset weiterblättern (Postgr
       limit: 50,
       offset: 0,
     });
+  });
+
+  it("archiv_auftragsdokumente sucht nach Nummer und Kontakt, nicht im Text der PDFs", async () => {
+    const [dokument] = await sql`select id from legacy_order_documents limit 1`;
+    const [datei] = await sql`insert into legacy_order_files (order_id, filename, sha256, mime_type, size, origin)
+      values (${dokument!.id}, 'angebot.pdf', 'sha-angebot', 'application/pdf', 1, 'sevdesk') returning id`;
+    await sql`insert into file_texts (legacy_order_file_id, source, text) values (${datei!.id}, 'test', 'Sonderkonditionen Leuchtturm')`;
+    const { listOrderDocuments } = await import("../archiv/index.ts");
+    // Die Suche im Archiv findet das Dokument weiter über sein PDF
+    expect(await listOrderDocuments({ year: 2025, search: "Leuchtturm" })).toMatchObject([{ id: dokument!.id }]);
+    expect(await run("archiv_auftragsdokumente", { jahr: 2025, suche: "Leuchtturm", limit: 50, offset: 0 })).toMatchObject({ gesamt: 0, dokumente: [] });
+    expect(await run("archiv_auftragsdokumente", { jahr: 2025, suche: "Kunde", limit: 50, offset: 0 })).toMatchObject({ gesamt: 120 });
   });
 
   it("lexoffice_belege: gekuerzt, solange hinter der Seite noch etwas kommt", async () => {

@@ -123,7 +123,7 @@ export async function erstelleBeschluss(actor: string, raw: z.input<typeof besch
       throw new BeschlussError("Bitte Firma, Sitz, Registergericht und Registernummer in den Firmendaten ergänzen.");
     // Der Name wird mit der Vorlage gespeichert und bleibt; frühere Vorlagen heißen weiter ohne Betrieb (#2535)
     const filename = companyFilename(`Gesellschafterbeschluss-${input.year}`, snapshot.firma.name, "pdf");
-    const stored = await storeAttachmentFile(tx, { bytes: buildGesellschafterbeschlussPdf(snapshot), filename });
+    const stored = await storeAttachmentFile(tx, { bytes: await buildGesellschafterbeschlussPdf(snapshot), filename });
     const [row] = await tx
       .insert(schema.shareholderResolutions)
       .values({ year: input.year, snapshot, ...stored })

@@ -52,6 +52,7 @@ const seite = (status: string, stillgelegt: string[] = []) =>
       stichtage: {},
     },
     fints: { configured: true, connections: [] },
+    vivid: { connections: [] },
     zahlungsdienstleister: { verbindungen: [], anbieter: [] },
     karten: { karten: [] },
     quellen: [],
@@ -89,6 +90,71 @@ describe("Verbindungen: Konto bei einem Zahlungsdienstleister als Privatkonto (#
       karten: { karten: [karte] },
     } as unknown as Seite;
     expect(zeilenDerGruppe(data, "zahlungsdienstleister").map((z) => z.kennung)).toEqual([kennung]);
+  });
+});
+
+describe("Verbindungen mit Testdaten (#4175) und Status", () => {
+  const stripe = { id: "v1", provider: "stripe", name: "Sandbox", lastError: null };
+  const html = (data: Seite) =>
+    renderToStaticMarkup(
+      createElement(VerbindungsGruppe, {
+        titel: "Zahlungsdienstleister",
+        hinzufuegen: null,
+        leer: "",
+        data,
+        zeilen: zeilenDerGruppe(data, "zahlungsdienstleister"),
+        abruf: { abrufbar: () => ({ geht: true }), laeuft: () => false, zugangGesperrt: () => false } as unknown as Parameters<
+          typeof VerbindungsGruppe
+        >[0]["abruf"],
+        menue: () => [],
+        onName: () => {},
+      }),
+    );
+
+  it.each([true, false])("am Konto und an einer Verbindung ohne Konto: %j", (testdaten) => {
+    const karte = { id: "st", name: "Sandbox", gruppe: "zahlungsdienstleister", quelle: "", offen: 0, status: null, zugang: null, fehler: null, testdaten };
+    const mitKonto = {
+      ...seite("aktiv"),
+      accounts: [{ id: "st", iban: null, provider: "stripe", purpose: "zahlungsdienstleister", openByDefault: false }],
+      karten: { karten: [karte] },
+    } as unknown as Seite;
+    const ohneKonto = {
+      ...seite("aktiv"),
+      zahlungsdienstleister: { verbindungen: [{ ...stripe, bankAccountId: null, testdaten }], anbieter: [{ provider: "stripe", name: "Stripe" }] },
+    } as unknown as Seite;
+    for (const data of [mitKonto, ohneKonto]) {
+      expect(html(data)).toContain("Sandbox");
+      expect(html(data).includes("Testdaten")).toBe(testdaten);
+    }
+  });
+
+  it("zeigt „Aktiv“ mit Zugang, bei einem Fehlschlag den Fehler und sonst das Detail", () => {
+    const status = (teil: object) =>
+      html({
+        ...seite("aktiv"),
+        accounts: [{ id: "st", iban: null, provider: "stripe", purpose: "zahlungsdienstleister", openByDefault: false }],
+        karten: {
+          karten: [
+            {
+              id: "st",
+              name: "Shop",
+              gruppe: "zahlungsdienstleister",
+              quelle: "",
+              offen: 0,
+              zugang: { art: "psp", verbindungId: "v1" },
+              status: null,
+              fehler: null,
+              ...teil,
+            },
+          ],
+        },
+      } as unknown as Seite);
+    expect(status({})).toContain("Aktiv");
+    expect(status({ zugang: null })).not.toContain("Aktiv");
+    expect(status({ status: { text: "Fehlgeschlagen", tone: "danger", emphasis: "urgent", detail: null }, fehler: "Schlüssel gesperrt" })).toContain(
+      "Schlüssel gesperrt",
+    );
+    expect(status({ status: { text: "Veraltet", tone: "warn", emphasis: "notice", detail: "13.11." } })).toContain("13.11.");
   });
 });
 
@@ -217,5 +283,105 @@ describe("Verbindungen: „⋯ › Abruf einrichten“ (#3940)", () => {
 
   it("fehlt, wo es nichts einzurichten gibt", () => {
     expect(menue(null).item).toBeUndefined();
+  });
+});
+
+describe("Verbindungen: „⋯ › Bankgutschriften nachholen …“ (#2504)", () => {
+  const punkt = (psp: object, gesperrt = false) => {
+    const nachholenFragen = vi.fn();
+    const zugang = { art: "psp", verbindungId: "p-1" } as const;
+    const items = zeilenMenue({ key: "p-1", name: "PayPal", kontoId: null, kennung: "", abruf: "", offen: 0, status: null, zugang, fehler: null }, {
+      abruf: { finde: () => ({ psp }), zugangGesperrt: () => false, psp: { gesperrt, nachholenFragen } },
+      standard: null,
+      ausschliessen: null,
+      kannQuelle: false,
+    } as unknown as Parameters<typeof zeilenMenue>[1]);
+    return { item: items.find((i) => i.key === "nachholen"), nachholenFragen };
+  };
+  const mitZeitraum = { id: "p-1", nachholbar: { von: "2024-01-05", bis: "2026-12-30" } };
+
+  it("öffnet den Dialog der Verbindung und wartet, solange ein Abruf läuft", () => {
+    const { item, nachholenFragen } = punkt(mitZeitraum);
+    expect(item).toMatchObject({ label: "Bankgutschriften nachholen …", disabled: false });
+    item?.onSelect?.();
+    expect(nachholenFragen).toHaveBeenCalledWith(mitZeitraum);
+    expect(punkt(mitZeitraum, true).item?.disabled).toBe(true);
+  });
+
+  it("fehlt, wo es keinen Zeitraum zum Nachholen gibt, etwa bei Stripe", () => {
+    expect(punkt({ id: "p-1", nachholbar: null }).item).toBeUndefined();
+  });
+});
+
+describe("Verbindungen: Konten über Vivid (#2478)", () => {
+  const vivid = (teil: object = {}) => ({
+    id: "v-1",
+    status: "aktiv",
+    accounts: [{ bankAccountId: "k", name: "Vivid Hauptkonto …3000", iban: "DE89370400440532013000" }],
+    lastSyncAt: null,
+    lastError: null,
+    ...teil,
+  });
+  const zugang = { art: "vivid", verbindungId: "v-1" } as const;
+  const mitVivid = (verbindung: object, teil: object = {}) =>
+    ({ ...seite("aktiv"), sync: { ...seite("aktiv").sync, connections: [] }, vivid: { connections: [verbindung] }, ...teil }) as unknown as Seite;
+
+  it("die Zeile nennt Vivid Business, den Weg und das Konto", () => {
+    const data = mitVivid(vivid(), {
+      accounts: [{ id: "k", iban: "DE89370400440532013000", provider: null }],
+      karten: {
+        karten: [{ id: "k", name: "Vivid Hauptkonto …3000", gruppe: "banken", quelle: "Vivid · heute 06:00", offen: 2, zugang, status: null, fehler: null }],
+      },
+    });
+    expect(zeilenDerGruppe(data, "banken")).toEqual([
+      expect.objectContaining({ kontoId: "k", kennung: "Vivid Business · API · DE89 …3000", abruf: "Vivid · heute 06:00", zugang }),
+    ]);
+  });
+
+  it("eine Verbindung ohne Konto in Haben bleibt zum Trennen stehen, mit ihrem Fehler; ist das Konto stillgelegt, ohne", () => {
+    const abgelehnt = vivid({ status: "fehler", lastError: "Abruf fehlgeschlagen: Schlüssel abgelaufen" });
+    expect(zeilenDerGruppe(mitVivid(abgelehnt), "banken")).toEqual([
+      expect.objectContaining({
+        key: "v-1",
+        name: "Vivid Business",
+        kontoId: null,
+        kennung: "API · kein Konto in Haben",
+        status: expect.objectContaining({ text: "Fehlgeschlagen" }),
+        fehler: "Abruf fehlgeschlagen: Schlüssel abgelaufen",
+        zugang,
+      }),
+    ]);
+    expect(zeilenDerGruppe(mitVivid(abgelehnt, { closedAccounts: [{ id: "k" }] }), "banken")).toEqual([
+      expect.objectContaining({ kennung: "API · Konto stillgelegt", status: null, fehler: null, zugang }),
+    ]);
+  });
+
+  it("im Menü stehen „Zugang ändern“ und „Trennen“; getrennt wird nicht, solange ein Abruf läuft", () => {
+    const punkte = (gesperrt: boolean) => {
+      const gerufen: string[] = [];
+      const items = zeilenMenue({ key: "v-1", name: "Vivid Business", kontoId: null, kennung: "", abruf: "", offen: 0, status: null, zugang, fehler: null }, {
+        abruf: {
+          finde: () => ({ vivid: vivid() }),
+          zugangGesperrt: () => false,
+          vivid: { gesperrt, laeuft: () => null },
+          zugangAendern: () => gerufen.push("zugang"),
+          trennen: () => gerufen.push("trennen"),
+        },
+        standard: null,
+        ausschliessen: null,
+        kannQuelle: false,
+      } as unknown as Parameters<typeof zeilenMenue>[1]);
+      for (const i of items) i.onSelect?.();
+      expect(gerufen).toEqual(["zugang", "trennen"]);
+      return items.map((i) => [i.label, i.disabled ?? false]);
+    };
+    expect(punkte(false)).toEqual([
+      ["Zugang ändern", false],
+      ["Trennen", false],
+    ]);
+    expect(punkte(true)).toEqual([
+      ["Zugang ändern", false],
+      ["Trennen", true],
+    ]);
   });
 });

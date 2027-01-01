@@ -1,17 +1,12 @@
 import { STEUER_POSTEN, STEUER_POSTEN_KEYS, DARLEHEN_TEILE, DARLEHEN_TEIL_KEYS, formatEuro, STEUERARTEN, steuerartenFor, vorauswahlUmsatz } from "@haben/core";
-import { gbrPartnerNumberSchema, listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
+import { listGbrPartners, loadCompany } from "../modules/stammdaten/index.ts";
 import { umsatzZuordnung } from "./bank-zuordnung.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
   accountSchema,
   accountSettingsSchema,
-  allocate,
   allocateTransfer,
-  allocateDirectDebitBatch,
-  allocateDirectDebitReturn,
-  allocateSplit,
-  allocationSchema,
   gemeldeteVoranmeldungen,
   gemeldeteUstJahre,
   createAccount,
@@ -19,6 +14,7 @@ import {
   providerAccountSchema,
   listAccounts,
   hebePrivatAuf,
+  kontoDesUmsatzes,
   markierePrivat,
   excludeBlocker,
   listExcludedAccounts,
@@ -29,15 +25,14 @@ import {
   umsatzauswahl,
   listVormerkungen,
   listenGrenze,
+  postenJeAufruf,
   updateAccount,
   reverseAllocation,
-  splitSchema,
+  reverseAllocationSchema,
   transactionDetail,
   transferSchema,
-  allocateWithRest,
   allocateFeesToDocument,
   feesSchema,
-  restSchema,
   reverseWriteOff,
   writeOff,
   writeOffSchema,
@@ -52,6 +47,7 @@ import { noteSchema, resolveConflict, resolveConflictSchema, saveAllocationNote 
 import { vonHandKonten, vonHandVorlage } from "../modules/bank/index.ts";
 import { abrufUndKarten, kontenAngaben } from "./bank-karten.ts";
 import { kontowahl } from "../../lib/bank-kontowahl.ts";
+import { gepruefteMeldung } from "../meldung-siegel.ts";
 import { authMiddleware } from "../middleware.ts";
 import { today } from "../today.ts";
 import { zeitraumFelder } from "../../lib/listen-zeitraum.ts";
@@ -82,12 +78,22 @@ export const getBankOverview = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const suche = { text: data.suche, von: data.von, bis: data.bis, richtung: data.bewegung, dublette: data.dublette, ohneAuszug: data.ohneauszug };
     const [accounts, company] = await Promise.all([listAccounts(), loadCompany()]);
-    const gewaehlt = data.umsatz ? await transactionDetail(data.umsatz) : null;
-    const { shown, allAccounts, adresseAlle } = kontowahl(accounts, data.konto, gewaehlt?.transaction.bankAccountId);
-    const transactions = shown.length > 0 ? await umsatzauswahl(shown, data.filter, suche, { feld: data.sort, richtung: data.dir }) : [];
+    const { shown, allAccounts, adresseAlle } = kontowahl(accounts, data.konto, data.umsatz && (await kontoDesUmsatzes(data.umsatz)));
+    // Liste und Details teilen sich die offenen Posten, die Liste zuerst (#4129)
+    const jeAufruf = postenJeAufruf();
+    const transactions = shown.length > 0 ? await umsatzauswahl(shown, data.filter, suche, { feld: data.sort, richtung: data.dir }, jeAufruf) : [];
     const dienstleister = new Set(accounts.filter((a) => a.purpose === "zahlungsdienstleister").map((a) => a.id));
     const vorauswahlId = vorauswahlUmsatz(transactions, dienstleister)?.id;
-    const found = gewaehlt ?? (!data.umsatz && vorauswahlId ? await transactionDetail(vorauswahlId) : null);
+    const umsatzId = data.umsatz ?? vorauswahlId;
+    const [found, grenze] = await Promise.all([
+      umsatzId ? transactionDetail(umsatzId, jeAufruf) : null,
+      listenGrenze(
+        shown.map((a) => a.id),
+        data.filter,
+        suche,
+        transactions.length,
+      ),
+    ]);
     const detail = found && shown.some((a) => a.id === found.transaction.bankAccountId) ? found : null;
     // Das gewählte Konto; in „Alle Konten“ das des gewählten Umsatzes, nach dessen Zweck sich die Buchungsarten richten
     const account = allAccounts ? (accounts.find((a) => a.id === detail?.transaction.bankAccountId) ?? null) : (shown[0] ?? null);
@@ -121,12 +127,7 @@ export const getBankOverview = createServerFn({ method: "GET" })
       ),
       vorauswahlId,
       /** Steht die Liste an ihrer Grenze von 500, die Zahl aller Treffer (#1974) */
-      grenze: await listenGrenze(
-        shown.map((a) => a.id),
-        data.filter,
-        suche,
-        transactions.length,
-      ),
+      grenze,
       ...(await umsatzZuordnung(detail, account ?? { purpose: "geschaeft" }, company.rechtsform)),
       /** Steuerzahlung: Steuerarten der Rechtsform und Teile (Steuer, Zinsen, Zuschläge) */
       steuerarten: steuerartenFor(company.rechtsform).map((value) => ({ value, label: STEUERARTEN[value] })),
@@ -209,36 +210,12 @@ export const transferBetweenAccounts = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const allocateTransaction = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(allocationSchema)
-  .handler(async ({ data, context }) => {
-    await allocate(context.user.id, data);
-    return { ok: true };
-  });
-
 /** Notiz zu einer Direktbuchung ergänzen oder ändern (#2438) */
 export const saveAllocationNoteFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ id: z.uuid(), note: noteSchema }))
   .handler(async ({ data, context }) => {
     await saveAllocationNote(context.user.id, data.id, data.note);
-    return { ok: true };
-  });
-
-export const splitTransaction = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(splitSchema)
-  .handler(async ({ data, context }) => {
-    await allocateSplit(context.user.id, data);
-    return { ok: true };
-  });
-
-export const allocateTransactionWithRest = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(restSchema)
-  .handler(async ({ data, context }) => {
-    await allocateWithRest(context.user.id, data);
     return { ok: true };
   });
 
@@ -262,13 +239,6 @@ export const reverseWriteOffFn = createServerFn({ method: "POST" })
     await reverseWriteOff(context.user.id, data, today());
     return { ok: true };
   });
-
-/** Aufhebung einer Zuordnung: Pflicht ist der Tag, an dem sie erklärt wird (#782); er ist nicht rückdatiert */
-export const reverseAllocationSchema = z.object({
-  id: z.uuid(),
-  // In der Zukunft aufheben kann niemand; den Rückfall auf das Buchungsdatum verhindert der Tag selbst
-  date: z.iso.date().refine((d) => d <= today(), "Das Datum der Aufhebung liegt in der Zukunft."),
-});
 
 export const reverseTransactionAllocation = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -312,6 +282,12 @@ export const connectBank = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data, context }) => startConnection(context.user.id, { ...data, country: "DE" }));
+
+/** Text der Rückleitung einer Bank aus der Adresse; null, wenn ihn nicht Haben geschrieben hat */
+export const getRueckleitungMeldung = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ meldung: z.string().max(500), siegel: z.string().max(100) }))
+  .handler(async ({ data, context }) => gepruefteMeldung(context.user.id, data.meldung, data.siegel));
 
 /** Freigegebene Konten einer Zustimmung mit Vorwahl, für „Konten wählen“ (#2168) */
 export const getBankKontenwahl = createServerFn({ method: "GET" })
@@ -364,23 +340,5 @@ export const removeEnableBanking = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     await deleteEnableBankingSettings(context.user.id);
-    return { ok: true };
-  });
-
-/** Sammelgutschrift einer Lastschriftdatei auf ihre Rechnungen aufteilen (#445) */
-export const allocateDirectDebitBatchFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ transactionId: z.uuid(), partnerNumber: gbrPartnerNumberSchema.optional() }))
-  .handler(async ({ data, context }) => {
-    await allocateDirectDebitBatch(context.user.id, data.transactionId, data.partnerNumber);
-    return { ok: true };
-  });
-
-/** Rücklastschrift ihrer Lastschrift zuordnen, Entgelt als Bankgebühr (#445) */
-export const allocateDirectDebitReturnFn = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator(z.object({ transactionId: z.uuid(), partnerNumber: gbrPartnerNumberSchema.optional() }))
-  .handler(async ({ data, context }) => {
-    await allocateDirectDebitReturn(context.user.id, data.transactionId, data.partnerNumber);
     return { ok: true };
   });

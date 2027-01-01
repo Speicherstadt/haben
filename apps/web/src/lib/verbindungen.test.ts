@@ -8,6 +8,7 @@ const status = (text: string, teil: Partial<KartenStatus> = {}): KartenStatus =>
 const bank = { art: "enablebanking" as const, verbindungId: "eb" };
 const fints = { art: "fints" as const, verbindungId: "f" };
 const psp = { art: "psp" as const, verbindungId: "p" };
+const vivid = { art: "vivid" as const, verbindungId: "v" };
 
 describe("loesungFuer", () => {
   it("ohne Status kein Knopf", () => {
@@ -19,17 +20,29 @@ describe("loesungFuer", () => {
     expect(loesungFuer({ status: status("Freigabe nötig"), zugang: fints })).toEqual({ art: "abrufen", label: "Jetzt abrufen" });
   });
 
-  it("Enable Banking meldet man neu an, FinTS und Zahlungsdienstleister ändern den Zugang", () => {
-    for (const text of ["Fehlgeschlagen", "Abgelaufen", "Läuft ab"]) {
-      expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
-      expect(loesungFuer({ status: status(text), zugang: fints })?.label).toBe("Zugang ändern");
-      expect(loesungFuer({ status: status(text), zugang: psp })?.label).toBe("Zugang ändern");
+  it("nach einem Fehlschlag ruft man neu ab, wenn Haben es selbst wieder versucht, sonst ändert man den Zugang", () => {
+    for (const zugang of [bank, fints, vivid]) {
+      expect(loesungFuer({ status: status("Fehlgeschlagen"), zugang: { ...zugang, versuchtWieder: true } })?.label).toBe("Jetzt abrufen");
+    }
+    for (const zugang of [fints, psp, vivid]) expect(loesungFuer({ status: status("Fehlgeschlagen"), zugang })?.label).toBe("Zugang ändern");
+  });
+
+  it("Enable Banking meldet man vor und nach dem Ablauf neu an, sonst ändert man den Zugang", () => {
+    for (const text of ["Abgelaufen", "Läuft ab"]) expect(loesungFuer({ status: status(text), zugang: bank })?.label).toBe("Neu anmelden");
+    for (const zugang of [fints, psp, vivid]) {
+      for (const text of ["Abgelaufen", "Läuft ab"]) expect(loesungFuer({ status: status(text), zugang })?.label).toBe("Zugang ändern");
     }
   });
 
   it("veraltet: mit Verbindung abrufen, ohne eine Datei importieren", () => {
     expect(loesungFuer({ status: status("Veraltet"), zugang: fints })?.art).toBe("abrufen");
     expect(loesungFuer({ status: status("Veraltet"), zugang: null })).toEqual({ art: "datei", label: "Datei importieren" });
+  });
+
+  it("fehlender Auszug: Datei importieren, auch mit Verbindung, denn ein Abruf reicht nicht so weit zurück (#4343)", () => {
+    for (const zugang of [fints, null]) expect(loesungFuer({ status: status("Auszug fehlt"), zugang })?.label).toBe("Datei importieren");
+    expect(loesungFuer({ status: status("Auszug fehlt"), zugang: null, externeQuelle: true })).toBeNull();
+    expect(loesungFuer({ status: status("Auszug fehlt"), zugang: null, ohneDatei: true })).toBeNull();
   });
 
   it("offene Wahl nach der Rückleitung der Bank: Konten wählen (#2168)", () => {
@@ -42,13 +55,23 @@ describe("hinweisText", () => {
 
   it("nennt den Fehler des Abrufs im Wortlaut", () => {
     expect(hinweisText({ ...karte, status: status("Fehlgeschlagen", { tone: "danger" }), fehler: "Schlüssel abgelehnt" })).toBe(
-      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt",
+      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt.",
     );
+  });
+
+  it("sagt dazu, wenn Haben es selbst wieder versucht; nach einer Kürzung folgt kein Punkt", () => {
+    const text = (fehler: string) =>
+      hinweisText({ ...karte, zugang: { ...fints, versuchtWieder: true }, status: status("Fehlgeschlagen", { tone: "danger" }), fehler });
+    const wieder = "Haben versucht es beim nächsten planmäßigen Abruf wieder.";
+    expect(text("HTTP 503: Wartung")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: Wartung. ${wieder}`);
+    expect(text("HTTP 503: War…")).toBe(`Der letzte Abruf ist fehlgeschlagen: HTTP 503: War… ${wieder}`);
+    // Sonst stünde nebeneinander, dass die Person und dass Haben es wieder versucht
+    expect(text("Vivid antwortet nicht. Versuche es später noch einmal.")).toBe(`Der letzte Abruf ist fehlgeschlagen: Vivid antwortet nicht. ${wieder}`);
   });
 
   it("wiederholt „fehlgeschlagen“ nicht, wenn der Fehler schon so beginnt (FinTS und Zahlungsdienstleister schreiben „Abruf fehlgeschlagen: …“)", () => {
     expect(hinweisText({ ...karte, status: status("Fehlgeschlagen", { tone: "danger" }), fehler: "Abruf fehlgeschlagen: Schlüssel abgelehnt" })).toBe(
-      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt",
+      "Der letzte Abruf ist fehlgeschlagen: Schlüssel abgelehnt.",
     );
   });
 
@@ -69,6 +92,16 @@ describe("hinweisText", () => {
     expect(hinweisText({ ...karte, zugang: null, status: status("Veraltet", { detail: "13.11." }) })).toBe(
       "Der letzte Stand ist vom 13.11. Importiere eine neuere Datei oder verbinde das Konto.",
     );
+  });
+
+  it("fehlender Auszug: sagt, was dem Kontostand fehlt und wer ihn ergänzt (#4343)", () => {
+    const text = (teil: object) => hinweisText({ ...karte, ...teil, status: status("Auszug fehlt", { detail: "Stand 14.12." }) });
+    const satz = "Nach dem letzten Kontostand der Bank fehlt ein Auszug. Haben rechnet die Umsätze danach erst ein, wenn";
+    // Bei einem Konto mit Abruf überspringt der Import Tage, die der Abruf schon kennt
+    expect(text({})).toBe(`${satz} du ihn importierst. Nimm nur die fehlenden Tage; überspringt Haben sie, wähle in der Meldung „Trotzdem übernehmen“.`);
+    expect(text({ zugang: null })).toBe(`${satz} du ihn importierst.`);
+    expect(text({ externeQuelle: true })).toBe(`${satz} die externe Quelle ihn nachliefert.`);
+    expect(text({ zugang: null, ohneDatei: true })).toBe(`${satz} ein Abruf ihn nachliefert.`);
   });
 
   it("offene Wahl: Haben ruft erst nach der Wahl ab", () => {

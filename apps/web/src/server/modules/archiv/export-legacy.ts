@@ -11,6 +11,7 @@ import {
   effectiveDirection,
   effectivePayment,
   effectiveStatus,
+  gueltigeFassung,
   effectiveTaxes,
   effectiveType,
 } from "../auswertungen/index.ts";
@@ -39,8 +40,13 @@ const LEGACY_TYPE_LABELS: Record<string, string> = {
 };
 
 /** Ordner der Auftragsdokumente im Export; lokale Pakete liegen unter sevdesk/. */
-const orderFolder = (source: string) => (source === "fastbill" || source === "moco" || source === "papierkram" ? source : "sevdesk");
-const orderLabels: Record<string, string> = { fastbill: "FastBill-Angebot", moco: "MOCO-Angebot", papierkram: "Papierkram-Angebot" };
+const orderFolder = (source: string) => (source === "fastbill" || source === "moco" || source === "papierkram" || source === "lexoffice" ? source : "sevdesk");
+const orderLabels: Record<string, string> = {
+  fastbill: "FastBill-Angebot",
+  moco: "MOCO-Angebot",
+  papierkram: "Papierkram-Angebot",
+  lexoffice: "Auftragsdokument aus Lexware Office",
+};
 const orderLabel = (source: string) => orderLabels[source] ?? "sevdesk-Auftragsdokument";
 
 /** Auftragskopien bleiben im Export von steuerwirksamen Altbelegen getrennt. */
@@ -143,6 +149,7 @@ async function vouchersOfYear(year: number) {
         gross: effectiveAmount("lexoffice_vouchers", "gross"),
         status: effectiveStatus("lexoffice_vouchers"),
         payment: effectivePayment("lexoffice_vouchers"),
+        gueltig: gueltigeFassung("lexoffice_vouchers"),
       })
       .from(schema.lexofficeVouchers)
       .where(between(schema.lexofficeVouchers.date, yearStart(year), yearEnd(year)))
@@ -244,7 +251,7 @@ function voucherRow(
     money(voucher.tax),
     money(voucher.gross),
     voucher.currency,
-    voucher.status,
+    voucher.gueltig ? voucher.status : `${voucher.status} (abgelöst)`,
     voucher.dueDate,
     voucher.payment?.paidDate ?? "",
     json(voucher.taxes),

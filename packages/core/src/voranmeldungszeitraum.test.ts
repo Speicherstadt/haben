@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { lastMonthOfPeriod, type VatPeriod } from "./period.ts";
 import {
   filingPeriodOfMonth,
   filingPeriodsOfYear,
   frequencyAt,
   latestEndedPeriod,
   laufenderZeitraum,
+  abzugebenderZeitraum,
   openFilingPeriods,
   periodMatchesFrequency,
   recentFilingPeriods,
@@ -108,6 +110,43 @@ describe("Zeiträume", () => {
     expect(latestEndedPeriod(befreit, { year: 2027, month: 12 })).toEqual({ year: 2025, month: 12 });
     expect(latestEndedPeriod(befreit, { year: 2028, month: 1 })).toBeNull();
   });
+  describe("befreiter Kleinunternehmer: das Quartal (§ 18 Abs. 4a UStG, #4171)", () => {
+    const befreit: VatFrequencySetting[] = [{ year: 2026, fromMonth: 1, frequency: "keine" }];
+    const immer = () => true;
+    /** Wechsel zur Regelbesteuerung zum 01.07.2026 */
+    const bisJuni = (monat: VatPeriod) => monat.year === 2026 && monat.month <= 6;
+    it("passt: Quartal ja, Monat nein; ohne Kleinunternehmer keins von beiden", () => {
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 }, immer)).toBe(true);
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 8 }, immer)).toBe(false);
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 })).toBe(false);
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 42 }, bisJuni)).toBe(true);
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 }, bisJuni)).toBe(false);
+      // Wechsel mitten im Quartal: Es zählt der Stand an seinem Ende
+      expect(periodMatchesFrequency(befreit, { year: 2026, month: 43 }, (monat) => monat.month <= 8)).toBe(false);
+    });
+    it("monatlich und vierteljährlich eingestellt: wie ohne Kleinunternehmer", () => {
+      expect(periodMatchesFrequency([], { year: 2026, month: 8 }, immer)).toBe(true);
+      expect(periodMatchesFrequency([], { year: 2026, month: 43 }, immer)).toBe(false);
+      expect(periodMatchesFrequency(quartal2026, { year: 2026, month: 8 }, immer)).toBe(false);
+    });
+    it("Zeiträume des Jahres und Zeitraum einer Auswertung", () => {
+      const quartale = [41, 42, 43, 44].map((month) => ({ year: 2026, month }));
+      expect(filingPeriodsOfYear(befreit, 2026, immer)).toEqual(quartale);
+      expect(filingPeriodsOfYear(befreit, 2026, bisJuni)).toEqual(quartale.slice(0, 2));
+      expect(filingPeriodsOfYear(befreit, 2026)).toEqual([]);
+      expect(standardPeriodImJahr(befreit, 2026, { year: 2026, month: 11 }, immer)).toEqual({ year: 2026, month: 43 });
+      expect(standardPeriodImJahr(befreit, 2026, { year: 2027, month: 5 }, immer)).toEqual({ year: 2026, month: 44 });
+      expect(standardPeriodImJahr(befreit, 2026, { year: 2026, month: 11 })).toEqual({ year: 2026, month: 10 });
+    });
+    it("Auswahl und zuletzt abgelaufener Zeitraum", () => {
+      expect(recentFilingPeriods(befreit, { year: 2026, month: 8 }, 5, immer)).toEqual([
+        { year: 2026, month: 43 },
+        { year: 2026, month: 42 },
+      ]);
+      expect(recentFilingPeriods(befreit, { year: 2026, month: 8 }, 5, bisJuni)).toEqual([{ year: 2026, month: 42 }]);
+      expect(latestEndedPeriod(befreit, { year: 2026, month: 11 }, immer)).toEqual({ year: 2026, month: 43 });
+    });
+  });
   it("ohne Anzahl die Zeiträume der letzten 13 Monate, über den Jahreswechsel", () => {
     expect(recentFilingPeriods([], { year: 2026, month: 2 })).toEqual([
       { year: 2026, month: 2 },
@@ -120,7 +159,9 @@ describe("Zeiträume", () => {
 describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
   const basis = { year: 2027, firstActivity: "2020-01" };
   it("mehr als 9.000 € Steuer im Vorjahr: monatlich", () => {
-    expect(suggestFrequency({ ...basis, previousYearTax: 900_001 })?.frequency).toBe("monatlich");
+    const vorschlag = suggestFrequency({ ...basis, previousYearTax: 900_001 });
+    expect(vorschlag?.frequency).toBe("monatlich");
+    expect(vorschlag?.reason).toMatch(/9\.000,01\s€, mehr als 9\.000\s€/);
   });
   it("genau 9.000 €: vierteljährlich", () => {
     expect(suggestFrequency({ ...basis, previousYearTax: 900_000 })?.frequency).toBe("vierteljaehrlich");
@@ -197,7 +238,7 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
       // 1.500 € in vier Monaten: hochgerechnet wären es 4.500 €
       const vorschlag = (previousYearTax: number) => suggestFrequency({ ...ku, year: 2027, firstActivity: "2026-09", previousYearTax });
       expect(vorschlag(150_000)?.reason).toContain("§ 18 Abs. 4a UStG");
-      expect(vorschlag(150_000)?.reason).toContain("Steuer 2026: 1.500 €");
+      expect(vorschlag(150_000)?.reason).toContain("Steuer 2026: 1.500\u00a0€");
       expect(vorschlag(200_001)?.reason).toContain("§ 18 Abs. 2 Satz 1 UStG");
       expect(vorschlag(900_001)?.frequency).toBe("monatlich");
       expect(vorschlag(900_001)?.reason).toContain("§ 18 Abs. 2 Satz 2 UStG");
@@ -214,7 +255,7 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
       expect(suggestFrequency({ ...ku, year: 2027, firstActivity: "2027-02" })).toBeNull();
       expect(suggestFrequency({ ...ku, year: 2027, firstActivity: "2026-02", previousYearTax: null })).toBeNull();
     });
-    // Befreit nähme Haben die Voranmeldung nicht an, die für Steuer nach § 13b UStG trotzdem nötig ist
+    // Von der Voranmeldung für selbst geschuldete Steuer befreit das Finanzamt nicht (Abschn. 18.2 Abs. 2 Satz 3 UStAE)
     it.each([
       [2027, "2020-01"],
       [2026, "2020-01"],
@@ -259,8 +300,8 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
     });
     it("unvollständige Bücher: Die Grenze, ab der monatlich gilt, steht im Hinweis; die für die Befreiung zählt nicht", () => {
       const basis = { ...wechsel, year: 2026, firstEntry: "2025-07" };
-      expect(suggestFrequency(basis)?.unvollstaendig).toContain("rechne sie hinzu; über 9.000 € im Jahr gilt monatlich.");
-      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.unvollstaendig).toContain("über 2.000 € im Jahr gilt vierteljährlich");
+      expect(suggestFrequency(basis)?.unvollstaendig).toContain("rechne sie hinzu; über 9.000\u00a0€ im Jahr gilt monatlich.");
+      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.unvollstaendig).toContain("über 2.000\u00a0€ im Jahr gilt vierteljährlich");
     });
     it("bis 2024 stand der Fall nicht im Erlass: Befreiung wie bisher möglich", () => {
       expect(suggestFrequency({ ...wechsel, year: 2024 })?.frequency).toBe("keine");
@@ -291,13 +332,15 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
     it("Befreiung möglich, aber unvollständig: nennt die Grenzen des Jahres, ab denen sie entfällt", () => {
       const basis = { year: 2027, previousYearTax: 26_800, firstActivity: "2019-04", firstEntry: "2026-11" };
       expect(suggestFrequency(basis)?.frequency).toBe("keine");
-      expect(hinweis(basis)).toContain("rechne sie hinzu; über 2.000 € im Jahr gilt vierteljährlich, über 9.000 € monatlich.");
-      expect(hinweis({ ...basis, year: 2024, firstEntry: "2023-11" })).toContain("über 1.000 € im Jahr gilt vierteljährlich, über 7.500 € monatlich.");
+      expect(hinweis(basis)).toContain("rechne sie hinzu; über 2.000\u00a0€ im Jahr gilt vierteljährlich, über 9.000\u00a0€ monatlich.");
+      expect(hinweis({ ...basis, year: 2024, firstEntry: "2023-11" })).toContain(
+        "über 1.000\u00a0€ im Jahr gilt vierteljährlich, über 7.500\u00a0€ monatlich.",
+      );
     });
     it("Gründung im Vorjahr vor der ersten Buchung: ab der Gründung hochgerechnet, fehlende Steuer gehört davor", () => {
       // 3.000 € × 12 / 10 Monate = 3.600 €
       const vorschlag = suggestFrequency({ year: 2026, previousYearTax: 300_000, firstActivity: "2025-03", firstEntry: "2025-05" });
-      expect(vorschlag?.reason).toContain("(10 Monate): 3.600 €");
+      expect(vorschlag?.reason).toContain("(10 Monate): 3.600\u00a0€");
       expect(vorschlag?.unvollstaendig).toBe(
         "Unvollständig: In Haben stehen Buchungen erst ab Mai 2025. Fiel davor Steuer an, rechne sie vor der Hochrechnung auf das Jahr hinzu.",
       );
@@ -356,6 +399,51 @@ describe("zaehlendeZeitraeume und zeitraumZaehlt (#2103)", () => {
   it("ein Zeitraum, der nicht zur Einstellung passt, zählt nicht", () => {
     expect(zeitraumZaehlt(quartal2026, vonAnfang, { year: 2026, month: 5 }, false)).toBe(false);
     expect(zeitraumZaehlt(quartal2026, vonAnfang, { year: 2026, month: 42 }, false)).toBe(true);
+  });
+});
+
+/*
+ * § 18 Abs. 4a UStG: Wer nur Steuer nach § 1 Abs. 1 Nr. 5 oder § 13b Abs. 5 UStG schuldet, gibt Voranmeldungen ab, aber nur
+ * für die Zeiträume, in denen sie zu erklären ist (Satz 2).
+ */
+describe("Zeiträume von Kleinunternehmern, die selbst Steuer schulden (§ 18 Abs. 4a UStG)", () => {
+  const immer = () => true;
+  const in_ =
+    (...monate: number[]) =>
+    (zeitraum: { month: number }) =>
+      monate.includes(zeitraum.month);
+  const befreit: VatFrequencySetting[] = [{ year: 2026, fromMonth: 1, frequency: "keine" }];
+  const januar = { year: 2026, month: 1 };
+  const november = { year: 2026, month: 11 };
+
+  it.each([
+    ["monatlich", [] as VatFrequencySetting[], [5, 9]],
+    ["vierteljährlich", quartal2026, [42, 43]],
+    ["befreit: das Quartal", befreit, [42, 43]],
+  ])("%s: nur die Zeiträume mit geschuldeter Steuer", (_, settings, monate) => {
+    const erwartet = monate.map((month) => ({ year: 2026, month }));
+    expect(zaehlendeZeitraeume(settings, januar, november, immer, in_(...monate))).toEqual(erwartet);
+    expect(zaehlendeZeitraeume(settings, januar, november, immer)).toEqual([]);
+    for (const zeitraum of erwartet) {
+      expect(zeitraumZaehlt(settings, januar, zeitraum, true, true)).toBe(true);
+      expect(zeitraumZaehlt(settings, januar, zeitraum, true, false)).toBe(false);
+      expect(abzugebenderZeitraum(settings, lastMonthOfPeriod(zeitraum), immer, in_(...monate))).toEqual(zeitraum);
+    }
+    expect(openFilingPeriods(settings, november, [erwartet[0]!], januar, immer, in_(...monate))).toEqual([erwartet[1]]);
+  });
+
+  it("vor der ersten Voranmeldung aus Haben zählt auch geschuldete Steuer nicht", () => {
+    expect(zeitraumZaehlt(quartal2026, { year: 2026, month: 7 }, { year: 2026, month: 42 }, true, true)).toBe(false);
+  });
+
+  it("fragt nur für Zeiträume als Kleinunternehmer nach der Steuer; Regelbesteuerte melden jeden", () => {
+    const bisJuni = (letzterMonat: { month: number }) => letzterMonat.month <= 6;
+    expect(zaehlendeZeitraeume(quartal2026, januar, november, bisJuni, in_(41))).toEqual([
+      { year: 2026, month: 41 },
+      { year: 2026, month: 43 },
+    ]);
+    expect(zeitraumZaehlt(befreit, januar, { year: 2026, month: 43 }, false, true)).toBe(false);
+    expect(abzugebenderZeitraum(befreit, { year: 2026, month: 9 }, () => false, immer)).toBeNull();
   });
 });
 

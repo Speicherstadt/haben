@@ -1,3 +1,4 @@
+import { folgerechnungTexte } from "./beleg-markenprofil.ts";
 import {
   arbeitskostenFelder,
   convertArbeitsanteil,
@@ -12,14 +13,14 @@ import {
 } from "@haben/core";
 import { type InvoiceFormat, texts } from "@haben/dokumente";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { articleDiscount } from "../../../lib/editor-lines.ts";
+import { articleDiscount } from "../../../lib/artikel-position.ts";
 import { BELEG_POSITIONEN_MAX } from "../../../lib/belegpositionsgrenze.ts";
 import { ohneEuKunde } from "../../../lib/eu-kunde.ts";
 import { vorgewaehlterAnsprechpartner } from "../../../lib/invoice.ts";
 import { LIEFERSCHEINE_JE_RECHNUNG } from "../../../lib/lieferscheine-abrechnen.ts";
 import { withActor } from "../../db/actor.ts";
 import { schema, type Tx } from "../../db/index.ts";
-import { contactPersonProblem, loadCompany, markenprofilFuerBeleg, standardTexte } from "../stammdaten/index.ts";
+import { contactPersonProblem, loadCompany, markenprofilFuerBeleg } from "../stammdaten/index.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { quoteBilledProblem } from "./confirmation-invoice.ts";
@@ -29,8 +30,10 @@ import { assertSamePeriod } from "./delivery-note-periods.ts";
 import { lockConfirmationBilling, lockDeliveryNotes } from "./delivery-note-billed.ts";
 import type { DraftInput, LineInput } from "./draft-schema.ts";
 import { InvoiceError } from "./invoice-error.ts";
-import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
+import { assertCustomer } from "./draft-kunde.ts";
+import { insertDraft } from "./invoice-drafts.ts";
 import type { Invoice } from "./invoices.ts";
+import { referencesFromDeliveryNotes } from "./order-references.ts";
 import { lockQuotes } from "./quote-billing.ts";
 import { vergleichbareSteuerangaben } from "./tax-details.ts";
 
@@ -40,11 +43,9 @@ import { vergleichbareSteuerangaben } from "./tax-details.ts";
  * und Einheit. Jede Position behält ihren Lieferschein (invoice_lines.delivery_note_id). Der Leistungszeitraum reicht vom
  * ersten bis zum letzten Lieferdatum (§ 14 Abs. 4 Satz 1 Nr. 6 UStG).
  *
- * Bestellnummer (BT-13), Auftragsnummer (BT-14) und Lieferschein (BT-16) gibt es in EN 16931 je Rechnung höchstens einmal:
- * Sie stehen nur da, wenn sie für alle Positionen gelten.
+ * Die Referenzen (BT-11 bis BT-19) gibt es in EN 16931 je Rechnung höchstens einmal: Sie stehen nur da, wenn sie für alle
+ * Positionen gelten (referencesFromDeliveryNotes).
  */
-
-const NOTE_MAX = 2000;
 
 type Confirmation = typeof schema.orderConfirmations.$inferSelect;
 type Contact = typeof schema.contacts.$inferSelect;
@@ -307,20 +308,6 @@ async function contactPersonOf(tx: Tx, contactId: string): Promise<string | null
   return vorgewaehlterAnsprechpartner(persons, contactId) || null;
 }
 
-/** Bestellung, Auftrag und Lieferschein der Rechnung; leer, sobald sie nicht für alle Lieferscheine gelten */
-function referencesOf(notes: BillingNote[], confirmations: Confirmation[]) {
-  const [only] = notes.length === 1 ? notes : [];
-  const sellerOrders = notes.map((note) => {
-    const confirmation = confirmations.find((c) => c.id === note.confirmationId);
-    return confirmation ? confirmation.document.references?.sellerOrder || confirmation.number : "";
-  });
-  return {
-    buyerOrderReference: common(notes.map((note) => note.document.references?.buyerOrder ?? "")) ?? "",
-    sellerOrderReference: common(sellerOrders) ?? "",
-    despatchAdviceReference: only?.number ?? "",
-  };
-}
-
 /** Rechnungsentwurf aus festgeschriebenen Lieferscheinen eines Kunden; die Lieferscheine bleiben, wie sie sind */
 export async function deliveryNotesToInvoice(actor: string, noteIds: string[], today: string): Promise<Invoice> {
   const ids = [...new Set(noteIds)];
@@ -357,13 +344,16 @@ export async function deliveryNotesToInvoice(actor: string, noteIds: string[], t
       ...(await agreedOf(tx, quotes, free.length > 0, contactId)),
       letterheadProfileId,
       issueDate: today,
+      dateOnFinalize: true,
       serviceFrom: notes[0]!.document.deliveryDate,
       serviceTo: notes.at(-1)!.document.deliveryDate,
       ...zahlungsVorgabe(company, contact),
       format,
-      intro: (await standardTexte("rechnung", letterheadProfileId, tx)).kopf,
-      note: footer.length > NOTE_MAX ? "" : footer,
-      ...referencesOf(notes, confirmations),
+      ...(await folgerechnungTexte(tx, letterheadProfileId, "", footer)),
+      ...referencesFromDeliveryNotes(
+        notes.map(({ number, confirmationId }) => ({ number, confirmation: confirmations.find((c) => c.id === confirmationId) })),
+        contact,
+      ),
       ...terms,
       groupedNumbering: common(notes.map((note) => note.document.groupedNumbering ?? false)) ?? false,
       deliveryAddress: common(notes.map((note) => note.document.deliveryAddress ?? null)) ?? null,

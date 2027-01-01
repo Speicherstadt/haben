@@ -8,6 +8,7 @@ import {
   checkBalanceContinuity,
   parseStatement,
   StatementParseError,
+  umsatzgrenzeProblem,
   withDedupHashes,
   type BankCsvMapping,
   type ParsedStatement,
@@ -15,6 +16,7 @@ import {
 } from "@haben/import";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { withActor } from "../../db/actor.ts";
+import { inBloecken, ZEILEN_JE_BLOCK } from "../../db/in-bloecken.ts";
 import { exchangeRateLookup } from "../stammdaten/index.ts";
 import { importAccount, kartenIbanUebernehmen } from "./import-konto.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
@@ -29,6 +31,8 @@ import { normalizeIban } from "./accounts.ts";
 import { dateiVorAbruf, stichtagAmKonto, type AbrufAusgelassen, type DateiStichtagModus } from "./datei-stichtag.ts";
 import { abrufNachStilllegungAblehnen, dateiBisStilllegung, type StilllegungAusgelassen } from "./datei-stilllegung.ts";
 import { dateiNachVonHand, letzterEintragVonHand, type VonHandAusgelassen } from "./datei-von-hand.ts";
+import { eckdaten, type ErsterImport, hatImport } from "./erster-import.ts";
+import { keineTestdatenImKonto } from "./testdaten.ts";
 import { futureDateHint } from "./import-hinweis.ts";
 import { today } from "../../today.ts";
 
@@ -48,6 +52,8 @@ export interface ImportResult {
   vonHandAusgelassen?: VonHandAusgelassen;
   /** Umsätze der Datei nach dem letzten Tag eines stillgelegten Kontos (#2899), nicht übernommen */
   stilllegungAusgelassen?: StilllegungAusgelassen;
+  /** Eckdaten der ersten Datei eines Kontos (#4420), zum Vergleich mit der Bank */
+  ersterImport?: ErsterImport;
   warnings: string[];
   gap: string | null;
   /** Meldung, wenn im Zeitraum schon Umsätze aus einem anderen Dateiformat liegen (#632) */
@@ -71,6 +77,8 @@ export async function importStatement(
     if (error instanceof StatementParseError) throw new BankError(`${file.filename}: ${error.message}`);
     throw error;
   }
+  const zuViele = umsatzgrenzeProblem(statement.transactions.length);
+  if (zuViele) throw new BankError(`${file.filename}: ${zuViele}`);
   const hinweis = futureDateHint(statement.transactions, today());
   if (hinweis) statement = { ...statement, warnings: [...statement.warnings, hinweis] };
   const ergebnis = await withActor(actor, (tx) =>
@@ -92,6 +100,7 @@ export async function storeStatement(
   stichtagModus?: DateiStichtagModus,
 ): Promise<ImportResult> {
   const account = await lockStatementAccount(tx, eingang, source.filename, accountId);
+  await keineTestdatenImKonto(tx, account.id);
   const original = await vortragEinordnen(tx, account.id, await kartenIbanUebernehmen(tx, eingang, account));
   const stichtag = stichtagModus === "ueberspringen" ? await stichtagAmKonto(tx, account.id) : null;
   const teil = stichtag ? dateiVorAbruf(original, stichtag) : null;
@@ -127,6 +136,7 @@ export async function storeStatement(
     };
   }
   const continuity = await statementContinuity(tx, account.id, statement);
+  const ersterImport = stichtagModus && !(await hatImport(tx, account.id)) ? eckdaten(statement) : null;
   const transactions = withDedupHashes(statement.transactions);
   const known = await knownHashes(
     tx,
@@ -159,9 +169,9 @@ export async function storeStatement(
     await protokolliereAmazonUebernahme(tx, statement, { accountId: account.id, importId, reportId: source.amazonReportId ?? null });
   }
   // Ohne Quellenbindung ist auch eine innerhalb des Abrufs eindeutige Referenz kein Beleg über mehrere Abrufe.
-  await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()), new Set());
+  await recordDuplicateCandidates(tx, account.id, scanDays, new Set(transactionIds.values()));
   const result = await statementResult(tx, account, statement, continuity, fresh.length, transactions);
-  return { ...result, ...ausgelassen };
+  return { ...result, ...ausgelassen, ...(ersterImport && { ersterImport }) };
 }
 
 /** Konto finden, Saldenfolge zum vorigen Import prüfen und das Konto sperren, damit parallele Importe nichts doppelt anlegen */
@@ -210,11 +220,12 @@ async function statementContinuity(tx: Tx, accountId: string, statement: ParsedS
 
 /** Dubletten-Hashes, die das Konto schon hat */
 export async function knownHashes(tx: Tx, accountId: string, hashes: string[]): Promise<Set<string>> {
-  if (hashes.length === 0) return new Set();
-  const rows = await tx
-    .select({ hash: schema.bankTransactions.dedupHash })
-    .from(schema.bankTransactions)
-    .where(and(eq(schema.bankTransactions.bankAccountId, accountId), inArray(schema.bankTransactions.dedupHash, hashes)));
+  const rows = await inBloecken(hashes, (block) =>
+    tx
+      .select({ hash: schema.bankTransactions.dedupHash })
+      .from(schema.bankTransactions)
+      .where(and(eq(schema.bankTransactions.bankAccountId, accountId), inArray(schema.bankTransactions.dedupHash, block))),
+  );
   return new Set(rows.map((r) => r.hash));
 }
 
@@ -244,31 +255,32 @@ export async function insertStatement(
       csvMapping: source.csvMapping ?? null,
     })
     .returning();
-  const transactionIds = new Map<string, string>();
-  if (fresh.length > 0) {
-    const rows = await tx
-      .insert(schema.bankTransactions)
-      .values(
-        fresh.map((t) => ({
-          bankAccountId: accountId,
-          importId: imported!.id,
-          bookingDate: t.bookingDate,
-          valueDate: t.valueDate ?? null,
-          amount: t.amount,
-          currency: t.currency,
-          counterpartyName: t.counterpartyName,
-          counterpartyIban: t.counterpartyIban ? normalizeIban(t.counterpartyIban) : null,
-          purpose: t.purpose,
-          type: t.type ?? null,
-          bankReference: t.bankReference ?? null,
-          endToEndId: t.endToEndId ?? null,
-          dedupHash: t.dedupHash,
-        })),
-      )
-      .returning({ id: schema.bankTransactions.id, hash: schema.bankTransactions.dedupHash });
-    for (const r of rows) transactionIds.set(r.hash, r.id);
-  }
-  return { importId: imported!.id, transactionIds };
+  const rows = await inBloecken(
+    fresh,
+    (block) =>
+      tx
+        .insert(schema.bankTransactions)
+        .values(
+          block.map((t) => ({
+            bankAccountId: accountId,
+            importId: imported!.id,
+            bookingDate: t.bookingDate,
+            valueDate: t.valueDate ?? null,
+            amount: t.amount,
+            currency: t.currency,
+            counterpartyName: t.counterpartyName,
+            counterpartyIban: t.counterpartyIban ? normalizeIban(t.counterpartyIban) : null,
+            purpose: t.purpose,
+            type: t.type ?? null,
+            bankReference: t.bankReference ?? null,
+            endToEndId: t.endToEndId ?? null,
+            dedupHash: t.dedupHash,
+          })),
+        )
+        .returning({ id: schema.bankTransactions.id, hash: schema.bankTransactions.dedupHash }),
+    ZEILEN_JE_BLOCK,
+  );
+  return { importId: imported!.id, transactionIds: new Map(rows.map((r) => [r.hash, r.id])) };
 }
 
 /** Ergebnis eines gespeicherten Auszugs für die Oberfläche */

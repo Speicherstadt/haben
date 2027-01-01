@@ -9,10 +9,13 @@ const state = vi.hoisted(() => ({
   ausgeblendet: [] as string[],
 }));
 vi.mock("../../server/functions/backup.ts", () => ({}));
+vi.mock("../../server/functions/bank-dauerbelege.ts", () => ({}));
 vi.mock("../../server/functions/invoices.ts", () => ({}));
 vi.mock("../../server/functions/vat.ts", () => ({}));
+vi.mock("../../server/functions/zahlungserinnerung.ts", () => ({}));
 vi.mock("../../server/functions/liquiditaet.ts", () => ({}));
 vi.mock("../../server/functions/quotes.ts", () => ({}));
+vi.mock("../../server/functions/sepa.ts", () => ({}));
 vi.mock("../../server/functions/uebersicht.ts", () => ({}));
 vi.mock("../../server/functions/finanzamt.ts", () => ({ markPostfachDocument: () => undefined }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -48,20 +51,26 @@ function fixture() {
     vatFruehere: [] as { year: number; month: number; faellig: string; berechnet: number; gezahlt: number }[],
     dueDate: "2026-11-10",
     exempt: false,
+    schuldetSelbst: false,
     kleinunternehmer: true,
     afaPending: [],
     appeals: [],
     current: null,
     recent: [],
     certificate: null,
+    erinnerungen: { bereit: 0, nichtGesendet: 0, angehalten: 0 },
+    zahlungen: [],
     companyIssues: [],
     companyName: "Musterfirma",
     mode: "simuliert",
     ustIdUngueltig: [] as { contactId: string; kontakt: string; nummer: string; meldung: string }[],
-    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string }[],
+    fristenUeberfaellig: [] as { id: string; titel: string; datum: string; link: string; grund?: string }[],
+    /** Offene Kündigungstage der nächsten 30 Tage (getOverview, #4050) */
+    vertragsfristen: [] as { titel: string; datum: string; detail: string; link: string }[],
     /** Offene Belege für die Aufgabe „N Belege zu prüfen“ (getOverview) */
     belegeOffen: 0,
     angebote: [],
+    dauerbelegPreise: null,
     invoices: {
       openTotal: 0,
       openCount: 0,
@@ -71,6 +80,8 @@ function fixture() {
       bank: [],
       payables: { total: 0, count: 0, overdueCount: 0, nextDue: null },
       revenuePreviousMonth: 0,
+      failedMails: [],
+      undelivered: [],
     },
     backup: { failed: [], overdue: false, state: "ok" },
     karten: KARTEN_AB_WERK,
@@ -97,6 +108,26 @@ describe("Übersicht: relevante Voranmeldungshinweise (#691)", () => {
     expect(html).not.toContain("Letzte Voranmeldungen");
     expect(html).not.toContain("ELSTER-Zertifikat");
     expect(html).toContain("Neue Rechnung");
+  });
+
+  it("Kleinunternehmer, die im Zeitraum selbst Steuer schulden, sehen Voranmeldung, Fälligkeit und ERiC-Hinweis (§ 18 Abs. 4a UStG)", () => {
+    state.data.schuldetSelbst = true;
+    state.data.computedKz83 = 19_000;
+    state.data.dueDate = "2099-01-10";
+    const html = render();
+    expect(html).toContain("Voranmeldung Oktober 2026 senden");
+    expect(html).toContain("Voranmeldung fällig 10.01.2099");
+    expect(html).not.toContain("keine reguläre Voranmeldung");
+    expect(html).toContain(hinweis);
+  });
+
+  it("Kleinunternehmer mit überfälliger Voranmeldung für einen früheren Zeitraum sehen den ERiC-Hinweis auch ohne Steuer im letzten", () => {
+    state.data.fristenUeberfaellig = [
+      { id: "ustva-2026-Q2", titel: "Umsatzsteuer-Voranmeldung 2. Quartal 2026", datum: "2026-07-10", link: "/umsatzsteuer/2026-Q2", grund: "nötig" },
+    ];
+    const html = render();
+    expect(html).toContain(hinweis);
+    expect(html).not.toContain("Voranmeldung Oktober 2026 senden");
   });
 
   it("bei Regelbesteuerung bleiben Voranmeldung, Fälligkeit, Aufgabe und ERiC-Hinweis sichtbar", () => {
@@ -402,6 +433,20 @@ describe("Übersicht: Aufbau", () => {
     expect(html).toContain(KNOPF_VORANMELDUNG);
     // #1857 Weg 2: Der Zeitraum bleibt, die Übersicht sagt aber, dass er abgegeben ist
     expect(html).toContain("Voranmeldung Oktober 2026 · abgegeben</a>");
+  });
+
+  it("ein Hinweis zum Monatswechsel lässt den Link zum gesendeten Quartal stehen (#4344, #1857)", () => {
+    state.data.period = { year: 2026, month: 44 };
+    state.data.current = { status: "sent", kz83: 1900, sentAt: "2027-01-09T12:00:00Z" };
+    state.data.monatswechsel = {
+      titel: "Umsatzsteuer 2027 monatlich anmelden",
+      detail: "Hinweis",
+      datum: "2027-02-10",
+      link: "/umsatzsteuer/2027-01#ust-fristen",
+    };
+    const html = render();
+    expect(html).toContain("/umsatzsteuer/2027-01#ust-fristen");
+    expect(html).toContain("Voranmeldung 4. Quartal 2026 · abgegeben</a>");
   });
 
   it("vierteljährlich gesendet: das Quartal trägt den Zusatz, ein Entwurf nicht (#1857)", () => {

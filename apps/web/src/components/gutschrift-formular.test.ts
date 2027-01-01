@@ -117,6 +117,7 @@ describe("„Zu übernehmen“ nennt eine wartende Gutschrift (#3744)", () => {
         onUmschalten: () => {},
         onUebernehmen: () => {},
         onAnsehen: () => {},
+        onDarstellen: () => {},
         onVerwerfen: () => {},
       }),
     );

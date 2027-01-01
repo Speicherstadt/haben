@@ -578,9 +578,9 @@ test("Beleg aus sevDesk ohne Datei: in der Belegansicht prüfen und bestätigen 
 test("Beleg aus sevDesk: später hochgeladene Datei zeigt die Belegansicht als nachgeladen (#472)", async () => {
   const { db, schema } = await import("../src/server/db/index.ts");
   const { withActor } = await import("../src/server/db/actor.ts");
-  const { storeLegacyVoucher } = await import("../src/server/modules/archiv/index.ts");
+  const { attachVoucherFiles, storeLegacyVoucher } = await import("../src/server/modules/archiv/legacy-store.ts");
   const [run] = await db.select({ id: schema.lexofficeImports.id }).from(schema.lexofficeImports).limit(1);
-  // Aufbau wie nach einem späteren Abruf, der die eigene Datei nachgeladen hat (sevdesk-dateien.ts); die Archivkopie nennt keine
+  // Zwei Schritte wie im Betrieb (sevdesk-dateien.ts): Der erste Abruf nennt keine Datei, ein späterer lädt sie nach
   const voucher = await withActor("e2e-import", async (tx) => {
     const stored = await storeLegacyVoucher(
       tx,
@@ -601,21 +601,26 @@ test("Beleg aus sevDesk: später hochgeladene Datei zeigt die Belegansicht als n
         categories: [],
         raw: { voucherType: "VOU", document: null },
       },
-      [{ role: "anhang", sourceFileId: "9602", filename: "rechnung-januar.pdf", mimeType: "application/pdf", bytes: pdf }],
+      [],
     );
-    await tx.insert(schema.legacyFileStates).values([
-      { voucherId: stored!.id, importId: run!.id, state: "ohne_datei", message: "sevDesk nennt keine Datei.", createdBy: "e2e-import" },
-      {
-        voucherId: stored!.id,
-        importId: run!.id,
-        state: "nachgeladen",
-        role: "anhang",
-        sourceFileId: "9602",
-        message: "sevDesk nennt die Datei erst nach dem ersten Abruf; ein späterer Abruf hat sie angehängt.",
-        createdBy: "e2e-import",
-      },
-    ]);
+    await tx
+      .insert(schema.legacyFileStates)
+      .values({ voucherId: stored!.id, importId: run!.id, state: "ohne_datei", message: "sevDesk nennt keine Datei.", createdBy: "e2e-import" });
     return stored!;
+  });
+  await withActor("e2e-import", async (tx) => {
+    await attachVoucherFiles(tx, voucher.id, [
+      { role: "anhang", sourceFileId: "9602", filename: "rechnung-januar.pdf", mimeType: "application/pdf", bytes: pdf },
+    ]);
+    await tx.insert(schema.legacyFileStates).values({
+      voucherId: voucher.id,
+      importId: run!.id,
+      state: "nachgeladen",
+      role: "anhang",
+      sourceFileId: "9602",
+      message: "sevDesk nennt die Datei erst nach dem ersten Abruf; ein späterer Abruf hat sie angehängt.",
+      createdBy: "e2e-import",
+    });
   });
 
   await gehe(page, `/archiv/beleg/${voucher.id}`);
@@ -652,13 +657,16 @@ test("Kleinunternehmer: Gründungsdatum speichern und bei 25.000 Euro warnen", a
   await bezeichnungFeld(page, 1).fill("Beratung");
   await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("2000");
   const frage = page.getByRole("dialog", { name: /möglicher Überschreitung der Umsatzgrenze/ });
+  const festschreiben = page.getByRole("button", { name: "Festschreiben", exact: true });
   for (const aktion of ["Abbrechen", "Trotzdem festschreiben"]) {
-    await page.getByRole("button", { name: "Festschreiben", exact: true }).click();
+    await festschreiben.click();
     await page.getByRole("dialog", { name: "Rechnung festschreiben?" }).getByRole("button", { name: "Festschreiben", exact: true }).click();
     await expect(frage).toBeVisible();
     await expect(frage).toContainText("25.000");
     await frage.getByRole("button", { name: aktion, exact: true }).click();
     await expect(frage).toHaveCount(0);
+    // Nach dem Abbruch zurück auf den Knopf, nicht an den Seitenanfang (#4135)
+    if (aktion === "Abbrechen") await expect(festschreiben).toBeFocused();
   }
   await expect(page.getByText(/Festgeschrieben/).first()).toBeVisible();
   await gehe(page, "/");

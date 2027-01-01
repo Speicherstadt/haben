@@ -20,6 +20,7 @@ import { type Durchlauf, databaseUrlFuer } from "./durchlaeufe.ts";
 import { axeVerstoesse, belegLoeschen, durchlaufSeite, weitereAngabenOeffnen } from "./einrichtung.ts";
 import { kategorieName, waehleKategorie } from "./kategorie.ts";
 import { HANDY } from "./kopfzeile.ts";
+import { kombinationen } from "./nacht.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /*
@@ -62,9 +63,12 @@ async function handyLaden(modus: "hell" | "dunkel" = "hell"): Promise<void> {
   await warteAufHydrierung(handy);
 }
 
-/** axe hell und dunkel, im jeweils frisch geladenen Beleg; `vorher` stellt den Zustand nach dem Laden her */
-async function axeHellUndDunkel(zustand: string, vorher?: () => Promise<void>): Promise<void> {
-  for (const modus of ["hell", "dunkel"] as const) {
+/**
+ * axe hell und dunkel, im jeweils frisch geladenen Beleg; `vorher` stellt den Zustand nach dem Laden her. Im Pull Request
+ * nur in der Darstellung `imPr`, von Zustand zu Zustand im Wechsel, nachts in beiden (nacht.ts)
+ */
+async function axeHellUndDunkel(zustand: string, imPr: "hell" | "dunkel", vorher?: () => Promise<void>): Promise<void> {
+  for (const modus of kombinationen(["hell", "dunkel"] as const, (m) => m === imPr)) {
     await handyLaden(modus);
     if (vorher) await vorher();
     // Erst nach den Übergängen der Farben (--fade) messen. Ganz unten wie in ohneAxeVerstoesse: Der Router stellt nach dem
@@ -197,10 +201,57 @@ test("Handy: Positionen als Knöpfe mit Kategorie, Betrag und Privatanteil, Bear
   await expect(positionKnopf(handy, 3)).toHaveCount(0);
   await expect(positionKnopf(handy, 2)).toBeFocused();
 
-  await axeHellUndDunkel("bearbeitbar");
-  await axeHellUndDunkel("Blatt offen", () => positionOeffnen(handy, 1));
+  await axeHellUndDunkel("bearbeitbar", "hell");
+  await axeHellUndDunkel("Blatt offen", "dunkel", () => positionOeffnen(handy, 1));
   // Nichts davon gespeichert: Nach dem Laden wieder Telefon vor Internet
   await expect(positionKnopf(handy, 1)).toContainText("Telefon");
+});
+
+/** Breite des Texts in einem Feld und der Platz, den × und Kalender ihm lassen, aus dem Rahmen des Felds gerechnet */
+const textUndPlatz = (feld: Locator) =>
+  feld.evaluate((el: HTMLInputElement) => {
+    const stil = getComputedStyle(el);
+    const rand = [stil.borderLeftWidth, stil.paddingLeft, stil.paddingRight, stil.borderRightWidth].map(Number.parseFloat);
+    const stift = document.createElement("canvas").getContext("2d")!;
+    stift.font = stil.font;
+    return {
+      text: stift.measureText(el.value).width,
+      platz: el.getBoundingClientRect().width - rand.reduce((summe, breite) => summe + breite, 0),
+    };
+  });
+
+test("Handy: Unter „Leistung“ steht in beiden Feldern das ganze Datum, auch mit einer Meldung darunter (#4123)", async () => {
+  await handyLaden();
+  const von = handy.getByLabel("Leistung von", { exact: true });
+  const bis = handy.getByLabel("Leistung bis", { exact: true });
+  try {
+    for (const width of [320, 375, 430, 700, 1280]) {
+      await handy.setViewportSize({ width, height: 812 });
+      await von.fill("04.12.2026");
+      await bis.fill("08.12.2026");
+      for (const feld of [von, bis]) {
+        const { text, platz } = await textUndPlatz(feld);
+        expect(platz, `${width} px`).toBeGreaterThanOrEqual(text);
+        for (const knopf of await feld.locator("xpath=..").getByRole("button").all()) {
+          const box = (await knopf.boundingBox())!;
+          expect(Math.min(box.width, box.height), `${width} px`).toBeGreaterThanOrEqual(44);
+        }
+        // Kein ganzes Datum: Die Meldung steht unter ihrem Feld, und das Feld bleibt so breit, wie es war
+        await feld.fill("31.12.");
+        await feld.blur();
+        const meldung = handy.locator(".beleg-leistung .field-error");
+        await expect(meldung).toBeVisible();
+        expect((await textUndPlatz(feld)).platz, `${width} px, mit Meldung`).toBeCloseTo(platz, 0);
+        const box = (await feld.boundingBox())!;
+        expect((await meldung.boundingBox())!.y, `${width} px, Meldung`).toBeGreaterThanOrEqual(box.y + box.height);
+        await feld.fill("08.12.2026");
+        await expect(meldung).toHaveCount(0);
+      }
+    }
+  } finally {
+    await handy.setViewportSize(HANDY);
+    await handyLaden();
+  }
 });
 
 test("Handy: „Buchen“ springt an die Position mit Fehler, „Rest als Position“ öffnet ihr Blatt", async () => {
@@ -251,7 +302,7 @@ test("Handy: Fremdwährung und § 13b zeigen die Beträge in der Währung und ne
   await positionOeffnen(handy, 1);
   await expect(bruttoFeld(handy, 1, "USD")).toHaveValue(imKnopf!);
   await blattFertig(handy);
-  await axeHellUndDunkel("Fremdwährung");
+  await axeHellUndDunkel("Fremdwährung", "hell");
   await page.getByLabel("Währung", { exact: true }).fill("EUR");
   await page.getByLabel("Währung", { exact: true }).press("Tab");
   await speichern();
@@ -261,7 +312,7 @@ test("Handy: Fremdwährung und § 13b zeigen die Beträge in der Währung und ne
   await handyLaden();
   // Bei § 13b stehen die Beträge netto: 34,99 € brutto zu 19 % sind 29,40 €
   await expect(positionKnopf(handy, 1)).toHaveAccessibleName(/^Position 1: Telefon.*Netto 29,40\s€/);
-  await axeHellUndDunkel("§ 13b");
+  await axeHellUndDunkel("§ 13b", "dunkel");
   await umsatzsteuerWaehlen(page, "");
   await speichern();
 });
@@ -308,7 +359,7 @@ test("Handy: Während die KI ausliest, steht die Übersicht ohne Knopf da", asyn
     await expect(positionKnopf(handy, 1)).toHaveCount(0);
     // Gesperrt wie alle Felder, bis die KI fertig ist
     await expect(positionsKarte(handy).getByRole("button", { name: "Position hinzufügen" })).toBeDisabled();
-    await axeHellUndDunkel("KI liest aus");
+    await axeHellUndDunkel("KI liest aus", "hell");
   } finally {
     await sql`update documents set extraction_status = ${vorher!.extraction_status}, extraction_queue_position = ${vorher!.extraction_queue_position} where id = ${id}`;
   }
@@ -342,7 +393,7 @@ test("Handy: Privatanteil nach Fläche über ⋯ im Blatt, am Knopf mit Entnahme
   await expect(positionKnopf(handy, 1)).toContainText(/davon privat nach Fläche 81,63\s%.*938,75\s€/);
   await positionOeffnen(handy, 1);
   await expect(positionBlatt(handy).getByLabel("Ganze Fläche Position 1 in Quadratmetern", { exact: true })).toHaveValue("80,42");
-  await axeHellUndDunkel("Fläche im Blatt", () => positionOeffnen(handy, 1));
+  await axeHellUndDunkel("Fläche im Blatt", "dunkel", () => positionOeffnen(handy, 1));
   await belegLoeschen(page);
   belegUrl = url;
 });
@@ -362,7 +413,7 @@ test("Handy: In der GmbH gibt es keinen Privatanteil", async ({ browser }) => {
     await positionBlatt(handy).getByRole("button", { name: "Mehr zu Position 1", exact: true }).click();
     await expect(handy.getByRole("menuitem", { name: /Privatanteil/ })).toHaveCount(0);
     await handy.keyboard.press("Escape");
-    await axeHellUndDunkel("GmbH", () => positionOeffnen(handy, 1));
+    await axeHellUndDunkel("GmbH", "hell", () => positionOeffnen(handy, 1));
     await belegLoeschen(page);
     belegUrl = url;
   } finally {
@@ -382,5 +433,5 @@ test("Handy: Gebucht steht die Übersicht ohne Knopf und ohne Griff da", async (
   await expect(karte.getByRole("group", { name: "Position 2", exact: true })).toContainText("Internet");
   await expect(positionKnopf(handy, 1)).toHaveCount(0);
   await expect(karte.getByRole("button", { name: /verschieben$/ })).toHaveCount(0);
-  await axeHellUndDunkel("gebucht");
+  await axeHellUndDunkel("gebucht", "dunkel");
 });

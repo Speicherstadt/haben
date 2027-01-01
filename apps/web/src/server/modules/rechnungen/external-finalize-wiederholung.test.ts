@@ -28,6 +28,8 @@ vi.mock("./draft-version.ts", async (importOriginal) => {
   };
 });
 
+vi.mock("../../today.ts", () => ({ today: () => "2026-12-01" }));
+
 describe.skipIf(!testDatabaseUrl)("Festschreiben über die API bei ständig geändertem Entwurf (#3558)", () => {
   let rechnungen: typeof import("./index.ts");
   let external: typeof import("./external-finalize.ts");

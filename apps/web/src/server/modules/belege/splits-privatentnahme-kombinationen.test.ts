@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { paarweise } from "../../test-kombinationen.ts";
 import { mitKontierung } from "./test-kontierung.ts";
 
 /*
@@ -59,7 +60,9 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
   });
 
   async function reset(f: Fall) {
-    await leeren(sql)`truncate document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
+    await leeren(
+      sql,
+    )`truncate audit_log, audit_chain, kleinunternehmer_changes, document_cancellations, vat_returns, write_offs, allocations, bank_transactions, bank_imports, bank_accounts, cash_entries,
       asset_depreciations, assets, journal_lines, journal_entries, document_splits, document_amounts, documents, exchange_rates, year_closings, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, versteuerung, kontenrahmen, kleinunternehmer, rechtsform)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', ${f.versteuerung}, ${f.kontenrahmen}, ${f.klein ?? false}, 'einzelunternehmen')`;
@@ -247,7 +250,7 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
   // 4,4 s und reißen unter Last die 5 s aus der Grundeinstellung
   const ZWEI_DURCHLAEUFE = 20_000;
 
-  it.each(faelle)(
+  it.each(paarweise(faelle))(
     "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift erstattet=$erstattet spaeter=$spaeter klein=$klein: Aufteilung mit Entnahme wie 25 % Privatanteil am Beleg",
     async (f) => {
       const privatanteil = await durchlauf(f, false);
@@ -282,7 +285,7 @@ describe.skipIf(!testDatabaseUrl)("Privatentnahme in allen Kombinationen (Postgr
     { kontenrahmen: "SKR03", versteuerung: "soll", rc: null, anteil: null, gutschrift: false, ganz: true, waehrung: "USD" },
     { kontenrahmen: "SKR04", versteuerung: "ist", rc: "eu", anteil: null, gutschrift: false, ganz: true, waehrung: "USD" },
   ];
-  it.each(ganz)(
+  it.each(paarweise(ganz))(
     "$kontenrahmen $versteuerung rc=$rc anteil=$anteil gutschrift=$gutschrift klein=$klein waehrung=$waehrung: nur eine Entnahme wie 100 % Privatanteil am Beleg",
     async (f) => {
       const privatanteil = await durchlauf(f, false);

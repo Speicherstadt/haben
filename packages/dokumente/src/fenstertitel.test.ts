@@ -10,7 +10,8 @@ import { renderInvoiceDraftPdf } from "./pdf.ts";
 import { buildQuoteDraftPdf, buildQuotePdf } from "./quote.ts";
 import { sampleBuyer, sampleDocument, sampleSeller } from "./samples.ts";
 import { lesbar } from "./test-pdf.ts";
-import { compileWith, createCompiler } from "./typst-compiler.ts";
+import { compileWith } from "./test-compiler.ts";
+import { createCompiler } from "./typst-compiler.ts";
 import { buildEInvoice } from "./xml.ts";
 
 /*
@@ -51,9 +52,9 @@ const beschluss = {
 
 describe("Fenstertitel der PDFs (#2497)", () => {
   it.each([
-    ["Rechnungsentwurf", () => renderInvoiceDraftPdf(sampleDocument()).pdf],
+    ["Rechnungsentwurf", async () => (await renderInvoiceDraftPdf(sampleDocument())).pdf],
     ["Angebot", () => buildQuotePdf(angebot)],
-    ["Angebotsentwurf", () => buildQuoteDraftPdf(angebot).pdf],
+    ["Angebotsentwurf", async () => (await buildQuoteDraftPdf(angebot)).pdf],
     ["Auftragsbestätigung", () => buildConfirmationPdf(angebot, "2026-10-05")],
     [
       "Lieferschein",
@@ -67,10 +68,10 @@ describe("Fenstertitel der PDFs (#2497)", () => {
           lines,
         }),
     ],
-    ["Mahnentwurf", () => buildDunningDraftPdf(mahnung).pdf],
+    ["Mahnentwurf", async () => (await buildDunningDraftPdf(mahnung)).pdf],
     ["Gesellschafterbeschluss", () => buildGesellschafterbeschlussPdf(beschluss)],
   ])("%s", async (_art, pdf) => {
-    expect((await lesbar(pdf())).fenstertitel).toBe(true);
+    expect((await lesbar(await pdf())).fenstertitel).toBe(true);
   });
 
   it("ZUGFeRD-Rechnung: genau ein Eintrag, auch nach dem Einbetten von factur-x.xml", async () => {

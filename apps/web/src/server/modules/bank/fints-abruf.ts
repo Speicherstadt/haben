@@ -1,9 +1,10 @@
-import { type FintsClient, type FintsKonto, fintsClient, fintsStatement, fintsUmsaetze, fintsVormerkungen } from "@haben/import";
+import { type FintsClient, type FintsKonto, type FintsWeiter, fintsClient, fintsStatement, fintsUmsaetze, fintsVormerkungen } from "@haben/import";
 import { and, eq } from "drizzle-orm";
-import { kontenOhneAbruf } from "./konto-stilllegen.ts";
+import { abzurufendeKonten, kontenOhneAbruf } from "./konto-stilllegen.ts";
 import { abrufLaeuft, einzelnerAbruf } from "./abruf-sperre.ts";
 import { zuordnenNachImport } from "./auto-zuordnung.ts";
 import { BankError } from "./bank-error.ts";
+import { kontoFehler } from "./eb-abrufstand.ts";
 import { storeStatement } from "./statement-import.ts";
 import { AUTO_SYNC_INTERVAL_MS, BANK_SYNC_ACTOR } from "./bank-sync.ts";
 import { syncStart } from "./abruf-beginn.ts";
@@ -13,12 +14,13 @@ import { fintsConfigured, fintsProduktOderFehler } from "./fints-produkt.ts";
 import { type FintsSchritt, imDialog, mitTan, vorgaengeBeenden, vorgangWartet } from "./fints-vorgang.ts";
 import { speichernMitVormerkungen, verwaisteVormerkungenLoeschen } from "./vormerkungen.ts";
 import { withActor } from "../../db/actor.ts";
-import { db, schema } from "../../db/index.ts";
+import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import type { BankConnectionAccount } from "../../db/schema.ts";
 import { fehlertext } from "../../fehlertext.ts";
 import { sha256Of } from "../../storage.ts";
 import { today as todayInGermany } from "../../today.ts";
-import { type AbrufAusloeser, type AbrufBezug, bewerteUmsatzlauf, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
+import { hostOf, zielPruefen } from "../../ziel.ts";
+import { type AbrufAusloeser, type AbrufBezug, type AbrufKonto, bewerteUmsatzlauf, nichtGeholteKonten, schreibeAbrufLauf } from "../abrufprotokoll/index.ts";
 
 /*
  * Kontoabruf über FinTS (#654): Umsätze der Konten einer Verbindung holen, je Konto wie eine Datei speichern. Der Abruf
@@ -52,12 +54,25 @@ export interface Abruf {
   ausloeser: AbrufAusloeser;
   gestartetAm: Date;
   bezug: AbrufBezug[];
+  /** Was der Lauf abrufen soll; nicht geholte Konten nennt das Abrufprotokoll (#4221) */
+  konten: AbrufKonto[];
 }
 
 /** Ob der gespeicherte Zugang noch der vom Beginn des Abrufs ist. Die Kundensystem-ID zeigt „Zugang ändern“ auch bei gleicher PIN */
 function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
   const { pin, bankdaten } = fintsGeheimnisLesen(ciphertext);
   return pin === a.pin && bankdaten.systemId === a.kundensystem;
+}
+
+type Status = "aktiv" | "tan" | "fehler";
+
+/**
+ * Die Konten mit dem Ergebnis des Laufs für ihre Karte; der Fehler des vorigen Laufs entfällt. Ein Ausfall steht an jedem
+ * Konto, das der Lauf nicht geholt hat, eine Ablehnung an allen, denn sie hält die ganze Verbindung an.
+ */
+function mitErgebnis(a: Abruf, fehler: string | null, status: Status | null): BankConnectionAccount[] {
+  const gescheitert = new Set((status === "fehler" ? a.konten : nichtGeholteKonten(a.konten, a.bezug)).map((k) => k.kontoId));
+  return a.accounts.map(({ lastError: _voriger, ...k }) => ({ ...k, ...(fehler !== null && gescheitert.has(k.bankAccountId) && kontoFehler(fehler)) }));
 }
 
 /**
@@ -67,7 +82,7 @@ function zugangVomBeginn(a: Abruf, ciphertext: Buffer): boolean {
  * Hat jemand den Zugang während des Abrufs geändert, schreibt er nichts in die Zeile (#4045): Sonst stünde wieder die alte PIN
  * darin, und nach wenigen Versuchen mit ihr sperrt die Bank den Zugang.
  */
-async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "tan" | "fehler" | null): Promise<FintsSchritt> {
+async function abschliessen(a: Abruf, fehler: string | null, status: Status | null): Promise<FintsSchritt> {
   await withActor(a.actor, async (tx) => {
     const { ciphertext, accounts, id } = schema.fintsConnections;
     const [jetzt] = await tx.select({ ciphertext, accounts }).from(schema.fintsConnections).where(eq(id, a.id)).for("update");
@@ -75,7 +90,7 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
     await tx
       .update(schema.fintsConnections)
       .set({
-        accounts: mitAbrufstand(jetzt.accounts, a.accounts),
+        accounts: mitAbrufstand(jetzt.accounts, mitErgebnis(a, fehler, status)),
         ciphertext: fintsGeheimnisVerschluesseln({ pin: a.pin, bankdaten: a.client.config.bankingInformation }),
         lastError: fehler,
         ...(fehler === null ? { lastSyncAt: new Date() } : {}),
@@ -100,6 +115,7 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
       meldung: [fehler, ...a.hinweise].filter(Boolean).join("\n") || null,
     }),
     bezug: a.bezug,
+    konten: a.konten,
   });
   if (neu > 0) await zuordnenNachImport();
   return {
@@ -112,17 +128,25 @@ async function abschliessen(a: Abruf, fehler: string | null, status: "aktiv" | "
   };
 }
 
+/** Bricht ab, wenn die Verbindung inzwischen getrennt ist. In einer Transaktion wartet ein Trennen bis zu deren Ende */
+async function assertVerbunden(a: Abruf, q: Db | Tx): Promise<void> {
+  const { id } = schema.fintsConnections;
+  const [verbindung] = await q.select({ id }).from(schema.fintsConnections).where(eq(id, a.id)).for("key share");
+  if (!verbindung) throw new BankError("Die Verbindung wurde inzwischen getrennt.");
+}
+
 async function speichern(a: Abruf, index: number, konto: FintsKonto, statements: Parameters<typeof fintsStatement>[0]["statements"], von: string) {
   const account = a.accounts[index]!;
   const statement = fintsStatement({ iban: account.iban, accountName: konto.product, statements, dateFrom: von, dateTo: a.today });
-  const stored = await speichernMitVormerkungen(a.actor, account.bankAccountId, fintsVormerkungen(statements), (tx) =>
-    storeStatement(
+  const stored = await speichernMitVormerkungen(a.actor, account.bankAccountId, fintsVormerkungen(statements), async (tx) => {
+    await assertVerbunden(a, tx);
+    return storeStatement(
       tx,
       statement,
       { filename: `FinTS-Abruf ${a.bankName} ${a.today}`, sha256: sha256Of(Buffer.from(JSON.stringify(statements), "utf8")) },
       account.bankAccountId,
-    ),
-  );
+    );
+  });
   a.neu = (a.neu ?? 0) + stored.added;
   a.bezug.push({
     art: "konto",
@@ -171,7 +195,18 @@ async function schreibeFehlerzeile(a: Abruf, error: unknown): Promise<void> {
     ergebnis: "fehler",
     meldung: fehlertext(error),
     bezug: a.bezug,
+    konten: a.konten,
   });
+}
+
+/**
+ * Fragt die Bank nach den Umsätzen und verwirft ihre Antwort, wenn die Verbindung inzwischen getrennt ist: Danach speichert
+ * Haben nichts mehr und merkt sich keine TAN-Abfrage, die PIN und Bankdaten im Speicher hielte.
+ */
+async function umsaetzeHolen(a: Abruf, konto: FintsKonto, von: string, weiter?: FintsWeiter) {
+  const antwort = await fintsUmsaetze(a.client, konto, von, a.today, weiter);
+  await assertVerbunden(a, db);
+  return antwort;
 }
 
 async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
@@ -181,11 +216,11 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
   const account = a.accounts[i];
   if (!account) return abschliessen(a, null, "aktiv");
   const konto = a.client.config.bankingInformation.upd?.bankAccounts.find((k) => k.iban?.replace(/\s/g, "").toUpperCase() === account.iban);
-  if (!konto) return abschliessen(a, `Die Bank meldet das Konto …${account.iban.slice(-4)} nicht mehr. Bitte die Verbindung neu einrichten.`, "fehler");
+  if (!konto) return abschliessen(a, `Die Bank meldet das Konto …${account.iban.slice(-4)} nicht mehr. Wähle unter „Zugang ändern“ die Konten neu.`, "fehler");
   const { from } = await syncStart(account, a.today, "fints");
   let antwort;
   try {
-    antwort = await fintsUmsaetze(a.client, konto, from, a.today);
+    antwort = await umsaetzeHolen(a, konto, from);
   } catch (error) {
     return abschliessen(a, `Abruf fehlgeschlagen: ${fehlertext(error)}`, null);
   }
@@ -194,7 +229,7 @@ async function kontenAbrufenEinmal(a: Abruf, index = 0): Promise<FintsSchritt> {
   }
   return mitTan(a.actor, antwort, {
     verbindungId: a.id,
-    weiter: (w) => fintsUmsaetze(a.client, konto, from, a.today, w),
+    weiter: (w) => umsaetzeHolen(a, konto, from, w),
     fertig: async (statements) => {
       await speichern(a, i, konto, statements, from);
       return kontenAbrufen(a, i + 1);
@@ -222,6 +257,7 @@ async function abrufStarten(actor: string, verbindungId: string, today: string, 
 async function mitGespeichertemZugang(actor: string, id: string, today: string, interaktiv: boolean, ausloeser: AbrufAusloeser): Promise<FintsSchritt> {
   const [c] = await db.select().from(schema.fintsConnections).where(eq(schema.fintsConnections.id, id));
   if (!c) throw new BankError("Verbindung nicht gefunden.");
+  const konten = await abzurufendeKonten(c.accounts);
   const gestartetAm = new Date();
   // let: PIN und Bankdaten entstehen vor dem Lauf; scheitert das, gehört es noch als Zeile ins Protokoll
   let start: ReturnType<typeof fintsGeheimnisLesen>;
@@ -229,6 +265,7 @@ async function mitGespeichertemZugang(actor: string, id: string, today: string, 
     const { pin, bankdaten } = fintsGeheimnisLesen(c.ciphertext);
     // Produkt und Client entstehen vor dem Lauf; ein Fehler hier gehört noch als Zeile ins Protokoll (#2874)
     fintsProduktOderFehler();
+    await zielPruefen(hostOf(new URL(c.url)));
     start = { pin, bankdaten };
   } catch (error) {
     await schreibeAbrufLauf(actor, {
@@ -240,7 +277,7 @@ async function mitGespeichertemZugang(actor: string, id: string, today: string, 
       beendetAm: new Date(),
       ergebnis: "fehler",
       meldung: fehlertext(error),
-      bezug: [],
+      konten,
     });
     throw error;
   }
@@ -263,6 +300,7 @@ async function mitGespeichertemZugang(actor: string, id: string, today: string, 
     ausloeser,
     gestartetAm,
     bezug: [],
+    konten,
   });
 }
 

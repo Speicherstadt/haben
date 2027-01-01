@@ -159,7 +159,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
   /** Ändert die Einstellung, wenn Haben es zulässt; eine Ablehnung ist ebenso richtig */
   async function dauerfristAendern(active: boolean) {
     try {
-      await dauerfrist.saveDauerfrist(actor, { year: 2026, active, sondervorauszahlung: null });
+      await dauerfrist.saveDauerfrist(actor, { year: 2026, active, sondervorauszahlung: null, fromMonth: null });
     } catch {
       // abgelehnt: die übermittelte EÜR bleibt ohnehin gleich
     }
@@ -183,7 +183,7 @@ describe.skipIf(!testDatabaseUrl)("Jahreswechsel 2026/2027: übermittelte EÜR b
 
   it("Dauerfristverlängerung 2026 nach der Übermittlung der EÜR 2026 beendet: die EÜR 2026 bleibt wie übermittelt", async () => {
     await reset();
-    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null });
+    await dauerfrist.saveDauerfrist(actor, { year: 2026, active: true, sondervorauszahlung: null, fromMonth: null });
     const dez = await dezemberMitVoranmeldung();
     await zahlung(dez.id, "08.01.27");
     expect(await euer(2026)).toEqual(OHNE_DEZEMBER);

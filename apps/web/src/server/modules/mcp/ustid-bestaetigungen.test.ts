@@ -136,6 +136,16 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug ustid_bestaetigungen (Postgres)"
     expect(ergebnis).not.toContain("Seine SARL");
   });
 
+  it("findet keinen Kontakt über Angaben, die das Werkzeug nicht nennt, einen archivierten aber über den Namen", async () => {
+    const [kontakt] = await sql`insert into contacts (name, email, telefon, plz, ort, iban, land, archived_at)
+      values ('Altkunde AG', 'leitung@altkunde.example', '+43 1 5550123', '8010', 'Graz', 'AT611904300234573201', 'AT', now()) returning id`;
+    await sql`insert into contact_persons (contact_id, name, email, created_by) values (${kontakt!.id}, 'Mira Beispiel', 'mira@person.example', ${actor})`;
+    for (const suche of ["leitung@", "5550123", "8010", "Graz", "3201", "Mira", "person.example"]) {
+      expect(await run({ kontakt: suche }), suche).toEqual({ anzahl: 0, kontakte: [] });
+    }
+    expect(await run({ kontakt: "Altkunde" })).toMatchObject({ anzahl: 1, kontakte: [{ name: "Altkunde AG", archiviert: true }] });
+  });
+
   it("liefert zu einer Nummer die letzte Antwort, gleich an welchem Kontakt", async () => {
     expect(await run({ ustid: "fr 12345678901" })).toMatchObject({
       ustId: "FR12345678901",
@@ -186,6 +196,17 @@ describe.skipIf(!testDatabaseUrl)("MCP-Werkzeug ustid_bestaetigungen (Postgres)"
       { ustId: "FR12345678901", kunde: "Seine SARL", letzteAntwort: expect.objectContaining({ gueltig: true, frisch: false }) },
     ]);
     expect(await run({ quartal: "2026-Q2" })).toMatchObject({ zm: { quartal: "2026-Q2", nummern: 0 }, ohneFrischeGueltigeAntwort: [] });
+  });
+
+  it("nimmt bei jährlicher Meldung das Kalenderjahr (§ 18a Abs. 9 UStG, #2717)", async () => {
+    await sql`insert into vat_frequencies (year, from_month, frequency, zm_jaehrlich) values (2026, 1, 'keine', true)`;
+    try {
+      const jahr = { quartal: "2026", bezeichnung: "Kalenderjahr 2026", frist: "2027-01-25" };
+      expect((await run()).zm).toMatchObject(jahr);
+      expect((await run({ quartal: "2026" })).zm).toMatchObject(jahr);
+    } finally {
+      await sql`delete from vat_frequencies`;
+    }
   });
 
   it("sagt abgeschaltet, dass die Bestätigung aus ist, und zeigt die Antworten weiter", async () => {

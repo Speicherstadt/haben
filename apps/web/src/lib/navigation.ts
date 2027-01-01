@@ -135,6 +135,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
       { to: "/ueberweisungen", icon: "transfer", label: "Überweisungen" },
       // Pauschalen ersetzen Ausgaben des Inhabers, eine GmbH oder UG hat sie nicht
       { to: "/pauschalen", icon: "pauschale", label: "Pauschalen", nurEinzelunternehmen: true },
+      { to: "/fahrtenbuch", icon: "route", label: "Fahrtenbuch" },
       { to: "/anlagen", icon: "assets", label: "Anlagen" },
     ],
   },
@@ -202,6 +203,7 @@ const UNTERSEITEN: readonly { unter: string; to: string; label: string; keywords
   },
   { unter: "/auswertungen", to: "/auswertungen/vertraege", label: "Verträge", keywords: "Vertrag Fixkosten feste Einnahmen Ausgaben" },
   { unter: "/auswertungen", to: "/auswertungen/vorpruefung", label: "Vorprüfung", keywords: "Monatscheck Monat vollständig fehlt offen" },
+  { unter: "/auswertungen", to: "/auswertungen/planung", label: "Planung", keywords: "Plan Jahresplan Budget Soll-Ist" },
 ];
 
 /** Navigation der Steuerberatung: nur lesen */
@@ -251,8 +253,11 @@ export interface SichtbareSeite {
 
 export const vomBetreiber = (seite: EigeneSeiteNav) => seite.id.startsWith("betreiber-");
 
-/** `passesMode`: Link des Betreibers mit `mode = true`, er trägt den gewählten Modus in der Adresse (#3394) */
-export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position" | "openMode"> & { passesMode?: true };
+/**
+ * `passesMode`: Link des Betreibers mit `mode = true`, er trägt den gewählten Modus in der Adresse (#3394).
+ * `blocked`: liegt auf dem Hostnamen von Haben (`sharesHost`); Haben öffnet die Seite nicht, sondern erklärt es
+ */
+export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position" | "openMode"> & { passesMode?: true; blocked?: true };
 
 /**
  * Gemeinsames Ziel für Menü, Einstellungen und Schnellsuche. Menü und Suche zeigen dazu ein Symbol (#3242). Mit
@@ -260,7 +265,7 @@ export type EigeneSeiteNav = Pick<CustomPage, "id" | "name" | "url" | "position"
  */
 export function eigeneSeiteZiel(seite: EigeneSeiteNav, modus: ModeId | null) {
   const url = seite.passesMode && modus ? withMode(seite.url, modus) : seite.url;
-  switch (seite.openMode) {
+  switch (seite.blocked ? "frame" : seite.openMode) {
     case "new_tab":
       return { to: url, externalTarget: "_blank", icon: "external" } as const;
     case "same_tab":

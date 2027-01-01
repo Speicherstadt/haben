@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { today } from "../../today.ts";
 
 describe.skipIf(!testDatabaseUrl)("Kostenstellenauswertung über mehrere Jahre (Postgres, #3669)", () => {
   let sql: postgres.Sql;
@@ -113,7 +114,8 @@ describe.skipIf(!testDatabaseUrl)("Kostenstellenauswertung über mehrere Jahre (
       });
       const ertrag = async (suche: Parameters<typeof ansicht.kostenstellenAnsicht>[0]) =>
         (await ansicht.kostenstellenAnsicht(suche, 1)).gruppen.reduce((s, g) => s + g.ertrag, 0);
-      const frei = await ertrag({ jahr: 2026, zeitraum: "frei", von: "2023-01-01", bis: "2026-12-31", modus: "euer" });
+      // „Alle“ reicht bis zum Ende des laufenden Jahres
+      const frei = await ertrag({ jahr: 2026, zeitraum: "frei", von: "2023-01-01", bis: `${today().slice(0, 4)}-12-31`, modus: "euer" });
       expect(frei).toBeGreaterThan(0);
       expect(await ertrag({ jahr: 2026, zeitraum: "alle", modus: "euer" })).toBe(frei);
     });

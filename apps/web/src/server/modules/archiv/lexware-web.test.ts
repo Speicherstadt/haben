@@ -23,7 +23,7 @@ type Entry = {
 const SALES = fixture("sales-invoice.json") as Entry;
 const PURCHASE = fixture("purchase-gross.json") as Entry;
 const CREDIT_NOTE = fixture("purchase-creditnote-net.json") as Entry;
-const QUOTATION = fixture("list-quotation.json");
+const QUOTATION = fixture("quotation.json") as Entry;
 const FINANCIAL = fixture("financial-purchase.json") as Entry;
 const FINANCIAL_PRIVATE = fixture("financial-private.json") as Entry;
 /** Ein Bankumsatz, der schon zur Ausgabe 2025-4711 gehört; das Skript fragt ihn nicht nach */
@@ -54,7 +54,7 @@ function fakeLexware(options: { fail?: boolean; asked?: string[] } = {}) {
       return json({ totalRows: materials.length, materials });
     }
     if (url.pathname === "/grld-rest/voucherservice/1/v200/vouchers") {
-      const content = url.searchParams.get("archived") === "true" ? [CREDIT_NOTE.list] : [SALES.list, PURCHASE.list, QUOTATION];
+      const content = url.searchParams.get("archived") === "true" ? [CREDIT_NOTE.list] : [SALES.list, PURCHASE.list, QUOTATION.list];
       return json({ numFound: content.length, content });
     }
     if (url.pathname.startsWith("/grld-rest/voucherservice/1/v100/voucherDetails/")) {
@@ -79,9 +79,12 @@ function fakeLexware(options: { fail?: boolean; asked?: string[] } = {}) {
     }
     if (url.pathname.startsWith("/grld-rest/financialvoucherservice/v100/financialVoucher/")) return json(byId.get(id)!.details);
     if (url.pathname.startsWith("/papyrus-rest/vouchers/sales-voucher/")) {
+      if (id === QUOTATION.list.entityId) return json(QUOTATION.document);
       return options.fail ? json({ message: "kaputt" }, 500) : json(SALES.document, 423);
     }
-    if (url.pathname.startsWith("/salesdocgen/")) return binary(PDF, "application/pdf", "Rechnung_RE0042.pdf");
+    if (url.pathname.startsWith("/salesdocgen/")) {
+      return binary(PDF, "application/pdf", id === QUOTATION.list.entityId ? "Angebot_AG0001.pdf" : "Rechnung_RE0042.pdf");
+    }
     if (url.pathname.startsWith("/capsa/capsa-rest/vouchers/v1/vouchers/")) return json(byId.get(id)!.capsa);
     if (url.pathname.startsWith("/grld-rest/printservice/")) {
       const fileId = url.pathname.split("/").filter(Boolean).at(-1);
@@ -119,7 +122,7 @@ describe.skipIf(!testDatabaseUrl)("Umzug über die Web-Oberfläche (Postgres)", 
     await sql?.end();
   });
 
-  it("das Skript lädt eine ZIP-Sicherung ohne Angebote herunter, mit den Buchungen ohne Beleg", async () => {
+  it("das Skript lädt eine ZIP-Sicherung mit dem Angebot und den Buchungen ohne Beleg herunter", async () => {
     const asked: string[] = [];
     const parts = await runScript(fakeLexware({ asked }));
     // Nur Bankumsätze ohne Beleg aus der Liste werden nachgefragt
@@ -134,9 +137,11 @@ describe.skipIf(!testDatabaseUrl)("Umzug über die Web-Oberfläche (Postgres)", 
       "belege/20000000-0000-4000-8000-000000000002.json",
       "belege/30000000-0000-4000-8000-000000000001.json",
       "belege/30000000-0000-4000-8000-000000000002.json",
+      "belege/40000000-0000-4000-8000-000000000001.json",
       "dateien/10000000-0000-4000-8000-000000000001/1-Rechnung_RE0042.pdf",
       "dateien/20000000-0000-4000-8000-000000000001/1-2025-4711.pdf",
       "dateien/20000000-0000-4000-8000-000000000001/2-20000000-0000-4000-8000-000000000001.xml",
+      "dateien/40000000-0000-4000-8000-000000000001/1-Angebot_AG0001.pdf",
       "kontakte.json",
       "manifest.json",
     ]);
@@ -163,7 +168,7 @@ describe.skipIf(!testDatabaseUrl)("Umzug über die Web-Oberfläche (Postgres)", 
     const parts = await runScript(async (path, init) => (path.startsWith("/mat/material-rest/") ? json({ message: "kaputt" }, 500) : lexware(path, init)));
     const { unzipSync } = await import("fflate");
     const files = unzipSync(parts[0]!.bytes);
-    expect(Object.keys(files).filter((name) => name.startsWith("belege/"))).toHaveLength(5);
+    expect(Object.keys(files).filter((name) => name.startsWith("belege/"))).toHaveLength(6);
     expect(JSON.parse(new TextDecoder().decode(files["manifest.json"])).articlesError).toContain("HTTP 500");
   });
 
@@ -177,7 +182,8 @@ describe.skipIf(!testDatabaseUrl)("Umzug über die Web-Oberfläche (Postgres)", 
       listed: 5,
       imported: 4,
       files: 2,
-      webOmitted: { drafts: 0, quotations: 1, orderConfirmations: 0, deliveryNotes: 0, other: 0 },
+      webOmitted: { drafts: 0, quotations: 0, orderConfirmations: 0, deliveryNotes: 0, other: 0 },
+      lexofficeOrders: { imported: 1, known: 0, withoutPdf: 0, pdfNachgeholt: 0 },
     });
     expect(run!.progress.failed).toEqual([
       {
@@ -201,6 +207,22 @@ describe.skipIf(!testDatabaseUrl)("Umzug über die Web-Oberfläche (Postgres)", 
     expect(files.map((f) => [f.filename, f.mime_type, f.role])).toEqual([
       ["20000000-0000-4000-8000-000000000001.xml", "application/xml", "anhang"],
       ["2025-4711.pdf", "application/pdf", "anhang"],
+    ]);
+
+    // Das Angebot liegt als Auftragsdokument im Archiv, nicht bei den Belegen (#1911)
+    const orders = await sql`select d.external_id, d.kind, d.number, d.status, d.gross, c.name as kontakt, f.filename, f.origin
+      from legacy_order_documents d left join contacts c on c.id = d.contact_id left join legacy_order_files f on f.order_id = d.id`;
+    expect(orders.map((o) => ({ ...o }))).toEqual([
+      {
+        external_id: "lexoffice/quotation/40000000-0000-4000-8000-000000000001",
+        kind: "AN",
+        number: "AG0001",
+        status: "accepted",
+        gross: 59500,
+        kontakt: "Musterbau GmbH",
+        filename: "Angebot_AG0001.pdf",
+        origin: "lexoffice",
+      },
     ]);
 
     // Die überfällige Ausgabe ist ein offener Posten, der sich übernehmen lässt
@@ -237,7 +259,8 @@ describe.skipIf(!testDatabaseUrl)("Umzug über die Web-Oberfläche (Postgres)", 
     const parts = await runScript(fakeLexware());
     await lexoffice.startWebImport(actor, parts, { wait: true });
     const run = await lexoffice.latestImport();
-    expect(run!.progress).toMatchObject({ contacts: 0, imported: 1, skipped: 4, failed: [] });
+    expect(run!.progress).toMatchObject({ contacts: 0, imported: 1, skipped: 4, failed: [], lexofficeOrders: { imported: 0, known: 1 } });
+    expect(await sql`select count(*)::int as n from legacy_order_documents`).toEqual([{ n: 1 }]);
     const [invoice] =
       await sql`select gross, tax, status, payment, raw->'taxConditions'->>'taxType' as tax_type, raw->'address'->>'city' as city from lexoffice_vouchers where number = 'RE0042'`;
     expect(invoice).toMatchObject({ gross: 62475, tax: 9975, status: "paid", tax_type: "net", city: "Berlin" });

@@ -1,13 +1,19 @@
+import { datumsfrage } from "../../lib/datumspruefung.ts";
+import { datumsstand } from "../modules/buchhaltung/index.ts";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { kleinunternehmerStand } from "../modules/auswertungen/index.ts";
 import {
+  ausgangsDateien,
   deleteInboxSettings,
   discardOutgoing,
+  dismissSkippedMails,
   documentTypeOf,
   eindeutigePruefen,
   eindeutigeUebernehmen,
   fetchInbox,
+  hochladenAusgang,
+  inboxLog,
   inboxSettingsSchema,
   inboxSummary,
   listOutgoing,
@@ -18,7 +24,26 @@ import { authMiddleware } from "../middleware.ts";
 
 export const getInbox = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(() => inboxSummary());
+  .validator(z.object({ skipped: z.boolean().optional() }))
+  .handler(({ data }) => inboxSummary(data));
+
+/** So viele Mails lädt „Mehr anzeigen“ nach */
+const LOG_PAGE = 50;
+
+/** Weitere Einträge des Abrufprotokolls */
+export const getInboxLog = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator(z.object({ skipped: z.boolean().optional(), before: z.uuid().optional() }))
+  .handler(({ data }) => inboxLog({ ...data, limit: LOG_PAGE }));
+
+/** Hinweise auf übersprungene Anhänge auf der Belegseite abhaken */
+export const dismissSkippedAttachments = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(z.object({ ids: z.array(z.uuid()).min(1).max(500) }))
+  .handler(async ({ data, context }) => {
+    await dismissSkippedMails(context.user.id, data.ids);
+    return { ok: true };
+  });
 
 export const saveInbox = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -40,7 +65,13 @@ export const fetchInboxNow = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => fetchInbox(context.user.id, (work) => void work.catch(() => {})));
 
-/** Ausgangsrechnungen aus dem Postfach oder der REST-API, die auf „Übernehmen“ warten; bei der API ist sender der Name des Tokens */
+/** Mehrere PDFs auf einmal unter „Zu übernehmen“ legen (#4170); gebucht wird nichts */
+export const uploadInboxOutgoing = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator(ausgangsDateien)
+  .handler(({ data, context }) => hochladenAusgang(context.user.id, data));
+
+/** Ausgangsrechnungen aus dem Postfach, der REST-API oder einem Upload, die auf „Übernehmen“ warten; bei der API ist sender der Name des Tokens */
 export const getInboxOutgoing = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => {
@@ -81,7 +112,10 @@ const EINDEUTIGE = z.object({ ids: z.array(z.uuid()).min(1).max(200) });
 export const checkInboxOutgoingUnambiguous = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(EINDEUTIGE)
-  .handler(({ data }) => eindeutigePruefen(data.ids));
+  .handler(async ({ data }) => {
+    const [eintraege, stand] = await Promise.all([eindeutigePruefen(data.ids), datumsstand()]);
+    return eintraege.map((e) => (e.eindeutig ? { ...e, datumsfrage: datumsfrage(e.datum, stand) } : e));
+  });
 
 /** Nach der Bestätigung: übernimmt die Einträge, die noch eindeutig sind, und nennt für die übrigen den Grund */
 export const adoptInboxOutgoingUnambiguous = createServerFn({ method: "POST" })

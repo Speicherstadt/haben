@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { testDatabaseUrl } from "../../test-db.ts";
+import { nachts } from "../../test-kombinationen.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import {
   actor,
@@ -26,13 +27,17 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur nach Ausbuchung: Sonderfä
   /** Nach der Aufhebung datiert: die Korrektur trifft nichts mehr, was ausgebucht ist */
   const spaeter: Art = { datum: "2026-11-20" };
 
-  it("Kleinunternehmer (§ 19 UStG): Forderungsausfall zur Hälfte, Grenze auf den Cent", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist", kleinunternehmer: true });
-    const art: Art = { taxTreatment: "kleinunternehmer" };
-    const r = await rechnung(u, [{ netto: 10_001, satz: 0 }], art);
-    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-10", amount: 5_000 });
-    expect(await grenzeUndInvarianten(u, r.id, 0, 10_001, art)).toBe(5_001);
-  }, 180_000);
+  nachts(
+    "Kleinunternehmer (§ 19 UStG): Forderungsausfall zur Hälfte, Grenze auf den Cent",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist", kleinunternehmer: true });
+      const art: Art = { taxTreatment: "kleinunternehmer" };
+      const r = await rechnung(u, [{ netto: 10_001, satz: 0 }], art);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-10", amount: 5_000 });
+      expect(await grenzeUndInvarianten(u, r.id, 0, 10_001, art)).toBe(5_001);
+    },
+    180_000,
+  );
 
   it.each([
     ["SKR03", "soll"],
@@ -49,7 +54,7 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur nach Ausbuchung: Sonderfä
     180_000,
   );
 
-  it.each([
+  nachts.each([
     ["SKR03", "soll"],
     ["SKR04", "soll"],
   ] as const)(
@@ -68,42 +73,54 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur nach Ausbuchung: Sonderfä
     180_000,
   );
 
-  it("Wiedereingang: aufgehobener Forderungsausfall und danach volle Zahlung, die volle Korrektur geht", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
-    const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
-    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-10-10" });
-    expect(await erlaubt(u, r.id, 1900, 1, spaeter)).toBe(false);
-    const [w] = await u.sql`select id from write_offs where invoice_id = ${r.id}`;
-    await u.bank.reverseWriteOff(actor, (w as { id: string }).id, "2026-11-12");
-    await u.bank.allocate(actor, { kind: "invoice", transactionId: await umsatz(u, r.gross), invoiceId: r.id, amount: r.gross });
-    // Vor der Aufhebung datiert, minderte sie, was im Oktober schon ausgebucht war
-    expect(await erlaubt(u, r.id, 1900, 1)).toBe(false);
-    expect(await grenzeUndInvarianten(u, r.id, 1900, 10_000, spaeter)).toBe(10_000);
-  }, 180_000);
+  nachts(
+    "Wiedereingang: aufgehobener Forderungsausfall und danach volle Zahlung, die volle Korrektur geht",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+      const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-10-10" });
+      expect(await erlaubt(u, r.id, 1900, 1, spaeter)).toBe(false);
+      const [w] = await u.sql`select id from write_offs where invoice_id = ${r.id}`;
+      await u.bank.reverseWriteOff(actor, (w as { id: string }).id, "2026-11-12");
+      await u.bank.allocate(actor, { kind: "invoice", transactionId: await umsatz(u, r.gross), invoiceId: r.id, amount: r.gross });
+      // Vor der Aufhebung datiert, minderte sie, was im Oktober schon ausgebucht war
+      expect(await erlaubt(u, r.id, 1900, 1)).toBe(false);
+      expect(await grenzeUndInvarianten(u, r.id, 1900, 10_000, spaeter)).toBe(10_000);
+    },
+    180_000,
+  );
 
-  it("Teilweiser Wiedereingang: Forderungsausfall aufgehoben, Teilzahlung, neuer Forderungsausfall über den Rest", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
-    const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
-    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-10-10" });
-    const [w] = await u.sql`select id from write_offs where invoice_id = ${r.id}`;
-    await u.bank.reverseWriteOff(actor, (w as { id: string }).id, "2026-11-12");
-    await u.bank.allocate(actor, { kind: "invoice", transactionId: await umsatz(u, 5_950), invoiceId: r.id, amount: 5_950 });
-    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-13" });
-    const { amount, shares } = await gebuchteAnteile(u, r.id);
-    expect(amount).toBe(5_950);
-    const rest = kleinsterRest(shares.get(1900)!, 1900, amount);
-    expect(await grenzeUndInvarianten(u, r.id, 1900, 10_000, spaeter)).toBe(10_000 - rest);
-  }, 180_000);
+  nachts(
+    "Teilweiser Wiedereingang: Forderungsausfall aufgehoben, Teilzahlung, neuer Forderungsausfall über den Rest",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+      const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-10-10" });
+      const [w] = await u.sql`select id from write_offs where invoice_id = ${r.id}`;
+      await u.bank.reverseWriteOff(actor, (w as { id: string }).id, "2026-11-12");
+      await u.bank.allocate(actor, { kind: "invoice", transactionId: await umsatz(u, 5_950), invoiceId: r.id, amount: 5_950 });
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-13" });
+      const { amount, shares } = await gebuchteAnteile(u, r.id);
+      expect(amount).toBe(5_950);
+      const rest = kleinsterRest(shares.get(1900)!, 1900, amount);
+      expect(await grenzeUndInvarianten(u, r.id, 1900, 10_000, spaeter)).toBe(10_000 - rest);
+    },
+    180_000,
+  );
 
-  it("Rundung an der Cent-Grenze bei 7 %: 1,07 € Forderungsausfall lassen 1,07 € brutto stehen", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
-    // 10,07 € netto zu 7 %: 0,70 € Steuer. Forderungsausfall 1,07 € trägt 1,00 € netto und 0,07 € Steuer.
-    const r = await rechnung(u, [{ netto: 1_007, satz: 700 }]);
-    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-10", amount: 107 });
-    const rest = kleinsterRest((await gebuchteAnteile(u, r.id)).shares.get(700)!, 700, 107);
-    expect(rest).toBe(100);
-    expect(await grenzeUndInvarianten(u, r.id, 700, 1_007)).toBe(1_007 - rest);
-  }, 180_000);
+  nachts(
+    "Rundung an der Cent-Grenze bei 7 %: 1,07 € Forderungsausfall lassen 1,07 € brutto stehen",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
+      // 10,07 € netto zu 7 %: 0,70 € Steuer. Forderungsausfall 1,07 € trägt 1,00 € netto und 0,07 € Steuer.
+      const r = await rechnung(u, [{ netto: 1_007, satz: 700 }]);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-10", amount: 107 });
+      const rest = kleinsterRest((await gebuchteAnteile(u, r.id)).shares.get(700)!, 700, 107);
+      expect(rest).toBe(100);
+      expect(await grenzeUndInvarianten(u, r.id, 700, 1_007)).toBe(1_007 - rest);
+    },
+    180_000,
+  );
 
   it("Korrektur, die einen Satz erhöht und einen anderen mindert: der geminderte Satz wird geprüft", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
@@ -120,36 +137,44 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur nach Ausbuchung: Sonderfä
     await expect(u.invoices.finalizeInvoice(actor, k.id, kleinunternehmerStand)).rejects.toThrow(/ausgebucht/);
   }, 60_000);
 
-  it("Skonto nach Korrekturen in einem Zug (#1398), danach weitere Korrekturen bis an die Grenze", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" });
-    const r = await rechnung(u, [
-      { netto: 10_000, satz: 1900 },
-      { netto: 10_000, satz: 700 },
-    ]);
-    const k1 = await korrektur(u, r.id, [{ netto: -4_000, satz: 1900 }]);
-    // offen: 226,00 − 47,60 = 178,40 €; gezahlt 170,00 €, Rest 8,40 € Skonto nach dem Mix nach der Korrektur
-    await u.bank.allocateWithRest(actor, {
-      transactionId: await umsatz(u, 17_000),
-      target: { kind: "invoice", invoiceId: r.id },
-      rest: "skonto",
-      korrekturen: [k1.id],
-    });
-    expect((await gebuchteAnteile(u, r.id)).amount).toBe(840);
-    await grenzeUndInvarianten(u, r.id, 700, 10_000);
-    await grenzeUndInvarianten(u, r.id, 1900, 6_000);
-  }, 240_000);
+  nachts(
+    "Skonto nach Korrekturen in einem Zug (#1398), danach weitere Korrekturen bis an die Grenze",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll", rechtsform: "gmbh" });
+      const r = await rechnung(u, [
+        { netto: 10_000, satz: 1900 },
+        { netto: 10_000, satz: 700 },
+      ]);
+      const k1 = await korrektur(u, r.id, [{ netto: -4_000, satz: 1900 }]);
+      // offen: 226,00 − 47,60 = 178,40 €; gezahlt 170,00 €, Rest 8,40 € Skonto nach dem Mix nach der Korrektur
+      await u.bank.allocateWithRest(actor, {
+        transactionId: await umsatz(u, 17_000),
+        target: { kind: "invoice", invoiceId: r.id },
+        rest: "skonto",
+        korrekturen: [k1.id],
+      });
+      expect((await gebuchteAnteile(u, r.id)).amount).toBe(840);
+      await grenzeUndInvarianten(u, r.id, 700, 10_000);
+      await grenzeUndInvarianten(u, r.id, 1900, 6_000);
+    },
+    240_000,
+  );
 
-  it("Skonto zu einer Bareinnahme: Meldung verweist auf das Kassenbuch, Grenze hält", async () => {
-    await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
-    const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
-    await u.bank.createCashInvoiceEntry(actor, { invoiceId: r.id, date: "2026-10-12", amount: 11_500, skonto: true, restBetrag: 400 }, "2026-11-20");
-    const zuViel = await korrekturEntwurf(u, r.id, [{ netto: -10_000, satz: 1900 }]);
-    await expect(u.invoices.finalizeInvoice(actor, zuViel.id, kleinunternehmerStand)).rejects.toThrow(/Kassenbuch/);
-    await u.invoices.deleteDraft(actor, zuViel.id);
-    const { shares, amount } = await gebuchteAnteile(u, r.id);
-    expect(amount).toBe(400);
-    expect(await grenzeUndInvarianten(u, r.id, 1900, 10_000)).toBe(10_000 - kleinsterRest(shares.get(1900)!, 1900, amount));
-  }, 180_000);
+  nachts(
+    "Skonto zu einer Bareinnahme: Meldung verweist auf das Kassenbuch, Grenze hält",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR03", versteuerung: "ist" });
+      const r = await rechnung(u, [{ netto: 10_000, satz: 1900 }]);
+      await u.bank.createCashInvoiceEntry(actor, { invoiceId: r.id, date: "2026-10-12", amount: 11_500, skonto: true, restBetrag: 400 }, "2026-11-20");
+      const zuViel = await korrekturEntwurf(u, r.id, [{ netto: -10_000, satz: 1900 }]);
+      await expect(u.invoices.finalizeInvoice(actor, zuViel.id, kleinunternehmerStand)).rejects.toThrow(/Kassenbuch/);
+      await u.invoices.deleteDraft(actor, zuViel.id);
+      const { shares, amount } = await gebuchteAnteile(u, r.id);
+      expect(amount).toBe(400);
+      expect(await grenzeUndInvarianten(u, r.id, 1900, 10_000)).toBe(10_000 - kleinsterRest(shares.get(1900)!, 1900, amount));
+    },
+    180_000,
+  );
 
   it("Bruttopreise: Forderungsausfall zur Hälfte, erlaubte Grenze lässt Anteil stehen", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
@@ -169,16 +194,20 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur nach Ausbuchung: Sonderfä
     await grenzeUndInvarianten(u, r.id, 1900, 11_900, art);
   }, 240_000);
 
-  it("Zwei Teilausbuchungen (Skonto und Forderungsausfall) werden zusammengezählt", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
-    const r = await rechnung(u, [{ netto: 20_000, satz: 1900 }]);
-    await u.bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-05", amount: 1_000 });
-    await u.bank.allocateWithRest(actor, { transactionId: await umsatz(u, 10_000), target: { kind: "invoice", invoiceId: r.id }, rest: "forderungsausfall" });
-    // ganz ausgebucht: 238,00 − 100,00 = 138,00 €
-    const { amount, shares } = await gebuchteAnteile(u, r.id);
-    expect(amount).toBe(13_800);
-    expect(await grenzeUndInvarianten(u, r.id, 1900, 20_000)).toBe(20_000 - kleinsterRest(shares.get(1900)!, 1900, amount));
-  }, 180_000);
+  nachts(
+    "Zwei Teilausbuchungen (Skonto und Forderungsausfall) werden zusammengezählt",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "ist" });
+      const r = await rechnung(u, [{ netto: 20_000, satz: 1900 }]);
+      await u.bank.writeOff(actor, { kind: "skonto", invoiceId: r.id, date: "2026-10-05", amount: 1_000 });
+      await u.bank.allocateWithRest(actor, { transactionId: await umsatz(u, 10_000), target: { kind: "invoice", invoiceId: r.id }, rest: "forderungsausfall" });
+      // ganz ausgebucht: 238,00 − 100,00 = 138,00 €
+      const { amount, shares } = await gebuchteAnteile(u, r.id);
+      expect(amount).toBe(13_800);
+      expect(await grenzeUndInvarianten(u, r.id, 1900, 20_000)).toBe(20_000 - kleinsterRest(shares.get(1900)!, 1900, amount));
+    },
+    180_000,
+  );
 
   it("Altzeile ohne gespeicherte Anteile nach Verrechnung: Anteile nach dem Rest-Mix wie die Voranmeldung", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });
@@ -204,18 +233,22 @@ describe.skipIf(!testDatabaseUrl)("Rechnungskorrektur nach Ausbuchung: Sonderfä
     expect(await korrektur(u, r.id, [{ netto: -3_500, satz: 700 }])).toMatchObject({ status: "final" });
   }, 60_000);
 
-  it("je Satz brutto: Netto gleich dem Anteil reicht nicht, wenn sein Steueranteil 1 Cent mehr trägt", async () => {
-    await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
-    // 100,00 € zu 19 % und 10,00 € zu 7 %; 2,78 € Forderungsausfall tragen zu 7 % 0,21 € netto und 0,02 € Steuer.
-    // 0,21 € netto stehen lassen ergibt 0,01 € Steuer, brutto 0,22 € unter dem Anteil von 0,23 €; 0,22 € netto ergeben 0,24 €.
-    const r = await rechnung(u, [
-      { netto: 10_000, satz: 1900 },
-      { netto: 1_000, satz: 700 },
-    ]);
-    await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-10", amount: 278 });
-    expect((await gebuchteAnteile(u, r.id)).shares.get(700)).toEqual({ base: 21, tax: 2 });
-    expect(await grenzeUndInvarianten(u, r.id, 700, 1_000)).toBe(978);
-  }, 120_000);
+  nachts(
+    "je Satz brutto: Netto gleich dem Anteil reicht nicht, wenn sein Steueranteil 1 Cent mehr trägt",
+    async () => {
+      await firma(u, { kontenrahmen: "SKR04", versteuerung: "soll" });
+      // 100,00 € zu 19 % und 10,00 € zu 7 %; 2,78 € Forderungsausfall tragen zu 7 % 0,21 € netto und 0,02 € Steuer.
+      // 0,21 € netto stehen lassen ergibt 0,01 € Steuer, brutto 0,22 € unter dem Anteil von 0,23 €; 0,22 € netto ergeben 0,24 €.
+      const r = await rechnung(u, [
+        { netto: 10_000, satz: 1900 },
+        { netto: 1_000, satz: 700 },
+      ]);
+      await u.bank.writeOff(actor, { kind: "forderungsausfall", invoiceId: r.id, date: "2026-11-10", amount: 278 });
+      expect((await gebuchteAnteile(u, r.id)).shares.get(700)).toEqual({ base: 21, tax: 2 });
+      expect(await grenzeUndInvarianten(u, r.id, 700, 1_000)).toBe(978);
+    },
+    120_000,
+  );
 
   it("Anteile, die für eine andere Rechnung gespeichert sind, zählen nicht: Rest-Mix wie die Voranmeldung", async () => {
     await firma(u, { kontenrahmen: "SKR03", versteuerung: "soll" });

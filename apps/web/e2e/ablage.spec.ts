@@ -1,8 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { empfaengerStarten, type Empfaenger } from "../src/server/modules/ablage/test-empfaenger.ts";
-import { CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
+import { axeVerstoesse, CUSTOMERS, durchlaufSeite, einrichten, INVOICES, kontaktAnlegen, ohneAxeVerstoesse, rechnungFestschreiben } from "./einrichtung.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
 import { HANDY, LAPTOP } from "./kopfzeile.ts";
+import { kombinationen } from "./nacht.ts";
 import { gehe, warteAufHydrierung } from "./warten.ts";
 
 /**
@@ -115,11 +116,48 @@ test("zeigt einen Fehler an der Rechnung und in den Einstellungen", async () => 
   await expect(karte().getByRole("listitem")).toHaveCount(0);
 });
 
+test("legt auf Wunsch auch den hochgeladenen Beleg ab und zeigt den Stand am Beleg", async () => {
+  await gehe(page, "/einstellungen?bereich=export");
+  const form = karte();
+  const eingang = form.getByRole("checkbox", { name: "Auch Eingangsdokumente ablegen" });
+  await expect(eingang).not.toBeChecked();
+  await eingang.check();
+  await sitzungAuffrischen("ablage");
+  await form.getByRole("button", { name: "Speichern" }).click();
+  await expect(form.getByRole("status").filter({ hasText: "Ablage gespeichert." })).toBeVisible();
+
+  const bisher = ohneId.received.length;
+  await gehe(page, "/belege");
+  await page
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({ name: "eingang.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% Testbeleg\n%%EOF\n") });
+  await expect.poll(() => ohneId.received.length, { timeout: 30_000 }).toBe(bisher + 1);
+  expect(ohneId.received.at(-1)!.files.document!.name).toBe("eingang.pdf");
+  await page
+    .getByRole("link", { name: /eingang\.pdf/ })
+    .first()
+    .click();
+  await warteAufHydrierung(page);
+  expect(await archivStatus()).toContain("Übertragen");
+});
+
 test("Einstellungen und Rechnung ohne Verstöße, hell und dunkel, am Desktop und am Handy", async () => {
   const rechnung = rechnungMitLink.replace(/^https?:\/\/[^/]+/, "");
+  const pfade = ["/einstellungen?bereich=export", rechnung];
+  // Im Pull Request dunkel nur am Desktop, in der Nacht auch am Handy (nacht.ts)
+  const mitHandy = kombinationen(["hell", "dunkel"] as const, (modus) => modus === "hell");
   for (const modus of ["hell", "dunkel"] as const) {
     await page.evaluate((m) => localStorage.setItem("haben-modus", m), modus);
-    await ohneAxeVerstoesse(page, ["/einstellungen?bereich=export", rechnung]);
+    if (mitHandy.includes(modus)) {
+      await ohneAxeVerstoesse(page, pfade);
+      continue;
+    }
+    await page.setViewportSize(LAPTOP);
+    for (const pfad of pfade) {
+      await gehe(page, pfad);
+      expect.soft(await axeVerstoesse(page), `Desktop ${modus} ${pfad}`).toEqual([]);
+    }
   }
   await page.setViewportSize(HANDY);
   await gehe(page, rechnung);
@@ -150,7 +188,7 @@ test("entfernt die Ablage über die Rückfrage und behält den Stand früherer �
   await gehe(page, "/einstellungen?bereich=export");
   await karte().getByRole("button", { name: "Entfernen", exact: true }).click();
   const rueckfrage = page.getByRole("dialog", { name: "Ablage entfernen?" });
-  await expect(rueckfrage).toContainText("Was schon übertragen ist, bleibt im Archiv und an der Rechnung vermerkt.");
+  await expect(rueckfrage).toContainText("Was schon übertragen ist, bleibt im Archiv und an Rechnung und Beleg vermerkt.");
   await rueckfrage.getByRole("button", { name: "Entfernen", exact: true }).click();
   await expect(karte().getByRole("status").filter({ hasText: "Ablage entfernt." })).toBeVisible();
   await expect(karte().getByRole("button", { name: "Entfernen", exact: true })).toHaveCount(0);

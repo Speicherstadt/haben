@@ -3,11 +3,14 @@ import { listCostCenters } from "../kostenstellen/index.ts";
 import { contactPersonProblem } from "../stammdaten/index.ts";
 import { lockConfirmationBilling } from "./delivery-note-billed.ts";
 import { draftInputOf } from "./external-reference.ts";
+import { nachfolgeFormat } from "./fremdrechnung-original.ts";
 import { InvoiceError } from "./invoice-error.ts";
 import { draftSchema } from "./draft-schema.ts";
-import { assertCustomer, insertDraft } from "./invoice-drafts.ts";
+import { assertCustomer } from "./draft-kunde.ts";
+import { insertDraft } from "./invoice-drafts.ts";
 import { replacementProblem } from "./invoice-replacement.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
+import { ohneAlteErloeskonten } from "./rechnungs-erloeskonten.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
 import { uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import { ohneWertePflichtfelder } from "./pflichtfeld-pruefung.ts";
@@ -24,7 +27,12 @@ function copyProblem(invoice: Pick<Invoice, "kind" | "variant">): string | null 
  * Kopie für die nächste ähnliche Rechnung oder gezielter Ersatz derselben Leistung.
  * Anhänge bleiben am ursprünglichen Beleg. Nur beim Austausch werden Leistungszeitraum, Angebot und Kurs übernommen.
  */
-export async function copyInvoice(actor: string, id: string, today: string, { replacement = false }: { replacement?: boolean } = {}): Promise<Invoice> {
+export async function copyInvoice(
+  actor: string,
+  id: string,
+  today: string,
+  { replacement = false, dateOnFinalize = false }: { replacement?: boolean; dateOnFinalize?: boolean } = {},
+): Promise<Invoice> {
   const data = await getInvoice(id);
   if (!data) throw new InvoiceError("Rechnung nicht gefunden.");
   const { invoice, lines } = data;
@@ -33,10 +41,10 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
   if (replacement && invoice.status !== "final") throw new InvoiceError("Ein Entwurf kann keine ausgestellte Rechnung ersetzen.");
   const paid = invoice.paymentMethod === "bereits_bezahlt";
   const vorlage = draftInputOf(invoice, lines);
-  // Eine Kopie berechnet eine neue Leistung: ohne Bezug zu den Lieferscheinen und ohne deren Nummer (BT-16, #3546)
+  // Eine Kopie berechnet eine neue Leistung: ohne Bezug zu den Lieferscheinen, ohne deren Nummer (BT-16, #3546) und den Wareneingang dazu (BT-15)
   const ohneLieferscheine =
     !replacement && lines.some((line) => line.deliveryNoteId)
-      ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "" }
+      ? { lines: vorlage.lines.map((line) => ({ ...line, deliveryNoteId: null })), despatchAdviceReference: "", receivingAdviceReference: "" }
       : {};
   return withActor(actor, async (tx) => {
     // Sonst berechnete die Bestätigung oder ein Lieferschein dieselbe Lieferung gleichzeitig
@@ -45,6 +53,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
     const personActive = (await contactPersonProblem(tx, invoice.contactId, invoice.contactPersonId)) === null;
     const input = draftSchema.parse({
       ...vorlage,
+      format: await nachfolgeFormat(tx, invoice),
       ...ohneLieferscheine,
       // Mit Platzhaltern, wie im Entwurf des Originals, nicht mit dessen Werten (#1334)
       ...mitVorlage(invoice),
@@ -54,6 +63,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
       // Eine Abtretung gilt für dieselbe Forderung im Austausch, eine neue Rechnung beginnt ohne Abtretung.
       factoring: replacement ? invoice.factoring : null,
       issueDate: today,
+      dateOnFinalize,
       serviceFrom: replacement ? invoice.serviceFrom : null,
       serviceTo: replacement ? invoice.serviceTo : null,
       exchangeRate: null,
@@ -78,6 +88,7 @@ export async function copyInvoice(actor: string, id: string, today: string, { re
         if (line.kost2Id && !aktiv.has(line.kost2Id)) line.kost2Id = null;
       }
     }
+    if (!replacement) await ohneAlteErloeskonten(tx, input.lines);
     // Die Ersatzrechnung berechnet dieselben Positionen der Auftragsbestätigung (#2828), sonst rechnete die Bestätigung doppelt
     const draft = await insertDraft(tx, input, replacement ? { orderConfirmationId: invoice.orderConfirmationId } : {});
     if (replacement) {

@@ -1,6 +1,6 @@
 import { formatEuro, type Bestandteil, type LegalInfo, type SvBeitraege } from "@haben/core";
 import { formatDate, formatIban } from "./format.ts";
-import { legalLine, renderLohnPdf } from "./pdf.ts";
+import { legalLine, renderBlattPdf } from "./pdf.ts";
 import type { Letterhead } from "./types.ts";
 
 /*
@@ -58,8 +58,12 @@ export interface LohnabrechnungDocument extends Letterhead {
     sv: SvBeitraege;
     netto: number;
     zuschuss: number;
+    /** Sachbezug Dienstwagen: im Gesamtbrutto, aber nicht ausgezahlt (§ 1 Abs. 2 Nr. 6 EntgBV); 0 ohne Dienstwagen */
+    sachbezug: number;
     auszahlung: number;
   };
+  /** Vermerk zu einer vorläufigen Lohnsteuer (`vorlaeufigHinweis` in @haben/core), sonst null */
+  vorlaeufig: string | null;
   /** Noch nicht festgeschrieben: Kennzeichnung als Entwurf */
   entwurf: boolean;
 }
@@ -199,15 +203,17 @@ export function lohnabrechnungPdfData(d: LohnabrechnungDocument) {
     abzuege: abzuege(d),
     netto: row("Nettoentgelt", formatEuro(b.netto)),
     zuschuss: b.zuschuss > 0 ? row("Zuschuss zur privaten Kranken- und Pflegeversicherung", formatEuro(b.zuschuss)) : null,
+    sachbezug: b.sachbezug > 0 ? row("Sachbezug Dienstwagen (im Gesamtbrutto enthalten, nicht ausgezahlt)", minus(b.sachbezug)) : null,
     auszahlung: row("Auszahlungsbetrag", formatEuro(b.auszahlung)),
     ueberweisung: n.iban ? `Überwiesen auf IBAN ${formatIban(n.iban)}` : null,
     arbeitgeber: arbeitgeberZeilen(d),
+    vorlaeufig: d.vorlaeufig,
     hinweis: "Abzüge ohne einmalige Bezüge: Haben rechnet nur laufendes Entgelt. Das Kirchensteuermerkmal darfst du schwärzen (§ 2 Abs. 2 EntgBV).",
     footer: [[a.name, a.strasse, `${a.plz} ${a.ort}`], [], []],
     legal: legalLine(d.legalInfo),
   };
 }
 
-export function buildLohnabrechnungPdf(d: LohnabrechnungDocument): Uint8Array {
-  return renderLohnPdf("lohnabrechnung.typ", lohnabrechnungPdfData(d), d.ausgestellt, "Entgeltabrechnung", d);
+export function buildLohnabrechnungPdf(d: LohnabrechnungDocument): Promise<Uint8Array> {
+  return renderBlattPdf("lohnabrechnung.typ", lohnabrechnungPdfData(d), d.ausgestellt, "Entgeltabrechnung", d);
 }

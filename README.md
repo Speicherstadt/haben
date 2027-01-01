@@ -16,7 +16,7 @@ direkt an ELSTER. Für die GoBD gebaut, auf deinem Server; Daten gehen nur an Di
 [![CI](https://github.com/Speicherstadt/haben/actions/workflows/ci.yml/badge.svg)](https://github.com/Speicherstadt/haben/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Speicherstadt/haben?logo=github&label=release)](https://github.com/Speicherstadt/haben/releases/latest)
 [![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE)
-[![Doku](https://img.shields.io/badge/Doku-haben.app-4f46e5?logo=zensical&logoColor=white)](https://haben.app/)
+[![Doku](https://img.shields.io/badge/Doku-haben.app-4f46e5?logo=astro&logoColor=white)](https://haben.app/)
 [![Docker Pulls](https://img.shields.io/docker/pulls/tristanteu/haben?logo=docker&logoColor=white)](https://hub.docker.com/r/tristanteu/haben)
 
 [Warum?](#warum-haben) •
@@ -64,8 +64,8 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 |---|---|
 | 🧾 [Rechnungen](https://haben.app/rechnungen.html) | Live-Vorschau, ZUGFeRD/XRechnung (mit dem KoSIT-Validator geprüft), [eigene Layouts](https://haben.app/belegvorlagen.html) in Typst, Storno, Abschlags- und wiederkehrende Rechnungen, Mahnwesen mit Basiszinssatz von der Bundesbank, Versand per E-Mail |
 | 📝 [Angebote](https://haben.app/angebote.html) | Optionale und alternative Positionen, Zahlungsplan mit Abschlagsrechnungen, mit einem Klick zur Rechnung |
-| 📎 [Belege](https://haben.app/belege.html) | Hochladen per Drag-and-drop, Kamera oder E-Mail, aus Kundenportalen mit [Abgeholt](#rechnungen-aus-online-portalen); E-Rechnungen direkt gelesen, sonst optional per KI (Claude, Ollama, OpenRouter …); Dauerbelege, SEPA-Überweisung |
-| 🏦 [Bankabgleich](https://haben.app/bank.html) | Automatischer Abruf über Enable Banking oder FinTS oder Import (DKB, N26, CAMT.053, PayPal, Stripe …), Vorschläge mit Begründung, Steuerzahlungen und Darlehen |
+| 📎 [Belege](https://haben.app/belege.html) | Hochladen per Drag-and-drop, Kamera oder E-Mail, aus Kundenportalen mit [Abgeholt](#rechnungen-aus-online-portalen); E-Rechnungen und [GiroCodes](https://haben.app/belege-e-rechnung.html#girocode-auf-dem-beleg) lokal lesen, PDFs und Fotos optional per KI (Claude, Ollama, OpenRouter …); Dauerbelege, SEPA-Überweisung |
+| 🏦 [Bankabgleich](https://haben.app/bank.html) | Automatischer Abruf über Enable Banking, FinTS oder Vivid oder Import (DKB, N26, CAMT.053, PayPal, Stripe …), Vorschläge mit Begründung, Steuerzahlungen und Darlehen |
 | 📤 [Voranmeldung](https://haben.app/umsatzsteuer.html) · [Abgabe an ELSTER](https://haben.app/elster-abgabe.html) | Kennzahlen aus den Buchungen (Ist oder Soll) mit Herkunft jeder Zahl, Zusammenfassende Meldung; Übermittlung per ERiC oder über Mein ELSTER, siehe [FAQ](#faq) |
 | 📑 [Jahreserklärungen](https://haben.app/jahreserklaerung.html) · [Finanzamt](https://haben.app/finanzamt.html) | USt-Erklärung, Anlage EÜR, Gewinn für die Einkommensteuer; Bescheide und Nachrichten über ELSTER, Herabsetzung der Vorauszahlungen |
 | 🏢 [GmbH und UG](https://haben.app/gmbh.html) | Bilanz und GuV, E-Bilanz per ERiC, Körperschaft- und Gewerbesteuer, Gesellschafter-Verrechnungskonto, Gewinnausschüttung mit Kapitalertragsteuer |
@@ -75,21 +75,21 @@ Kurz je Bereich; die Details stehen auf der verlinkten Seite der [Dokumentation]
 | 📦 [Umzug](#haben-und-die-alternativen) | Aus [Lexware Office](https://haben.app/lexoffice.html), [sevDesk](https://haben.app/sevdesk.html), [FastBill](https://haben.app/fastbill.html), [MOCO](https://haben.app/moco.html), [BuchhaltungsButler](https://haben.app/buchhaltungsbutler.html), [Accountable](https://haben.app/accountable.html) oder als [JSON-Paket](https://haben.app/belegimport.html), mit Abgleich je Jahr |
 
 Außerdem: [Fristen](https://haben.app/fristen.html) mit Kalender-Feed,
-[Pauschalen](https://haben.app/pauschalen.html), [Kasse](https://haben.app/kasse.html),
+[Pauschalen](https://haben.app/pauschalen.html), [Fahrtenbuch](https://haben.app/fahrtenbuch.html), [Kasse](https://haben.app/kasse.html),
 [Anlagen und AfA](https://haben.app/anlagen.html), [CSV-Import](https://haben.app/csv-import.html),
 [REST-API](https://haben.app/api.html), [Webhooks](https://haben.app/webhooks.html), [Dokumentenarchiv](https://haben.app/dokumentenarchiv.html),
 [KI-Assistenten (MCP)](https://haben.app/ki-assistenten.html), [eigene Seiten](https://haben.app/eigene-seiten.html) im Menü,
-Anmeldung mit [Passkey](https://haben.app/einrichtung.html#konto-anlegen) oder [Single Sign-on](https://haben.app/installation-sso.html),
+Anmeldung mit [Passkey](https://haben.app/einrichtung-konto.html#konto-anlegen) oder [Single Sign-on](https://haben.app/installation-sso.html),
 Lesezugang für die [Steuerberatung](https://haben.app/steuerberatung.html),
-installierbar als [App](https://haben.app/einrichtung.html#als-app-installieren);
+installierbar als [App](https://haben.app/einrichtung-oberflaeche.html#als-app-installieren);
 [Barrierefreiheit](https://haben.app/barrierefreiheit.html): per Tastatur bedienbar, in der CI gegen WCAG 2.2 AA geprüft.
 
 ### Rechnungen aus Online-Portalen
 
 Amazon, Google, Tesla, der Mobilfunkanbieter und Co. legen ihre Rechnungen nur in ihrem Kundenportal ab.
 [Abgeholt](https://github.com/Speicherstadt/abgeholt) (in Entwicklung) holt sie dort ab, auf deinem eigenen Rechner,
-und schickt sie über die [REST-API](https://haben.app/belege.html#belege-aus-der-rest-api) als Beleg an Haben.
-Rechnungen, die per E-Mail kommen, holt Haben [selbst ab](https://haben.app/belege.html#belege-per-e-mail).
+und schickt sie über die [REST-API](https://haben.app/belege-hochladen.html#belege-aus-der-rest-api) als Beleg an Haben.
+Rechnungen, die per E-Mail kommen, holt Haben [selbst ab](https://haben.app/belege-email.html).
 
 ## Screenshots
 
@@ -133,8 +133,8 @@ Keinen eigenen Server oder keine eigene IT? Dann hosten wir es für dich bei [Ha
 Such dir den Weg aus, der zu deinem Server passt:
 
 - **Docker Compose:** `compose.yml` und `.env` aus dem aktuellen Release holen, `.env` ausfüllen, dann
-  `docker compose up -d`. Die Befehle stehen unter [Docker Compose](https://haben.app/installation.html#docker-compose).
-- **Podman Quadlets:** Dateien, Secrets und Start unter [Podman Quadlets](https://haben.app/installation.html#podman-quadlets).
+  `docker compose up -d`. Die Befehle stehen unter [Docker Compose](https://haben.app/installation-docker.html#docker-compose).
+- **Podman Quadlets:** Dateien, Secrets und Start unter [Podman Quadlets](https://haben.app/installation-quadlets.html#podman-quadlets).
 - **Vorlagen:** [Synology](https://haben.app/synology.html) und [TrueNAS](https://haben.app/truenas.html) (beide ohne
   Kommandozeile), [Unraid](https://haben.app/unraid.html), [Coolify](https://haben.app/coolify.html) und ein Helm-Chart
   für [Kubernetes](https://haben.app/kubernetes.html).
@@ -143,8 +143,8 @@ Such dir den Weg aus, der zu deinem Server passt:
 
 Danach öffnest du **https://deine-domain**, legst dein Konto an und richtest Firmendaten, Nummernkreis und ELSTER ein,
 wie in [Erste Schritte](https://haben.app/einrichtung.html) beschrieben. ERiC für die ELSTER-Übermittlung steht in
-[Anbindungen](https://haben.app/installation-anbindungen.html), Backup und Updates in
-[Backup und Updates](https://haben.app/installation-backup.html), alle Umgebungsvariablen in
+[ERiC einbinden](https://haben.app/installation-eric.html), Backup in
+[Backup](https://haben.app/installation-backup.html), Updates in [Updates](https://haben.app/installation-updates.html), alle Umgebungsvariablen in
 [Konfiguration](https://haben.app/installation-konfiguration.html).
 
 > [!IMPORTANT]
@@ -165,10 +165,10 @@ Die Software ist kostenlos (AGPL). Du brauchst nur einen Server, etwa einen VPS 
 <summary><b>Woher weiß ich, dass die Zahlen stimmen?</b></summary>
 
 Du kannst nachrechnen: Vor dem Umzug rechnet Haben deine alten Jahre nach, zum Vergleich mit deinen Voranmeldungen
-und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/umzug.html#schritt-5-abgleich-je-jahr)).
+und dem Abschluss der Steuerberatung ([Abgleich je Jahr](https://haben.app/umzug-abgleich.html#schritt-5-abgleich-je-jahr)).
 Danach führt jede Kennzahl zu den Rechnungen, Belegen und Zahlungen dahinter
-([Abgleich im Journal](https://haben.app/buchhaltung.html#abgleich-im-journal)), und das Änderungsprotokoll ist eine
-versiegelte Hashkette ([Hash-Kette und Siegel](https://haben.app/buchhaltung.html#manipulationserkennung-hash-kette-und-siegel)).
+([Abgleich im Journal](https://haben.app/buchhaltung-abgleich.html)), und das Änderungsprotokoll ist eine
+versiegelte Hashkette ([Hash-Kette und Siegel](https://haben.app/buchhaltung-siegel.html)).
 
 Nachprüfbar heißt nicht geprüft: Ein Testat gibt es nicht, und eine falsch verstandene Steuerregel rechnet Haben
 nachvollziehbar falsch. Die fachliche Prüfung bleibt bei dir und deiner Steuerberatung.
@@ -201,7 +201,7 @@ Direkt aus Haben oder über das Portal Mein ELSTER ([alle Wege im Vergleich](htt
 <summary><b>Kann meine Steuerberatung damit arbeiten?</b></summary>
 
 Ja, mit einem [eigenen Zugang](https://haben.app/steuerberatung.html), der nur lesen kann, oder über den
-[DATEV-Export](https://haben.app/exporte.html#datev-export-für-die-steuerberatung) im Kontenrahmen SKR03 oder SKR04.
+[DATEV-Export](https://haben.app/exporte-datev.html#datev-export-für-die-steuerberatung) im Kontenrahmen SKR03 oder SKR04.
 </details>
 
 <details>
@@ -236,7 +236,7 @@ Wir prüfen automatisiert, und du kannst es auch: Der Code ist offen. Ein unabh�
 - **Aktuell gehalten:** Renovate bringt Updates der Abhängigkeiten als Pull Request durch die CI; bekannte Lücken
   (Dependabot-Warnungen und OSV-Datenbank) behebt es außerhalb des Zeitplans, siehe
   [SECURITY.md](SECURITY.md#abhängigkeiten-aktuell-halten).
-- **Offen für alle:** Jeder kann den Code lesen und Lücken melden, bitte vertraulich wie in [SECURITY.md](SECURITY.md)
+- **Offen für alle:** Jeder kann den Code lesen und Lücken melden oder beheben, wie in [SECURITY.md](SECURITY.md)
   beschrieben.
 </details>
 
@@ -276,7 +276,7 @@ bun run dev                               # http://localhost:3000
 
 Oder ohne Bun und PostgreSQL auf dem Rechner, mit Docker: `docker compose up` im Hauptordner startet Datenbank,
 Migrationen und Dev-Server mit Neuladen beim Speichern
-([Mit Docker Compose](https://haben.app/entwicklung.html#mit-docker-compose)).
+([Mit Docker Compose](https://haben.app/entwicklung-umgebung.html#mit-docker-compose)).
 
 Aufbau und Abläufe beschreibt die [Architektur](https://haben.app/architektur.html), alles Weitere [Entwicklung](https://haben.app/entwicklung.html).
 
@@ -286,10 +286,10 @@ Aufbau und Abläufe beschreibt die [Architektur](https://haben.app/architektur.h
 | `packages/core` | Beträge, Zeiträume, Voranmeldung, EÜR, Buchungssätze, Zuordnungsvorschläge |
 | `packages/dokumente` | Druckfertige Dokumente aus Habens Daten: Rechnungs-PDF, Angebot, Mahnung, Lohn- und Steuerdokumente; E-Rechnung daraus |
 | `packages/elster` | ERiC-Anbindung im Worker-Prozess, XML für Anmeldungen und Erklärungen, Postfach |
-| `packages/import` | Kontoauszüge und Zahlungsdienstleister, Kontoabruf (Enable Banking, FinTS), DATEV, Umzug aus Lexware Office und sevDesk, CSV-Import |
+| `packages/import` | Kontoauszüge und Zahlungsdienstleister, Kontoabruf (Enable Banking, FinTS, Vivid), DATEV, Umzug aus Lexware Office und sevDesk, CSV-Import |
 | [bausteine](https://github.com/Speicherstadt/bausteine) | Mit anderen Apps geteilt: Format der E-Rechnung, unveränderbare Ablage nach GoBD, Bausteine für Anmeldung, Mail und MCP |
 | `apps/elster-helfer` | Browser-Erweiterung „Haben für Mein ELSTER“ (TypeScript, Vite): trägt die Werte aus Haben in die Formulare ein |
-| `apps/firmenportal` | [Firmenportal](https://haben.app/installation-instanzen.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |
+| `apps/firmenportal` | [Firmenportal](https://haben.app/installation-firmenportal.html#firmenportal) für mehrere Firmen mit je eigener Instanz: zeigt nach der Anmeldung per SSO die eigenen Firmen, ohne Datenbank |
 
 ## Mitwirken
 

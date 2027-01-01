@@ -105,6 +105,16 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     contactId = contact.id;
   });
 
+  it("schickt einen gespeicherten Wert der Kopfzeile nie an eine andere Adresse", async () => {
+    await ablage.saveArchiveTarget(actor, zielMitId());
+    await expect(ablage.saveArchiveTarget(actor, { ...zielMitId(), url: ohneId.url, headerValue: "" })).rejects.toThrow(
+      "Bitte den Wert der Kopfzeile neu eingeben",
+    );
+    expect((await ablage.archiveTargetSummary()).target).toMatchObject({ url: mitId.url });
+    await ablage.saveArchiveTarget(actor, { ...zielMitId(), url: ohneId.url, headerName: "", headerValue: "" });
+    expect((await ablage.archiveTargetSummary()).target).toMatchObject({ url: ohneId.url, headerSet: false });
+  });
+
   it("legt den Wert der Kopfzeile nur verschlüsselt ab, nicht im Änderungsprotokoll und nicht in der Übersicht", async () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const [row] = await sql`select header_name, ciphertext, fields from archive_target`;
@@ -121,7 +131,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     // Leer gelassen: der gespeicherte Wert bleibt
     await ablage.saveArchiveTarget(actor, { ...zielMitId(), headerValue: "" });
     await festschreiben();
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     expect(mitId.received[0]!.headers.authorization).toBe("Bearer archiv_geheim_1");
   });
 
@@ -138,7 +148,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
       pdf: Buffer.from("%PDF-"),
       pdfSha256: "a".repeat(64),
       xml: "<Invoice/>",
-      xmlSha256: "b".repeat(64),
+      xmlFileSha256: null,
       seller: { name: "Müller & Söhne GmbH" },
       previous: null,
     };
@@ -151,7 +161,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     const invoice = await festschreiben();
     expect(await ablage.deliveryForInvoice(invoice)).toEqual({ status: "wartet" });
 
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 1, fehler: 0 });
     expect(mitId.received).toHaveLength(1);
     const { headers, files } = mitId.received[0]!;
     expect(headers.authorization).toBe("Bearer archiv_geheim_1");
@@ -164,7 +174,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     expect(await zeile(invoice.id)).toMatchObject({ sha256: invoice.pdfSha256, archive_id: "0b5e3c1a-7d2f-4e8a-9b61-2f4d8c0a1e77", attempts: 1 });
 
     // Idempotent: ein zweiter Lauf schickt nichts mehr
-    expect(await ablage.deliverInvoices(actor, true)).toEqual({ uebertragen: 0, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor, true)).toEqual({ uebertragen: 0, fehler: 0 });
     expect(mitId.received).toHaveLength(1);
     const audit = await sql`select action from audit_log where table_name = 'archive_deliveries'`;
     expect(audit.map((a) => a.action)).toEqual(["INSERT"]);
@@ -176,7 +186,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     const zweite = await festschreiben();
     await removeFile(ohneDatei.pdfSha256!);
 
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 1 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 1, fehler: 1 });
     expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([`Rechnung-${zweite.number}-Testfirma.pdf`]);
     // Festgehalten wie ein gescheiterter Versand: an der Rechnung, in den Einstellungen und mit Zählung bis MAX_VERSUCHE
     expect(await zeile(ohneDatei.id)).toMatchObject({
@@ -189,14 +199,14 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     // Fester Text: die Meldung des Speichers nennt Pfade des Servers
     expect(await ablage.deliveryForInvoice(ohneDatei)).toMatchObject({ status: "fehler", error: "PDF fehlt im Dokumentenspeicher oder ist beschädigt" });
     expect((await ablage.archiveTargetOverview()).failed).toMatchObject([{ invoiceId: ohneDatei.id }]);
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     expect(await zeile(ohneDatei.id)).toMatchObject({ attempts: 2 });
   });
 
   it("schickt einer zweiten Adresse andere Felder: Dateifeld, Token-Kopfzeile, Titel mit Platzhaltern, PDF statt XML", async () => {
     await ablage.saveArchiveTarget(actor, zielOhneId());
     const invoice = await festschreiben("xrechnung-cii");
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     const { headers, fields, files } = ohneId.received[0]!;
     expect(headers.authorization).toBe("Token archiv_geheim_2");
     expect(fields).toEqual({ title: `Rechnung ${invoice.number} · Nordwerk Software GmbH` });
@@ -221,14 +231,14 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
       taxes: [{ rate: 1900 as const, net: 10_000, tax: 1_900 }],
     };
     await invoices.adoptForeignInvoice(actor, angaben, pdf, kleinunternehmerStand);
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 1, fehler: 0 });
     expect(ohneId.received[0]!.fields).toEqual({ title: "Gutschrift GS-2026-12 · Nordwerk Software GmbH" });
   });
 
   it("schickt eine XRechnung im Original als XML", async () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const invoice = await festschreiben("xrechnung-cii");
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     const file = mitId.received[0]!.files.datei!;
     expect(file.name).toBe(`Rechnung-${invoice.number}-cii-Testfirma.xml`);
     expect(file.type).toBe("application/xml");
@@ -239,11 +249,11 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const invoice = await festschreiben();
     mitId.queue.push({ status: 503, body: { fehler: "Wartung" } });
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 0, fehler: 1 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 0, fehler: 1 });
     expect(await ablage.deliveryForInvoice(invoice)).toMatchObject({ status: "fehler", httpStatus: 503, attempts: 1 });
     expect((await ablage.deliveryForInvoice(invoice)) as { error: string }).toMatchObject({ error: expect.stringContaining("HTTP 503") });
 
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 1, fehler: 0 });
     expect(mitId.received).toHaveLength(2);
     expect(await zeile(invoice.id)).toMatchObject({ status: "uebertragen", attempts: 2, error: null });
     const audit = await sql`select action from audit_log where table_name = 'archive_deliveries' order by id`;
@@ -255,7 +265,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await ablage.saveArchiveTarget(actor, { ...zielOhneId(), fields: [{ name: "title", value: "{dateiname}" }] });
     const invoice = await festschreiben();
     await sql`update company set name = 'Neuer Name GmbH' where id = 1`;
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     const name = `Rechnung-${invoice.number}-Müller-&-Söhne-GmbH.pdf`;
     expect(ohneId.received[0]!.files.document!.name).toBe(name);
     expect(ohneId.received[0]!.fields).toEqual({ title: name });
@@ -271,7 +281,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await sql`insert into archive_deliveries (invoice_id, url, filename, sha256, status, attempts, error, delivered_at) values
       (${fertig.id}, ${mitId.url}, ${`Rechnung-${fertig.number}.pdf`}, ${fertig.pdfSha256}, 'uebertragen', 1, null, now()),
       (${gescheitert.id}, ${mitId.url}, ${`Rechnung-${gescheitert.number}.pdf`}, ${gescheitert.pdfSha256}, 'fehler', 1, 'Keine Antwort', null)`;
-    expect(await ablage.deliverInvoices(actor, true)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor, true)).toEqual({ uebertragen: 1, fehler: 0 });
     const alterName = `Rechnung-${gescheitert.number}.pdf`;
     expect(mitId.received.map((r) => [r.files.datei!.name, r.fields.titel])).toEqual([[alterName, alterName]]);
     expect(await zeile(gescheitert.id)).toMatchObject({ status: "uebertragen", filename: alterName });
@@ -287,11 +297,11 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
       (${invoice.id}, ${mitId.url}, ${alterName}, ${invoice.pdfSha256}, 'fehler', 1, 'Keine Antwort')`;
     const pdf = await loadFile(invoice.pdfSha256!);
     await removeFile(invoice.pdfSha256!);
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 0, fehler: 1 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 0, fehler: 1 });
     expect(await zeile(invoice.id)).toMatchObject({ status: "fehler", filename: alterName, attempts: 2 });
 
     await storeFile(pdf);
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 1, fehler: 0 });
     expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([alterName]);
   });
 
@@ -299,9 +309,9 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const invoice = await festschreiben("xrechnung-cii");
     mitId.queue.push({ status: 415, body: { fehler: "kein XML" } });
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     await ablage.saveArchiveTarget(actor, { ...zielMitId(), file: "pdf" });
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([
       `Rechnung-${invoice.number}-cii-Testfirma.xml`,
       `Rechnung-${invoice.number}-Testfirma.pdf`,
@@ -311,7 +321,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
   it("folgt keiner Weiterleitung: die Kopfzeile geht nur an die eingestellte Adresse", async () => {
     await ablage.saveArchiveTarget(actor, { ...zielMitId(), url: umleitung.url });
     const invoice = await festschreiben();
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 0, fehler: 1 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 0, fehler: 1 });
     expect(umleitung.received).toHaveLength(1);
     expect(mitId.received).toHaveLength(0);
     expect(await ablage.deliveryForInvoice(invoice)).toMatchObject({ status: "fehler", httpStatus: 302, error: expect.stringContaining("Weiterleitung") });
@@ -320,7 +330,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
   it("meldet eine Adresse, die nicht antwortet, als Fehler", async () => {
     await ablage.saveArchiveTarget(actor, { ...zielMitId(), url: "http://127.0.0.1:9/api/upload" });
     const invoice = await festschreiben();
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 0, fehler: 1 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 0, fehler: 1 });
     expect(await ablage.deliveryForInvoice(invoice)).toMatchObject({ status: "fehler", httpStatus: null, error: expect.stringContaining("Nicht erreichbar") });
   });
 
@@ -340,7 +350,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
       lines: eingabe.lines.map((z, n) => (n === 0 ? { ...z, unitPrice: Math.floor(z.unitPrice / 2) } : z)),
     });
     const korrektur = await invoices.finalizeInvoice(actor, entwurf.id, kleinunternehmerStand);
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 3, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 3, fehler: 0 });
     expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([original, storno, korrektur].map((i) => `Rechnung-${i.number}-Testfirma.pdf`));
     expect(await ablage.deliveryForInvoice(vorher)).toBeNull();
 
@@ -366,12 +376,12 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
   it("beginnt bei einer neuen Adresse neu und schickt dorthin nur Neues", async () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const alt = await festschreiben();
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     await ablage.saveArchiveTarget(actor, zielOhneId());
     // Die Kopie liegt an der früheren Adresse
     expect(await ablage.deliveryForInvoice(alt)).toMatchObject({ status: "uebertragen", link: expect.stringContaining("/dokumente/") });
     const neu = await festschreiben();
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     expect(ohneId.received.map((r) => r.files.document!.name)).toEqual([`Rechnung-${neu.number}-Testfirma.pdf`]);
   });
 
@@ -383,7 +393,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     expect((await sql`select since from archive_target`)[0]!.since).toEqual(since);
     expect(await ablage.deliveryForInvoice(inDerPause)).toEqual({ status: "wartet" });
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 1, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 1, fehler: 0 });
     expect(mitId.received.map((r) => r.files.datei!.name)).toEqual([`Rechnung-${inDerPause.number}-Testfirma.pdf`]);
   });
 
@@ -392,7 +402,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     const invoice = await festschreiben();
     // Ganz oder nur das Token nach „Bearer“
     mitId.queue.push({ status: 401, body: { kopfzeile: "Bearer archiv_geheim_1", fehler: "Token archiv_geheim_1 ungültig" } });
-    expect(await ablage.deliverInvoices(actor)).toEqual({ uebertragen: 0, fehler: 1 });
+    expect(await ablage.deliverDocuments(actor)).toEqual({ uebertragen: 0, fehler: 1 });
     const status = (await ablage.deliveryForInvoice(invoice)) as { error: string };
     expect(status.error).toContain("HTTP 401");
     expect(status.error).not.toContain("archiv_geheim_1");
@@ -403,7 +413,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     await festschreiben();
     await festschreiben();
-    const [a, b, c] = await Promise.all([ablage.runDueArchiveDeliveries(), ablage.runDueArchiveDeliveries(), ablage.deliverInvoices(actor, true)]);
+    const [a, b, c] = await Promise.all([ablage.runDueArchiveDeliveries(), ablage.runDueArchiveDeliveries(), ablage.deliverDocuments(actor, true)]);
     expect([a, b, c].reduce((sum, r) => sum + (r?.uebertragen ?? 0), 0)).toBe(2);
     expect(mitId.received).toHaveLength(2);
   });
@@ -416,7 +426,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
   it("entfernt Ziel und Geheimnis, behält erfolgreiche Weitergaben und schickt keine neue Rechnung", async () => {
     await ablage.saveArchiveTarget(actor, zielMitId());
     const alt = await festschreiben();
-    await ablage.deliverInvoices(actor);
+    await ablage.deliverDocuments(actor);
     const bisher = await ablage.deliveryForInvoice(alt);
     expect(bisher).toMatchObject({ status: "uebertragen", httpStatus: 201, link: expect.stringContaining("/dokumente/") });
     expect((await sql`select ciphertext from archive_target`)[0]!.ciphertext).not.toBeNull();
@@ -432,7 +442,7 @@ describe.skipIf(!testDatabaseUrl)("Ablage im Archiv (Postgres)", () => {
 
     const neu = await festschreiben();
     expect(await ablage.runDueArchiveDeliveries()).toBeNull();
-    expect(await ablage.deliverInvoices(actor, true)).toEqual({ uebertragen: 0, fehler: 0 });
+    expect(await ablage.deliverDocuments(actor, true)).toEqual({ uebertragen: 0, fehler: 0 });
     expect(mitId.received).toHaveLength(1);
     expect(await zeile(neu.id)).toBeUndefined();
     expect(await ablage.deliveryForInvoice(neu)).toBeNull();
