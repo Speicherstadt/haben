@@ -173,6 +173,22 @@ describe.skipIf(!testDatabaseUrl)("Auftragsbestätigung per E-Mail (Postgres, #4
     expect(await u.rechnungen.undeliveredMails()).toMatchObject([{ kind: "angebot", id, mail: "auftragsbestaetigung" }]);
   });
 
+  it("hakt für „vertrieb“ am Angebot nur ab, was nicht die Bestätigung betrifft", async () => {
+    const { id } = await angebot();
+    const beleg = { kind: "angebot" as const, id };
+    await u.rechnungen.sendQuoteMail(actor, id, { ...nachricht });
+    await bericht();
+    await u.rechnungen.setQuoteDecision(actor, id, "angenommen");
+    await senden({ kind: "abrufbestaetigung", id });
+    await bericht();
+    const bounceIds = (await u.sql`select id from mail_bounces`).map((bounce) => bounce.id as string);
+    const offen = () => u.sql`select kind from mail_bounces join mail_log on mail_log.id = mail_log_id where dismissed_at is null`;
+    await u.rechnungen.dismissUndelivered(actor, beleg, bounceIds, { ohneBestaetigungen: true });
+    expect(await offen()).toEqual([{ kind: "auftragsbestaetigung" }]);
+    await u.rechnungen.dismissUndelivered(actor, beleg, bounceIds);
+    expect(await offen()).toEqual([]);
+  });
+
   it("lässt den Hinweis am Angebot fallen, sobald die Zusage zurückgenommen oder die festgeschriebene gesendet ist", async () => {
     const zurueck = await angenommen();
     await senden(zurueck);

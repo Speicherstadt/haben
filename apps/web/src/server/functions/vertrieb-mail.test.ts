@@ -36,8 +36,8 @@ vi.mock("../modules/rechnungen/index.ts", async () => ({
   manualDispatchSchema: (await import("zod")).z.any(),
 }));
 const mail = await import("../functions/invoice-mail.ts");
-const call = (fn: unknown, data: unknown) =>
-  Promise.resolve().then(() => (fn as (a: unknown) => unknown)({ data, context: { user: { id: "u", role: "vertrieb", name: "V" } } }));
+const call = (fn: unknown, data: unknown, role = "vertrieb") =>
+  Promise.resolve().then(() => (fn as (a: unknown) => unknown)({ data, context: { user: { id: "u", role, name: "V" } } }));
 
 describe("Belegversand durch „vertrieb“ (#607)", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -62,7 +62,10 @@ describe("Belegversand durch „vertrieb“ (#607)", () => {
       await expect(call(mail.dismissUndeliveredMail, { kind, id: "x", bounceIds })).rejects.toThrow("versendet der Inhaber");
     expect(send).not.toHaveBeenCalled();
     await call(mail.dismissUndeliveredMail, { kind: "angebot", id: "x", bounceIds });
-    expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds);
+    // Am Angebot steht auch der Hinweis zur Auftragsbestätigung auf Abruf, den hakt nur der Inhaber ab (#4386)
+    expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds, { ohneBestaetigungen: true });
+    await call(mail.dismissUndeliveredMail, { kind: "angebot", id: "x", bounceIds }, "inhaber");
+    expect(send).toHaveBeenLastCalledWith("u", { kind: "angebot", id: "x" }, bounceIds, { ohneBestaetigungen: false });
   });
 
   it.each([

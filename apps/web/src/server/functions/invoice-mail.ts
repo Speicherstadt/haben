@@ -121,7 +121,7 @@ export const dismissUndeliveredMail = createServerFn({ method: "POST" })
   .validator(z.object({ kind: z.enum(["rechnung", "angebot", "auftragsbestaetigung"]), id: z.uuid(), bounceIds: z.array(z.uuid()).min(1).max(500) }))
   .handler(async ({ data: { bounceIds, ...doc }, context }) => {
     nurAngebot(context.user.role, doc.kind);
-    await dismissUndelivered(context.user.id, doc, bounceIds);
+    await dismissUndelivered(context.user.id, doc, bounceIds, { ohneBestaetigungen: context.user.role === "vertrieb" });
   });
 
 /** „Als versendet markieren …“ an der Rechnung (#4488), gesendet wird dabei nichts */

@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { withActor } from "../../db/actor.ts";
 import { db, schema } from "../../db/index.ts";
@@ -126,14 +126,17 @@ export async function undeliveredMails() {
   });
 }
 
-/** Hakt Hinweise ab, die die Seite zeigte; ein inzwischen hinzugekommener bleibt stehen, einer an einem anderen Beleg auch */
-export async function dismissUndelivered(actor: string, doc: UndeliveredDocument, bounceIds: string[]): Promise<void> {
+/**
+ * Hakt Hinweise ab, die die Seite zeigte; ein inzwischen hinzugekommener bleibt stehen, einer an einem anderen Beleg auch.
+ * `ohneBestaetigungen` für „vertrieb“: Die Auftragsbestätigung auf Abruf (#4386) steht am Angebot, ist dieser Rolle aber verschlossen.
+ */
+export async function dismissUndelivered(actor: string, doc: UndeliveredDocument, bounceIds: string[], { ohneBestaetigungen = false } = {}): Promise<void> {
   await withActor(actor, async (tx) => {
     const shown = tx
       .select({ id: mailBounces.id })
       .from(mailBounces)
       .innerJoin(mailLog, eq(mailLog.id, mailBounces.mailLogId))
-      .where(and(ofDocument(doc), inArray(mailBounces.id, bounceIds)));
+      .where(and(ofDocument(doc), inArray(mailBounces.id, bounceIds), ohneBestaetigungen ? ne(mailLog.kind, "auftragsbestaetigung") : undefined));
     await tx
       .update(mailBounces)
       .set({ dismissedAt: new Date() })
