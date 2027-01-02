@@ -372,8 +372,11 @@ describe.skipIf(!testDatabaseUrl)("Rechnungen (Postgres)", () => {
     const finalSchluss = await invoices.finalizeInvoice(actor, schluss.id, kleinunternehmerStand);
     expect(finalSchluss.number).toBe("2026-004");
     expect(finalSchluss.xml).toContain("<ram:TypeCode>380</ram:TypeCode>");
+    // CII (D16B) kennt nur eine vorausgegangene Rechnung (BG-3); alle Abschläge stehen in den Positionen
+    expect(finalSchluss.xml!.match(/<ram:InvoiceReferencedDocument>/g)).toHaveLength(1);
     expect(finalSchluss.xml).toMatch(/InvoiceReferencedDocument>\s*<ram:IssuerAssignedID>2026-001</);
-    expect(finalSchluss.xml).toMatch(/InvoiceReferencedDocument>\s*<ram:IssuerAssignedID>2026-002</);
+    expect(finalSchluss.xml).toContain("Abzüglich Abschlagsrechnung 2026-001 vom 02.10.2026");
+    expect(finalSchluss.xml).toContain("Abzüglich Abschlagsrechnung 2026-002 vom 02.10.2026");
     const [entry] = await sql`select description from journal_entries where source_id = ${schluss.id}`;
     expect(entry!.description).toBe("Schlussrechnung 2026-004 · Nordwerk Software GmbH");
     const posted = await sql`select account, debit, credit from journal_lines l join journal_entries e on e.id = l.entry_id where e.source_id = ${schluss.id}`;
