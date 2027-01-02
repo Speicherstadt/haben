@@ -147,9 +147,17 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
   it("Töne aus Akzent und Fundstelle sind in keinem Theme eine feste Farbe", () => {
     const themes = [...ebene.matchAll(/^(\[data-theme="\w+"\](?:\[data-mode="dark"\])?) \{([^}]*)\}/gm)];
     expect(themes).toHaveLength(2 * (FARBEN.length - 1));
-    const fest = /--(?:accent|finding)-[\w-]+: (?!color-mix\(in srgb, var\(--accent\))/;
+    const fest = /--(accent|finding)-(?:hover|text|surface|surface-subtle): (?!color-mix\(in srgb, var\(--\1\))/;
     expect(themes.filter(([, , inhalt]) => fest.test(inhalt!)).map(([, selektor]) => selektor)).toEqual([]);
   });
+
+  // Mit 75 % Akzent wechselte der fast weiße Hauptknopf in Graphit dunkel kaum sichtbar; 1,2 : 1 wie mit den festen Farben zuvor
+  for (const farbe of FARBEN)
+    for (const dunkel of [false, true])
+      it(`${farbe}${dunkel ? " dunkel" : ""}: Hauptknopf beim Überfahren erkennbar anders`, () => {
+        const t = tokens(farbe, dunkel);
+        expect(kontrast(t["--accent-hover"]!, t["--accent"]!)).toBeGreaterThanOrEqual(1.2);
+      });
 
   // Gebuchte Werte muss man lesen können: Schrift und Fläche aus der Regel für gesperrte Felder, ohne Deckkraft darüber
   const gesperrt = block(GESPERRTE_FELDER);

@@ -201,8 +201,9 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
   }
   [data-theme="ozean"][data-mode="dark"] { --accent: #6aa8f0; }
   [data-theme="pflaume"][data-mode="dark"] { --accent: #c99ad8; }
-  /* Der fast weiße Akzent ergäbe mit denselben Anteilen zu helle Flächen für --text-subtle */
-  [data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-surface: color-mix(in srgb, var(--accent) 19%, black); --accent-surface-subtle: color-mix(in srgb, var(--accent) 15%, black); }
+  /* Der fast weiße Akzent ergäbe mit denselben Anteilen zu helle Flächen für --text-subtle, und den Hauptknopf sähe man beim
+     Überfahren kaum wechseln */
+  [data-theme="graphit"][data-mode="dark"] { --accent: #e4e4e7; --accent-hover: color-mix(in srgb, var(--accent) 20%, white); --accent-surface: color-mix(in srgb, var(--accent) 19%, black); --accent-surface-subtle: color-mix(in srgb, var(--accent) 15%, black); }
 }
 
 * { box-sizing: border-box; }

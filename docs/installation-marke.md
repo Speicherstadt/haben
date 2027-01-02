@@ -68,7 +68,11 @@ Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf au
 }
 ```
 
-Die beiden Werte je Modus reichen: Haben mischt daraus den Hauptknopf beim Überfahren, die Akzentschrift und die getönten Flächen. Jeden dieser Töne kannst du auch selbst setzen. Nötig ist das bei einem sehr hellen Akzent wie Gelb oder Cyan im hellen Modus: Setze dort `--accent-text` und `--link` dunkler, sonst sind Akzentschrift und Links auf Weiß zu blass.
+Die beiden Werte je Modus reichen: Haben mischt daraus den Hauptknopf beim Überfahren, die Akzentschrift und die getönten Flächen. Jeden dieser Töne kannst du auch selbst setzen. Nötig ist das, wenn der Akzent zum Modus nicht passt, sonst ist Schrift in seiner Farbe zu blass:
+
+- **Heller Modus:** Weiße Schrift auf dem Akzent erreicht keine 4,5 zu 1, etwa bei Gelb, Orange oder Himmelblau. Setze `--accent-text` und `--link` dunkler.
+- **Dunkler Modus:** Schrift in `#111113` auf dem Akzent erreicht keine 4,5 zu 1, etwa bei Dunkelrot oder Marineblau. Setze `--accent-text` heller. Das trifft auch einen dunklen Akzent, der nur unter `:root` steht, denn er gilt in beiden Modi.
+- **Gelb im dunklen Modus:** Setze `--accent-surface` etwas dunkler, darauf steht auch Schrift in `var(--text-subtle)`.
 
 Du verantwortest Inhalt und Lesbarkeit. Prüfe [Text nach WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) mit mindestens 4,5 zu 1 gegen seinen Hintergrund, große Schrift mit 3 zu 1. Für [erkennbare Bedienelemente und Zustände](https://www.w3.org/TR/WCAG22/#non-text-contrast) sind mindestens 3 zu 1 zur Nachbarfarbe nötig.
 
