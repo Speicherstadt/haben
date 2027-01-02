@@ -205,6 +205,8 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
   });
 
   it("dieselben Anlagen in anderer Reihenfolge: Die Bestätigung gilt", async () => {
+    // Auch bei gleicher oder fehlender Nummer
+    served = mitKontoart.objects.map((a, i) => (i < 2 ? { ...a, assetNumber: null } : a)) as typeof served;
     const vorschau = await anlagen.previewSevdeskAssets(STICHTAG);
     served = [...served].reverse();
     expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.listHash)).toEqual({ created: 1 });
@@ -268,6 +270,9 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     const vorher = await anlagen.previewSevdeskAssets(STICHTAG);
     const bestaetigt = JSON.stringify({ failed: [], sevdeskWeb: { erstellt: "2026-12-03T00:00:00.000Z" }, sevdeskLists: { Asset: 2 } });
     await sql`insert into lexoffice_imports (status, source, started_at, progress) values ('fertig', 'sevdesk', '2026-12-03T01:00:00Z', ${bestaetigt}::text::jsonb)`;
+    expect(await anlagen.previewSevdeskAssets(STICHTAG)).toEqual({ ...vorher, stand: "2026-12-03T00:00:00.000Z" });
+    // Eine ältere Sicherung, später hochgeladen, verdrängt den neueren Stand nicht
+    await lauf("2026-11-01T00:00:00.000Z", "2026-12-04T01:00:00Z", true, mitKontoart.objects.slice(0, 1));
     expect(await anlagen.previewSevdeskAssets(STICHTAG)).toEqual({ ...vorher, stand: "2026-12-03T00:00:00.000Z" });
     expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorher.listHash)).toEqual({ created: 1 });
   });

@@ -9,7 +9,7 @@ description: >-
 
 Haben schlägt jede Anlage aus sevDesk zur [Übernahme mit Restbuchwert](anlagen-uebernehmen.md#übernahme-aus-einer-anderen-buchhaltung) vor. Gebucht wird nichts, bis du die AfA des Jahres buchst.
 
-Mit verbundenem Token liest Haben das Anlagenverzeichnis frisch aus sevDesk. Ohne Token nimmt es den Stand aus der letzten [Sicherung](sevdesk-ohne-api.md#sicherung-aus-der-web-oberfläche) oder dem letzten Abruf und nennt dessen Datum.
+Mit verbundenem Token liest Haben das Anlagenverzeichnis frisch aus sevDesk. Ohne Token nimmt es den jüngsten Stand aus einer [Sicherung](sevdesk-ohne-api.md#sicherung-aus-der-web-oberfläche) oder einem früheren Abruf und nennt dessen Datum.
 
 Fehlt das Verzeichnis, nennt Haben den Grund. Kommt die Sicherung aus einem älteren Skript, kopiere es neu und sichere noch einmal.
 

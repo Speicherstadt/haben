@@ -10,20 +10,27 @@ import { SevdeskError } from "./sevdesk-zugang.ts";
  */
 
 /**
- * Jüngstes Verzeichnis mit dem Zeitpunkt, zu dem es in sevDesk galt. Eine unveränderte Liste speichert Haben nicht noch
- * einmal, deshalb zählt der letzte Lauf, der sie bestätigt hat. Der Lauf der Liste selbst zählt immer mit: Sein Fortschritt
- * nennt sie erst kurz nach dem Speichern. Eine Abfrage, damit Liste und Zeitpunkt zusammengehören.
+ * Jüngstes Verzeichnis mit dem Zeitpunkt, zu dem es in sevDesk galt: bei einer Sicherung deren Erstellung, sonst der Abruf.
+ * Eine später hochgeladene ältere Sicherung verdrängt also keinen neueren Stand. Eine unveränderte Liste speichert Haben
+ * nicht noch einmal (saveList), deshalb gilt für einen Lauf ohne eigene die, die es bei seinem Start schon gab. Der Lauf mit
+ * eigener Liste zählt immer mit: Sein Fortschritt nennt sie erst kurz nach dem Speichern.
  */
 export async function storedSevdeskAssets(): Promise<{ list: SevAsset[]; stand: string }> {
   const [row] = await db.execute<{ raw: SevAsset[] | null; stand: string }>(sql`
-    with liste as (
-      select raw, import_id from sevdesk_list_snapshots where endpoint = 'Asset' order by created_at desc, id desc limit 1
+    with lauf as (
+      select i.id, i.started_at,
+        coalesce(i.progress->'sevdeskWeb'->>'erstellt', to_char(i.started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) as stand
+      from lexoffice_imports i
+      where i.source = 'sevdesk' and (i.progress->'sevdeskLists' ? 'Asset'
+        or exists (select 1 from sevdesk_list_snapshots s where s.import_id = i.id and s.endpoint = 'Asset'))
+      order by stand desc, i.started_at desc limit 1
     )
-    select (select raw from liste) as raw,
-      coalesce(progress->'sevdeskWeb'->>'erstellt', to_char(started_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) as stand
-    from lexoffice_imports
-    where source = 'sevdesk' and (progress->'sevdeskLists' ? 'Asset' or id = (select import_id from liste))
-    order by started_at desc limit 1`);
+    select lauf.stand, (
+      select s.raw from sevdesk_list_snapshots s
+      where s.endpoint = 'Asset' and (s.import_id = lauf.id or s.created_at < lauf.started_at)
+      order by s.created_at desc, s.id desc limit 1
+    ) as raw
+    from lauf`);
   if (!row) throw new SevdeskError(await missingReason());
   return { list: row.raw ?? [], stand: row.stand };
 }

@@ -124,7 +124,8 @@ export async function previewSevdeskAssets(stichtag: string, opStichtag: string 
 /** Anlagenverzeichnis nach Nummer: mit Token frisch aus sevDesk, sonst der gespeicherte Stand */
 async function loadAssets(): Promise<{ list: SevAsset[]; stand: string | null; listHash: string }> {
   const { list, stand } = (await hasSevdeskKey()) ? { list: await fetchAll(), stand: null } : await storedSevdeskAssets();
-  list.sort((a, b) => Number(a.assetNumber ?? 0) - Number(b.assetNumber ?? 0));
+  // Die Kennung entscheidet bei gleicher oder fehlender Nummer, sonst hinge die Prüfsumme an der Reihenfolge der Antwort
+  list.sort((a, b) => Number(a.assetNumber ?? 0) - Number(b.assetNumber ?? 0) || String(a.id).localeCompare(String(b.id)));
   return { list, stand, listHash: sha256Of(Buffer.from(JSON.stringify(list))) };
 }
 
