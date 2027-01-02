@@ -1,4 +1,4 @@
-import { skontoProblem, type SkontoStufe } from "@haben/core";
+import { skontoProblem } from "@haben/core";
 import {
   firstByContact,
   isSevMainContact,
@@ -110,7 +110,6 @@ async function supplement(tx: Tx, contactId: string, details: SevContactDetails,
  */
 async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, history: readonly Record<string, unknown>[]): Promise<string[]> {
   const c = schema.contacts;
-  const problems = { ...details.problems };
   const [contact] = await tx
     .select({
       leitwegId: c.leitwegId,
@@ -124,18 +123,15 @@ async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, 
     .from(c)
     .where(eq(c.id, contactId));
   const neverFilled = (column: string) => history.every((version) => version[column] == null || version[column] === "");
-  const zahlung = paymentTerms(contact!, details, neverFilled);
-  Object.assign(problems, zahlung.problems);
+  const terms = paymentTerms(contact!, details, neverFilled);
   // Zahlungsziel und Skonto am Kontakt gelten in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich: beim
   // Lieferanten nur im Archiv, ohne Punkt beim Abruf, wie die übrigen Angaben ohne Feld in Haben
-  if (!contact!.isCustomer) {
-    delete problems.zahlungsziel;
-    delete problems.skonto;
-  }
+  const { zahlungsziel: _term, skonto: _discount, ...otherProblems } = details.problems;
+  const problems: SevContactDetails["problems"] = contact!.isCustomer ? { ...details.problems, ...terms.problems } : otherProblems;
   const values = {
     ...(details.leitwegId && neverFilled("leitweg_id") ? { leitwegId: details.leitwegId } : {}),
     ...(details.iban && neverFilled("iban") ? bankfelder({ iban: details.iban }, contact) : {}),
-    ...(contact!.isCustomer ? zahlung.values : {}),
+    ...(contact!.isCustomer ? terms.values : {}),
   };
   if (Object.keys(values).length > 0) await tx.update(c).set(values).where(eq(c.id, contactId));
   const after = { ...contact!, ...values };
@@ -158,17 +154,19 @@ function paymentTerms(
   details: SevContactDetails,
   neverFilled: (column: string) => boolean,
 ) {
-  const values: { paymentTermDays?: number; skonto?: SkontoStufe[] } = {};
-  const problems: Pick<SevContactDetails["problems"], "zahlungsziel" | "skonto"> = {};
-  const nurArchiv = (feld: string, grund: string) => `${feld} nur im Archiv: ${grund.replace(/\.$/, "")}`;
-  if (details.zahlungsziel !== null && neverFilled("payment_term_days")) {
-    const zuKurz = contact.skonto ? skontoProblem(contact.skonto, details.zahlungsziel) : null;
-    if (zuKurz) problems.zahlungsziel = nurArchiv("Zahlungsziel", zuKurz);
-    else values.paymentTermDays = details.zahlungsziel;
-  }
-  const ziel = values.paymentTermDays ?? contact.paymentTermDays;
-  const zuLang = details.skonto && ziel !== null ? skontoProblem([details.skonto], ziel) : null;
-  if (zuLang) problems.skonto = nurArchiv("Skonto", zuLang);
-  else if (details.skonto && neverFilled("skonto")) values.skonto = [details.skonto];
-  return { values, problems };
+  const onlyArchived = (field: string, reason: string) => `${field} nur im Archiv: ${reason.replace(/\.$/, "")}`;
+  const newTerm = neverFilled("payment_term_days") ? details.zahlungsziel : null;
+  const termProblem = newTerm !== null && contact.skonto ? skontoProblem(contact.skonto, newTerm) : null;
+  const term = termProblem ? contact.paymentTermDays : (newTerm ?? contact.paymentTermDays);
+  const discountProblem = details.skonto && term !== null ? skontoProblem([details.skonto], term) : null;
+  return {
+    values: {
+      ...(newTerm !== null && !termProblem ? { paymentTermDays: newTerm } : {}),
+      ...(details.skonto && !discountProblem && neverFilled("skonto") ? { skonto: [details.skonto] } : {}),
+    },
+    problems: {
+      ...(termProblem ? { zahlungsziel: onlyArchived("Zahlungsziel", termProblem) } : {}),
+      ...(discountProblem ? { skonto: onlyArchived("Skonto", discountProblem) } : {}),
+    },
+  };
 }
