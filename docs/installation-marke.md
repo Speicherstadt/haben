@@ -68,6 +68,8 @@ Lege `betreiber.css` neben `betreiber.toml` ab. Die Datei folgt im Seitenkopf au
 }
 ```
 
+Die beiden Werte je Modus reichen: Haben mischt daraus den Hauptknopf beim Überfahren, die Akzentschrift und die getönten Flächen. Jeden dieser Töne kannst du auch selbst setzen. Nötig ist das bei einem sehr hellen Akzent wie Gelb oder Cyan im hellen Modus: Setze dort `--accent-text` und `--link` dunkler, sonst sind Akzentschrift und Links auf Weiß zu blass.
+
 Du verantwortest Inhalt und Lesbarkeit. Prüfe [Text nach WCAG 2.2](https://www.w3.org/TR/WCAG22/#contrast-minimum) mit mindestens 4,5 zu 1 gegen seinen Hintergrund, große Schrift mit 3 zu 1. Für [erkennbare Bedienelemente und Zustände](https://www.w3.org/TR/WCAG22/#non-text-contrast) sind mindestens 3 zu 1 zur Nachbarfarbe nötig.
 
 Prüfe auch die Schrift auf dem Akzent beim Überfahren und die Navigation in beiden Modi. Gruppennamen verwenden `--nav-text` mit 70 % Deckkraft auf `--nav-background-color`.
@@ -81,14 +83,14 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Text auf Flächen | `--text`, `--text-subtle` auf `--background-color` und `--surface` |
 | Linien und Tönung | `--border-color`, `--border-color-subtle`, `--border-color-strong`, `--surface-hover` |
 | Rahmen von Feldern | `--control-border-color`, `--control-border-color-strong`, `--nav-control-border-color` |
-| Akzent | `--accent-contrast` auf `--accent` und `--accent-hover`, `--accent-text` auf `--accent-surface` und `--accent-surface-subtle` |
+| Akzent | `--accent-contrast` auf `--accent` und `--accent-hover`, `--accent-text` auf `--accent-surface` und `--accent-surface-subtle`. Überfahren, Akzentschrift und Tönungen folgen ohne eigenen Wert dem Akzent |
 | Links | `--link`, `--link-hover`. Für Links im Inhalt und Knöpfe im Stil eines Links `--link-decoration-line` als `text-decoration-line` (ab Werk `underline`, mit `none` ohne Strich) und `--link-decoration-color` als Farbe des Strichs (ab Werk die Farbe der Schrift). Navigation, übrige Knöpfe, Zeilen und Kacheln bleiben ohne Strich, Links in Hinweis-Bannern bleiben in ihrer Textfarbe unterstrichen |
 | Navigation | `--nav-accent`, `--nav-text` und `--nav-text-strong` auf `--nav-background-color` und `--nav-surface` |
 | Warnung | `--warning-text`, `--warning`, `--warning-surface` |
 | Hinweis | `--info`, `--info-border-color`, `--info-surface` |
 | Fehler | `--danger`, `--danger-surface` |
 | Ausgelesene Werte | `--extracted-border-color`, `--extracted-surface` |
-| Fundstellen im Beleg | `--finding`, `--finding-text`, `--finding-surface` auf weißem Papier in beiden Modi |
+| Fundstellen im Beleg | `--finding`, `--finding-text`, `--finding-surface` auf weißem Papier in beiden Modi. Schrift und Fläche folgen ohne eigenen Wert der ersten der drei, nicht dem Akzent |
 | Blatt am Handy | `--sheet-radius` |
 | Weitere Rundungen ab [#3280](https://github.com/Speicherstadt/haben/issues/3280) | `--card-radius` für Karten und Dialoge, `--control-radius` für Felder und Knöpfe, `--item-radius` für Einträge, `--small-radius` für Kästchen und kleine Zeichen |
 | Höhe von Feldern und Knöpfen | `--control-height`, ab Werk 40 px, mit Touch 44 px. Ein eigener Wert gilt auch mit Touch |
