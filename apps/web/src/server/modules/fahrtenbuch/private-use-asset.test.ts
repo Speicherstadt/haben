@@ -36,13 +36,13 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     "„Kombi“ ist am 15.05.2026 fertiggestellt, Fahrten vor diesem Tag sperren den Zeitraum. Sind sie falsch erfasst, storniere sie und trag sie richtig ein; sonst kläre den Privatanteil für diesen Zeitraum mit deiner Steuerberatung außerhalb von Haben.";
   const zeitraumDavor = "„Kombi“ ist erst am 15.05.2026 fertiggestellt; für einen Zeitraum davor gibt es keinen Privatanteil mit der Anlage.";
 
-  /** Anlage im Bau ab Januar 2026, am 15.05.2026 fertiggestellt, und ein Fahrzeug dazu ohne Einträge */
-  async function fertigOhneFahrten() {
+  /** Anlage im Bau ab Januar 2026, am `date` (sonst 15.05.2026) fertiggestellt, und ein Fahrzeug dazu ohne Einträge */
+  async function fertigOhneFahrten(date = "2026-05-15") {
     const documentId = await purchase(1_000_000, "2026-01-05", { imBau: true });
     const [imBau] = await m.sql`select id from assets where document_id = ${documentId}`;
     const values = { name: "Kombi", licensePlate: "XX-HB 123", assignment: "betrieblich" as const, assetId: imBau!.id as string, leasedVehicleId: null };
     const { id } = await m.log.createVehicle(actor, values);
-    await m.books.completeAsset(actor, imBau!.id as string, { date: "2026-05-15", kind: "kfz", method: "linear", usefulLifeMonths: 72 }, today);
+    await m.books.completeAsset(actor, imBau!.id as string, { date, kind: "kfz", method: "linear", usefulLifeMonths: 72 }, today);
     return id;
   }
 
@@ -140,7 +140,7 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     await expect(m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).rejects.toThrow(meldung);
     await expect(m.log.previewPrivateUse(quarter(id, { month: 45 }), today)).rejects.toThrow(meldung);
     await expect(book(quarter(id, { month: 42 }))).rejects.toThrow(meldung);
-    await expect(book(quarter(id, { month: 4 }))).rejects.toThrow(meldung);
+    await expect(book(quarter(id, { month: 4 }))).rejects.toThrow(zeitraumDavor);
     await expect(book(quarter(id, { month: 45 }))).rejects.toThrow(meldung);
     expect(await m.sql`select id from trip_log_postings`).toEqual([]);
 
@@ -169,6 +169,22 @@ describe.skipIf(!testDatabaseUrl)("Privatanteil mit Anlage oder Leasingfahrzeug 
     const id = await fertigOhneFahrten();
     await m.log.createTrip(actor, { vehicleId: id, startDate: "2026-05-14", endDate: "2026-05-14", kind: "privat", startKm: 10, endKm: 100 }, today);
     await expect(m.log.previewPrivateUse(quarter(id, { month: 42 }), today)).rejects.toThrow(fahrtenDavor);
+  });
+
+  it("nennt für einen Zeitraum ganz vor der Fertigstellung diesen Grund zuerst, auch wenn Fahrten darin stehen (#3466)", async () => {
+    await reset();
+    const id = await fertigOhneFahrten();
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2026-02-10", endDate: "2026-02-10", kind: "privat", startKm: 10, endKm: 100 }, today);
+    // Stornieren öffnet das erste Quartal nicht, der Rat dazu wäre hier falsch
+    await expect(m.log.previewPrivateUse(quarter(id), today)).rejects.toThrow(zeitraumDavor);
+    await expect(book(quarter(id, { month: 2 }))).rejects.toThrow(zeitraumDavor);
+  });
+
+  it("nimmt einen Zeitraum an, der am Tag der Fertigstellung endet (#3466)", async () => {
+    await reset();
+    const id = await fertigOhneFahrten("2026-05-31");
+    await m.log.createTrip(actor, { vehicleId: id, startDate: "2026-05-31", endDate: "2026-05-31", kind: "privat", startKm: 10, endKm: 100 }, today);
+    await expect(m.log.previewPrivateUse(quarter(id, { month: 5 }), today)).resolves.toMatchObject({ km: { total: 90 } });
   });
 
   it("lehnt einen Zeitraum vor der Fertigstellung mit nur Kilometerständen ab, ohne von Fahrten zu sprechen (#3466)", async () => {
