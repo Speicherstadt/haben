@@ -35,7 +35,7 @@
     "elster-helfer:store-bilder": "bun scripts/elster-helfer/store-bilder.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.12",
     "@firsttris/checks": "github:firsttris/workflows#41ed4eab8a0a625f35f1e126e4dbf39dc799ca77",
     "@tanstack/redact": "0.3.1",
     "@types/node": "^26.0.0",
