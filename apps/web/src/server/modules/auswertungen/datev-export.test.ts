@@ -182,6 +182,38 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
     }
   });
 
+  it.each([
+    ["2026-03-20", "monatlich", true],
+    ["2026-02-20", "monatlich", false],
+    ["2026-02-20", "vierteljaehrlich", true],
+  ] as const)("EÜR mit Soll, nachträglich zugeordnete Zahlung am %s bei %s (#4471)", async (date, frequency, gemeinsam) => {
+    await sql`update company set rechtsform = 'einzelunternehmen', versteuerung = 'soll'`;
+    await sql`insert into vat_frequencies (year, frequency) values (2026, ${frequency})`;
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
+    const daten = entwurf((await kunde("Partner GmbH")).id, "2026-03-31", 1_000_00, "2026-03-01");
+    const draft = await invoices.createDraft(actor, daten);
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const bank = await import("../bank/index.ts");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date, amount: 1_190_00 }, "2026-04-01");
+
+    const now = new Date(2026, 3, 1);
+    const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+    const mit = await datev.datevExport(2026, now, undefined, "q1", vorschau.stand);
+    const ohne = await datev.datevExport(2026, now, undefined, "q1");
+    if (!gemeinsam) {
+      expect(mit.bytes).toEqual(ohne.bytes);
+      expect(vorschau.buchungen).toContainEqual(expect.objectContaining({ date, voucher: rechnung.number }));
+      return;
+    }
+    const zeilen = parseDatevBuchungsstapel(mit.bytes).bookings;
+    expect(zeilen.map((z) => [z.date, z.account, z.contraAccount, z.amount, z.buKey])).toEqual([
+      [date, "1000", "1400", 1_190_00, ""],
+      ["2026-03-31", "1400", "8400", 1_190_00, ""],
+    ]);
+    expect(datevSalden(zeilen, "SKR03")).toEqual(datevSalden(parseDatevBuchungsstapel(ohne.bytes).bookings, "SKR03"));
+    expect(vorschau.buchungen).toEqual([]);
+  });
+
   it.each(["ist", "soll"])("Zahlung im Februar vor Leistung im März bleibt bei %s im Quartalsstapel getrennt (#4471)", async (modus) => {
     await sql`update company set rechtsform = 'gmbh', versteuerung = ${modus}`;
     await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });

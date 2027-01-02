@@ -164,6 +164,19 @@ describe.skipIf(!testDatabaseUrl)(
         expect(vorschau.buchungen).toEqual([]);
       });
 
+      it(`${kontenrahmen}: Teilzahlung vor der Freigabe im Folgemonat bleibt getrennt (#4471)`, async () => {
+        await reset(kontenrahmen);
+        const id = await rechnungVorDerLeistung((await lieferant()).id, "RE-301", "2026-01-02", false, "2026-02-28");
+        await bank.importStatement(actor, dkbCsv([["05.01.26", "Musterpartner GmbH", "Teilzahlung", "-59,50"]], "DE89370400440532013000"), null);
+        const [umsatz] = await sql`select id from bank_transactions`;
+        await bank.allocate(actor, { kind: "document", transactionId: umsatz!.id, documentId: id, amount: -59_50 });
+        const now = new Date(2026, 3, 1);
+        const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+        const mit = await datev.datevExport(2026, now, inhaber, "q1", vorschau.stand);
+        expect(mit.bytes).toEqual((await datev.datevExport(2026, now, inhaber, "q1")).bytes);
+        expect(vorschau.buchungen).toContainEqual(expect.objectContaining({ date: "2026-02-28", voucher: "RE-301" }));
+      });
+
       it(`${kontenrahmen}: Februar-Freigabe nur bei vierteljährlicher Abgabe im selben Zeitraum wie der Januar-Beleg (#4471)`, async () => {
         await reset(kontenrahmen);
         await rechnungVorDerLeistung((await lieferant()).id, "RE-400", "2026-01-02", false, "2026-02-28");
