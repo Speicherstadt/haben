@@ -39,6 +39,6 @@ Alle CSV-Dateien im Archiv, die EÜR, die [Kostenstellenauswertung](buchhaltung-
 
 - UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF
 - Beträge mit Dezimalkomma und ohne Tausenderpunkt (`1234,56`), negative mit Minus; in Euro, außer `angebote.csv` und `auftragsbestaetigungen.csv`, die den Betrag in der Währung des Belegs nennen
-- Datumsangaben als `JJJJ-MM-TT`, Zeitpunkte in UTC nach ISO 8601
+- Datumsangaben als `JJJJ-MM-TT`, Zeitpunkte in UTC nach ISO 8601; bei der Liquidität gilt das für die Datumsspalten, in Kopf und Texten steht `TT.MM.JJJJ`
 - Felder mit Semikolon, Anführungszeichen oder Zeilenumbruch in Anführungszeichen, Anführungszeichen verdoppelt (RFC 4180)
 - Wahrheitswerte als `ja` bzw. `nein`

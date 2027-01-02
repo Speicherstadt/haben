@@ -15,8 +15,8 @@ import { renderBlattPdf } from "./pdf.ts";
 /*
  * Liquiditätsvorschau und Rückblick als PDF/A-3b (#2539), quer auf A4: Kopf mit den Angaben aus dem Kern, Kennzahlen, die
  * Tabellen der Seite und am Ende die Hinweise. Inhalt und Texte kommen aus @haben/core (liquiditaet-export.ts); hier wird
- * nur formatiert, templates/liquiditaet.typ setzt. Eine Zelle kann aus mehreren Zeilen bestehen (Array), etwa dem Datum
- * unter dem tiefsten Stand.
+ * nur formatiert, templates/liquiditaet.typ setzt. Eine Zelle kann aus mehreren Zeilen bestehen (Array), etwa dem Stichtag
+ * unter der Woche.
  */
 
 type Zelle = string | string[];
