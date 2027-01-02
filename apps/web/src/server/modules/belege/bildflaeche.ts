@@ -44,10 +44,15 @@ function webp(b: Buffer): number | null {
   }
 }
 
-const LESER = { png, jpg: jpeg, webp };
+const LESER = { png, jpg: jpeg, jpeg, webp };
+
+/** Breite mal Höhe; null, wenn der Kopf keine Fläche nennt */
+export function bildPixel(bytes: Uint8Array, format: keyof typeof LESER): number | null {
+  return LESER[format](Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)) || null;
+}
 
 /** Passt das Bild in den Speicher? Nein auch, wenn der Kopf keine Fläche nennt */
 export function flaecheErlaubt(bytes: Uint8Array, format: keyof typeof LESER): boolean {
-  const pixel = LESER[format](Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
-  return pixel !== null && pixel > 0 && pixel <= MAX_PIXEL;
+  const pixel = bildPixel(bytes, format);
+  return pixel !== null && pixel <= MAX_PIXEL;
 }

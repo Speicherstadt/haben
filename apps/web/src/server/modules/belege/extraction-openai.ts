@@ -3,7 +3,8 @@ import { KI_NICHT_BEREIT } from "../../../lib/belegauslesung.ts";
 import type { DocumentKind } from "../../storage.ts";
 import { endpointAllowedAtFetch } from "./extraction-endpunkt.ts";
 import { publicEndpoint, type ExtractionConfig } from "./extraction-config.ts";
-import { estimateTokens, OPENAI_COMPATIBLE, openGate, type RequestGate } from "./extraction-limits.ts";
+import { openGate, type RequestGate } from "./extraction-limits.ts";
+import { requestImage, requestTokens, type RequestImage } from "./extraction-openai-tokens.ts";
 import {
   EXTRACTION_INSTRUCTIONS,
   EXTRACTION_REQUEST,
@@ -55,13 +56,13 @@ export async function extractWithOpenAiCompatible(
 ): Promise<ProviderResult> {
   const { images, text, warnings } = await modelInput(config, bytes, readableKind(kind), config.input === "bild" ? null : ocrText, deps);
   let body = requestBody(config, images, text, true);
-  await gate(requestTokens(body, images));
+  await gate(requestTokens(config.model, body, images));
   // Die Wartezeit erst ab dem Senden: Das Warten auf die Grenzen zählt nicht mit
   const signal = AbortSignal.timeout(config.timeoutMs);
   let response = await post(config, deps, body, signal);
   if (!response.ok && (await rejectsStructuredOutput(response))) {
     body = requestBody(config, images, text, false);
-    await gate(requestTokens(body, images));
+    await gate(requestTokens(config.model, body, images));
     response = await post(config, deps, body, signal);
   }
   if (!response.ok) throw await httpError(config, response);
@@ -95,7 +96,7 @@ async function modelInput(config: OpenAiConfig, bytes: Uint8Array, readable: Rea
         "kein-text",
       );
     }
-    return { images: config.input === "text" ? [] : [dataUrl(`image/${readable}`, bytes)], ...ocr };
+    return { images: config.input === "text" ? [] : [requestImage(readable, bytes)], ...ocr };
   }
   const pageTexts = config.input === "bild" ? null : await deps.pdfToText(bytes);
   const { text, missingPages, cut } = textForModel(pageTexts?.pages ?? []);
@@ -106,7 +107,7 @@ async function modelInput(config: OpenAiConfig, bytes: Uint8Array, readable: Rea
     );
   }
   const pictures = config.input === "text" ? null : await deps.pdfToImages(bytes, config.maxPages);
-  const images = pictures?.pages.map((page) => dataUrl("image/png", page)) ?? [];
+  const images = pictures?.pages.map((page) => requestImage("png", page)) ?? [];
   if (pictures?.truncated) warnings.push(imageLimitWarning(images.length, (text ?? ocr.text) !== null));
   if (!text && ocr.text) return { images, text: ocr.text, warnings: [...warnings, ...ocr.warnings] };
   if (text) {
@@ -119,23 +120,13 @@ async function modelInput(config: OpenAiConfig, bytes: Uint8Array, readable: Rea
   return { images, text: text && `Text des Belegs aus der Textschicht des PDFs:\n${text}`, warnings };
 }
 
-/** Geschätzte Tokens: der Text der Anfrage ohne die Bilder, die einzeln zählen */
-function requestTokens(body: unknown, images: string[]): number {
-  const imageChars = images.reduce((sum, url) => sum + url.length, 0);
-  return estimateTokens(OPENAI_COMPATIBLE, { textChars: JSON.stringify(body).length - imageChars, images: images.length });
-}
-
-function dataUrl(mediaType: string, bytes: Uint8Array): string {
-  return `data:${mediaType};base64,${Buffer.from(bytes).toString("base64")}`;
-}
-
 /**
  * Felder, die Haben selbst bestimmt: ein Eintrag in EXTRACTION_EXTRA_BODY darf sie nicht überschreiben, sonst
  * ginge der Beleg an ein anderes Modell oder ohne Bild raus.
  */
 const RESERVED_BODY_FIELDS = ["model", "messages", "stream", "response_format"];
 
-function requestBody(config: OpenAiConfig, images: string[], text: string | null, structured: boolean) {
+function requestBody(config: OpenAiConfig, images: RequestImage[], text: string | null, structured: boolean) {
   const pageText = text ? [{ type: "text", text }] : [];
   const extra = Object.fromEntries(Object.entries(config.extraBody).filter(([key]) => !RESERVED_BODY_FIELDS.includes(key)));
   return {
@@ -148,7 +139,7 @@ function requestBody(config: OpenAiConfig, images: string[], text: string | null
       { role: "system", content: INSTRUCTIONS },
       {
         role: "user",
-        content: [{ type: "text", text: EXTRACTION_REQUEST }, ...pageText, ...images.map((url) => ({ type: "image_url", image_url: { url } }))],
+        content: [{ type: "text", text: EXTRACTION_REQUEST }, ...pageText, ...images.map(({ url }) => ({ type: "image_url", image_url: { url } }))],
       },
     ],
     ...(structured ? { response_format: { type: "json_schema", json_schema: { name: "beleg", strict: true, schema: JSON_SCHEMA } } } : {}),

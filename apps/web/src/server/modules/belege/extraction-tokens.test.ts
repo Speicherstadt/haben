@@ -4,9 +4,12 @@ import type { DocumentKind } from "../../storage.ts";
 import { ANTHROPIC_FORMAT } from "./extraction-anthropic-format.ts";
 import { extractWithAnthropic } from "./extraction-anthropic.ts";
 import { CLAUDE_PDF, estimateTokens, limitGate, NO_LIMITS } from "./extraction-limits.ts";
+import { openAiRates } from "./extraction-openai-tokens.ts";
 import { extractWithOpenAiCompatible } from "./extraction-openai.ts";
 import { EXTRACTION_INSTRUCTIONS } from "./extraction-schema.ts";
 import { pdfDienst, schliesseBelegseiten } from "./pdf-dienst.ts";
+import { pdfToPageImages } from "./pdf-pages.ts";
+import { pdfPageTexts } from "./pdf-seitentext.ts";
 import { completion, startTestService } from "./test-ki-dienst.ts";
 import { textPdf } from "./test-text-pdf.ts";
 
@@ -122,23 +125,85 @@ describe.each(["busy", "timeout"] as const)("Anthropic: Der PDF-Leser kann weder
 });
 
 describe("OpenAI-kompatibel: geschätzte Tokens", () => {
-  it("folgen nicht den Werten von Claude: 3 Zeichen je Token, 1.600 je Bild, 1.000 für die Antwort", async () => {
+  const OPENAI = {
+    provider: "openai-compatible",
+    model: "qwen2.5vl:7b",
+    endpoint: "http://127.0.0.1:1/v1/chat/completions",
+    apiKey: null,
+    timeoutMs: 5_000,
+    maxPages: 4,
+    input: "text-und-bild",
+    extraBody: {},
+  } as const;
+
+  /** Kopf eines JPEG ohne Bilddaten; mehr liest Haben für die Maße nicht */
+  function foto(breite: number, hoehe: number): Uint8Array {
+    const kopf = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 0, 0, 0, 3, 0, 0, 0]);
+    kopf.writeUInt16BE(hoehe, 7);
+    kopf.writeUInt16BE(breite, 9);
+    return new Uint8Array(kopf);
+  }
+
+  /** Die geschätzten Tokens der ersten Anfrage und die Zeichen, die sie ohne ihre Bilder hat */
+  async function anfrage(model: string, bytes: Uint8Array, kind: DocumentKind) {
     const tor = vi.fn(async (_tokens: number | null) => {});
     const senden = vi.fn(async (_adresse: unknown, _anfrage?: RequestInit) => Response.json(completion("keine Felder")));
-    const config = {
-      provider: "openai-compatible",
-      model: "qwen2.5vl:7b",
-      endpoint: "http://127.0.0.1:1/v1/chat/completions",
-      apiKey: null,
-      timeoutMs: 5_000,
-      maxPages: 2,
-      input: "bild",
-      extraBody: {},
-    } as const;
-    const deps = { fetch: senden as unknown as typeof fetch, pdfToImages: vi.fn(), pdfToText: vi.fn() };
-    await expect(extractWithOpenAiCompatible(config, new Uint8Array(3_000), "jpeg", tor, null, deps)).rejects.toThrow("passt nicht zum Belegschema");
-    const anfrage = String(senden.mock.calls[0]![1]!.body);
-    const bild = /data:image\/jpeg;base64,[A-Za-z0-9+/=]+/.exec(anfrage)![0];
-    expect(tor.mock.calls[0]![0]).toBe(Math.ceil((anfrage.length - bild.length) / 3) + 1_600 + 1_000);
+    const deps = { fetch: senden as unknown as typeof fetch, pdfToImages: pdfToPageImages, pdfToText: pdfPageTexts };
+    await expect(extractWithOpenAiCompatible({ ...OPENAI, model }, bytes, kind, tor, null, deps)).rejects.toThrow("passt nicht zum Belegschema");
+    const body = String(senden.mock.calls[0]![1]!.body);
+    return { tokens: tor.mock.calls[0]![0]!, zeichen: body.replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, "").length };
+  }
+
+  it.each(["qwen2.5vl:7b", "gpt-4o", "gpt-5.1", "gpt-5", "gpt-oss:20b", "gpt-35-turbo", "openai/gpt-4.1"])(
+    "%s behält 3 Zeichen je Token, 1.600 je Bild, 1.000 für die Antwort",
+    async (model) => {
+      const { tokens, zeichen } = await anfrage(model, foto(4_032, 3_024), "jpeg");
+      expect(tokens).toBe(Math.ceil(zeichen / 3) + 1_600 + 1_000);
+    },
+  );
+
+  /*
+   * Gerechnet nach https://developers.openai.com/api/docs/guides/images-vision: Felder zu 32 × 32 Pixeln mal 1,2, ohne `detail`.
+   * GPT-5.2 verkleinert auf 2.048 Pixel, GPT-5.4 auf 2.500 Felder, GPT-5.5 auf 10.000; ab GPT-5.6 bleibt die volle Größe.
+   */
+  it.each([
+    ["gpt-5.2", "Foto mit 12 Megapixeln", foto(4_032, 3_024), 3_687],
+    ["gpt-5.4-mini", "Foto mit 12 Megapixeln", foto(4_032, 3_024), 2_942],
+    ["gpt-5.5", "Foto mit 24 Megapixeln", foto(5_712, 4_284), 11_868],
+    ["gpt-5.6-terra", "Foto mit 12 Megapixeln", foto(4_032, 3_024), 14_364],
+    ["openai/gpt-6.2-sol", "Foto mit 24 Megapixeln", foto(4_284, 5_712), 28_784],
+    ["GPT-6-luna", "langer Kassenbon", foto(900, 6_000), 6_543],
+  ])("%s deckt das Bild: %s", async (model, _bild, bytes, bild) => {
+    const { tokens } = await anfrage(model, bytes, "jpeg");
+    const ohneBild = (await anfrage(model, foto(1, 1), "jpeg")).tokens;
+    expect(tokens - ohneBild).toBeGreaterThanOrEqual(bild);
+    expect(tokens - ohneBild, "höchstens das Doppelte, sonst bremsen die Grenzen unnötig").toBeLessThan(2 * bild);
+  });
+
+  it.each(["gpt-5.2", "gpt-5.5", "gpt-6.3-astra"])("%s deckt jede Seite eines PDFs: A4 hat 36 × 50 Felder", async (model) => {
+    const [eine, drei] = [await anfrage(model, textPdf([""]), "pdf"), await anfrage(model, textPdf(["", "", ""]), "pdf")];
+    expect(drei.tokens - eine.tokens).toBeGreaterThanOrEqual(2 * 2_160);
+    expect(drei.tokens - eine.tokens).toBeLessThan(2 * 2 * 2_160);
+  });
+
+  /*
+   * o200k_base fasst höchstens drei Ziffern zusammen und zählt Satzzeichen einzeln (tiktoken_ext/openai_public.py in
+   * https://github.com/openai/tiktoken): Solche Zeilen haben mindestens ein Token je 2,16 Zeichen.
+   */
+  it("neueres GPT deckt den Text und die lange Antwort auf eine Rechnung mit 60 Positionen", async () => {
+    const seiten = [zeilen(30), zeilen(30)];
+    const leer = await anfrage("gpt-5.6-sol", textPdf(["", ""]), "pdf");
+    const voll = await anfrage("gpt-5.6-sol", textPdf(seiten), "pdf");
+    expect(voll.tokens - leer.tokens).toBeGreaterThanOrEqual(seiten.join("").length / 2.16);
+    expect(openAiRates("gpt-5.6-sol", []).answer).toBeGreaterThanOrEqual(ANTWORT.sechzigZeilen);
+  });
+
+  it("neueres GPT rechnet mit dem Höchstwert, wenn das Foto keine Maße nennt", async () => {
+    const { tokens } = await anfrage("gpt-5.5", new Uint8Array([0xff, 0xd8, 0xff]), "jpeg");
+    expect(tokens).toBeGreaterThanOrEqual(12_000 + ANTWORT.sechzigZeilen);
+  });
+
+  it("neueres GPT schätzt im reinen Textmodus ohne Bild", () => {
+    expect(openAiRates("gpt-6-luna", []).perImage).toBe(0);
   });
 });
