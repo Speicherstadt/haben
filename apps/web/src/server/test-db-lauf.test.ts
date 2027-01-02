@@ -39,6 +39,10 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
       where starts_with(datname, ${name("")}) order by 1`
     ).map((zeile) => zeile.kurz);
 
+  /** Die Sperren auf den Lauf des Tests */
+  const sperren = () => admin<{ pid: number }[]>`select pid from pg_locks where locktype = 'advisory' and granted
+    and mode = 'ShareLock' and objid = (hashtext(${run})::bigint & 4294967295)::oid`;
+
   /** Ein anderer Testlauf als eigener Prozess, der `id` sperrt, bis er beendet wird */
   async function andererLauf(id: string): Promise<ChildProcess> {
     const modul = JSON.stringify(fileURLToPath(new URL("./test-db-lauf.ts", import.meta.url)));
@@ -159,7 +163,7 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
     }
   }, 30_000);
 
-  it("hält einen Lauf nicht für abgebrochen, wenn der Server einige Sekunden weg war", async () => {
+  it("sperrt nach einem Ausfall des Servers wieder, bevor der Lauf als abgebrochen gilt", async () => {
     const ziel = new URL(url);
     const verbindungen = new Set<Socket>();
     let erreichbar = true;
@@ -179,13 +183,13 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
     const ueberUmweg = Object.assign(new URL(url), { hostname: "127.0.0.1", port: String((umweg.address() as AddressInfo).port) });
     const release = await holdRun(ueberUmweg.toString(), run);
     try {
-      await createTestDatabase(url, name("a"), { run });
       erreichbar = false;
       for (const socket of verbindungen) socket.destroy();
       await new Promise((weiter) => setTimeout(weiter, 5_000));
+      expect(await sperren()).toEqual([]);
       erreichbar = true;
-      await dropAbandonedRuns(url);
-      expect(await vorhanden()).toEqual(["a"]);
+      // Ohne Datenbank: Ein gleichzeitiger anderer Lauf löschte sie während des Ausfalls zu Recht. Die Frist liegt unter GRACE_MS
+      await vi.waitFor(async () => expect(await sperren()).toHaveLength(1), { timeout: 1_000, interval: 50 });
     } finally {
       await release();
       for (const socket of verbindungen) socket.destroy();
@@ -195,8 +199,6 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
 
   it("sperrt nach einem Verbindungsabbruch wieder", async () => {
     const release = await holdRun(url, run);
-    const sperren = () => admin<{ pid: number }[]>`select pid from pg_locks where locktype = 'advisory' and granted
-      and mode = 'ShareLock' and objid = (hashtext(${run})::bigint & 4294967295)::oid`;
     try {
       const [vorher] = await sperren();
       await admin`select pg_terminate_backend(${vorher!.pid})`;
