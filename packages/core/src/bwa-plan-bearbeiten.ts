@@ -45,9 +45,13 @@ export function planHandMonat(
   return hand ? zeilen.map((z) => (z === hand ? neu : z)) : [...zeilen, neu];
 }
 
-/** Ob eine Zeile der geschätzte Rest ist, für den „gleichmäßig“ gilt; Einmaliges bleibt saisonal. */
+/** Ob eine Zeile der geschätzte Rest ist, für den „gleichmäßig“ gilt; Einmaliges, Betriebs- und Periodenfremdes bleibt saisonal. */
 const istRest = (z: PlanZeile): boolean =>
-  z.herkunft === "vorjahr" && z.herkunftId === null && z.bezeichnung === "" && (z.ausgenommen === null || z.ausgenommen === VON_HAND_AUSGENOMMEN);
+  z.herkunft === "vorjahr" &&
+  z.herkunftId === null &&
+  z.bezeichnung === "" &&
+  !["neutralAufwand", "neutralErtrag"].includes(z.kostenart) &&
+  (z.ausgenommen === null || z.ausgenommen === VON_HAND_AUSGENOMMEN);
 
 const summe = (werte: readonly Cents[]): Cents => werte.reduce<Cents>((s, w) => s + w, 0);
 
