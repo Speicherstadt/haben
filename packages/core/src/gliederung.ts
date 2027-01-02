@@ -145,9 +145,13 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
     if (main !== null && !chosen.has(main)) replacedBy.set(main, line.position);
   }
   const mainOf = new Map([...replacedBy].map(([main, alternative]) => [alternative, lines.find((line) => line.position === main)!]));
+  // Diese Positionen geben ihre Zwischensumme der gewählten Alternative: die Hauptposition, gegliedert auch die Alternativen
+  // dazwischen. Sonst schlösse deren Zwischensumme den Abschnitt, ehe die gewählte darin steht
+  const handsOver = (line: L, main: number, alternative: number): boolean =>
+    line.position === main || (grouped && line.position > main && line.position < alternative);
   const handedOver = lines.map((line) => {
-    // Die Überschrift bleibt auch hier stehen: An ihr beginnt der Abschnitt, in den die Alternative kommt
-    if (replacedBy.has(line.position)) return { ...line, subtotalAfter: false };
+    // Die Überschrift bleibt stehen: An ihr beginnt der Abschnitt, in den die Alternative kommt
+    if ([...replacedBy].some(([main, alternative]) => handsOver(line, main, alternative))) return { ...line, subtotalAfter: false };
     const main = mainOf.get(line.position);
     if (!main) return line;
     // Als normale Position: Ihre Überschrift beginnt jetzt einen Abschnitt
@@ -155,7 +159,7 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
       ...line,
       kind: null,
       heading: line.heading?.trim() ? line.heading : main.heading,
-      subtotalAfter: Boolean(line.subtotalAfter || main.subtotalAfter),
+      subtotalAfter: Boolean(line.subtotalAfter) || lines.some((other) => other.subtotalAfter && handsOver(other, main.position, line.position)),
     };
   });
   return keepLayout(handedOver, (line) => chosen.has(line.position) && kept(line), grouped);

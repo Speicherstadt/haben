@@ -217,7 +217,29 @@ describe("Auswahl des Kunden im Angebot (#2084)", () => {
     const lines = [z(1, null, { heading: "Keller" }), z(2, null, { heading: "Bad" }), z(3, "alternative", { subtotalAfter: true }), z(4, "alternative")];
     expect(auftrag(lines, [4], true)).toEqual([
       { position: 1, heading: "Keller", subtotalAfter: false },
-      { position: 4, heading: "Bad", subtotalAfter: false },
+      { position: 4, heading: "Bad", subtotalAfter: true },
+    ]);
+  });
+
+  it("gegliedert: die gewählte Alternative bleibt in ihrem Abschnitt, auch hinter der Zwischensumme einer anderen", () => {
+    // Im Angebot 1.1, 1.2, 1.2a und 1.2b unter „Bad“, danach 2 auf der obersten Ebene
+    const lines = [z(1, "optional", { heading: "Bad" }), z(2, null), z(3, "alternative", { subtotalAfter: true }), z(4, "alternative"), z(5, null)];
+    expect(auftrag(lines, [4], true)).toEqual([
+      { position: 4, heading: "Bad", subtotalAfter: true },
+      { position: 5, heading: "", subtotalAfter: false },
+    ]);
+    expect(auftrag(lines, [1, 4], true)).toEqual([
+      { position: 1, heading: "Bad", subtotalAfter: false },
+      { position: 4, heading: "", subtotalAfter: true },
+      { position: 5, heading: "", subtotalAfter: false },
+    ]);
+  });
+
+  it("ohne gegliederte Nummerierung geht die Zwischensumme einer Alternative davor an die vorige Position", () => {
+    const lines = [z(1, null), z(2, null), z(3, "alternative", { subtotalAfter: true }), z(4, "alternative")];
+    expect(auftrag(lines, [4])).toEqual([
+      { position: 1, heading: "", subtotalAfter: true },
+      { position: 4, heading: "", subtotalAfter: false },
     ]);
   });
 
