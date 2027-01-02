@@ -53,11 +53,11 @@
         "@modelcontextprotocol/server": "2.4.0",
         "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
         "@pdf-lib/upng": "1.0.1",
-        "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz",
+        "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz",
         "@speicherstadt/auth-security": "https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz",
         "@speicherstadt/gobd-kern": "https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.7.60/gobd-kern.tgz",
         "@speicherstadt/mail": "https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz",
-        "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.30/mcp.tgz",
+        "@speicherstadt/mcp": "https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.71/mcp.tgz",
         "@speicherstadt/pdf": "https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.53/pdf.tgz",
         "@speicherstadt/secrets": "https://github.com/Speicherstadt/bausteine/releases/download/secrets-v0.1.50/secrets.tgz",
         "@tanstack/react-router": "^1.170.41",
@@ -108,7 +108,7 @@
       "dependencies": {
         "@haben/core": "workspace:*",
         "@myriaddreamin/typst-ts-node-compiler": "^0.7.0",
-        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.59/einvoice.tgz",
+        "@speicherstadt/einvoice": "https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.72/einvoice.tgz",
         "pdf-lib": "^1.17.1",
         "uqr": "0.1.3",
         "zod": "^4.6.5",
@@ -548,17 +548,17 @@
 
     "@simplewebauthn/server": ["@simplewebauthn/server@13.3.3", "", { "dependencies": { "@hexagon/base64": "^1.1.27", "@levischuck/tiny-cbor": "^0.2.2", "@peculiar/asn1-android": "^2.6.0", "@peculiar/asn1-ecc": "^2.6.1", "@peculiar/asn1-rsa": "^2.6.1", "@peculiar/asn1-schema": "^2.6.0", "@peculiar/asn1-x509": "^2.6.1", "@peculiar/x509": "^1.14.3" } }, "sha512-LelX/lcy5cjc15A86i/aNxHhB5eU7dd20QsbP0VLAf9e38+SLlsnqCCyecx3xqfGofhmX05h1J9fKRYWxw+luA=="],
 
-    "@speicherstadt/auth-baseline": ["@speicherstadt/auth-baseline@https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz", { "peerDependencies": { "better-auth": "^1.7.14" } }, "sha512-WDj9oTsVVmqQg6wF3SOXVWr+v18EU9w2gEVlf3h1FgQiY2QzHYi2PASJrKbupqfgwPUYKzu2/oFoR53jhacHdA=="],
+    "@speicherstadt/auth-baseline": ["@speicherstadt/auth-baseline@https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.71/auth-baseline.tgz", { "peerDependencies": { "better-auth": "^1.7.14" } }, "sha512-E+Dl+zok0lfxgLLpH/6j+FHiYYmrNniaUCxs0brbBSiGM3ImyqAMdfJA2UJe/cN9qauUZSyWTUngmzc1vq7l6g=="],
 
     "@speicherstadt/auth-security": ["@speicherstadt/auth-security@https://github.com/Speicherstadt/bausteine/releases/download/auth-security-v0.2.11/auth-security.tgz", {}, "sha512-pYKTZXe7YTIa8HgPcf07d2qc4PTIfbpFoQ6l209CED8QbAlXNP/ufBceNHksz5ZsWdcS/WZl50lpHbFytYko/Q=="],
 
-    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.59/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-F6IULQISY96qyNXc8MyFUREe2B8tQsDCVFMpv8lQ6K5QVlOFAfya17EQayyNirVRcm5J1ahgahHnBQJJ3HVcjw=="],
+    "@speicherstadt/einvoice": ["@speicherstadt/einvoice@https://github.com/Speicherstadt/bausteine/releases/download/einvoice-v0.3.72/einvoice.tgz", { "dependencies": { "fast-xml-parser": "^5.12.1", "pdf-lib": "^1.17.1" } }, "sha512-99hPpDYDHxvgfXJ8274xOC8w/h6AQgcNfcuBZnIo9v5KHwDnIB2hY/0WgWSu8nnZllV4pRuk562OKNqvI4Njcg=="],
 
     "@speicherstadt/gobd-kern": ["@speicherstadt/gobd-kern@https://github.com/Speicherstadt/bausteine/releases/download/gobd-kern-v0.7.60/gobd-kern.tgz", { "dependencies": { "zod": "^4.6.5" } }, "sha512-kBC3H6b9T5g1ZPDw2nQFo8JHAit1mOpQfLh1yxKNNhBkJf+DFUznrQKR7fQigPiQK946XXPOTfQxz4Cip7r7iQ=="],
 
     "@speicherstadt/mail": ["@speicherstadt/mail@https://github.com/Speicherstadt/bausteine/releases/download/mail-v0.2.13/mail.tgz", {}, "sha512-YSK34l9iJqvjO+z8bg3YcyDxQPcE6W1M7NbeW0x01CUrvsUDoCHTwFPf+wPAqwyn9hffsm3peTcfT6Q4WKt9hg=="],
 
-    "@speicherstadt/mcp": ["@speicherstadt/mcp@https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.30/mcp.tgz", { "dependencies": { "@modelcontextprotocol/server": "2.4.0" } }, "sha512-YiuOWxURaSyOnIE/zXIC2R/pAvzLoDMtmG9U4ke5XgQYE+wPfjWqQmtMdUMSRwTSDrxDNp0Q2zC/4pH2USIVkA=="],
+    "@speicherstadt/mcp": ["@speicherstadt/mcp@https://github.com/Speicherstadt/bausteine/releases/download/mcp-v0.1.71/mcp.tgz", { "dependencies": { "@modelcontextprotocol/server": "2.6.0" } }, "sha512-HyXo1fpyd2A8TUAQahnEU1YdiEN1rw1AtNNO2HvUa07gOjD/2z/f+9aLj2IT1ThVHch3jpCcpBd0Ddc0VWZvXw=="],
 
     "@speicherstadt/pdf": ["@speicherstadt/pdf@https://github.com/Speicherstadt/bausteine/releases/download/pdf-v0.1.53/pdf.tgz", { "dependencies": { "mupdf": "1.28.6" } }, "sha512-PS6tjC7AhDLJXQTvdr+hVw19pBKhTr0J+kpYATJS/CznfKeyC8M680FXEo7+4+mFiuFUUUwwiqbJ0RfhIW5kEg=="],
 
@@ -1310,6 +1310,8 @@
 
     "@peculiar/x509/tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 
+    "@speicherstadt/mcp/@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.6.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.6.0", "@opentelemetry/api": "~1.9.0", "zod": "^4.2.0" } }, "sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg=="],
+
     "@tybys/wasm-util/tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 
     "@vitest/mocker/magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
@@ -1427,6 +1429,10 @@
     "@firsttris/checks/oxc-parser/@oxc-parser/binding-win32-x64-msvc": ["@oxc-parser/binding-win32-x64-msvc@0.156.0", "", { "os": "win32", "cpu": "x64" }, "sha512-dcpx5Y1x2v/cs7U/q3SZMvmxfyXjVvqC86jMuw2ZZUbHDd7W2cW7uSMQfg3GLVaE68Su3H9xd/Pc4v6QNyeSRg=="],
 
     "@firsttris/checks/oxc-parser/@oxc-project/types": ["@oxc-project/types@0.156.0", "", {}, "sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw=="],
+
+    "@speicherstadt/mcp/@modelcontextprotocol/server/@modelcontextprotocol/core": ["@modelcontextprotocol/core@2.6.0", "", { "dependencies": { "zod": "^4.2.0" } }, "sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA=="],
+
+    "@speicherstadt/mcp/@modelcontextprotocol/server/@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 
     "nitro/rolldown/@oxc-project/types": ["@oxc-project/types@0.158.0", "", {}, "sha512-xZ66qA4WmLbTLlxH3mqMd8f9UKbaOzOT0ATwFf4DH/14pMgpUrtqtjyYzOQmgfl2a0iRAAMbQ9G1th/67jRzGw=="],
 
