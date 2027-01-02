@@ -1,3 +1,4 @@
+import { ZweckBeimAnbieterFeld, ZweckFeld } from "./-bank-kontozweck.tsx";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, compactIban, ibanProblem, PAYMENT_PROVIDERS } from "@haben/core";
@@ -145,48 +146,6 @@ export function NameUndZweckDialog({
         </div>
       </form>
     </FormDialog>
-  );
-}
-
-type Zweckwahl = {
-  wert: Data["accounts"][number]["purpose"];
-  purposes: readonly { value: string; label: string }[];
-  onChange: (purpose: Data["accounts"][number]["purpose"]) => void;
-};
-
-/** Zweck eines Kontos bei einem Zahlungsdienstleister (#2864): betrieblich oder Privatkonto, fest ab der ersten Buchung */
-function ZweckBeimAnbieterFeld({ fest, ...wahl }: Omit<Zweckwahl, "purposes"> & { fest: boolean }) {
-  return (
-    <ZweckFeld
-      {...wahl}
-      purposes={[
-        { value: "zahlungsdienstleister", label: "Zahlungsdienstleister" },
-        { value: "privat", label: "Privatkonto" },
-      ]}
-      fest={fest}
-      hint={
-        fest
-          ? "Fest, weil schon einmal ein Umsatz des Kontos zugeordnet war oder es einen Anfangsbestand hat."
-          : "Nutzt du das Konto auch privat, wähle Privatkonto: Haben führt dann kein Guthaben und bucht nichts von selbst. Fest ab der ersten Zuordnung oder mit Anfangsbestand."
-      }
-    />
-  );
-}
-
-/** Zweck eines Bankkontos */
-function ZweckFeld({ wert, purposes, onChange, fest = false, hint }: Zweckwahl & { fest?: boolean; hint?: string | undefined }) {
-  return (
-    <Field label="Zweck" hint={hint}>
-      {(control) => (
-        <select {...control} value={wert} disabled={fest} onChange={(e) => onChange(e.target.value as typeof wert)}>
-          {purposes.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
   );
 }
 

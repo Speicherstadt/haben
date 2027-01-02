@@ -230,9 +230,11 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
     const eintrag = { id: randomUUID(), bankAccountId: accountId, bookingDate: "2026-11-02", amount: -300, counterpartyName: "Sparkasse" };
     const { transactionId } = await bank.umsatzEintragen(actor, eintrag);
     await bank.umsatzStornieren(actor, transactionId);
-    const meldung = "Auf diesem Konto wurde ein Umsatz storniert. Ein Storno lässt sich nicht aufheben, deshalb lässt sich das Konto nicht ausschließen.";
-    expect(await bank.excludeBlocker(accountId)).toBe(meldung);
-    await expect(bank.excludeAccount(actor, accountId)).rejects.toThrow(meldung);
+    const meldung = await bank.excludeBlocker(accountId);
+    expect(meldung).toMatch(/02\.11\.2026.*-3,00\s€.*Sparkasse.*storniert/);
+    expect(meldung).toContain("Ein Storno lässt sich nicht aufheben");
+    expect(meldung).not.toContain("Hebe zuerst");
+    await expect(bank.excludeAccount(actor, accountId)).rejects.toThrow(meldung!);
     await expect(sperrenInDerDatenbank(accountId)).rejects.toThrow(/verrechnet/);
   });
 
