@@ -74,7 +74,7 @@ Prüfe auch die Schrift auf dem Akzent beim Überfahren und die Navigation in be
 
 Haben prüft nur Größe und Lesbarkeit der Datei. Andere CSS-Regeln können mit jedem Update brechen. Fremde Adressen blockiert der Browser erst mit `HABEN_CSP=enforce`. In der Voreinstellung meldet er Verstöße nur.
 
-Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Versionshinweisen. Verwendet deine Datei noch einen alten Namen, nennt ihn das Log beim Start zusammen mit dem neuen.
+Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Versionshinweisen, alte Namen wirken nicht mehr. Verwendet deine Datei noch einen, nennt ihn das Log beim Start zusammen mit dem neuen.
 
 | Einsatz | Zusammengehörige Variablen |
 | --- | --- |
@@ -95,7 +95,7 @@ Für diese Variablen gibt es Unterstützung. Umbenennungen stehen in den Version
 | Seite | `--background-image` als Bild über der Farbe des Grunds, etwa ein Verlauf. Wie in `background` mit Lage, Größe und `fixed` je Ebene, ohne Farbe. Seitenkopf und Aktionsleiste zeigen es mit, nahtlos nur mit `fixed`. Safari auf iPhone und iPad behandelt `fixed` wie `scroll` |
 | Karten | `--card-shadow` als Schatten, `--card-border-color` als Farbe des Rands der Karten und Kontokacheln, ab Werk `var(--border-color)`. Alles andere behält seine Linie, auch Dialoge, Vorschauen und die Kacheln der Layouts. Mit `transparent` bleibt der Rand unsichtbar, außer an einer gewählten Kontokachel und beim Überfahren einer Kachel der Übersicht. Im dunklen Modus trennt dann ohne eigenen Schatten nur noch die Fläche der Karte sie vom Grund |
 | Schwebende Flächen | `--overlay-backdrop-filter` als `backdrop-filter` für Menüs, Auswahllisten, Blätter am Handy, Dialoge, Formatleiste, Hilfe-Blasen und den Tooltip der Diagramme, sichtbar nur mit durchscheinender Fläche. Das Blatt einer Position bleibt ohne Glas, sonst verrutschen seine Menüs |
-| Fokus und Reiter | `--focus-ring-color` für den Fokusring, `--tab-indicator-color` für den aktiven Reiter und den aktuellen Schritt des Umzugs, beide ab Werk der Akzent. In der Navigation bleibt der Ring in der Markenfarbe |
+| Fokus und Reiter | `--focus-ring-color` für den Fokusring, `--tab-indicator-color` für den aktiven Reiter und den aktuellen Schritt des Umzugs, beide ab Werk der Akzent. In der Navigation bleibt der Ring im Akzent der Navigation |
 
 Für die Textauswahl gibt es keine Variable. Eine eigene Farbe setzt du mit `::selection` direkt in `betreiber.css`, ohne sie zeichnet der Browser die Auswahl. Eine Variable bräuchte ab Werk eine Regel für `::selection`, und sobald eine solche Regel greift, zeichnet WebKit die Auswahl nicht mehr selbst, auch mit `revert`. In Safari wäre sie dann unsichtbar.
 

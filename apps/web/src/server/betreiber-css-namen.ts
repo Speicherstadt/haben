@@ -42,7 +42,7 @@ export const NACHFOLGER: Readonly<Record<string, string>> = {
 
 /** Eine Zeile fürs Log je altem Namen, ob gesetzt oder mit var() gelesen; Kommentare zählen nicht */
 export function veralteteVariablen(css: string): string[] {
-  const namen = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?<![\w-])--[\w-]+/g);
+  const namen = css.replace(/\/\*[\s\S]*?(?:\*\/|$)/g, "").matchAll(/(?<![\w-])--[\w-]+/g);
   return [...new Set(Array.from(namen, ([name]) => name))].flatMap((name) =>
     Object.hasOwn(NACHFOLGER, name) ? [`betreiber.css: ${name} wirkt nicht mehr und ${NACHFOLGER[name]}.`] : [],
   );

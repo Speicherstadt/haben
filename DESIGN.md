@@ -25,12 +25,13 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 | Ausgelesene Werte „laut Beleg“ | `--extracted-surface` (Fläche), `--extracted-border-color` (gestrichelter Rahmen) |
 | Status | `--warning-text`, `--warning-surface`, `--warning`, `--info`, `--info-surface`, `--info-border-color`, `--danger`, `--danger-surface` |
 
-**Namen:** Rolle, Eigenschaft, Stufe oder Zustand, etwa `--accent-surface-subtle` (#4540). Die Rolle steht vorn, damit zusammengehörige Werte beieinanderstehen.
+**Namen** der [zugesagten Variablen](docs/installation-marke.md#farben-und-rundungen): Rolle, Eigenschaft, Stufe oder Zustand, etwa `--accent-surface-subtle` (#4540). Die Rolle steht vorn, damit zusammengehörige Werte beieinanderstehen.
 
 - **Eigenschaften:** `-text`, `-surface`, `-border-color`, `-contrast` (Schrift auf der vollen Farbe), `-radius`, `-height`, sonst der Name der CSS-Eigenschaft, etwa `-backdrop-filter`
+- **Ohne Eigenschaft:** die volle Farbe der Rolle. `--danger` und `--info` sind zugleich die Schriftfarbe; bei Warnungen ist das `--warning-text`, `--warning` färbt Punkte, Symbole und Linien.
 - **Stufen:** nur `-subtle` und `-strong`; **Zustände:** `-hover`, `-selected`
 - **Nur ein Teil einer CSS-Kurzschrift:** Dann steht der Teil im Namen, also `--border-color` statt `--border`. `-shadow` ist immer der ganze Wert.
-- **Umbenannt:** Ein zugesagter Name ([Eigene Marke](docs/installation-marke.md#farben-und-rundungen)) kommt mit seinem Nachfolger in `apps/web/src/server/betreiber-css-namen.ts`; der Start warnt dann, wenn `betreiber.css` ihn noch verwendet.
+- **Umbenannt oder entfallen:** Der alte Name kommt mit seinem Ersatz in `apps/web/src/server/betreiber-css-namen.ts`; der Start warnt dann, wenn `betreiber.css` ihn noch verwendet.
 
 Feste Farben bleiben für weißes Papier, Logoflächen, einzelne Schatten und Abdunklungen sowie für den Farbverlauf und den weißen Rand des Farbpunkts im Farbwähler. Die Nummer einer Fundstelle bleibt auf `--finding` weiß, wenn sie aktiv ist oder der Zeiger auf der Nummer steht.
 
