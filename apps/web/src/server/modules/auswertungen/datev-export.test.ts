@@ -182,6 +182,23 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
     }
   });
 
+  it.each(["ist", "soll"])("Zahlung im Februar vor Leistung im März bleibt bei %s im Quartalsstapel getrennt (#4471)", async (modus) => {
+    await sql`update company set rechtsform = 'gmbh', versteuerung = ${modus}`;
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
+    const daten = entwurf((await kunde("Partner GmbH")).id, "2026-03-31", 1_000_00, "2026-03-01");
+    const draft = await invoices.createDraft(actor, daten);
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const bank = await import("../bank/index.ts");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date: "2026-02-20", amount: 1_190_00 }, "2026-04-01");
+    const now = new Date(2026, 3, 1);
+    const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+    const mit = await datev.datevExport(2026, now, undefined, "q1", vorschau.stand);
+    const ohne = await datev.datevExport(2026, now, undefined, "q1");
+    expect(mit.bytes).toEqual(ohne.bytes);
+    expect(vorschau.buchungen).toContainEqual(expect.objectContaining({ date: "2026-02-20", voucher: rechnung.number }));
+    expect(parseDatevBuchungsstapel(mit.bytes).bookings).toContainEqual(expect.objectContaining({ date: "2026-03-31", contraAccount: "8400", buKey: "40" }));
+  });
+
   it("liest die Steuerschlüssel aus dem Journal auch mit Personenkonten", async () => {
     await sql`update company set versteuerung = 'soll'`;
     const now = new Date(2026, 9, 4);
