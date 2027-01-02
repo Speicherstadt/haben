@@ -13,7 +13,7 @@ import { ALL_SOURCES, type MigrationData, type Source } from "./migration-quelle
 
 export const SOURCE_OPTIONS = (Object.keys(ALL_SOURCES) as Source[]).map((s) => ({
   value: s,
-  label: s === "papierkram" ? "Papierkram (API)" : ALL_SOURCES[s].product,
+  label: s === "papierkram" ? "Papierkram (API)" : s === "lexoffice" ? `${ALL_SOURCES[s].product} (vormals Lexoffice)` : ALL_SOURCES[s].product,
 }));
 
 /** Die zuletzt genutzte Quelle, sonst Lexware Office */
@@ -57,8 +57,8 @@ export function Migration({
   onSchritt: (schritt: string, ersetzen?: boolean) => void;
 }) {
   const config = ALL_SOURCES[source];
-  // Das Anlagenverzeichnis liefert nur die API von sevDesk
-  const assets = source === "sevdesk" && Boolean(data.sevdeskConnection);
+  // Das Anlagenverzeichnis kommt mit Token aus der API von sevDesk, ohne aus der Sicherung (#3629)
+  const assets = source === "sevdesk";
   // Lexware Office und sevDesk: über die API oder ohne; mit Verbindung oder Übernommenem steht die Antwort fest
   const [weg, setWeg] = useState<ApiWeg | null>(() => startWeg(source, data));
   const imported = Boolean(
@@ -178,25 +178,25 @@ function UmzugSchrittfolge({
       </div>
       <div className="actions umzug-schritt-knoepfe">
         {zurueck && (
-          <button type="button" className="btn" onClick={() => gehe(zurueck.key)}>
+          <button type="button" className="btn umzug-zurueck" onClick={() => gehe(zurueck.key)}>
             Zurück
-          </button>
-        )}
-        {weiter && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => gehe(weiter.key)}
-            disabled={gesperrt}
-            aria-describedby={gesperrt ? "umzug-weiter-grund" : undefined}
-          >
-            Weiter: {weiter.titel}
           </button>
         )}
         {gesperrt && (
           <span id="umzug-weiter-grund" className="small muted">
             Beantworte zuerst die Frage nach dem Zugang.
           </span>
+        )}
+        {weiter && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => gehe(weiter.key)}
+            disabled={gesperrt}
+            aria-describedby={gesperrt ? "umzug-weiter-grund" : undefined}
+          >
+            Weiter: {weiter.titel}
+          </button>
         )}
       </div>
     </>

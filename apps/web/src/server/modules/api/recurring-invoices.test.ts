@@ -113,11 +113,9 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
   it("erhält interne Kostenstellen bei REST-Änderungen und weist das Ersetzen von Positionen ab", async () => {
     const { createCostCenter } = await import("../kostenstellen/index.ts");
     const kost1Id = await createCostCenter(actor, { dimension: "kost1", code: "WARTUNG", name: "Wartung" });
-    const base = newTemplate();
-    const [line] = base.lines;
-    const id = await create({ lines: [{ ...line, kost1Id }] });
+    const [line] = newTemplate().lines;
+    const id = await create();
     const original = (await rechnungen.getRecurring(id))!.recurring;
-    expect(original.lines[0]).not.toHaveProperty("kost1Id");
     await rechnungen.updateRecurring(actor, id, { ...original, lines: [{ ...line!, taxRate: 1900, kost1Id }] });
     const get = await call(readToken, "GET", path(id));
     expect(get.status).toBe(200);
@@ -175,6 +173,34 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await rechnungen.getRecurring(id))!.recurring.contactPersonId).toBeNull();
   });
 
+  it("weist unbekannte Felder an Positionen ab, statt sie still zu übergehen", async () => {
+    const id = await create();
+    const [line] = newTemplate().lines;
+    for (const [field, value] of [
+      ["kost1Id", crypto.randomUUID()],
+      ["kost2Id", null],
+      ["foo", "bar"],
+    ] as const) {
+      const lines = [{ ...line, description: "Geändert", [field]: value }];
+      const responses = [
+        await call(createToken, "POST", collection, newTemplate({ name: `Mit ${field}`, lines })),
+        await call(editToken, "PATCH", path(id), { lines }),
+      ];
+      expect(responses.map((response) => response.status)).toEqual([400, 400]);
+      for (const response of responses) expect(JSON.stringify(await response.json())).toContain(field);
+    }
+    const { data } = await (await call(readToken, "GET", `${collection}?limit=200`)).json();
+    expect(data.filter(({ name }: { name: string }) => name.startsWith("Mit "))).toEqual([]);
+    expect((await (await call(readToken, "GET", path(id))).json()).lines[0]).toMatchObject({ description: "Service" });
+  });
+
+  it("nimmt gelesene Positionen beim PATCH unverändert wieder an", async () => {
+    const id = await create();
+    const { lines } = await (await call(readToken, "GET", path(id))).json();
+    expect((await call(editToken, "PATCH", path(id), { lines })).status).toBe(200);
+    expect((await (await call(readToken, "GET", path(id))).json()).lines).toEqual(lines);
+  });
+
   it("weist laufzeit ab, statt sie still zu übergehen (#4050)", async () => {
     const laufzeit = { minTermEnd: "2027-04-30", renewalMonths: 12, noticePeriod: "P3M" };
     expect((await call(createToken, "POST", collection, newTemplate({ laufzeit }))).status).toBe(400);
@@ -200,6 +226,22 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await rechnungen.getRecurring(id))?.recurring.servicePeriod).toBe("bis");
     expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ id, servicePeriod: "bis" });
     expect((await call(editToken, "PATCH", path(id), { servicePeriod: "danach" })).status).toBe(400);
+  });
+
+  it("nimmt den Zeitraum ab Rechnungsdatum an und liest ihn zurück (#4581)", async () => {
+    const id = await create({ recurrence: "P1Y", nextDate: "2027-11-22", servicePeriod: "ab" });
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ id, servicePeriod: "ab", nextDate: "2027-11-22" });
+    expect((await call(editToken, "PATCH", path(id), { servicePeriod: "laufend" })).status).toBe(200);
+    expect((await call(editToken, "PATCH", path(id), { servicePeriod: "ab" })).status).toBe(200);
+    expect((await rechnungen.getRecurring(id))?.recurring.servicePeriod).toBe("ab");
+  });
+
+  it("nimmt den Zeitraum bis zum Vortag an und liest ihn zurück (#4633)", async () => {
+    const id = await create({ recurrence: "P1Y", nextDate: "2027-11-15", servicePeriod: "vortag" });
+    expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ id, servicePeriod: "vortag", nextDate: "2027-11-15" });
+    expect((await call(editToken, "PATCH", path(id), { servicePeriod: "laufend" })).status).toBe(200);
+    expect((await call(editToken, "PATCH", path(id), { servicePeriod: "vortag" })).status).toBe(200);
+    expect((await rechnungen.getRecurring(id))?.recurring.servicePeriod).toBe("vortag");
   });
 
   it("nimmt den folgenden Zeitraum an und liest ihn zurück", async () => {

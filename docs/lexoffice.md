@@ -1,15 +1,15 @@
 ---
-title: "Umzug aus Lexoffice / Lexware Office"
+title: "Umzug aus Lexware Office (vormals Lexoffice)"
 description: >-
-  Von Lexware Office (Lexoffice) zu Haben wechseln: die drei Wege nach Tarif, Voraussetzungen, was bei offenen
+  Von Lexware Office (vormals Lexoffice) zu Haben wechseln: die drei Wege nach Tarif, Voraussetzungen, was bei offenen
   Posten anders ist und die Checkliste.
 ---
 
-# Umzug aus Lexoffice / Lexware Office
+# Umzug aus Lexware Office (vormals Lexoffice) { #umzug-aus-lexoffice--lexware-office }
 
-Haben übernimmt deinen Bestand aus Lexware Office (früher Lexoffice), je nach Tarif auf einem von [drei Wegen](#drei-wege).
+Haben übernimmt deinen Bestand aus Lexware Office, je nach Tarif auf einem von [drei Wegen](#drei-wege).
 
-Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Lexware Office anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Lexware Office“ und klickst **Import starten**.
+Den Ablauf, der für jeden Umzug gilt (Stichtag, offene Posten, Exporte, Abgleich je Jahr, Checkliste), beschreibt [Umzug nach Haben](umzug.md); hier steht, was bei Lexware Office anders ist. Unter **Einstellungen › Import** wählst du unter **Bisherige Buchhaltung** „Lexware Office (vormals Lexoffice)“ und klickst **Import starten**.
 
 > [!WARNING]
 > Der Abruf über die API ist gegen die öffentliche Dokumentation von Lexware Office gebaut und mit nachgestellten Antworten getestet; ein Lauf gegen ein echtes Konto steht noch aus. Rechne beim ersten echten Abruf mit Fehlern und kündige erst, wenn der Abgleich für jedes Jahr aufgeht.
@@ -57,7 +57,7 @@ Zu Name, Rolle, Nummern, Rechnungsadresse, [Lieferanschriften](kontakte-ansprech
 | Leitweg-ID, nur Public API | [Leitweg-ID](kontakte-felder.md#leitweg-id); ein Wert in anderer Form steht in einer Notiz. Mit Leitweg-ID schlägt Haben neue Rechnungen als XRechnung vor, wenn der Kontakt kein eigenes Format hat |
 | Lieferantennummer beim Kunden, nur Public API | Unsere Lieferantennummer bei diesem Kunden |
 
-Bei schon vorhandenen Kontakten, auch gleichnamigen, füllt der Abruf nur leere Felder aus der Tabelle; Adresse und USt-IdNr. bleiben, wie sie sind. Hat der Kontakt schon eine E-Mail-Adresse, eine Telefonnummer, einen Ansprechpartner, eine Leitweg-ID oder eine Lieferantennummer, bleibt es dabei, und andere Werte aus Lexware Office stehen in einer Notiz am Kontakt. Was du daran geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück; einen ganz gelöschten Kontakt legt er neu an. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach dieser Regel nach.
+Bei schon vorhandenen Kontakten, auch gleichnamigen, füllt der Abruf nur leere Felder: die aus der Tabelle und die Nummern. Adresse und USt-IdNr. bleiben, wie sie sind. Trägt ein anderer Kontakt die Kundennummer aus Lexware Office schon, bleibt das Feld leer, die Nummer steht in einer Notiz und der Kontakt bei den offenen Punkten. Hat der Kontakt schon eine Kundennummer, eine E-Mail-Adresse, eine Telefonnummer, einen Ansprechpartner, eine Leitweg-ID oder eine Lieferantennummer, bleibt es dabei, und andere Werte aus Lexware Office stehen in einer Notiz am Kontakt. Was du daran geändert, geleert oder gelöscht hast, kommt mit einem weiteren Abruf nicht zurück; einen ganz gelöschten Kontakt legt er neu an. Hast du mit einer älteren Version abgerufen, holt **Erneut abrufen** oder dieselbe Sicherung die Angaben nach dieser Regel nach.
 
 Eine ungültige E-Mail-Adresse oder Telefonnummer steht ebenfalls in einer Notiz, hatte der Kontakt noch keine, auch bei den offenen Punkten; trag sie vor der Kündigung richtig nach. Eine Notiz, die du in Haben geändert oder gelöscht hast, ergänzt ein weiterer Abruf nicht mehr. Ungültige Lieferanschriften und Ansprechpartner ohne Namen entfallen ohne Hinweis.
 
@@ -89,7 +89,7 @@ Ohne Public API kommen sie nicht mit: [Serienvorlagen neu anlegen](lexoffice-sic
 
 Ein neuer Abruf oder eine neuere Sicherung ergänzt neue Belege und zieht bei den archivierten nach, was sich in Lexware Office geändert hat:
 
-- **Zahlungen:** Status, offener Betrag und Zahlungen kommen auf den neuen Stand. Bei Ist-Versteuerung ändert das die Umsatzsteuer je Monat im Abgleich.
+- **Zahlungen:** Status, offener Betrag und Zahlungen kommen auf den neuen Stand. Bei Ist-Versteuerung ändert das die Umsatzsteuer je Monat im Abgleich, bei Soll-Versteuerung nur für [Abschlagsrechnungen](lexoffice-abgleich.md#abschlagsrechnungen).
 - **Ungeprüfte Belege:** Sobald du sie in Lexware Office gebucht hast, kommen Beträge, Steuer und Kategorie. Die ungeprüfte Fassung zählt nicht mehr; du öffnest sie aus der Belegansicht der gebuchten.
 
 Das gilt, solange aus dem Beleg in Haben noch nichts gebucht ist. Hast du ihn schon als [offenen Posten](umzug-offene-posten.md) übernommen oder hat sich der Betrag eines gebuchten Belegs geändert, bleibt er unverändert. Der Lauf nennt ihn dann unter „in Lexware Office geändert, in Haben unverändert“.

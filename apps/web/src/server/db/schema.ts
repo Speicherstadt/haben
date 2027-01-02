@@ -2372,7 +2372,7 @@ export const invoices = pgTable(
     status: invoiceStatusEnum("status").notNull().default("draft"),
     dateOnFinalize: boolean("date_on_finalize"),
     /** Erst beim Festschreiben vergeben */
-    number: text("number").unique(),
+    number: text("number"),
     /** Vorbelegung neuer Rechnungspositionen. Die Buchung liest die tatsächliche Zuordnung an der Position. */
     defaultKost1Id: uuid("default_kost1_id").references(() => costCenters.id),
     defaultKost2Id: uuid("default_kost2_id").references(() => costCenters.id),
@@ -2566,6 +2566,12 @@ export const invoices = pgTable(
     // Externe Referenz nur vollständig: Plattform und Bestellnummer zusammen
     check("invoices_external_ref_pair", sql`(${t.externalSource} is null) = (${t.externalId} is null)`),
     uniqueIndex("invoices_external_ref").on(t.externalSource, t.externalId, t.externalSequence),
+    // Eine Nummer gibt es einmal. Erst wenn eine Übernahme aus dem Fremdsystem zurückgenommen ist (#3969), trägt die erneute
+    // Übernahme dieselbe Nummer mit dem nächsten Zähler; das prüft der Trigger invoices_reused_number
+    uniqueIndex("invoices_number_unique").on(
+      t.number,
+      sql`(case when ${t.externalSource} = ${sql.raw(`'${FREMDSYSTEM}'`)} then ${t.externalSequence} else 0 end)`,
+    ),
     check("invoices_final_has_number", sql`${t.status} = 'draft' or (${t.number} is not null and ${t.lockedAt} is not null)`),
     check("invoices_variant_kind", sql`${t.variant} is null or ${t.kind} = 'rechnung'`),
     check("invoices_document_type", sql`${t.documentType} is null or (${t.documentType} = 'gutschrift' and ${t.kind} = 'rechnung' and ${t.variant} is null)`),
@@ -2620,6 +2626,22 @@ export const invoices = pgTable(
     foreignKey({ name: "invoices_lexoffice_voucher_fk", columns: [t.lexofficeVoucherId], foreignColumns: [lexofficeVouchers.id] }),
   ],
 );
+
+/**
+ * Zurückgenommene Übernahme aus einem Fremdsystem (#3969): Sie war ein Erfassungsfehler, etwa der falsche Kunde. Die Rechnung
+ * bleibt gesperrt und versiegelt, gilt aber nicht mehr; ihre Buchungen sind am selben Tag zurückgebucht (reverses_id im
+ * Journal). Keine Stornorechnung: Die Rechnung selbst ist richtig und wird mit derselben Nummer neu übernommen.
+ * Nur anhängen, mit Siegel; je Rechnung höchstens eine.
+ */
+export const invoiceWithdrawals = pgTable("invoice_withdrawals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  invoiceId: uuid("invoice_id")
+    .notNull()
+    .unique()
+    .references(() => invoices.id),
+  reason: text("reason").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** Arbeitsanteil (#3620) an Rechnungs- und Angebotsposition und am Artikel: Prozent oder Betrag, nur mit Kennzeichen */
 const arbeitsanteilChecks = (tabelle: string, t: { arbeitskosten: AnyPgColumn; arbeitsanteilProzent: AnyPgColumn; arbeitsanteilBetrag: AnyPgColumn }) => [
@@ -3860,8 +3882,9 @@ export const recurringDocuments = pgTable(
 );
 
 /**
- * „Nicht mehr vorschlagen“ an einer regelmäßigen Abbuchung (#4063): Für diese Gegenpartei bietet Haben keinen Dauerbeleg
- * mehr an, auch nicht nach dem nächsten Abruf oder zu einem anderen Betrag. Ohne Wirkung auf Buchung und Dauerbelege.
+ * „Nicht mehr vorschlagen“ an einer regelmäßigen Abbuchung (#4063) oder einer Rechnung über ein Jahr (#4479): Für diese
+ * Gegenpartei bietet Haben keinen Dauerbeleg mehr an, auch nicht nach dem nächsten Abruf oder zu einem anderen Betrag. Ohne
+ * Wirkung auf Buchung und Dauerbelege.
  */
 export const recurringDocumentDismissals = pgTable("recurring_document_dismissals", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -6836,14 +6859,17 @@ export const SEVDESK_LIST_ENDPOINTS = [
   "TextTemplate",
   "Email",
   "EmailDocument",
+  "Asset",
 ] as const;
 export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
 
 /**
  * Antwort einer Liste aus sevDesk je Abruf, unverändert: Tags mit ihren Zuordnungen an Belege, Aufträge und Kontakte, die
- * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten und Textvorlagen. Ein Feature zieht sie über die
- * Kennung in sevDesk nach (`contacts.sevdesk_id`, `lexoffice_vouchers.lexoffice_id`), wie die Tags an Kontakten.
- * Gelesen wird der jüngste Abruf, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
+ * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten, Textvorlagen, E-Mails und das
+ * Anlagenverzeichnis. Ein Feature zieht sie über die Kennung in sevDesk nach (`contacts.sevdesk_id`,
+ * `lexoffice_vouchers.lexoffice_id`), wie die Tags an Kontakten; aus dem Anlagenverzeichnis schlägt Haben ohne API-Token
+ * die Anlagen vor (sevdesk-anlagen.ts). Gelesen wird der jüngste Abruf, beim Anlagenverzeichnis der jüngste Stand in
+ * sevDesk, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",

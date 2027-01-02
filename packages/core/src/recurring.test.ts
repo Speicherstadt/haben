@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { addDays } from "./holidays.ts";
 import {
   addMonthsAnchored,
   fillPlaceholders,
   recurrenceDueDates,
+  recurringAnchorDay,
   invoiceServicePeriod,
   invoiceRecurrenceDueDate,
   invoiceRecurrenceSchedule,
@@ -148,10 +150,10 @@ describe("Leistungszeitraum bis zum Rechnungsmonat (#2516)", () => {
   });
 
   it("steht in der Auswahl nach dem vergangenen Zeitraum, mit eigener Bezeichnung für Wochen", () => {
-    expect(Object.keys(servicePeriodModes("P3M"))).toEqual(["laufend", "folgend", "vorher", "bis", "keiner"]);
+    expect(Object.keys(servicePeriodModes("P3M"))).toEqual(["laufend", "ab", "folgend", "vorher", "vortag", "bis", "keiner"]);
     expect(servicePeriodModes("P3M").bis).toEqual({ label: "Bis zum Rechnungsmonat", description: "Die Monate bis einschließlich Rechnungsmonat." });
     expect(servicePeriodModes("P2W").bis).toEqual({ label: "Bis zum Rechnungsdatum", description: "Die Tage bis einschließlich Rechnungsdatum." });
-    expect(Object.keys(servicePeriodModes("P2W"))).toEqual(["laufend", "folgend", "vorher", "bis", "keiner"]);
+    expect(Object.keys(servicePeriodModes("P2W"))).toEqual(["laufend", "ab", "folgend", "vorher", "vortag", "bis", "keiner"]);
   });
 });
 
@@ -202,5 +204,106 @@ describe("Leistungszeitraum ab dem Folgemonat", () => {
       label: "Folgender Zeitraum",
       description: "Ab dem nächsten Rechnungstermin, etwa bei Vorauszahlung mit Vorlauf.",
     });
+  });
+});
+
+describe("Leistungszeitraum ab Rechnungsdatum, auf den Tag genau (#4581)", () => {
+  it("endet bei Monaten und Jahren am Tag vor dem nächsten Termin", () => {
+    expect(invoiceServicePeriod("2027-11-22", "P1Y", "ab")).toEqual({ from: "2027-11-22", to: "2028-11-21" });
+    expect(invoiceServicePeriod("2027-03-31", "P1Y", "ab")).toEqual({ from: "2027-03-31", to: "2028-03-30" });
+    expect(invoiceServicePeriod("2027-01-15", "P1M", "ab")).toEqual({ from: "2027-01-15", to: "2027-02-14" });
+    // Am Monatsersten dasselbe wie der laufende Zeitraum
+    expect(invoiceServicePeriod("2027-01-01", "P3M", "ab")).toEqual(invoiceServicePeriod("2027-01-01", "P3M", "laufend"));
+  });
+
+  it("bei Wochen dasselbe wie der laufende Zeitraum", () => {
+    for (const recurrence of ["P1W", "P2W", "P4W"])
+      expect(invoiceServicePeriod("2026-12-28", recurrence, "ab"), recurrence).toEqual(invoiceServicePeriod("2026-12-28", recurrence, "laufend"));
+  });
+
+  it("richtet das Ende nach dem Ankertag, wenn der Termin auf das Monatsende gekürzt ist", () => {
+    expect(invoiceServicePeriod("2027-02-28", "P1M", "ab", 31)).toEqual({ from: "2027-02-28", to: "2027-03-30" });
+    expect(invoiceServicePeriod("2027-02-28", "P1M", "ab", 28)).toEqual({ from: "2027-02-28", to: "2027-03-27" });
+    expect(invoiceRecurrenceSchedule("2027-02-28", "P1M", "ab", 31)).toEqual({ nextDate: "2027-03-31", period: { from: "2027-02-28", to: "2027-03-30" } });
+  });
+
+  it.each([
+    ["monatlich am 31.", "2027-12-31", "P1M", 31, "2029-04-01"],
+    ["monatlich am 30.", "2027-12-30", "P1M", 30, "2029-04-01"],
+    ["jährlich am 29.02.", "2028-02-29", "P1Y", 29, "2033-03-01"],
+  ])("schließt %s ohne Lücke und Überschneidung an", (_fall, start, recurrence, anchorDay, bis) => {
+    const termine = recurrenceDueDates(start, recurrence, anchorDay, bis, null);
+    expect(termine.length).toBeGreaterThan(5);
+    const zeitraeume = termine.map((termin) => invoiceServicePeriod(termin, recurrence, "ab", anchorDay)!);
+    for (const [i, { from }] of zeitraeume.entries()) if (i > 0) expect(addDays(zeitraeume[i - 1]!.to, 1)).toBe(from);
+  });
+
+  it("nutzt den Kalender bis zum letzten Tag", () => {
+    expect(invoiceRecurrenceSchedule("9999-01-01", "P1Y", "ab")).toEqual({ nextDate: null, period: { from: "9999-01-01", to: "9999-12-31" } });
+    expect(invoiceRecurrenceSchedule("9999-01-02", "P1Y", "ab")).toBeNull();
+  });
+
+  it("Platzhalter nennen die Tage, Monat und Jahr den Beginn", () => {
+    const jahr = invoiceServicePeriod("2027-11-22", "P1Y", "ab")!;
+    expect(fillPlaceholders("Wartung {monat} {jahr} ({quartal}): {zeitraum}", jahr)).toBe("Wartung November 2027 (Q4): 22.11.2027 – 21.11.2028");
+  });
+});
+
+describe("Leistungszeitraum bis zum Tag vor der Rechnung, auf den Tag genau (#4633)", () => {
+  it("beginnt bei Monaten und Jahren am vorigen Termin", () => {
+    expect(invoiceServicePeriod("2027-11-15", "P1Y", "vortag")).toEqual({ from: "2026-11-15", to: "2027-11-14" });
+    expect(invoiceServicePeriod("2027-01-15", "P3M", "vortag")).toEqual({ from: "2026-10-15", to: "2027-01-14" });
+    // Am Monatsersten dasselbe wie der vergangene Zeitraum
+    expect(invoiceServicePeriod("2027-01-01", "P3M", "vortag")).toEqual(invoiceServicePeriod("2027-01-01", "P3M", "vorher"));
+  });
+
+  it("bei Wochen dasselbe wie der vergangene Zeitraum", () => {
+    for (const recurrence of ["P1W", "P2W", "P4W"])
+      expect(invoiceServicePeriod("2027-01-06", recurrence, "vortag"), recurrence).toEqual(invoiceServicePeriod("2027-01-06", recurrence, "vorher"));
+  });
+
+  it("richtet den Beginn nach dem Ankertag, wenn der Termin auf das Monatsende gekürzt ist", () => {
+    expect(invoiceServicePeriod("2027-02-28", "P1M", "vortag", 31)).toEqual({ from: "2027-01-31", to: "2027-02-27" });
+    expect(invoiceServicePeriod("2027-02-28", "P1M", "vortag", 28)).toEqual({ from: "2027-01-28", to: "2027-02-27" });
+    expect(invoiceServicePeriod("2027-03-31", "P1M", "vortag", 31)).toEqual({ from: "2027-02-28", to: "2027-03-30" });
+    expect(invoiceServicePeriod("2028-02-29", "P1Y", "vortag", 29)).toEqual({ from: "2027-02-28", to: "2028-02-28" });
+  });
+
+  it.each([
+    ["monatlich am 31.", "2027-12-31", "P1M", 31, "2029-04-01"],
+    ["monatlich am 30.", "2027-12-30", "P1M", 30, "2029-04-01"],
+    ["jährlich am 29.02.", "2028-02-29", "P1Y", 29, "2033-03-01"],
+  ])("schließt %s ohne Lücke und Überschneidung an", (_fall, start, recurrence, anchorDay, bis) => {
+    const termine = recurrenceDueDates(start, recurrence, anchorDay, bis, null);
+    expect(termine.length).toBeGreaterThan(5);
+    const zeitraeume = termine.map((termin) => invoiceServicePeriod(termin, recurrence, "vortag", anchorDay)!);
+    for (const [i, { from }] of zeitraeume.entries()) if (i > 0) expect(addDays(zeitraeume[i - 1]!.to, 1)).toBe(from);
+  });
+
+  it("steht in der Auswahl mit eigener Beschreibung für Wochen", () => {
+    expect(servicePeriodModes("P1M").vortag).toEqual({
+      label: "Bis zum Vortag",
+      description: "Auf den Tag genau ab dem vorigen Termin, etwa bei einem Vertrag ab Monatsmitte.",
+    });
+    expect(servicePeriodModes("P2W").vortag).toEqual({ label: "Bis zum Vortag", description: "Bei Wochen dasselbe wie der vergangene Zeitraum." });
+  });
+
+  it("nutzt den Kalender ab dem ersten Tag", () => {
+    expect(invoiceRecurrenceSchedule("0002-01-01", "P1Y", "vortag")?.period).toEqual({ from: "0001-01-01", to: "0001-12-31" });
+    expect(invoiceRecurrenceSchedule("0001-12-31", "P1Y", "vortag")).toBeNull();
+  });
+
+  it("Platzhalter nennen die Tage, Monat und Jahr den Beginn", () => {
+    const jahr = invoiceServicePeriod("2027-11-15", "P1Y", "vortag")!;
+    expect(fillPlaceholders("Wartung {monat} {jahr} ({quartal}): {zeitraum}", jahr)).toBe("Wartung November 2026 (Q4): 15.11.2026 – 14.11.2027");
+  });
+});
+
+describe("Ankertag nach einer Änderung", () => {
+  it("bleibt nur, solange eine Monatsvorlage ihren Termin behält", () => {
+    const monat = { nextDate: "2027-02-28", recurrence: "P1M", anchorDay: 31 };
+    expect(recurringAnchorDay(monat, "2027-02-28")).toBe(31);
+    expect(recurringAnchorDay(monat, "2027-02-27")).toBe(27);
+    expect(recurringAnchorDay({ ...monat, recurrence: "P2W" }, "2027-02-28")).toBe(28);
   });
 });
