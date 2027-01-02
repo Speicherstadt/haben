@@ -38,6 +38,17 @@ describe("hinweisTexte", () => {
     ]);
   });
 
+  it("letzter Stand der Bank (#4343): sein Tag und was danach kam, ohne den Satz zum alten Stand", () => {
+    const mit = (danach: "nichts" | "eingerechnet" | "luecke", extra: Partial<HinweiseKonto> = {}) =>
+      hinweisTexte([konto({ alt: true, datum: "2026-11-20", bankstand: { vom: "2026-11-14", danach }, ...extra })], []);
+    expect(mit("nichts")).toEqual(["Der Kontostand von Giro ist der Stand der Bank vom 14.11.2026."]);
+    expect(mit("eingerechnet")).toEqual(["Der Kontostand von Giro ist der Stand der Bank vom 14.11.2026 plus die Umsätze bis 20.11.2026."]);
+    expect(mit("luecke")).toEqual([
+      "Der Kontostand von Giro ist der Stand der Bank vom 14.11.2026. Weil danach ein Auszug fehlt, fehlen im Startwert alle Umsätze seitdem.",
+    ]);
+    expect(mit("luecke", { zweck: "ruecklage" })[0]).toContain("fehlen in der Rücklage alle Umsätze seitdem.");
+  });
+
   it("offene Umsätze als Zahlwort, ein Umsatz im Singular", () => {
     expect(hinweisTexte([konto({ offeneUmsaetze: 1 })], [])).toEqual([
       "1 Umsatz ist noch nicht zugeordnet; die Rechnung oder der Beleg dazu kann hier noch als offen zählen.",

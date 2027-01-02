@@ -122,6 +122,16 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     expect(text).toContain("Hinweise");
   });
 
+  it("nennt der neueste Auszug keinen Kontostand, steht der letzte Stand der Bank in den Hinweisen (#4343)", async () => {
+    const giro = await konto("Giro", 1_000_000);
+    const importId = await auszug(giro.id, "2026-11-16", "2026-11-30", null, null);
+    await umsatz({ id: giro.id, importId }, "2026-11-20", -70_000);
+    const datei = await exportModul.liquiditaetExportDatei({ horizont: "4w" }, "csv", "2026-12-10");
+    if (datei.format !== "csv") throw new Error("CSV erwartet");
+    expect(datei.csv).toContain("Hinweis;Der Kontostand von Giro ist der Stand der Bank vom 15.11.2026 plus die Umsätze bis 30.11.2026.");
+    expect(datei.csv).not.toContain("Der Kontostand von Giro ist vom");
+  });
+
   it("Vorschau mit Szenario: der Satz steht im Kopf, die Szenario-Spalten in den Tabellen", async () => {
     await konto("Giro", 1_000_000);
     await miete();
