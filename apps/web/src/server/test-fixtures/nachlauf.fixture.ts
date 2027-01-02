@@ -6,9 +6,9 @@ import { recreateWorkerDatabase, testDatabaseUrl } from "../test-db.ts";
 const sql = postgres(testDatabaseUrl!, { onnotice: () => {} });
 const namen = async () => (await sql<{ name: string }[]>`select name from zeilen order by name`).map(({ name }) => name);
 
-/** Schreibt noch eine Sekunde weiter, lange nach dem Zeitlimit des Aufrufers */
+/** Schreibt noch eine halbe Sekunde weiter, lange nach dem Zeitlimit des Aufrufers */
 async function schreibeWeiter(name: string): Promise<void> {
-  const ende = Date.now() + 1_000;
+  const ende = Date.now() + 500;
   while (Date.now() < ende) await sql`insert into zeilen values (${name})`;
 }
 
@@ -33,12 +33,18 @@ describe("beforeAll im Zeitlimit", () => {
   it("läuft nicht", () => {});
 });
 
+it("Test nach beforeAll", async () => {
+  await sql`delete from zeilen`;
+  await sql`select pg_sleep(0.3)`;
+  expect(await namen()).toEqual([]);
+});
+
 describe("afterEach im Zeitlimit", () => {
   afterEach(() => schreibeWeiter("afterEach"), 100);
   it("Test mit afterEach", () => {});
 });
 
-it("Test nach den Hooks", async () => {
+it("Test nach afterEach", async () => {
   await sql`delete from zeilen`;
   await sql`select pg_sleep(0.3)`;
   expect(await namen()).toEqual([]);

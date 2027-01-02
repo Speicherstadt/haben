@@ -32,8 +32,9 @@ describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)"
       "Test im Zeitlimit": "failed",
       "Test danach": "passed",
       "läuft nicht": "skipped",
+      "Test nach beforeAll": "passed",
       "Test mit afterEach": "failed",
-      "Test nach den Hooks": "passed",
+      "Test nach afterEach": "passed",
     });
     expect(ergebnisse[0]?.failureMessages.join()).toContain("timed out in 100ms");
   }, 60_000);
@@ -49,6 +50,24 @@ describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)"
       await admin.end();
     }
   });
+
+  it("erkennt kurze Abfragen, die zwischen zwei Blicken beginnen und enden", async () => {
+    await recreateWorkerDatabase();
+    const sql = testClient(url, { max: 1 });
+    const ende = Date.now() + 2_000;
+    const kurzeAbfragen = (async () => {
+      while (Date.now() < ende) {
+        await sql`select 1`;
+        await new Promise((fertig) => setTimeout(fertig, 150));
+      }
+    })();
+    try {
+      expect(await waitUntilIdle(url, { quiet: 0.4, max: 1 })).toBe(false);
+    } finally {
+      await kurzeAbfragen;
+      await sql.end();
+    }
+  }, 30_000);
 
   it("gibt nach der Höchstdauer auf, solange eine Transaktion offen ist, und wartet sonst nur kurz", async () => {
     await recreateWorkerDatabase();
