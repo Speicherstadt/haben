@@ -20,7 +20,7 @@ Bei größeren Aufträgen rechnest du in Teilen ab: zuerst Abschlagsrechnungen, 
 
     Haben schlägt die offenen Abschlagsrechnungen des Angebots, sonst des Kunden zum Abzug vor; per Häkchen wählst du sie ab oder an. Unter **Positionen** steht die gesamte Leistung, die Abzüge setzt Haben je Abschlagsrechnung und Steuersatz darunter.
 
-    In der E-Rechnung im Format CII (ZUGFeRD, XRechnung CII) nennt das Feld für die vorausgegangene Rechnung (BT-25) nur die erste Abschlagsrechnung, mehr lässt das Format nicht zu. Alle stehen mit Nummer und Datum in den Positionen.
+Im XML stehen alle abgezogenen Abschlagsrechnungen mit Nummer und Datum in den Positionen. ZUGFeRD und XRechnung CII nennen im Rechnungskopf die erste davon, beim Storno die stornierte Schlussrechnung. XRechnung UBL nennt dort alle Bezugsrechnungen.
 
 ## Wann die Umsatzsteuer entsteht
 
