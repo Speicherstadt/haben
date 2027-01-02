@@ -93,15 +93,14 @@ export function keepLayout<L extends LineLayout>(
   if (!grouped) return keepInBlock(lines, kept);
   const blocks = subtotalBlocks(subtotalToAlternative(lines, kept), true).map((block) => keepInBlock(block, kept));
   const result: L[] = [];
-  const closeBefore = (next: readonly LineLayout[] | undefined): void => {
-    if (next?.length && result.length > 0 && needsSubtotalBetween(result, next)) result.push({ ...result.pop()!, subtotalAfter: true });
-  };
-  for (const remaining of blocks) {
-    closeBefore(remaining);
+  const [appended = []] = subtotalBlocks(following, true);
+  blocks.forEach((remaining, i) => {
+    // Angehängte Zeilen setzen den letzten Block fort, wenn ihn keine Zwischensumme und sie keine Überschrift trennt
+    const continued = i === blocks.length - 1 && !remaining.at(-1)?.subtotalAfter && !appended[0]?.heading?.trim();
+    const next = continued ? [...remaining, ...appended] : remaining;
+    if (next.length > 0 && result.length > 0 && needsSubtotalBetween(result, next)) result.push({ ...result.pop()!, subtotalAfter: true });
     result.push(...remaining);
-  }
-  // Bleibt vom letzten Block etwas, setzen angehängte Zeilen ihn fort
-  if (blocks.at(-1)?.length === 0) closeBefore(subtotalBlocks(following, true)[0]);
+  });
   return result;
 }
 

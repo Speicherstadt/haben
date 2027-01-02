@@ -187,6 +187,27 @@ describe("Gliederung nach einer Auswahl, gegliedert nummeriert", () => {
     expect(nachAuswahl(lines)).toEqual(["(Keller) A, groß =", "C"]);
   });
 
+  it("lässt die Zwischensumme einer bleibenden Hauptposition bei ihr", () => {
+    expect(nachAuswahl([pos("A", { heading: "Bad", subtotalAfter: true }), pos("A, groß", { kind: "alternative" })])).toEqual(["(Bad) A =", "A, groß"]);
+  });
+
+  it("gibt die Zwischensumme über eine weggefallene Alternative hinweg an die nächste bleibende", () => {
+    const lines = [weg("A", { heading: "Bad", subtotalAfter: true }), weg("A, mittel", { kind: "alternative" }), pos("A, groß", { kind: "alternative" })];
+    expect(nachAuswahl(lines)).toEqual(["(Bad) A, groß ="]);
+  });
+
+  it("hält die Zwischensumme angehängter Zeilen von dem frei, was vor dem weggefallenen Abschnitt stand", () => {
+    const lines = [pos("Anfahrt"), weg("Konzept", { heading: "Website", subtotalAfter: true })];
+    const schliesst = (following: LineLayout[], danach: typeof lines = []) =>
+      keepLayout([...lines, ...danach], (l) => l.kept, true, following).map((l) => l.subtotalAfter);
+    expect(schliesst([{}, { subtotalAfter: true }])).toEqual([true]);
+    expect(schliesst([{}, { heading: "Geräte", subtotalAfter: true }])).toEqual([false]);
+    // Auch wenn nach dem Abschnitt noch eine Position bleibt, die die angehängten Zeilen fortsetzen
+    expect(schliesst([{ subtotalAfter: true }], [pos("Reise")])).toEqual([true, false]);
+    expect(schliesst([{ heading: "Geräte", subtotalAfter: true }], [pos("Reise")])).toEqual([false, false]);
+    expect(schliesst([{}], [pos("Reise")])).toEqual([false, false]);
+  });
+
   it("zählt die Überschrift einer Alternative nicht als Abschnitt", () => {
     const lines = [pos("A", { heading: "Keller" }), weg("A, groß", { kind: "alternative", heading: "Variante", subtotalAfter: true })];
     expect(nachAuswahl(lines)).toEqual(["(Keller) A ="]);
