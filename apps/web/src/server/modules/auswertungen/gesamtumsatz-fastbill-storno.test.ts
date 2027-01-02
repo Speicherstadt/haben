@@ -45,11 +45,11 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: stornierte Rechnungen aus FastB
     await sql?.end();
   });
 
-  /** Archiviert die Belege wie der Umzug (fastbill.ts) */
-  async function archive(invoices: FbInvoice[]) {
-    const byId = new Map(invoices.map((i) => [String(i.INVOICE_ID), i]));
+  /** Archiviert die Belege wie der Umzug (fastbill.ts); `listed` ist, was FastBill bei diesem Abruf insgesamt nennt */
+  async function archive(invoices: FbInvoice[], listed = invoices) {
+    const byId = new Map(listed.map((i) => [String(i.INVOICE_ID), i]));
     for (const raw of invoices) {
-      const credits = invoices.filter((c) => c.TYPE === "credit" && c.REFERENCED_INVOICE_ID === raw.INVOICE_ID);
+      const credits = listed.filter((c) => c.TYPE === "credit" && c.REFERENCED_INVOICE_ID === raw.INVOICE_ID);
       const { voucher, payment } = mapFbInvoice(raw, byId.get(String(raw.REFERENCED_INVOICE_ID)), credits);
       const { lexofficeId, type, number, date, status, net, tax, gross } = voucher;
       const archived = { source: "fastbill", lexoffice_id: lexofficeId, type, number, date, net, tax, gross, raw: JSON.stringify(fbForArchive(raw)) };
@@ -73,6 +73,19 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: stornierte Rechnungen aus FastB
   ])("hält ein Storno %s im Folgejahr ungeklärt", async (_, invoices, labels) => {
     await archive(invoices);
     expect(await unclear(2026)).toEqual(labels);
+  });
+
+  it("hält eine Stornorechnung ungeklärt, wenn die Rechnung vor Zahlung und Storno archiviert wurde", async () => {
+    await archive([{ ...RECHNUNG, STATE: "unpaid", IS_CANCELED: "0" }]);
+    // Ein späterer Abruf überspringt die bekannte Rechnung: Die Archivkopie weiß nichts von der Zahlung
+    await archive([STORNO], [{ ...RECHNUNG, PAYMENTS: [ZAHLUNG] }, STORNO]);
+    expect(await unclear(2026)).toEqual(["G1"]);
+  });
+
+  it("hält zwei stornierte Rechnungen nicht für ein Paar, nur weil eine auf die Nummer der anderen verweist", async () => {
+    // REFERENCED_INVOICE_ID nennt bei einer Rechnung aus einem Angebot das Angebot
+    await archive([RECHNUNG, { ...RECHNUNG, INVOICE_ID: "3", INVOICE_NUMBER: "R3", REFERENCED_INVOICE_ID: "1" }]);
+    expect(await unclear(2026)).toEqual(["R1", "R3"]);
   });
 
   it("zeigt die Zahlung einer danach stornierten Rechnung im Jahr der Zahlung", async () => {
