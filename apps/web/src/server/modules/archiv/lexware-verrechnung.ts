@@ -21,7 +21,8 @@ export const creditOffsets = (row: Pick<OffsetRow, "payment">) =>
 export function offsetPairs<T extends OffsetRow>(rows: readonly T[]): { invoice: T; credit: T; date: string }[] {
   const invoices = new Map<unknown, T>(rows.filter((r) => r.source === "lexoffice").map((r) => [r.lexofficeId, r]));
   return rows.flatMap((credit) => {
-    if (credit.source !== "lexoffice") return [];
+    // Nur eine Gutschrift (negativ gespeichert): Auch eine Rechnung kann sich auf den Abschlag beziehen, in gleicher Höhe
+    if (credit.source !== "lexoffice" || credit.gross >= 0) return [];
     const related = (credit.relatedVouchers ?? []).flatMap((v) => invoices.get((v as { id?: unknown } | null)?.id) ?? []);
     const invoice = related.find((r) => creditOffsets(r).reduce((sum, i) => sum + Math.abs(i.amount), 0) === Math.abs(credit.gross));
     const date = invoice
