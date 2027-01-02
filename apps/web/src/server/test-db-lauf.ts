@@ -147,6 +147,8 @@ export const dropRun = (url: string, run: string): Promise<void> =>
 
 /** So lange bekommt ein Lauf, dessen Verbindung abbrach, um seine Sperre neu zu holen, bevor er als abgebrochen gilt */
 const GRACE_MS = 2_000;
+/** Abstand der Versuche, die Sperre neu zu holen; muss deutlich unter GRACE_MS liegen */
+const RETRY_MS = 200;
 
 /** Löscht die Datenbanken abgebrochener Läufe, deren Sperre niemand mehr hält */
 export const dropAbandonedRuns = (url: string): Promise<void> =>
@@ -186,13 +188,21 @@ export async function holdRun(url: string, run: string): Promise<() => Promise<v
         return;
       } catch {
         if (released) return;
-        await new Promise((resolve) => setTimeout(resolve, 200).unref());
+        await new Promise((resolve) => setTimeout(resolve, RETRY_MS).unref());
       }
     }
   };
   let released = false;
   // Ohne max_lifetime: null beendet der Treiber die Verbindung nach 30 bis 60 Minuten, und mit ihr die Sperre
-  const sql = postgres(adminUrl(url), { max: 1, max_lifetime: null, idle_timeout: 0, onnotice: () => {}, onclose: () => void lockAgain() });
+  // Ohne backoff wartet er nach jedem Fehlversuch länger, bis zu 20 Sekunden, und damit länger als GRACE_MS
+  const sql = postgres(adminUrl(url), {
+    max: 1,
+    max_lifetime: null,
+    idle_timeout: 0,
+    backoff: RETRY_MS / 1000,
+    onnotice: () => {},
+    onclose: () => void lockAgain(),
+  });
   const release = async () => {
     released = true;
     held = false;

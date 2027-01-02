@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
+import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -155,6 +156,40 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
       expect(await vorhanden()).toEqual(["a"]);
     } finally {
       await release();
+    }
+  }, 30_000);
+
+  it("hält einen Lauf nicht für abgebrochen, wenn der Server einige Sekunden weg war", async () => {
+    const ziel = new URL(url);
+    const verbindungen = new Set<Socket>();
+    let erreichbar = true;
+    const umweg = createServer((client) => {
+      if (!erreichbar) return client.destroy();
+      const server = connect(Number(ziel.port || 5432), ziel.hostname);
+      for (const [socket, gegenseite] of [
+        [client, server],
+        [server, client],
+      ] as const) {
+        verbindungen.add(socket);
+        socket.on("error", () => {}).on("close", () => gegenseite.destroy());
+        socket.pipe(gegenseite);
+      }
+    });
+    await once(umweg.listen(0, "127.0.0.1"), "listening");
+    const ueberUmweg = Object.assign(new URL(url), { hostname: "127.0.0.1", port: String((umweg.address() as AddressInfo).port) });
+    const release = await holdRun(ueberUmweg.toString(), run);
+    try {
+      await createTestDatabase(url, name("a"), { run });
+      erreichbar = false;
+      for (const socket of verbindungen) socket.destroy();
+      await new Promise((weiter) => setTimeout(weiter, 5_000));
+      erreichbar = true;
+      await dropAbandonedRuns(url);
+      expect(await vorhanden()).toEqual(["a"]);
+    } finally {
+      await release();
+      for (const socket of verbindungen) socket.destroy();
+      umweg.close();
     }
   }, 30_000);
 
