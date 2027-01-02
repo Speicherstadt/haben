@@ -19,15 +19,17 @@ const OPENAI_COMPATIBLE: TokenRates = { charsPerToken: 3, perImage: 1_600, answe
 const GPT = { charsPerToken: 2, answer: 5_000 };
 /**
  * Ein Bild zählt je angefangenem Feld von 32 × 32 Pixeln 1,2 Tokens (https://developers.openai.com/api/docs/guides/images-vision);
- * 1,3 deckt auch die angefangenen Felder am Rand.
+ * 1,3 deckt bei Seiten und Fotos auch die angefangenen Felder am Rand.
  */
 const GPT_TOKENS_PER_PIXEL = 1.3 / (32 * 32);
 /**
  * Auf so viele Felder verkleinert das Modell ein Bild, wenn die Anfrage wie hier kein `detail` nennt (gleiche Quelle). Ab
- * GPT-5.6 verkleinert es nicht mehr und lehnt größere Bilder ab.
+ * GPT-5.6 verkleinert es nicht mehr und lehnt größere Bilder ab; für GPT-6 nennt die Quelle nur gpt-6-astra.
  */
 const GPT_MAX_PATCHES: readonly (readonly [RegExp, number])[] = [
-  [/\bgpt-5\.[2-4]/i, 4_096],
+  // Auf 2.048 Pixel je Seite
+  [/\bgpt-5\.[23]/i, 4_096],
+  [/\bgpt-5\.4/i, 2_500],
   [/\bgpt-5\.5/i, 10_000],
   [/\bgpt-(5\.[6-9]|[6-9](?!\d))/i, 30_000],
 ];

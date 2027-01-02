@@ -144,14 +144,21 @@ describe("OpenAI-kompatibel: geschätzte Tokens", () => {
     return new Uint8Array(kopf);
   }
 
+  /** Liest einen Beleg aus; der Dienst gibt erst `antworten` zurück, dann eine ohne Felder */
+  async function senden(model: string, bytes: Uint8Array, kind: DocumentKind, antworten: Response[] = []) {
+    const tor = vi.fn(async (_tokens: number | null) => {});
+    const dienst = vi.fn(async (_adresse: unknown, _anfrage?: RequestInit) => antworten.shift() ?? Response.json(completion("keine Felder")));
+    const deps = { fetch: dienst as unknown as typeof fetch, pdfToImages: pdfToPageImages, pdfToText: pdfPageTexts };
+    await expect(extractWithOpenAiCompatible({ ...OPENAI, model }, bytes, kind, tor, null, deps)).rejects.toThrow("passt nicht zum Belegschema");
+    return { tor, body: (nr: number) => String(dienst.mock.calls[nr]![1]!.body) };
+  }
+
+  const ohneBilder = (body: string) => body.replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, "").length;
+
   /** Die geschätzten Tokens der ersten Anfrage und die Zeichen, die sie ohne ihre Bilder hat */
   async function anfrage(model: string, bytes: Uint8Array, kind: DocumentKind) {
-    const tor = vi.fn(async (_tokens: number | null) => {});
-    const senden = vi.fn(async (_adresse: unknown, _anfrage?: RequestInit) => Response.json(completion("keine Felder")));
-    const deps = { fetch: senden as unknown as typeof fetch, pdfToImages: pdfToPageImages, pdfToText: pdfPageTexts };
-    await expect(extractWithOpenAiCompatible({ ...OPENAI, model }, bytes, kind, tor, null, deps)).rejects.toThrow("passt nicht zum Belegschema");
-    const body = String(senden.mock.calls[0]![1]!.body);
-    return { tokens: tor.mock.calls[0]![0]!, zeichen: body.replace(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g, "").length };
+    const { tor, body } = await senden(model, bytes, kind);
+    return { tokens: tor.mock.calls[0]![0]!, zeichen: ohneBilder(body(0)) };
   }
 
   it.each(["qwen2.5vl:7b", "gpt-4o", "gpt-5.1", "gpt-5", "gpt-oss:20b", "gpt-35-turbo", "openai/gpt-4.1"])(
@@ -177,7 +184,7 @@ describe("OpenAI-kompatibel: geschätzte Tokens", () => {
     const { tokens } = await anfrage(model, bytes, "jpeg");
     const ohneBild = (await anfrage(model, foto(1, 1), "jpeg")).tokens;
     expect(tokens - ohneBild).toBeGreaterThanOrEqual(bild);
-    expect(tokens - ohneBild, "höchstens das Doppelte, sonst bremsen die Grenzen unnötig").toBeLessThan(2 * bild);
+    expect(tokens - ohneBild, "höchstens das Eineinhalbfache, sonst bremsen die Grenzen unnötig").toBeLessThan(1.5 * bild);
   });
 
   it.each(["gpt-5.2", "gpt-5.5", "gpt-6.3-astra"])("%s deckt jede Seite eines PDFs: A4 hat 36 × 50 Felder", async (model) => {
@@ -200,7 +207,33 @@ describe("OpenAI-kompatibel: geschätzte Tokens", () => {
 
   it("neueres GPT rechnet mit dem Höchstwert, wenn das Foto keine Maße nennt", async () => {
     const { tokens } = await anfrage("gpt-5.5", new Uint8Array([0xff, 0xd8, 0xff]), "jpeg");
-    expect(tokens).toBeGreaterThanOrEqual(12_000 + ANTWORT.sechzigZeilen);
+    const ohneBild = (await anfrage("gpt-5.5", foto(1, 1), "jpeg")).tokens;
+    expect(tokens - ohneBild).toBeGreaterThanOrEqual(12_000);
+  });
+
+  it("neueres GPT zählt ein WebP mit seinen Maßen", async () => {
+    const webp = (breite: number, hoehe: number) => {
+      const kopf = Buffer.alloc(40);
+      kopf.write("RIFF", 0, "latin1");
+      kopf.write("WEBPVP8X", 8, "latin1");
+      kopf.writeUIntLE(breite - 1, 24, 3);
+      kopf.writeUIntLE(hoehe - 1, 27, 3);
+      return new Uint8Array(kopf);
+    };
+    const [gross, klein] = [await anfrage("gpt-5.6-terra", webp(4_032, 3_024), "webp"), await anfrage("gpt-5.6-terra", webp(1, 1), "webp")];
+    expect(gross.tokens - klein.tokens).toBeGreaterThanOrEqual(14_364);
+    expect(gross.tokens - klein.tokens).toBeLessThan(1.5 * 14_364);
+  });
+
+  it("neueres GPT rechnet mit der größten Seite, auch wenn ein schmaler Bon davor liegt", () => {
+    expect(openAiRates("gpt-5.5", [200 * 1_600, 1_131 * 1_600]).perImage).toBeGreaterThanOrEqual(2_160);
+  });
+
+  it("neueres GPT zählt das Bild auch, wenn Haben ohne strukturierte Ausgabe noch einmal fragt", async () => {
+    const abgelehnt = Response.json({ error: { message: "response_format wird nicht unterstützt" } }, { status: 400 });
+    const { tor, body } = await senden("gpt-5.6-terra", foto(4_032, 3_024), "jpeg", [abgelehnt]);
+    expect(tor).toHaveBeenCalledTimes(2);
+    expect(tor.mock.calls[1]![0]! - ohneBilder(body(1)) / 2).toBeGreaterThanOrEqual(14_364 + ANTWORT.sechzigZeilen);
   });
 
   it("neueres GPT schätzt im reinen Textmodus ohne Bild", () => {
