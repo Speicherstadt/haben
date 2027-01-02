@@ -15,11 +15,12 @@ export async function anlagenZeilen(year: number, saldo: AnlagenSaldo, q: Db | T
   const privat = await withdrawalsForEuer(year, q);
   return [
     { posten: "AfA", journal: saldo((kr) => [ASSET_ACCOUNTS[kr].afa, ASSET_ACCOUNTS[kr].afaKfz]), quelle: afa.afa },
+    { posten: "AfA auf Schutzrechte", journal: saldo((kr) => [ASSET_ACCOUNTS[kr].afaImmateriell]), quelle: afa.afaImmateriell ?? 0 },
     { posten: "Sofortabschreibung GWG", journal: saldo((kr) => [ASSET_ACCOUNTS[kr].afaGwg]), quelle: afa.gwg },
     { posten: "Auflösung Sammelposten", journal: saldo((kr) => [ASSET_ACCOUNTS[kr].afaSammelposten]), quelle: afa.sammelposten },
     {
       posten: "Restbuchwert ausgeschiedener Anlagen",
-      journal: saldo((kr) => [ASSET_ACCOUNTS[kr].restbuchwert, ASSET_ACCOUNTS[kr].restbuchwertGewinn]),
+      journal: saldo((kr) => [ASSET_ACCOUNTS[kr].restbuchwert, ASSET_ACCOUNTS[kr].restbuchwertGewinn, ASSET_ACCOUNTS[kr].restbuchwertImmateriell]),
       quelle: afa.restbuchwert,
     },
     { posten: "Entnahme von Anlagen", journal: -saldo((kr) => Object.values(ASSET_ACCOUNTS[kr].entnahme)), quelle: privat.anlagenabgang },

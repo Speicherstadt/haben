@@ -18,6 +18,7 @@ Die Art der Anlage bestimmt die Konten und den Vorschlag für die Abschreibung. 
 | Büromöbel und Büroeinrichtung | linear, 13 Jahre | 0420 / 0650 | 4830 / 6220 |
 | Sonstige Betriebs- und Geschäftsausstattung | linear, Nutzungsdauer aus der Tabelle suchen oder eintragen | 0490 / 0690 | 4830 / 6220 |
 | Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot) | linear, Nutzungsdauer aus der Tabelle suchen oder eintragen | 0380 / 0560 | 4832 / 6222 |
+| Schutzrecht (Marke, Patent), nur gekauft | linear, Nutzungsdauer trägst du ein | 0020 / 0120 | 4822 / 6200 |
 
 Die Vorschläge für Fahrzeuge und Büromöbel stehen so in der amtlichen AfA-Tabelle; für Computer gilt sie [seit 2021 nicht mehr](#nutzungsdauer-aus-der-afa-tabelle).
 
@@ -63,6 +64,16 @@ Das sind bewegliche Transportmittel, die kein Pkw oder Lkw sind, etwa Anhänger,
 - **Nutzungsdauer:** suchst du für das einzelne Wirtschaftsgut [in der AfA-Tabelle](#nutzungsdauer-aus-der-afa-tabelle) (Anhänger 11 Jahre, Fahrräder 7 Jahre); die sechs Jahre für Pkw schlägt Haben hier nicht vor.
 - **Nur für die Art Fahrzeug** gibt es die Privatnutzung nach der Listenpreismethode und die AfA für Elektrofahrzeuge (§ 7 Abs. 2a EStG). Für Fahrräder und E-Bikes gibt es die [Umsatzsteuer auf die Privatnutzung](anlagen-fahrrad.md).
 - **Sonst wie jede Anlage:** Zugang, AfA, Abgang und Verkauf. In der Anlage AVEÜR stehen sie bei den übrigen beweglichen Wirtschaftsgütern, in der E-Bilanz unter „sonstige Transportmittel“.
+
+## Gewerbliche Schutzrechte
+
+Gemeint sind **gekaufte** Marken, Patente, Gebrauchsmuster und eingetragene Designs. Was du selbst geschaffen oder angemeldet hast, darfst du nicht aktivieren ([§ 5 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__5.html)); die Gebühren sind eine Ausgabe im Jahr der Zahlung.
+
+- **Nur linear:** Degressive AfA, GWG, Sammelposten, Sonder-AfA und [Investitionsabzugsbetrag](anlagen-iab.md) gelten nur für bewegliche Wirtschaftsgüter.
+- **Nutzungsdauer:** Die AfA-Tabelle nennt keine. Trag ein, wie lange du das Recht voraussichtlich nutzt, und kläre das mit der Steuerberatung.
+- **Auswertungen:** In der EÜR eine eigene AfA-Zeile, in der AVEÜR der Abschnitt „Immaterielle Wirtschaftsgüter“, in der E-Bilanz die immateriellen Vermögensgegenstände.
+- **Abgang:** [Restbuchwert und Verkauf](anlagen-abgang.md#schutzrechte). Eine Entnahme bildet Haben nicht ab.
+- **Kauf im Ausland:** Bei Steuerschuld nach § 13b UStG lässt sich der Beleg nicht als Anlagegut buchen.
 
 ## Erinnerungswert
 

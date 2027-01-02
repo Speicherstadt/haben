@@ -1,4 +1,4 @@
-import { AFA_NR_COMPUTER, AFA_TABELLE, type AfaEintrag, ASSET_KINDS, ASSET_METHODS, type AssetKind } from "@haben/core";
+import { AFA_NR_COMPUTER, AFA_TABELLE, type AfaEintrag, ASSET_KINDS, ASSET_METHODS, type AssetKind, istImmateriell } from "@haben/core";
 import { type ReactNode, useRef, useState } from "react";
 import { COMBOBOX_LIMIT, normalize, searchOptions, type SearchResult } from "../lib/combobox.ts";
 import { parseUsefulLifeMonths } from "../lib/format.ts";
@@ -89,7 +89,12 @@ function FeldMitSuche({ kind, years, onYears, error, disabled = false }: Nutzung
 
   return (
     <>
-      <Field label="Nutzungsdauer in Jahren" error={error}>
+      <Field
+        label="Nutzungsdauer in Jahren"
+        error={error}
+        // Für Rechte nennt die AfA-Tabelle nichts: Statt der Suche steht, woher die Jahre kommen
+        hint={istImmateriell(kind) ? "Nur für gekaufte Rechte: wie lange du es voraussichtlich nutzt. Im Zweifel mit der Steuerberatung klären." : undefined}
+      >
         {(control) => (
           <input
             {...control}
@@ -104,7 +109,7 @@ function FeldMitSuche({ kind, years, onYears, error, disabled = false }: Nutzung
           />
         )}
       </Field>
-      {!disabled && (
+      {!disabled && !istImmateriell(kind) && (
         <Field
           label="Eintrag in der AfA-Tabelle"
           style={{ gridColumn: "1 / -1" }}

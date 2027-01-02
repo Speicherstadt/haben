@@ -6,6 +6,7 @@ import {
   iabAbgangZuFrueh,
   iabAbzug,
   iabAnlagenbasis,
+  istImmateriell,
   nutztHandelsplan,
   wirtschaftsjahrNummer,
   wirtschaftsjahrZu,
@@ -164,6 +165,8 @@ export async function iabErfassen(actor: string, input: z.input<typeof iabErfass
 async function iabAnlage(tx: Tx, assetId: string, kapitalgesellschaft: boolean) {
   const [asset] = await withAdditions(tx, await tx.select().from(schema.assets).where(eq(schema.assets.id, assetId)).for("update"));
   if (!asset) throw new IabError("Die Anlage wurde nicht gefunden.");
+  // § 7g Abs. 1 Satz 1 EStG: nur abnutzbare bewegliche Wirtschaftsgüter
+  if (istImmateriell(asset.kind)) throw new IabError("Einen Investitionsabzugsbetrag gibt es nur für bewegliche Wirtschaftsgüter, nicht für ein Schutzrecht.");
   const [gebucht] = await tx
     .select({ id: schema.assetDepreciations.id })
     .from(schema.assetDepreciations)

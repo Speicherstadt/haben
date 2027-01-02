@@ -27,6 +27,7 @@ const FESTE_ZEILEN: Record<FesteZeile, PlanKostenart | null> = {
   schuldzinsenAnlage: "zinsaufwand",
   kursverluste: "neutralAufwand",
   afa: "abschreibungen",
+  afaImmateriell: "abschreibungen",
   sonderAfa: "abschreibungen",
   gwg: "abschreibungen",
   sammelposten: "abschreibungen",

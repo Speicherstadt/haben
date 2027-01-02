@@ -14,6 +14,8 @@ const IS = "is.netIncome.regular.operatingTC";
 const OC = `${IS}.otherCost`;
 const DEPR = `${IS}.deprAmort.fixAss.tan`;
 const EQUIPM = "bs.ass.fixAss.tan.otherEquipm";
+// Entgeltlich erworbene gewerbliche Schutzrechte (§ 266 Abs. 2 A.I.2 HGB)
+const SCHUTZRECHTE = "bs.ass.fixAss.intan.concessionBrands.tradeMarks";
 
 export function anlagenKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel][] {
   const anlagen = ASSET_ACCOUNTS[kontenrahmen];
@@ -23,6 +25,9 @@ export function anlagenKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel]
     [anlagen.anlage.buero, [`${EQUIPM}.office`]],
     [anlagen.anlage.sonstiges, [`${EQUIPM}.otherbga`]],
     [anlagen.anlage.transport, [`${EQUIPM}.otherTransportMeans`]],
+    [anlagen.anlage.schutzrecht, [SCHUTZRECHTE]],
+    [anlagen.afaImmateriell, [`${IS}.deprAmort.fixAss.otherIntan`]],
+    [anlagen.restbuchwertImmateriell, [`${OC}.disposFixAss.bookValue.intan`]],
     [anlagen.gwg, [`${EQUIPM}.gwg`]],
     [anlagen.sammelposten, [`${EQUIPM}.gwgsammelposten`]],
     [anlagen.afa, [`${DEPR}.other`]],
@@ -30,6 +35,9 @@ export function anlagenKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel]
     [anlagen.afaGwg, [`${DEPR}.lowValueAs`]],
     [anlagen.afaSammelposten, [`${DEPR}.lowValueAsCollItem`]],
     [anlagen.restbuchwert, [`${OC}.disposFixAss.bookValue.tan.other`]],
+    // Die Umbuchung des Verkaufs eines Schutzrechts beim Abschluss (docs/anlagen-abgang.md)
+    [anlagen.verkaufImmateriell.gewinn, [`${IS}.otherOpRevenue.disposFixAss.sale.intan`]],
+    [anlagen.verkaufImmateriell.verlust, [`${OC}.disposFixAss.sale.intan`]],
     ...Object.values(anlagen.verkauf).map((k): [string, EbilanzZiel] => [k, [`${IS}.otherOpRevenue.disposFixAss.sale.tan.other`]]),
     ...Object.values(anlagen.verkaufVerlust).map((k): [string, EbilanzZiel] => [k, [`${OC}.disposFixAss.sale.tan.other`]]),
   ];

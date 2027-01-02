@@ -157,6 +157,7 @@ const FESTE_ZEILEN: Partial<Record<EuerLineKey, Form43Zeile>> = {
   schuldzinsenAnlage: "sonstigeAufwendungen",
   kursverluste: "sonstigeAufwendungen",
   afa: "abschreibungen",
+  afaImmateriell: "abschreibungen",
   sonderAfa: "abschreibungen",
   gwg: "abschreibungen",
   sammelposten: "abschreibungen",

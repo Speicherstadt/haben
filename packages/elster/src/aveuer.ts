@@ -10,7 +10,7 @@ import { zeichenErsetzen } from "./zeichensatz.ts";
 export type AveuerGruppe = "kfz" | "buero" | "andere";
 
 export interface AveuerAnlage {
-  gruppe: AveuerGruppe | "sammelposten";
+  gruppe: AveuerGruppe | "sammelposten" | "immateriell";
   bezeichnung: string;
   /** ISO-Datum */
   anschaffung: string;
@@ -78,6 +78,45 @@ const AVEUER_GRUPPEN: Record<
     sum: { ak: "E6007353", bwBeginn: "E6007355", sonderAfa: "E6007359", afa: "E6007361", abgang: "E6007363", bwEnde: "E6007365" },
   },
 };
+
+/**
+ * Immaterielle Wirtschaftsgüter, einzeln und als Summe; null ohne solche. Feldkennungen mit ERiC 45.2.6.0 geprüft
+ * (Veranlagungszeiträume 2023 bis 2026). Zugänge stehen wie bei den beweglichen im Buchwert zu Beginn.
+ */
+function immaterielle(anlagen: AveuerAnlage[], year: number): XmlNode | null {
+  const list = anlagen.filter((a) => a.gruppe === "immateriell");
+  if (list.length === 0) return null;
+  return [
+    "Immaterielle_WG",
+    [
+      ...list.map(
+        (a): XmlNode => [
+          "Einz",
+          [
+            ["E6007244", zeichenErsetzen(a.bezeichnung, 100)],
+            // Das Anschaffungsdatum kennt die AVEÜR hier erst ab 2025
+            year >= 2025 ? ["E6007258", germanDate(a.anschaffung)] : null,
+            ["E6007245", elsterDecimal(a.anschaffungskosten)],
+            ["E6007246", elsterDecimal(a.buchwertBeginn)],
+            ["E6007248", amount(a.afa)],
+            ["E6007249", amount(a.abgang)],
+            ["E6007250", elsterDecimal(a.buchwertEnde)],
+          ],
+        ],
+      ),
+      [
+        "Sum",
+        [
+          ["E6007224", elsterDecimal(sum(list, "anschaffungskosten"))],
+          ["E6007225", amount(sum(list, "buchwertBeginn"))],
+          ["E6007227", amount(sum(list, "afa"))],
+          ["E6007228", amount(sum(list, "abgang"))],
+          ["E6007229", elsterDecimal(sum(list, "buchwertEnde"))],
+        ],
+      ],
+    ],
+  ];
+}
 
 /** Sammelposten des Jahres und der vier Vorjahre: Kontext und Felder (AK, Buchwert Beginn, Auflösung, Buchwert Ende) */
 const SAMMELPOSTEN_VORJAHRE = [
@@ -180,7 +219,7 @@ function sammelposten(year: number, sammel: AveuerAnlage[]): XmlNode[] {
 /** Anlage AVEÜR; null ohne Anlagen */
 export function aveuer(year: number, anlagen: AveuerAnlage[]): XmlNode | null {
   const beweglich = (["kfz", "buero", "andere"] as const).map((gruppe) => beweglicheGruppe(gruppe, anlagen, year));
-  const beweglicheAnlagen = anlagen.filter((a) => a.gruppe !== "sammelposten");
+  const beweglicheAnlagen = anlagen.filter((a) => a.gruppe !== "sammelposten" && a.gruppe !== "immateriell");
   const afaBeweglich = sum(beweglicheAnlagen, "afa");
   const sonderAfa = sum(beweglicheAnlagen, "sonderAfa");
 
@@ -188,10 +227,12 @@ export function aveuer(year: number, anlagen: AveuerAnlage[]): XmlNode | null {
   const sammelNodes = sammelposten(year, sammel);
   const sammelAfa = sum(sammel, "afa");
 
-  if (beweglich.every((n) => n === null) && sammelNodes.length === 0) return null;
+  const immateriell = immaterielle(anlagen, year);
+  if (beweglich.every((n) => n === null) && sammelNodes.length === 0 && !immateriell) return null;
   return [
     "AVEUER",
     [
+      immateriell,
       [
         "Bewegliche_WG",
         [

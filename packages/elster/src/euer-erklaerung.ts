@@ -156,6 +156,7 @@ function bausAfa(f: EuerFigures): XmlNode {
   return [
     "AfA",
     [
+      [kz("afaImmateriell"), amount(f.afaImmateriell)],
       [kz("afaBeweglich"), amount(f.afaBeweglich)],
       [kz("sonderAfa"), amount(f.sonderAfa)],
       sumNode("Herabsetzung_P7g", kz("iabHerabsetzung"), f.iabHerabsetzung),

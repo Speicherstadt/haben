@@ -1,3 +1,4 @@
+import { ASSET_ACCOUNTS } from "./afa-konten.ts";
 import { datumDeutsch } from "./period.ts";
 import { AssetError, linearSpecialSchedule, specialDepreciationIssues, type SpecialDepreciationAmount } from "./afa-sonder.ts";
 import { DEGRESSIVE_PERIODS_TEXT, formatDegressiveRate, isElektroDate, MEMO_VALUE, maxDegressiveRate } from "./afa-methoden.ts";
@@ -9,7 +10,8 @@ import { MONTHS } from "./period.ts";
 import type { Kontenrahmen } from "./posting.ts";
 
 /**
- * Abschreibung beweglicher Wirtschaftsgüter (§ 7 Abs. 1, 2, 2a und 3, § 6 Abs. 2 und 2a EStG).
+ * Abschreibung beweglicher Wirtschaftsgüter (§ 7 Abs. 1, 2, 2a und 3, § 6 Abs. 2 und 2a EStG) und gekaufter
+ * gewerblicher Schutzrechte (immateriell, nur linear, § 7 Abs. 1 EStG).
  * - linear: monatsgenau ab dem Monat der Anschaffung, über die Nutzungsdauer
  * - degressiv: fester Satz vom Restbuchwert, im Anschaffungsjahr zeitanteilig (§ 7 Abs. 2 Satz 3 i. V. m. Abs. 1
  *   Satz 4 EStG), Wechsel zur linearen AfA, sobald diese höher ist (§ 7 Abs. 3 EStG)
@@ -46,118 +48,26 @@ export const ASSET_KINDS = {
   // DATEV „Sonstige Transportmittel“ (#312), etwa Anhänger, Lastenrad, Boot, Gabelstapler. Die Nutzungsdauer kommt aus
   // der AfA-Tabelle des einzelnen Wirtschaftsguts; Pkw-Nutzungsdauer, Privatnutzung und Elektro-AfA gelten nicht
   transport: { label: "Sonstige Transportmittel (z. B. Anhänger, Lastenrad, Boot)", usefulLifeYears: null, method: "linear" },
+  // Nur entgeltlich erworbene: Selbst geschaffene und selbst angemeldete dürfen nicht aktiviert werden (§ 5 Abs. 2 EStG).
+  // Die Nutzungsdauer hängt am einzelnen Recht, es gibt keinen Vorschlag
+  schutzrecht: { label: "Schutzrecht (Marke, Patent)", usefulLifeYears: null, method: "linear" },
 } as const satisfies Record<string, { label: string; usefulLifeYears: number | null; method: AssetMethod }>;
 
 export type AssetKind = keyof typeof ASSET_KINDS;
 export const ASSET_KIND_KEYS = Object.keys(ASSET_KINDS) as [AssetKind, ...AssetKind[]];
 
+/**
+ * Immaterielles Wirtschaftsgut: nicht beweglich, also weder degressive AfA, GWG, Sammelposten, Sonder-AfA noch IAB
+ * (§ 6 Abs. 2 und 2a, § 7 Abs. 2, § 7g EStG gelten nur für bewegliche Wirtschaftsgüter)
+ */
+export const istImmateriell = (kind: AssetKind | undefined): boolean => kind === "schutzrecht";
+
+export { ASSET_ACCOUNT_NAMES, ASSET_ACCOUNTS } from "./afa-konten.ts";
+
 /** Grenzen netto in Cent, auch ohne Vorsteuerabzug */
 export const GWG_LIMIT: Cents = 80_000;
 export const SAMMELPOSTEN_MIN: Cents = 25_001;
 export const SAMMELPOSTEN_MAX: Cents = 100_000;
-
-/** Konten für Anlagen und Abschreibungen. Vor dem Echtbetrieb mit dem Steuerberater abgleichen. */
-export const ASSET_ACCOUNTS = {
-  SKR03: {
-    // DATEV-Kontenrahmen SKR03 2026: 0380 „Sonstige Transportmittel“ in der Gruppe der Fahrzeuge neben 0320 Pkw und 0350 Lkw
-    anlage: { kfz: "0320", edv: "0420", buero: "0420", sonstiges: "0490", transport: "0380" },
-    gwg: "0480",
-    sammelposten: "0485",
-    afa: "4830",
-    afaKfz: "4832",
-    sonderAfa: "4851",
-    sonderAfaKfz: "4852",
-    // DATEV-Dokument 1000182: AHK-Kuerzung nach § 7g Abs. 2, getrennt nach Kfz.
-    iabHerabsetzung: "4853",
-    iabHerabsetzungKfz: "4854",
-    afaGwg: "4855",
-    afaSammelposten: "4862",
-    // DATEV 2026: Anlagenabgänge Sachanlagen, Restbuchwert bei Buchverlust (2310) bzw. Buchgewinn (2315); ohne Erlös
-    // (Verschrottung, Verkauf per Rechnung) bucht Haben 2310, bei einer Entnahme entscheidet der Entnahmewert (afa-entnahme.ts)
-    restbuchwert: "2310",
-    restbuchwertGewinn: "2315",
-    // Entnahme (#1970): „Erlöse aus Verkäufen Sachanlagevermögen“ mit bzw. ohne 19 % USt, bei Buchgewinn bzw. Buchverlust
-    entnahme: { mitUstGewinn: "8820", mitUstVerlust: "8801", ohneUstGewinn: "8829", ohneUstVerlust: "8800" },
-    // Verkauf per Rechnung (#2022): „Erlöse aus Verkäufen Sachanlagevermögen“ je Steuer der Rechnung, bei Buchgewinn (das
-    // bucht Haben) bzw. Buchverlust (DATEV-Kontenrahmen 2026); 19 % USt, steuerfrei § 4 Nr. 1a bzw. 1b UStG, sonst ohne USt
-    verkauf: { ust19: "8820", ausfuhr: "8827", igLieferung: "8828", sonstige: "8829" },
-    verkaufVerlust: { ust19: "8801", ausfuhr: "8807", igLieferung: "8808", sonstige: "8800" },
-  },
-  SKR04: {
-    // DATEV-Kontenrahmen SKR04 2026: 0560 „Sonstige Transportmittel“ neben 0520 Pkw und 0540 Lkw
-    anlage: { kfz: "0520", edv: "0650", buero: "0650", sonstiges: "0690", transport: "0560" },
-    gwg: "0670",
-    sammelposten: "0675",
-    afa: "6220",
-    afaKfz: "6222",
-    sonderAfa: "6241",
-    sonderAfaKfz: "6242",
-    iabHerabsetzung: "6243",
-    iabHerabsetzungKfz: "6244",
-    afaGwg: "6260",
-    afaSammelposten: "6264",
-    restbuchwert: "6895",
-    restbuchwertGewinn: "4855",
-    entnahme: { mitUstGewinn: "4845", mitUstVerlust: "6885", ohneUstGewinn: "4849", ohneUstVerlust: "6889" },
-    verkauf: { ust19: "4845", ausfuhr: "4844", igLieferung: "4848", sonstige: "4849" },
-    verkaufVerlust: { ust19: "6885", ausfuhr: "6884", igLieferung: "6888", sonstige: "6889" },
-  },
-} as const;
-
-export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
-  SKR03: {
-    "0320": "Pkw",
-    "0380": "Sonstige Transportmittel",
-    "0420": "Büroeinrichtung",
-    "0480": "Geringwertige Wirtschaftsgüter",
-    "0485": "Wirtschaftsgüter Sammelposten",
-    "0490": "Sonstige Betriebs- und Geschäftsausstattung",
-    "2310": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchverlust)",
-    "2315": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchgewinn)",
-    "4830": "Abschreibungen auf Sachanlagen",
-    "4832": "Abschreibungen auf Kfz",
-    "4851": "Sonderabschreibungen nach § 7g EStG",
-    "4852": "Sonderabschreibungen auf Kfz nach § 7g EStG",
-    "4853": "Herabsetzung der Anschaffungskosten nach § 7g EStG",
-    "4854": "Herabsetzung der Anschaffungskosten nach § 7g EStG für Kfz",
-    "4855": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
-    "4862": "Abschreibungen auf den Sammelposten",
-    "8800": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchverlust)",
-    "8801": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchverlust)",
-    "8807": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchverlust)",
-    "8808": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchverlust)",
-    "8820": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchgewinn)",
-    "8827": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchgewinn)",
-    "8828": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchgewinn)",
-    "8829": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn)",
-  },
-  SKR04: {
-    "0520": "Pkw",
-    "0560": "Sonstige Transportmittel",
-    "0650": "Büroeinrichtung",
-    "0670": "Geringwertige Wirtschaftsgüter",
-    "0675": "Wirtschaftsgüter Sammelposten",
-    "0690": "Sonstige Betriebs- und Geschäftsausstattung",
-    "4844": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchgewinn)",
-    "4845": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchgewinn)",
-    "4848": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchgewinn)",
-    "4849": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn)",
-    "4855": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchgewinn)",
-    "6220": "Abschreibungen auf Sachanlagen",
-    "6222": "Abschreibungen auf Kfz",
-    "6241": "Sonderabschreibungen nach § 7g EStG",
-    "6242": "Sonderabschreibungen auf Kfz nach § 7g EStG",
-    "6243": "Herabsetzung der Anschaffungskosten nach § 7g EStG",
-    "6244": "Herabsetzung der Anschaffungskosten nach § 7g EStG für Kfz",
-    "6260": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
-    "6264": "Abschreibungen auf den Sammelposten",
-    "6884": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchverlust)",
-    "6885": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchverlust)",
-    "6888": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchverlust)",
-    "6889": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchverlust)",
-    "6895": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchverlust)",
-  },
-};
 
 /** Anlagekonto, auf das die Anschaffung gebucht wird */
 export function assetAccount(kind: AssetKind, method: AssetMethod, kontenrahmen: Kontenrahmen): string {
@@ -172,6 +82,7 @@ export function depreciationAccount(kind: AssetKind, method: AssetMethod, konten
   const accounts = ASSET_ACCOUNTS[kontenrahmen];
   if (method === "gwg") return accounts.afaGwg;
   if (method === "sammelposten") return accounts.afaSammelposten;
+  if (istImmateriell(kind)) return accounts.afaImmateriell;
   // „Abschreibungen auf Fahrzeuge“ (DATEV 4832/6222) auch für sonstige Transportmittel; 4830/6220 gilt „ohne AfA auf Fahrzeuge“
   return kind === "kfz" || kind === "transport" ? accounts.afaKfz : accounts.afa;
 }
@@ -286,6 +197,10 @@ export function assetIssues(eingabe: ScheduleAsset): string[] {
 /** Voraussetzungen von degressiver AfA, Elektrofahrzeug und Erinnerungswert */
 function methodIssues(asset: ScheduleAsset): string[] {
   const issues: string[] = [];
+  if (istImmateriell(asset.kind)) {
+    if (asset.method !== "linear") issues.push("Gewerbliche Schutzrechte werden nur linear abgeschrieben");
+    if (asset.specialDepreciation?.length) issues.push("Sonder-AfA nach § 7g EStG nur für bewegliche Wirtschaftsgüter");
+  }
   if (asset.method === "degressiv" && asset.usefulLifeMonths) {
     const max = maxDegressiveRate(asset.acquisitionDate, asset.usefulLifeMonths);
     if (max === null) issues.push(`Degressive AfA nur bei Anschaffung vom ${DEGRESSIVE_PERIODS_TEXT} (§ 7 Abs. 2 EStG)`);

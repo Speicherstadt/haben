@@ -14,6 +14,7 @@ import {
   type Cents,
   type PrivateUse,
   iabAbgangZuFrueh,
+  istImmateriell,
   nutztHandelsplan,
 } from "@haben/core";
 import { asc, eq, inArray } from "drizzle-orm";
@@ -227,7 +228,7 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
     disposalWithdrawal: input.disposalWithdrawal ?? null,
     account: assetAccount(input.kind, input.method, company.kontenrahmen),
   };
-  const withdrawal = withdrawalProblem({ disposalDate: input.disposalDate, disposalWithdrawal: values.disposalWithdrawal }, company.rechtsform);
+  const withdrawal = withdrawalProblem(values, company.rechtsform);
   if (withdrawal) throw new AssetUserError(withdrawal);
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);
@@ -305,6 +306,10 @@ export async function updateAsset(actor: string, id: string, input: z.infer<type
       next.specialDepreciation = amounts;
     }
     const iab = (await iabHerabsetzungen([id], tx)).get(id);
+    // § 7g Abs. 1 EStG: nur bewegliche Wirtschaftsgüter
+    if (iab !== undefined && istImmateriell(next.kind)) {
+      throw new AssetUserError("Einen Investitionsabzugsbetrag gibt es nur für bewegliche Wirtschaftsgüter. Nimm zuerst die IAB-Zuordnung zurück.");
+    }
     if (iab !== undefined && iabAbgangZuFrueh(next.acquisitionDate, next.disposalDate, company.wirtschaftsjahrBeginn)) {
       throw new AssetUserError("Nimm vor einem Abgang innerhalb der Nutzungsfrist zuerst die IAB-Zuordnung zurück.");
     }

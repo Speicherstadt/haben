@@ -27,7 +27,7 @@ export const ASSET_FIELDS = [
   {
     key: "kind",
     label: "Art",
-    hint: "Fahrzeug, Computer, Büromöbel oder Sonstiges; leer = Sonstiges",
+    hint: "Fahrzeug, Computer, Büromöbel, Schutzrecht oder Sonstiges; leer = Sonstiges",
     aliases: ["Art", "Anlagenart", "Kategorie", "Anlagenklasse", "Anlagengruppe", "Gruppe"],
   },
   {
@@ -99,6 +99,9 @@ export interface AssetRow {
 }
 
 const KIND_PATTERNS: [RegExp, AssetKind][] = [
+  // Zuerst: „Patent für eine Maschine“ ist ein Schutzrecht, keine Ausstattung
+  // „Marke“ nur allein: In „Marke VW Pkw“ ist der Hersteller gemeint
+  [/schutzrecht|^marken?$|(wort|bild)-?marke|marken(recht|zeichen)|(^|[\s-])patente?($|\s)|gebrauchsmuster|eingetragenes design/, "schutzrecht"],
   // Vor „sonstig“ und „fahrzeug“: „Sonstige Transportmittel“ ist eine eigene Art (#312); ein Transporter bleibt ein Fahrzeug
   [/^transport$|transportmittel|anhänger|anhaenger|lastenrad/, "transport"],
   [/^kfz$|fahrzeug|pkw|lkw|auto|motorrad|transporter/, "kfz"],
@@ -118,7 +121,7 @@ function parseKind(raw: string): Parsed<AssetKind> {
   const match = assetKindFromText(raw);
   return match
     ? { ok: true, value: match }
-    : { ok: false, error: `Art: „${raw}“; möglich sind Fahrzeug, Computer, Büromöbel, Sonstige Transportmittel und Sonstiges` };
+    : { ok: false, error: `Art: „${raw}“; möglich sind Fahrzeug, Computer, Büromöbel, Sonstige Transportmittel, Schutzrecht und Sonstiges` };
 }
 
 function parseMethod(raw: string, kind: AssetKind): Parsed<AssetMethod> {

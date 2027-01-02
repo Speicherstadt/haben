@@ -1,4 +1,4 @@
-import { ASSET_KINDS, type AssetKind, type AssetMethod, type AssetWithdrawal, type PrivateUse } from "@haben/core";
+import { ASSET_KINDS, istImmateriell, type AssetKind, type AssetMethod, type AssetWithdrawal, type PrivateUse } from "@haben/core";
 import { useState, type FormEvent } from "react";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
@@ -145,7 +145,7 @@ export function AssetForm({
           lifeMonths={lifeMonths}
         />
         {/* Entnahme wie Privatnutzung nur im Einzelunternehmen; in GmbH und UG wäre sie eine verdeckte Gewinnausschüttung */}
-        <AssetDisposal v={v} set={set} error={error} locked={disposalLocked} withdrawalAvailable={privateUseAvailable} />
+        <AssetDisposal v={v} set={set} error={error} locked={disposalLocked} withdrawalAvailable={privateUseAvailable && !istImmateriell(v.kind)} />
 
         {privateUseShown({ kind: v.kind, available: privateUseAvailable, locked: privateUseLocked, used: v.privateUsed }) && (
           <section className="form-section" aria-labelledby="asset-private-use">

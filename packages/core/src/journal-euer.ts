@@ -181,10 +181,11 @@ function kontoZuordnung(
   // Das GWG-Konto ist bei einer Anlage Anlagevermögen, bei einem Beleg die Kategorie „Hardware“ (unten)
   if ((herkunft === "asset" || herkunft === "anlage") && account === anlage.gwg) return null;
   if (account === anlage.afa || account === anlage.afaKfz) return "afa";
+  if (account === anlage.afaImmateriell) return "afaImmateriell";
   if (account === anlage.sonderAfa || account === anlage.sonderAfaKfz) return "sonderAfa";
   if (account === anlage.afaGwg) return "gwg";
   if (account === anlage.afaSammelposten) return "sammelposten";
-  if (account === anlage.restbuchwert || account === anlage.restbuchwertGewinn) return "restbuchwert";
+  if ([anlage.restbuchwert, anlage.restbuchwertGewinn, anlage.restbuchwertImmateriell].includes(account as never)) return "restbuchwert";
   // Steuerzahlungen und Nebenleistungen
   if (abziehbareNebenleistungen(kontenrahmen).includes(account)) return "steuerNebenleistungen";
   if (account === steuer.gewst || account === steuer.gewstVorjahre || nichtAbziehbareNebenleistungen(kontenrahmen).includes(account)) return "nichtAbziehbar";

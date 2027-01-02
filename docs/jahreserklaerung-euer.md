@@ -47,7 +47,7 @@ Summen und Gewinn können von den Auswertungen abweichen, etwa um die ausgeschlo
 
 | Kategorie in Haben | Zeile der Anlage EÜR |
 | --- | --- |
-| AfA aus dem Anlagenverzeichnis, linear, degressiv und für Elektrofahrzeuge (§ 7 Abs. 2a EStG) sowie Sonder-AfA nach § 7g EStG | AfA auf bewegliche Wirtschaftsgüter, Sonderabschreibungen nach § 7g EStG, Auflösung Sammelposten, Restbuchwert ausgeschiedener Anlagen |
+| AfA aus dem Anlagenverzeichnis, linear, degressiv und für Elektrofahrzeuge (§ 7 Abs. 2a EStG) sowie Sonder-AfA nach § 7g EStG | AfA auf immaterielle Wirtschaftsgüter ([Schutzrechte](anlagen-abschreibung.md#gewerbliche-schutzrechte)), AfA auf bewegliche Wirtschaftsgüter, Sonderabschreibungen nach § 7g EStG, Auflösung Sammelposten, Restbuchwert ausgeschiedener Anlagen |
 | [Pauschale](pauschalen-homeoffice.md): Homeoffice-Tage | Tagespauschale für die Arbeit in der Wohnung (Kz E6006405 ab 2024, für 2023 in E6003101; [mit Arbeitszimmer](#tagespauschale-und-arbeitszimmer)) |
 | [Pauschale](pauschalen-fahrten.md): Fahrten mit dem Privatfahrzeug | Fahrtkosten für nicht zum Betriebsvermögen gehörende Fahrzeuge (Nutzungseinlage) |
 | [Pauschale](pauschalen-verpflegung.md): Verpflegungsmehraufwand | Verpflegungsmehraufwendungen (beschränkt abziehbar) |
@@ -115,7 +115,7 @@ Ein Storno mindert die Seite der ursprünglichen Buchung. Überwiegen in einem J
 
 Das Anlagenverzeichnis listet jede Anlage mit Bezeichnung, Anschaffungsdatum, Anschaffungskosten, Buchwert zu Beginn, AfA, Abgang und Buchwert am Ende:
 
-- gruppiert nach Kraftfahrzeugen, Büroeinrichtung und anderen beweglichen Wirtschaftsgütern; Sammelposten je Jahrgang, ohne geringwertige Wirtschaftsgüter,
+- gruppiert nach immateriellen Wirtschaftsgütern, Kraftfahrzeugen, Büroeinrichtung und anderen beweglichen Wirtschaftsgütern; Sammelposten je Jahrgang, ohne geringwertige Wirtschaftsgüter,
 - im Jahr angeschaffte Anlagen mit den Anschaffungskosten im Buchwert zu Beginn,
 - degressive AfA und die Staffel für Elektrofahrzeuge in der Spalte AfA (§ 7 Abs. 2 und 2a EStG), die [Sonder-AfA nach § 7g EStG](anlagen-iab.md#sonder-afa-nach--7g-estg) in der Spalte Sonderabschreibungen,
 - ab 2025 je Kraftfahrzeug der Antrieb: Mit AfA nach § 7 Abs. 2a oder erfasstem Elektro- oder Hybridantrieb meldet Haben ein Elektrofahrzeug,

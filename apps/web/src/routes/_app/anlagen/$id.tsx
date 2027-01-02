@@ -1,6 +1,7 @@
 import { tabTitel } from "../../../lib/tab-titel.ts";
 import {
   ASSET_KINDS,
+  istImmateriell,
   ASSET_METHODS,
   formatDecimal,
   formatEuro,
@@ -86,7 +87,7 @@ function AssetPage() {
                   : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
             </p>
           )}
-          {(asset.method === "linear" || asset.method === "degressiv") && (
+          {(asset.method === "linear" || asset.method === "degressiv") && !istImmateriell(asset.kind) && (
             <SpecialDepreciationForm
               key={`${asset.id}-${firstYear}-${lastBooked}`}
               firstYear={firstYear}

@@ -51,6 +51,7 @@ Außerdem: [Degressive AfA und Elektrofahrzeuge](anlagen-degressiv.md), [Investi
 
 Die [EÜR](auswertungen-euer.md) bekommt je nach Bedarf diese Zeilen:
 
+- **AfA auf immaterielle Wirtschaftsgüter** (gekaufte [Schutzrechte](anlagen-abschreibung.md#gewerbliche-schutzrechte))
 - **AfA auf bewegliche Wirtschaftsgüter**
 - **Sonderabschreibungen nach § 7g EStG**
 - **Sofortabschreibung geringwertiger Wirtschaftsgüter**
@@ -66,7 +67,7 @@ Im [Jahresexport](exporte-jahresarchiv.md#jahresexport) liegt das Anlagenverzeic
 
 ## Grenzen
 
-- **Nur bewegliche Wirtschaftsgüter**, keine Gebäude und keine immateriellen Wirtschaftsgüter außer Software.
+- **Bewegliche Wirtschaftsgüter, Software und gekaufte [gewerbliche Schutzrechte](anlagen-abschreibung.md#gewerbliche-schutzrechte)**, keine Gebäude, kein Firmenwert und keine anderen immateriellen Wirtschaftsgüter.
 - **Methoden:** lineare und degressive AfA, die Staffel für Elektrofahrzeuge, GWG und Sammelposten. Leistungs-AfA und Absetzungen für außergewöhnliche Abnutzung sind nicht verfügbar.
 - **Degressive AfA** nur für Anschaffungen ab 2020 in den [genannten Zeiträumen](anlagen-degressiv.md#degressive-afa); ältere degressive Anlagen übernimmst du linear mit Restbuchwert.
 - **Gebuchte AfA** lässt sich nicht stornieren.
