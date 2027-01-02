@@ -29,6 +29,8 @@ const formatter = new Intl.NumberFormat("de-DE", {
   maximumFractionDigits: 2,
 });
 
+const ganzeZahl = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+
 /** 123456 → "1.234,56 €", mit geschütztem Leerzeichen, damit das € nie allein in die nächste Zeile rutscht */
 export function formatEuro(cents: Cents): string {
   return `${formatDecimal(cents)}\u00a0€`;
@@ -37,6 +39,16 @@ export function formatEuro(cents: Cents): string {
 /** Für Hinweise im Fließtext, bei vollen Euro ohne Nachkommastellen. */
 export function formatEuroKurz(cents: Cents): string {
   return formatEuro(cents).replace(",00", "");
+}
+
+/** Ganze Euro ohne Zeichen, kaufmännisch gerundet, für Tabellen mit vielen Spalten: „1.235“ */
+export function formatGanzeEuro(cents: Cents): string {
+  return ganzeZahl.format(roundHalfAwayFromZero(cents / 100) + 0);
+}
+
+/** Tausend Euro (TEUR) ohne Zeichen, kaufmännisch gerundet, wo ganze Euro zu breit sind: 12.345.678,00 → „12.346“ */
+export function formatTausendEuro(cents: Cents): string {
+  return ganzeZahl.format(roundHalfAwayFromZero(cents / 100_000) + 0);
 }
 
 /**

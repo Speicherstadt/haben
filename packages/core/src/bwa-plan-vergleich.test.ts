@@ -178,6 +178,7 @@ describe("Herkunft der Planzahl", () => {
       planHerkunft("form43", plan([zeile("raum", "vorjahr", jeMonat(100))], JAHR, { regler: 500, reglerJeKostenart }), MAERZ).raum![0]!.herkunft;
     expect(text({ raum: -1_000 })).toBe("Bisherige Buchungen 2025, -10,0\u00a0%");
     expect(text({ raum: 0 })).toBe("Bisherige Buchungen 2025");
+    expect(text({ raum: 225 })).toBe("Bisherige Buchungen 2025, +2,25\u00a0%");
   });
 
   it("ein übernommener beendeter Dauerbeleg nennt Basiszeitraum und Regler seiner Schätzung", () => {

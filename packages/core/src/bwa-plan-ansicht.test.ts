@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAN_KOSTENARTEN } from "./bwa-plan.ts";
-import { einzelnUebernommen, planAnsicht, planAusgenommen, planBestandteile, planKostenartText } from "./bwa-plan-ansicht.ts";
+import { einzelnUebernommen, planAnsicht, planAusgenommen, planBestandteile, planKostenartText, planMitUebernommenen } from "./bwa-plan-ansicht.ts";
 import type { PlanZeile } from "./bwa-plan-zeilen.ts";
 
 const MONATE = ["2027-01-01", "2027-02-01", "2027-03-01"];
@@ -112,5 +112,18 @@ describe("planKostenartText (#1611)", () => {
     expect(planKostenartText("betrieblicheSteuern")).toBe("Betriebliche Steuern");
     expect(planKostenartText("fremdleistungen")).toBe("Fremdleistungen");
     expect(new Set(PLAN_KOSTENARTEN.map(planKostenartText)).size).toBe(PLAN_KOSTENARTEN.length);
+  });
+});
+
+describe("planMitUebernommenen", () => {
+  const posten = (kostenart: PlanZeile["kostenart"], herkunftId: string | null, ausgenommen: string | null): PlanZeile => ({
+    ...{ kostenart, herkunft: "vorjahr", herkunftId, bezeichnung: "", betraege: [100], basis: [100], ausgenommen },
+  });
+
+  it("zählt genau die genannten Posten, an ihrer Stelle, und ändert die übrigen nicht", () => {
+    const zeilen = [posten("raum", null, null), posten("werbeReise", "a1", "Nur in einem Monat"), posten("werbeReise", "b2", "Nur in einem Monat")];
+    const neu = planMitUebernommenen(zeilen, ["werbeReise|vorjahr|b2", "raum|vorjahr|gibt-es-nicht"]);
+    expect(neu.map((z) => z.ausgenommen)).toEqual([null, "Nur in einem Monat", null]);
+    expect(zeilen[2]!.ausgenommen).toBe("Nur in einem Monat");
   });
 });

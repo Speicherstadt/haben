@@ -25,6 +25,8 @@ const t = vi.hoisted(() => ({
   props: {} as Record<string, unknown>,
   seite: {} as unknown,
   search: {} as Record<string, unknown>,
+  /** Adresse, zu der die Seite noch lädt; null = die gezeigte */
+  laedtZu: null as Record<string, unknown> | null,
   gruendung: null as string | null,
   rolle: "inhaber",
   laedt: false,
@@ -59,7 +61,8 @@ vi.mock("@tanstack/react-router", () => ({
     ({ search }: { search: Suche | ((vorher: Suche) => Suche) }) => {
       t.search = typeof search === "function" ? search(t.search) : search;
     },
-  useRouterState: ({ select }: { select: (stand: object) => unknown }) => select({ location: { pathname: "/auswertungen/planung", search: t.search } }),
+  useRouterState: ({ select }: { select: (stand: object) => unknown }) =>
+    select({ location: { pathname: "/auswertungen/planung", search: t.laedtZu ?? t.search } }),
   useRouter: () => ({ state: { isLoading: t.laedt }, invalidate: async () => undefined }),
   createFileRoute: () => (options: object) => ({
     ...options,
@@ -183,6 +186,42 @@ beforeEach(() => {
   Object.assign(t, { search: {}, gruendung: null, rolle: "inhaber", laedt: false });
   for (const f of [t.anlegen, t.aendern, t.monat, t.regler, t.neuSpeichern, t.loeschen]) f.mockClear();
   t.vorschau.mockReset();
+});
+
+describe("Planungsseite: Export (#1611)", () => {
+  const links = () =>
+    zeige()
+      .filter((e) => e.type === "a")
+      .map((e) => (e.props as { href: string }).href);
+
+  it("nennt am Vorschlag Vorgaben und Übernommenes der Adresse, am gespeicherten Plan nur das Jahr", () => {
+    t.search = { jahr: 2027, regler: 500, verteilung: "gleichmaessig", uebernommen: ["sonstigeKosten|vorjahr|a1"], zeile: "raum" };
+    t.seite = vorschlagSeite();
+    const abfrage = "jahr=2027&regler=500&verteilung=gleichmaessig&uebernommen=sonstigeKosten%7Cvorjahr%7Ca1";
+    expect(links()).toEqual([`/api/auswertungen/planung/csv?${abfrage}`, `/api/auswertungen/planung/pdf?${abfrage}`]);
+    t.slots = [];
+    t.seite = planSeite();
+    expect(links()).toEqual(["/api/auswertungen/planung/csv?jahr=2027", "/api/auswertungen/planung/pdf?jahr=2027"]);
+  });
+
+  it("nimmt am Vorschlag schon die neue Veränderung, beim Wechsel des Jahres noch die gezeigte", () => {
+    t.search = { jahr: 2027, regler: 500 };
+    t.seite = vorschlagSeite();
+    t.laedtZu = { jahr: 2027, regler: 1_000 };
+    expect(links()[0]).toBe("/api/auswertungen/planung/csv?jahr=2027&regler=1000");
+    t.slots = [];
+    t.laedtZu = { jahr: 2028 };
+    expect(links()[0]).toBe("/api/auswertungen/planung/csv?jahr=2027&regler=500");
+    t.laedtZu = null;
+  });
+
+  it("fehlt, wo es nichts zu laden gibt: ohne Plan und Vorschlag und ohne vollen gebuchten Monat", () => {
+    t.seite = { ...vorschlagSeite(), vorschlag: null };
+    expect(links()).toEqual([]);
+    t.slots = [];
+    t.seite = { ...vorschlagSeite(), vorschlag: { basis: null, zeilen: [], andereGewinnermittlung: false } };
+    expect(links()).toEqual([]);
+  });
 });
 
 describe("Planungsseite: Vorschlag (#1611)", () => {
