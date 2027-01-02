@@ -6,7 +6,8 @@ import type postgres from "postgres";
 import { testClient } from "./test-db-client.ts";
 import { createTestDatabase, currentRun, ownsDatabase, startRun } from "./test-db-lauf.ts";
 import { captureVorlage, parseFastLeeren, readVorlageStand, tryFastReset, VORLAGE_DATEI } from "./test-db-vorlage.ts";
-import { databaseName, setTestEnv, testDatabaseUrl, withDatabase, workerDocumentsPath } from "./test-umgebung.ts";
+import { databaseName, withDatabase } from "./test-db-url.ts";
+import { setTestEnv, testDatabaseUrl, workerDocumentsPath } from "./test-umgebung.ts";
 
 export { testDatabaseUrl };
 

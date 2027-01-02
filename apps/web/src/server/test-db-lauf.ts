@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
-import { databaseName, withDatabase } from "./test-umgebung.ts";
+import { databaseName, withDatabase } from "./test-db-url.ts";
 
 /*
  * Testdatenbanken gehören einem Lauf von Vitest oder Playwright: Jede trägt dessen Kennung als Kommentar
@@ -22,12 +22,17 @@ const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 const markOf = (run: string | undefined) => (run ? `${MARK}${run}` : null);
 const adminUrl = (url: string) => withDatabase(url, "postgres");
 
-async function withAdmin<T>(url: string, work: (admin: postgres.Sql) => Promise<T>): Promise<T> {
-  const admin = postgres(adminUrl(url), { max: 1, onnotice: () => {} });
+/**
+ * Führt `work` auf einer einzigen Verbindung aus. Bricht sie ab, scheitert der nächste Befehl: Auf einer neuen, wie sie der
+ * Pool sonst öffnet, gälten die Sperren von vorher nicht mehr.
+ */
+async function withAdmin<T>(url: string, work: (admin: postgres.ReservedSql) => Promise<T>): Promise<T> {
+  const pool = postgres(adminUrl(url), { max: 1, onnotice: () => {} });
   try {
+    const admin = await pool.reserve();
     return await work(admin);
   } finally {
-    await admin.end();
+    await pool.end({ timeout: 0 });
   }
 }
 
@@ -50,7 +55,7 @@ export function ensureRun(): string | undefined {
 }
 
 /** Kommentar einer Datenbank: undefined, wenn es sie nicht gibt, null ohne Kommentar */
-async function readMark(admin: postgres.Sql, name: string): Promise<string | null | undefined> {
+async function readMark(admin: postgres.ReservedSql, name: string): Promise<string | null | undefined> {
   const [row] = await admin<{ mark: string | null }[]>`select shobj_description(oid, 'pg_database') as mark from pg_database where datname = ${name}`;
   return row?.mark;
 }
@@ -66,8 +71,24 @@ export const isForeignDatabase = (url: string): Promise<boolean> =>
     return mark !== undefined && !mark?.startsWith(MARK);
   });
 
+/** Ob noch ein Prozess die Sperre des Laufs hält; fragt nur ab, damit gleichzeitige Prüfungen einander nicht täuschen */
+async function isActive(admin: postgres.ReservedSql, run: string): Promise<boolean> {
+  const rows = await admin`select 1 from pg_locks where locktype = 'advisory' and mode = 'ShareLock' and granted
+    and database = (select oid from pg_database where datname = current_database())
+    and classid = ${RUN_LOCK}::oid and objid = (hashtext(${run})::bigint & 4294967295)::oid`;
+  return rows.length > 0;
+}
+
+/** Lehnt Namen ab, die Postgres kürzen würde (aus `<name>_vorlage` würde `<name>`), und solche eines anderen laufenden Laufs */
+async function checkName(admin: postgres.ReservedSql, name: string): Promise<void> {
+  if (Buffer.byteLength(name) > 63) throw new Error(`Name der Testdatenbank zu lang (höchstens 63 Byte): ${name}`);
+  const run = (await readMark(admin, name))?.split(MARK)[1];
+  if (run && run !== currentRun() && (await isActive(admin, run)))
+    throw new Error(`Die Testdatenbank ${name} gehört einem Testlauf, der noch läuft. Nimm einen anderen Namen in TEST_DATABASE_URL oder E2E_DATABASE_URL.`);
+}
+
 /** `template` kopieren. Verbindungen dorthin trennt es vorher; ein laufender Server baut sie neu auf, deshalb mehrere Versuche */
-async function copyDatabase(admin: postgres.Sql, template: string, name: string): Promise<void> {
+async function copyDatabase(admin: postgres.ReservedSql, template: string, name: string): Promise<void> {
   for (let attempt = 1; ; attempt++) {
     await admin`select pg_terminate_backend(pid) from pg_stat_activity where datname = ${template} and pid <> pg_backend_pid()`;
     try {
@@ -93,6 +114,7 @@ export function createTestDatabase(
 ): Promise<void> {
   return withAdmin(url, async (admin) => {
     await admin`select pg_advisory_lock(${NAME_LOCK}, hashtext(${name}))`;
+    await checkName(admin, name);
     await admin`drop database if exists ${admin(name)} with (force)`;
     if (template) await copyDatabase(admin, template, name);
     else await admin`create database ${admin(name)}`;
@@ -103,7 +125,7 @@ export function createTestDatabase(
 }
 
 /** Löscht alle Datenbanken mit `mark`; ohne `force` bleiben die mit Verbindungen stehen */
-async function dropMarked(admin: postgres.Sql, mark: string, force: boolean): Promise<void> {
+async function dropMarked(admin: postgres.ReservedSql, mark: string, force: boolean): Promise<void> {
   const databases = await admin<{ name: string }[]>`select datname as name from pg_database d
     where shobj_description(oid, 'pg_database') = ${mark}
       and (${force} or not exists (select 1 from pg_stat_activity a where a.datid = d.oid and a.backend_type = 'client backend'))`;
@@ -123,13 +145,20 @@ async function dropMarked(admin: postgres.Sql, mark: string, force: boolean): Pr
 export const dropRun = (url: string, run: string): Promise<void> =>
   warnOnError("Testdatenbanken nicht aufgeräumt", () => withAdmin(url, (admin) => dropMarked(admin, `${MARK}${run}`, true)));
 
+/** So lange bekommt ein Lauf, dessen Verbindung abbrach, um seine Sperre neu zu holen, bevor er als abgebrochen gilt */
+const GRACE_MS = 2_000;
+
 /** Löscht die Datenbanken abgebrochener Läufe, deren Sperre niemand mehr hält */
 export const dropAbandonedRuns = (url: string): Promise<void> =>
   warnOnError("Testdatenbanken abgebrochener Läufe nicht aufgeräumt", () =>
     withAdmin(url, async (admin) => {
       const marks = await admin<{ mark: string }[]>`select distinct shobj_description(oid, 'pg_database') as mark from pg_database
         where starts_with(shobj_description(oid, 'pg_database'), ${MARK})`;
-      for (const { mark } of marks) {
+      const inactive: string[] = [];
+      for (const { mark } of marks) if (!(await isActive(admin, mark.slice(MARK.length)))) inactive.push(mark);
+      if (inactive.length === 0) return;
+      await new Promise((resolve) => setTimeout(resolve, GRACE_MS));
+      for (const mark of inactive) {
         const run = mark.slice(MARK.length);
         const [lock] = await admin<{ free: boolean }[]>`select pg_try_advisory_lock(${RUN_LOCK}, hashtext(${run})) as free`;
         if (!lock?.free) continue;
@@ -157,7 +186,7 @@ export async function holdRun(url: string, run: string): Promise<() => Promise<v
         return;
       } catch {
         if (released) return;
-        await new Promise((resolve) => setTimeout(resolve, 500).unref());
+        await new Promise((resolve) => setTimeout(resolve, 200).unref());
       }
     }
   };

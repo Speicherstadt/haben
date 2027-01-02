@@ -6,7 +6,8 @@ import type postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { testClient } from "./test-db-client.ts";
 import { createTestDatabase, dropAbandonedRuns, dropRun, ensureRun, holdRun, isForeignDatabase, startRun } from "./test-db-lauf.ts";
-import { databaseName, testDatabaseUrl, withDatabase } from "./test-umgebung.ts";
+import { withDatabase } from "./test-db-url.ts";
+import { testDatabaseUrl } from "./test-umgebung.ts";
 
 // Eine Datenbank, die ein Test an createTestDatabase vorbei anlegt, trägt keine Kennung und bliebe nach dem Lauf stehen
 it("legt Testdatenbanken nur über createTestDatabase an", () => {
@@ -23,7 +24,9 @@ it("legt Testdatenbanken nur über createTestDatabase an", () => {
 // Testläufe ließen ihre Datenbanken auf dem gemeinsamen Testserver stehen (Anfang Januar 2027: 713 Datenbanken, 20 GB)
 describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres)", () => {
   const url = testDatabaseUrl!;
-  const name = (kurz: string) => `${databaseName(url)}_lauf_${kurz}`;
+  // Zufällig, damit das Aufräumen nach jedem Test nur löscht, was diese Datei angelegt hat
+  const name = (kurz: string) => `haben_lauf_${zufall}_${kurz}`;
+  const zufall = crypto.randomUUID().slice(0, 8);
   let admin: postgres.Sql;
   let run: string;
   const kinder: ChildProcess[] = [];
@@ -57,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
         await dropAbandonedRuns(url);
         expect(await vorhanden()).toEqual(erwartet);
       },
-      { timeout: 10_000, interval: 100 },
+      { timeout: 20_000, interval: 100 },
     );
 
   beforeAll(() => {
@@ -73,16 +76,20 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
   });
   afterAll(() => admin?.end());
 
+  // Ohne Sperre hielte ein Lauf, der daneben startet, die Datenbanken für Reste und löschte sie mitten im Test
   it("löscht am Ende nur die Datenbanken des Laufs, auch mit offener Verbindung", async () => {
+    const fremd = crypto.randomUUID();
+    const sperren = [await holdRun(url, run), await holdRun(url, fremd)];
     await createTestDatabase(url, name("a"), { run });
     await createTestDatabase(url, name("b"), { run, template: name("a") });
-    await createTestDatabase(url, name("fremd"), { run: crypto.randomUUID() });
+    await createTestDatabase(url, name("fremd"), { run: fremd });
     await createTestDatabase(url, name("ohne"), { run: null });
     const offen = testClient(withDatabase(url, name("a")), { max: 1 });
     await offen`select 1`;
     await dropRun(url, run);
     expect(await vorhanden()).toEqual(["fremd", "ohne"]);
     await offen.end();
+    for (const freigeben of sperren) await freigeben();
   });
 
   it("räumt nach einem abgebrochenen Lauf auf, lässt einen laufenden und Ungekennzeichnetes aber stehen", async () => {
@@ -99,9 +106,11 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
   }, 30_000);
 
   it("lässt Reste stehen, solange noch ein Server mit ihnen verbunden ist, und löscht sie danach", async () => {
+    const freigeben = await holdRun(url, run);
     await createTestDatabase(url, name("server"), { run });
     const server = testClient(withDatabase(url, name("server")), { max: 1 });
     await server`select 1`;
+    await freigeben();
     await dropAbandonedRuns(url);
     expect(await vorhanden()).toEqual(["server"]);
     await server.end();
@@ -121,6 +130,33 @@ describe.skipIf(!testDatabaseUrl)("Testdatenbanken gehören einem Lauf (Postgres
       await release();
     }
   });
+
+  it("nimmt einem laufenden Lauf keine Datenbank weg und lehnt Namen ab, die Postgres kürzen würde", async () => {
+    const release = await holdRun(url, run);
+    try {
+      await createTestDatabase(url, name("a"), { run });
+      await expect(createTestDatabase(url, name("a"))).rejects.toThrow("gehört einem Testlauf, der noch läuft");
+      expect(await vorhanden()).toEqual(["a"]);
+      await expect(createTestDatabase(url, "x".repeat(64))).rejects.toThrow("zu lang");
+    } finally {
+      await release();
+    }
+  });
+
+  it("hält einen Lauf nicht für abgebrochen, dessen Verbindung gerade abbrach", async () => {
+    const abgebrochen = await holdRun(url, run);
+    await createTestDatabase(url, name("a"), { run });
+    await abgebrochen();
+    const aufraeumen = dropAbandonedRuns(url);
+    await new Promise((weiter) => setTimeout(weiter, 500));
+    const release = await holdRun(url, run);
+    try {
+      await aufraeumen;
+      expect(await vorhanden()).toEqual(["a"]);
+    } finally {
+      await release();
+    }
+  }, 30_000);
 
   it("sperrt nach einem Verbindungsabbruch wieder", async () => {
     const release = await holdRun(url, run);

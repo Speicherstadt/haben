@@ -1,7 +1,7 @@
 import type postgres from "postgres";
 import { testClient } from "../src/server/test-db-client.ts";
 import { createTestDatabase, isForeignDatabase } from "../src/server/test-db-lauf.ts";
-import { databaseName } from "../src/server/test-umgebung.ts";
+import { databaseName } from "../src/server/test-db-url.ts";
 
 /** Leert die E2E-Datenbank vor dem Lauf. Aus Sicherheitsgründen nur, wenn ihr Name auf „e2e“ endet. */
 async function resetDb() {
