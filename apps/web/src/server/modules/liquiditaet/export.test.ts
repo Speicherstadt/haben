@@ -101,6 +101,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     expect(text).toContain("Firma;Testfirma");
     expect(text).toContain("Horizont;4 Wochen (10.12.2026–06.01.2027)");
     expect(text).toContain("Szenario;keins");
+    expect(text).toContain('Annahmen;"überfällige Forderungen eingerechnet; Verbindlichkeiten zur Fälligkeit; Zahlungsverhalten eingerechnet"');
     // Die Summen stimmen mit der Seite überein: dieselbe Vorschau, die der Loader der Seite rechnet
     const { vorschau } = await liquiditaet.liquiditaetsvorschau(heute, "4w", {});
     expect(text).toContain(
@@ -163,7 +164,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     const gesamt = zeilen.find((z) => z.startsWith("Gesamt;"))!.split(";");
     expect(gesamt[4]).toBe(csvDecimal(mit.ende));
     expect(gesamt.at(-1)).toBe(csvDecimal(basis.ende));
-    // Je Woche dasselbe: Ende der Woche im Szenario, dahinter das ohne, soweit es abweicht
+    // Je Woche dasselbe: Ende der Woche im Szenario, dahinter das ohne, auch wo beide gleich sind
     const wochen = zeilen.slice(
       zeilen.findIndex((z) => z.startsWith("Woche;")) + 1,
       zeilen.findIndex((z) => z.startsWith("Gesamt;")),
@@ -171,6 +172,15 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     const ersteWoche = wochen[0]!.split(";");
     expect(ersteWoche[4]).toBe(csvDecimal(mit.zeitraeume[0]!.ende));
     expect(ersteWoche.at(-1)).toBe(csvDecimal(basis.zeitraeume[0]!.ende));
+    expect(wochen.map((z) => z.split(";").at(-1))).toEqual(basis.zeitraeume.map((z) => csvDecimal(z.ende)));
+    // Ein Kunde ohne Eingänge ändert nichts: beide Enden sind gleich, und die Spalte bleibt trotzdem gefüllt
+    const gleich = await exportModul.liquiditaetExportDatei({ horizont: "4w", szenario: { kunde: crypto.randomUUID(), tage: 45 } }, "csv", heute);
+    if (gleich.format !== "csv") throw new Error("CSV erwartet");
+    const gesamtGleich = gleich.csv
+      .split("\r\n")
+      .find((z) => z.startsWith("Gesamt;"))!
+      .split(";");
+    expect([gesamtGleich[4], gesamtGleich.at(-1)]).toEqual([csvDecimal(basis.ende), csvDecimal(basis.ende)]);
   });
 
   it("Vorschau ohne Planposten: der Satz steht im Kopf", async () => {
@@ -249,6 +259,7 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
       expect(decodeURIComponent(antwort.headers.get("Content-Disposition")!)).toBe(`attachment; filename*=UTF-8''${name}`);
       const text = await antwort.text();
       expect(text).toContain("Szenario;Alle Kunden, Zahlung 14 Tage später.");
+      expect(text).toContain('Annahmen;"ohne überfällige Forderungen; Verbindlichkeiten zur Fälligkeit;');
       expect(text).toContain(`Horizont;4 Wochen (${datumDeutsch(heute)}–${datumDeutsch(bis)})`);
     }, 60_000);
 

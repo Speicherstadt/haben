@@ -166,6 +166,7 @@ describe("Kopf und CSV der Vorschau", () => {
     stand: "2026-11-20",
     horizont: "13w",
     bis: "2027-02-18",
+    annahmen: { ueberfaellige: true, skonto: false, zahlungsverhalten: true },
     szenarioText: "Muster GmbH, Zahlung 30 Tage später.",
     kennzahlen,
     raster: "woche",
@@ -186,7 +187,7 @@ describe("Kopf und CSV der Vorschau", () => {
         eingaenge: 0,
         ausgaenge: 0,
         ende: 2500_00,
-        endeOhneSzenario: null,
+        endeOhneSzenario: 2500_00,
         tiefpunkt: 2500_00,
         tiefpunktDatum: "2026-11-23",
       },
@@ -207,15 +208,20 @@ describe("Kopf und CSV der Vorschau", () => {
     hinweise: ["Für Geschäftskonto kennt Haben keinen Kontostand; er fehlt im Startwert."],
   };
 
-  it("Kopf mit Firma, Horizont samt Tagen, Stand und Szenario", () => {
+  it("Kopf mit Firma, Horizont samt Tagen, Stand, Annahmen und Szenario", () => {
     expect(liquiditaetKopf(beispiel)).toEqual([
       { label: "Firma", wert: "Muster; Design" },
       { label: "Horizont", wert: `13 Wochen (20.11.2026–18.02.2027)` },
       { label: "Stand", wert: "20.11.2026, vorläufig: neue Posten und Buchungen ändern die Vorschau" },
+      { label: "Annahmen", wert: "überfällige Forderungen eingerechnet; Verbindlichkeiten zur Fälligkeit; Zahlungsverhalten eingerechnet" },
       { label: "Szenario", wert: "Muster GmbH, Zahlung 30 Tage später." },
     ]);
     expect(liquiditaetKopf({ ...beispiel, szenarioText: null })).toContainEqual({ label: "Szenario", wert: "keins" });
     expect(liquiditaetKopf({ ...beispiel, firma: "" })[0]).toEqual({ label: "Firma", wert: "–" });
+    expect(liquiditaetKopf({ ...beispiel, annahmen: { ueberfaellige: false, skonto: true, zahlungsverhalten: false } })).toContainEqual({
+      label: "Annahmen",
+      wert: "ohne überfällige Forderungen; Verbindlichkeiten zum Skonto-Termin; ohne Zahlungsverhalten",
+    });
   });
 
   it("CSV: Kopf, Kennzahlen mit Szenario-Spalten, Verlauf mit Gesamt, Posten mit ISO-Datum, Hinweise", () => {
@@ -227,7 +233,7 @@ describe("Kopf und CSV der Vorschau", () => {
     expect(zeilen).toContain("Kontostand heute;1000,00;2 Konten;;");
     expect(zeilen).toContain("Woche;Anfang (EUR);Eingänge (EUR);Ausgänge (EUR);Ende (EUR);Tiefster Stand (EUR);Tiefster Stand am;Ende ohne Szenario (EUR)");
     expect(zeilen).toContain("20.11.–22.11.;1000,00;3000,00;-1500,00;2500,00;1000,00;2026-11-20;2500,00");
-    expect(zeilen).toContain("23.11.–29.11.;2500,00;0,00;0,00;2500,00;2500,00;2026-11-23;");
+    expect(zeilen).toContain("23.11.–29.11.;2500,00;0,00;0,00;2500,00;2500,00;2026-11-23;2500,00");
     expect(zeilen).toContain("Gesamt;1000,00;3000,00;-1500,00;2500,00;1000,00;2026-11-20;2500,00");
     expect(zeilen).toContain("Datum;Posten;Quelle;Sicherheit;Betrag (EUR)");
     expect(zeilen).toContain("2026-12-01;RE-2026-0012 · Muster GmbH;Rechnung;erwartet;3000,00");
@@ -383,9 +389,9 @@ describe("Kopf und CSV des Rückblicks", () => {
     expect(zeilen).toContain("Kennzahl;Euro;Anmerkung");
     expect(zeilen).toContain("Vorhergesagt;10000,00;für den 09.12.2026");
     expect(zeilen).toContain("Woher die Abweichung bis 09.12.2026 kommt");
-    expect(zeilen).toContain("Gruppe;Vorhergesagt (EUR);Tatsächlich (EUR);Abweichung (EUR)");
-    expect(zeilen).toContain("Startstand;10000,00;9000,00;-1000,00");
-    expect(zeilen).toContain("Abweichung am 09.12.2026;;;-1000,00");
+    expect(zeilen).toContain("Gruppe;Vorhergesagt (EUR);Tatsächlich (EUR);Abweichung (EUR);Anmerkung");
+    expect(zeilen).toContain("Startstand;10000,00;9000,00;-1000,00;Stand vor der Aufnahme nachträglich geändert");
+    expect(zeilen).toContain("Abweichung am 09.12.2026;;;-1000,00;");
     expect(zeilen).toContain("Vergleich je Woche");
     expect(zeilen).toContain("Kontostand am letzten Tag des Zeitraums, vorhergesagt am 09.12.2026.");
     expect(zeilen).toContain("Woche;Vorhergesagt (EUR);Tatsächlich (EUR);Abweichung (EUR)");

@@ -39,6 +39,7 @@ const vorschauExport: LiquiditaetExport = {
   stand: "2026-11-20",
   horizont: "13w",
   bis: "2027-02-18",
+  annahmen: { ueberfaellige: true, skonto: false, zahlungsverhalten: true },
   szenarioText: "Nordwerk, Zahlung 30 Tage später.",
   kennzahlen: vorschauKennzahlen(vorschau, null, { kontenAnzahl: 1, ruecklage: 0 }),
   raster: "woche",
@@ -48,7 +49,7 @@ const vorschauExport: LiquiditaetExport = {
     eingaenge: z.eingaenge,
     ausgaenge: -z.ausgaenge,
     ende: z.ende,
-    endeOhneSzenario: null,
+    endeOhneSzenario: z.ende,
     tiefpunkt: z.tiefpunkt.stand,
     tiefpunktDatum: z.tiefpunkt.datum,
   })),
@@ -57,7 +58,7 @@ const vorschauExport: LiquiditaetExport = {
     eingaenge: vorschau.eingaenge,
     ausgaenge: -vorschau.ausgaenge,
     ende: vorschau.ende,
-    endeOhneSzenario: null,
+    endeOhneSzenario: vorschau.ende,
     tiefpunkt: vorschau.tiefpunkt.stand,
     tiefpunktDatum: vorschau.tiefpunkt.datum,
   },
@@ -72,6 +73,14 @@ const vorschauExport: LiquiditaetExport = {
   ),
   hinweise: ["2 Umsätze sind noch nicht zugeordnet."],
 };
+
+const ohnePoppler = spawnSync("pdftotext", ["-v"]).status !== 0;
+
+/** Jedes Wort des PDFs mit seiner Lage in Punkt */
+const woerter = (pdf: Uint8Array) =>
+  [
+    ...execFileSync("pdftotext", ["-bbox", "-", "-"], { input: pdf, encoding: "utf8" }).matchAll(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g),
+  ].map(([, links, oben, rechts, text]) => ({ links: Number(links), oben: Number(oben), rechts: Number(rechts), text: text! }));
 
 const rueckblickExport: RueckblickExport = {
   firma: "Mustermann IT",
@@ -145,13 +154,29 @@ describe("Liquiditätsvorschau als PDF", () => {
     expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual([`${data.title} ${data.untertitel}`]);
   });
 
-  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("nennt je Kachel erst das Datum des Werts, dann den Wert im Szenario", async () => {
+  it.skipIf(ohnePoppler)("nennt je Kachel erst das Datum des Werts, dann den Wert im Szenario", async () => {
     const mit = { wert: 1_00, detail: "am 24.12.2026" };
     const kennzahlen = [{ label: "Tiefpunkt", wert: 2_00, detail: "am 23.12.2026", szenario: mit }];
     const pdf = await buildLiquiditaetPdf({ ...vorschauExport, kennzahlen });
     const text = execFileSync("pdftotext", ["-raw", "-", "-"], { input: pdf, encoding: "utf8" });
     expect(text.indexOf("am 23.12.2026")).toBeGreaterThan(-1);
     expect(text.indexOf("am 23.12.2026")).toBeLessThan(text.indexOf("Im Szenario 1,00"));
+  });
+
+  it.skipIf(ohnePoppler)("stellt alle Beträge einer Zeile auf die Höhe ihrer ersten Textzeile", async () => {
+    const alle = woerter(await buildLiquiditaetPdf({ ...vorschauExport, szenarioText: null }));
+    const woche = alle.find((w) => w.text === "20.11.–22.11.")!;
+    // Anfang, Ende und tiefster Stand der ersten Woche; unter dem tiefsten Stand steht noch sein Tag
+    expect(alle.filter((w) => w.text === "1.000,00" && Math.abs(w.oben - woche.oben) < 1)).toHaveLength(3);
+  });
+
+  it.skipIf(ohnePoppler)("bricht ein langes Wort im Posten in seiner Spalte um", async () => {
+    const lang = { ...vorschauExport.posten[0]!, text: "X".repeat(300), quelle: "Dauerbeleg" };
+    const alle = woerter(await buildLiquiditaetPdf({ ...vorschauExport, posten: [lang] }));
+    const quelle = alle.find((w) => w.text === "Dauerbeleg")!;
+    const teile = alle.filter((w) => /^X+$/.test(w.text));
+    expect(teile.map((w) => w.text).join("")).toBe(lang.text);
+    expect(Math.max(...teile.map((w) => w.rechts))).toBeLessThan(quelle.links);
   });
 });
 
