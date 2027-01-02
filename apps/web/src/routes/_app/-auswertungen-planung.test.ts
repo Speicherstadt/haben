@@ -185,6 +185,31 @@ beforeEach(() => {
   t.vorschau.mockReset();
 });
 
+describe("Planungsseite: Export (#1611)", () => {
+  const links = () =>
+    zeige()
+      .filter((e) => e.type === "a")
+      .map((e) => (e.props as { href: string }).href);
+
+  it("nennt am Vorschlag Vorgaben und Übernommenes der Adresse, am gespeicherten Plan nur das Jahr", () => {
+    t.search = { jahr: 2027, regler: 500, verteilung: "gleichmaessig", uebernommen: ["sonstigeKosten|vorjahr|a1"], zeile: "raum" };
+    t.seite = vorschlagSeite();
+    const abfrage = "jahr=2027&regler=500&verteilung=gleichmaessig&uebernommen=sonstigeKosten%7Cvorjahr%7Ca1";
+    expect(links()).toEqual([`/api/auswertungen/planung/csv?${abfrage}`, `/api/auswertungen/planung/pdf?${abfrage}`]);
+    t.slots = [];
+    t.seite = planSeite();
+    expect(links()).toEqual(["/api/auswertungen/planung/csv?jahr=2027", "/api/auswertungen/planung/pdf?jahr=2027"]);
+  });
+
+  it("fehlt, wo es nichts zu laden gibt: ohne Plan und Vorschlag und ohne vollen gebuchten Monat", () => {
+    t.seite = { ...vorschlagSeite(), vorschlag: null };
+    expect(links()).toEqual([]);
+    t.slots = [];
+    t.seite = { ...vorschlagSeite(), vorschlag: { basis: null, zeilen: [], andereGewinnermittlung: false } };
+    expect(links()).toEqual([]);
+  });
+});
+
 describe("Planungsseite: Vorschlag (#1611)", () => {
   beforeEach(() => {
     t.seite = vorschlagSeite();

@@ -113,8 +113,8 @@ export function planHinweise(
   ];
 }
 
-/** Bezeichnung je Herkunft für Seite und MCP */
-const HERKUNFT_TEXT: Record<PlanHerkunft, string> = {
+/** Bezeichnung je Herkunft für Planungsseite, Vergleich, Export und MCP */
+export const PLAN_HERKUNFT_TEXT: Record<PlanHerkunft, string> = {
   vorjahr: "Bisherige Buchungen",
   dauerbeleg: "Dauerbelege",
   wiederkehrend: "Wiederkehrende Rechnungen",
@@ -137,9 +137,9 @@ export type PlanHerkunftBasis = Pick<PlanVergleichsbasis, "monate" | "zeilen" | 
 
 /** Was feststeht, hat keine Basis. Übernommenes Geschätztes folgt beim Text den bisherigen Buchungen mit Zeitraum und Regler. */
 function herkunftText({ herkunft, kostenart, basis: basisDerZeile }: PlanZeile, { basis, regler, reglerJeKostenart }: PlanHerkunftBasis): string {
-  if (herkunft !== "vorjahr" && basisDerZeile === null) return HERKUNFT_TEXT[herkunft];
+  if (herkunft !== "vorjahr" && basisDerZeile === null) return PLAN_HERKUNFT_TEXT[herkunft];
   const veraenderung = reglerJeKostenart[kostenart] ?? regler;
-  return `${HERKUNFT_TEXT.vorjahr} ${bwaZeitraumText(basis, true)}${veraenderung === 0 ? "" : `, ${bwaAbweichungText(veraenderung)}`}`;
+  return `${PLAN_HERKUNFT_TEXT.vorjahr} ${bwaZeitraumText(basis, true)}${veraenderung === 0 ? "" : `, ${bwaAbweichungText(veraenderung)}`}`;
 }
 
 /** Woraus die Planbeträge im Zeitraum bestehen, je Zeile der Form die größten zuerst */

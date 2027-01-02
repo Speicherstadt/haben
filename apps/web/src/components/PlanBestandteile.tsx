@@ -2,6 +2,7 @@ import {
   einzelnUebernommen,
   formatEuro,
   formatTaxRate,
+  PLAN_HERKUNFT_TEXT,
   planBestandteile,
   planKostenartText,
   planSteuersatz,
@@ -10,7 +11,6 @@ import {
   TAX_RATES,
   type BwaForm,
   type PlanAnsichtZeile,
-  type PlanHerkunft,
   type PlanSteuerregeln,
   type PlanZeile,
   type TaxRate,
@@ -24,15 +24,6 @@ import { Select } from "./Select.tsx";
  * Woraus eine geöffnete Position des Plans besteht (#1611), am gespeicherten Plan mit dem Steuersatz, mit dem die
  * Liquiditätsvorschau den Rest rechnet (#3933).
  */
-
-export const HERKUNFT_TEXT: Record<PlanHerkunft, string> = {
-  vorjahr: "Bisherige Buchungen",
-  dauerbeleg: "Dauerbelege",
-  wiederkehrend: "Wiederkehrende Rechnungen",
-  afa: "Anlagenverzeichnis",
-  darlehen: "Darlehen",
-  hand: "Von Hand",
-};
 
 export interface PlanSteuer {
   regeln: PlanSteuerregeln;
@@ -107,7 +98,7 @@ export function PlanBestandteile({ form, zeilen, zeile: { key, label }, onAusneh
                   <th scope="row">
                     {postenName(zeile)}
                     <div className="small muted">
-                      {HERKUNFT_TEXT[zeile.herkunft]}
+                      {PLAN_HERKUNFT_TEXT[zeile.herkunft]}
                       {mitArt && ` · ${kostenart}`}
                     </div>
                   </th>

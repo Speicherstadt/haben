@@ -181,6 +181,7 @@ import { Route as ApiArchivVoranmeldungsdateiIdRouteImport } from './routes/api/
 import { Route as ApiAuswertungenBwaFormatRouteImport } from './routes/api/auswertungen/bwa.$format'
 import { Route as ApiAuswertungenKostenstellenFormatRouteImport } from './routes/api/auswertungen/kostenstellen.$format'
 import { Route as ApiAuswertungenKundenFormatRouteImport } from './routes/api/auswertungen/kunden.$format'
+import { Route as ApiAuswertungenPlanungFormatRouteImport } from './routes/api/auswertungen/planung.$format'
 import { Route as ApiBeleganhangIdNrRouteImport } from './routes/api/beleganhang/$id.$nr'
 import { Route as ApiBelegseiteIdNrRouteImport } from './routes/api/belegseite/$id.$nr'
 import { Route as ApiDokumentArtIdRouteImport } from './routes/api/dokument/$art.$id'
@@ -1090,6 +1091,12 @@ const ApiAuswertungenKundenFormatRoute =
     path: '/api/auswertungen/kunden/$format',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuswertungenPlanungFormatRoute =
+  ApiAuswertungenPlanungFormatRouteImport.update({
+    id: '/api/auswertungen/planung/$format',
+    path: '/api/auswertungen/planung/$format',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiBeleganhangIdNrRoute = ApiBeleganhangIdNrRouteImport.update({
   id: '/api/beleganhang/$id/$nr',
   path: '/api/beleganhang/$id/$nr',
@@ -1342,6 +1349,7 @@ export interface FileRoutesByFullPath {
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
   '/api/auswertungen/kostenstellen/$format': typeof ApiAuswertungenKostenstellenFormatRoute
   '/api/auswertungen/kunden/$format': typeof ApiAuswertungenKundenFormatRoute
+  '/api/auswertungen/planung/$format': typeof ApiAuswertungenPlanungFormatRoute
   '/api/beleganhang/$id/$nr': typeof ApiBeleganhangIdNrRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
@@ -1530,6 +1538,7 @@ export interface FileRoutesByTo {
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
   '/api/auswertungen/kostenstellen/$format': typeof ApiAuswertungenKostenstellenFormatRoute
   '/api/auswertungen/kunden/$format': typeof ApiAuswertungenKundenFormatRoute
+  '/api/auswertungen/planung/$format': typeof ApiAuswertungenPlanungFormatRoute
   '/api/beleganhang/$id/$nr': typeof ApiBeleganhangIdNrRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
@@ -1720,6 +1729,7 @@ export interface FileRoutesById {
   '/api/auswertungen/bwa/$format': typeof ApiAuswertungenBwaFormatRoute
   '/api/auswertungen/kostenstellen/$format': typeof ApiAuswertungenKostenstellenFormatRoute
   '/api/auswertungen/kunden/$format': typeof ApiAuswertungenKundenFormatRoute
+  '/api/auswertungen/planung/$format': typeof ApiAuswertungenPlanungFormatRoute
   '/api/beleganhang/$id/$nr': typeof ApiBeleganhangIdNrRoute
   '/api/belegseite/$id/$nr': typeof ApiBelegseiteIdNrRoute
   '/api/dokument/$art/$id': typeof ApiDokumentArtIdRoute
@@ -1910,6 +1920,7 @@ export interface FileRouteTypes {
     | '/api/auswertungen/bwa/$format'
     | '/api/auswertungen/kostenstellen/$format'
     | '/api/auswertungen/kunden/$format'
+    | '/api/auswertungen/planung/$format'
     | '/api/beleganhang/$id/$nr'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
@@ -2098,6 +2109,7 @@ export interface FileRouteTypes {
     | '/api/auswertungen/bwa/$format'
     | '/api/auswertungen/kostenstellen/$format'
     | '/api/auswertungen/kunden/$format'
+    | '/api/auswertungen/planung/$format'
     | '/api/beleganhang/$id/$nr'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
@@ -2287,6 +2299,7 @@ export interface FileRouteTypes {
     | '/api/auswertungen/bwa/$format'
     | '/api/auswertungen/kostenstellen/$format'
     | '/api/auswertungen/kunden/$format'
+    | '/api/auswertungen/planung/$format'
     | '/api/beleganhang/$id/$nr'
     | '/api/belegseite/$id/$nr'
     | '/api/dokument/$art/$id'
@@ -2388,6 +2401,7 @@ export interface RootRouteChildren {
   ApiAuswertungenBwaFormatRoute: typeof ApiAuswertungenBwaFormatRoute
   ApiAuswertungenKostenstellenFormatRoute: typeof ApiAuswertungenKostenstellenFormatRoute
   ApiAuswertungenKundenFormatRoute: typeof ApiAuswertungenKundenFormatRoute
+  ApiAuswertungenPlanungFormatRoute: typeof ApiAuswertungenPlanungFormatRoute
   ApiBeleganhangIdNrRoute: typeof ApiBeleganhangIdNrRoute
   ApiBelegseiteIdNrRoute: typeof ApiBelegseiteIdNrRoute
   ApiDokumentArtIdRoute: typeof ApiDokumentArtIdRoute
@@ -3611,6 +3625,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuswertungenKundenFormatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auswertungen/planung/$format': {
+      id: '/api/auswertungen/planung/$format'
+      path: '/api/auswertungen/planung/$format'
+      fullPath: '/api/auswertungen/planung/$format'
+      preLoaderRoute: typeof ApiAuswertungenPlanungFormatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/beleganhang/$id/$nr': {
       id: '/api/beleganhang/$id/$nr'
       path: '/api/beleganhang/$id/$nr'
@@ -4010,6 +4031,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuswertungenKostenstellenFormatRoute:
     ApiAuswertungenKostenstellenFormatRoute,
   ApiAuswertungenKundenFormatRoute: ApiAuswertungenKundenFormatRoute,
+  ApiAuswertungenPlanungFormatRoute: ApiAuswertungenPlanungFormatRoute,
   ApiBeleganhangIdNrRoute: ApiBeleganhangIdNrRoute,
   ApiBelegseiteIdNrRoute: ApiBelegseiteIdNrRoute,
   ApiDokumentArtIdRoute: ApiDokumentArtIdRoute,

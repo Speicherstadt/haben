@@ -42,6 +42,13 @@ Unter **Nicht eingeplant** steht mit Grund, was nicht zählt:
 
 **Übernehmen** nimmt den Posten in den Plan, auch später noch; **Nicht einplanen** in der geöffneten Zeile nimmt ihn wieder heraus. Im Vorschlag stehen Vorgaben und bis zu 50 übernommene Posten in der Adresse der Seite und bleiben beim Neuladen erhalten.
 
+## Als PDF oder CSV
+
+**PDF** und **CSV** im Kopf der Seite laden den gezeigten Stand: den gespeicherten Plan oder den Vorschlag mit deiner Veränderung, der Verteilung und allem Übernommenen. Der Vorschlag heißt auch in der Datei so. Ihn lädt nur der Inhaber, den gespeicherten Plan auch die Steuerberatung.
+
+- **PDF**, quer auf A4: auf der ersten Seite die Tabelle mit allen Monaten, danach woher die Beträge kommen und was nicht eingeplant ist. Die Monate stehen in ganzen Euro, das Jahr auf den Cent. Ab 1 Mio. € in einem Monat steht die ganze Tabelle in TEUR.
+- **CSV**: dieselben Teile untereinander, alle Beträge auf den Cent.
+
 ## Grenzen
 
 - Hast du einen Vertrag bisher direkt vom Bankkonto ohne Beleg gebucht, erkennt Haben ihn am Namen im Kontoauszug oder an der IBAN des Kontakts.

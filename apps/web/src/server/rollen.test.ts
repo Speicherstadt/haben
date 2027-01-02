@@ -125,6 +125,7 @@ const STEUERBERATUNG_LAEDT = [
   "auswertungen/bwa.$format.ts",
   "auswertungen/kostenstellen.$format.ts",
   "auswertungen/kunden.$format.ts",
+  "auswertungen/planung.$format.ts",
   "beleganhang/$id.$nr.ts",
   "beleg/$id.ts",
   "belege-zip.ts",

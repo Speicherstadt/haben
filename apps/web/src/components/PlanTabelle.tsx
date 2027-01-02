@@ -1,8 +1,8 @@
-import { formatEuro, MONTHS, planAnsicht, type BwaForm, type Cents, type PlanZeile } from "@haben/core";
+import { formatEuro, MONTHS, PLAN_HERKUNFT_TEXT, planAnsicht, type BwaForm, type Cents, type PlanZeile } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { euroAxis } from "../lib/chart.ts";
 import { PlanBearbeitung, type PlanBearbeitungsAktionen } from "./PlanBearbeitung.tsx";
-import { HERKUNFT_TEXT, PlanBestandteile, type PlanSteuer } from "./PlanBestandteile.tsx";
+import { PlanBestandteile, type PlanSteuer } from "./PlanBestandteile.tsx";
 import { ScrollBox } from "./ScrollTable.tsx";
 
 /*
@@ -90,7 +90,7 @@ export function PlanTabelle({ form, zeilen, monate, titel, herkunft, jahr, offen
                     >
                       {z.label}
                     </Link>
-                    {z.herkuenfte.length > 0 && <div className="small muted">{z.herkuenfte.map((h) => HERKUNFT_TEXT[h]).join(", ")}</div>}
+                    {z.herkuenfte.length > 0 && <div className="small muted">{z.herkuenfte.map((h) => PLAN_HERKUNFT_TEXT[h]).join(", ")}</div>}
                   </th>
                   <td className="num">{formatEuro(z.jahr)}</td>
                   {z.monate.map((betrag, i) => (

@@ -1,4 +1,5 @@
 import { expect, type Browser, type Locator, type Page, type Route, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import { ANONYMOUS, currentYear, day, SESSION, YEAR } from "./daten.ts";
 import { axeVerstoesse } from "./einrichtung.ts";
 import { sitzungAuffrischen } from "./frische-sitzung.ts";
@@ -350,6 +351,42 @@ test("Planung: Der Klick auf „Plan anlegen“ zählt auch, wenn darüber noch 
     await expect(page.getByText(/^Noch nicht angelegt/)).toBeVisible();
   }
   await expect(page.getByRole("button", { name: "Plan löschen" })).toHaveCount(0);
+});
+
+/** Klickt im Kopf auf „CSV“ oder „PDF“; Name und Inhalt der Datei */
+async function laden(page: Page, format: "CSV" | "PDF") {
+  const download = page.waitForEvent("download");
+  await page.locator(".page-head").getByRole("link", { name: format, exact: true }).click();
+  const datei = await download;
+  return { name: datei.suggestedFilename(), inhalt: await readFile((await datei.path())!) };
+}
+
+test("Planung: Export als CSV und PDF, am Vorschlag mit der eben getippten Veränderung und Übernommenem, danach am Plan", async ({ page }) => {
+  await mitBetriebsfremdem(page, "Export", async () => {
+    await gehe(page, `/auswertungen/planung?jahr=${JAHR}&zeile=sonstigeAufwendungen`);
+    await page.getByRole("button", { name: `${AUFWAND} übernehmen` }).click();
+    await expect(page).toHaveURL(/uebernommen=/);
+    // Direkt aus dem Feld auf „CSV“: Die Datei hat die neue Veränderung, auch wenn die Tabelle noch lädt
+    await page.getByLabel("Veränderung in %").fill("10");
+    const csv = await laden(page, "CSV");
+    expect(csv.name).toBe(`Planung-Vorschlag-${JAHR}-Mustermann-IT-Max-Mustermann.csv`);
+    const text = csv.inhalt.toString("utf8");
+    expect(text).toContain("Veränderung;gesamt +10,0\u00a0%");
+    // 120 € Kursverlust + 10 %
+    expect(text).toMatch(/\r\nZinsen und sonstige Aufwendungen;132,00;/);
+    expect(text).toContain("noch nicht als Plan angelegt");
+
+    await expect(plan(page, "Vorschlag").getByRole("row", { name: /^Zinsen und sonstige Aufwendungen/ })).toContainText("132,00 €");
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Plan anlegen" }).click());
+    try {
+      await expect(page.getByRole("status").filter({ hasText: `Plan ${JAHR} angelegt.` })).toBeFocused();
+      const pdf = await laden(page, "PDF");
+      expect(pdf.name).toBe(`Planung-${JAHR}-Mustermann-IT-Max-Mustermann.pdf`);
+      expect(pdf.inhalt.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    } finally {
+      await loeschen(page);
+    }
+  });
 });
 
 test("Planung: ungültige Veränderung meldet das Feld, der Vorschlag bleibt", async ({ page }) => {

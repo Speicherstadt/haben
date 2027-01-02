@@ -82,6 +82,10 @@ export const planKostenartText = (kostenart: PlanKostenart): string =>
 export const planZeileSchluessel = ({ kostenart, herkunft, herkunftId }: Pick<PlanZeile, "kostenart" | "herkunft" | "herkunftId">): string =>
   `${kostenart}|${herkunft}|${herkunftId ?? ""}`;
 
+/** Die Zeilen eines Vorschlags mit dem, was jemand aus „Nicht eingeplant“ übernommen hat; der Schlüssel hängt nicht am Betrag und gilt nach neuen Vorgaben weiter */
+export const planMitUebernommenen = (zeilen: readonly PlanZeile[], uebernommen: readonly string[]): PlanZeile[] =>
+  zeilen.map((z) => (uebernommen.includes(planZeileSchluessel(z)) ? { ...z, ausgenommen: null } : z));
+
 /** Grund an einer Zeile, die jemand selbst aus dem Plan genommen hat */
 export const VON_HAND_AUSGENOMMEN = "Von Hand ausgenommen";
 

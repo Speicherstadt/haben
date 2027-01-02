@@ -1,10 +1,7 @@
 import {
-  FORM01,
-  FORM43,
   formatTaxRate,
-  PLAN_HERKUENFTE,
-  PLAN_KOSTENARTEN,
   planKostenartText,
+  planMitUebernommenen,
   planMonate,
   planZeileSchluessel,
   VON_HAND_AUSGENOMMEN,
@@ -18,7 +15,6 @@ import {
 import { Link, createFileRoute, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type ReactNode } from "react";
-import { z } from "zod/mini";
 import { ConfirmDialog } from "../../components/ConfirmDialog.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
 import { PlanAusgenommen } from "../../components/PlanAusgenommen.tsx";
@@ -27,7 +23,8 @@ import { PlanTabelle } from "../../components/PlanTabelle.tsx";
 import { PlanVorgaben, prozentText, useReglerEingabe } from "../../components/PlanVorgaben.tsx";
 import { JahrAuswahl, Zeitraumwahl } from "../../components/Zeitraumwahl.tsx";
 import { formatDate } from "../../lib/format.ts";
-import { ERSTES_JAHR, jahrText, KALENDERJAHR, LETZTES_JAHR, zeitraumSchritt } from "../../lib/jahre.ts";
+import { jahrText, KALENDERJAHR, zeitraumSchritt } from "../../lib/jahre.ts";
+import { MAX_UEBERNOMMEN, planExportAdresse, planSuche, type PlanSuche } from "../../lib/plan-auswahl.ts";
 import { postenName } from "../../lib/plan-posten.ts";
 import { darf } from "../../lib/rollen.ts";
 import { tabTitel } from "../../lib/tab-titel.ts";
@@ -41,26 +38,12 @@ import planStyles from "../../styles/plan.css?url";
 
 /*
  * Planung (#1611): ein Plan je Wirtschaftsjahr. Ohne Plan zeigt die Seite den Vorschlag und legt ihn an, wie er dasteht. Jahr,
- * Vorgaben, Übernommenes und geöffnete Zeile stehen in der Adresse.
+ * Vorgaben, Übernommenes und geöffnete Zeile stehen in der Adresse (lib/plan-auswahl.ts, auch für den Export). Im Kopf lädt „CSV“
+ * bzw. „PDF“ den gezeigten Stand herunter.
  */
 
-/** Ein Schlüssel hat bis zu 70 Zeichen; Proxys nehmen oft nur Adressen bis 8 KB an */
-const MAX_UEBERNOMMEN = 50;
-/** `planZeileSchluessel` */
-const SCHLUESSEL = new RegExp(`^(${PLAN_KOSTENARTEN.join("|")})\\|(${PLAN_HERKUENFTE.join("|")})\\|[0-9a-f-]{0,36}$`);
-
-const search = z.object({
-  jahr: z.optional(z.int().check(z.minimum(ERSTES_JAHR), z.maximum(LETZTES_JAHR))),
-  /** Veränderung in Basispunkten, nur für den Vorschlag */
-  regler: z.optional(z.int().check(z.minimum(-10_000), z.maximum(100_000))),
-  verteilung: z.optional(z.enum(["saisonal", "gleichmaessig"])),
-  /** Im Vorschlag aus „Nicht eingeplant“ übernommen */
-  uebernommen: z.optional(z.array(z.string().check(z.regex(SCHLUESSEL))).check(z.maxLength(MAX_UEBERNOMMEN))),
-  zeile: z.optional(z.enum([...new Set([...[...FORM43, ...FORM01].map((d) => d.key), "ergebnis"])] as [string, ...string[]])),
-});
-
 export const Route = createFileRoute("/_app/auswertungen_/planung")({
-  validateSearch: search,
+  validateSearch: planSuche,
   loaderDeps: ({ search: { zeile: _, uebernommen: _u, ...deps } }) => deps,
   loader: ({ deps: { jahr, regler = 0, verteilung = "saisonal" } }) =>
     getBwaPlanSeite({ data: { jahr, vorgaben: { regler, verteilung, reglerJeKostenart: {} } } }),
@@ -96,6 +79,7 @@ function PlanungPage() {
               onWahl={(j) => void navigate({ search: { jahr: j } })}
             />
           </Zeitraumwahl>
+          {(plan || vorschlag?.basis) && <Export jahr={jahr} gespeichert={plan !== null} />}
           <Link className="btn" to="/auswertungen/bwa" search={{ jahr }}>
             BWA
           </Link>
@@ -109,6 +93,26 @@ function PlanungPage() {
           </p>
         </section>
       )}
+    </>
+  );
+}
+
+/**
+ * Export als CSV oder PDF (A4 quer), ohne Dialog; beide sind Links zum Download. Am Vorschlag zählt die Adresse, auch während der
+ * neue noch lädt: Wer die Veränderung tippt und gleich klickt, bekommt die Datei mit ihr.
+ */
+function Export({ jahr, gespeichert }: { jahr: number; gespeichert: boolean }) {
+  const gezeigt = Route.useSearch();
+  const adresse = useRouterState({ select: ({ location: { pathname, search } }) => (pathname === Route.fullPath ? (search as PlanSuche) : gezeigt) });
+  const suche = gespeichert ? {} : (adresse.jahr ?? jahr) === jahr ? adresse : gezeigt;
+  return (
+    <>
+      <a className="btn" href={planExportAdresse("csv", jahr, suche)} download>
+        CSV
+      </a>
+      <a className="btn" href={planExportAdresse("pdf", jahr, suche)} download>
+        PDF
+      </a>
     </>
   );
 }
@@ -160,12 +164,12 @@ interface PlanProps {
   aktion: Aktion;
 }
 
-/** Die Zeilen des Vorschlags mit dem, was laut Adresse übernommen ist; der Schlüssel hängt nicht am Betrag und gilt nach neuen Vorgaben weiter */
+/** Die Zeilen des Vorschlags mit dem, was laut Adresse übernommen ist */
 function useUebernommen(vorschlag: readonly PlanZeile[], setNotice: Aktion["setNotice"]) {
   const { uebernommen = [] } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const merken = useFokusInListe(false);
-  const zeilen = vorschlag.map((z) => (uebernommen.includes(planZeileSchluessel(z)) ? { ...z, ausgenommen: null } : z));
+  const zeilen = planMitUebernommenen(vorschlag, uebernommen);
   const planen = (zeile: PlanZeile, ja: boolean, knopf: HTMLElement) => {
     if (ja && uebernommen.length >= MAX_UEBERNOMMEN) {
       const text = `Mehr als ${MAX_UEBERNOMMEN} Posten nimmt der Vorschlag nicht auf. Leg den Plan an und übernimm die übrigen danach.`;
