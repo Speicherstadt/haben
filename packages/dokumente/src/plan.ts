@@ -1,4 +1,5 @@
 import {
+  PLAN_ZEITRAUM_GEAENDERT,
   formatDecimal,
   formatGanzeEuro,
   formatTausendEuro,
@@ -20,8 +21,8 @@ import { renderBlattPdf } from "./pdf.ts";
  * templates/plan.typ setzt. Monate stehen in ganzen Euro: Mit Cent passt die Form 01 nicht auf eine Seite.
  */
 
-/** Ab diesem Monatsbetrag steht die Tabelle in TEUR: Siebenstellige Monate lassen den Positionen keinen Platz, und die Form 01 liefe auf eine zweite Seite */
-const TEUR_AB = 100_000_000;
+/** Ab diesem Monatsbetrag, gerundet 1.000.000 €, steht die Tabelle in TEUR: Siebenstellige Monate lassen den Positionen keinen Platz, und die Form 01 liefe auf eine zweite Seite */
+const TEUR_AB = 99_999_950;
 
 /** Druckfertige Texte für templates/plan.typ */
 export function planPdfData(e: PlanExport) {
@@ -35,8 +36,10 @@ export function planPdfData(e: PlanExport) {
     docTitle: e.firma ? `${titel} ${e.firma}` : titel,
     author: e.firma,
     title: titel,
-    untertitel: e.art === "plan" ? "Planung" : "Noch nicht als Plan angelegt",
+    untertitel: e.art === "plan" ? "Planung" : "Planung · noch nicht als Plan angelegt",
     kopf: planKopf(e),
+    // Steht über der Tabelle statt bei den Hinweisen auf der letzten Seite: Die erste Seite wird oft allein weitergegeben
+    warnung: e.zeitraumGeaendert ? PLAN_ZEITRAUM_GEAENDERT : null,
     spalten: ["Position", inTausend ? "Jahr (TEUR)" : "Jahr", ...e.monate.map((m) => planMonatText(m))],
     zeilen: zeilen.map((z) => ({ art: z.art, zellen: [z.label, jahr(z.jahr), ...z.monate.map(monat)] })),
     einheit: inTausend
@@ -47,7 +50,7 @@ export function planPdfData(e: PlanExport) {
       { titel: "Planherkunft", spalten: ["Zeile", "Herkunft", "Bezeichnung", "Jahr (EUR)"], frei: [2], zeilen: herkunft },
       { titel: "Nicht eingeplant", spalten: ["Zeile", "Posten", "Grund", "Jahr (EUR)"], frei: [1, 2], zeilen: ausgenommen },
     ].filter((teil) => teil.zeilen.length > 0),
-    hinweise: planExportHinweise(e),
+    hinweise: planExportHinweise(e).filter((h) => h !== PLAN_ZEITRAUM_GEAENDERT),
     erstellt: `Erstellt am ${formatDate(e.stand)}`,
   };
 }

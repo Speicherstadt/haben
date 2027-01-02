@@ -1,4 +1,3 @@
-import { bwaAbweichungText } from "./bwa-ansicht.ts";
 import { ergebnisOhneUst, FORM43, type BwaZeileDefinition, type Form43Werte } from "./bwa.ts";
 import { FORM01, type Form01Werte } from "./bwa-form01.ts";
 import type { BwaForm } from "./bwa-kennzahlen.ts";
@@ -135,11 +134,16 @@ export interface PlanHerkunftBestandteil {
 /** Woraus sich die Herkunft ergibt, auch für einen Vorschlag, der noch nicht gespeichert ist */
 export type PlanHerkunftBasis = Pick<PlanVergleichsbasis, "monate" | "zeilen" | "basis" | "regler" | "reglerJeKostenart">;
 
+const REGLER = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+
+/** Veränderung eines Plans mit Vorzeichen, so genau wie eingegeben: „+5,0 %“, „+2,25 %“ */
+export const planReglerText = (regler: BasisPoints): string => `${REGLER.format(regler / 100)}\u00a0%`;
+
 /** Was feststeht, hat keine Basis. Übernommenes Geschätztes folgt beim Text den bisherigen Buchungen mit Zeitraum und Regler. */
 function herkunftText({ herkunft, kostenart, basis: basisDerZeile }: PlanZeile, { basis, regler, reglerJeKostenart }: PlanHerkunftBasis): string {
   if (herkunft !== "vorjahr" && basisDerZeile === null) return PLAN_HERKUNFT_TEXT[herkunft];
   const veraenderung = reglerJeKostenart[kostenart] ?? regler;
-  return `${PLAN_HERKUNFT_TEXT.vorjahr} ${bwaZeitraumText(basis, true)}${veraenderung === 0 ? "" : `, ${bwaAbweichungText(veraenderung)}`}`;
+  return `${PLAN_HERKUNFT_TEXT.vorjahr} ${bwaZeitraumText(basis, true)}${veraenderung === 0 ? "" : `, ${planReglerText(veraenderung)}`}`;
 }
 
 /** Woraus die Planbeträge im Zeitraum bestehen, je Zeile der Form die größten zuerst */

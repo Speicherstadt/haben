@@ -74,6 +74,8 @@ describe("Planung als PDF", () => {
     ["form43", -1, 99_999_900, "ganzen Euro"],
     ["form01", 1, 99_999_900, "ganzen Euro"],
     ["form01", -1, 99_999_900, "ganzen Euro"],
+    // Gerundet siebenstellig, also schon zu breit
+    ["form01", -1, 99_999_999, "TEUR"],
     ["form01", 1, 99_999_999_999, "TEUR"],
     ["form01", -1, 99_999_999_999, "TEUR"],
   ] as const)("%s, Vorzeichen %i, Monate bis %i Cent: ganze Tabelle auf der ersten Seite, in %s", async (form, vorzeichen, bis, einheit) => {
@@ -97,6 +99,12 @@ describe("Planung als PDF", () => {
     });
   });
 
+  it("warnt vor einem geänderten Wirtschaftsjahr über der Tabelle statt am Ende", async () => {
+    const pdf = await buildPlanPdf({ ...beispiel, zeitraumGeaendert: true });
+    expect(seite(pdf, 1)).toContain("die Monate passen nicht mehr");
+    expect(seite(pdf, 2)).not.toContain("die Monate passen nicht mehr");
+  });
+
   it("lässt leere Teile weg und bleibt ohne sie auf einer Seite", async () => {
     const pdf = await buildPlanPdf({ ...beispiel, zeilen: [] });
     expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
@@ -114,7 +122,7 @@ describe("Planung als PDF", () => {
   it("nennt den Vorschlag in Überschrift und Fenstertitel", async () => {
     const { h1, fenstertitel } = await lesbar(await buildPlanPdf({ ...beispiel, art: "vorschlag" }));
     expect(fenstertitel).toBe(true);
-    expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual(["Vorschlag 2027 Noch nicht als Plan angelegt"]);
+    expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual(["Vorschlag 2027 Planung · noch nicht als Plan angelegt"]);
     expect(planPdfData({ ...beispiel, art: "vorschlag" }).docTitle).toBe("Vorschlag 2027 Nordlicht Software GmbH");
   });
 });

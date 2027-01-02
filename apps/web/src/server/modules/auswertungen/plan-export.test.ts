@@ -121,9 +121,14 @@ describe.skipIf(!testDatabaseUrl)("Export der Planung (Postgres, #1611)", () => 
   });
 
   it("nennt ein nach dem Anlegen geändertes Wirtschaftsjahr", async () => {
-    await auswertungen.planAnlegen(actor, 2027, eingabe());
+    await auswertungen.planAnlegen(actor, 2027, eingabe({ reglerJeKostenart: { raum: 1_000 } }));
     await sql`update company set wirtschaftsjahr_beginn = 7`;
-    expect(await exportieren(2027)).toMatchObject({ art: "plan", zeitraumGeaendert: true, zeitraum: { von: "2027-01-01", bis: "2027-12-31" } });
+    expect(await exportieren(2027)).toMatchObject({
+      art: "plan",
+      reglerJeKostenart: { raum: 1_000 },
+      zeitraumGeaendert: true,
+      zeitraum: { von: "2027-01-01", bis: "2027-12-31" },
+    });
   });
 
   it("ohne Plan und ohne vollen gebuchten Monat oder in einem Jahr, das sich nicht planen lässt, gibt es keine Datei", async () => {

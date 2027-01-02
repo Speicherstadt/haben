@@ -46,6 +46,7 @@
 )
 
 #v(3mm)
+#if d.warnung != none { block(semibold(d.warnung)) }
 // Über der Tabelle: Wer TEUR liest, muss es vor der ersten Zahl wissen
 #text(fill: muted, d.einheit)
 #table(

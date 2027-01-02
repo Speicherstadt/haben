@@ -56,6 +56,8 @@ describe("Kopf der Planung", () => {
     expect(kopf(beispiel, "Veränderung")).toMatch(/^gesamt \+5,0\s%$/);
     expect(kopf({ ...beispiel, reglerJeKostenart: { raum: 300, kfz: 500 } }, "Veränderung")).toMatch(/^gesamt \+5,0\s%, Raumkosten \+3,0\s%$/);
     expect(kopf({ ...beispiel, regler: 0 }, "Veränderung")).toBe("keine");
+    // Das Feld nimmt zwei Nachkommastellen an, die Seite zeigt sie auch
+    expect(kopf({ ...beispiel, regler: 225, reglerJeKostenart: { raum: -4 } }, "Veränderung")).toMatch(/^gesamt \+2,25\s%, Raumkosten -0,04\s%$/);
     expect(kopf({ ...beispiel, regler: 0, reglerJeKostenart: { raum: -250 } }, "Veränderung")).toMatch(/Raumkosten -2,5\s%$/);
   });
 

@@ -1,9 +1,8 @@
-import { bwaAbweichungText } from "./bwa-ansicht.ts";
 import { BWA_GEWINNERMITTLUNG, zeitraumMitTagen } from "./bwa-export.ts";
 import type { BwaForm } from "./bwa-kennzahlen.ts";
 import type { PlanKostenart } from "./bwa-plan.ts";
 import { planAnsicht, planAusgenommen, planKostenartText } from "./bwa-plan-ansicht.ts";
-import { planHerkunft, type PlanHerkunftBasis } from "./bwa-plan-vergleich.ts";
+import { planHerkunft, planReglerText, type PlanHerkunftBasis } from "./bwa-plan-vergleich.ts";
 import type { Zeitraum } from "./bwa-zeitraum.ts";
 import { toCsv, type Cents } from "./money.ts";
 import { MONTHS } from "./period.ts";
@@ -36,7 +35,7 @@ export const planTitel = ({ art, jahr }: Pick<PlanExport, "art" | "jahr">): stri
 function veraenderungText({ regler, reglerJeKostenart }: PlanExport): string {
   const abweichend = (Object.entries(reglerJeKostenart) as [PlanKostenart, number][]).filter(([, wert]) => wert !== regler);
   if (regler === 0 && abweichend.length === 0) return "keine";
-  return [`gesamt ${bwaAbweichungText(regler)}`, ...abweichend.map(([k, wert]) => `${planKostenartText(k)} ${bwaAbweichungText(wert)}`)].join(", ");
+  return [`gesamt ${planReglerText(regler)}`, ...abweichend.map(([k, wert]) => `${planKostenartText(k)} ${planReglerText(wert)}`)].join(", ");
 }
 
 /** Kopf der Datei: je Angabe Bezeichnung und Wert */
@@ -52,9 +51,11 @@ export function planKopf(e: PlanExport): { label: string; wert: string }[] {
   ];
 }
 
+export const PLAN_ZEITRAUM_GEAENDERT = "Das Wirtschaftsjahr wurde nach dem Anlegen des Plans geändert, die Monate passen nicht mehr.";
+
 export const planExportHinweise = (e: PlanExport): string[] => [
   ...(e.art === "vorschlag" ? ["Dieser Vorschlag ist noch nicht als Plan angelegt. Er ändert sich mit neuen Buchungen und Vorgaben."] : []),
-  ...(e.zeitraumGeaendert ? ["Das Wirtschaftsjahr wurde nach dem Anlegen des Plans geändert, die Monate passen nicht mehr."] : []),
+  ...(e.zeitraumGeaendert ? [PLAN_ZEITRAUM_GEAENDERT] : []),
   "Beträge ohne Umsatzsteuer. Der Plan bucht nichts.",
 ];
 
