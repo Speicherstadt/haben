@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { recreateWorkerDatabase, testDatabaseUrl } from "../test-db.ts";
 
-// Läuft nur aus test-nachlauf.test.ts, in einem eigenen Vitest: Zwei Zeitlimits reißen mit Absicht
+// Läuft nur aus test-nachlauf.test.ts, in einem eigenen Vitest: Drei Zeitlimits reißen mit Absicht
 const sql = postgres(testDatabaseUrl!, { onnotice: () => {} });
 const namen = async () => (await sql<{ name: string }[]>`select name from zeilen order by name`).map(({ name }) => name);
 
@@ -33,7 +33,12 @@ describe("beforeAll im Zeitlimit", () => {
   it("läuft nicht", () => {});
 });
 
-it("Test nach dem Hook", async () => {
+describe("afterEach im Zeitlimit", () => {
+  afterEach(() => schreibeWeiter("afterEach"), 100);
+  it("Test mit afterEach", () => {});
+});
+
+it("Test nach den Hooks", async () => {
   await sql`delete from zeilen`;
   await sql`select pg_sleep(0.3)`;
   expect(await namen()).toEqual([]);

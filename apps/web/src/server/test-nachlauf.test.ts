@@ -23,6 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)"
     const kind = spawnSync(process.execPath, args, {
       cwd: wurzel,
       encoding: "utf8",
+      timeout: 50_000,
       env: { ...process.env, TEST_DATABASE_URL: withDatabase(url, `${databaseName(url)}_nachlauf`), VITEST_POOL_ID: "" },
     });
     const { testResults } = JSON.parse(readFileSync(bericht, "utf8")) as Bericht;
@@ -31,10 +32,23 @@ describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)"
       "Test im Zeitlimit": "failed",
       "Test danach": "passed",
       "läuft nicht": "skipped",
-      "Test nach dem Hook": "passed",
+      "Test mit afterEach": "failed",
+      "Test nach den Hooks": "passed",
     });
     expect(ergebnisse[0]?.failureMessages.join()).toContain("timed out in 100ms");
   }, 60_000);
+
+  it("wartet auch auf eine Abfrage, die die Datenbank über `postgres` anlegt oder klont", async () => {
+    const admin = testClient(withDatabase(url, "postgres"), { max: 1 });
+    try {
+      // Steht für ein langsames `create database`: aktiv in `postgres`, mit dem Namen in der Abfrage
+      const klonen = admin.unsafe(`select pg_sleep(1.5) as "${databaseName(url)}"`).execute();
+      expect(await waitUntilIdle(url, { quiet: 0.4, max: 1 })).toBe(false);
+      await klonen;
+    } finally {
+      await admin.end();
+    }
+  });
 
   it("gibt nach der Höchstdauer auf, solange eine Transaktion offen ist, und wartet sonst nur kurz", async () => {
     await recreateWorkerDatabase();
