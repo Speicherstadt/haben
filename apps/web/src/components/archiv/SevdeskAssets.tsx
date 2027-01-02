@@ -66,7 +66,7 @@ export function SevdeskAssets({ cutoff }: { cutoff: { date: string; bookingDate:
     setMessage(null);
     try {
       const { created } = await takeOver({
-        data: { stichtag, opStichtag: cutoff.date, standId: preview.standId, picks: [...picked].map(([sevId, kind]) => ({ sevId, kind })) },
+        data: { stichtag, opStichtag: cutoff.date, listHash: preview.listHash, picks: [...picked].map(([sevId, kind]) => ({ sevId, kind })) },
       });
       await fetchPreview();
       setMessage({ tone: "ok", text: `${created === 1 ? "Eine Anlage" : `${created} Anlagen`} übernommen.` });

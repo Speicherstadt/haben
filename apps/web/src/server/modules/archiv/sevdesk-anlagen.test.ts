@@ -193,6 +193,24 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     expect(calls).toEqual([]);
   });
 
+  it("mit Token gilt eine Bestätigung nicht für Werte, die sich seither in sevDesk geändert haben", async () => {
+    const vorschau = await anlagen.previewSevdeskAssets(STICHTAG);
+    served = mitKontoart.objects.map((a, i) => (i === 0 ? { ...a, purchasePrice: "99000", purchasePriceAccounting: "99000" } : a));
+    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.listHash)).rejects.toThrow(
+      "Seit dem Abruf haben sich die Anlagen",
+    );
+    expect(await sql`select 1 from assets`).toHaveLength(0);
+    const neu = await anlagen.previewSevdeskAssets(STICHTAG);
+    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.listHash)).toEqual({ created: 1 });
+  });
+
+  it("verlangt nach einem Abruf mit Token ohne Verzeichnis Token oder Sicherung, kein neues Skript", async () => {
+    await sevdesk.removeSevdeskKey(actor);
+    await leeren(sql)`truncate sevdesk_list_snapshots, lexoffice_imports cascade`;
+    await sql`insert into lexoffice_imports (status, source, progress) values ('fertig', 'sevdesk', '{"failed":[]}'::jsonb)`;
+    await expect(anlagen.previewSevdeskAssets(STICHTAG)).rejects.toThrow("Zuerst den API-Token hinterlegen oder eine Sicherung");
+  });
+
   it("ein Abruf ohne Recht auf /Asset (403) meldet nur die Anlagen und bricht den Umzug nicht ab", async () => {
     assetStatus = 403;
     await sevdesk.startSevdeskImport(actor, { wait: true });
@@ -234,15 +252,17 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     await lauf("2026-12-02T00:00:00.000Z", "2026-12-02T01:00:00Z", false, mitKontoart.objects.slice(0, 1));
     const neu = await anlagen.previewSevdeskAssets(STICHTAG);
     expect(neu).toMatchObject({ stand: "2026-12-02T00:00:00.000Z", rows: [{ sevId: "ID_1" }] });
-    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.standId)).rejects.toThrow("neuen Stand aus sevDesk");
+    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.listHash)).rejects.toThrow(
+      "Seit dem Abruf haben sich die Anlagen",
+    );
     // Andere Liste zum selben Zeitpunkt: Auch für sie gilt die Bestätigung nicht
     await lauf("2026-12-02T00:00:00.000Z", "2026-12-02T02:00:00Z", true, mitKontoart.objects.slice(0, 2));
-    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.standId)).rejects.toThrow("neuen Stand aus sevDesk");
+    await expect(anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.listHash)).rejects.toThrow("Seit dem Abruf haben sich die Anlagen");
     // Ein späterer Lauf bestätigt die Liste, ohne sie noch einmal zu speichern: neues Datum, dieselbe Liste, die Bestätigung gilt weiter
     const vorher = await anlagen.previewSevdeskAssets(STICHTAG);
     const bestaetigt = JSON.stringify({ failed: [], sevdeskWeb: { erstellt: "2026-12-03T00:00:00.000Z" }, sevdeskLists: { Asset: 2 } });
     await sql`insert into lexoffice_imports (status, source, started_at, progress) values ('fertig', 'sevdesk', '2026-12-03T01:00:00Z', ${bestaetigt}::text::jsonb)`;
     expect(await anlagen.previewSevdeskAssets(STICHTAG)).toEqual({ ...vorher, stand: "2026-12-03T00:00:00.000Z" });
-    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorher.standId)).toEqual({ created: 1 });
+    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorher.listHash)).toEqual({ created: 1 });
   });
 });
