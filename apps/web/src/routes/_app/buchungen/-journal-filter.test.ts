@@ -14,6 +14,7 @@ describe("journalPasst (#3447)", () => {
     expect(journalPasst("Offene Rechnung RE-1 aus Lexware Office", [], "Lexoffice")).toBe(true);
     expect(journalPasst("Offene Rechnung RE-1 aus Lexoffice", [], "Lexoffice")).toBe(true);
     expect(journalPasst("Miete", [], "Lexoffice")).toBe(false);
+    expect(journalPasst("Lexware Office nach Lexware Office", [], "Lexoffice nach Lexoffice")).toBe(true);
   });
 
   it("lässt ein leeres Suchfeld alles zeigen", () => {
