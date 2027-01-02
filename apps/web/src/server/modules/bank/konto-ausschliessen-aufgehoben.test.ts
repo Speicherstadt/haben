@@ -227,15 +227,19 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
 
   it("rät nach einem Storno nicht zum Aufheben, denn seine Verrechnung bleibt für immer (#1867)", async () => {
     const accountId = await konto(FREMDES, [["02.10.26", "Sparkasse", "Gebühr", "-5,00"]]);
-    const eintrag = { id: randomUUID(), bankAccountId: accountId, bookingDate: "2026-11-02", amount: -300, counterpartyName: "Sparkasse" };
+    const eintrag = { id: randomUUID(), bankAccountId: accountId, bookingDate: "2026-11-02", amount: -300, counterpartyName: "Buchladen" };
     const { transactionId } = await bank.umsatzEintragen(actor, eintrag);
     await bank.umsatzStornieren(actor, transactionId);
     const meldung = await bank.excludeBlocker(accountId);
-    expect(meldung).toMatch(/02\.11\.2026.*-3,00\s€.*Sparkasse.*storniert/);
+    expect(meldung).toMatch(/02\.11\.2026.*-3,00\s€.*Buchladen.*storniert/);
     expect(meldung).toContain("Ein Storno lässt sich nicht aufheben");
     expect(meldung).not.toContain("Hebe zuerst");
     await expect(bank.excludeAccount(actor, accountId)).rejects.toThrow(meldung!);
     await expect(sperrenInDerDatenbank(accountId)).rejects.toThrow(/verrechnet/);
+
+    // Auch mit einer anderen wirksamen Zuordnung muss die Meldung den stornierten Umsatz nennen (#4468).
+    await gebuehr(await umsatz(-500, accountId), -500);
+    expect(await bank.excludeBlocker(accountId)).toBe(meldung);
   });
 
   it("wartet an der Datenbank auf eine laufende Zuordnung nach einer Aufhebung und lehnt dann ab", async () => {

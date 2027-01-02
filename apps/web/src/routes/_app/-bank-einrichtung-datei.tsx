@@ -8,7 +8,7 @@ import { Field } from "../../components/Field.tsx";
 import { UploadButton } from "../../components/UploadButton.tsx";
 import type { PspDaten } from "../../components/ZahlungsdienstleisterFormular.tsx";
 import { errorMessage } from "../../lib/format.ts";
-import { dateiWeg, istStore, type PspWeg, wegHinweis, wegLabel } from "../../lib/psp-wege.ts";
+import { dateiWeg, istStore, ohneDateiImport, type PspWeg, wegHinweis, wegLabel } from "../../lib/psp-wege.ts";
 import { addProviderAccount } from "../../server/functions/bank.ts";
 import { abrufNachtrag, useDateienImportieren } from "./-bank-datei-import.ts";
 import { hatMarktplatzKonto } from "./-bank-daten.ts";
@@ -89,6 +89,14 @@ export function WegSchritt({
   );
 }
 
+/** Wie die Umsätze nach der Einrichtung ohne Datei ins Konto kommen. */
+function kontoHinweis(provider: string, name: string) {
+  if (istStore(provider))
+    return `Haben holt die Finanzberichte von ${name} über den Zugang unter Einstellungen › Bank und schreibt sie in dieses Konto. Danach geht es dorthin.`;
+  if (ohneDateiImport(provider)) return `Für ${name} liest Haben keine Datei und ruft nichts ab. Die Umsätze erfasst du von Hand.`;
+  return "Nach dem Anlegen kannst du Umsätze von Hand erfassen oder unter Bank eine Datei importieren.";
+}
+
 /**
  * Schritt „Konto“: Marktplatz (Amazon), Name und Konto in Haben. Mit Datei geht es weiter, ohne legt „Konto anlegen“ es an;
  * `kontoZuerst` legt es auch mit Weg an (Amazon über die SP-API, #1947). Für einen Marktplatz, für den es schon ein Konto
@@ -152,13 +160,7 @@ export function KontoSchritt({
   return (
     <SchrittKarte nummer={nummer} von={von} titel="Konto">
       <form className="stack" aria-label="Konto" onSubmit={onSubmit} noValidate>
-        {nurKonto && (
-          <div className="banner banner-info">
-            {istStore(provider)
-              ? `Haben holt die Finanzberichte von ${name} über den Zugang unter Einstellungen › Bank und schreibt sie in dieses Konto. Danach geht es dorthin.`
-              : `Für ${name} liest Haben keine Datei und ruft nichts ab. Die Umsätze erfasst du von Hand.`}
-          </div>
-        )}
+        {nurKonto && <div className="banner banner-info">{kontoHinweis(provider, name)}</div>}
         {vorhanden.length > 0 && (!nurKonto || istStore(provider)) && (
           <Field label="Konto in Haben" hint="Hast du schon ein Konto für diesen Anbieter, nimmt Haben es.">
             {(control) => (
