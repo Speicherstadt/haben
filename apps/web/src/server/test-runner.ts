@@ -24,7 +24,8 @@ export default class HabenTestRunner extends TestRunner {
   /** Nach einem beforeAll, vor den afterAll: Vitest beginnt mit dem zuletzt angehängten */
   override async onBeforeRunSuite(suite: RunnerTestSuite): Promise<void> {
     await super.onBeforeRunSuite(suite);
-    TestRunner.getSuiteHooks(suite).afterAll.push(() => warteAufNachlauf(suite));
+    // Scheitert eine Datei schon beim Laden, hat sie keine Hooks
+    if (suite.result?.state !== "fail") TestRunner.getSuiteHooks(suite).afterAll.push(() => warteAufNachlauf(suite));
   }
 
   /** Nach den afterAll, die selbst das Limit reißen können */

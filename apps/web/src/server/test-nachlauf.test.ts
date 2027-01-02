@@ -10,7 +10,7 @@ import { recreateWorkerDatabase, testDatabaseUrl } from "./test-db.ts";
 import { timedOut, waitUntilIdle } from "./test-nachlauf.ts";
 
 interface Bericht {
-  testResults: { assertionResults: { title: string; status: string; failureMessages: string[] }[] }[];
+  testResults: { message: string; assertionResults: { title: string; status: string; failureMessages: string[] }[] }[];
 }
 
 describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)", () => {
@@ -19,7 +19,16 @@ describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)"
   it("lässt den nächsten Test erst beginnen, wenn der alte nicht mehr schreibt", () => {
     const wurzel = fileURLToPath(new URL("../../../../", import.meta.url));
     const bericht = join(mkdtempSync(join(tmpdir(), "nachlauf-")), "bericht.json");
-    const args = ["--bun", "vitest", "run", "--config", "apps/web/src/server/test-fixtures/nachlauf.config.ts", "--reporter=json", `--outputFile=${bericht}`];
+    const args = [
+      "--bun",
+      "vitest",
+      "run",
+      "--config",
+      "apps/web/src/server/test-fixtures/nachlauf.config.ts",
+      "--reporter=default",
+      "--reporter=json",
+      `--outputFile.json=${bericht}`,
+    ];
     const kind = spawnSync(process.execPath, args, {
       cwd: wurzel,
       encoding: "utf8",
@@ -36,7 +45,10 @@ describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)"
       "Test mit afterEach": "failed",
       "Test nach afterEach": "passed",
     });
-    expect(ergebnisse[0]?.failureMessages.join()).toContain("timed out in 100ms");
+    expect(ergebnisse.find(({ title }) => title === "Test im Zeitlimit")?.failureMessages.join()).toContain("timed out in 100ms");
+    // Eine Datei, die schon beim Laden scheitert, meldet nur ihre eigene Ursache
+    expect(testResults.map(({ message }) => message).join()).toContain("Ursache beim Laden");
+    expect(kind.stdout + kind.stderr).not.toContain("Unhandled Error");
   }, 60_000);
 
   it("wartet auch auf eine Abfrage, die die Datenbank über `postgres` anlegt oder klont", async () => {
