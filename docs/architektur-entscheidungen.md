@@ -74,7 +74,7 @@ Hintergrund: [Entscheidung E-Mail über Microsoft Graph](adr/mail-graph.md).
 - Ohne Anbieter oder mit eigenem Modell bleiben alle Daten auf dem eigenen Server; E-Rechnungen werden ohnehin direkt gelesen.
 - Über dieselbe OpenAI-kompatible Schnittstelle gehen auch Cloud-Dienste wie OpenRouter, ohne eigenen Anbieter im Code.
 - Genau ein Anbieter, kein Ausweichen auf einen anderen.
-- Anthropic nimmt bis Claude 5.5 höchstens 16 Felder an, die `null` erlauben ([Grenzen](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules#explicit-limits)). Fehlende Texte fragt Haben dort deshalb als leeren Text ab und speichert sie wie sonst als `null` (`extraction-anthropic-format.ts`).
+- Anthropic nimmt bis Claude 5.5 höchstens 16 Felder an, die `null` erlauben ([Grenzen](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models#complexity-limits)). Für Claude Opus 5.6 gilt das nicht, aber nach einer Ablehnung kann nur ein Modell [bis 5.5](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/reference/fallback-models#permitted-fallback-models) einspringen, und mit einem zu großen Schema bliebe es ohne Meldung bei der Ablehnung. Fehlende Texte fragt Haben bei Anthropic deshalb als leeren Text ab und speichert sie wie sonst als `null` (`extraction-anthropic-format.ts`).
 - Eingestellt über Umgebungsvariablen wie die übrigen Dienste. Ohne Zugriff auf die Umgebung (gehostet, NAS) lässt sich der Zugang auch in den Einstellungen eintragen, den Schlüssel verschlüsselt: Anthropic, OpenAI, OpenRouter, Ollama oder ein eigener OpenAI-kompatibler Dienst; er gilt nur, wenn die Umgebung keinen Anbieter vorgibt.
 
 ## Vorschau mit Typst statt HTML-Nachbau

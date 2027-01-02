@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { describeExtractionError } from "./extraction.ts";
 import { describeAnthropicError, extractWithAnthropic } from "./extraction-anthropic.ts";
 import { limitGate, type SentRequest } from "./extraction-limits.ts";
+import { isTransient } from "./extraction-retry.ts";
 import { EXTRACTION_INSTRUCTIONS, extractionSchema, toFields } from "./extraction-schema.ts";
 import { startTestService, type Reply, type TestService } from "./test-ki-dienst.ts";
 
@@ -60,21 +62,45 @@ describe("Anthropic: „ausgelastet“ (HTTP 429)", () => {
   });
 });
 
-/** Antwort der Messages-API mit `extraction` als strukturierter Ausgabe */
-const antwort =
-  (extraction: unknown): Reply =>
+describe("Anthropic: Verbindung", () => {
+  // Seit SDK 1.17 schickt es eine Anfrage auch dann neu, wenn die Antwort mittendrin abreißt, außer ohne Wiederholungen
+  it("reißt sie mitten in der Antwort ab, fragt Haben nicht sofort erneut, sondern hält es für vorübergehend", async () => {
+    service.reply(() => "abbruch");
+    const vorher = service.requests.length;
+    const error = await extractWithAnthropic(CONFIG, JPEG, "jpeg").catch((e: unknown) => e);
+    expect(describeExtractionError(error)).toBe("Keine Verbindung zur KI. Bitte später erneut versuchen.");
+    expect(isTransient(error)).toBe(true);
+    expect(service.requests).toHaveLength(vorher + 1);
+  }, 20_000);
+});
+
+describe("Anthropic: Schlüssel", () => {
+  it("nimmt nach einem Wechsel in den Einstellungen sofort den neuen, ohne Neustart (#4562)", async () => {
+    for (const apiKey of ["alt", "neu"]) {
+      service.reply(AUSGELASTET);
+      await extractWithAnthropic({ ...CONFIG, apiKey }, JPEG, "jpeg").catch(() => {});
+      expect(service.requests.at(-1)!.headers.authorization).toBe(`Bearer ${apiKey}`);
+    }
+  });
+});
+
+/** Antwort der Messages-API mit diesen Blöcken und diesem Abbruchgrund */
+const nachricht =
+  (content: object[], stopReason = "end_turn"): Reply =>
   () => ({
     body: {
       id: "msg_test",
       type: "message",
       role: "assistant",
       model: "claude-test",
-      content: [{ type: "text", text: JSON.stringify(extraction) }],
-      stop_reason: "end_turn",
+      content,
+      stop_reason: stopReason,
       stop_sequence: null,
       usage: { input_tokens: 1, output_tokens: 1 },
     },
   });
+
+const textblock = (text: string) => ({ type: "text", text });
 
 /** Telefonrechnung ohne die Angaben, die sie nicht nennt: Fehlende Texte kommen leer, alles andere als null */
 const TELEFONRECHNUNG = {
@@ -110,9 +136,19 @@ const TELEFONRECHNUNG = {
 };
 
 const auslesen = (extraction: unknown) => {
-  service.reply(antwort(extraction));
+  service.reply(nachricht([textblock(JSON.stringify(extraction))]));
   return extractWithAnthropic(CONFIG, JPEG, "jpeg");
 };
+
+describe("Anthropic: Anfrage", () => {
+  // `fallbacks: "default"` nimmt die API nur mit diesem Beta-Kopf: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback/requests#betas
+  it("nennt das Modell der Konfiguration und lässt nach einer Ablehnung ein Ersatzmodell zu", async () => {
+    await auslesen(TELEFONRECHNUNG);
+    const { headers, body } = service.requests.at(-1)!;
+    expect(body).toMatchObject({ model: "claude-test", fallbacks: "default" });
+    expect(headers["anthropic-beta"]).toContain("server-side-fallback-2026-07-01");
+  });
+});
 
 interface Schema {
   $ref?: string;
@@ -154,7 +190,7 @@ describe("Anthropic: Schema der strukturierten Ausgabe (#3687)", () => {
     return service.requests.at(-1)!.body as { system: string; output_config: { format: { type: string; schema: Schema } } };
   };
 
-  // Grenzen bis Claude 5.5: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules#explicit-limits
+  // Grenzen bis Claude 5.5, also für die Ersatzmodelle: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models#complexity-limits
   it("bleibt in den Grenzen der API: höchstens 16 Felder mit Union, höchstens 24 optionale", async () => {
     const { format } = (await gesendet()).output_config;
     expect(format.type).toBe("json_schema");
@@ -237,6 +273,61 @@ describe("Anthropic: Schema der strukturierten Ausgabe (#3687)", () => {
     ["ein fehlendes Feld", { rechnungsnummer: undefined }],
     ["eine Zahl statt Text", { brutto: 11.9 }],
   ])("weist %s weiter ab", async (_, fehler) => {
-    await expect(auslesen({ ...TELEFONRECHNUNG, ...fehler })).rejects.toThrow("Failed to parse structured output");
+    await expect(auslesen({ ...TELEFONRECHNUNG, ...fehler })).rejects.toThrow(z.ZodError);
+  });
+});
+
+describe("Anthropic: Antwort, die nicht zu Ende kam (#4562)", () => {
+  const UNFERTIG = textblock('{"lieferant":"Muster Tele');
+  const GANZ = textblock(JSON.stringify(TELEFONRECHNUNG));
+  const fehler = (content: object[], stopReason: string) => {
+    service.reply(nachricht(content, stopReason));
+    return extractWithAnthropic(CONFIG, JPEG, "jpeg").catch((e: unknown) => e);
+  };
+
+  // Auch ein vollständiges JSON zählt dann nicht: https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#schema-enforcement-failed
+  describe.each([
+    ["max_tokens", false],
+    ["model_context_window_exceeded", false],
+    // Dieselbe Anfrage kann beim nächsten Mal gelingen
+    ["schema_enforcement_failed", true],
+  ])("%s", (stopReason, voruebergehend) => {
+    it.each([
+      ["unfertigem JSON", [UNFERTIG]],
+      ["vollständigem JSON", [GANZ]],
+      ["leerem Inhalt", []],
+    ])("mit %s steht „unvollständig“ am Beleg", async (_, content) => {
+      const error = await fehler(content, stopReason);
+      expect(describeExtractionError(error)).toBe("Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.");
+      expect(isTransient(error)).toBe(voruebergehend);
+    });
+  });
+
+  // „Parse JSON output only when stop_reason is end_turn“ (dieselbe Seite), also auch bei Gründen, die Haben nicht kennt
+  it.each(["server_timeout", "ein_neuer_grund"])("nimmt bei „%s“ auch ein vollständiges JSON nicht", async (stopReason) => {
+    const error = await fehler([GANZ], stopReason);
+    expect(describeExtractionError(error)).toBe("Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.");
+    expect(isTransient(error)).toBe(false);
+  });
+
+  it.each([
+    ["ohne Inhalt", []],
+    ["nur mit Denkblock", [{ type: "thinking", thinking: "", signature: "x" }]],
+    ["mit leerem Text", [textblock("")]],
+  ])("nennt auch „end_turn“ %s unvollständig", async (_, content) => {
+    const error = await fehler(content, "end_turn");
+    expect(describeExtractionError(error)).toBe("Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.");
+  });
+
+  it("nennt eine Ablehnung auch nach angefangenem JSON eine Ablehnung", async () => {
+    const error = await fehler([UNFERTIG], "refusal");
+    expect(describeExtractionError(error)).toBe("Die KI hat die Auslesung abgelehnt. Bitte die Felder von Hand ausfüllen.");
+  });
+
+  // Nachgestellt nach https://platform.claude.com/docs/en/models/opus-5-6/migration-guide („Read a JSON output from the last text block“)
+  it("liest die Antwort aus dem letzten Textblock, nicht das unfertige JSON davor", async () => {
+    service.reply(nachricht([UNFERTIG, GANZ]));
+    const { extraction } = await extractWithAnthropic(CONFIG, JPEG, "jpeg");
+    expect(extraction.rechnungsnummer).toBe("R-1");
   });
 });

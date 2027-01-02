@@ -9,16 +9,6 @@ import { pdfPageTexts } from "./pdf-seitentext.ts";
 
 type AnthropicConfig = Extract<ExtractionConfig, { provider: "anthropic" }>;
 
-let client: Anthropic | undefined;
-
-function getClient(apiKey: string): Anthropic {
-  // Der Schlüssel kommt aus der Umgebung und ändert sich zur Laufzeit nicht. Ohne Wiederholungen des SDK: Jede Anfrage
-  // geht durch das Tor der Grenzen (#1735), und bei „ausgelastet“ fragt Haben nicht sofort erneut, sondern höchstens nach
-  // der eingestellten Wartezeit über die Warteschlange (#3627)
-  client ??= new Anthropic({ apiKey, maxRetries: 0 });
-  return client;
-}
-
 /** Liest einen Beleg (PDF oder Bild) mit Claude aus; PDFs nimmt die API direkt. */
 export async function extractWithAnthropic(
   config: AnthropicConfig,
@@ -34,7 +24,11 @@ export async function extractWithAnthropic(
       ? { type: "document", source: { type: "base64", media_type: "application/pdf", data } }
       : { type: "image", source: { type: "base64", media_type: `image/${readable}`, data } };
 
-  const response = await getClient(config.apiKey).beta.messages.parse({
+  // Ohne Wiederholungen des SDK: Jede Anfrage geht durch das Tor der Grenzen (#1735), und bei „ausgelastet“ fragt Haben
+  // nicht sofort erneut, sondern höchstens nach der eingestellten Wartezeit über die Warteschlange (#3627)
+  const client = new Anthropic({ apiKey: config.apiKey, maxRetries: 0 });
+  // Nicht `messages.parse`: Das wirft bei unfertigem JSON, bevor der Abbruchgrund zu sehen ist (#4562)
+  const response = await client.beta.messages.create({
     model: config.model,
     max_tokens: 16000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -48,10 +42,16 @@ export async function extractWithAnthropic(
   if (response.stop_reason === "refusal") {
     throw new ExtractionError("Die KI hat die Auslesung abgelehnt. Bitte die Felder von Hand ausfüllen.", "abgelehnt");
   }
-  if (response.stop_reason === "max_tokens" || !response.parsed_output) {
-    throw new ExtractionError("Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.", "unvollstaendig");
+  // Der letzte Textblock: Ein früherer kann unfertiges JSON tragen, sagt die Anleitung von Anthropic zu 5.6
+  const text = response.content.findLast((block) => block.type === "text")?.text;
+  // Nur „end_turn“ hält das Schema ein, sonst zählt auch ein vollständiges JSON nicht
+  if (response.stop_reason !== "end_turn" || !text) {
+    throw new ExtractionError(
+      "Die KI-Antwort war unvollständig. Bitte erneut versuchen oder von Hand ausfüllen.",
+      response.stop_reason === "schema_enforcement_failed" ? "schema-verfehlt" : "unvollstaendig",
+    );
   }
-  return { extraction: response.parsed_output, warnings: [] };
+  return { extraction: ANTHROPIC_FORMAT.parse(text), warnings: [] };
 }
 
 /** Höchstens so viele Seiten nimmt die API je PDF (https://docs.claude.com/en/docs/build-with-claude/pdf-support) */
@@ -82,7 +82,8 @@ const NICHT_BEREIT = new Set<number | undefined>([429, 503, 529]);
 export function describeAnthropicError(error: unknown): string | null {
   if (error instanceof Anthropic.AuthenticationError) return "Der Anthropic-API-Schlüssel ist ungültig.";
   if (error instanceof Anthropic.APIError && NICHT_BEREIT.has(error.status)) return KI_NICHT_BEREIT;
-  if (error instanceof Anthropic.BadRequestError) return `Die KI konnte den Beleg nicht verarbeiten: ${error.message}`;
+  // Nicht `message`: Darin nennt das SDK auch den Pfad der Adresse, bei einem Gateway womöglich mit Schlüssel
+  if (error instanceof Anthropic.BadRequestError) return `Die KI konnte den Beleg nicht verarbeiten: ${error.apiMessage ?? `HTTP ${error.status}`}`;
   if (error instanceof Anthropic.APIConnectionError) return "Keine Verbindung zur KI. Bitte später erneut versuchen.";
   if (error instanceof Anthropic.APIError) return `Fehler der KI-Schnittstelle (${error.status ?? "?"}).`;
   return null;
