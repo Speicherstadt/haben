@@ -21,20 +21,27 @@ afterEach(async () => {
 });
 afterAll(() => sql.end());
 
-it("Test im Zeitlimit", () => schreibeWeiter("test"), 100);
+it("Test im Zeitlimit", async () => {
+  await schreibeWeiter("test");
+  // Arbeit ohne Datenbank, wie das Setzen eines PDF
+  await new Promise((fertig) => setTimeout(fertig, 3_000));
+  await sql`insert into zeilen values ('nach der Pause')`;
+}, 100);
 
 it("Test danach", async () => {
-  await sql`select pg_sleep(0.3)`;
+  await sql`select pg_sleep(1.5)`;
   expect(await namen()).toEqual([]);
 });
 
 describe("beforeAll im Zeitlimit", () => {
   beforeAll(() => schreibeWeiter("hook"), 100);
+  afterAll(async () => {
+    await sql`delete from zeilen`;
+  });
   it("läuft nicht", () => {});
 });
 
 it("Test nach beforeAll", async () => {
-  await sql`delete from zeilen`;
   await sql`select pg_sleep(0.3)`;
   expect(await namen()).toEqual([]);
 });
