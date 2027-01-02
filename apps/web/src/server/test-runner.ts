@@ -6,26 +6,38 @@ import { testDatabaseUrl } from "./test-umgebung.ts";
  * Datenbank weiterarbeitet. Dort scheiterten dann unbeteiligte Tests an fremden Zeilen, doppelten Schlüsseln und Deadlocks,
  * mit --no-isolate auch in der nächsten Datei (#4669). Der Lauf wartet deshalb, bis der alte Test fertig ist.
  *
- * Eine Klasse, weil Vitest hier nur Unterklassen von TestRunner annimmt. Ein Hook in test-setup.ts käme zu spät: Er liefe
- * erst nach den afterEach der Testdatei, und die räumen oft die Datenbank auf.
+ * Eine Klasse, weil Vitest den Runner mit `new` anlegt und der eigene alles Übrige von TestRunner erbt. Ein Hook in
+ * test-setup.ts käme zu spät: Er liefe erst nach den afterEach der Testdatei, und die räumen oft die Datenbank auf.
  */
 export default class HabenTestRunner extends TestRunner {
+  /** Nach Test und beforeEach, vor den afterEach */
   async onTaskFinished(test: RunnerTask): Promise<void> {
     await warteAufNachlauf(test);
   }
 
-  /** Für ein beforeAll im Zeitlimit: Dann läuft kein Test, und onTaskFinished kommt nicht */
+  /** Nach den afterEach, die selbst das Limit reißen können */
+  override async onAfterRetryTask(...args: Parameters<TestRunner["onAfterRetryTask"]>): Promise<void> {
+    await super.onAfterRetryTask(...args);
+    await warteAufNachlauf(args[0]);
+  }
+
+  /** Für beforeAll und afterAll */
   override async onAfterRunSuite(suite: Parameters<TestRunner["onAfterRunSuite"]>[0]): Promise<void> {
     await super.onAfterRunSuite(suite);
     await warteAufNachlauf(suite);
   }
 }
 
-async function warteAufNachlauf({ name, result }: RunnerTask): Promise<void> {
-  if (!testDatabaseUrl || !result?.errors) return;
+/** Fehler je Test, auf deren Nachlauf der Lauf schon gewartet hat */
+const abgewartet = new WeakMap<RunnerTask, number>();
+
+async function warteAufNachlauf(task: RunnerTask): Promise<void> {
+  const neu = task.result?.errors?.slice(abgewartet.get(task) ?? 0) ?? [];
+  if (!testDatabaseUrl || neu.length === 0) return;
+  abgewartet.set(task, task.result!.errors!.length);
   // Erst hier laden: Die meisten Testdateien brauchen den Postgres-Treiber nicht
   const { timedOut, waitUntilIdle } = await import("./test-nachlauf.ts");
-  if (!timedOut(result.errors)) return;
+  if (!timedOut(neu)) return;
   if (!(await waitUntilIdle(testDatabaseUrl)))
-    console.warn(`„${name}“ arbeitet nach dem Zeitlimit weiter in der Datenbank. Fehler der nächsten Tests können davon kommen.`);
+    console.warn(`„${task.name}“ arbeitet nach dem Zeitlimit weiter in der Datenbank. Fehler der nächsten Tests können davon kommen.`);
 }

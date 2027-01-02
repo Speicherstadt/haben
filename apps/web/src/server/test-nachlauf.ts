@@ -13,23 +13,25 @@ export const timedOut = (errors: readonly { message: string }[] | undefined): bo
 
 /**
  * Wartet, bis in der Datenbank hinter `url` zwei Sekunden lang nichts mehr passiert; false, wenn sie nach einer halben
- * Minute noch arbeitet. Die Pausen macht Postgres, weil `vi.useFakeTimers` die Uhr des Prozesses anhalten kann.
+ * Minute noch arbeitet. Pausen und Dauer kommen von Postgres, weil `vi.useFakeTimers` die Uhr des Prozesses anhalten kann.
  */
 export async function waitUntilIdle(url: string, { quiet = QUIET_SECONDS, max = MAX_SECONDS } = {}): Promise<boolean> {
   const admin = testClient(withDatabase(url, "postgres"), { max: 1 });
   const name = databaseName(url);
-  const started = performance.now();
   try {
     let quietPolls = 0;
-    while (quietPolls * POLL_SECONDS < quiet) {
-      if (performance.now() - started > max * 1000) return false;
+    for (let poll = 0; poll * POLL_SECONDS < max; poll++) {
       await admin`select pg_sleep(${POLL_SECONDS})`;
-      // state_change zeigt auch eine Abfrage, die zwischen zwei Blicken begann und endete
-      const busy = await admin`select 1 from pg_stat_activity where datname = ${name} and backend_type = 'client backend'
-        and (state <> 'idle' or state_change > clock_timestamp() - make_interval(secs => ${POLL_SECONDS * 2})) limit 1`;
+      // state_change zeigt auch eine Abfrage, die zwischen zwei Blicken begann und endete. Angelegt und geklont wird die
+      // Datenbank über eine Verbindung zu `postgres` (test-db-lauf.ts), dort steht ihr Name nur in der Abfrage
+      const busy = await admin`select 1 from pg_stat_activity
+        where backend_type = 'client backend' and pid <> pg_backend_pid()
+          and (datname = ${name} or position(${`"${name}"`} in query) > 0)
+          and (state <> 'idle' or state_change > clock_timestamp() - make_interval(secs => ${POLL_SECONDS * 2})) limit 1`;
       quietPolls = busy.length > 0 ? 0 : quietPolls + 1;
+      if (quietPolls * POLL_SECONDS >= quiet) return true;
     }
-    return true;
+    return false;
   } finally {
     await admin.end();
   }
