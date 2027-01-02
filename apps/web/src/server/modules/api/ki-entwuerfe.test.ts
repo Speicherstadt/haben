@@ -1,13 +1,25 @@
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
-import { feldName, festkomma } from "./ki-entwuerfe-eingabe.ts";
+import { angebotAnlegenInput, feldName, festkomma, rechnungAnlegenInput } from "./ki-entwuerfe-eingabe.ts";
 
 /*
  * Entwürfe über den KI-Assistenten (#3885): eigenes Recht haben:entwuerfe, dieselben Werte wie über die REST-API, nur die
  * selbst angelegten Entwürfe. Festschreiben, Buchen und Versenden gibt es dort nicht.
  */
+
+it("exportiert die Entwurfskennung für MCP-Clients ohne Unicode-Flag (#4664)", () => {
+  for (const { kennung } of [rechnungAnlegenInput, angebotAnlegenInput]) {
+    const { pattern } = z.toJSONSchema(kennung);
+    const regex = new RegExp(pattern ?? "");
+    expect(regex.test("Müller-Cc-東京")).toBe(true);
+    for (const zeichen of ["\u0000", "\u001f", "\u007f", "\u0085", "\u009f"]) {
+      expect(regex.test(`a${zeichen}b`)).toBe(false);
+    }
+  }
+});
 
 describe("Zahlen und Feldnamen der Entwurfs-Werkzeuge", () => {
   it("liest Euro und Mengen exakt, ohne mit Gleitkomma zu rechnen", () => {
