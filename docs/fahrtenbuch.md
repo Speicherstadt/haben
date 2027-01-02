@@ -47,7 +47,12 @@ An deren Buchungen ändert das nichts, beim [Privatanteil](#privatanteil-buchen)
 
 ### Fahrten aus einer App oder Tabelle
 
-Führst du dein Fahrtenbuch in einer App oder Tabelle, übernimmst du die Fahrten mit **⋯ › CSV importieren** ([Fahrten importieren](csv-import-fahrten.md)).
+Hältst du deine Fahrten in einer App oder Tabelle fest, übernimmst du sie mit **⋯ › CSV importieren** ([Fahrten importieren](csv-import-fahrten.md)).
+
+> [!WARNING]
+> Eine Tabelle, etwa in Excel oder Calc, die sich ändern lässt, ohne dass die Datei es zeigt, ist kein ordnungsgemäßes Fahrtenbuch, auch wenn du jede Fahrt sofort einträgst (BFH vom 16.11.2005, [VI R 64/04](https://lexetius.com/2005,3467); BMF-Schreiben vom 18.11.2009, Rn. 23 und 24). Für den Privatanteil nach den [tatsächlichen Kosten](#privatanteil-buchen) reicht sie deshalb nicht.
+>
+> Der Import macht daraus kein ordnungsgemäßes Fahrtenbuch: Haben hält Änderungen erst ab dem Import fest, nicht davor.
 
 ## Korrigieren
 

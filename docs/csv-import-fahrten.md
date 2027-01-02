@@ -11,6 +11,9 @@ So läuft der Import mit Vorschau und Dubletten: [CSV-Import](csv-import.md#so-g
 
 Fahrten aus einer App oder Tabelle übernimmst du damit ins [Fahrtenbuch](fahrtenbuch.md), mit denselben Regeln wie beim Eintragen von Hand.
 
+> [!WARNING]
+> Eine veränderbare Tabelle, etwa aus Excel oder Calc, wird durch den Import nicht zum ordnungsgemäßen Fahrtenbuch. Für den Privatanteil nach den tatsächlichen Kosten ([§ 6 Abs. 1 Nr. 4 Satz 3 EStG](https://www.gesetze-im-internet.de/estg/__6.html)) reicht sie auch danach nicht: [Gründe und Quellen](fahrtenbuch.md#fahrten-aus-einer-app-oder-tabelle).
+
 | Feld | Spaltennamen, die Haben vorschlägt | Prüfung |
 | --- | --- | --- |
 | Kennzeichen | Kennzeichen, Amtliches Kennzeichen | Ein Fahrzeug in Haben, Leerzeichen und Bindestriche sind egal |
