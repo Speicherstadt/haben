@@ -2,7 +2,7 @@
 
 /* Kosten einer Anlage (#3466): Datum und Betrag fest, damit Herstellungskosten und nachträgliche Kosten untereinander bündig
    stehen; 8.5em fasst 1.000.000,00 € auch am schmalen Handy (320 px) ohne Scrollen. Der Beleg bekommt den Rest, damit
-   die Fußzeile über Datum und Beleg („Herstellungskosten bisher“) ab 375 px in einer Zeile steht */
+   die Fußzeile über Datum und Beleg („Herstellungskosten bisher“) ab 360 px in einer Zeile steht */
 .report-table.kosten-tabelle { table-layout: fixed; }
 .kosten-tabelle .spalte-datum { width: 6.5em; }
 .kosten-tabelle .spalte-beleg { width: auto; }
