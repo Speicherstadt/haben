@@ -668,7 +668,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           # Renovate hebt die Version (.github/renovate.json5)
-          MUSTANG: core-2.26.0
+          MUSTANG: core-2.27.0
         run: |
           set -euo pipefail
           gh release download "$MUSTANG" --repo ZUGFeRD/mustangproject --pattern 'Mustang-CLI-*.jar' --dir "$RUNNER_TEMP/mustang"

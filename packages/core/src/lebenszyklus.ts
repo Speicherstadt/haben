@@ -13,16 +13,7 @@ export type InvoiceStatus = "draft" | "final";
 export type InvoiceKind = "rechnung" | "storno" | "korrektur";
 
 export type InvoiceListStatus =
-  | "entwurf"
-  | "offen"
-  | "teilbezahlt"
-  | "bezahlt"
-  | "ausgebucht"
-  | "ueberfaellig"
-  | "storniert"
-  | "aufgehoben"
-  | "storno"
-  | "korrektur";
+  "entwurf" | "offen" | "teilbezahlt" | "bezahlt" | "ausgebucht" | "ueberfaellig" | "storniert" | "aufgehoben" | "storno" | "korrektur";
 
 export interface InvoiceFacts {
   status: InvoiceStatus;

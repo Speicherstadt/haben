@@ -31,7 +31,7 @@ export function ebayClient(optionen: EbayOptionen) {
         redirect: "error",
         signal: AbortSignal.timeout(30_000),
         headers: {
-          authorization: "Basic " + Buffer.from(app.clientId + ":" + app.clientSecret).toString("base64"),
+          authorization: `Basic ${Buffer.from(`${app.clientId}:${app.clientSecret}`).toString("base64")}`,
           "content-type": "application/x-www-form-urlencoded",
         },
         body: new URLSearchParams(daten),

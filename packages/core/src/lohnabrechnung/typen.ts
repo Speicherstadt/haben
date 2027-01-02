@@ -138,5 +138,4 @@ export interface Lohnabrechnung {
 }
 
 export type LohnabrechnungErgebnis =
-  | ({ ok: true } & Lohnabrechnung)
-  | { ok: false; grund: "nicht-hinterlegt" | "nicht-unterstuetzt" | "ungueltig"; meldung: string };
+  ({ ok: true } & Lohnabrechnung) | { ok: false; grund: "nicht-hinterlegt" | "nicht-unterstuetzt" | "ungueltig"; meldung: string };

@@ -16,8 +16,7 @@ import { finalizeDeliveryNote } from "./delivery-notes.ts";
  */
 
 export type ExternalDeliveryFinalizeResult =
-  | { ok: true; finalized: boolean }
-  | { ok: false; code: "not_found" | "forbidden" | "unprocessable"; message: string };
+  { ok: true; finalized: boolean } | { ok: false; code: "not_found" | "forbidden" | "unprocessable"; message: string };
 
 const refused = (code: "not_found" | "forbidden" | "unprocessable", message: string): ExternalDeliveryFinalizeResult => ({ ok: false, code, message });
 

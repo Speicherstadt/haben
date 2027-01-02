@@ -11,8 +11,7 @@ const warteschlange: { aktuell: Promise<void> } = { aktuell: Promise.resolve() }
 const wartende = { anzahl: 0 };
 
 type Auftrag =
-  | { aktion: "pruefen"; bytes: string }
-  | { aktion: "einbetten"; pdf: string; briefpapier: string; optionen?: Pick<LetterheadOptions, "backgroundPages"> };
+  { aktion: "pruefen"; bytes: string } | { aktion: "einbetten"; pdf: string; briefpapier: string; optionen?: Pick<LetterheadOptions, "backgroundPages"> };
 type Antwort = BriefpapierPruefung | { pdf: string } | { fehler: string };
 
 function starte(auftrag: Auftrag): Promise<Antwort> {

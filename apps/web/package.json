@@ -26,7 +26,7 @@
     "@haben/dokumente": "workspace:*",
     "@haben/elster": "workspace:*",
     "@haben/import": "workspace:*",
-    "@modelcontextprotocol/server": "2.4.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@myriaddreamin/typst-ts-node-compiler": "0.7.0",
     "@pdf-lib/upng": "1.0.1",
     "@speicherstadt/auth-baseline": "https://github.com/Speicherstadt/bausteine/releases/download/auth-baseline-v0.2.12/auth-baseline.tgz",
@@ -56,14 +56,14 @@
     "@axe-core/playwright": "^4.14.0",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/ibm-plex-sans": "^5.3.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "@playwright/test": "1.65.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@playwright/test": "1.66.1",
     "@types/node": "^26.6.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "drizzle-kit": "^0.31.11",
-    "nitro": "3.0.260903-beta",
+    "nitro": "3.0.26122300",
     "vite": "^8.3.2"
   }
 }

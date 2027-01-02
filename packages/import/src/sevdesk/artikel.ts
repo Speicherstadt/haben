@@ -37,8 +37,7 @@ export interface SevArticle {
 }
 
 export type SevArticleResult =
-  | { ok: true; article: SevArticle /** Angaben aus sevDesk ohne Feld in Haben, z. B. „Einkaufspreis“ */; ignored: string[] }
-  | { ok: false; reason: string };
+  { ok: true; article: SevArticle /** Angaben aus sevDesk ohne Feld in Haben, z. B. „Einkaufspreis“ */; ignored: string[] } | { ok: false; reason: string };
 
 /**
  * Einheit von Haben zur Einheit eines Artikels: erst an der Bezeichnung wie beim CSV-Import („Stk“, „Stunde“, eigene

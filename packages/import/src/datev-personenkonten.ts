@@ -43,8 +43,7 @@ export interface Sammelkonten {
 }
 
 export type PersonenkontenErgebnis<T extends DatevExportEntry> =
-  | { entries: T[]; verwendet: { rolle: PersonenkontoRolle; nummer: number }[] }
-  | { probleme: string[] };
+  { entries: T[]; verwendet: { rolle: PersonenkontoRolle; nummer: number }[] } | { probleme: string[] };
 
 const OHNE_KONTAKT: Record<PersonenkontoRolle, string> = { debitor: "ohne Kunden aus den Kontakten", kreditor: "ohne Lieferanten aus den Kontakten" };
 const QUELLE: Record<PersonenkontoRolle, string> = { debitor: "Rechnung", kreditor: "Beleg" };

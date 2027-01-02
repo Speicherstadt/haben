@@ -22,19 +22,7 @@ import {
 } from "./fristen-arten.ts";
 
 export type FristArt =
-  | "ustva"
-  | "zm"
-  | "kapest"
-  | "lsta"
-  | "lstb"
-  | "erklaerung"
-  | "hinterlegung"
-  | "vorauszahlung"
-  | "einspruch"
-  | "zertifikat"
-  | "sv"
-  | "zugang"
-  | "vertrag";
+  "ustva" | "zm" | "kapest" | "lsta" | "lstb" | "erklaerung" | "hinterlegung" | "vorauszahlung" | "einspruch" | "zertifikat" | "sv" | "zugang" | "vertrag";
 
 export interface Frist {
   /** stabil je Dokument (Bereitstellung), nicht je Steuerfall; dient auch als UID im Kalender */
