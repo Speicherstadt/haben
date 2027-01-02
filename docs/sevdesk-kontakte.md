@@ -49,15 +49,17 @@ Die **Käuferreferenz** wird Leitweg-ID, wenn sie die Form einer Leitweg-ID hat 
 
 **Umsatzsteuerbefreit** übernimmt Haben nicht, weil sevDesk den Grund nicht nennt (etwa eine Befreiung nach § 4 UStG, eine Ausfuhr, Reverse Charge nach § 13b UStG oder Kleinunternehmer nach § 19 UStG): Der Abruf nennt den Kontakt, bis du unter **Kontakte** die Umsatzsteuer selbst wählst.
 
+Das **Zahlungsziel** wird das [Zahlungsziel des Kunden](rechnungen-zahlung.md#zahlungsziel-vom-kunden), 0 Tage heißt sofort fällig. Ohne Angabe in sevDesk gilt das aus deinen Firmendaten.
+
 **Skonto** wird eine Stufe am Kunden und gilt für neue Rechnungen an ihn, wenn die Frist nicht länger als das Zahlungsziel ist ([Skonto](rechnungen-zahlung.md#skonto)), die **IBAN** kommt ohne Leerzeichen an den Kontakt.
 
-Beide füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer.
+Alle drei füllen nur ein leeres Feld: Eigene Werte bleiben, auch „kein Skonto“, und was du in Haben geleert hast, bleibt leer.
 
-Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, einen Satz ohne Frist, eine Frist über 120 Tage oder über dem eigenen Zahlungsziel des Kunden.
+Der Abruf nennt beim Kontakt mit Grund, was Haben nicht annimmt: eine IBAN mit falscher Prüfziffer, ein Zahlungsziel über 120 Tage oder kürzer als die Skontofrist, die schon am Kontakt steht, einen Skontosatz ohne Frist, eine Skontofrist über 120 Tage oder über dem eigenen Zahlungsziel des Kunden.
 
-Skonto eines reinen Lieferanten bleibt im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-ueberweisen.md#überweisen-sepa-datei) vor.
+Zahlungsziel und Skonto eines reinen Lieferanten bleiben im Archiv. Prüfe die IBAN eines Lieferanten, bevor du überweist: Haben schlägt sie für die [Überweisung](belege-ueberweisen.md#überweisen-sepa-datei) vor.
 
-Für Behörde, Rabatt und BIC hat der Kontakt in Haben kein Feld. **Zahlungsziel** und Mandatsreferenz übernimmt Haben nicht an den Kontakt; ein abweichendes [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) trägst du dort selbst ein.
+Für Behörde, Rabatt und BIC hat der Kontakt in Haben kein Feld. Die Mandatsreferenz übernimmt Haben nicht an den Kontakt.
 
 Alle stehen im Archiv und im Jahresexport (`sevdesk/kontaktfelder.csv`). Ein SEPA-Mandat entsteht daraus nicht, weil sevDesk kein Datum der Unterschrift nennt; lege es am Kontakt selbst an ([SEPA-Lastschriftmandate](kontakte-bankdaten.md#sepa-lastschriftmandate)).
 

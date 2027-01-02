@@ -1,4 +1,4 @@
-import { skontoProblem } from "@haben/core";
+import { skontoProblem, type SkontoStufe } from "@haben/core";
 import {
   firstByContact,
   isSevMainContact,
@@ -21,9 +21,9 @@ import type { Save } from "./umzug-lauf.ts";
 
 /*
  * Kontakte aus sevDesk beim Abruf (sevdesk.ts): neu anlegen, über den Namen verknüpfen oder Rollen ergänzen. Leitweg-ID,
- * Skonto und IBAN füllen nur ein leeres Feld (#3629, #3773), Kontaktwege kommen dazu (#916, umzug-kontaktwege.ts). Was
- * Haben nicht übernimmt, nennt der Abruf in der Liste der fehlgeschlagenen Belege, solange das Feld in Haben leer ist;
- * angelegt ist der Kontakt trotzdem.
+ * Zahlungsziel, Skonto und IBAN füllen nur ein leeres Feld (#3629, #2585, #3773), Kontaktwege kommen dazu (#916,
+ * umzug-kontaktwege.ts). Was Haben nicht übernimmt, nennt der Abruf in der Liste der fehlgeschlagenen Belege, solange das
+ * Feld in Haben leer ist; angelegt ist der Kontakt trotzdem.
  */
 
 /** 1. Kontakte mit erster Adresse und allen Kontaktwegen; eindeutige Rollen auch im Bestand ergänzen */
@@ -103,10 +103,10 @@ async function supplement(tx: Tx, contactId: string, details: SevContactDetails,
 }
 
 /**
- * Leitweg-ID, Skonto und IBAN nur in ein leeres Feld, das nie gefüllt war: Was jemand in Haben geleert hat, bleibt leer.
- * Beim Skonto ist null leer („wie in den Einstellungen“), eine leere Liste heißt „kein Skonto“ und bleibt. Gibt zurück, was
- * danach noch fehlt und warum, solange das Feld leer ist, und „umsatzsteuerbefreit“, solange der Kontakt keine eigene
- * Umsatzsteuer-Vorgabe hat.
+ * Leitweg-ID, Zahlungsziel, Skonto und IBAN nur in ein leeres Feld, das nie gefüllt war: Was jemand in Haben geleert hat,
+ * bleibt leer. Bei Zahlungsziel und Skonto ist null leer („wie in den Einstellungen“); 0 Tage heißt sofort fällig, eine leere
+ * Liste „kein Skonto“, beides bleibt. Gibt zurück, was danach noch fehlt und warum, solange das Feld leer ist, und
+ * „umsatzsteuerbefreit“, solange der Kontakt keine eigene Umsatzsteuer-Vorgabe hat.
  */
 async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, history: readonly Record<string, unknown>[]): Promise<string[]> {
   const c = schema.contacts;
@@ -123,22 +123,52 @@ async function fillEmpty(tx: Tx, contactId: string, details: SevContactDetails, 
     })
     .from(c)
     .where(eq(c.id, contactId));
-  // Skonto am Kontakt gilt in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich: beim Lieferanten nur im Archiv,
-  // ohne Punkt beim Abruf, wie die übrigen Angaben ohne Feld in Haben
-  const kundenSkonto = contact!.isCustomer ? details.skonto : null;
-  if (!contact!.isCustomer) delete problems.skonto;
-  // Gegen ein eigenes Zahlungsziel wie beim Speichern des Kontakts (assertSkontoImZiel), sonst ließe er sich danach nicht ändern
-  const zuLang = kundenSkonto && contact!.paymentTermDays != null ? skontoProblem([kundenSkonto], contact!.paymentTermDays) : null;
-  if (zuLang) problems.skonto = `Skonto nur im Archiv: ${zuLang.replace(/\.$/, "")}`;
-  const skonto = zuLang ? null : kundenSkonto;
   const neverFilled = (column: string) => history.every((version) => version[column] == null || version[column] === "");
+  const zahlung = paymentTerms(contact!, details, neverFilled);
+  Object.assign(problems, zahlung.problems);
+  // Zahlungsziel und Skonto am Kontakt gelten in Haben für Rechnungen an ihn, nicht für seine Rechnungen an dich: beim
+  // Lieferanten nur im Archiv, ohne Punkt beim Abruf, wie die übrigen Angaben ohne Feld in Haben
+  if (!contact!.isCustomer) {
+    delete problems.zahlungsziel;
+    delete problems.skonto;
+  }
   const values = {
     ...(details.leitwegId && neverFilled("leitweg_id") ? { leitwegId: details.leitwegId } : {}),
     ...(details.iban && neverFilled("iban") ? bankfelder({ iban: details.iban }, contact) : {}),
-    ...(skonto && neverFilled("skonto") ? { skonto: [skonto] } : {}),
+    ...(contact!.isCustomer ? zahlung.values : {}),
   };
   if (Object.keys(values).length > 0) await tx.update(c).set(values).where(eq(c.id, contactId));
   const after = { ...contact!, ...values };
-  const open = { leitwegId: !after.leitwegId, skonto: after.skonto == null, iban: !after.iban, steuerfrei: after.taxTreatment == null };
+  const open = {
+    leitwegId: !after.leitwegId,
+    zahlungsziel: after.paymentTermDays == null,
+    skonto: after.skonto == null,
+    iban: !after.iban,
+    steuerfrei: after.taxTreatment == null,
+  };
   return (Object.keys(problems) as (keyof typeof problems)[]).filter((field) => open[field]).map((field) => problems[field]!);
+}
+
+/**
+ * Zahlungsziel und Skonto eines Kunden. Beide werden aneinander gemessen wie beim Speichern des Kontakts (assertSkontoImZiel),
+ * sonst ließe er sich danach nicht ändern: das Ziel am Skonto, das schon dasteht, das neue Skonto am Ziel danach.
+ */
+function paymentTerms(
+  contact: Pick<typeof schema.contacts.$inferSelect, "paymentTermDays" | "skonto">,
+  details: SevContactDetails,
+  neverFilled: (column: string) => boolean,
+) {
+  const values: { paymentTermDays?: number; skonto?: SkontoStufe[] } = {};
+  const problems: Pick<SevContactDetails["problems"], "zahlungsziel" | "skonto"> = {};
+  const nurArchiv = (feld: string, grund: string) => `${feld} nur im Archiv: ${grund.replace(/\.$/, "")}`;
+  if (details.zahlungsziel !== null && neverFilled("payment_term_days")) {
+    const zuKurz = contact.skonto ? skontoProblem(contact.skonto, details.zahlungsziel) : null;
+    if (zuKurz) problems.zahlungsziel = nurArchiv("Zahlungsziel", zuKurz);
+    else values.paymentTermDays = details.zahlungsziel;
+  }
+  const ziel = values.paymentTermDays ?? contact.paymentTermDays;
+  const zuLang = details.skonto && ziel !== null ? skontoProblem([details.skonto], ziel) : null;
+  if (zuLang) problems.skonto = nurArchiv("Skonto", zuLang);
+  else if (details.skonto && neverFilled("skonto")) values.skonto = [details.skonto];
+  return { values, problems };
 }
