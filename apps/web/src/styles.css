@@ -137,13 +137,15 @@
     --nav-width: 232px;
     --chip-radius: 18px;
     /* Für Betreiber (#4540), ab Werk ohne Wert: Dann gilt je Stelle der Rückfall aus var(), die Tönung der Auswahl, der
-       Schatten der Fläche und für „In Ordnung“ der Akzent. Wer nur --success setzt, bekommt die Töne dazu; ohne --success
-       sind auch sie ungültig und fallen zurück */
+       Schatten der Fläche und für „In Ordnung“ der Akzent. Wer nur --success setzt, bekommt die Töne dazu: Ohne --success
+       sind auch die Mischungen --from-success-… ungültig, und --success-text und --success-surface fallen auf den Akzent zurück */
     --surface-selected: initial;
     --overlay-shadow: initial;
     --success: initial;
-    --success-text: color-mix(in srgb, var(--success) 80%, black);
-    --success-surface: color-mix(in srgb, var(--success) 12%, var(--surface));
+    --from-success-text: color-mix(in srgb, var(--success) 80%, black);
+    --from-success-surface: color-mix(in srgb, var(--success) 12%, var(--surface));
+    --success-text: var(--from-success-text, var(--accent-text));
+    --success-surface: var(--from-success-surface, var(--accent-surface));
     /* Schatten an der Kante einer Tabelle, hinter der es seitlich weitergeht (ScrollTable.tsx) */
     --rand-schatten: rgb(0 0 0 / 0.14);
     --surface-hover: var(--border-color-subtle);
@@ -204,7 +206,7 @@ html { scroll-padding-top: calc(var(--below-head) + 16px); scroll-padding-bottom
     --accent-hover: color-mix(in srgb, var(--accent) 75%, white); --accent-text: color-mix(in srgb, var(--accent) 75%, white);
     /* Mit Schwarz statt --surface: Auf dem dunklen Grau bliebe von der Farbe kaum etwas übrig */
     --accent-surface: color-mix(in srgb, var(--accent) 28%, black); --accent-surface-subtle: color-mix(in srgb, var(--accent) 21%, black);
-    --success-text: color-mix(in srgb, var(--success) 75%, white); --success-surface: color-mix(in srgb, var(--success) 28%, black);
+    --from-success-text: color-mix(in srgb, var(--success) 75%, white); --from-success-surface: color-mix(in srgb, var(--success) 28%, black);
     --warning-text: #f0bd8c; --warning-surface: #30241a; --warning: #e08a3c;
     --extracted-surface: #2a2614;
     --extracted-border-color: #9c8a45;
@@ -877,7 +879,7 @@ textarea.autogrow { field-sizing: content; min-height: 8lh; max-height: 70vh; }
 .settings-nav-gruppe { display: flex; flex-direction: column; gap: 4px; }
 .settings-nav-gruppe h2 { margin: 0; padding: 0 12px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--text-subtle); }
 .settings-nav-gruppe ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-/* Der aktive Bereich trägt nur eine Fläche in --accent-surface, wie die Navigation nur eine Fläche hat; kein Rand, kein Ring */
+/* Der aktive Bereich trägt nur die Fläche für Gewähltes, wie die Navigation nur eine Fläche hat; kein Rand, kein Ring */
 .settings-nav-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; padding: 10px 12px; border-radius: var(--item-radius); color: var(--text); text-decoration: none; font-weight: 500; }
 .settings-nav-label, .settings-nav-hint { grid-column: 1; }
 .settings-nav-link > svg { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--text-subtle); display: none; }
@@ -1104,7 +1106,7 @@ section.elster-zu { gap: 4px; }
 .ablauf-schritte > li[aria-current="step"] { color: var(--text); font-weight: 600; }
 .ablauf-marke { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 1px solid var(--text-subtle); border-radius: 50%; font-size: 12px; }
 .ablauf-schritte > li[aria-current="step"] .ablauf-marke { border-color: var(--accent); }
-.ablauf-erledigt .ablauf-marke { border-color: transparent; background: var(--success-surface, var(--accent-surface)); color: var(--success-text, var(--accent-text)); }
+.ablauf-erledigt .ablauf-marke { border-color: transparent; background: var(--accent-surface); color: var(--accent-text); }
 .ablauf-satz { margin: 0; font-size: 16px; font-weight: 500; }
 @media (max-width: 640px) { .ablauf-schritte { gap: 8px 16px; } }
 .form-section-inhalt { display: flex; flex-direction: column; gap: 16px; padding: 0 24px 20px; }
@@ -1161,7 +1163,7 @@ section.elster-zu { gap: 4px; }
    ab „notice“ auch das Wort, „urgent“ bekommt eine Fläche. Der negative Rand hält den Punkt in derselben Spalte wie
    bei den ruhigen Zeilen darüber und darunter. */
 .status { --status-dot: var(--text-subtle); --status-ink: var(--text); --status-soft: var(--border-color-subtle); display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; vertical-align: middle; }
-.status-ok { --status-dot: var(--success, var(--accent)); --status-ink: var(--success-text, var(--accent-text)); --status-soft: var(--success-surface, var(--accent-surface)); }
+.status-ok { --status-dot: var(--success, var(--accent)); --status-ink: var(--success-text); --status-soft: var(--success-surface); }
 .status-info { --status-dot: var(--info); --status-ink: var(--info); --status-soft: var(--info-surface); }
 .status-warn { --status-dot: var(--warning); --status-ink: var(--warning-text); --status-soft: var(--warning-surface); }
 .status-danger { --status-dot: var(--danger); --status-ink: var(--danger); --status-soft: var(--danger-surface); }
@@ -1281,7 +1283,7 @@ section.elster-zu { gap: 4px; }
 .banner { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; border-radius: calc(var(--card-radius) * 5 / 6); font-size: 14px; background: var(--warning-surface); color: var(--warning-text); }
 .banner-info { background: var(--info-surface); color: var(--info); }
 .banner-warn { background: var(--warning-surface); color: var(--warning-text); }
-.banner-ok { background: var(--success-surface, var(--accent-surface)); color: var(--success-text, var(--accent-text)); }
+.banner-ok { background: var(--success-surface); color: var(--success-text); }
 .banner-danger { background: var(--danger-surface); color: var(--danger); }
 .banner a:not(.btn), .banner .link-button { color: inherit; font-weight: 500; text-decoration-line: underline; text-decoration-color: currentColor; }
 /* Hinweis mit Aktion (#1951): der Text links, der Knopf rechts daneben, auch am Handy; der Text bricht um, der Knopf nicht */
@@ -1308,7 +1310,7 @@ section.elster-zu { gap: 4px; }
 .vorpruefung-liste .ist-warnung svg { color: var(--warning); }
 .vorpruefung-liste .todo-action { flex: none; white-space: nowrap; }
 .vorpruefung-erledigt li { display: flex; align-items: center; gap: 8px; }
-.vorpruefung-erledigt svg { flex: none; color: var(--success-text, var(--accent-text)); }
+.vorpruefung-erledigt svg { flex: none; color: var(--success-text); }
 .todo-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--text-subtle); }
 .todo-body { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; overflow-wrap: anywhere; }
 .todo-title { font-weight: 500; }
@@ -1651,7 +1653,7 @@ a.table-row:hover { background: var(--background-color); color: var(--text); }
 :root { --viewer-height: calc(100dvh - var(--below-head) - var(--action-bar-height, 0px) - 32px); }
 .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 /* Formular und Beleg nebeneinander ab 889 px Arbeitsfläche: ausgeklappt ab 1201 px Fenster, eingeklappt ab 1033 px (Leiste
-   232 bzw. 64 px, dazu 2 × 40 px Rand), so schafft die eingeklappte Seitenleiste den Platz dafür. Medienabfragen je Leiste
+   ab Werk 232 bzw. 64 px, dazu 2 × 40 px Rand; mit eigenem --nav-width entsprechend weniger oder mehr), so schafft die eingeklappte Seitenleiste den Platz dafür. Medienabfragen je Leiste
    statt einer Containerabfrage auf .main: Sie messen das Fenster samt klassischer Scrollleiste, so hängt die Anordnung
    nicht davon ab, ob die Seite scrollt, und die Höhe von .main bei „Beleg prüfen“ folgt derselben Grenze (#1152).
    Der Beleg bleibt nur neben dem Formular stehen; darüber deckte er beim Scrollen das Formular zu */
@@ -2040,7 +2042,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .btn.griff { cursor: grab; touch-action: none; color: var(--text-subtle); }
 /* Ein Block (Hauptposition mit Alternativen) hält zwischen seinen Zeilen denselben Abstand wie die Karte zwischen ihren */
 .sortable-block { display: flex; flex-direction: column; gap: inherit; }
-.sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.sortable-block.dragging { position: relative; z-index: 2; background: var(--surface); box-shadow: var(--overlay-shadow, 0 8px 24px rgb(0 0 0 / 0.18)); }
 .sortable-block.dragging .btn.griff { cursor: grabbing; }
 .line-row > :is(.format-field, .line-add) { grid-column: 1 / -1; }
 .line-row .line-detail { min-height: var(--control-height); padding: 9px 8px; border: 1px solid var(--control-border-color); border-radius: var(--control-radius); font: inherit; font-size: 14px; line-height: 1.4; color: var(--text); background-color: var(--surface); width: 100%; min-width: 0; resize: vertical; }
@@ -2070,7 +2072,7 @@ html:has(.preview-dialog) body { padding-right: var(--page-scrollbar, 0px); }
 .sortable-block:not(.gruppe):is(.dragging, :has(> :is(.line-row, .position-row) > .line-header .griff:is(:hover, :focus-visible, [aria-expanded="true"])))::before { content: ""; position: absolute; inset: -6px calc(-1 * var(--gruppe-rand)); border: 1px solid var(--border-color-strong); border-radius: var(--card-radius); pointer-events: none; }
 /* Beim Ziehen trägt der Rahmen Fläche und Schatten, damit beides mit ihm abschließt */
 .sortable-block:has(> :is(.line-row, .position-row) > .line-header).dragging { background: none; box-shadow: none; }
-.sortable-block:has(> :is(.line-row, .position-row) > .line-header).dragging::before { z-index: -1; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); }
+.sortable-block:has(> :is(.line-row, .position-row) > .line-header).dragging::before { z-index: -1; background: var(--surface); box-shadow: var(--overlay-shadow, 0 8px 24px rgb(0 0 0 / 0.18)); }
 .line-row > .line-kind-tag { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--text-subtle); }
 .line-row:is(.line-optional, .line-alternative) .line-net { font-style: italic; color: var(--text-subtle); text-align: right; }
 /* Nur der Betrag ist gedämpft, sein Name darüber steht wie in jeder Position */

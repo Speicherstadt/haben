@@ -131,7 +131,7 @@ button.konto-kachel { font: inherit; text-align: left; cursor: pointer; }
 .tx-handeln > .tx-reihe:not(:first-child) { margin-top: 8px; padding-top: 20px; border-top: 1px solid var(--border-color); }
 .tx-reihe > .actions { flex-direction: column; align-items: stretch; }
 .tx-detail-kopf > h2 { margin: 0; font: inherit; overflow-wrap: anywhere; }
-.tx-detail-kopf > .zugang { color: var(--success-text, var(--accent-text)); }
+.tx-detail-kopf > .zugang { color: var(--success-text); }
 /* Die Liste zählt für Screenreader; den Abstand der Zeilen setzt der Behälter */
 .fact-list { display: contents; }
 .fact-row > dd { margin: 0; }

@@ -283,6 +283,12 @@ for (const mode of ["light", "dark"] as const)
     expect(gesetzt.banner).not.toEqual(abWerk.banner);
   });
 
+test("Ohne --success folgt „In Ordnung“ auch eigenen Tönen des Akzents", async ({ page }) => {
+  await seiteIn(page, "wald", "light");
+  await testStylesheet(page, regel(":root", { "--accent": "rgb(1, 2, 3)", "--accent-text": "rgb(4, 5, 6)", "--accent-surface": "rgb(7, 8, 9)" }));
+  expect(await nachgebaut(page)).toMatchObject({ punkt: "rgb(1, 2, 3)", banner: ["rgb(4, 5, 6)", "rgb(7, 8, 9)"] });
+});
+
 test("Am Handy bleibt ein hoher Schriftzug in der Kopfzeile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seiteIn(page, "wald", "light");

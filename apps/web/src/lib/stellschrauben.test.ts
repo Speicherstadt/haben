@@ -4,9 +4,9 @@ import { THEMES } from "./theme.ts";
 
 /**
  * Stellschrauben für Betreiber (#3241, #3395): Hintergrund, Schatten und Rand der Karten, Glas schwebender Flächen, Fokus
- * und Strich unter Links, Maße der Navigation, Auswahl und „In Ordnung“ (#4540). Jede ist optional, ihre Vorgabe ist der Wert von vorher, sodass sich ohne `betreiber.css` nichts
- * ändert (docs/installation-marke.md › Farben und Rundungen). Ob die Werte im Browser greifen, prüft
- * e2e/design-variablen.spec.ts.
+ * und Strich unter Links, Maße der Navigation, Auswahl und „In Ordnung“ (#4540). Jede ist optional, ihre Vorgabe ist der
+ * Wert von vorher, sodass sich ohne `betreiber.css` nichts ändert (docs/installation-marke.md › Farben und Rundungen). Ob
+ * die Werte im Browser greifen, prüft e2e/design-variablen.spec.ts.
  */
 
 const ohneKommentare = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]+/gm, "");
@@ -126,7 +126,16 @@ describe("Stellschrauben für Betreiber", () => {
     const glas = regeln(css).find((regel) => regel.deklarationen.includes("backdrop-filter: var(--overlay-backdrop-filter)"))!;
     const schwebend = [...glas.selektor.matchAll(/\.[\w-]+/g)].map((m) => m[0]).filter((klasse) => !/-(?:sheet|dialog)$/.test(klasse));
     expect(schwebend.filter((klasse) => !selektoren.includes(klasse))).toEqual([]);
-    for (const klasse of [".nav-flyout", ".nav-tip", ".theme-picker-list", ".firma-dropdown-menue", ".status-tip", ".btn-tip", ".brand-firma-voll"])
+    for (const klasse of [
+      ".nav-flyout",
+      ".nav-tip",
+      ".theme-picker-list",
+      ".firma-dropdown-menue",
+      ".status-tip",
+      ".btn-tip",
+      ".brand-firma-voll",
+      ".sortable-block.dragging",
+    ])
       expect(selektoren, klasse).toContain(klasse);
   });
 
@@ -161,16 +170,23 @@ describe("Stellschrauben für Betreiber", () => {
   it("zeigen „In Ordnung“ in --success, sonst wie vorher im Akzent", () => {
     expect(block(".status-ok")).toEqual({
       "--status-dot": "var(--success, var(--accent))",
-      "--status-ink": "var(--success-text, var(--accent-text))",
-      "--status-soft": "var(--success-surface, var(--accent-surface))",
+      "--status-ink": "var(--success-text)",
+      "--status-soft": "var(--success-surface)",
     });
     expect(block(".banner-ok")).toEqual({
-      background: "var(--success-surface, var(--accent-surface))",
-      color: "var(--success-text, var(--accent-text))",
+      background: "var(--success-surface)",
+      color: "var(--success-text)",
     });
-    // Ohne --success ist auch der Ton ungültig, erst dann greift der Rückfall: Beide Modi müssen ihn aus --success mischen
+    const archiv = ohneKommentare(readFileSync(new URL("../styles/archiv.css", import.meta.url), "utf8"));
+    expect(block(".checks .ok", archiv).color).toBe("var(--success, var(--link))");
+    // Ohne --success ist auch die Mischung ungültig, erst dann greift der Rückfall: Beide Modi müssen sie aus --success mischen
+    expect(block(":root", ebene)).toMatchObject({
+      "--success-text": "var(--from-success-text, var(--accent-text))",
+      "--success-surface": "var(--from-success-surface, var(--accent-surface))",
+    });
     for (const selektor of [":root", '[data-mode="dark"]'])
-      for (const name of ["--success-text", "--success-surface"]) expect(block(selektor, ebene)[name], `${name} in ${selektor}`).toContain("var(--success)");
+      for (const name of ["--from-success-text", "--from-success-surface"])
+        expect(block(selektor, ebene)[name], `${name} in ${selektor}`).toMatch(/^color-mix\(in srgb, var\(--success\) /);
   });
 
   // WebKit zeichnet die Auswahl nicht mehr selbst, sobald eine Regel für ::selection greift, auch mit revert oder einem
