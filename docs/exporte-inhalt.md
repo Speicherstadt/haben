@@ -35,7 +35,7 @@ Diese Seite nennt die Dateien zu Dokumenten, Anlagen und Kasse. Journal, Bank, S
 
 ## CSV-Format
 
-Alle CSV-Dateien im Archiv, die EÜR, die [Kostenstellenauswertung](buchhaltung-kostenstellen.md#kostenstellen-auswerten) und die [Kunden](auswertungen-kunden.md) als CSV sind gleich aufgebaut:
+Alle CSV-Dateien im Archiv, die EÜR, die [Kostenstellenauswertung](buchhaltung-kostenstellen.md#kostenstellen-auswerten), die [Kunden](auswertungen-kunden.md) und die [Liquidität](liquiditaet.md#als-csv-und-pdf-herunterladen) als CSV sind gleich aufgebaut:
 
 - UTF-8 mit BOM, Trennzeichen Semikolon, Zeilenende CRLF
 - Beträge mit Dezimalkomma und ohne Tausenderpunkt (`1234,56`), negative mit Minus; in Euro, außer `angebote.csv` und `auftragsbestaetigungen.csv`, die den Betrag in der Währung des Belegs nennen
