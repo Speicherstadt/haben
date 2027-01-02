@@ -83,13 +83,14 @@ async function additionsWithInputVat(q: Db | Tx, { additions }: Pick<Asset, "add
  */
 function completionProblem(name: string, completionDate: string, firstTrip: string | null, lastDay: string): void {
   const tag = formatDate(completionDate);
+  // Zuerst der Zeitraum: Endet er vor dem Tag, öffnet ihn auch Stornieren nicht
+  if (lastDay < completionDate)
+    throw new TripLogError(`„${name}“ ist erst am ${tag} fertiggestellt; für einen Zeitraum davor gibt es keinen Privatanteil mit der Anlage.`);
   if (firstTrip !== null && firstTrip < completionDate) {
     throw new TripLogError(
       `„${name}“ ist am ${tag} fertiggestellt, Fahrten vor diesem Tag sperren den Zeitraum. Sind sie falsch erfasst, storniere sie und trag sie richtig ein; sonst kläre den Privatanteil für diesen Zeitraum mit deiner Steuerberatung außerhalb von Haben.`,
     );
   }
-  if (lastDay < completionDate)
-    throw new TripLogError(`„${name}“ ist erst am ${tag} fertiggestellt; für einen Zeitraum davor gibt es keinen Privatanteil mit der Anlage.`);
 }
 
 /**
