@@ -36,6 +36,11 @@ describe("Storno aus dem Fremdsystem prüfen", () => {
     expect(cancellationMismatch(xml({ isCreditNote: false }), rechnung, input)).toBeNull();
   });
 
+  it("lehnt einen Rundungsbetrag ab einem Euro ab, auch wenn die Beträge je Satz aufheben (BT-114, #4610)", () => {
+    expect(cancellationMismatch(xml({ rounding: -99 }), rechnung, input)).toBeNull();
+    expect(cancellationMismatch(xml({ rounding: -100 }), rechnung, input)).toMatch(/BT-114/);
+  });
+
   it("lehnt Teilbeträge, fehlenden Bezug, Fremdwährung und abweichende Angaben ab", () => {
     expect(cancellationMismatch(xml({ taxes: [{ rate: 1900, category: "S", base: -100_000, tax: -19_000 }] }), rechnung, input)).toMatch(
       /nicht genau auf .*als Korrektur/,

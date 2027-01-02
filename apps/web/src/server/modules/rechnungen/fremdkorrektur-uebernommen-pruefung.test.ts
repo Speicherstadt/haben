@@ -85,6 +85,11 @@ describe("Korrektur aus dem Fremdsystem prüfen", () => {
     expect(korrekturMismatch(xml({ gross: -5_951 }), rechnung, input)).toMatch(/Gesamtbetrag/);
   });
 
+  it("lehnt einen Rundungsbetrag ab einem Euro ab (BT-114, #4610)", () => {
+    expect(korrekturMismatch(xml({ rounding: -99 }), rechnung, input)).toBeNull();
+    expect(korrekturMismatch(xml({ rounding: -100 }), rechnung, input)).toMatch(/BT-114/);
+  });
+
   it("nur in Steuersätzen der Rechnung", () => {
     expect(korrekturMismatch(xml({ taxes: [{ rate: 700, category: "S", base: -5_000, tax: -350 }], gross: -5_350 }), rechnung, input)).toMatch(
       /7 %.*SHOP-1042 hat diesen Steuersatz nicht/,
