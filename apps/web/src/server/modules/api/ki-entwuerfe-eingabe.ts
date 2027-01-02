@@ -83,7 +83,8 @@ const kennung = z
   .trim()
   .min(1)
   .max(60)
-  .regex(/^[^\p{Cc}]+$/u, "Kennung ohne Steuerzeichen")
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: Cc ausschreiben für MCP-Clients ohne Unicode-Flag (#4664).
+  .regex(/^[^\u0000-\u001f\u007f-\u009f]+$/u, "Kennung ohne Steuerzeichen")
   .describe(
     "Eigene, eindeutige Kennung für diesen Entwurf, etwa „wartung-musterfirma-2026-12“. Ein zweiter Aufruf mit derselben Kennung legt nichts an, sondern liefert den vorhandenen Entwurf",
   );
