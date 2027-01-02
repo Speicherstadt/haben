@@ -3,7 +3,7 @@ import { databaseName, withDatabase } from "./test-db-url.ts";
 
 /**
  * So lange darf in der Datenbank nichts passieren, bis der Nachlauf als beendet gilt. Zwischen zwei Abfragen arbeitet ein Test
- * auch ohne sie; am längsten dauert ein Auftrag an Typst, höchstens fünf Sekunden (RENDER_TIMEOUT_MS in packages/dokumente).
+ * auch ohne sie, etwa mit Typst: Ein Auftrag dauert dort höchstens fünf Sekunden (RENDER_TIMEOUT_MS in packages/dokumente).
  */
 const QUIET_SECONDS = 5;
 /** Danach geht der Lauf trotzdem weiter: Ein Test in einer Endlosschleife hielte ihn sonst für immer an */

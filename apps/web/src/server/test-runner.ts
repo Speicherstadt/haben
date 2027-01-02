@@ -1,4 +1,4 @@
-import { type RunnerTask, TestRunner } from "vitest";
+import { type RunnerTask, type RunnerTestSuite, TestRunner } from "vitest";
 import { testDatabaseUrl } from "./test-umgebung.ts";
 
 /*
@@ -21,8 +21,14 @@ export default class HabenTestRunner extends TestRunner {
     await warteAufNachlauf(args[0]);
   }
 
-  /** Für beforeAll und afterAll */
-  override async onAfterRunSuite(suite: Parameters<TestRunner["onAfterRunSuite"]>[0]): Promise<void> {
+  /** Nach einem beforeAll, vor den afterAll: Vitest beginnt mit dem zuletzt angehängten */
+  override async onBeforeRunSuite(suite: RunnerTestSuite): Promise<void> {
+    await super.onBeforeRunSuite(suite);
+    TestRunner.getSuiteHooks(suite).afterAll.push(() => warteAufNachlauf(suite));
+  }
+
+  /** Nach den afterAll, die selbst das Limit reißen können */
+  override async onAfterRunSuite(suite: RunnerTestSuite): Promise<void> {
     await super.onAfterRunSuite(suite);
     await warteAufNachlauf(suite);
   }
