@@ -38,7 +38,7 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 **Ab Werk ohne Wert** (`initial`) sind `--surface-selected`, `--overlay-shadow` und `--success`, weil je Stelle ein anderer Wert gilt. Jede Stelle nennt ihn als Rückfall:
 
 - **Gewähltes:** `var(--surface-selected, var(--accent-surface))`, bei markierten Zeilen einer Liste mit `--accent-surface-subtle`. Überfahren und Tastaturmarke nehmen die Tönung direkt.
-- **Schwebende Fläche:** `var(--overlay-shadow, …)` mit ihrem eigenen Schatten, auch eine gezogene Position. Blätter, Vorschau und die Leisten am Rand behalten ihren, er fällt nach oben oder zur Seite.
+- **Schwebende Fläche:** `var(--overlay-shadow, …)` mit ihrem eigenen Schatten, auch eine gezogene Position. Blätter, Vorschau und die Leisten am Rand behalten ihren, er fällt vom Rand weg.
 - **In Ordnung** (Status, Banner, Haken, Geldeingang): `var(--success, var(--accent))`. `--success-text` und `--success-surface` haben immer einen Wert, ohne `--success` den des Akzents. Erledigte Schritte einer Schrittleiste zeigen Fortschritt und bleiben im Akzent wie der aktuelle.
 
 Feste Farben bleiben für weißes Papier, Logoflächen, einzelne Schatten und Abdunklungen sowie für den Farbverlauf und den weißen Rand des Farbpunkts im Farbwähler. Die Nummer einer Fundstelle bleibt auf `--finding` weiß, wenn sie aktiv ist oder der Zeiger auf der Nummer steht.

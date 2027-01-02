@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { UmsatzBetrag } from "../components/BankGebuehr.tsx";
 import { THEMES } from "./theme.ts";
 
 /**
@@ -179,6 +182,7 @@ describe("Stellschrauben für Betreiber", () => {
     });
     const archiv = ohneKommentare(readFileSync(new URL("../styles/archiv.css", import.meta.url), "utf8"));
     expect(block(".checks .ok", archiv).color).toBe("var(--success, var(--link))");
+    expect(block(".vorpruefung-erledigt svg").color).toBe("var(--success-text)");
     // Ohne --success ist auch die Mischung ungültig, erst dann greift der Rückfall: Beide Modi müssen sie aus --success mischen
     expect(block(":root", ebene)).toMatchObject({
       "--success-text": "var(--from-success-text, var(--accent-text))",
@@ -187,6 +191,16 @@ describe("Stellschrauben für Betreiber", () => {
     for (const selektor of [":root", '[data-mode="dark"]'])
       for (const name of ["--from-success-text", "--from-success-surface"])
         expect(block(selektor, ebene)[name], `${name} in ${selektor}`).toMatch(/^color-mix\(in srgb, var\(--success\) /);
+  });
+
+  it("zeigen Geldeingänge in --success-text, Ausgänge und Vorgemerktes nicht", () => {
+    const betrag = (cent: number, vorgemerkt = false) => renderToStaticMarkup(createElement(UmsatzBetrag, { betrag: cent, gebuehr: null, vorgemerkt }));
+    expect(betrag(12_345)).toContain("color:var(--success-text)");
+    expect(betrag(-12_345)).not.toContain("color:");
+    expect(betrag(12_345, true)).not.toContain("color:");
+    const lies = (pfad: string) => readFileSync(new URL(pfad, import.meta.url), "utf8");
+    expect(block(".tx-detail-kopf > .zugang", ohneKommentare(lies("../styles/bank.css"))).color).toBe("var(--success-text)");
+    expect(lies("../routes/_app/-kasse-liste.tsx")).toContain('e.amount < 0 ? "var(--text)" : "var(--success-text)"');
   });
 
   // WebKit zeichnet die Auswahl nicht mehr selbst, sobald eine Regel für ::selection greift, auch mit revert oder einem

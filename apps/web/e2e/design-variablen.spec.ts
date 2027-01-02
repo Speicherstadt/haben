@@ -283,6 +283,25 @@ for (const mode of ["light", "dark"] as const)
     expect(gesetzt.banner).not.toEqual(abWerk.banner);
   });
 
+// Die Zeilen in .nav-body rechnen ihre Breite selbst aus (Platz für die Rollleiste), sie müssen der Navigation folgen
+for (const [wert, breite] of [
+  ["100px", 200],
+  ["250px", 250],
+  ["900px", 280],
+] as const)
+  test(`--nav-width ${wert}: Navigation ${breite}px breit, ihre Zeilen folgen`, async ({ page }) => {
+    const html = await seiteIn(page, "wald", "light");
+    await html.evaluate((el, wert) => el.style.setProperty("--nav-width", wert), wert);
+    const breiten = await page.evaluate(() => {
+      const stand = document.body.appendChild(document.createElement("div"));
+      stand.innerHTML = '<nav class="nav"><div class="nav-body"><div class="nav-variante-voll"><div>Zeile</div></div></div></nav>';
+      const werte = [".nav", ".nav-variante-voll > div"].map((wahl) => stand.querySelector(wahl)!.getBoundingClientRect().width);
+      stand.remove();
+      return werte;
+    });
+    expect(breiten).toEqual([breite, breite - 32]);
+  });
+
 test("Ohne --success folgt „In Ordnung“ auch eigenen Tönen des Akzents", async ({ page }) => {
   await seiteIn(page, "wald", "light");
   await testStylesheet(page, regel(":root", { "--accent": "rgb(1, 2, 3)", "--accent-text": "rgb(4, 5, 6)", "--accent-surface": "rgb(7, 8, 9)" }));
