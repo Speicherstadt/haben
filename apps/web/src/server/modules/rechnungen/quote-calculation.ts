@@ -8,6 +8,7 @@ import {
   netOf,
   type Discount,
   type InvoiceCalculation,
+  type LineLayout,
   type QuoteLineKind,
 } from "@haben/core";
 import type { Quote, QuoteLine } from "./quote-draft-schema.ts";
@@ -66,17 +67,31 @@ export function recurringOnDocument(
 /**
  * Auftrag nach der Auswahl des Kunden: gewählte optionale und alternative Positionen statt der Hauptpositionen, als normale
  * Positionen; ohne Auswahl die Hauptpositionen. Grundlage für Rechnung, Abschläge, Zahlungsplan und Auftragsbestätigung.
- * `kept` schränkt weiter ein, etwa auf eine Teilmenge.
+ * `kept` schränkt weiter ein, etwa auf eine Teilmenge. `following` sind Zeilen, die der Aufrufer danach anhängt: Gegliedert
+ * schließt eine Zwischensumme den letzten Abschnitt, wenn sie sonst hineinrutschten.
  */
 export function orderLines(
   { groupedNumbering }: Pick<Quote, "groupedNumbering">,
   lines: QuoteLine[],
   choices: number[],
   kept: (line: QuoteLine) => boolean = () => true,
+  following: readonly LineLayout[] = [],
 ): QuoteLine[] {
+  const last = lines.at(-1);
+  if (!last) return [];
+  const appended = following.map(({ heading = "", subtotalAfter = false }, i) => ({
+    ...last,
+    position: last.position + 1 + i,
+    kind: null,
+    recurring: false,
+    heading,
+    subtotalAfter,
+  }));
   // Mit der Gliederung einer nicht gewählten Position (#2084)
   // Laufende Positionen gehen in die wiederkehrende Rechnung (#4218), nicht in Rechnung, Zahlungsplan oder Bestätigung
-  return chosenWithLayout(lines, choices, groupedNumbering, (line) => !line.recurring && kept(line)).map((line) => ({ ...line, kind: null }));
+  return chosenWithLayout([...lines, ...appended], choices, groupedNumbering, (line) => line.position > last.position || (!line.recurring && kept(line)))
+    .filter((line) => line.position <= last.position)
+    .map((line) => ({ ...line, kind: null }));
 }
 
 /** Summen des Auftrags nach der Auswahl, mit den Rabatten des Angebots */

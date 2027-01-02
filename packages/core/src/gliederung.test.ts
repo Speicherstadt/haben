@@ -175,6 +175,12 @@ describe("Gliederung nach einer Auswahl, gegliedert nummeriert", () => {
     expect(nachAuswahl(lines)).toEqual(["(Keller) A", "(Bad) B, groß"]);
   });
 
+  it("gibt einer Alternative Überschrift und Zwischensumme ihrer unvollständigen Hauptposition", () => {
+    const lines = [pos("A", { heading: "Keller" }), weg("B", { heading: "Bad", subtotalAfter: true }), pos("B, groß", { kind: "alternative" })];
+    expect(nachAuswahl(lines)).toEqual(["(Keller) A", "(Bad) B, groß ="]);
+    expect(nachAuswahl([...lines, pos("C")])).toEqual(["(Keller) A", "(Bad) B, groß =", "C"]);
+  });
+
   it("zählt die Überschrift einer Alternative nicht als Abschnitt", () => {
     const lines = [pos("A", { heading: "Keller" }), weg("A, groß", { kind: "alternative", heading: "Variante", subtotalAfter: true })];
     expect(nachAuswahl(lines)).toEqual(["(Keller) A ="]);
@@ -232,6 +238,14 @@ describe("Auswahl des Kunden im Angebot (#2084)", () => {
       { position: 1, heading: "Bad", subtotalAfter: false },
       { position: 4, heading: "", subtotalAfter: true },
       { position: 5, heading: "", subtotalAfter: false },
+    ]);
+  });
+
+  it.each([true, false])("die gewählte Alternative behält ihre eigene Zwischensumme (gegliedert: %s)", (grouped) => {
+    const lines = [z(1, null, { heading: "Bad" }), z(2, "alternative", { subtotalAfter: true }), z(3, null)];
+    expect(auftrag(lines, [2], grouped)).toEqual([
+      { position: 2, heading: "Bad", subtotalAfter: true },
+      { position: 3, heading: "", subtotalAfter: false },
     ]);
   });
 

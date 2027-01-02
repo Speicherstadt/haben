@@ -86,7 +86,7 @@ export function priceBundles<L extends LineLayout & { taxRate: number; unitPrice
 export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean, grouped: boolean): L[] {
   if (!grouped) return keepInBlock(lines, kept);
   const result: L[] = [];
-  for (const block of subtotalBlocks(lines, true)) {
+  for (const block of subtotalBlocks(subtotalToAlternative(lines, kept), true)) {
     const remaining = keepInBlock(block, kept);
     if (remaining.length === 0) continue;
     const withNext = [...result, remaining[0]!].map((line) => (startsGroup(line) ? line : { ...line, heading: "" }));
@@ -97,6 +97,22 @@ export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (lin
     result.push(...remaining);
   }
   return result;
+}
+
+/**
+ * Fällt eine Hauptposition weg und bleibt eine ihrer Alternativen, etwa im Entwurf mit unvollständiger Hauptposition, steht
+ * diese für sie: Die Zwischensumme geht an sie, sonst schlösse sie den Abschnitt, ehe die Alternative darin steht.
+ */
+function subtotalToAlternative<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean): L[] {
+  const heirs = lines.map((line, i) => {
+    if (kept(line) || !line.subtotalAfter) return null;
+    const next = lines.findIndex((other, k) => k > i && (other.kind !== "alternative" || kept(other)));
+    return lines[next]?.kind === "alternative" ? next : null;
+  });
+  return lines.map((line, i) => {
+    if (heirs[i] !== null) return { ...line, subtotalAfter: false };
+    return heirs.includes(i) ? { ...line, subtotalAfter: true } : line;
+  });
 }
 
 /** keepLayout ohne Rücksicht auf die Nummerierung: über alle Positionen oder in einem gegliederten Abschnitt */
