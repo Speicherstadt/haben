@@ -7,6 +7,8 @@ import { formatEuro } from "./money.ts";
  * so laufen Buchung, offener Posten, Storno und Voranmeldung ohne eigene Spalte. Dass Steuer und Grundlage × Satz dann um
  * einen Cent abweichen können, lässt EN 16931 zu (BR-CO-17, BR-S-09: Abweichung unter einer Währungseinheit).
  * Addiert wird nach dem Nachrechnen der Positionen: Netto + Cent bei gleicher Steuer ergibt computeInvoice nicht immer.
+ * Der Cent gehört zum Entgelt und damit in den Erlös (§ 10 Abs. 1 Satz 2 UStG,
+ * https://www.gesetze-im-internet.de/ustg_1980/__10.html).
  */
 
 /** Ab einer Währungseinheit ist es keine Rundung mehr */

@@ -130,6 +130,25 @@ describe.skipIf(!testDatabaseUrl)("Rundungsbetrag beim Übernehmen (Postgres)", 
     60_000,
   );
 
+  it("Rückfrage beim Übernehmen aller eindeutigen und Buchungsvorschau nennen den Betrag mit Rundung", async () => {
+    await firma("SKR03", "soll");
+    // Ohne Angaben findet Haben den Kunden über den Käufer der E-Rechnung
+    const leer = { kundennummer: "", email: "", ustId: "", iban: "", leitwegId: "", defaultFormat: null };
+    const { name, strasse, plz, ort } = sampleDocument({}).buyer!;
+    const contactId = (await contacts.createContact(actor, { name, strasse, plz, ort, land: "DE", ...leer })).id;
+    const file = await rechnung();
+    const { eindeutigeFremdrechnung } = await import("./fremdrechnung-eindeutig-datei.ts");
+    expect(await eindeutigeFremdrechnung(file, null)).toMatchObject({ eindeutig: true, brutto: 4378 });
+
+    const { uebernahmeVorschau } = await import("./fremdrechnung-vorschau.ts");
+    const proposal = await foreign.foreignInvoiceProposal(file);
+    const deps = { umsatzStand: kleinunternehmerStand, startInHaben: async () => "2026-01-01" };
+    const vorschau = await uebernahmeVorschau("rechnung", { ...proposal, contactId }, file, deps);
+    const zeilen = "buchungen" in vorschau ? vorschau.buchungen.flatMap((b) => b.zeilen) : [];
+    expect(zeilen.find((z) => z.account === "1400")).toMatchObject({ debit: 4378 });
+    expect(zeilen.find((z) => z.account === "8400")).toMatchObject({ credit: 3679 });
+  }, 60_000);
+
   it("negativer Rundungsbetrag mindert", async () => {
     const contactId = await firma("SKR03", "soll");
     const { id } = await uebernehmen(contactId, await rechnung("-0.01"));
@@ -174,5 +193,18 @@ describe.skipIf(!testDatabaseUrl)("Rundungsbetrag beim Übernehmen (Postgres)", 
     const { id } = await korrektur.adoptForeignCorrectionFile(actor, { invoiceId: rechnungId, number: proposal.number, issueDate: proposal.issueDate }, file);
     expect(await steuer(id)).toEqual([{ base: -504, tax: -96 }]);
     expect(await salden()).toEqual({ "1200": 3778, "4400": -3175, "3816": -603 });
+
+    // Gesamtstand ohne beide Cents: 31,74 € netto. 603 − USt(3174 − 3171) = 602, mit dem Cent der ersten Korrektur wären es 603
+    const y = await minderung("korrektur", "SHOP-G2", [artikel(504)], "0.01");
+    const zweite = await minderung("korrektur", "SHOP-G3", [artikel(3_171)], null);
+    await firma("SKR04", "ist").then(async (neu) => {
+      const { id: andere } = await uebernehmen(neu, await rechnung());
+      const p1 = await foreign.foreignInvoiceProposal(y);
+      await korrektur.adoptForeignCorrectionFile(actor, { invoiceId: andere, number: p1.number, issueDate: p1.issueDate }, y);
+      const p2 = await foreign.foreignInvoiceProposal(zweite);
+      expect(p2.korrigiert).toMatchObject({ problem: null });
+      await korrektur.adoptForeignCorrectionFile(actor, { invoiceId: andere, number: p2.number, issueDate: p2.issueDate }, zweite);
+    });
+    expect(await salden()).toEqual({ "1200": 4, "4400": -3, "3816": -1 });
   }, 60_000);
 });

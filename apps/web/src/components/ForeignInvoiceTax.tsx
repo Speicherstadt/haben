@@ -9,6 +9,7 @@ import {
   parseEuro,
   TAX_TREATMENTS,
   type TaxTreatment,
+  rundungsProblem,
 } from "@haben/core";
 import { EuKundeFields } from "./EuKundeFields.tsx";
 import { Field } from "./Field.tsx";
@@ -185,7 +186,7 @@ export function TaxSection({
           )}
         </Field>
       )}
-      {rounding !== 0 && (
+      {rounding !== 0 && !rundungsProblem(rounding) && (
         <p className="field-hint">
           Rundungsbetrag laut E-Rechnung (BT-114): {formatEuro(rounding)}. Haben bucht ihn zum Netto, die Steuer bleibt wie auf der {wort}.
         </p>

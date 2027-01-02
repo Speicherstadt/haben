@@ -1,6 +1,6 @@
 import { belegartWorte, formatEuro, kaeuferAnzeige, centImBeleg } from "@haben/core";
 import { type IncomingInvoice, parseEInvoiceXml } from "@haben/dokumente";
-import { eq } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { isUniqueViolation } from "../../errors.ts";
@@ -59,13 +59,30 @@ const korrigierte = async (q: Db | Tx, invoice: Invoice): Promise<KorrigierteRec
 
 const brutto = (taxes: { base: number; tax: number }[]) => taxes.reduce((n, t) => n + t.base + t.tax, 0);
 
+/**
+ * Die Rundungsbeträge (BT-114), die in der Basis stecken (correctionBasis), je Satz: die der Rechnung und jeder
+ * festgeschriebenen Korrektur. Nur eine E-Rechnung nennt einen; von Hand übernommene haben keine XML.
+ */
+async function centDerBasis(q: Db | Tx, originalId: string): Promise<Map<number, number>> {
+  const i = schema.invoices;
+  const belege = await q
+    .select({ id: i.id, xml: i.xml })
+    .from(i)
+    .where(and(or(eq(i.id, originalId), and(eq(i.correctsId, originalId), eq(i.kind, "korrektur"))), eq(i.status, "final")));
+  const summe = new Map<number, number>();
+  for (const { id, xml } of belege) {
+    if (!xml) continue;
+    for (const [rate, cent] of centImBeleg(parseEInvoiceXml(xml).taxes, await taxesOf(q, id))) summe.set(rate, (summe.get(rate) ?? 0) + cent);
+  }
+  return summe;
+}
+
 /** Was gegen die Datei spricht: Prüfung der E-Rechnung, dann die Steuer aus dem Gesamtstand; oder null */
 async function dateiProblem(q: Db | Tx, xml: IncomingInvoice, invoice: Invoice, input?: { number: string; issueDate: string }) {
   const problem = korrekturMismatch(xml, await korrigierte(q, invoice), input);
   if (problem) return { problem, zeilen: null };
   const basis = await correctionBasis(q, invoice.id);
-  // Nur eine übernommene E-Rechnung nennt einen Rundungsbetrag; von Hand übernommene haben keine XML
-  const cent = invoice.xml ? centImBeleg(parseEInvoiceXml(invoice.xml).taxes, await taxesOf(q, invoice.id)) : new Map<number, number>();
+  const cent = await centDerBasis(q, invoice.id);
   const zeilen = korrekturZeilen(xml, invoice.priceMode, basis.document, input?.number ?? xml.number, invoice.documentType, cent);
   return zeilen.ok ? { problem: null, zeilen, basis } : { problem: zeilen.problem, zeilen: null };
 }

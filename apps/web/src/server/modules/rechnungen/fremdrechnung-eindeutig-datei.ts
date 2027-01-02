@@ -95,7 +95,7 @@ export async function eindeutigeFremdrechnung(
   const [ohneSphaere] = await sphaereFehlt(db, await loadCompany(), ergebnis.angaben);
   if (ohneSphaere) return { eindeutig: false, nummer, grund: `${ohneSphaere}.` };
   const kostenstellen = kostenstellenAngaben(await listCostCenters(), ergebnis.angaben);
-  const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, 0);
+  const brutto = proposal.taxes.reduce((summe, t) => summe + t.net + t.tax, proposal.rounding);
   const { angaben: geprueft } = ergebnis;
   return { eindeutig: true, angaben: geprueft, nummer: proposal.number, kunde: kontakt.name, steuer: steuerText(geprueft), kostenstellen, brutto };
 }

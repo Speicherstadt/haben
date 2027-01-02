@@ -139,7 +139,7 @@ Shops, die in Bruttopreisen rechnen, nennen in der E-Rechnung oft einen Rundungs
 
 - Ab 1,00 € übernimmt Haben die Datei nicht.
 - Ohne E-Rechnung gibt es keinen Rundungsbetrag.
-- Früher übernommene Rechnungen bleiben ohne ihn; bei ihnen bleibt der Cent als Überzahlung stehen.
+- Früher übernommene Rechnungen bleiben ohne ihn; bei ihnen bleibt der Cent als Überzahlung stehen. [Zurücknehmen und neu übernehmen](#falsch-übernommen) holt ihn nach.
 
 ## Falsch übernommen
 
