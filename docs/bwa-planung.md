@@ -25,11 +25,11 @@ Ein Klick auf eine Position zeigt, woraus sie besteht, bei mehreren Kostenarten 
 
 Im gespeicherten Plan öffnest du eine Position und bearbeitest dort die Monatswerte **je enthaltener Kostenart**. Ein geänderter Monat gilt von Hand und ersetzt die Vorbelegung nur in diesem Monat und dieser Kostenart; die übrigen Werte bleiben stehen. Eine eingetippte **0** ist ein echter Hand-Wert. Machst du das Feld leer, geht der Monat zurück zur Vorbelegung.
 
-Auch **Veränderung in %** gibt es je Kostenart. Sie wirkt wie bisher nur auf geschätzte und übernommene Werte, nicht auf weiterlaufende Verträge, Abschreibungen, Zinsen oder Hand-Monate. Ohne eigenen Regler einer Kostenart gilt die allgemeine Veränderung des Plans.
+Auch **Veränderung in %** gibt es je Kostenart. Sie wirkt nur auf geschätzte und übernommene Werte, nicht auf weiterlaufende Verträge, Abschreibungen, Zinsen oder Hand-Monate. Ohne eigenen Regler einer Kostenart gilt die allgemeine Veränderung des Plans.
 
 Ändern sich die Quellen nach dem Speichern, zeigt Haben dir beim Öffnen einen Hinweis, solange das Jahr noch planbar ist. Der gespeicherte Plan wird **nicht still fortgeschrieben**. **Neu vorbelegen** lädt, solange das Jahr noch planbar ist, zuerst eine Live-Vorschau mit allen Unterschieden; gespeichert wird erst mit dem späteren Knopf genau dieser geprüfte Stand. Automatische Werte dürfen sich dabei ändern. Hand-Monate einschließlich einer echten 0, Ausnahmen, Einzelentscheidungen und ausdrücklich gewählte Steuersätze bleiben erhalten. Haben sich die Quellen zwischen Vorschau und Speichern noch einmal geändert, bricht Haben ab und bittet um eine neue Vorschau, statt einen anderen Stand zu speichern.
 
-Diese Vorschau und der Quellenhinweis sind **inhaber-only**. Die Steuerberatung sieht den gespeicherten Plan, aber keine Entwurfsdaten, kein Banner und keine Bearbeitungsfelder.
+Diese Vorschau und der Quellenhinweis sind **nur für den Inhaber**. Die Steuerberatung sieht den gespeicherten Plan, aber keine Entwurfsdaten, kein Banner und keine Bearbeitungsfelder.
 
 ## Nicht eingeplant
 
