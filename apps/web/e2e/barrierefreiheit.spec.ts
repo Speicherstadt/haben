@@ -315,7 +315,7 @@ for (const theme of THEMES.filter((t) => t !== "wald")) {
 /** Seiten mit mehrzeiligen Feldern, Auswahlen und Eingaben; in dunklen Themes malt der Browser Felder ohne eigene Farbe grau */
 const FIELD_PAGES = ["/rechnungen/neu", "/dauerbelege/neu", "/anlagen/neu", "/finanzamt", "/einstellungen", "/einstellungen?bereich=email"];
 
-/** Sichtbare Felder, deren Hintergrund nicht ihre Theme-Fläche ist: offen `--surface`, gesperrt `--ground` */
+/** Sichtbare Felder, deren Hintergrund nicht ihre Theme-Fläche ist: offen `--surface`, gesperrt `--background-color` */
 function fieldsOffSurface(p: Page) {
   return p.evaluate(() => {
     const farbe = (token: string) => {
@@ -326,7 +326,7 @@ function fieldsOffSurface(p: Page) {
       probe.remove();
       return wert;
     };
-    const [surface, ground] = [farbe("--surface"), farbe("--ground")];
+    const [surface, ground] = [farbe("--surface"), farbe("--background-color")];
     return (
       [...document.querySelectorAll<HTMLElement>("main input, main select, main textarea")]
         .filter((el) => !["checkbox", "radio", "hidden", "file", "range", "color"].includes((el as HTMLInputElement).type))
@@ -1264,12 +1264,12 @@ test("Import: Die Listen öffnen ihren CSV-Import im Menü, auch bei schmalem Fe
 });
 
 test("Import: Umzug als eigene Seite, Schritt in der Adresse, API-Fragen führen Schritt für Schritt", async ({ page }) => {
-  for (const [produkt, quelle] of [
-    ["Lexware Office", "lexoffice"],
-    ["sevDesk", "sevdesk"],
+  for (const [produkt, quelle, auswahl] of [
+    ["Lexware Office", "lexoffice", "Lexware Office (vormals Lexoffice)"],
+    ["sevDesk", "sevdesk", "sevDesk"],
   ] as const) {
     await open(page, "/einstellungen?bereich=import");
-    await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), produkt);
+    await pickOption(page.getByRole("combobox", { name: "Bisherige Buchhaltung" }), auswahl);
     await page.getByRole("link", { name: "Import starten", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/einstellungen/umzug\\?quelle=${quelle}$`));
     await expect(page.getByRole("heading", { level: 1, name: `Umzug aus ${produkt}`, exact: true })).toBeVisible();

@@ -17,6 +17,7 @@ export function recurringPreviewInput(values: RecurringValues, parsed: readonly 
     paymentMethod: values.paymentMethod,
     recurrence: values.recurrence,
     nextDate: values.nextDate,
+    anchorDay: values.anchorDay,
     servicePeriod: values.servicePeriod,
     intro: values.intro,
     note: values.note,
@@ -27,7 +28,7 @@ export function recurringPreviewInput(values: RecurringValues, parsed: readonly 
     taxDetails: values.taxDetails,
     exemptionReason: values.exemptionReason,
     priceMode: values.priceMode,
-    lines: keepLayout(parsed, (line) => line.valid).map((line) => ({
+    lines: keepLayout(parsed, (line) => line.valid, values.groupedNumbering).map((line) => ({
       description: line.description,
       detail: line.detail,
       itemNumber: line.itemNumber,
