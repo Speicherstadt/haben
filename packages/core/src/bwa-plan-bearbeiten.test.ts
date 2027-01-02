@@ -84,6 +84,16 @@ describe("Regler je Kostenart (#1611, PR 6)", () => {
     expect(ergebnis.zeilen[0]?.betraege).toEqual([20_000, 20_000, 20_000]);
     expect(ergebnis.zeilen[1]?.betraege).toEqual([10_000, 20_000, 30_000]);
   });
+
+  it.each(["neutralAufwand", "neutralErtrag"] as const)("lässt %s auch bei gleichmäßiger Verteilung in den Monaten des Vorjahres", (kostenart) => {
+    const uebernommen = zeile({ kostenart, basis: [12_000, 0, 30_000], betraege: [12_000, 0, 30_000] });
+    const wiederAusgenommen = { ...uebernommen, ausgenommen: VON_HAND_AUSGENOMMEN };
+    const ergebnis = planMitRegler({ ...stand([uebernommen, wiederAusgenommen]), verteilung: "gleichmaessig" }, kostenart, 1_000);
+    expect(ergebnis.zeilen.map((z) => z.betraege)).toEqual([
+      [13_200, 0, 33_000],
+      [13_200, 0, 33_000],
+    ]);
+  });
 });
 
 describe("Neu vorbelegen mit erhaltenen Entscheidungen (#1611, PR 6)", () => {
