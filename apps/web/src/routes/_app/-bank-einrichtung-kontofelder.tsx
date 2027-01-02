@@ -1,7 +1,9 @@
-import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES } from "@haben/core";
+import { useId } from "react";
+import { AMAZON_MARKETPLACES } from "@haben/core";
 import { Field } from "../../components/Field.tsx";
 import type { KontoWahl } from "./-bank-einrichtung-konto.ts";
-import { ZweckBeimAnbieterFeld } from "./-bank-kontozweck.tsx";
+import { Optionsfelder } from "../../components/Optionsfelder.tsx";
+import { ANBIETER_ZWECKE, ANBIETER_ZWECK_HINWEIS } from "../../lib/kontozweck.ts";
 import { SachkontoFeld, type SachkontoDaten } from "./-bank-sachkonto.tsx";
 
 /** Nur für ein neues Konto. Bei einem bestehenden bleiben Zweck und Sachkonto unberührt. */
@@ -9,15 +11,18 @@ export function NeueKontoFelder({
   provider,
   name,
   sachkonten,
+  zweckWaehlbar,
   werte,
   setWerte,
 }: {
   provider: string;
   name: string;
   sachkonten: SachkontoDaten;
+  zweckWaehlbar: boolean;
   werte: KontoWahl;
   setWerte: (wahl: KontoWahl) => void;
 }) {
+  const hinweis = useId();
   return (
     <>
       {provider === "amazon" && (
@@ -43,7 +48,20 @@ export function NeueKontoFelder({
       <Field label="Name" hint="So heißt das Konto in Haben.">
         {(control) => <input {...control} value={werte.name} onChange={(e) => setWerte({ ...werte, name: e.target.value })} />}
       </Field>
-      {alsPrivatkontoMoeglich(provider) && <ZweckBeimAnbieterFeld wert={werte.purpose} onChange={(purpose) => setWerte({ ...werte, purpose })} />}
+      {zweckWaehlbar && (
+        <div>
+          <Optionsfelder
+            label="Zweck"
+            options={ANBIETER_ZWECKE}
+            value={werte.purpose}
+            onChange={(purpose) => setWerte({ ...werte, purpose })}
+            describedBy={hinweis}
+          />
+          <p id={hinweis} className="field-hint">
+            {ANBIETER_ZWECK_HINWEIS}
+          </p>
+        </div>
+      )}
       {werte.purpose !== "privat" && (
         <SachkontoFeld daten={sachkonten} wert={werte.bankLedgerIndex} onChange={(bankLedgerIndex) => setWerte({ ...werte, bankLedgerIndex })} dienstleister />
       )}

@@ -1,11 +1,10 @@
-import { ZweckBeimAnbieterFeld, ZweckFeld } from "./-bank-kontozweck.tsx";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { alsPrivatkontoMoeglich, AMAZON_MARKETPLACES, compactIban, ibanProblem, PAYMENT_PROVIDERS } from "@haben/core";
 import { type FormEvent, useState } from "react";
 import { IbanInput } from "../../components/IbanInput.tsx";
 import { NoticeBanner } from "../../components/NoticeBanner.tsx";
-import { PURPOSE_SHORT } from "../../lib/kontozweck.ts";
+import { ANBIETER_ZWECKE, ANBIETER_ZWECK_HINWEIS, PURPOSE_SHORT } from "../../lib/kontozweck.ts";
 import { useAction } from "../../lib/use-action.ts";
 import { useSubmitCheck } from "../../lib/use-submit-check.ts";
 import { updateBankAccount } from "../../server/functions/bank.ts";
@@ -146,6 +145,41 @@ export function NameUndZweckDialog({
         </div>
       </form>
     </FormDialog>
+  );
+}
+
+type Zweckwahl = {
+  wert: Data["accounts"][number]["purpose"];
+  purposes: readonly { value: string; label: string }[];
+  onChange: (purpose: Data["accounts"][number]["purpose"]) => void;
+};
+
+/** Zweck eines Kontos bei einem Zahlungsdienstleister (#2864): betrieblich oder Privatkonto, fest ab der ersten Buchung */
+function ZweckBeimAnbieterFeld({ fest, ...wahl }: Omit<Zweckwahl, "purposes"> & { fest: boolean }) {
+  return (
+    <ZweckFeld
+      {...wahl}
+      purposes={ANBIETER_ZWECKE}
+      fest={fest}
+      hint={fest ? "Fest, weil schon einmal ein Umsatz des Kontos zugeordnet war oder es einen Anfangsbestand hat." : ANBIETER_ZWECK_HINWEIS}
+    />
+  );
+}
+
+/** Zweck eines Bankkontos */
+function ZweckFeld({ wert, purposes, onChange, fest = false, hint }: Zweckwahl & { fest?: boolean; hint?: string | undefined }) {
+  return (
+    <Field label="Zweck" hint={hint}>
+      {(control) => (
+        <select {...control} value={wert} disabled={fest} onChange={(e) => onChange(e.target.value as typeof wert)}>
+          {purposes.map((p) => (
+            <option key={p.value} value={p.value}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
   );
 }
 

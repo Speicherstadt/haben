@@ -93,19 +93,18 @@ export async function excludeAccount(actor: string, accountId: string): Promise<
     }
     const grund = await hindernis(tx, accountId);
     if (grund) throw new BankError(grund);
-    try {
-      await tx.update(schema.bankAccounts).set({ excludedAt: sql`now()`, openByDefault: false }).where(eq(schema.bankAccounts.id, accountId));
-    } catch (error) {
-      // Eine Zuordnung, die gleichzeitig durchging, fängt der Trigger ab
-      if (
-        error instanceof Error &&
-        /Ein Umsatz des Kontos|Zu einem Umsatz des Kontos/.test(`${error.message} ${String((error as { cause?: unknown }).cause ?? "")}`)
-      ) {
-        throw new BankError(`Inzwischen wurde ein Umsatz dieses Kontos zugeordnet, verrechnet oder ausgebucht. ${ERST_AUFHEBEN}`);
-      }
-      throw error;
-    }
+    await tx.update(schema.bankAccounts).set({ excludedAt: sql`now()`, openByDefault: false }).where(eq(schema.bankAccounts.id, accountId));
     await verwaisteVormerkungenLoeschen(tx);
+  }).catch(async (error: unknown) => {
+    // Der Trigger fängt gleichzeitige Buchungen ab. Erst nach dem Rollback lässt sich der Umsatz nachlesen.
+    if (
+      error instanceof BankError ||
+      !(error instanceof Error) ||
+      !/Ein Umsatz des Kontos|Zu einem Umsatz des Kontos/.test(`${error.message} ${String(error.cause ?? "")}`)
+    )
+      throw error;
+    const grund = await excludeBlocker(accountId);
+    throw new BankError(`Inzwischen hat sich das Konto geändert. ${grund ?? "Versuche den Ausschluss noch einmal."}`);
   });
 }
 

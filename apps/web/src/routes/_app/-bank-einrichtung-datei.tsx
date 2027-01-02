@@ -1,3 +1,4 @@
+import { alsPrivatkontoMoeglich } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type FormEvent, useId, useState } from "react";
@@ -125,6 +126,8 @@ export function KontoSchritt({
   const [busy, setBusy] = useState(false);
   const anlegen = useKontoAnlegen(provider);
   const neu = werte.kontoId === null;
+  // Die SP-API von Amazon befüllt nur betriebliche Konten, eine Exportdatei auch ein privates.
+  const zweckWaehlbar = !kontoZuerst && alsPrivatkontoMoeglich(provider);
 
   async function weiter() {
     if (!nurKonto && !kontoZuerst) return onWeiter(werte);
@@ -171,7 +174,9 @@ export function KontoSchritt({
             )}
           </Field>
         )}
-        {neu && <NeueKontoFelder provider={provider} name={name} sachkonten={daten.sachkonten} werte={werte} setWerte={setWerte} />}
+        {neu && (
+          <NeueKontoFelder provider={provider} name={name} sachkonten={daten.sachkonten} zweckWaehlbar={zweckWaehlbar} werte={werte} setWerte={setWerte} />
+        )}
         {fehler && (
           <div className="banner banner-danger" role="alert">
             {fehler}

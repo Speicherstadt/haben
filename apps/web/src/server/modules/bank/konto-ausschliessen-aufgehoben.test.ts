@@ -252,7 +252,7 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
       );
       await new Promise((r) => setTimeout(r, 300));
     });
-    expect(await ausschluss).toMatch(/Inzwischen/);
+    expect(await ausschluss).toMatch(/Inzwischen.*02\.10\.2026.*-5,00\s€.*Sparkasse.*noch zugeordnet/);
     const [a] = await sql`select excluded_at from bank_accounts where id = ${accountId}`;
     expect(a?.excluded_at).toBeNull();
   });

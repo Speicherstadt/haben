@@ -772,11 +772,11 @@ test("Navigation: die Verbindungen stehen unter Einstellungen › Bank, alte Lin
 test("Bank: PayPal schon vor dem ersten Import als Privatkonto anlegen (#4468)", async () => {
   await go("/bank");
   const konto = await zahlungsdienstleisterKontoSchritt(page, "PayPal");
-  const zweck = konto.getByLabel("Zweck", { exact: true });
+  const zweck = konto.getByRole("group", { name: "Zweck" });
   const sachkonto = konto.getByLabel("Sachkonto", { exact: true });
-  await expect(zweck).toHaveValue("zahlungsdienstleister");
+  await expect(zweck.getByRole("radio", { name: "Zahlungsdienstleister" })).toBeChecked();
   await sachkonto.selectOption({ index: 1 });
-  await zweck.selectOption("privat");
+  await zweck.getByRole("radio", { name: "Privatkonto" }).check();
   await expect(sachkonto).toHaveCount(0);
   await konto.getByLabel("Name", { exact: true }).fill("PayPal privat");
   await konto.getByRole("button", { name: "Weiter" }).click();

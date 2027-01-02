@@ -32,7 +32,7 @@ Eine Auszahlung auf der Bank entspricht dann vielen Rechnungen abzüglich vieler
 
     Die Wahl führt direkt zur Einrichtung. Unter jedem Anbieter steht, wie seine Umsätze kommen. Bei manchen fragt [der erste Schritt nach dem Weg](#export-oder-abruf-wählen).
 
-2. Im Schritt **Konto** wählst du ein bestehendes Konto des Anbieters oder gibst dem neuen einen Namen. Bei **Amazon** wählst du auch den Marktplatz. Nutzt du das Konto auch privat, wähle als Zweck [**Privatkonto**](bank-dienstleister-privat.md). Google Play und App Store bleiben betrieblich.
+2. Im Schritt **Konto** wählst du ein bestehendes Konto des Anbieters oder gibst dem neuen einen Namen. Bei **Amazon** wählst du auch den Marktplatz. Nutzt du das Konto auch privat, wähle als Zweck [**Privatkonto**](bank-dienstleister-privat.md). Für Google Play, den App Store und den Abruf über die SP-API von Amazon brauchst du ein betriebliches Konto.
 3. **Datei:** Der Schritt sagt, wo der Export beim Anbieter liegt. Haben legt das Konto an und importiert die gewählten Dateien; **Nur Konto anlegen, Datei später** legt es ohne Datei an.
 4. Neue Exporte importierst du unter **Bank** beim gewählten Konto über **Datei importieren**; bei Google Play, App Store und SumUp fehlt der Punkt.
 
