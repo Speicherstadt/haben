@@ -25,7 +25,11 @@ Ein Klick auf eine Buchung dieser Liste öffnet das Journal in einem neuen Tab. 
 
 ## Mit Steuerschlüssel: Schlüssel und Ausnahmen
 
-Haben fasst eine Buchung nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben. Getrennt bleiben etwa:
+Haben fasst Buchungen nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben.
+
+Bei Rechnungen und Belegen mit Leistungszeitraum müssen die Buchung und die Umbuchung der Steuer vom Zwischenkonto im selben Voranmeldungszeitraum liegen und beide im Stapel enthalten sein.
+
+Getrennt bleiben etwa:
 
 - nicht fällige Umsatzsteuer bei Ist-Versteuerung,
 - anteilig abgezogene Vorsteuer und Rundungsdifferenzen.
@@ -43,7 +47,7 @@ Die Liste nennt auch Einfuhrumsatzsteuer und Buchungen, bei denen die Steuer auf
 | Bauleistung im Inland als Empfänger (§ 13b) | netto | 526 / 527 |
 | Innergemeinschaftlicher Erwerb | netto | 701 / 702 |
 
-Auch bei Storno und Korrektur prüft Haben jede Buchung für sich. Bei gleicher Zuordnung bleibt der Schlüssel gleich.
+Für Storno und Korrektur gelten dieselben Regeln.
 
 Direkt gebuchte [sonstige betriebliche Erträge](bank-kategorie.md) gehen sonst bei beiden Varianten brutto mit Schlüssel 3 oder 2 in den Stapel, wenn die Steuer centgenau passt.
 
