@@ -1,4 +1,4 @@
-import { ASSET_ACCOUNTS } from "./afa.ts";
+import { ASSET_ACCOUNTS, istImmateriell, type AssetKind } from "./afa.ts";
 import { taxOf, type Cents } from "./money.ts";
 import { ACCOUNTS, type Kontenrahmen, type PostingLine } from "./posting.ts";
 
@@ -45,9 +45,13 @@ export function entnahmeUmsatz(withdrawal: AssetWithdrawal, kleinunternehmer: bo
 
 const buchgewinn = (value: Cents, restbuchwert: Cents) => value >= restbuchwert;
 
-/** Konto des Restbuchwerts: bei einer Entnahme mit Buchgewinn 2315 bzw. 4855, sonst 2310 bzw. 6895 wie bisher */
-export function restbuchwertKonto(kontenrahmen: Kontenrahmen, withdrawal: AssetWithdrawal | null, restbuchwert: Cents): string {
+/**
+ * Konto des Restbuchwerts: bei einer Entnahme mit Buchgewinn 2315 bzw. 4855, sonst 2310 bzw. 6895; bei immateriellen
+ * Wirtschaftsgütern, die Haben nicht entnehmen lässt, 2311 bzw. 6896
+ */
+export function restbuchwertKonto(kontenrahmen: Kontenrahmen, withdrawal: AssetWithdrawal | null, restbuchwert: Cents, kind?: AssetKind): string {
   const konten = ASSET_ACCOUNTS[kontenrahmen];
+  if (istImmateriell(kind)) return konten.restbuchwertImmateriell;
   return withdrawal && buchgewinn(withdrawal.value, restbuchwert) ? konten.restbuchwertGewinn : konten.restbuchwert;
 }
 

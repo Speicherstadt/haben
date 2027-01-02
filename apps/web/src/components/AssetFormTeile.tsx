@@ -1,5 +1,6 @@
 import {
   ASSET_KINDS,
+  istImmateriell,
   ASSET_METHODS,
   type AssetKind,
   type AssetMethod,
@@ -325,6 +326,7 @@ export function AssetBikePrivateUse({ v, set, monthly, error }: TeilProps & { mo
  */
 export function methodChoices(kind: AssetKind, fromDocument: boolean, elektroOffered: boolean): AssetMethod[] {
   const all = Object.keys(ASSET_METHODS) as AssetMethod[];
+  if (istImmateriell(kind)) return ["linear"];
   return all.filter((m) => (m !== "elektro" || (kind === "kfz" && elektroOffered)) && (!fromDocument || (m !== "gwg" && m !== "sammelposten")));
 }
 

@@ -1,4 +1,4 @@
-import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, nurEineKategorie, usesUsefulLife, elektroAvailable } from "@haben/core";
+import { ASSET_KINDS, ASSET_METHODS, type AssetKind, type AssetMethod, nurEineKategorie, usesUsefulLife, elektroAvailable, istImmateriell } from "@haben/core";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
 import { Field } from "../../../components/Field.tsx";
@@ -188,7 +188,11 @@ function NeueAnlage({
         {(control) => (
           <select {...control} value={anlage.method} onChange={(e) => aendern({ method: e.target.value as AssetMethod })}>
             {Object.entries(ASSET_METHODS)
-              .filter(([value]) => value !== "elektro" || (anlage.kind === "kfz" && elektroAvailable(data.rechtsform)) || value === anlage.method)
+              .filter(
+                ([value]) =>
+                  value === anlage.method ||
+                  (istImmateriell(anlage.kind) ? value === "linear" : value !== "elektro" || (anlage.kind === "kfz" && elektroAvailable(data.rechtsform))),
+              )
               .map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}

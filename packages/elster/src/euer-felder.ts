@@ -25,6 +25,7 @@ export interface EuerFigures {
   fremdleistungen?: Cents;
   /** Ausgaben für eigenes Personal: Löhne und Gehälter, Lohnsteuer und Beiträge zur Sozialversicherung */
   personal?: Cents;
+  afaImmateriell?: Cents;
   afaBeweglich?: Cents;
   sonderAfa?: Cents;
   iabHerabsetzung?: Cents;
@@ -100,6 +101,7 @@ export const EUER_AUSGABEN = [
   "waren",
   "fremdleistungen",
   "personal",
+  "afaImmateriell",
   "afaBeweglich",
   "sonderAfa",
   "iabHerabsetzung",
@@ -176,6 +178,8 @@ export const EUER_FIELDS: Record<
   fremdleistungen: { kz: "E6001701", label: "Bezogene Fremdleistungen" },
   // Schema E77-2023 bis E77-2026 im ERiC-Paket: /EUER/BAus/Personal/Sum/E6001801
   personal: { kz: "E6001801", label: "Ausgaben für eigenes Personal (z. B. Gehälter, Löhne und Versicherungsbeiträge)" },
+  // Übertrag aus der AVEÜR; ERiC 45.2.6.0 prüft ihn gegen deren Abschnitt „Immaterielle Wirtschaftsgüter“
+  afaImmateriell: { kz: "E6002001", label: "AfA auf immaterielle Wirtschaftsgüter" },
   afaBeweglich: { kz: "E6002101", label: "AfA auf bewegliche Wirtschaftsgüter" },
   // Anlage EÜR 2025, Zeile 34 (Kennzahl 134), Übertrag aus AVEÜR, Zeile 62.
   // https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Einkommensteuer/2025-08-29-anlage-EUER-2025.pdf?__blob=publicationFile&v=2

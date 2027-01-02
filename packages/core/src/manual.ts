@@ -125,6 +125,8 @@ export function ledgerManagedAccounts(kontenrahmen: Kontenrahmen): Map<string, s
       assets.sammelposten,
       assets.afa,
       assets.afaKfz,
+      assets.afaImmateriell,
+      assets.restbuchwertImmateriell,
       assets.sonderAfa,
       assets.sonderAfaKfz,
       assets.afaGwg,

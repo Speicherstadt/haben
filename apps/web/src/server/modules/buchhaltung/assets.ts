@@ -227,7 +227,7 @@ export async function insertAsset(tx: Tx, input: AssetInput): Promise<Asset> {
     disposalWithdrawal: input.disposalWithdrawal ?? null,
     account: assetAccount(input.kind, input.method, company.kontenrahmen),
   };
-  const withdrawal = withdrawalProblem({ disposalDate: input.disposalDate, disposalWithdrawal: values.disposalWithdrawal }, company.rechtsform);
+  const withdrawal = withdrawalProblem(values, company.rechtsform);
   if (withdrawal) throw new AssetUserError(withdrawal);
   const openingIssue = assetOpeningIssue(values.openingDate, values.acquisitionDate);
   if (openingIssue) throw new AssetUserError(openingIssue);

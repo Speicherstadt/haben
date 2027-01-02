@@ -18,6 +18,12 @@ Wird eine Anlage verkauft, entnommen oder verschrottet, trägst du auf der Seite
 > [!IMPORTANT]
 > Der Abgang lässt sich nur in ein Jahr legen, für das die AfA noch nicht gebucht ist; ist sie gebucht, sind Datum und Entnahme gesperrt.
 
+## Schutzrechte
+
+Bei einem [gewerblichen Schutzrecht](anlagen-abschreibung.md#gewerbliche-schutzrechte) geht der Restbuchwert auf 2311 (SKR04 6896). Eine Entnahme gibt es nicht.
+
+Den Verkauf stellst du wie unten als Rechnung. Haben bucht den Erlös dabei auf die Konten für Sachanlagen, weil die Rechnung die Anlage nicht kennt; wer bilanziert, lässt beim Abschluss auf „Erlöse aus Verkäufen immaterieller Vermögensgegenstände“ umbuchen (SKR03 8837, bei Buchverlust 8817; SKR04 4850 bzw. 6890).
+
 ## Verkauf
 
 1. Den Verkaufserlös stellst du als [Rechnung](rechnungen-steuerhinweise.md#verkauf-aus-dem-anlagevermögen) mit **Verkauf aus dem Anlagevermögen: Ja** und der Umsatzsteuer, die für den Verkauf gilt.

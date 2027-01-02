@@ -1,6 +1,7 @@
 import {
   costUntil,
   iabAnlagenueberleitung,
+  istImmateriell,
   nutztHandelsplan,
   wirtschaftsjahrNummer,
   wirtschaftsjahrZu,
@@ -42,6 +43,7 @@ export async function depreciationForEuer(year: number, q: Db | Tx = db, assetId
     if (!row) continue;
     if (asset.method === "gwg") result.gwg += row.depreciation;
     else if (asset.method === "sammelposten") result.sammelposten += row.depreciation;
+    else if (istImmateriell(asset.kind)) result.afaImmateriell = (result.afaImmateriell ?? 0) + row.depreciation;
     else result.afa += row.depreciation;
     if (row.specialDepreciation) result.sonderAfa = (result.sonderAfa ?? 0) + row.specialDepreciation;
     result.restbuchwert += row.disposal;

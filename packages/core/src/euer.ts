@@ -154,6 +154,7 @@ export type EuerLineKey =
   | "schuldzinsenAnlage"
   | "schuldzinsen"
   | "afa"
+  | "afaImmateriell"
   | "sonderAfa"
   | "gwg"
   | "sammelposten"
@@ -211,6 +212,7 @@ export const EUER_LABELS = {
   sonstigeEinnahmen: "Sonstige Einnahmen",
   sonstigeAusgaben: "Sonstige Ausgaben",
   afa: "AfA auf bewegliche Wirtschaftsgüter",
+  afaImmateriell: "AfA auf immaterielle Wirtschaftsgüter",
   sonderAfa: "Sonderabschreibungen nach § 7g EStG",
   gwg: "Sofortabschreibung geringwertiger Wirtschaftsgüter",
   sammelposten: "Auflösung Sammelposten",
@@ -229,6 +231,8 @@ export type EuerNichtAbziehbar = Pick<EuerResult, "bewirtungNichtAbziehbar" | "g
 /** Abschreibungen eines Jahres aus dem Anlagenverzeichnis */
 export interface EuerDepreciation {
   afa: Cents;
+  /** AfA auf gekaufte Schutzrechte; in `afa` nicht enthalten */
+  afaImmateriell?: Cents;
   sonderAfa?: Cents;
   gwg: Cents;
   sammelposten: Cents;
@@ -307,8 +311,8 @@ export function euerErgebnis(
         c === "hardware" ? "Als geringwertige Wirtschaftsgüter sofort abgezogen" : c === "bewirtung" ? "Abziehbarer Teil (70 %)" : undefined,
       ),
     );
-  if (depreciation) for (const key of ["afa", "sonderAfa", "gwg", "sammelposten", "restbuchwert"] as const) add(key, depreciation[key] ?? 0);
-  const depreciationLines = (["afa", "sonderAfa", "gwg", "sammelposten", "restbuchwert"] as const)
+  if (depreciation) for (const key of ["afaImmateriell", "afa", "sonderAfa", "gwg", "sammelposten", "restbuchwert"] as const) add(key, depreciation[key] ?? 0);
+  const depreciationLines = (["afaImmateriell", "afa", "sonderAfa", "gwg", "sammelposten", "restbuchwert"] as const)
     .filter((key) => (sums.get(key) ?? 0) !== 0)
     .map((key) => line(key, EUER_LABELS[key]));
   const pauschalen = (Object.keys(PAUSCHALE_LABEL) as PauschaleArt[])

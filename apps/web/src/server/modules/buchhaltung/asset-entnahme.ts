@@ -1,4 +1,4 @@
-import { entnahmeUmsatz, isKapitalgesellschaft, kalenderjahr, type AssetWithdrawal, type Rechtsform } from "@haben/core";
+import { entnahmeUmsatz, isKapitalgesellschaft, istImmateriell, kalenderjahr, type AssetKind, type AssetWithdrawal, type Rechtsform } from "@haben/core";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { kleinunternehmerHistory, lastDayOfMonth } from "../stammdaten/index.ts";
@@ -24,9 +24,16 @@ export function withdrawalForYear(asset: AssetRow, year: number, kleinunternehme
   };
 }
 
-/** Warum die Entnahme so nicht geht, oder null. In GmbH und UG wäre sie eine verdeckte Gewinnausschüttung. */
-export function withdrawalProblem(asset: { disposalDate: string | null; disposalWithdrawal: AssetWithdrawal | null }, rechtsform: Rechtsform): string | null {
+/**
+ * Warum die Entnahme so nicht geht, oder null. In GmbH und UG wäre sie eine verdeckte Gewinnausschüttung; für
+ * Schutzrechte hat der DATEV-Kontenrahmen kein Entnahmekonto, und die Umsatzsteuer folgte anderen Regeln.
+ */
+export function withdrawalProblem(
+  asset: { kind: AssetKind; disposalDate: string | null; disposalWithdrawal: AssetWithdrawal | null },
+  rechtsform: Rechtsform,
+): string | null {
   if (!asset.disposalWithdrawal) return null;
+  if (istImmateriell(asset.kind)) return "Die Entnahme eines Schutzrechts bildet Haben noch nicht ab.";
   if (isKapitalgesellschaft(rechtsform)) return "Die Entnahme einer Anlage gibt es nur im Einzelunternehmen.";
   if (!asset.disposalDate) return "Eine Entnahme braucht ein Abgangsdatum.";
   return null;

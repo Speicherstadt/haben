@@ -72,7 +72,7 @@ const KIND_BY_CODE: Record<string, AssetKind> = {
 };
 
 /** Anlagearten, deren Anlagekonto nur zu ihnen gehört (ASSET_ACCOUNTS); EDV und Büro teilen sich eines */
-const KIND_BY_ACCOUNT: readonly AssetKind[] = ["kfz", "transport"];
+const KIND_BY_ACCOUNT: readonly AssetKind[] = ["kfz", "transport", "schutzrecht"];
 
 /** Buchungskonto aus Buchhaltungsversion 2.0: Art nach den Nummern, jede genannte muss dieselbe ergeben */
 function datevKindOf(account: NonNullable<SevAsset["accountDatev"]>): { kind: AssetKind | null; ausschluss: null; hinweis: string | null } {

@@ -53,7 +53,7 @@ function regelmaessigeAfa(): SQL {
   const l = schema.journalLines;
   const konten = (kr: Kontenrahmen) => {
     const k = ASSET_ACCOUNTS[kr];
-    return and(eq(e.kontenrahmen, kr), inArray(l.account, [k.afa, k.afaKfz, k.afaGwg, k.afaSammelposten]))!;
+    return and(eq(e.kontenrahmen, kr), inArray(l.account, [k.afa, k.afaKfz, k.afaImmateriell, k.afaGwg, k.afaSammelposten]))!;
   };
   return and(eq(e.sourceType, "asset"), or(konten("SKR03"), konten("SKR04")))!;
 }

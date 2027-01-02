@@ -23,6 +23,7 @@ import {
   privateUseMonth,
   privateUseRateForAsset,
   usesUsefulLife,
+  istImmateriell,
 } from "@haben/core";
 import { parseUsefulLifeMonths } from "../lib/format.ts";
 import { euro, parseRatePercent, ratePercentText } from "./AssetMethodOptions.tsx";
@@ -253,7 +254,8 @@ export function leasedRateHint(drive: CarDrive, suggestion: PrivateUseRate | nul
 
 /** Entnahme nur mit Abgangsdatum; `valid` ist false, solange der Entnahmewert fehlt */
 function withdrawalOf(v: AssetState) {
-  if (!v.disposalDate || v.disposalKind !== "entnahme") return { withdrawal: null, valid: true };
+  // Nach einem Wechsel zum Schutzrecht ist die Wahl ausgeblendet und zählt nicht
+  if (!v.disposalDate || v.disposalKind !== "entnahme" || istImmateriell(v.kind)) return { withdrawal: null, valid: true };
   const value = parseEuro(v.withdrawalValue);
   return value !== null && value >= 0 ? { withdrawal: { value, inputVat: v.withdrawalInputVat }, valid: true } : { withdrawal: null, valid: false };
 }

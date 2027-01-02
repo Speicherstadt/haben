@@ -249,6 +249,29 @@ test("Anlage: Nutzungsdauer aus der AfA-Tabelle suchen, ein eigener Wert bleibt 
   expect(await axeVerstoesse(page)).toEqual([]);
 });
 
+test("Anlage übernehmen: gekaufte Marke nur linear, ohne AfA-Tabelle und Entnahme (#4680)", async () => {
+  await go("/anlagen/neu");
+  const form = page.getByRole("region", { name: "Angaben" });
+  await form.getByLabel("Bezeichnung").fill("Testmarke Muster");
+  await pickOption(form.getByRole("combobox", { name: "Art", exact: true }), "Schutzrecht (Marke, Patent)");
+  await expect(form.getByRole("combobox", { name: "Eintrag in der AfA-Tabelle" })).toHaveCount(0);
+  await expect(form.getByLabel("Nutzungsdauer in Jahren")).toHaveValue("");
+  await form.getByRole("combobox", { name: "Abschreibung", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await form.getByLabel("Anschaffungsdatum").fill("2025-01-10");
+  await form.getByLabel("Anschaffungskosten netto (€)").fill("6.000,00");
+  await form.getByLabel("Nutzungsdauer in Jahren").fill("10");
+  await form.getByLabel("Erster Tag in Haben").fill("2026-01-01");
+  await form.getByLabel("Restbuchwert zum Vortag (€)").fill("5.400,00");
+  await form.getByLabel("Abgang (Verkauf, Entnahme, Verschrottung)").fill("2026-06-30");
+  await expect(form.getByRole("radio", { name: "Entnahme ins Privatvermögen" })).toHaveCount(0);
+  await form.getByLabel("Abgang (Verkauf, Entnahme, Verschrottung)").fill("");
+  await form.getByRole("button", { name: "Anlage übernehmen" }).click();
+  await expect(page.getByRole("heading", { name: "Testmarke Muster" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sonder-AfA nach § 7g EStG" })).toHaveCount(0);
+});
+
 test("Anlage: ein Satz über dem Höchstsatz ist ein Fehler am Satz, der Fokus geht zum ersten Fehler (Review #971)", async () => {
   await go("/anlagen/neu");
   const form = page.getByRole("region", { name: "Angaben" });

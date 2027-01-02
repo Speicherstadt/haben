@@ -1,4 +1,4 @@
-import type { Cents, EuerResult, ExpenseCategory, PauschaleArt } from "@haben/core";
+import { type Cents, type EuerResult, type ExpenseCategory, istImmateriell, type PauschaleArt } from "@haben/core";
 import type { AveuerAnlage, EuerFigureKey, EuerFigures } from "@haben/elster";
 import { type listAssets, sammelpostenParts } from "../buchhaltung/index.ts";
 import { EUER_CATEGORY_FIELDS, PAUSCHALE_FIELDS } from "./euer-feldzuordnung.ts";
@@ -32,6 +32,7 @@ export function euerFigures(euer: EuerResult): EuerFigures {
         ustEntnahmen: "vereinnahmteUst",
         erstatteteUst: "erstatteteUst",
         afa: "afaBeweglich",
+        afaImmateriell: "afaImmateriell",
         sonderAfa: "sonderAfa",
         gwg: "gwg",
         sammelposten: "sammelposten",
@@ -76,6 +77,12 @@ export function arbeitszimmerNebenPauschale(figures: EuerFigures, jahrespauschal
   return { ...uebrige, ...(jahrespauschale !== 0 ? { arbeitszimmer: jahrespauschale } : {}), arbeitszimmerNichtAbziehbar: belege };
 }
 
+function aveuerGruppe({ kind, method }: Pick<Awaited<ReturnType<typeof listAssets>>[number], "kind" | "method">): AveuerAnlage["gruppe"] {
+  if (istImmateriell(kind)) return "immateriell";
+  if (method === "sammelposten") return "sammelposten";
+  return kind === "kfz" || kind === "buero" ? kind : "andere";
+}
+
 /** Die Anlagen der AVEÜR (ohne GWG) aus dem Anlagenverzeichnis des Jahres */
 export function aveuerAnlagen(assets: Awaited<ReturnType<typeof listAssets>>): AveuerAnlage[] {
   // Nachträgliche Kosten gehören zum Sammelposten ihres eigenen Jahres (#3938)
@@ -87,7 +94,7 @@ export function aveuerAnlagen(assets: Awaited<ReturnType<typeof listAssets>>): A
   return jeSammelposten
     .filter((a) => a.year && a.method !== "gwg")
     .map((a) => ({
-      gruppe: a.method === "sammelposten" ? "sammelposten" : a.kind === "kfz" ? "kfz" : a.kind === "buero" ? "buero" : "andere",
+      gruppe: aveuerGruppe(a),
       bezeichnung: a.name,
       anschaffung: a.acquisitionDate,
       // ELSTER-Hilfe zur AVEÜR: Anschaffungskosten und Zugänge nach Herabsetzung gemäß § 7g Abs. 2 EStG.

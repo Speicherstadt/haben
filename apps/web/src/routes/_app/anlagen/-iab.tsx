@@ -1,4 +1,4 @@
-import { formatEuro, type WirtschaftsjahrEinstellung } from "@haben/core";
+import { formatEuro, type AssetKind, type WirtschaftsjahrEinstellung } from "@haben/core";
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
@@ -18,7 +18,7 @@ type IabDaten = Awaited<ReturnType<typeof getIabFn>>;
 export type Position = IabDaten["bestand"][number];
 export type Betriebe = IabDaten["betriebe"];
 type Zuordnung = IabDaten["zuordnungen"][number];
-export type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: string | null; bookedYears: number[] };
+export type Anlage = { id: string; name: string; kind: AssetKind; acquisitionDate: string; openingDate: string | null; bookedYears: number[] };
 
 const fristAbgelaufen = (row: Position, wj: WirtschaftsjahrEinstellung) => row.jahr + 3 < laufendesJahr(wj.beginnMonat);
 

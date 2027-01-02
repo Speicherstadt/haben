@@ -124,7 +124,7 @@ function abschreibungsZeilen(books: Books, asset: Asset, row: ScheduleYear, year
   }
   if (row.disposal !== 0) {
     // Bei einer Entnahme Restbuchwert bei Buchgewinn bzw. -verlust (DATEV 2315/2310, SKR04 4855/6895), sonst wie bisher
-    const konto = restbuchwertKonto(kr, disposalInYear ? asset.disposalWithdrawal : null, row.disposal);
+    const konto = restbuchwertKonto(kr, disposalInYear ? asset.disposalWithdrawal : null, row.disposal, asset.kind);
     abschreiben(konto, row.disposal);
   }
   return lines;

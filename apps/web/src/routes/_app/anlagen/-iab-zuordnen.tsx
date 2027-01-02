@@ -1,4 +1,4 @@
-import { formatEuro, parseEuro, wirtschaftsjahrNummer } from "@haben/core";
+import { formatEuro, parseEuro, wirtschaftsjahrNummer, istImmateriell } from "@haben/core";
 import { useRouteContext } from "@tanstack/react-router";
 import { useId, useState, type FormEvent } from "react";
 import { Field } from "../../../components/Field.tsx";
@@ -20,7 +20,9 @@ export type Zuordnung = { assetId: string; zuordnung: { iabId: string; hinzurech
  */
 function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {
   const anschaffung = wirtschaftsjahrNummer(anlage.acquisitionDate, beginnMonat);
-  return anschaffung > jahr && anschaffung <= jahr + 3 && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
+  return (
+    !istImmateriell(anlage.kind) && anschaffung > jahr && anschaffung <= jahr + 3 && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length)
+  );
 }
 
 export function IabZuordnungsformular({
