@@ -190,8 +190,7 @@ export type ManualField = "account" | "debit" | "credit" | "taxCode";
  * womöglich nur eine Folge davon (zwei leere Konten sind „dasselbe Konto“).
  */
 export type ManualFinding =
-  | { text: string; row: number; field: ManualField; folge?: undefined }
-  | { text: string; row?: undefined; field?: undefined; folge?: true };
+  { text: string; row: number; field: ManualField; folge?: undefined } | { text: string; row?: undefined; field?: undefined; folge?: true };
 
 /** Meldungen als Sätze, wie sie der Server zurückgibt: „Zeile 2: Konto hat vier Ziffern“ */
 export function manualFindingTexts(findings: readonly ManualFinding[]): string[] {

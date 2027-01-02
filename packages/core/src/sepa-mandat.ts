@@ -87,10 +87,7 @@ export interface MandatDaten {
 }
 
 export type MandatStatus =
-  | { art: "gueltig"; bis: string }
-  | { art: "abgelaufen"; seit: string }
-  | { art: "widerrufen"; seit: string }
-  | { art: "noch-nicht"; ab: string };
+  { art: "gueltig"; bis: string } | { art: "abgelaufen"; seit: string } | { art: "widerrufen"; seit: string } | { art: "noch-nicht"; ab: string };
 
 /**
  * Ob das Mandat am Stichtag gilt. Rulebook SDD Core und B2B v1.2, Kap. 4.2: „If a Creditor does not present a Collection

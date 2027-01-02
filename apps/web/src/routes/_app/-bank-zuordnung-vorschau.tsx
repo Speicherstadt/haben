@@ -7,8 +7,7 @@ import type { Allocation } from "./-bank-daten.ts";
 
 /** Was die Vorschau zeigt: das gespeicherte PDF einer Rechnung oder die Datei eines Belegs */
 export type VorschauZiel =
-  | { art: "rechnung"; id: string; uebernommen?: boolean; nurXml?: boolean }
-  | { art: "beleg"; id: string; mimeType: string; filename: string };
+  { art: "rechnung"; id: string; uebernommen?: boolean; nurXml?: boolean } | { art: "beleg"; id: string; mimeType: string; filename: string };
 
 /** Offene Vorschau: ihr Ziel, der Titel und der Knopf, der den Fokus zurückbekommt */
 export type OffeneVorschau = { ziel: VorschauZiel; titel: string; knopf: HTMLButtonElement };

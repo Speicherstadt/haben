@@ -21,9 +21,7 @@ export interface Issue {
 }
 
 export type Aktion =
-  | { art: "anlegen"; befund: Befund }
-  | { art: "aktualisieren"; nummer: number; befund: Befund }
-  | { art: "unveraendert"; nummer: number; befund: Befund };
+  { art: "anlegen"; befund: Befund } | { art: "aktualisieren"; nummer: number; befund: Befund } | { art: "unveraendert"; nummer: number; befund: Befund };
 
 export const beschreibeAktion = (a: Aktion) =>
   a.art === "anlegen"

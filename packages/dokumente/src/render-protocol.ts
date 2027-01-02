@@ -41,6 +41,4 @@ export interface RenderedSheet {
 export type RenderRequest = Omit<RenderJob, "fonts"> & { id: number; fonts: { sha256: string; base64?: string }[] };
 
 export type RenderResponse =
-  | { id: number; ok: true; sheet: RenderedSheet }
-  | { id: number; ok: true; pdf: string }
-  | { id: number; ok: false; message: string };
+  { id: number; ok: true; sheet: RenderedSheet } | { id: number; ok: true; pdf: string } | { id: number; ok: false; message: string };
