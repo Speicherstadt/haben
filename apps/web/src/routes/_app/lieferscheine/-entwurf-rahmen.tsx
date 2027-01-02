@@ -1,4 +1,4 @@
-import { DELIVERY_NOTE_FOOTER_MAX } from "@haben/core";
+import { DELIVERY_NOTE_FOOTER_MAX, DELIVERY_NOTE_INTRO_MAX } from "@haben/core";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
@@ -29,7 +29,7 @@ import { useUnsaved } from "./-ungespeichert.ts";
  * Rahmen beider Lieferschein-Entwürfe (#3119), zur Auftragsbestätigung ($id.tsx) und frei (#390, -freier-entwurf.tsx), nach
  * dem Muster der Beleg-Editoren (DESIGN.md, #355): Vorschau, Speichern, Festschreiben und ⋯ mit „Entwurf löschen“ im Seitenkopf,
  * unter 861 px in der Leiste unten; Karte „Lieferscheindaten“ mit Empfänger, Datum, Lieferdatum und Lieferanschrift, Karte
- * „Positionen“ mit dem Fußtext; daneben die Vorschau aus dem Stand des Formulars (`DraftSheet`). Empfänger, Lieferanschrift
+ * „Positionen“ mit Kopf- und Fußtext; daneben die Vorschau aus dem Stand des Formulars (`DraftSheet`). Empfänger, Lieferanschrift
  * und Positionen bringt der Entwurf mit, alles andere steht nur hier. Wie im Rechnungseditor ist „Entwurf speichern“ gesperrt,
  * solange der Stand dem gespeicherten gleicht, und mit Änderungen fragt das Verlassen nach (`VerlassenNachfragen`, #2550).
  */
@@ -40,18 +40,19 @@ type HeaderKey = "issueDate" | "deliveryDate";
 const FORM_ID = "lieferschein-entwurf";
 const FINALIZE_HINT_ID = "lieferschein-festschreiben-hinweis";
 
-/** Datum, Lieferdatum und Hinweis, in beiden Entwürfen gleich */
+/** Datum, Lieferdatum, Kopf- und Fußtext, in beiden Entwürfen gleich */
 export function useDraftHeader(data: Detail) {
   const [issueDate, setIssueDate] = useState(data.issueDate);
   const [deliveryDate, setDeliveryDate] = useState(data.deliveryDate);
+  const [intro, setIntro] = useState(data.intro);
   const [note, setNote] = useState(data.note);
   return {
-    ...{ issueDate, setIssueDate, deliveryDate, setDeliveryDate, note, setNote },
+    ...{ issueDate, setIssueDate, deliveryDate, setDeliveryDate, intro, setIntro, note, setNote },
     errors: {
       issueDate: datumFehler(issueDate, ERSTES_DATUM, LETZTES_DATUM),
       deliveryDate: datumFehler(deliveryDate, ERSTES_DATUM, LETZTES_DATUM),
     } satisfies Record<HeaderKey, string | null>,
-    values: () => ({ issueDate, deliveryDate, note }),
+    values: () => ({ issueDate, deliveryDate, intro, note }),
   };
 }
 
@@ -157,7 +158,7 @@ export function DraftFrame<K extends string>(props: {
   deliveryAddress: ReactNode;
   /** Hinweis am Lieferdatum, etwa wenn die Rechnung einen anderen Monat nennt */
   deliveryDateHint?: string | undefined;
-  /** Kunde, dessen Textbausteine im Fußtext zuerst stehen */
+  /** Kunde, dessen Textbausteine in Kopf- und Fußtext zuerst stehen */
   contactId: string | null;
   lines: ReactNode;
   /** Angaben und Text der Rückfrage vor dem Festschreiben */
@@ -291,9 +292,10 @@ export function DraftFrame<K extends string>(props: {
   );
 }
 
-/** Die beiden Karten des Entwurfs: wer und wann, dann Positionen mit dem Fußtext */
+/** Die beiden Karten des Entwurfs: wer und wann, dann Positionen mit Kopf- und Fußtext */
 function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]) {
   const { data, header, check } = props;
+  const [introOpen, setIntroOpen] = useState(header.intro !== "");
   const [footerOpen, setFooterOpen] = useState(header.note !== "");
   return (
     <>
@@ -314,8 +316,19 @@ function DraftCards<K extends string>(props: Parameters<typeof DraftFrame<K>>[0]
       </section>
       <section className="card" aria-labelledby="lieferschein-positionen">
         <h2 id="lieferschein-positionen">Positionen</h2>
+        {/* Kopf- und Fußtext wie in Rechnung und Auftragsbestätigung; Platzhalter hat der Lieferschein nicht */}
+        <BelegText
+          art="kopf"
+          offen={introOpen}
+          onOeffnen={() => setIntroOpen(true)}
+          value={header.intro}
+          onChange={header.setIntro}
+          blocks={data.textBlocks}
+          contactId={props.contactId}
+          placeholders={[]}
+          maxLength={DELIVERY_NOTE_INTRO_MAX}
+        />
         {props.lines}
-        {/* Fußtext wie in Rechnung und Auftragsbestätigung; einen Kopftext hat der Lieferschein nicht, Platzhalter auch nicht */}
         <BelegText
           art="fuss"
           label="Fußtext unter den Positionen"

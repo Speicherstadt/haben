@@ -33,6 +33,10 @@ function teile(text: string): { global: string[]; rest: string[] } {
   return { global: zeilen.slice(start, ende + 1), rest: [...zeilen.slice(0, start), ...zeilen.slice(ende + 1)] };
 }
 
+/** Der Block der Instanz in deploy/Caddyfile; davor steht dort der Kopf mit den Ports von systemd */
+const vorlage = () => readFileSync(join(deploy, "Caddyfile"), "utf8");
+const ausVorlage = () => vorlage().slice(vorlage().indexOf("\nhaben.example.de {"));
+
 /** Der Block einer Instanz ohne das, was je Ort abweichen darf: die Domain in der ersten Zeile und das Ziel von reverse_proxy */
 function inhalt(text: string): string[] {
   return teile(text).rest.map((z, i) => (i === 0 ? z.replace(/^\S+ \{$/, "<domain> {") : z.replace(/^reverse_proxy \S+$/, "reverse_proxy <ziel>")));
@@ -54,7 +58,7 @@ describe("Caddy-Block einer Instanz", () => {
   });
 
   it("ist in deploy/Caddyfile derselbe wie in deploy/compose.yml", () => {
-    expect(inhalt(readFileSync(join(deploy, "Caddyfile"), "utf8"))).toEqual(inhalt(ausCompose()));
+    expect(inhalt(ausVorlage())).toEqual(inhalt(ausCompose()));
   });
 
   it("vergleicht wirklich etwas: Header, Uploadgrenze und Ziel stehen im Block", () => {
@@ -84,9 +88,13 @@ describe("Ports des Caddy", () => {
     expect(ports(readFileSync(join(deploy, "compose.yml"), "utf8"))).toEqual(PORTS);
   });
 
-  it("im Quadlet haben-caddy.container", () => {
-    const text = readFileSync(join(deploy, "quadlet", "haben-caddy.container"), "utf8");
-    expect([...text.matchAll(/^PublishPort=(\S+)$/gm)].map((m) => m[1])).toEqual(PORTS);
+  // Mit PublishPort sähe Caddy ohne root jeden Besucher unter derselben Adresse (deploy/quadlet/haben-caddy.socket)
+  it("beim Quadlet haben-caddy über systemd", () => {
+    const quadlet = (datei: string) => readFileSync(join(deploy, "quadlet", datei), "utf8");
+    expect(quadlet("haben-caddy.container")).not.toMatch(/^PublishPort=/m);
+    expect(quadlet("haben-caddy.container")).toMatch(/^Requires=haben-caddy\.socket$/m);
+    const listen = [...quadlet("haben-caddy.socket").matchAll(/^Listen(Stream|Datagram)=(\d+)$/gm)];
+    expect(listen.map(([, art, port]) => `${port}:${port}${art === "Datagram" ? "/udp" : ""}`)).toEqual(PORTS);
   });
 
   it("im gemeinsamen Caddy, den haben-instanzen neu anlegt", async () => {
@@ -118,7 +126,9 @@ describe("0-RTT des Caddy", () => {
   });
 
   it("ist in deploy/Caddyfile (Quadlet) abgeschaltet", () => {
-    pruefe(readFileSync(join(deploy, "Caddyfile"), "utf8"));
+    const { global } = teile(vorlage());
+    // Alles aus compose.yml bis auf die schließende Klammer, danach die Ports
+    expect(global.slice(0, teile(ausCompose()).global.length - 1)).toEqual(teile(ausCompose()).global.slice(0, -1));
   });
 
   it("ist im gemeinsamen Caddy abgeschaltet, den haben-instanzen neu anlegt", async () => {

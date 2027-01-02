@@ -23,13 +23,13 @@ export interface Empfaenger {
 
 /**
  * Empfänger beim Kunden nach Versandart (#912): die erste Stufe der Kontaktwege, zu der Adressen da sind; die
- * allgemeineren bekommen dann nichts. Beim Angebot geht die Mail zuerst an den Ansprechpartner am Beleg. Ohne Kontakt
+ * allgemeineren bekommen dann nichts. Bei Angebot und Auftragsbestätigung geht die Mail zuerst an den Ansprechpartner am Beleg. Ohne Kontakt
  * oder ohne passende Adresse gilt die Adresse auf dem Beleg.
  */
 export async function empfaengerMitQuelle(invoice: { buyer: unknown; contactId: string | null }, versand: Versandart = "rechnung"): Promise<Empfaenger> {
   const fromInvoice = (invoice.buyer as { email?: string } | null)?.email?.trim() ?? "";
   if (versand === "angebot" && ansprechpartnerEmailOf(invoice.buyer))
-    return { to: ansprechpartnerEmailOf(invoice.buyer), quelle: "vom Ansprechpartner am Angebot" };
+    return { to: ansprechpartnerEmailOf(invoice.buyer), quelle: "vom Ansprechpartner am Beleg" };
   if (!invoice.contactId) return { to: fromInvoice, quelle: fromInvoice ? "vom Beleg" : "" };
   const [contact] = await db
     .select({ kommunikation: schema.contacts.kommunikation, email: schema.contacts.email, telefon: schema.contacts.telefon })
@@ -52,7 +52,7 @@ export async function customerEmail(invoice: { buyer: unknown; contactId: string
  * Die eine Adresse des Empfängers auf dem Beleg, sonst leer. BT-49 und BT-58 nennen eine Adresse; wer bestellt, darf über
  * eine Liste darin nicht weitere Postfächer anschreiben lassen.
  */
-export function adresseVomBeleg(kaeufer: Buyer): string {
+export function adresseVomBeleg(kaeufer: Pick<Buyer, "empfaenger">): string {
   const email = kaeufer.empfaenger?.email?.trim() ?? "";
   return z.email().safeParse(email).success ? email : "";
 }

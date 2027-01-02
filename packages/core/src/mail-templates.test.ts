@@ -3,12 +3,11 @@ import {
   DEFAULT_MAIL_TEMPLATES,
   MAIL_PLACEHOLDERS,
   invoiceTemplateKind,
-  mailTemplateChoices,
   mailTemplateFallback,
   mailTemplateMapSchema,
-  namedMailTemplateProblem,
   resolveMailTemplate,
 } from "./mail-templates.ts";
+import { mailTemplateChoices, namedMailTemplateProblem } from "./mail-named-templates.ts";
 
 describe("resolveMailTemplate", () => {
   it("eigene Vorlage der Art, sonst die allgemeine derselben Sprache, sonst der Standardtext; Betreff und Text einzeln", () => {
@@ -108,6 +107,28 @@ describe("Angebot nachfassen (#4052)", () => {
   it("lässt sich speichern und kennt dieselben Platzhalter wie das Angebot", () => {
     expect(mailTemplateMapSchema.safeParse({ "nachfassen:de": { subject: "x", body: "" }, "nachfassen:en": { subject: "x", body: "" } }).success).toBe(true);
     expect(Object.keys(MAIL_PLACEHOLDERS.nachfassen)).toEqual(Object.keys(MAIL_PLACEHOLDERS.angebot));
+  });
+});
+
+describe("Auftragsbestätigung (#4386)", () => {
+  it("hat auf Deutsch und Englisch eigene Texte, unabhängig von Angebot und Rechnung", () => {
+    const eigene = { "angebot:de": { subject: "A", body: "A" }, "rechnung:de": { subject: "R", body: "R" }, "angebot:en": { subject: "Q", body: "Q" } };
+    for (const language of ["de", "en"] as const) {
+      const vorlage = resolveMailTemplate(eigene, "auftragsbestaetigung", language);
+      expect(vorlage).toEqual(DEFAULT_MAIL_TEMPLATES.auftragsbestaetigung[language]);
+      expect(vorlage.subject).toContain("{nummer}");
+    }
+    const nur = { "auftragsbestaetigung:de": { subject: "Auftrag {nummer}", body: "" } };
+    expect(resolveMailTemplate(nur, "auftragsbestaetigung", "de").subject).toBe("Auftrag {nummer}");
+    expect(resolveMailTemplate(nur, "angebot", "de")).toEqual(DEFAULT_MAIL_TEMPLATES.angebot.de);
+  });
+
+  it("lässt sich speichern und nennt in den Standardtexten nur Platzhalter, die es gibt", () => {
+    const { de, en } = DEFAULT_MAIL_TEMPLATES.auftragsbestaetigung;
+    expect(mailTemplateMapSchema.safeParse({ "auftragsbestaetigung:de": de, "auftragsbestaetigung:en": en }).success).toBe(true);
+    const bekannt = Object.keys(MAIL_PLACEHOLDERS.auftragsbestaetigung);
+    expect(bekannt).toEqual(expect.arrayContaining(["kunde", "nummer", "datum", "betrag", "angebotsnummer", "angebotsdatum"]));
+    for (const text of [de!, en!].flatMap((v) => [v.subject, v.body])) for (const [, name] of text.matchAll(/\{(\w+)\}/g)) expect(bekannt).toContain(name);
   });
 });
 

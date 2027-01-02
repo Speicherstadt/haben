@@ -188,13 +188,17 @@ async function ausDauerbelegen({ jahr, art, company }: QuellenVorgaben, q: Db | 
   );
 
   const quellen = vorlagen.map((v, nr): Quelle => {
-    const eigene = belege.filter((b) => b.vorlage === v.id);
-    const ab = frueheste([v.startDate, ...eigene.map((b) => b.datum)], v.nextDate);
+    // Ein Termin zählt einmal, mit dem Beleg, der den stornierten ersetzt (#4525): Auslöser ist der Terminbeleg ohne
+    // Ersetzung, auch wenn die Neuerfassung aus der Zeit vor dem Paar kommt und die Vorlage nicht mehr trägt. `geltend`
+    // löst die Ersetzt-Kette auf; Datum und Betrag kommen vom gebuchten Beleg.
+    const eigene = belege.filter((b) => b.vorlage === v.id && b.ersetzt === null);
+    const belegdatum = (b: (typeof eigene)[number]) => geltend(b)?.datum ?? b.datum ?? b.termin!;
+    const ab = frueheste([v.startDate, ...eigene.map(belegdatum)], v.nextDate);
     const faellig = (termin: string) => (art === "euer" && v.payment === "bank" ? dauerbelegFaellig(termin, v.dueDays) : termin);
     const vorlage: Vorlage = {
       ...v,
       aktiv: v.status === "aktiv",
-      angelegt: eigene.map((b) => ({ termin: b.termin!, datum: b.datum ?? b.termin!, vorgang: b.id })),
+      angelegt: eigene.map((b) => ({ termin: b.termin!, datum: belegdatum(b), vorgang: b.id })),
       vonHand: vonHand.flatMap((b, i) =>
         lieferanten[vorlagen.length + i] === lieferanten[nr] && aehnlicherBetrag(b.brutto, dauerbelegSummen(v.amounts).gross) ? [b.datum!] : [],
       ),

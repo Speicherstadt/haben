@@ -540,6 +540,34 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.bank_booking_rule_accounts",
+      "name": "bank_booking_rule_accounts_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rule_accounts_audit AFTER INSERT OR DELETE ON public.bank_booking_rule_accounts FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_booking_rule_accounts",
+      "name": "bank_booking_rule_accounts_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rule_accounts_no_truncate BEFORE TRUNCATE ON public.bank_booking_rule_accounts FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.bank_booking_rules",
+      "name": "bank_booking_rules_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rules_audit AFTER INSERT OR DELETE OR UPDATE ON public.bank_booking_rules FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.bank_booking_rules",
+      "name": "bank_booking_rules_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER bank_booking_rules_no_truncate BEFORE TRUNCATE ON public.bank_booking_rules FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.bank_connections",
       "name": "bank_connections_audit",
       "enabled": "O",
@@ -3179,6 +3207,20 @@
       "function": "public.haben_audit()"
     },
     {
+      "table": "public.lexoffice_recurring_templates",
+      "name": "lexoffice_recurring_templates_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER lexoffice_recurring_templates_audit AFTER INSERT OR DELETE OR UPDATE ON public.lexoffice_recurring_templates FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.lexoffice_recurring_templates",
+      "name": "lexoffice_recurring_templates_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER lexoffice_recurring_templates_no_truncate BEFORE TRUNCATE ON public.lexoffice_recurring_templates FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.lexoffice_voucher_files",
       "name": "lexoffice_voucher_files_append_only",
       "enabled": "O",
@@ -3421,6 +3463,20 @@
       "name": "mail_settings_no_truncate",
       "enabled": "O",
       "definition": "CREATE TRIGGER mail_settings_no_truncate BEFORE TRUNCATE ON public.mail_settings FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
+      "table": "public.manual_dispatches",
+      "name": "manual_dispatches_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER manual_dispatches_audit AFTER INSERT OR DELETE OR UPDATE ON public.manual_dispatches FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.manual_dispatches",
+      "name": "manual_dispatches_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER manual_dispatches_no_truncate BEFORE TRUNCATE ON public.manual_dispatches FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
       "function": "public.haben_reject_truncate()"
     },
     {
@@ -4922,6 +4978,20 @@
       "function": "public.haben_reject_truncate()"
     },
     {
+      "table": "public.vat_extension_dismissals",
+      "name": "vat_extension_dismissals_audit",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER vat_extension_dismissals_audit AFTER INSERT OR DELETE OR UPDATE ON public.vat_extension_dismissals FOR EACH ROW EXECUTE FUNCTION public.haben_audit()",
+      "function": "public.haben_audit()"
+    },
+    {
+      "table": "public.vat_extension_dismissals",
+      "name": "vat_extension_dismissals_no_truncate",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER vat_extension_dismissals_no_truncate BEFORE TRUNCATE ON public.vat_extension_dismissals FOR EACH STATEMENT EXECUTE FUNCTION public.haben_reject_truncate()",
+      "function": "public.haben_reject_truncate()"
+    },
+    {
       "table": "public.vat_extension_submissions",
       "name": "vat_extension_submissions_append_only",
       "enabled": "O",
@@ -5862,6 +5932,14 @@
       "definitionHash": "7c3e3ac3e7ed8fb71b3528873b816043e1e78a2b409fa4085f7fa914a21bcf00"
     },
     {
+      "name": "public.haben_doc_allocations_2(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "b860245131f2aa91c4db33633a44b5d13031fe6bdebc365069537dd8a00f92a6"
+    },
+    {
       "name": "public.haben_doc_asset_depreciations_0(rid uuid)",
       "config": [],
       "language": "sql",
@@ -6084,6 +6162,14 @@
       "securityDefiner": false,
       "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "definitionHash": "91bda5d6ec11118f79e7c6ffe8ba15a7b0d5d98148264977d33464c0db9cf27c"
+    },
+    {
+      "name": "public.haben_doc_invoices_16(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "5cff32b76f75014e9556adc7a7dc71bb5bc3b4c9802e7f88b92164c6e9931704"
     },
     {
       "name": "public.haben_doc_invoices_2(rid uuid)",

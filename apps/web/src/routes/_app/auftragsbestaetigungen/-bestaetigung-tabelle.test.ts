@@ -47,3 +47,9 @@ it("zeigt ihn bei ausgeblendeten Lieferscheinen nur, wo schon geliefert ist", ()
   expect(teil).toContain("Teilgeliefert");
   expect(liste(zeile("AB-1", "none"))[0]).not.toContain("Lieferstand");
 });
+
+it("kennzeichnet, was schon per E-Mail hinausging (#4386)", () => {
+  const [, gesendet, offen] = liste(zeile("AB-1", "none", { mailed: true }), zeile("AB-2", "none", { mailed: false }));
+  expect(gesendet).toContain("per E-Mail versendet");
+  expect(offen).not.toContain("per E-Mail versendet");
+});

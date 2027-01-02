@@ -32,3 +32,6 @@ export const textSucheSchema = z.object({ suche: z.string().max(200) });
 export const draftVersionSchema = z.string().regex(/^[0-9a-f]{32}$/);
 /** Abzüge einer Schlussrechnung, wie das Formular sie zeigt (advance-deductions.ts): höchstens 50 Abschläge mit je drei Sätzen */
 export const gezeigterAbzugSchema = z.array(z.object({ rate: z.number().int(), base: z.number().int(), tax: z.number().int() })).max(150);
+
+/** Abgegebene Voranmeldungen, bei denen trotzdem gebucht werden soll, als periodKey (umsatzsteuer/voranmeldung-frage.ts) */
+export const voranmeldungenSchema = z.object({ voranmeldungen: z.array(z.string().max(7)).max(500).optional() });

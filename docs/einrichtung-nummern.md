@@ -19,8 +19,8 @@ Rechnungsnummern haben ab Werk die Form `JAHR-NNN`, zum Beispiel `2026-034`; das
 
 Unter **Einstellungen › Rechnungen › Rechnungsnummern** siehst du die nächste Nummer des laufenden Jahres oder Monats, bei durchlaufendem Zähler die nächste überhaupt; darunter dasselbe für Angebote, [Auftragsbestätigungen und Lieferscheine](auftragsbestaetigungen.md#auftragsbestätigungen).
 
-- **Aus Lexoffice oder sevDesk:** Trag unter **Rechnungsnummern** die nächste laufende Nummer ein
-    (z. B. `35`, wenn die letzte Rechnung `2026-034` war); bei den anderen Belegarten ebenso in ihrem Abschnitt. Die letzte Lexoffice-Nummer zeigt dir auch der [Abgleich je Jahr](umzug-abgleich.md#rechnungsnummern-weiterzählen).
+- **Aus Lexware Office oder sevDesk:** Trag unter **Rechnungsnummern** die nächste laufende Nummer ein
+    (z. B. `35`, wenn die letzte Rechnung `2026-034` war); bei den anderen Belegarten ebenso in ihrem Abschnitt. Die letzte Nummer aus Lexware Office zeigt dir auch der [Abgleich je Jahr](umzug-abgleich.md#rechnungsnummern-weiterzählen).
 - **Nur vorwärts:** Der Wert muss größer sein als die zuletzt vergebene Nummer; zurücksetzen geht nicht.
 
 ### Nummernformat
@@ -37,7 +37,7 @@ Unter **Einstellungen › Rechnungen › Nummernformat** legst du fest, wie die 
 
 Beispiele: `RE-{JJJJ}-{NNNN}` ergibt `RE-2026-0034`, `R{JJ}{NNN}` ergibt `R26034`, `RE-{JJJJ}-{MM}-{NNNN}` ergibt `RE-2026-10-0034`, `RE-{KUNDENNR}-{NNN}` ergibt `RE-K-0001-034`.
 
-- Jahr und Monat kommen aus dem Belegdatum, nicht aus dem Tag des Festschreibens: Eine Rechnung vom 31. Oktober, die du am 2. November festschreibst, heißt `RE-2026-10-…`. Die Überschrift im Editor zeigt die voraussichtliche Nummer schon so.
+- Jahr und Monat kommen aus dem Belegdatum, nicht aus dem Tag des Festschreibens: Eine Rechnung mit manuell eingetragenem 31. Oktober, die du am 2. November festschreibst, heißt `RE-2026-10-…`. Die Überschrift im Editor zeigt die voraussichtliche Nummer schon so.
 - Die laufende Nummer muss genau einmal vorkommen. Beginnt der Zähler jedes Jahr neu, gehört auch das Jahr dazu, erst damit bleibt jede Nummer eindeutig (§ 14 Abs. 4 Nr. 4 UStG); der Monat allein reicht nicht.
 - Mit `{KUNDENNR}` braucht der Kunde eine Kundennummer aus Buchstaben, Ziffern, Bindestrich, Unterstrich und Punkt; fehlt sie oder enthält sie andere Zeichen, schreibt Haben den Beleg nicht fest und sagt es. Mit dem Zähler je Kunde (unten) ist `{KUNDENNR}` Pflicht.
 - Die Nummer muss auch im [DATEV-Belegfeld 1](exporte-datev.md#datev-export-für-die-steuerberatung) eindeutig bleiben, das manche Zeichen weglässt; sonst lehnt Haben sie ab.
@@ -56,7 +56,7 @@ Neben jedem Format wählst du je Belegart, wie der Zähler läuft:
 
 Alle drei Varianten sind zulässig; eine Rechnungsnummer muss nur einmalig sein (UStAE 14.5 Abs. 10).
 
-- **Auf „läuft weiter“ umschalten:** Haben übernimmt den bisherigen Zählerstand und zählt dahinter weiter; die nächste Nummer kannst du danach im Abschnitt der Belegart setzen, etwa auf die nächste aus sevDesk oder Lexoffice: Mit dem Format `AB{NNNN}` folgt auf `AB0646` dort `AB0647` in Haben.
+- **Auf „läuft weiter“ umschalten:** Haben übernimmt den bisherigen Zählerstand und zählt dahinter weiter; die nächste Nummer kannst du danach im Abschnitt der Belegart setzen, etwa auf die nächste aus sevDesk oder Lexware Office: Mit dem Format `AB{NNNN}` folgt auf `AB0646` dort `AB0647` in Haben.
 - **Monatszähler:** Die Auswahl gibt es bei allen Belegarten nur mit `{MM}` und einem Jahresplatzhalter. Entfernst du einen davon, stellt Haben den jeweiligen Zähler auf „beginnt jedes Jahr neu“ zurück.
 - **Beim Einschalten des Monatszählers:** Haben übernimmt passende Nummern aus bereits festgeschriebenen Rechnungen, Angeboten, Auftragsbestätigungen und Lieferscheinen. Eine von Hand gesetzte nächste Nummer wird nicht übernommen und muss danach erneut gesetzt werden. Bereits gespeicherte Monatszählerstände bleiben erhalten.
 - **Zurück auf „beginnt jedes Jahr neu“:** geht nur mit dem Jahr im Format; der Zähler des Jahres steht dann, wo er vor dem Umschalten stand. Ergibt das eine schon vergebene Nummer, meldet Haben sie wie bei einem Formatwechsel (unten).

@@ -1,11 +1,11 @@
 /**
- * Render-Prozess: kompiliert Vorlagen zu SVG, nimmt Aufträge per IPC an und bleibt für schnelles Tippen warm. Läuft
+ * Render-Prozess: kompiliert Vorlagen zu SVG oder PDF, nimmt Aufträge per IPC an und bleibt für schnelles Tippen warm. Läuft
  * getrennt von der App, damit eine lange Vorlage sie nicht blockiert; beendet wird er von render-client.ts.
  */
 import { join } from "node:path";
 import type { NodeCompiler } from "@myriaddreamin/typst-ts-node-compiler";
 import type { RenderRequest, RenderResponse, RenderedSheet } from "./render-protocol.ts";
-import { createCompiler, exportPdf } from "./typst-compiler.ts";
+import { compileTo, createCompiler, exportPdf, KEEP_PDF, KEEP_PREVIEW } from "./typst-compiler.ts";
 
 let current: { key: string; typst: NodeCompiler } | undefined;
 /**
@@ -54,23 +54,14 @@ function render({ workspace, main, data, files, pdf, query, fonts: requested }: 
   const shadows = files.map(({ name, base64 }) => [join(workspace, name), Buffer.from(base64, "base64")] as const);
   for (const [path, bytes] of shadows) typst.mapShadow(path, bytes);
   try {
-    const result = typst.compile({ mainFilePath: main, inputs: { data: JSON.stringify(data) } });
-    const document = result.result;
-    if (result.hasError() || !document) {
-      const error = result.takeError();
-      throw new Error(JSON.stringify(error ? typst.fetchDiagnostics(error) : []));
-    }
-    if (pdf) {
-      const bytes = exportPdf(typst, document, pdf.date);
-      typst.evictCache(10);
-      return Buffer.from(bytes).toString("base64");
-    }
-    const svg = typst.svg(document);
-    const pages = document.numOfPages;
-    const missing = missingFonts(typst, result.takeWarnings());
-    const found = query === undefined ? {} : { found: typst.query(document, { selector: query }) as NonNullable<RenderedSheet["found"]> };
-    typst.evictCache(10);
-    return { svg, pages, ...pageSize(svg, pages), ms: Math.round(performance.now() - started), missingFonts: missing, ...found };
+    return compileTo<RenderedSheet | string>(typst, main, data, pdf ? KEEP_PDF : KEEP_PREVIEW, (document, result) => {
+      if (pdf) return Buffer.from(exportPdf(typst, document, pdf.date)).toString("base64");
+      const svg = typst.svg(document);
+      const pages = document.numOfPages;
+      const missing = missingFonts(typst, result.takeWarnings());
+      const found = query === undefined ? {} : { found: typst.query(document, { selector: query }) as NonNullable<RenderedSheet["found"]> };
+      return { svg, pages, ...pageSize(svg, pages), ms: Math.round(performance.now() - started), missingFonts: missing, ...found };
+    });
   } finally {
     for (const [path] of shadows) typst.unmapShadow(path);
   }

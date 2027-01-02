@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dunningValues, invoiceValues } from "./mail-werte.ts";
+import { bestaetigungValues, dunningValues, invoiceValues } from "./mail-werte.ts";
 
-/* {zahlungslink} in den Mails (#1912), unabhängig von der Datenbank. Daten erfunden. */
+/* {zahlungslink} (#1912) und die Auftragsbestätigung (#4386) in den Mails, unabhängig von der Datenbank. Daten erfunden. */
 type Rechnung = Parameters<typeof invoiceValues>[0];
 type Mahnung = Parameters<typeof dunningValues>[0];
 const LINK = "https://paypal.me/muster/{betrag}{waehrung}?n={nummer}";
@@ -46,5 +46,30 @@ describe("{zahlungslink} in der Mahnungsmail", () => {
 
   it("ist ohne Eintrag in den Firmendaten leer", () => {
     expect(dunningValues(mahnung, rechnung(), "").zahlungslink).toBe("");
+  });
+});
+
+describe("Auftragsbestätigung (#4386)", () => {
+  const doc = {
+    number: "AB-2026-007",
+    issueDate: "2026-09-10",
+    quoteReference: { number: "AN-2026-003", issueDate: "2026-09-01" },
+    buyer: { name: "Beispiel GmbH", kundennummer: "10007" },
+    totals: { gross: 119_000 },
+    language: "en",
+    currency: "USD",
+  } as Parameters<typeof bestaetigungValues>[0];
+
+  it("nennt ihre eigene Nummer und die des Angebots, Datum und Betrag in Sprache und Währung des Belegs", () => {
+    const werte = bestaetigungValues(doc);
+    expect(werte).toMatchObject({ nummer: "AB-2026-007", angebotsnummer: "AN-2026-003", kunde: "Beispiel GmbH", kundennummer: "10007" });
+    expect(werte.betrag).toMatch(/1,190\.00/);
+    expect(werte.betrag).toMatch(/USD|\$/);
+    expect(werte.datum).not.toBe("10.09.2026");
+    expect(bestaetigungValues({ ...doc, language: "de" })).toMatchObject({ datum: "10.09.2026", angebotsdatum: "01.09.2026" });
+  });
+
+  it("lässt Nummer und Datum des Angebots leer, wenn es keins gibt", () => {
+    expect(bestaetigungValues({ ...doc, quoteReference: undefined })).toMatchObject({ angebotsnummer: "", angebotsdatum: "" });
   });
 });

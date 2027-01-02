@@ -1,4 +1,5 @@
 import type { Firma } from "@haben/core";
+import type { AnstehendZeile } from "./anstehend.ts";
 
 /*
  * Die Seiten des Firmenportals, auf dem Server als HTML gerendert: kein Skript, damit die Content Security Policy nur
@@ -11,10 +12,11 @@ export const SUCHE_AB = 20;
 const ZEICHEN: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const html = (text: string) => text.replace(/[&<>"']/g, (z) => ZEICHEN[z]!);
 
-/** Eine Firma auf der Seite (#1036): `farbe` als #RRGGBB, `logo` als Adresse des Bildes im Firmenportal */
+/** Eine Firma auf der Seite (#1036): `farbe` als #RRGGBB, `logo` als Adresse des Bildes im Firmenportal, `anstehend` nur mit #4220 */
 export interface FirmaKachel extends Firma {
   farbe?: string | null;
   logo?: string | null;
+  anstehend?: readonly AnstehendZeile[];
 }
 
 function rahmen(titel: string, inhalt: string, farben?: string): string {
@@ -90,7 +92,14 @@ function kachel(firma: FirmaKachel): string {
 
 /** Eine Firma als ganze Zeile; `ziel` ist der Einstieg in die Instanz */
 function firmaZeile(firma: FirmaKachel, ziel: string): string {
-  return `<li><a class="firma" href="${html(ziel)}">${kachel(firma)}<span class="firma-name">${html(firma.name)}</span>${PFEIL}</a></li>`;
+  const name = `<span class="firma-name">${html(firma.name)}</span>`;
+  return `<li><a class="firma" href="${html(ziel)}">${kachel(firma)}${firma.anstehend?.length ? mitAnstehendem(name, firma.anstehend) : name}${PFEIL}</a></li>`;
+}
+
+/** Was in der Firma ansteht (#4220), unter ihrem Namen und mit im Namen des Links, weil es darin zu sehen ist (WCAG 2.5.3) */
+function mitAnstehendem(name: string, anstehend: readonly AnstehendZeile[]): string {
+  const zeilen = anstehend.map(({ text, warnung }) => `<span class="${warnung ? "firma-warnung" : "firma-angabe"}">${html(text)}</span>`);
+  return `<span class="firma-text">${name} <span class="firma-angaben">${zeilen.join(" ")}</span></span>`;
 }
 
 /**

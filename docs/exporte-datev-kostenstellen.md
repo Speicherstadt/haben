@@ -38,6 +38,8 @@ Träfe aber ein Aufwands- oder Ertragskonto mit Kostenstelle auf eines ohne, st�
 - einer Rechnung oder einem Beleg mit einer Minusposition,
 - einer Schlussrechnung, deren Anzahlung einen anderen Steuersatz hat.
 
+Eine [manuelle Buchung](buchhaltung-manuell.md) teilt der Stapel auch, wenn Soll und Haben auf anderen Konten verschiedene Kostenstellen tragen oder du einen Betrag auf demselben Konto umhängst.
+
 Beispiel im SKR03 bei Soll-Versteuerung: Eine Korrektur nimmt 1.000 € zu 19 % bei `PV` zurück und stellt 900 € ohne Kostenstelle ein:
 
 | Soll | Haben | Betrag | KOST1 |

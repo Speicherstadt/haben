@@ -12,6 +12,7 @@ const konto = (extra: Partial<HinweiseKonto> = {}): HinweiseKonto => ({
   stand: 1000_00,
   alt: false,
   datum: "2026-12-09",
+  bankstand: null,
   seit: null,
   offeneUmsaetze: 0,
   ...extra,

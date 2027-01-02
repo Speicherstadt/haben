@@ -4,7 +4,7 @@ import { tagsInRow } from "../lib/tag-combobox.ts";
 import { useScrolls } from "./ScrollTable.tsx";
 
 /**
- * Tags zum Lesen (#2377, DESIGN.md › Tags): Pillen mit Haarlinie wie das Merkmal, aber in `--ink`, denn ein Tag ist ein
+ * Tags zum Lesen (#2377, DESIGN.md › Tags): Pillen mit Haarlinie wie das Merkmal, aber in `--text`, denn ein Tag ist ein
  * Wert, den man selbst vergeben hat. In Zeilen einer Liste (`row`) höchstens drei, dahinter „+n“; der Screenreader hört
  * dort alle Namen. Ohne Tags zeichnet sie nichts.
  *
@@ -43,8 +43,8 @@ function AllTags({ tags }: { tags: readonly { id: string; name: string }[] }) {
 
 function Pills({ tags }: { tags: readonly { id: string; name: string }[] }) {
   return tags.map((tag) => (
-    <li key={tag.id} className="pill">
-      <span className="pill-text">{tag.name}</span>
+    <li key={tag.id} className="tag">
+      <span className="tag-text">{tag.name}</span>
     </li>
   ));
 }

@@ -6,6 +6,7 @@ import { useAction } from "../lib/use-action.ts";
 import { confirmProposalsFn } from "../server/functions/bank-bestaetigen.ts";
 import { BANK_BESTAETIGEN_GRUPPE, BANK_MARKIEREN_GRUPPE } from "../lib/tastenkuerzel.ts";
 import { useTastenkuerzel } from "../lib/use-tastenkuerzel.ts";
+import { mitVoranmeldungFrage } from "../lib/voranmeldung-rueckfrage.ts";
 import { restOffen, TransactionStatus } from "./BankStatus.tsx";
 import { ButtonTip } from "./ButtonTip.tsx";
 import { Icon } from "./Icon.tsx";
@@ -23,7 +24,7 @@ export type MitVorschlag = { id: string; bestaetigung: { text: string } | null }
 /** Markierung der Umsätze mit Vorschlag; Umsätze, die nicht mehr in der Liste stehen, fallen heraus */
 export function useBestaetigen(umsaetze: readonly MitVorschlag[]) {
   const router = useRouter();
-  const confirmFn = useServerFn(confirmProposalsFn);
+  const confirmFn = mitVoranmeldungFrage(useServerFn(confirmProposalsFn));
   const action = useAction();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const markierbar = umsaetze.filter((u) => u.bestaetigung).map((u) => u.id);
@@ -134,11 +135,28 @@ export function ListenKopf({ b, children }: { b: Bestaetigen; children: ReactNod
   );
 }
 
-type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & { amount: number; bestaetigung: { text: string } | null; automatisch: boolean };
+type StatusUmsatz = Parameters<typeof TransactionStatus>[0]["tx"] & {
+  amount: number;
+  bestaetigung: { text: string; kosten?: string } | null;
+  automatisch: boolean;
+  /** Ziel eines Vorschlags ohne Beleg; bei einer eigenen Buchungsregel steht es unter „Regel“ (#4497) */
+  buchungsart?: string | null;
+  regel?: { id: string; beschreibung: string } | null;
+};
+
+/** „KOST2 P1“ bricht in der schmalen Spalte nicht zwischen Feld und Kennung um */
+const ohneUmbruch = (kosten = "") => kosten.replace(/(KOST[12]) /g, "$1\u00a0");
 
 /** Status einer Zeile: Ein Vorschlag nennt gleich, was gebucht wird („Rechnung 2026-003“), und am aufgeteilten Umsatz den Rest */
 export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
-  if (!tx.bestaetigung)
+  if (!tx.bestaetigung) {
+    // Eine eigene Buchungsregel, die sich nicht ohne Weiteres bestätigen lässt: „Regel“ mit dem Ziel darunter (#4497)
+    if (tx.regel)
+      return (
+        <Status tone="info" emphasis="notice" detail={tx.buchungsart}>
+          Regel
+        </Status>
+      );
     return (
       <>
         <TransactionStatus tx={tx} />
@@ -149,10 +167,21 @@ export function UmsatzStatus({ tx }: { tx: StatusUmsatz }) {
         )}
       </>
     );
+  }
+  const detail = [ohneUmbruch(tx.bestaetigung.kosten), tx.open !== tx.amount && restOffen(tx.open)].filter(Boolean).join(" · ");
   return (
-    <Status tone="info" emphasis="notice" detail={tx.open === tx.amount ? null : restOffen(tx.open)}>
-      <span className="visually-hidden">Vorschlag: </span>
-      {tx.bestaetigung.text}
+    <Status tone="info" emphasis="notice" detail={detail}>
+      <span className="visually-hidden">{tx.regel ? "Regel: " : "Vorschlag: "}</span>
+      {tx.regel ? (
+        <>
+          <span className="regel-ziel">{tx.bestaetigung.text}</span>{" "}
+          <span className="badge" aria-hidden="true">
+            Regel
+          </span>
+        </>
+      ) : (
+        tx.bestaetigung.text
+      )}
     </Status>
   );
 }

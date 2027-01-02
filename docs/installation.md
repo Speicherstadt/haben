@@ -69,7 +69,7 @@ Compose und Quadlets holen die Dateien per `curl`; das Repository brauchst du nu
 - Für ELSTER ERiC für Linux x86_64; Haben lädt es auf Wunsch selbst herunter (siehe [ERiC einbinden](installation-eric.md#eric-einbinden)). Auf arm64 (Raspberry Pi, Ampere, Jetson) zusätzlich ein statisches QEMU ab Version 9 und rund 750 MB Platz, siehe [ELSTER auf arm64](installation-eric.md#elster-auf-arm64).
 
 > [!NOTE]
-> Nur Podman: Rootless Podman darf Ports unter 1024 standardmäßig nicht öffnen. Entweder du senkst die Grenze (`sysctl net.ipv4.ip_unprivileged_port_start=80`) oder du veröffentlichst Caddy auf anderen Ports und leitest weiter. Damit die Dienste ohne angemeldete Sitzung laufen, braucht der Nutzer außerdem `loginctl enable-linger`.
+> Nur Podman: Rootless Podman darf Ports unter 1024 standardmäßig nicht öffnen. Entweder du senkst die Grenze (`sysctl net.ipv4.ip_unprivileged_port_start=80`) oder du trägst in `haben-caddy.socket` andere Ports ein und leitest weiter. Damit die Dienste ohne angemeldete Sitzung laufen, braucht der Nutzer außerdem `loginctl enable-linger`. Meldet `systemctl is-active network-online.target` „inactive“, [warten Quadlets bei jedem Start bis zu 90 Sekunden](installation-probleme.md#start-und-server-log).
 
 ## Image
 
@@ -117,7 +117,7 @@ Läuft Haben auf einem Server im Internet, liegen Rechnungen, Belege und Bankdat
       mem_limit: 2g
   ```
 
-  Für einen großen Umzug (Sicherungen oder Exporte von mehreren hundert MB) setzt du die Grenze vorübergehend höher: Der Import hält die Dateien beim Entpacken im Speicher.
+  Für einen großen Umzug (Sicherungen oder Exporte von mehreren hundert MB) setzt du die Grenze vorübergehend höher: Der Import hält die Dateien beim Entpacken im Speicher. Dasselbe hilft, wenn Haben bei einem langen Dokument, etwa einem Kassenbuch mit mehreren tausend Zeilen, zu wenig Arbeitsspeicher meldet.
 
 - **Backup auf ein zweites System** (`RESTIC_REPOSITORY`, siehe [Repository auf einem zweiten System](installation-backup-ziel.md#repository-auf-einem-zweiten-system)), nicht nur in das Volume auf demselben Server. `AUTH_SECRET`, `ENCRYPTION_KEY` und `RESTIC_PASSWORD` zusätzlich im Passwortmanager ablegen.
 - **Keine `robots.txt` mit `Disallow` anlegen.** Haben hält sich selbst aus Suchmaschinen heraus. Eine gesperrte Adresse ruft ein Crawler nicht ab, sieht das `noindex` nie und kann sie trotzdem aufnehmen.

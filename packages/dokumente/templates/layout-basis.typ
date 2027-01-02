@@ -196,22 +196,38 @@
   if d.at("footerRows", default: none) == none or measure(gestapelt).height <= platz { gestapelt } else { box(width: breite, fuss(false)) }
 }
 #let zusammen(wert) = wert.replace(" – ", "\u{00A0}–\u{00A0}")
+// Ein zu langer Wert bricht nur nach einem Komma (Lieferanschrift) oder vor einer Klammer („AB-2026-001 (10.12.2026)“) um, nicht
+// mitten im Namen oder an einem Bindestrich; none, wenn ein Teil allein zu breit ist
+#let wert-umbruch(inhalt, breite, setzen) = {
+  let teile = inhalt.replace(", ", ",\n").replace(" (", "\n(").split("\n")
+  if teile.all(teil => measure(setzen(teil)).width <= breite) {
+    // Sonst hinge das Komma am Zeilenende über den rechten Rand
+    set text(overhang: false)
+    teile.map(teil => box(setzen(teil))).join(" ")
+  }
+}
 // Beschriftung links, Wert rechtsbündig; passt ein Wert nur neben seine eigene Beschriftung, bekommt die Zeile die ganze
-// Breite; passt er gar nicht daneben, steht er in einer eigenen Zeile darunter, statt sich in die Beschriftung zu schieben
+// Breite; passt er auch umbrochen nicht daneben, steht er darunter, statt sich in die Beschriftung zu schieben
 #let info-zeilen(zeilen, label-farbe: muted, wert-gewicht: "regular", row-gutter: 2.2mm, column-gutter: 4mm) = layout(platz => {
   let wert(inhalt) = if wert-gewicht == "medium" { medium(inhalt) } else { inhalt }
   let label(m) = text(fill: label-farbe, m.label)
   let label-breite = calc.max(0pt, ..zeilen.map(m => measure(label(m)).width))
+  // Allein in ihrer Zeile kommen Beschriftung und Wert mit weniger Abstand aus, bevor etwas umbricht
+  let knapp = calc.min(2mm, column-gutter)
   let zellen = ()
   for m in zeilen {
     let inhalt = zusammen(m.value)
     let breite = measure(wert(inhalt)).width
+    let eigene-breite = measure(label(m)).width
+    let daneben = wert-umbruch(inhalt, platz.width - eigene-breite - column-gutter, wert)
     if label-breite + column-gutter + breite <= platz.width {
       zellen.push(label(m))
       zellen.push(align(right, wert(inhalt)))
-    } else if measure(label(m)).width + column-gutter + breite <= platz.width {
+    } else if eigene-breite + knapp + breite <= platz.width {
       // Passt neben die eigene, kürzere Beschriftung (etwa ein langer Leistungszeitraum neben „Leistungsdatum“)
-      zellen.push(grid.cell(colspan: 2, grid(columns: (auto, 1fr), column-gutter: column-gutter, label(m), align(right, wert(inhalt)))))
+      zellen.push(grid.cell(colspan: 2, grid(columns: (auto, 1fr), column-gutter: knapp, label(m), align(right, wert(inhalt)))))
+    } else if daneben != none {
+      zellen.push(grid.cell(colspan: 2, grid(columns: (auto, 1fr), column-gutter: column-gutter, label(m), align(right, daneben))))
     } else {
       zellen.push(grid.cell(colspan: 2, label(m)))
       zellen.push(grid.cell(colspan: 2, align(right, wert(zellentext(inhalt)))))

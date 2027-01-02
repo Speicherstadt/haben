@@ -1,21 +1,63 @@
 import { belegartWorte, describeExchangeRate, formatEuro, gruppierteIban, kaeuferAnzeige, TAX_TREATMENTS } from "@haben/core";
 import type { Buyer } from "@haben/dokumente";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { LockedAndArchived } from "../../../components/ArchiveStatus.tsx";
 import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { FORMAT_LABEL } from "../../../lib/invoice.ts";
 import { legacySource } from "../../../lib/altbestand.ts";
 import { useBereichAktiv } from "../../../lib/use-bereich.ts";
+import type { useAction } from "../../../lib/use-action.ts";
+import { invoiceFromQuote } from "../../../server/functions/quotes.ts";
 import type { Detail } from "./-rechnung-daten.ts";
 
+type Action = Pick<ReturnType<typeof useAction>, "busy" | "run">;
+
+/** Zeile „Schlussrechnung“ der Abschlagsrechnung: die vorhandene oder der Weg zu einer neuen */
+function Schlussrechnung({ data, cancelled, action }: { data: Detail; cancelled: Detail["correctedBy"][number] | undefined; action: Action }) {
+  const schreiben = useBereichAktiv("rechnungserstellung");
+  const navigate = useNavigate();
+  const toInvoice = useServerFn(invoiceFromQuote);
+  const { fromQuote } = data;
+  const ausAngebot = (quoteId: string) =>
+    action.run(async () => {
+      const created = await toInvoice({ data: { id: quoteId, variant: "schluss" } });
+      await navigate({ to: "/rechnungen/$id", params: { id: created.id } });
+    });
+  return (
+    <>
+      <dt>Schlussrechnung</dt>
+      <dd>
+        {data.deductedIn.length > 0 ? (
+          data.deductedIn.map((d) => (
+            <Link key={d.id} to="/rechnungen/$id" params={{ id: d.id }}>
+              {d.number ?? "Entwurf"}
+            </Link>
+          ))
+        ) : cancelled || !schreiben || !data.abziehbar ? (
+          "–"
+        ) : fromQuote ? (
+          // Wie im Angebot (#4495): Positionen, Rabatte, Texte und Währung kommen aus dem Angebot
+          <button type="button" className="link-button" disabled={action.busy} onClick={() => void ausAngebot(fromQuote.id)}>
+            Schlussrechnung erstellen
+          </button>
+        ) : (
+          <Link to="/rechnungen/neu" search={{ schluss: data.invoice.id }}>
+            Schlussrechnung erstellen
+          </Link>
+        )}
+      </dd>
+    </>
+  );
+}
+
 /** Angaben einer festgeschriebenen Rechnung: Kunde, Daten, Beträge, Bezüge und Archiv */
-export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: Detail["correctedBy"][number] | undefined }) {
+export function RechnungAngaben({ data, cancelled, action }: { data: Detail; cancelled: Detail["correctedBy"][number] | undefined; action: Action }) {
   const { invoice, corrects } = data;
   const { factoring } = invoice;
   const buyer = invoice.buyer as Buyer | null;
   const kaution = data.lines.reduce((summe, line) => summe + (line.kaution ? line.net : 0), 0);
-  const schreiben = useBereichAktiv("rechnungserstellung");
   return (
     <section className="card" aria-labelledby="facts-heading">
       <h2 id="facts-heading">Angaben</h2>
@@ -121,26 +163,7 @@ export function RechnungAngaben({ data, cancelled }: { data: Detail; cancelled: 
             </dd>
           </>
         )}
-        {invoice.variant === "abschlag" && (
-          <>
-            <dt>Schlussrechnung</dt>
-            <dd>
-              {data.deductedIn.length > 0 ? (
-                data.deductedIn.map((d) => (
-                  <Link key={d.id} to="/rechnungen/$id" params={{ id: d.id }}>
-                    {d.number ?? "Entwurf"}
-                  </Link>
-                ))
-              ) : cancelled || !schreiben || !data.abziehbar ? (
-                "–"
-              ) : (
-                <Link to="/rechnungen/neu" search={{ schluss: invoice.id }}>
-                  Schlussrechnung erstellen
-                </Link>
-              )}
-            </dd>
-          </>
-        )}
+        {invoice.variant === "abschlag" && <Schlussrechnung data={data} cancelled={cancelled} action={action} />}
         {data.fromQuote && (
           <>
             <dt>{invoice.variant ? "Zum Angebot" : "Aus Angebot"}</dt>

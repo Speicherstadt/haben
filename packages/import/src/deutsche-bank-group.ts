@@ -42,6 +42,9 @@ export function isDeutscheBankGroupAltHeader(c: Columns): boolean {
   return c.has("buchungstag") && c.has("umsatzart") && c.has("begünstigter") && c.has("abweichenderauftraggeber") && !c.has("ibankontonummer");
 }
 
+/** Fußzeile der Datei: der Kontostand am Ende, mit weniger Spalten als die Umsätze. */
+export const isClosingBalanceRow = (row: string[]): boolean => normalizeText(row[0]) === "Kontostand";
+
 interface Header {
   accountIban?: string;
   accountName?: string;
@@ -106,7 +109,12 @@ function amountOf(
  * sonst nennt Haben den Grund und lässt die Salden weg.
  */
 function applyBalances(statement: ParsedStatement, opening: Cents | undefined, closing: { date?: string; amount: Cents } | undefined): void {
-  if (closing === undefined) return;
+  if (closing === undefined) {
+    if (opening !== undefined) {
+      statement.warnings.push("Die Zeile „Kontostand“ am Ende der Datei fehlt, vermutlich ist die Datei unvollständig. Salden werden nicht übernommen.");
+    }
+    return;
+  }
   const sum = statement.transactions.reduce((acc, t) => acc + t.amount, 0);
   if (opening === undefined) {
     statement.warnings.push("Der Kopfblock nennt keinen letzten Kontostand; die Salden lassen sich nicht prüfen und werden nicht übernommen.");
@@ -144,7 +152,7 @@ export function parseDeutscheBankGroup(rows: string[][], headerRow: number): Par
   let closing: { date?: string; amount: Cents } | undefined;
   rows.slice(headerRow + 1).forEach((row, i) => {
     if (isBlankRow(row)) return;
-    if (normalizeText(row[0]) === "Kontostand") {
+    if (isClosingBalanceRow(row)) {
       const amount = amountIn(row);
       if (amount !== null) closing = { date: parseDate((row[1] ?? "").trim()) ?? undefined, amount };
       return;

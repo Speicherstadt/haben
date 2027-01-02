@@ -477,6 +477,22 @@ describe.skipIf(!testDatabaseUrl)("Entwürfe einer Quelle gemeinsam freigeben (#
       expect(sent).toEqual([]);
     }, 30_000);
 
+    it("von Hand als versendet markierte Rechnungen stehen nicht zum Senden an und gehen nicht hinaus (#4488)", async () => {
+      await mailSettings();
+      mailFails = "abc@members.ebay.com";
+      const id = await entwurf("1");
+      await lauf([id], true);
+      expect(await freigabe.freigabeLaeufe()).toMatchObject([{ ...LAUF, fehlgeschlagen: 1 }]);
+      mailFails = "";
+      await rechnungen.markDispatched(actor, { invoiceId: id, sentOn: "2026-09-02", channel: "email" }, "2026-09-02");
+      expect(await freigabe.freigabeLaeufe()).toEqual([]);
+      expect((await freigabe.freigabeLauf(LAUF)).ohneMail).toEqual([]);
+      expect(await freigabe.sendeFreigegebene(actor, [id], LAUF)).toMatchObject([
+        { versand: { status: "fehlgeschlagen", fehler: "Ist inzwischen als versendet markiert. Keine Mail gesendet." } },
+      ]);
+      expect(sent).toEqual([]);
+    }, 30_000);
+
     it("sendet keine Entwürfe und keine Rechnungen anderer Läufe", async () => {
       await mailSettings();
       const offen = await entwurf("1");

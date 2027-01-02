@@ -124,6 +124,7 @@ export function webContact(c: WebContact): LexContact {
     ),
     note: c.note,
     archived: c.archived,
+    unreadInBackup: [...(c.contactPersons?.length ? (["personen"] as const) : []), ...(c.bankAccounts?.length ? (["bankverbindung"] as const) : [])],
   };
 }
 

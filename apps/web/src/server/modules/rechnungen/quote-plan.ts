@@ -93,14 +93,21 @@ function planLinesFor(row: number) {
  * Verhältnis auf zwei Positionen auf (#1667)
  */
 function arbeitskostenImAuftrag(quote: Quote, lines: QuoteLine[], choices: number[]) {
-  const auftrag = orderLines(lines, choices);
+  const auftrag = orderLines(quote, lines, choices);
   if (!auftrag.some((line) => line.arbeitskosten)) return null;
   return arbeitskostenJeSatz(calcLines(auftrag), discountFromColumns(quote.discountPercent, quote.discountAmount));
 }
 
 /** Abschlagsrechnung zu einer Zeile des Zahlungsplans; mit `choices` hält sie vorher die Auswahl des Kunden fest */
-export async function abschlagFromPlan(actor: string, quoteId: string, today: string, row: number, choices: number[] | null): Promise<Invoice> {
-  return quoteToInvoice(actor, quoteId, today, "abschlag", { choices, planLines: planLinesFor(row) });
+export async function abschlagFromPlan(
+  actor: string,
+  quoteId: string,
+  today: string,
+  row: number,
+  choices: number[] | null,
+  dateOnFinalize = false,
+): Promise<Invoice> {
+  return quoteToInvoice(actor, quoteId, today, "abschlag", { choices, planLines: planLinesFor(row), dateOnFinalize });
 }
 
 export interface PlanRowOverview extends ScheduledRow {

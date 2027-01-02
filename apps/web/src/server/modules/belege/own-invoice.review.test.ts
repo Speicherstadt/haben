@@ -102,5 +102,8 @@ describe.skipIf(!testDatabaseUrl)("Review: eigene Rechnung in Fremdwährung (Pos
     const { document } = (await documents.getDocument(id))!;
     expect(document.extractionError ?? "").toContain(`Die Rechnung ${number} hast du in Haben geschrieben.`);
     expect(document.category).toBeNull();
+    // Unsichtbare Zeichen in der Nummer auf dem Beleg ändern daran nichts (#4418)
+    const { knownInvoiceNumber } = await import("./own-invoice.ts");
+    expect(await knownInvoiceNumber(`${number}\u200b`, 59_500, "GBP")).toBe(number);
   });
 });

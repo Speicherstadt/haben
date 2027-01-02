@@ -31,14 +31,14 @@ function wortbreite(pdf: Uint8Array, wort: string): number {
   }
 }
 
-const hatPdftotext = textebene(renderInvoicePdf(sampleDocument())) !== null;
+const hatPdftotext = textebene(await renderInvoicePdf(sampleDocument())) !== null;
 
 /** TDD-Review #420: Die weichen Umbrüche aus softBreaks stehen als U+200B in der Textebene, auch wenn gar nichts umbricht */
 describe.skipIf(!hatPdftotext)("Eigene Fußzeile: Textebene", () => {
-  it("lässt eine E-Mail-Adresse, die in die Spalte passt, beim Kopieren und Suchen unverändert", () => {
+  it("lässt eine E-Mail-Adresse, die in die Spalte passt, beim Kopieren und Suchen unverändert", async () => {
     const email = "buchhaltung@mustermannconsulting.de";
     const text = textebene(
-      renderInvoicePdf({
+      await renderInvoicePdf({
         ...sampleDocument(),
         seller: { ...sampleDocument().seller, email },
         options: { ...DEFAULT_OPTIONS, footerColumns: ["{email}", "{steuernummer}"] },
@@ -47,10 +47,10 @@ describe.skipIf(!hatPdftotext)("Eigene Fußzeile: Textebene", () => {
     expect(text).toContain(email);
   });
 
-  it("lässt ein kurzes Wort neben einem zu langen in der eigenen Spalte unverändert", () => {
+  it("lässt ein kurzes Wort neben einem zu langen in der eigenen Spalte unverändert", async () => {
     const seller = { ...sampleDocument().seller, email: "buchhaltung@mustermannconsulting.de" };
     const text = textebene(
-      renderInvoicePdf({
+      await renderInvoicePdf({
         ...sampleDocument(),
         seller,
         options: { ...DEFAULT_OPTIONS, footerColumns: ["Rechnungsfragen: {email}", "Sprechzeiten", "Termine", "{steuernummer}"] },
@@ -59,14 +59,14 @@ describe.skipIf(!hatPdftotext)("Eigene Fußzeile: Textebene", () => {
     expect(text).toContain("Rechnungsfragen:");
   });
 
-  it("lässt eine E-Mail-Adresse unverändert, die in Normalschrift gerade in eine von vier Spalten passt", () => {
+  it("lässt eine E-Mail-Adresse unverändert, die in Normalschrift gerade in eine von vier Spalten passt", async () => {
     const email = "buchhaltung@mustermannco.de";
     const seller = { ...sampleDocument().seller, email };
-    const breit = renderInvoicePdf({ ...sampleDocument(), seller, options: { ...DEFAULT_OPTIONS, footerColumns: ["{email}", "{steuernummer}"] } });
+    const breit = await renderInvoicePdf({ ...sampleDocument(), seller, options: { ...DEFAULT_OPTIONS, footerColumns: ["{email}", "{steuernummer}"] } });
     const spalte = ((165 - 3 * 6) / 4) * (72 / 25.4);
     expect(wortbreite(breit, email)).toBeLessThanOrEqual(spalte);
     const text = textebene(
-      renderInvoicePdf({
+      await renderInvoicePdf({
         ...sampleDocument(),
         seller,
         options: { ...DEFAULT_OPTIONS, footerColumns: ["{email}", "Sprechzeiten", "Termine", "{steuernummer}"] },
@@ -75,24 +75,28 @@ describe.skipIf(!hatPdftotext)("Eigene Fußzeile: Textebene", () => {
     expect(text).toContain(email);
   });
 
-  it("lässt ein langes Wort in der Zeile mit den Pflichtangaben unverändert, sie steht über die ganze Breite", () => {
+  it("lässt ein langes Wort in der Zeile mit den Pflichtangaben unverändert, sie steht über die ganze Breite", async () => {
     const name = "Erika Leutheusser-Schnarrenberger-Mustermann";
     const seller = { ...gmbhSeller, legalInfo: { ...gmbhSeller.legalInfo!, managingDirectors: [name] } };
     const text = textebene(
-      renderInvoicePdf({ ...sampleDocument(), seller, options: { ...DEFAULT_OPTIONS, footerColumns: ["{firma}", "{iban}", "{email}", "{steuernummer}"] } }),
+      await renderInvoicePdf({
+        ...sampleDocument(),
+        seller,
+        options: { ...DEFAULT_OPTIONS, footerColumns: ["{firma}", "{iban}", "{email}", "{steuernummer}"] },
+      }),
     )!;
     // Die Zeile darf am Bindestrich umbrechen; pdftotext zieht ihn dort weg, darum je Namensteil
     for (const teil of name.split("-")) expect(text).toContain(teil);
   });
 
-  it("lässt ein Wort aus fettem Vorsatz und Adresse unverändert, das in seinen tatsächlichen Schnitten in die Spalte passt", () => {
+  it("lässt ein Wort aus fettem Vorsatz und Adresse unverändert, das in seinen tatsächlichen Schnitten in die Spalte passt", async () => {
     const email = "rechnung@mustermibau.de";
     const wort = `Mail:${email}`;
     const beleg = (footerColumns: string[]) =>
       renderInvoicePdf({ ...sampleDocument(), seller: { ...sampleDocument().seller, email }, options: { ...DEFAULT_OPTIONS, footerColumns } });
     const spalte = ((165 - 3 * 6) / 4 / 25.4) * 72;
     // Vorab: In zwei Spalten ist Platz genug, dort steht das Wort unverändert mit seiner tatsächlichen Breite
-    expect(wortbreite(beleg(["*Mail:*{email}", "{steuernummer}"]), wort)).toBeLessThanOrEqual(spalte);
-    expect(textebene(beleg(["*Mail:*{email}", "Sprechzeiten", "Termine", "{steuernummer}"]))!).toContain(wort);
+    expect(wortbreite(await beleg(["*Mail:*{email}", "{steuernummer}"]), wort)).toBeLessThanOrEqual(spalte);
+    expect(textebene(await beleg(["*Mail:*{email}", "Sprechzeiten", "Termine", "{steuernummer}"]))!).toContain(wort);
   });
 });

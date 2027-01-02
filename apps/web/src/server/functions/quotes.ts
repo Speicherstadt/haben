@@ -79,6 +79,8 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
     if (!result) throw notFound();
     const { pdf, ...quote } = result.quote;
     const draft = quote.status === "draft";
+    // Auftragsbestätigungen sind „vertrieb“ verschlossen, auch die auf Abruf versendeten (#4386)
+    const sichtbar = (mail: { kind: string }) => !vertrieb || mail.kind !== "auftragsbestaetigung";
     return {
       ...result,
       contact: result.contact && kontaktFuerRolle(result.contact, context.user.role),
@@ -88,9 +90,9 @@ export const getQuoteDetail = createServerFn({ method: "GET" })
       recurringTotals: quote.recurrence ? recurringCalculation(calcLines(result.lines), quote.priceMode).totals : null,
       issues: draft ? await quoteIssues(data) : [],
       assistant: await assistantName(quote),
-      mails: draft ? [] : await mailsForQuote(data),
+      mails: draft ? [] : (await mailsForQuote(data)).filter(sichtbar),
       scheduledMail: draft ? null : await scheduledMailOf({ kind: "angebot", id: data }),
-      undelivered: draft ? [] : await undeliveredMailsOf({ kind: "angebot", id: data }),
+      undelivered: draft ? [] : (await undeliveredMailsOf({ kind: "angebot", id: data })).filter(sichtbar),
       canRemind: (await quoteReminderProblemOf(data, today())) === null,
       plan: draft ? null : await quotePlanOverview(data, today(), { ohneZahlungsstand: vertrieb }),
       orderConfirmations: draft || vertrieb ? [] : await orderConfirmationsForQuote(data),
@@ -156,8 +158,8 @@ export const invoiceFromQuote = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const invoice =
       data.planRow !== null
-        ? await abschlagFromPlan(context.user.id, data.id, today(), data.planRow, data.choices)
-        : await quoteToInvoice(context.user.id, data.id, today(), data.variant, { choices: data.choices });
+        ? await abschlagFromPlan(context.user.id, data.id, today(), data.planRow, data.choices, true)
+        : await quoteToInvoice(context.user.id, data.id, today(), data.variant, { choices: data.choices, dateOnFinalize: true });
     return { id: invoice.id };
   });
 

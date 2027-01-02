@@ -16,6 +16,7 @@ import type { UmsatzgrenzeBestaetigung } from "../lib/kleinunternehmer.ts";
 import { euFrage } from "../lib/eu-kunde.ts";
 import { fehlerFelder } from "../lib/format.ts";
 import { useSubmitCheck } from "../lib/use-submit-check.ts";
+import { datumsfrage } from "../lib/datumspruefung.ts";
 import { adoptForeignInvoiceFn, type readForeignInvoice } from "../server/functions/fremdrechnung.ts";
 import { EMPTY_DETAILS } from "./OutgoingTaxFields.tsx";
 import { replaceContactChoice, savedAsChoice } from "./ContactCombobox.tsx";
@@ -252,7 +253,6 @@ export function ForeignInvoiceForm({
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!pruefung.check()) return;
-    const taxes = centZeilen(steuer.rows);
     if (!taxes) {
       setError(amountError("Netto und Steuer als Betrag ab 0", 100_000));
       return;
@@ -312,6 +312,7 @@ export function ForeignInvoiceForm({
       <UebernahmeRueckfrage
         open={frage !== null}
         title={`${wort} ${basics.number} übernehmen?`}
+        datumsfrage={datumsfrage(basics.issueDate, read.datumsstand)}
         confirmLabel="Übernehmen"
         facts={[
           { label: "Nummer", value: basics.number },

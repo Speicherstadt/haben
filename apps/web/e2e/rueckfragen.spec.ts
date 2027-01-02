@@ -520,11 +520,12 @@ test("Bankabgleich: eine inzwischen im zweiten Tab erfolgte Zuordnung meldet die
 });
 
 test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufnehmen; mit offenem Umsatz geht es nicht (#2899)", async () => {
+  const name = "GeschäftskontoMusterstadtHauptgeschäftsstelleZahlungseingänge";
   const OFFEN = "DE12 1203 0000 1234 5678 90";
   // Ein Konto ohne Umsätze, wie nach dem letzten zugeordneten Umsatz: nichts mehr offen
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;
-    await tx`insert into bank_accounts (name, iban) values ('Zweitkonto alt', 'DE02120300000000202051')`;
+    await tx`insert into bank_accounts (name, iban) values (${name}, 'DE02120300000000202051')`;
   });
   await go("/einstellungen?bereich=bank");
   const konten = page.getByRole("region", { name: "Banken", exact: true }).locator("tbody tr");
@@ -544,30 +545,44 @@ test("Einstellungen › Bank: ein aufgelöstes Konto stilllegen und wieder aufne
   await expect(dialog).toHaveCount(0);
 
   // Abbrechen ändert nichts, bestätigen nimmt das Konto aus den laufenden
-  await stilllegen("Zweitkonto alt");
+  await stilllegen(name);
   await expect(dialog).toContainText("Gelöscht wird nichts");
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await fokusAuf(page, konten.filter({ hasText: "Zweitkonto alt" }).getByRole("button", { name: /^Weitere Aktionen für / }));
+  await fokusAuf(page, konten.filter({ hasText: name }).getByRole("button", { name: /^Weitere Aktionen für / }));
   await expect(konten).toHaveCount(3);
-  await stilllegen("Zweitkonto alt");
+  await stilllegen(name);
   await dialog.getByRole("button", { name: "Konto stilllegen", exact: true }).click();
   await expect(konten).toHaveCount(2);
   // Mit der Zeile verschwindet ⋯, der Fokus geht auf die Meldung
-  await fokusAuf(page, page.getByRole("status").filter({ hasText: "„Zweitkonto alt“ ist stillgelegt und steht jetzt unter „Stillgelegte Konten“." }));
+  await fokusAuf(page, page.getByRole("status").filter({ hasText: `„${name}“ ist stillgelegt und steht jetzt unter „Stillgelegte Konten“.` }));
   const liste = page.getByRole("region", { name: "Stillgelegte Konten" });
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
-  await expect(liste).toContainText("Zweitkonto alt");
+  await expect(liste).toContainText(name);
   await expect(liste).toContainText("stillgelegt seit");
 
-  // Auf der Bankseite bleibt es als Karte wählbar, ohne Status
-  await go("/bank");
-  await expect(page.getByRole("link", { name: /Zweitkonto alt/ }).first()).toContainText("Stillgelegt seit");
+  // Auch ein langer Kontoname ohne Leerzeichen passt in den aufgeklappten Bereich und in den Bankkopf (#4469).
+  const vorher = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 720 });
+  const ueberbreite = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect.soft(await ueberbreite()).toBeLessThanOrEqual(0);
+
+  // Der Link öffnet auch die bereits zugeordneten Umsätze (#4469)
+  await liste.getByRole("link", { name: `Umsätze von ${name}` }).click();
+  await expect(page).toHaveURL(/filter=alle/);
+  await expect(page.getByText(`${name} · Stillgelegt seit`)).toBeVisible();
+  expect.soft(await ueberbreite()).toBeLessThanOrEqual(0);
+  await page.setViewportSize(vorher);
+  const kacheln = page.getByRole("navigation", { name: "Konten" });
+  await expect(kacheln.getByRole("link", { name })).toHaveCount(0);
+  await expect(kacheln.getByRole("link", { name: /Alle Konten/ })).toBeVisible();
 
   await go("/einstellungen?bereich=bank");
   await liste.getByRole("button", { name: "Stillgelegte Konten", exact: true }).click();
-  await liste.getByRole("button", { name: "Zweitkonto alt wieder aufnehmen" }).click();
+  await liste.getByRole("button", { name: `${name} wieder aufnehmen` }).click();
   await expect(konten).toHaveCount(3);
   await expect(liste).toHaveCount(0);
+  await go("/bank");
+  await expect(kacheln.getByRole("link", { name })).toBeVisible();
   // Die Tests danach zählen die Konten: das leere Konto wieder entfernen
   await sql.begin(async (tx) => {
     await tx`select set_config('haben.actor', 'e2e', true)`;

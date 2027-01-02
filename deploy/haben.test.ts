@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 const HABEN = fileURLToPath(new URL("./haben.sh", import.meta.url));
 const CLI = "/app/apps/web/.output/haben-cli.js";
 const EXPORT = "/app/apps/web/src/server/modules/archiv/vollexport-cli.ts";
+const STATUS = "/app/apps/web/src/server/modules/instanzstatus/status-cli.ts";
 
 // deploy/haben.sh mit einem bun, das nur seine Argumente mitschreibt, eins je Zeile
 describe("deploy/haben.sh", () => {
@@ -29,7 +30,11 @@ describe("deploy/haben.sh", () => {
     expect(starten(["export"])).toEqual({ status: 7, argumente: [EXPORT] });
   });
 
-  it.each([[[]], [["status", "--json"]], [["--help"]], [["eric", "pruefen"]], [["status", "export"]]])("gibt %j an haben-cli.js", (argumente) => {
+  it.each([[["status"]], [["status", "--json"]], [["--json", "status"]], [["status", "export"]]])("leitet %j an das Skript für den Stand", (argumente) => {
+    expect(starten(argumente)).toEqual({ status: 7, argumente: [STATUS, ...argumente] });
+  });
+
+  it.each([[[]], [["--help"]], [["eric", "pruefen"]], [["--json", "eric", "pruefen"]], [["kennzeichen"]]])("gibt %j an haben-cli.js", (argumente) => {
     expect(starten(argumente)).toEqual({ status: 7, argumente: [CLI, ...argumente] });
   });
 });

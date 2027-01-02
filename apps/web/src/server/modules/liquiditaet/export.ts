@@ -176,7 +176,7 @@ export async function liquiditaetExportDatei(auswahl: VorschauExportAuswahl, for
   const e = await liquiditaetExport(auswahl, heute);
   const filename = companyFilename(`Liquiditätsvorschau-${zeitraumImDateinamen({ von: e.stand, bis: e.bis })}`, e.firma, format);
   if (format === "csv") return { format, csv: liquiditaetToCsv(e), filename };
-  return { format, pdf: buildLiquiditaetPdf(e), filename };
+  return { format, pdf: await buildLiquiditaetPdf(e), filename };
 }
 
 /** Der Rückblick als Datei: „Liquidität-Rückblick-2026-11-16-Testfirma.pdf“, ohne Aufnahme mit dem heutigen Tag */
@@ -184,5 +184,5 @@ export async function rueckblickExportDatei(auswahl: RueckblickExportAuswahl, fo
   const e = await rueckblickExport(auswahl, heute);
   const filename = companyFilename(`Liquidität-Rückblick-${e.aufnahme ?? e.stand}`, e.firma, format);
   if (format === "csv") return { format, csv: rueckblickToCsv(e), filename };
-  return { format, pdf: buildRueckblickPdf(e), filename };
+  return { format, pdf: await buildRueckblickPdf(e), filename };
 }

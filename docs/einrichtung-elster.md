@@ -1,7 +1,7 @@
 ---
 title: "ELSTER in Haben einrichten: Zertifikat und Hersteller-ID"
 description: >-
-  Was du für ELSTER brauchst: Zertifikatsdatei, eigene Hersteller-ID, ERiC-Version, und warum Haben anders als Lexoffice mit deinem Zertifikat sendet.
+  Was du für ELSTER brauchst: Zertifikatsdatei, eigene Hersteller-ID, ERiC-Version, und warum Haben anders als Lexware Office mit deinem Zertifikat sendet.
 ---
 
 # ELSTER einrichten
@@ -22,7 +22,7 @@ Bis Hersteller-ID und Zertifikat da sind, arbeitest du normal und gibst in Mein 
 
 Gibt deine Steuerberatung Voranmeldung, Zusammenfassende Meldung und Erklärungen ab, brauchst du dafür in Haben weder ERiC noch ein Zertifikat. Wähle unter **Einstellungen › ELSTER** bei **Wer gibt die Meldungen ab?** „Meldungen gibt die Steuerberatung ab“, oder in den [Fragen zur Einrichtung](einrichtung-fragen.md#fragen-zur-einrichtung) direkt nach der Steuerberatung.
 
-Die Übersicht zeigt dann nicht mehr den Hinweis, dass Senden nicht eingerichtet ist, die Aufgabe „ELSTER-Zertifikat hinterlegen“ und die Zeile zum Zertifikat unter „Letzte Voranmeldungen“.
+Die Übersicht zeigt dann nicht mehr den Hinweis, dass Senden nicht eingerichtet ist, die Aufgabe „ELSTER-Zertifikat hinterlegen“ und die Zeile zum Zertifikat unter „Letzte Voranmeldungen“. Auf der Seite **Umsatzsteuer** entfällt der Vorschlag zur [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md).
 
 - Die Seiten zu den Steuern bleiben mit ihren Fristen. Was die Steuerberatung abgegeben hat, vermerkst du dort unter [Schon anders abgegeben?](elster-vermerken.md#abgabe-außerhalb-von-haben-vermerken).
 - Ein hinterlegtes Zertifikat meldet die Übersicht weiter, bevor es abläuft.

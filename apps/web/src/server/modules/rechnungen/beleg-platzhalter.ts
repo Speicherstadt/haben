@@ -83,15 +83,25 @@ export function mitPlatzhaltern<D extends InvoiceDocument | NumberedConfirmation
 }
 
 /** Festgeschriebene Auftragsbestätigung (#1572): Werte der bestätigten Auswahl und ihrer eigenen Nummer */
-export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument): NumberedConfirmationDocument {
+export function bestaetigungMitPlatzhaltern(doc: NumberedConfirmationDocument, saetze: Saetze): NumberedConfirmationDocument {
   const t = texts(doc.language, doc.currency);
-  return mitPlatzhaltern(doc, {
+  const werte = {
     ...gemeinsameWerte(doc, t),
     art: t.confirmation,
     betrag: parseBelegtextPlatzhalter("betrag", doc.totals.gross, doc.language ?? "de", doc.currency),
     faellig: "",
     gueltig: "",
-  });
+  };
+  const closingText = eigenerBelegtext(saetze, "auftragsbestaetigung.schlusssatz", doc.language ?? "de", werte);
+  return { ...mitPlatzhaltern(doc, werte), ...(closingText ? { closingText } : {}) };
+}
+
+/** Auftragsbestätigung auf Abruf: Werte wie beim Angebot, unter der Summe aber ihr eigener Satz, nie der des Angebots (#1211) */
+export function abrufbestaetigungMitPlatzhaltern(doc: QuoteDocument, saetze: Saetze, datum: string): QuoteDocument {
+  const t = texts(doc.language, doc.currency);
+  const werte = { ...angebotsWerte(doc), art: t.confirmation, datum: t.date(datum), gueltig: "" };
+  const closingText = eigenerBelegtext(saetze, "auftragsbestaetigung.schlusssatz", doc.language ?? "de", werte);
+  return { ...mitPlatzhaltern(doc, werte), closingText };
 }
 
 /** Eigene Sätze unter der Summe aus den Firmendaten (#1211); leer = Vorgabe */

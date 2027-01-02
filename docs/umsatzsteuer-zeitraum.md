@@ -7,9 +7,9 @@ description: >-
 
 # Voranmeldungszeitraum
 
-Der Voranmeldungszeitraum ist nach § 18 Abs. 2 UStG das Kalendervierteljahr. Monatlich gibst du ab, wenn die Steuer des Vorjahres mehr als 9.000 € betrug.
+In der Regel gibst du vierteljährlich ab. Bei mehr als 9.000 € Steuer im Vorjahr gilt die monatliche Abgabe direkt nach [§ 18 Abs. 2 Satz 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html). Du musst dafür kein Schreiben des Finanzamts abwarten.
 
-Bei höchstens 2.000 € kann dich das Finanzamt von den Voranmeldungen befreien; dann gibst du nur die Jahreserklärung ab. Festgelegt wird der Zeitraum vom Finanzamt; Haben übernimmt, was du einträgst, und schlägt nur vor.
+Bei höchstens 2.000 € kann dich das Finanzamt von den Voranmeldungen befreien. Dann gibst du nur die Jahreserklärung ab.
 
 Auf der Seite **Umsatzsteuer** klappst du dafür unten **Fristen und Zeitraum ändern** auf. Im Bereich **Voranmeldungszeitraum &lt;Jahr&gt;**:
 
@@ -71,6 +71,10 @@ Die Tätigkeit beginnt mit dem **Gründungsdatum** aus den [Firmendaten](einrich
 ## Was die Einstellung bewirkt
 
 Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres. Die Einstellung bestimmt, ob die Auswahl **Zeitraum** Monate oder Quartale zeigt, wann die Voranmeldung [fällig](fristen.md#welche-fristen) ist (der 10. nach Ablauf des Zeitraums, § 18 Abs. 1 UStG) und welche Monate die Umsatzsteuererklärung als fehlend meldet.
+
+Liegt die Steuer des Vorjahres über der Monatsgrenze und hast du **vierteljährlich** oder **befreit** übernommen, erinnert dich Haben ab Januar unter **Zu erledigen** und einmal per [Fristen-Mail](fristen.md#erinnerungen-per-e-mail). Der Hinweis nennt die erste Monatsfrist, bei [Dauerfristverlängerung](umsatzsteuer-dauerfrist.md) auch den Termin der Sondervorauszahlung. Fristen vor der [ersten Voranmeldung aus Haben](fristen.md#beginn-nach-einem-umzug) lässt er aus.
+
+Prüfe den Zeitraum und speichere ihn für das neue Jahr, auch wenn du die Einstellung beibehältst. Dann verschwindet die Aufgabe. Haben stellt nichts von selbst um.
 
 **Befreit** heißt: keine Voranmeldung und keine Frist dafür; für Kleinunternehmer, die selbst Umsatzsteuer schulden, gilt trotzdem das Quartal ([Voranmeldung als Kleinunternehmer](#voranmeldung-als-kleinunternehmer)).
 

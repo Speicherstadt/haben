@@ -43,10 +43,10 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   type Zeile = [satz: string, netto: string, steuer: string];
 
   /** Die nächste Auslesung liefert diese Beträge; je Betrag eine Belegzeile */
-  function kiAntwortet(zeilen: Zeile[], brutto: string | null) {
+  function kiAntwortet(zeilen: Zeile[], brutto: string | null, sitz: Pick<Extraction, "lieferantUstId" | "lieferantLand"> = { lieferantUstId: null }) {
     const ki: Extraction = {
       lieferant: "Musterhandel",
-      lieferantUstId: null,
+      ...sitz,
       empfaenger: null,
       empfaengerUstId: null,
       rechnungsnummer: `R-${++seq}`,
@@ -64,8 +64,8 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
   }
 
   /** Hochgeladen und von der KI mit diesen Beträgen ausgelesen */
-  async function ausgelesen(zeilen: Zeile[], brutto: string | null) {
-    kiAntwortet(zeilen, brutto);
+  async function ausgelesen(zeilen: Zeile[], brutto: string | null, sitz?: Pick<Extraction, "lieferantUstId" | "lieferantLand">) {
+    kiAntwortet(zeilen, brutto, sitz);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 28, 5, seq]);
     const { id } = await belege.uploadDocument(actor, { bytes, filename: `beleg-${seq}.jpg` });
     return { id, ...(await belege.getDocument(id))! };
@@ -177,6 +177,27 @@ describe.skipIf(!testDatabaseUrl)("Weitere Steuersätze aus der KI-Auslesung am 
       { account: "3300", debit: 0, credit: 11_900 },
       { account: "5200", debit: 10_000, credit: 0 },
     ]);
+  }, 60_000);
+
+  it("19 % von einem Rechnungssteller in Zypern: Der Hinweis steht am Beleg und sperrt das Buchen nicht (#4480)", async () => {
+    await firma("SKR03", "ist");
+    const { id, document } = await ausgelesen([["19", "1000.00", "190.00"]], "1190.00", { lieferantUstId: "CY12345678X", lieferantLand: "CY" });
+    expect(document.extractionError).toMatch(/^Rechnungssteller im Ausland \(Zypern\): Ist das deutsche Umsatzsteuer\?/);
+    await belege.bookDocument(actor, id);
+    expect((await belege.getDocument(id))!.document.status).toBe("gebucht");
+  }, 60_000);
+
+  // Das Buchen lehnt 0 % dann ab: „Bei § 13b steht jede Zeile auf 19 % oder 7 %“ (buchungsreife.ts)
+  it("ist am Beleg § 13b gewählt, rät der Hinweis nach neuem Auslesen nicht zu 0 % (#4480)", async () => {
+    await firma("SKR03", "ist");
+    const irland = { lieferantUstId: "IE1234567T", lieferantLand: "IE" };
+    const { id } = await ausgelesen([["19", "1000.00", "190.00"]], "1190.00", irland);
+    await sql`update documents set reverse_charge = 'eu' where id = ${id}`;
+    kiAntwortet([["19", "1000.00", "190.00"]], "1190.00", irland);
+    await (await belege.reextractQueued(actor, id)).work;
+    const neu = (await belege.getDocument(id))!.document;
+    expect(neu).toMatchObject({ extractionStatus: "fertig", reverseCharge: "eu" });
+    expect(neu.extractionError ?? "").not.toMatch(/Satz 0\s%/);
   }, 60_000);
 
   it("Beleg aus der Zeit als Kleinunternehmer, heute regelbesteuert: kein Rat zum Haken; gebucht wird ohne ihn", async () => {

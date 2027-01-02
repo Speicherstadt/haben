@@ -1,7 +1,7 @@
 import { type EbTransaction, enableBankingStatement, entryReferenceOf, withDedupHashes } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { testfirma } from "../auswertungen/test-automatik.ts";
 import type { BankError } from "./bank-error.ts";
 import { abrufNachVertrag } from "./vertrag-abruf.ts";
@@ -44,6 +44,7 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
 
   beforeAll(async () => {
     sql = await setupTestDb();
+    await testfirma(sql, "SKR03", "soll");
     importBatch = await import("./import-batch.ts");
     konflikt = await import("./import-konflikt.ts");
     ({ db } = await import("../../db/index.ts"));
@@ -85,10 +86,10 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
     (await sql<{ amount: number }[]>`select amount from bank_transactions where bank_account_id = ${konto.id} order by amount`).map((u) => u.amount);
 
   /** Stand mit offenem Konflikt, wie ihn die frühere Fassung hinterließ */
-  async function mitKonflikt(erste = lastschrift) {
+  async function mitKonflikt() {
     const konto = await neuesKonto();
-    await speichere(konto, abrufFrueher(konto, [erste(0)]));
-    const zweiter = abrufFrueher(konto, [eingang(0), erste(1)]);
+    await speichere(konto, abrufFrueher(konto, [lastschrift(0)]));
+    const zweiter = abrufFrueher(konto, [eingang(0), lastschrift(1)]);
     const fehler = await speichere(konto, zweiter).then(
       () => null,
       (e: BankError) => e,
@@ -323,7 +324,7 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
     const [datei] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
       values (${konto.id}, 'alte.csv', 'dkb-csv', 'alte', 1000, 0) returning id`;
     await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
-      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Alt', 'Zeile ' || n, 'alte-' || n from generate_series(1, 1000) n`;
+      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Domains GmbH', 'Zeile ' || n, 'alte-' || n from generate_series(1, 1000) n`;
     const viele = (anzahl: number) =>
       Array.from({ length: anzahl }, (_, n) => zahlung(n, "89.00", "Domains GmbH", { remittance_information: [`Rechnung ${n}`] }));
     await speichere(konto, abrufFrueher(konto, viele(1000)));
@@ -340,7 +341,7 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
     const [datei] = await sql<{ id: string }[]>`insert into bank_imports (bank_account_id, filename, format, sha256, added, skipped)
       values (${konto.id}, 'viele.csv', 'dkb-csv', 'viele', 500, 0) returning id`;
     await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, currency, counterparty_name, purpose, dedup_hash)
-      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Domains GmbH', 'Zeile ' || n, 'viele-' || n from generate_series(1, 500) n`;
+      select ${konto.id}, ${datei!.id}, ${TAG}, -8900, 'EUR', 'Kunde ' || (n - 1), 'Zeile ' || n, 'viele-' || n from generate_series(1, 500) n`;
     const viele = Array.from({ length: 1000 }, (_, n) => zahlung(n, "89.00", `Kunde ${n}`, { remittance_information: ["Rechnung"] }));
     expect((await speichere(konto, abruf(konto, viele).input)).added).toBe(500);
     const start = performance.now();
@@ -423,18 +424,18 @@ describe.skipIf(!testDatabaseUrl)("Bankreferenz aus Tag und laufender Nummer (Po
   });
 
   it("lässt die automatische Umbuchung zu, wenn nur ein Konflikt aus einer laufenden Nummer offen ist", async () => {
-    await testfirma(sql, "SKR03", "soll");
+    // Die Automatik sucht auf allen Konten nach Gegenbuchungen, auch auf denen der Massentests.
+    await leeren(sql)`truncate bank_accounts cascade`;
     const { automatischZuordnen } = await import("./auto-zuordnung.ts");
-    // Eigener Betrag: Umsätze der anderen Tests kämen sonst auch als Gegenseite in Frage, und mehrdeutige Paare bucht Haben nicht
-    const { konto } = await mitKonflikt((nummer) => zahlung(nummer, "123.00", "Eigen"));
+    const { konto } = await mitKonflikt();
     const [eigen] = await sql<{ iban: string }[]>`update bank_accounts set auto_transfer_enabled = true, purpose = 'geschaeft'
       where id = ${konto.id} returning iban`;
-    // Gegenseite von `zahlung`
     const [ziel] = await sql<{ id: string }[]>`insert into bank_accounts (name, iban, purpose, auto_transfer_enabled)
       values ('Steuerkonto', 'DE89370400440532013000', 'steuer', true) returning id`;
-    await ausDatei({ id: ziel!.id, hash: "" }, 12300, { name: "Eigen", purpose: "Umbuchung", iban: eigen!.iban });
+    await ausDatei({ id: ziel!.id, hash: "" }, 8900, { purpose: "Umbuchung", iban: eigen!.iban });
     expect(await automatischZuordnen()).toEqual({ gebucht: 2, fehler: [] });
-  });
+    // `testfirma` leert den Bestand aller Tests davor, das dauert in der CI allein mehrere Sekunden
+  }, 30_000);
 
   it("meldet für eine laufende Nummer keine mehrfach vergebene Referenz", async () => {
     expect(abruf(await neuesKonto(), [eingang(0), lastschrift(1)]).hinweise).toEqual([]);

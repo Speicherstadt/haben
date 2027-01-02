@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { problems, rolledBack, tamper } from "../modules/auswertungen/test-anhaengbar.ts";
-import { testDatabaseUrl } from "../test-db.ts";
+import { recreateWorkerDatabase, testDatabaseUrl } from "../test-db.ts";
 import { kopiereMigrationen } from "./test-migrationen-kopie.ts";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
@@ -25,11 +25,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Belegart an festgeschriebenen Rech
   }
 
   beforeAll(async () => {
-    const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
-    const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
-    await admin`drop database if exists ${admin(name)} with (force)`;
-    await admin`create database ${admin(name)}`;
-    await admin.end();
+    await recreateWorkerDatabase();
     const previous = mkdtempSync(join(tmpdir(), "haben-migrationen-"));
     try {
       kopiereMigrationen(MIGRATIONS, previous);
@@ -64,7 +60,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Belegart an festgeschriebenen Rech
   it("lässt Zeilen, Siegel und Kette des Bestands unverändert und versiegelt neue Belege mit der Belegart", async () => {
     const alt = await uebernommen("GS-2026-11", "Gutschrift aus dem Fremdsystem übernommen; das PDF ist das Original.");
     const zeile = () =>
-      sql`select to_jsonb(i)-'document_type'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'xml_file_sha256' as inhalt from invoices i where id = ${alt}`;
+      sql`select to_jsonb(i)-'document_type'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'xml_file_sha256'-'date_on_finalize' as inhalt from invoices i where id = ${alt}`;
     const siegel = () => sql`select * from seals where table_name = 'invoices' and row_id = ${alt} order by id`;
     const kette = (bis: string) => sql`select seq, prev_hash, row_hash from audit_log where seq <= ${bis} order by seq`;
     const [kopf] = await sql`select seq from audit_chain`;
@@ -75,7 +71,7 @@ describe.skipIf(!testDatabaseUrl)("Migration: Belegart an festgeschriebenen Rech
     await migrieren(MIGRATIONS);
 
     expect({ zeile: await zeile(), siegel: await siegel(), kette: await kette(kopf!.seq) }).toEqual(vorher);
-    expect(await sql`select document_type from invoices where id = ${alt}`).toEqual([{ document_type: null }]);
+    expect(await sql`select document_type, date_on_finalize from invoices where id = ${alt}`).toEqual([{ document_type: null, date_on_finalize: null }]);
     expect(await problems(sql)).toEqual([]);
 
     const neu = await uebernommen("SHOP-1042", "");

@@ -61,7 +61,7 @@ Lass optionale Variablen ohne eigene Vorgabe weg. So bleiben im Container die Pf
 | `OIDC_GROUP_INHABER` | bei `OIDC_ONLY=true` | Gruppe, deren Mitglieder Inhaber sind (exakt, groß-/kleinschreibungssensitiv) | `haben-inhaber` |
 | `OIDC_GROUP_STEUERBERATUNG` | bei `OIDC_ONLY=true` | Gruppe für den Lesezugang der Steuerberatung; muss sich von der Inhaber-Gruppe unterscheiden | `haben-steuerberatung` |
 | `OIDC_GROUP_VERTRIEB` | nein | Gruppe für Angebote und Rechnungsentwürfe ([Zugänge](steuerberatung.md#angebote-und-rechnungen)); muss sich von den anderen beiden unterscheiden | `haben-vertrieb` |
-| `HABEN_ENCRYPTION_KEY` | ja | Genau 32 Byte, base64-kodiert. Verschlüsselt ELSTER-Zertifikat, Zugangsdaten und die API-Schlüssel für Lexoffice und sevDesk | Ausgabe von `openssl rand -base64 32` |
+| `HABEN_ENCRYPTION_KEY` | ja | Genau 32 Byte, base64-kodiert. Verschlüsselt ELSTER-Zertifikat, Zugangsdaten und die API-Schlüssel für Lexware Office und sevDesk | Ausgabe von `openssl rand -base64 32` |
 | `STORAGE_ENCRYPTION_KEY` | nein | Genau 32 Byte, base64-kodiert, getrennt von `HABEN_ENCRYPTION_KEY`. Damit liegen die Belegdateien verschlüsselt im Volume ([Belegdateien verschlüsseln](#belegdateien-verschlüsseln)). Ohne den Schlüssel sind alle Belege verloren | Ausgabe von `openssl rand -base64 32` |
 | `HABEN_SETUP_CODE` | nein | Fester Einrichtungscode für das Anlegen des Kontos (mindestens 8 Zeichen). Ohne ihn erzeugt Haben bei jedem Start einen neuen und schreibt ihn ins Log, solange es kein Konto gibt | `mein-einrichtungscode` |
 | `HABEN_CSP` | nein | Standard `report-only`. Prüfe in der Browserkonsole, ob deine Seiten beim normalen Gebrauch Verstöße gegen die Content-Security-Policy melden. Mit `enforce` blockiert der Browser Verstöße. Meldungen bleiben im Browser. | `enforce` |
@@ -193,8 +193,8 @@ Eine bestehende Installation umstellen:
 
 | Was | Wo |
 | --- | --- |
-| Buchungen, Rechnungen (XML), die PDFs der Dokumente aus der Zeit vor der Ablage im Belegverzeichnis, Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexoffice und sevDesk | PostgreSQL, Volume `haben-db` |
-| Belegdateien, aus Lexoffice übernommene Dateien und die PDFs der seither erzeugten Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Lohnabrechnungen | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`), mit `STORAGE_ENCRYPTION_KEY` verschlüsselt unter `enc/<Schlüssel-ID>/` |
+| Buchungen, Rechnungen (XML), die PDFs der Dokumente aus der Zeit vor der Ablage im Belegverzeichnis, Voranmeldungen mit ERiC-Protokoll, Audit-Log, verschlüsseltes ELSTER-Zertifikat, verschlüsselte API-Schlüssel für Lexware Office und sevDesk | PostgreSQL, Volume `haben-db` |
+| Belegdateien, aus Lexware Office übernommene Dateien und die PDFs der seither erzeugten Rechnungen, Angebote, Auftragsbestätigungen, Lieferscheine, Mahnungen und Lohnabrechnungen | Volume `haben-belege` (`DOCUMENTS_DIR`), abgelegt unter dem SHA-256 der Datei (`ab/abcdef…`), mit `STORAGE_ENCRYPTION_KEY` verschlüsselt unter `enc/<Schlüssel-ID>/` |
 | ERiC, von Haben heruntergeladen | Volume `haben-eric` (Compose: `eric`), im Container `/var/lib/haben/eric` (`ERIC_DIR`). Lässt sich jederzeit neu laden, nicht im Backup |
 | ERiC-Logs | Volume `haben-eric-log` (Compose: `eric-log`), im Container `/var/lib/haben/eric-log` (`ERIC_LOG_DIR`). Nur zur Fehlersuche, nicht im Backup |
 | TLS-Zertifikate von Caddy | Volume `haben-caddy` |
@@ -219,7 +219,7 @@ Die Variable gibt vor, wie die Dateien liegen sollen. Passt der Bestand nicht da
 
 Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann gibt es nichts umzustellen. Sonst wird bei angehaltener App umgestellt:
 
-1. Haben und das Backup anhalten, nicht während eines laufenden Backups: `docker compose stop app backup` bzw. `systemctl --user stop haben-app haben-backup.timer`. Sonst kann ein Snapshot den Bestand halb umgestellt festhalten.
+1. Haben und das Backup anhalten, nicht während eines laufenden Backups: `docker compose stop app backup` bzw. `systemctl --user stop haben-app haben-backup.timer`, mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) auch `podman-auto-update.timer`. Sonst kann ein Snapshot den Bestand halb umgestellt festhalten.
 2. Den Schlüssel setzen (einschalten, neuer Schlüssel) oder entfernen (ausschalten); den bisherigen brauchst du im nächsten Schritt.
     - Compose: `STORAGE_ENCRYPTION_KEY` in der `.env`.
     - Quadlets: über das Secret `haben-storage-key` und die beiden `Secret=`-Zeilen dafür in `haben-app.container` und `haben-backup.container`, danach `systemctl --user daemon-reload`.
@@ -251,6 +251,6 @@ Bei einer neuen Installation setzt du den Schlüssel vor dem ersten Start, dann 
 
     Eine Datei, die sich nicht öffnen lässt, nennt er und lässt sie liegen: Ersetze sie aus dem Backup und rufe den Befehl noch einmal auf, vorher startet Haben nicht.
 
-4. Haben und das Backup starten: `docker compose up -d` bzw. `systemctl --user start haben-app haben-backup.timer`. Das Backup läuft danach mit dem neuen Schlüssel.
+4. Haben und das Backup starten: `docker compose up -d` bzw. `systemctl --user start haben-app haben-backup.timer`, dazu `podman-auto-update.timer`, falls angehalten. Das Backup läuft danach mit dem neuen Schlüssel.
 
 Alte Fassungen bleiben in den Backups, bis deren Aufbewahrung endet. Ist ein alter Schlüssel oder Klartext in fremde Hände geraten, hilft nur ein neues Backup-Repository.

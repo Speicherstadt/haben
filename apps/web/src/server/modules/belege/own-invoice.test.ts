@@ -197,7 +197,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
   it("ohne KI-Auslesung: eigene PDF-Rechnung ohne XML an der Textebene erkannt", async () => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
-    const pdf = dokumente.renderInvoicePdf(invoiceDocument("eigene"));
+    const pdf = await dokumente.renderInvoicePdf(invoiceDocument("eigene"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "shop-rechnung.pdf" });
     const { document } = (await documents.getDocument(id))!;
     expect(document).toMatchObject({ extractionStatus: "fertig", extractedBy: null, category: null });
@@ -207,7 +207,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
   it("ohne KI-Auslesung: PDF eines Lieferanten ohne GiroCode bleibt unberührt", async () => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
-    const pdf = dokumente.renderInvoicePdf({ ...invoiceDocument("eingang"), options: { ...DEFAULT_OPTIONS, giroCode: false } });
+    const pdf = await dokumente.renderInvoicePdf({ ...invoiceDocument("eingang"), options: { ...DEFAULT_OPTIONS, giroCode: false } });
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "lieferant.pdf" });
     expect((await documents.getDocument(id))!.document).toMatchObject({
       extractionStatus: "keine",
@@ -219,7 +219,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
   it("ohne KI-Auslesung: beim Lieferanten mit GiroCode nur der Vorschlag, kein Hinweis auf eigene Rechnung", async () => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
-    const pdf = dokumente.renderInvoicePdf(invoiceDocument("eingang"));
+    const pdf = await dokumente.renderInvoicePdf(invoiceDocument("eingang"));
     const { id } = await documents.uploadDocument(actor, { bytes: pdf, filename: "lieferant.pdf" });
     const doc = (await documents.getDocument(id))!.document;
     expect(doc).toMatchObject({ extractionStatus: "keine", extractionError: null, statedGross: 59500 });
@@ -231,7 +231,7 @@ describe.skipIf(!testDatabaseUrl)("Eigene Ausgangsrechnung beim Beleg-Upload erk
 
   it.each(["Scan", "Lesefehler"])("ohne KI-Auslesung: %s verhindert den Upload nicht und erzeugt keinen Hinweis", async (fall) => {
     vi.mocked(extraction.extractionAvailable).mockResolvedValue(false);
-    const pdf = fall === "Scan" ? scanPdf() : dokumente.renderInvoicePdf(invoiceDocument("eigene"));
+    const pdf = fall === "Scan" ? scanPdf() : await dokumente.renderInvoicePdf(invoiceDocument("eigene"));
     const read = vi.spyOn(pdfDienst().leser, "pageText");
     if (fall === "Lesefehler") read.mockRejectedValue(new Error("PDF nicht lesbar"));
     try {

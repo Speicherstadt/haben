@@ -84,6 +84,28 @@ test("Am Handy liegen Rollen- und Archivfilter der Kontakte in derselben Zeile",
   }
 });
 
+test("Kontaktliste nennt an jeder Zeile die Rolle: Kunde, Lieferant oder beides (#4340)", async () => {
+  const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
+  const merkmale = (name: string) => page.getByRole("region", { name: "Kontaktliste" }).locator('a[href^="/kontakte/"]', { hasText: name }).locator(".badge");
+  try {
+    await alsE2e(
+      sql,
+      (tx) => tx`insert into contacts (name, ort, land, kundennummer, is_customer, is_supplier, archived_at)
+        values ('Rollen Lieferant', 'Kiel', 'DE', 'RL-4340', false, true, null), ('Rollen Beides', 'Kiel', 'DE', 'RB-4340', true, true, null),
+          ('Rollen Archiv', 'Kiel', 'DE', 'RA-4340', true, false, now())`,
+    );
+    await go("/kontakte?archiv=true");
+    await expect(merkmale("Nordwerk Software GmbH")).toHaveText(["Kunde"]);
+    await expect(merkmale("Rollen Lieferant")).toHaveText(["Lieferant"]);
+    await expect(merkmale("Rollen Beides")).toHaveText(["Kunde und Lieferant"]);
+    await expect(merkmale("Rollen Archiv")).toHaveText(["Kunde", "archiviert"]);
+  } finally {
+    // Nicht in den Zahlen der folgenden Tests
+    await alsE2e(sql, (tx) => tx`update contacts set archived_at = now() where kundennummer in ('RL-4340', 'RB-4340')`);
+    await sql.end();
+  }
+});
+
 test("Kontaktseite: Rechnungen des Kunden mit Summe je Jahr (#587)", async () => {
   const jahr = INVOICES[0]!.date.slice(0, 4);
   await go("/kontakte");

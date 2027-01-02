@@ -34,7 +34,7 @@ Ein Update lässt sich nicht einfach zurücknehmen: Migrationen ändern die Date
 | Zeitplan | Dienst `backup`, täglich um `BACKUP_TIME` (Standard 03:15, Zeitzone Europe/Berlin), [Uhrzeit ändern](#uhrzeit-des-backups-ändern) | `haben-backup.timer` startet `haben-backup.container` täglich um 03:15 Uhr, ein verpasster Lauf wird nachgeholt (`Persistent=true`), [Uhrzeit ändern](#uhrzeit-des-backups-ändern) |
 | Backup jetzt | `docker compose exec backup backup.sh` | `systemctl --user start haben-backup` |
 | Protokoll | `docker compose logs backup` | `journalctl --user -u haben-backup` |
-| Stand | `docker compose exec app haben status`: Version, ERiC, letzte erfolgreiche Sicherung und Speicher (`--json` für Skripte; das Feld `schema` steigt, wenn ein Feld entfällt oder seine Bedeutung ändert) | `podman exec haben-app haben status` |
+| Stand | `docker compose exec app haben status`: Version, ERiC, letzte erfolgreiche Sicherung und Speicher (`--json` für Skripte, dort auch unter `anstehend` überfällige Rechnungen und nächste Frist; das Feld `schema` steigt, wenn ein Feld entfällt oder seine Bedeutung ändert) | `podman exec haben-app haben status` |
 | Passwort des Backups | `RESTIC_PASSWORD` in `.env` | Secret `haben-restic-password` |
 | Repository auf einem zweiten System | `RESTIC_REPOSITORY` in `.env` | `RESTIC_REPOSITORY` in `~/.config/haben/backup.env` |
 | Test-Restore | alle `RESTORE_CHECK_DAYS` Tage (`.env`, Standard 7) | alle `RESTORE_CHECK_DAYS` Tage (`backup.env`, Standard 7) |
@@ -49,7 +49,7 @@ Ergebnis und Ziel stehen unter **Einstellungen › Prüfung und Betrieb** und in
 > [!IMPORTANT]
 > Sichere diese Werte getrennt vom Server, zum Beispiel im Passwortmanager, und verwende sie beim Wiederherstellen unverändert:
 >
-> - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Zugänge zu Zahlungsdienstleistern, Stores und Marktplätzen, die Schlüssel für Lexoffice und sevDesk und der in den Einstellungen hinterlegte Schlüssel der KI-Auslesung im Backup nicht lesbar; die Zugänge trägst du dann neu ein. Was dann gilt, steht für Banken über Enable Banking unter [Zustimmung](bank-verbinden.md#zustimmung), für Zahlungsdienstleister, Stores, Etsy und Amazon unter [Zugang nicht mehr lesbar](bank-verbindungen-api.md#zugang-nicht-mehr-lesbar).
+> - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Zugänge zu Zahlungsdienstleistern, Stores und Marktplätzen, die Schlüssel für Lexware Office und sevDesk und der in den Einstellungen hinterlegte Schlüssel der KI-Auslesung im Backup nicht lesbar; die Zugänge trägst du dann neu ein. Was dann gilt, steht für Banken über Enable Banking unter [Zustimmung](bank-verbinden.md#zustimmung), für Zahlungsdienstleister, Stores, Etsy und Amazon unter [Zugang nicht mehr lesbar](bank-verbindungen-api.md#zugang-nicht-mehr-lesbar).
 > - `STORAGE_ENCRYPTION_KEY` (Quadlet-Secret: `haben-storage-key`), falls gesetzt ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)): Ohne ihn sind alle Belege verloren, auch im Backup. Nach einem Wechsel oder dem Ausschalten auch den bisherigen, solange es Backups von vorher gibt.
 > - `BETTER_AUTH_SECRET` (Compose: `AUTH_SECRET`, Quadlet-Secret: `haben-auth-secret`): Ohne ihn sind Authenticator-Schlüssel und Wiederherstellungscodes nicht lesbar; die Passwort-Anmeldung mit aktiviertem Authenticator scheitert. Ein vorhandener Passkey bleibt nutzbar.
 > - `RESTIC_PASSWORD` (Quadlet-Secret: `haben-restic-password`): Ohne dieses Passwort lässt sich das Backup nicht öffnen.
@@ -126,7 +126,7 @@ systemctl --user restart haben-backup.timer
 systemctl --user list-timers haben-backup.timer
 ```
 
-`list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht.
+`list-timers` zeigt in der Spalte `NEXT`, wann der nächste Lauf ansteht. Mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) muss `podman-auto-update.timer` am selben Tag nach dem Backup laufen.
 
 ### Dokumentenspeicher prüfen und aufräumen
 

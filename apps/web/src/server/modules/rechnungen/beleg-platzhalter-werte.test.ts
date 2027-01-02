@@ -1,7 +1,14 @@
 import { paymentSentence, texts, type Buyer, type InvoiceDocument, type QuoteDocument } from "@haben/dokumente";
 import { describe, expect, it } from "vitest";
 import { BELEG_PLATZHALTER } from "@haben/core";
-import { angebotMitPlatzhaltern, angebotsWerte, kundenNamen, rechnungMitPlatzhaltern, rechnungsWerte } from "./beleg-platzhalter.ts";
+import {
+  abrufbestaetigungMitPlatzhaltern,
+  angebotMitPlatzhaltern,
+  angebotsWerte,
+  kundenNamen,
+  rechnungMitPlatzhaltern,
+  rechnungsWerte,
+} from "./beleg-platzhalter.ts";
 
 // Werte der Platzhalter in Einleitung und Hinweis (#1334), unabhängig von der Datenbank
 const rechnung = (extra: Partial<InvoiceDocument> = {}) =>
@@ -169,6 +176,16 @@ describe("Eigener Satz unter der Summe (#1211)", () => {
       rechnungMitPlatzhaltern(rechnung(), { ...vorgabe, belegtexte: { "rechnung.zahlung.ueberweisung": { de: "{gueltig} {gueltig}" } } }),
     ).not.toHaveProperty("paymentText");
     expect(angebotMitPlatzhaltern(angebot(), { ...vorgabe, belegtexte: { "angebot.schlusssatz": { de: "{faellig}" } } })).not.toHaveProperty("closingText");
+  });
+
+  it("nennt auf der Bestätigung auf Abruf ihre Art und ihren Tag, keine Gültigkeit, und nie den Satz des Angebots (#4387)", () => {
+    const doc = abrufbestaetigungMitPlatzhaltern(
+      angebot({ intro: "{art} vom {datum}{gueltig}" }),
+      { ...vorgabe, belegtexte: { "angebot.schlusssatz": { de: "Angebot bis {gueltig}." } } },
+      "2026-11-05",
+    );
+    expect(doc.intro).toBe("Auftragsbestätigung vom 05.11.2026");
+    expect(doc.closingText).toBeUndefined();
   });
 
   it("hinterlässt bei leeren Werten keine doppelten Leerzeichen", () => {

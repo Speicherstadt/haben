@@ -14,6 +14,13 @@ afterEach(() => t.aufraeumen());
 const neu = (name = "firma1", ...mehr: string[]) => t.lauf("neu", name, `${name}.example.de`, "--quadlets", "--version", "9.0.0", ...mehr);
 const stelle = (anfang: string) => t.aufrufe.findIndex((a) => a.startsWith(anfang));
 
+it("lässt keine Vorlage sich selbst aktualisieren, weil vor einem Update ein Backup laufen muss", () => {
+  const quelle = join(import.meta.dirname, "../../quadlet");
+  const vorlagen = readdirSync(quelle).filter((d) => d.endsWith(".container"));
+  expect(vorlagen).toContain("haben-app.container");
+  expect(vorlagen.filter((d) => /^AutoUpdate=/m.test(readFileSync(join(quelle, d), "utf8")))).toEqual([]);
+});
+
 describe("neu --quadlets", () => {
   it("legt Units, Einstellungen und Secrets an und startet Datenbank, Rolle, App und Timer der Reihe nach", async () => {
     const r = await neu();
@@ -31,6 +38,13 @@ describe("neu --quadlets", () => {
     expect(existsSync(join(t.dir, ".config/systemd/user/haben-firma1-backup.timer"))).toBe(true);
     expect(rohWerte(t.env("firma1")).get("BETTER_AUTH_URL")).toBe("https://firma1.example.de");
     expect(statSync(join(t.basis, "firma1", "haben.env")).mode & 0o777).toBe(0o600);
+  });
+
+  it("warnt, wenn das System network-online.target nicht erreicht und jeder Start darauf wartet", async () => {
+    t.z.netzBereit = false;
+    const r = await neu();
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("systemctl add-wants multi-user.target network-online.target");
   });
 
   it("hält Geheimnisse aus Dateien und Argumenten heraus", async () => {
@@ -188,16 +202,110 @@ describe("Der gemeinsame Caddy", () => {
   it("behält von Hand geänderte Zeilen seiner Unit, wenn eine Instanz dazukommt", async () => {
     await neu();
     const pfad = join(t.units, "haben-proxy-caddy.container");
-    t.schreiben(pfad, t.unit("haben-proxy-caddy").replace("PublishPort=80:80", "PublishPort=8080:80\nNetwork=eigenes.network"));
+    t.schreiben(pfad, t.unit("haben-proxy-caddy").replace("[Container]\n", "[Container]\nMemory=256m\nNetwork=eigenes.network\n"));
     await neu("firma2");
     const unit = t.unit("haben-proxy-caddy").split("\n");
-    expect(unit).toContain("PublishPort=8080:80");
-    expect(unit).not.toContain("PublishPort=80:80");
+    expect(unit).toContain("Memory=256m");
     expect(unit.filter((z) => z.startsWith("Network=")).sort()).toEqual([
       "Network=eigenes.network",
       "Network=haben-proxy-firma1.network",
       "Network=haben-proxy-firma2.network",
     ]);
+  });
+
+  it("bekommt seine Ports von systemd, sonst sähe er jeden Besucher unter der Adresse von rootlessport", async () => {
+    await neu();
+    const unit = t.unit("haben-proxy-caddy");
+    expect(unit).not.toContain("PublishPort=");
+    expect(unit).toContain("\nRequires=haben-proxy-caddy.socket\nAfter=haben-proxy-caddy.socket\n");
+    expect(unit).toMatch(/^StartLimitIntervalSec=0$/m);
+    const socket = readFileSync(join(t.dir, ".config/systemd/user/haben-proxy-caddy.socket"), "utf8");
+    // Caddy bekommt die Ports in dieser Reihenfolge als Dateideskriptoren 3, 4 und 5
+    expect([...socket.matchAll(/^Listen(\w+)=(\d+)$/gm)].map((m) => m.slice(1).join(" "))).toEqual(["Stream 80", "Stream 443", "Datagram 443"]);
+    const caddyfile = readFileSync(join(t.basis, "proxy", "Caddyfile"), "utf8");
+    expect([...caddyfile.matchAll(/bind (fd(?:gram)?\/\d) \{\s+protocols (.+)/g)].map((m) => m.slice(1))).toEqual([
+      ["fd/4", "h1 h2"],
+      ["fdgram/5", "h3"],
+      ["fd/3", "h1"],
+    ]);
+    expect(caddyfile).toContain("import sites/*.caddy");
+    expect(caddyfile).not.toContain("haben.example.de");
+  });
+
+  /** Unit und Caddyfile des gemeinsamen Caddy, wie sie 0.20.0 geschrieben hat, ohne Socket */
+  const caddyWieIn0200 = () => {
+    const caddyfile = join(t.basis, "proxy", "Caddyfile");
+    const socket = join(t.dir, ".config/systemd/user/haben-proxy-caddy.socket");
+    rmSync(socket);
+    t.schreiben(caddyfile, "{\n\tservers {\n\t\t0rtt off\n\t}\n}\n\nimport sites/*.caddy\n");
+    t.schreiben(
+      join(t.units, "haben-proxy-caddy.container"),
+      t
+        .unit("haben-proxy-caddy")
+        .replace(/^(Requires|After)=.*\n/gm, "")
+        .replace("[Container]\n", "[Container]\nPublishPort=80:80\n"),
+    );
+    return { caddyfile, socket };
+  };
+
+  it("lässt einen Caddy mit PublishPort aus 0.20.0 samt Caddyfile, wie er ist", async () => {
+    await neu();
+    const { caddyfile, socket } = caddyWieIn0200();
+    expect((await neu("firma2")).status).toBe(0);
+    expect(t.unit("haben-proxy-caddy")).toContain("PublishPort=80:80");
+    expect(t.unit("haben-proxy-caddy")).not.toContain(".socket");
+    expect(existsSync(socket)).toBe(false);
+    expect(readFileSync(caddyfile, "utf8")).not.toContain("fd/");
+  });
+
+  it("schreibt ein fehlendes Caddyfile passend zur vorhandenen Unit mit PublishPort", async () => {
+    await neu();
+    const { caddyfile, socket } = caddyWieIn0200();
+    rmSync(caddyfile);
+    expect((await neu("firma2")).status).toBe(0);
+    expect(readFileSync(caddyfile, "utf8")).toContain("0rtt off");
+    expect(readFileSync(caddyfile, "utf8")).not.toContain("fd/");
+    expect(existsSync(socket)).toBe(false);
+  });
+
+  it("bricht vor dem Anlegen ab, wenn Unit und Caddyfile nur halb umgestellt sind", async () => {
+    await neu();
+    const caddyfile = join(t.basis, "proxy", "Caddyfile");
+    const mitSocket = readFileSync(caddyfile, "utf8");
+    t.schreiben(caddyfile, "import sites/*.caddy\n");
+    expect(await neu("firma2")).toMatchObject({ status: 1, stderr: expect.stringContaining("default_bind") });
+    caddyWieIn0200();
+    t.schreiben(caddyfile, mitSocket);
+    expect(await neu("firma2")).toMatchObject({ status: 1, stderr: expect.stringContaining("PublishPort") });
+    expect(t.dateien().join()).not.toContain("firma2");
+  });
+
+  it("ergänzt einen fehlenden Socket, wenn die Unit ihn braucht", async () => {
+    await neu();
+    const socket = join(t.dir, ".config/systemd/user/haben-proxy-caddy.socket");
+    rmSync(socket);
+    expect((await neu("firma2")).status).toBe(0);
+    expect(existsSync(socket)).toBe(true);
+  });
+
+  it("legt beim Entfernen keine Unit für den Caddy an, wenn sie fehlt", async () => {
+    await neu();
+    await neu("firma2");
+    rmSync(join(t.units, "haben-proxy-caddy.container"));
+    await t.lauf("sperren", "firma2");
+    await t.lauf("export", "firma2", join(t.dir, "export"));
+    await t.lauf("loeschen", "firma2", "--ja");
+    expect(t.dateien()).not.toContain("haben-proxy-caddy.container");
+    expect(existsSync(join(t.basis, "proxy", "sites", "firma2.caddy"))).toBe(false);
+  });
+
+  it("legt neben einem Caddyfile ohne die Ports von systemd nichts an, der Caddy hörte auf keinen", async () => {
+    t.schreiben(join(t.basis, "proxy", "Caddyfile"), "import sites/*.caddy\n");
+    const r = await neu();
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("default_bind");
+    expect(t.dateien()).toEqual([]);
+    expect((await neu("firma1", "--eigener-proxy")).status).toBe(0);
   });
 
   it("hält die Basis nach dem Löschen der letzten Instanz bei Quadlets, auch zum Nachholen mit entfernen", async () => {

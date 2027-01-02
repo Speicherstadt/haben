@@ -184,8 +184,8 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `recurring.gross.value` | `string` | ja |  | Wert, rechts |
 | `recurring.term` | `null \| string` | ja |  | Mindestlaufzeit und Kündigungsfrist; null ohne |
 | `taxNote` | `null \| string` | ja | ja | Feste Hinweise unter den Summen: ohne Steuerausweis (etwa Kleinunternehmer, Reverse Charge), zur Aufbewahrung privater Grundstücksleistungen und zum Anteil der Arbeits-, Maschinen- und Fahrtkosten (§ 35a EStG); null ohne |
-| `intro` | `null \| string` | nein |  | Einleitung über den Positionen ohne Auszeichnungszeichen; null ohne, fehlt auf dem Lieferschein |
-| `introFormatted` | `null \| object[]` | nein |  | Einleitung mit Auszeichnungen; null ohne, fehlt auf dem Lieferschein |
+| `intro` | `null \| string` | nein |  | Einleitung über den Positionen ohne Auszeichnungszeichen; null ohne |
+| `introFormatted` | `null \| object[]` | nein |  | Einleitung mit Auszeichnungen; null ohne |
 | `introFormatted[].text` | `string` | ja |  | Text des Abschnitts |
 | `introFormatted[].bold` | `boolean` | ja |  | fett |
 | `introFormatted[].italic` | `boolean` | ja |  | kursiv |
@@ -196,7 +196,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `noteFormatted[].bold` | `boolean` | ja |  | fett |
 | `noteFormatted[].italic` | `boolean` | ja |  | kursiv |
 | `noteFormatted[].underline` | `boolean` | ja |  | unterstrichen |
-| `introBlocks` | `null \| object[]` | nein |  | Einleitung in Absätzen und Listen; null ohne, fehlt auf dem Lieferschein |
+| `introBlocks` | `null \| object[]` | nein |  | Einleitung in Absätzen und Listen; null ohne |
 | `introBlocks[].kind` | `"paragraph" \| "list"` | ja |  | „paragraph“ für einen Absatz, „list“ für eine Liste |
 | `introBlocks[].runs` | `object[]` | nein |  | Absatz: Text mit Auszeichnungen, Zeilenumbrüche und Leerzeilen wie eingegeben; fehlt bei einer Liste |
 | `introBlocks[].runs[].text` | `string` | ja |  | Text des Abschnitts |
@@ -239,7 +239,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `plan.rows[].share` | `string` | ja |  | Anteil |
 | `plan.rows[].amount` | `string` | ja |  | Betrag |
 | `noPrices` | `boolean` | nein |  | Lieferschein: Positionen ohne Preise |
-| `signature` | `object` | nein |  | Lieferschein: Feld für die Unterschrift |
+| `signature` | `object` | nein |  | Lieferschein: Feld für die Unterschrift; fehlt, wenn die Gestaltung es abschaltet |
 | `signature.text` | `string` | ja |  | Satz zur Empfangsbestätigung |
 | `signature.label` | `string` | ja |  | Beschriftung unter der Unterschriftslinie |
 
@@ -353,7 +353,7 @@ Feldvertrag Version 1. Ein Feld mit „Immer da: nein“ kann fehlen; in Typst m
 | `paymentDetails` | `object` | nein |  | Zahlungsanweisung als einzelne Felder |
 | `paymentDetails.amount` | `string` | ja |  | Zahlbetrag einschließlich angesetzter Kosten, wie total.value |
 | `paymentDetails.dueDate` | `string` | ja |  | Neue Zahlungsfrist der Mahnung |
-| `paymentDetails.reference` | `string` | ja |  | Verwendungszweck, wie im GiroCode |
+| `paymentDetails.reference` | `string` | ja |  | Verwendungszweck wie im GiroCode; ein nicht druckbares Zeichen bleibt nur dort genau, hier steht □ |
 | `paymentDetails.accountHolder` | `string` | ja |  | Kontoinhaber, ersatzweise Firmenname |
 | `paymentDetails.bank` | `string` | ja |  | Name der Bank, leer ohne Angabe |
 | `paymentDetails.iban` | `string` | ja |  | IBAN in Vierergruppen, leer ohne Angabe |
@@ -422,6 +422,7 @@ Diese Einstellungen unter Einstellungen › Beleggestaltung kommen nur über ihr
 | Zahlungslink | `paymentLink` oder `paymentLinkQr` | Rechnung, Storno und Korrektur; Mahnung |
 | Artikelnummer | `itemNumbers` | Rechnung, Storno und Korrektur; Angebot; Auftragsbestätigung; Lieferschein |
 | Spalte USt je Position | `hideVatColumn` | Rechnung, Storno und Korrektur; Angebot; Auftragsbestätigung |
+| Empfangsbestätigung auf Lieferscheinen | `signature` | Lieferschein |
 | Briefpapier | `background` | alle |
 | Seiten mit Briefpapier | `look.backgroundPages` | alle |
 | Rand links und rechts | `look.marginLeft` oder `look.marginRight` | alle |

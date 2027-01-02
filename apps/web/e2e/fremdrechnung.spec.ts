@@ -686,6 +686,7 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByText("Gespeichert.")).toBeVisible();
 
+  const kontaktPfad = new URL(page.url()).pathname;
   await formularOeffnen(page);
   await datei(page, "FS-4484.pdf", await fremdesPdf(page, "FS-4484"));
   await angabenEintragen("FS-4484");
@@ -699,6 +700,34 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   await dialog.getByRole("button", { name: "Übernehmen", exact: true }).click();
   await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
   await expect(page.locator("section[aria-labelledby=facts-heading]")).toContainText("Webshop-Kunden (Erika Muster)");
+
+  // Der Name reicht weder zum Mahnen noch für einen Ratenbrief. Eine gemeinsame Übersicht fehlt am Kontakt (#4485).
+  const id = page.url().split("/").at(-1);
+  await gehe(page, kontaktPfad);
+  await expect(page.getByRole("link", { name: "Rechnung schreiben" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Offene Rechnungen senden" })).toHaveCount(0);
+  // Nach einer Umstellung bleibt auch der Link zum Versandverlauf gesperrt, solange noch Empfänger am offenen Beleg stehen.
+  await mitDatenbank(async (sql) => {
+    await sql`insert into mail_log (contact_id, kind, recipient, subject, ok)
+      select id, 'uebersicht', 'shop@example.com', 'Frühere Übersicht', true from contacts where name = 'Webshop-Kunden'`;
+  });
+  const sammelkontakt = page.getByLabel("Sammelkontakt", { exact: true });
+  await sammelkontakt.uncheck();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  await page.reload();
+  await expect(sammelkontakt).not.toBeChecked();
+  await expect(page.getByRole("link", { name: /Gesendete Übersichten|Offene Rechnungen senden/ })).toHaveCount(0);
+  await sammelkontakt.check();
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByText("Gespeichert.")).toBeVisible();
+  for (const pfad of [`/rechnungen/mahnwesen/${id}`, `/rechnungen/${id}/raten`]) {
+    await gehe(page, pfad);
+    if (pfad.includes("mahnwesen")) await expect(page.locator(".page-head").getByRole("link", { name: "Mahnwesen" })).toBeVisible();
+    await expect(page.getByText(/im Shop oder von Hand/)).toBeVisible();
+    await expect(page.getByText(/vollständige Anschrift des Empfängers/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zurück zur Rechnung" })).toHaveAttribute("href", `/rechnungen/${id}`);
+  }
 
   await gehe(page, "/rechnungen");
   const zeile = page.locator("a.table-row").filter({ hasText: "FS-4484" });
@@ -715,6 +744,43 @@ test("Sammelkontakt: Der Empfänger steht in Rückfrage, Liste und Suche hinter 
   expect(await axeVerstoesse(page)).toEqual([]);
   await storno.getByRole("button", { name: "Stornieren", exact: true }).click();
   await expect(page.getByRole("heading", { name: /^Stornorechnung/ })).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test("Als versendet markieren: auch bei einer Rechnung aus dem Fremdsystem, „Senden“ wird dabei nie zum nächsten Schritt (#4555)", async () => {
+  await formularOeffnen(page);
+  await datei(page, "FS-4555.pdf", await fremdesPdf(page, "FS-4555"));
+  await angabenEintragen("FS-4555");
+  // Noch nicht fällig: Sonst wäre „Mahnen“ der nächste Schritt, und die Prüfung der Hauptaktion sagte nichts
+  await page.getByLabel("Fällig am").fill(day(14));
+  await kundeWaehlen(page, KUNDE);
+  await uebernehmen(page);
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  const rechnung = new URL(page.url()).pathname;
+
+  const bereich = page.getByRole("region", { name: "Versand" });
+  const senden = bereich.getByRole("button", { name: "Rechnung senden" });
+  await expect(senden).not.toHaveClass(/btn-primary/);
+  await bereich.getByRole("button", { name: "Anders versendet" }).click();
+  await page.getByRole("menuitem", { name: "Als versendet markieren …" }).click();
+  const dialog = page.getByRole("dialog", { name: "Als versendet markieren" });
+  await pickOption(dialog.getByRole("combobox", { name: "Weg" }), "Post");
+  await dialog.getByRole("button", { name: "Als versendet markieren" }).click();
+
+  await expect(bereich.getByRole("status").filter({ hasText: "ist markiert: per Post versendet am" })).toBeFocused();
+  await expect(bereich).toContainText("Als versendet markiert");
+  await expect(bereich.getByRole("button", { name: "Erneut senden" })).toBeVisible();
+  await expect(bereich.getByRole("button", { name: "Anders versendet" })).toHaveCount(0);
+  expect(await axeVerstoesse(page)).toEqual([]);
+
+  await gehe(page, "/rechnungen");
+  await expect(page.locator(`a[href="${rechnung}"]`).getByTitle(/^per Post versendet am /)).toBeVisible();
+
+  await gehe(page, rechnung);
+  await bereich.getByRole("button", { name: "Markierung aufheben" }).click();
+  await expect(bereich.getByRole("status").filter({ hasText: "Die Markierung ist aufgehoben." })).toBeFocused();
+  await expect(senden).not.toHaveClass(/btn-primary/);
+  await expect(bereich.getByRole("button", { name: "Anders versendet" })).toBeVisible();
   expect(pageErrors).toEqual([]);
 });
 

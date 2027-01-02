@@ -1,13 +1,25 @@
 import { z } from "zod";
 import { db } from "../../db/index.ts";
-import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, type OutgoingRow } from "../belege/index.ts";
+import { documentFileProblem, einliefernAusgang, outgoingBySha256, outgoingEntry, outgoingPage, type OutgoingRow, rechnungZurDatei } from "../belege/index.ts";
 import { findCostCenters } from "../kostenstellen/index.ts";
-import { ausgangsDateiProblem, foreignDeliveryCheck, foreignInvoiceAngabenSchema, getInvoice, type ForeignInvoiceAngaben } from "../rechnungen/index.ts";
+import {
+  ausgangsDateiProblem,
+  foreignDeliveryCheck,
+  foreignInvoiceAngabenSchema,
+  getInvoice,
+  manualDispatchesFor,
+  meldungMarkieren,
+  versandMeldungSchema,
+  type ForeignInvoiceAngaben,
+  zeichenProblem,
+  zeichenVerhindern,
+} from "../rechnungen/index.ts";
+import { withActor } from "../../db/actor.ts";
 import { loadFile, sha256Of, sniff } from "../../storage.ts";
-import { fail, fileProblemFailure, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
+import { fail, fileProblemFailure, issuesOnlyAt, MAX_DOCUMENT_MB, notFound, ok, UPLOAD_LIMIT, validate, type ApiRequest, type ApiResult } from "./http.ts";
 import { contactProblem } from "./invoices.ts";
 import type { ApiRoute } from "./routes.ts";
-import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
+import { page, pageQuery, requestSchemas, responseSchemas, timestamp, versandAusgabe } from "./schemas.ts";
 
 /*
  * Ausgangsrechnungen, Stornos und Korrekturen aus einem Fremdsystem einliefern (#297, #104, #3108): Ein Shop oder Backoffice schickt das PDF,
@@ -15,7 +27,7 @@ import { requestSchemas, responseSchemas, timestamp } from "./schemas.ts";
  * unter „Zu übernehmen“; übernommen und gebucht wird in Haben mit demselben Formular (#660, #1900). Die API bucht nichts.
  */
 
-const ENTRY_NOT_FOUND = "Eingelieferte Rechnung nicht gefunden.";
+export const ENTRY_NOT_FOUND = "Eingelieferte Rechnung nicht gefunden.";
 const location = (id: string) => `/api/v1/rechnungen/extern/${id}`;
 
 const uploadSchema = z
@@ -70,18 +82,61 @@ export const externalInvoiceSchema = z
       .nullable()
       .describe("Bei einer Korrektur die übernommene Rechnung, die sie mindert; null, solange Haben sie nicht kennt"),
     hinweise: z.array(z.string()).describe("Was der Nutzer beim Übernehmen prüfen muss, wie im Formular"),
+    ...versandAusgabe,
     createdAt: timestamp,
     url: z.url().describe("Seite in Haben: die Liste zum Übernehmen oder die übernommene Rechnung"),
   })
   .register(responseSchemas, { id: "ExternalInvoice" });
 
+/** Die Felder der Liste: alle, für die Haben die Datei nicht lesen muss */
+const externalInvoiceSummarySchema = externalInvoiceSchema
+  .pick({ id: true, status: true, filename: true, herkunft: true, invoiceId: true, createdAt: true, url: true })
+  .register(responseSchemas, { id: "ExternalInvoiceSummary" });
+
+export const externalInvoiceListSchema = page(externalInvoiceSummarySchema).register(responseSchemas, { id: "ExternalInvoiceList" });
+
+export const externalInvoiceQuerySchema = z
+  .object({
+    status: externalInvoiceSchema.shape.status.optional(),
+    herkunft: externalInvoiceSchema.shape.herkunft.optional(),
+    ...pageQuery,
+  })
+  .strict();
+
 type Out = z.output<typeof externalInvoiceSchema>;
 
 type Check = Awaited<ReturnType<typeof foreignDeliveryCheck>>;
 
+/** Was am Eintrag selbst steht, in der Liste wie beim einzelnen Stand */
+function entrySummary(row: OutgoingRow, baseUrl: string): z.output<typeof externalInvoiceSummarySchema> {
+  return {
+    id: row.id,
+    status: row.status,
+    filename: row.filename,
+    herkunft: row.herkunft,
+    invoiceId: row.invoiceId,
+    createdAt: row.createdAt.toISOString(),
+    url: row.invoiceId ? `${baseUrl}/rechnungen/${row.invoiceId}` : `${baseUrl}/rechnungen`,
+  };
+}
+
+type Versand = Pick<Out, "sentOn" | "sentChannel">;
+
+/** Wartend steht die gemeldete E-Mail in den Angaben, nach dem Übernehmen zählt die Markierung der Rechnung */
+async function versandOf(row: OutgoingRow): Promise<Versand> {
+  // Direkt hochgeladen und übernommen, wartet der Eintrag noch; die Meldung wirkt dann schon auf die Rechnung
+  const invoiceId = row.invoiceId ?? (row.herkunft === "api" && row.status === "offen" ? await rechnungZurDatei(row.sha256) : null);
+  if (invoiceId) {
+    const markiert = (await manualDispatchesFor([invoiceId])).get(invoiceId);
+    return { sentOn: markiert?.sentOn ?? null, sentChannel: markiert?.channel ?? null };
+  }
+  const meldung = versandMeldungSchema.safeParse(row.angaben ?? {});
+  return meldung.success ? meldung.data : { sentOn: null, sentChannel: null };
+}
+
 /** Stand eines Eintrags: nach dem Übernehmen aus der Rechnung, sonst aus der Datei wie im Formular (`check`: schon gelesen) */
-async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promise<Out> {
-  const base = { id: row.id, status: row.status, filename: row.filename, herkunft: row.herkunft, createdAt: row.createdAt.toISOString() };
+export async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promise<Out> {
+  const base = { ...entrySummary(row, baseUrl), ...(await versandOf(row)) };
   const adopted = row.invoiceId ? await getInvoice(row.invoiceId) : null;
   if (adopted) {
     const original = adopted.invoice.correctsId ? await getInvoice(adopted.invoice.correctsId) : null;
@@ -90,11 +145,9 @@ async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promi
     return {
       ...base,
       art: korrektur ? "korrektur" : adopted.invoice.kind === "storno" ? "storno" : "rechnung",
-      invoiceId: adopted.invoice.id,
       storniert: korrektur ? null : bezug,
       korrigiert: korrektur ? bezug : null,
       hinweise: [],
-      url: `${baseUrl}/rechnungen/${adopted.invoice.id}`,
     };
   }
   const { art, proposal } =
@@ -104,19 +157,40 @@ async function entryOut(row: OutgoingRow, baseUrl: string, check?: Check): Promi
   return {
     ...base,
     art,
-    invoiceId: null,
     storniert: cancels ? { id: cancels.invoiceId, number: cancels.number } : null,
     korrigiert: korrigiert ? { id: korrigiert.invoiceId, number: korrigiert.number } : null,
     hinweise: [...proposal.warnings, ...[cancels?.problem, korrigiert?.problem].filter((p): p is string => Boolean(p))],
-    url: `${baseUrl}/rechnungen`,
   };
 }
+
+/** Felder, die auf ein Storno gehören: Was Haben nicht drucken kann, lehnt das Formular ab (#4418), hier erfährt es das Programm */
+const GEDRUCKT = ["number", "buyerOrderReference", "sellerOrderReference"] as const;
 
 /** Die Angaben, eingepackt wie im Body: So nennen die Fehler das Feld mit angaben.… */
 const angabenField = z.object({ angaben: foreignInvoiceAngabenSchema });
 
+async function nichtGedruckt(angaben: ForeignInvoiceAngaben): Promise<ApiResult | null> {
+  const probleme = await Promise.all(
+    GEDRUCKT.map(async (feld) => {
+      const problem = await zeichenProblem(angaben[feld] ?? "");
+      return problem ? [{ path: `angaben.${feld}`, message: `Das Feld ${problem}` }] : [];
+    }),
+  );
+  const issues = probleme.flat();
+  if (issues.length === 0 || !(await zeichenVerhindern())) return null;
+  return fail("validation_failed", `Ungültige Eingabe. ${issues.map(({ path, message }) => `${path}: ${message}`).join("; ")}`, { issues });
+}
+
+/** Ein Datum, das nicht stimmt, ist wie bei POST …/versendet 422 statt 400 (#4536) */
+function versandFehler({ sentOn, sentChannel }: ForeignInvoiceAngaben, today: string): ApiResult | null {
+  const problem = (path: string, message: string) => fail("unprocessable", message, { issues: [{ path, message }] });
+  if (sentOn && sentOn > today) return problem("angaben.sentOn", "Das Datum darf nicht in der Zukunft liegen.");
+  if (sentChannel && !sentOn) return problem("angaben.sentChannel", "Den Weg nur zusammen mit sentOn nennen.");
+  return null;
+}
+
 /** angaben kommt als Text im Formular: erst JSON, dann dieselben Prüfungen wie im Formular */
-function parseAngaben(raw: string | undefined): { data: ForeignInvoiceAngaben | null } | { failure: ApiResult } {
+function parseAngaben(raw: string | undefined, today: string): { data: ForeignInvoiceAngaben | null } | { failure: ApiResult } {
   if (raw === undefined || raw.trim() === "") return { data: null };
   let json: unknown;
   try {
@@ -126,7 +200,12 @@ function parseAngaben(raw: string | undefined): { data: ForeignInvoiceAngaben | 
     return { failure: fail("validation_failed", `Ungültige Eingabe. angaben: ${message}`, { issues: [{ path: "angaben", message }] }) };
   }
   const parsed = validate(angabenField, { angaben: json });
-  return "failure" in parsed ? parsed : { data: parsed.data.angaben };
+  if ("failure" in parsed) {
+    const issues = issuesOnlyAt(parsed.failure, ["angaben.sentOn"]);
+    return issues ? { failure: fail("unprocessable", issues.map((issue) => issue.message).join(" "), { issues }) } : parsed;
+  }
+  const failure = versandFehler(parsed.data.angaben, today);
+  return failure ? { failure } : { data: parsed.data.angaben };
 }
 
 async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
@@ -140,8 +219,10 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
   if (problem) return fileProblemFailure(problem, field);
   const unpassend = await ausgangsDateiProblem(file);
   if (unpassend) return fail("unsupported_media_type", `${file.filename}: ${unpassend}`);
-  const angaben = parseAngaben(input.data.angaben);
+  const angaben = parseAngaben(input.data.angaben, request.today);
   if ("failure" in angaben) return angaben.failure;
+  const ungedruckt = angaben.data && (await nichtGedruckt(angaben.data));
+  if (ungedruckt) return ungedruckt;
   // Wie bei Entwürfen: einen unbekannten Kunden lehnt die API ab, statt ihn ins Formular zu legen
   const kunde = await contactProblem(angaben.data?.contactId);
   if (kunde) return kunde;
@@ -161,8 +242,20 @@ async function uploadHandler(request: ApiRequest): Promise<ApiResult> {
     return fail("unprocessable", issues.map(({ message }) => message).join(" "), { issues: benannt });
   }
   const { row, duplicate } = await einliefernAusgang(request.actor, file, { tokenName: request.tokenName, angaben: angaben.data });
+  // Wurde die Datei schon direkt hochgeladen und übernommen, gilt der gemeldete Versand sofort; eine Markierung bleibt
+  const invoiceId = !duplicate && angaben.data?.sentOn ? await rechnungZurDatei(row.sha256) : null;
+  if (invoiceId) await withActor(request.actor, (tx) => meldungMarkieren(tx, invoiceId, angaben.data!));
   // Bei einem gleichzeitigen Duplikat gelten die Angaben des ersten Einlieferns, nicht die geprüften
   return ok(await entryOut(row, request.baseUrl, duplicate ? undefined : check), duplicate ? 200 : 201, duplicate ? {} : { Location: location(row.id) });
+}
+
+async function listHandler(request: ApiRequest): Promise<ApiResult> {
+  const query = validate(externalInvoiceQuerySchema, request.query);
+  if ("failure" in query) return query.failure;
+  const { limit, offset } = query.data;
+  const { rows, total } = await outgoingPage(query.data);
+  const data = rows.map((row) => entrySummary(row, request.baseUrl));
+  return ok({ data, total, limit, offset } satisfies z.input<typeof externalInvoiceListSchema>);
 }
 
 async function getHandler(request: ApiRequest): Promise<ApiResult> {
@@ -197,6 +290,20 @@ export const EXTERNAL_INVOICE_ROUTES: ApiRoute[] = [
       422: "Ein Storno oder eine Korrektur mit angaben (beide übernimmt Haben nur aus der E-Rechnung) oder in angaben ein unbekannter Kunde oder eine unbekannte oder archivierte Kostenstelle",
     },
     handler: uploadHandler,
+  },
+  {
+    method: "GET",
+    path: "/rechnungen/extern",
+    scope: "rechnungen:extern",
+    tag: "Rechnungen",
+    summary: "Eingelieferte Rechnungen mit ihrem Stand auflisten",
+    description:
+      "Alle Einträge zum Übernehmen, gleich ob sie noch warten, übernommen oder verworfen sind, die neuesten zuerst, " +
+      "auch die aus Postfach, Belegen und dem Hochladen in Haben (herkunft). Mit status=offen nennt total, wie viele warten. " +
+      "Art, Bezug und Hinweise nennt GET /rechnungen/extern/{id}.",
+    query: externalInvoiceQuerySchema,
+    responses: { 200: { schema: "ExternalInvoiceList", description: "Eine Seite Einträge" } },
+    handler: listHandler,
   },
   {
     method: "GET",

@@ -44,7 +44,8 @@ Hat die Firma die Vorgabe vor der Einrichtung nie genutzt, zählt eine unbestät
 
 Daneben:
 
-- **Eigenes Layout:** Der Render-Prozess (`withCustomLayout`) setzt es ebenfalls in der Transaktion, damit es keine festgeschriebene Rechnung ohne PDF gibt; sein Zeitlimit von 5 Sekunden und seine Speichergrenze von 1 GB gelten je Auftrag. Erreicht er die Speichergrenze in einem schon benutzten Prozess, läuft er einmal in einem neuen, mit neuem Zeitlimit.
+- **PDF in der Transaktion:** Die eingebauten Layouts setzt ein eigener Prozess (`satz.ts`), auf den das Festschreiben wartet, damit es keine festgeschriebene Rechnung ohne PDF gibt. Endet er vorzeitig, bleibt der Entwurf mit einer Meldung stehen.
+- **Eigenes Layout:** Der Render-Prozess der Vorschau (`withCustomLayout`) setzt es ebenfalls in der Transaktion; sein Zeitlimit von 5 Sekunden und seine Speichergrenze von 1 GB gelten je Auftrag. Erreicht er die Speichergrenze in einem schon benutzten Prozess, läuft er einmal in einem neuen, mit neuem Zeitlimit.
 - **Storno:** `cancelInvoice` legt den Storno-Entwurf in derselben Transaktion an und schreibt ihn fest: erst das Original sperren, dann den Nummernkreis; weil der Entwurf schon einen Audit-Eintrag schreibt, entsteht sein PDF bei gesperrter Kette.
 - **Angebote:** `finalizeQuote` nummeriert sie nach demselben Muster (eigener Kreis).
 - **Nummer nach einem Audit-Eintrag:** Wer schon etwas mit Audit-Eintrag geschrieben hat und danach eine Nummer braucht, sperrt den Kreis vorher (`lockNumbering`).
@@ -53,7 +54,7 @@ Die Reihenfolge der Sperren steht unter [Hauptbuch und Transaktionen](#hauptbuch
 
 ### Hauptbuch und Transaktionen
 
-- **Ein Schreiber.** Ins Journal schreibt nur `post(tx, books, posting)` in `server/modules/buchhaltung/ledger.ts`: Buchung anlegen, Zeilen anlegen, sperren. Die Stellen, die buchen (Rechnungen, Belege, Bank, Kasse, Pauschalen, Anlagen, offene Posten aus Lexoffice, Ausschüttungen, Lohnabrechnungen, manuelle Buchungen und Eröffnungen), rufen nur noch `post` auf. Ein Test (`hauptbuch.test.ts`) schlägt fehl, sobald eine andere Datei `journal_entries` oder `journal_lines` beschreibt.
+- **Ein Schreiber.** Ins Journal schreibt nur `post(tx, books, posting)` in `server/modules/buchhaltung/ledger.ts`: Buchung anlegen, Zeilen anlegen, sperren. Die Stellen, die buchen (Rechnungen, Belege, Bank, Kasse, Pauschalen, Anlagen, offene Posten aus Lexware Office, Ausschüttungen, Lohnabrechnungen, manuelle Buchungen und Eröffnungen), rufen nur noch `post` auf. Ein Test (`hauptbuch.test.ts`) schlägt fehl, sobald eine andere Datei `journal_entries` oder `journal_lines` beschreibt.
 - **Ein Schreiber der Zahlungsnebenbücher.** Bankzuordnungen, Kassenzeilen und Ausbuchungen einschließlich Gegenzeilen speichert nur `bank/settlement-store.ts`; ein Quelltest schützt diese Grenze. Er synchronisiert die Umsatzsteuer neuer Anzahlungen zwingend beim Schreiben. Die Festschreibung der Rechnung verwendet dieselbe Funktion `withAdvanceVatChange`: Unter Sperre des Anzahlungsoriginals wird derselbe Nebenbuchplan vor und nach der Änderung berechnet und nur die Differenz gebucht.
 
     Aus Journal-Kontonummern rechnet Haben außer bei der Ausnahme unten nur bei Rechnungen mit Verrechnung zurück (Begründung an `withAdvanceVatChange`). Schreibende Rechnungslader verwenden `lockInvoice`, damit Original und betroffene Anzahlungen schon vor dem ersten Audit-Schreiben gesperrt sind. Auswertungen laden nur Anzahlungen mit Ereignissen im Zieljahr; Jahresverfahren und Korrekturketten werden innerhalb eines Leseaufrufs zwischengespeichert.

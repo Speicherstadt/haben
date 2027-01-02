@@ -1,5 +1,8 @@
 import { inCents } from "@haben/core";
+import { inArray } from "drizzle-orm";
 import { z } from "zod";
+import { inBloecken } from "../../db/in-bloecken.ts";
+import { db, schema } from "../../db/index.ts";
 import { openPositions, type OpenPosition } from "../auswertungen/index.ts";
 import { ladeStand } from "../mcp/index.ts";
 import { ok, validate, type ApiRequest, type ApiResult } from "./http.ts";
@@ -67,6 +70,10 @@ const openItemSchema = z.object({
   id: z.string().describe("Kennung des Postens in Haben: bei einer Forderung die ID der Rechnung, bei einer Verbindlichkeit die ID des Belegs"),
   number: z.string().describe("Rechnungs- oder Belegnummer"),
   party: z.string().describe("Kunde oder Lieferant"),
+  contactId: z
+    .uuid()
+    .nullable()
+    .describe("Kontakt der Rechnung oder des Belegs (GET /kontakte/{id}); null = keiner verknüpft, etwa bei einem frei eingetragenen Lieferanten"),
   date: isoDate,
   dueDate: isoDate,
   gross: cents.describe("Bruttobetrag in Cent"),
@@ -79,13 +86,15 @@ const openItemSchema = z.object({
 });
 
 const openSideSchema = z.object({
-  sum: cents.describe("Summe aller offenen Beträge in Cent, unabhängig von limit und offset"),
+  sum: cents.describe("Summe aller offenen Beträge in Cent, mit contactId die dieses Kontakts, unabhängig von limit und offset"),
   overdueSum: cents.describe("Davon überfällig, in Cent"),
-  total: z.number().int().describe("Anzahl aller Posten, unabhängig von limit und offset"),
+  total: z.number().int().describe("Anzahl aller Posten, mit contactId die dieses Kontakts, unabhängig von limit und offset"),
   data: z.array(openItemSchema).describe("Eine Seite Posten, nach Fälligkeit"),
 });
 
-export const openItemsQuerySchema = z.object({ ...pageQuery }).strict();
+export const openItemsQuerySchema = z
+  .object({ contactId: z.uuid().optional().describe("Nur Posten dieses Kontakts, als Kunde wie als Lieferant"), ...pageQuery })
+  .strict();
 
 export const openItemsSchema = z
   .object({
@@ -137,34 +146,52 @@ async function overviewHandler(request: ApiRequest): Promise<ApiResult> {
 const byDue = (a: OpenPosition, b: OpenPosition) =>
   a.dueDate.localeCompare(b.dueDate) || a.number.localeCompare(b.number) || a.id.localeCompare(b.id) || (a.rate?.nr ?? 0) - (b.rate?.nr ?? 0);
 
+/** Kontakt je Posten: bei einer Forderung der der Rechnung, bei einer Verbindlichkeit der Lieferant des Belegs */
+async function contactsOf(receivables: OpenPosition[], payables: OpenPosition[]): Promise<Map<string, string | null>> {
+  const { invoices, documents } = schema;
+  const ids = (items: OpenPosition[]) => items.map((i) => i.id);
+  // In Blöcken: Bei vielen offenen Posten passen die IDs nicht in eine Anweisung
+  const rows = await Promise.all([
+    inBloecken(ids(receivables), (block) => db.select({ id: invoices.id, contactId: invoices.contactId }).from(invoices).where(inArray(invoices.id, block))),
+    inBloecken(ids(payables), (block) =>
+      db.select({ id: documents.id, contactId: documents.supplierContactId }).from(documents).where(inArray(documents.id, block)),
+    ),
+  ]);
+  return new Map(rows.flat().map((r) => [r.id, r.contactId]));
+}
+
 async function openItemsHandler(request: ApiRequest): Promise<ApiResult> {
   const query = validate(openItemsQuerySchema, request.query);
   if ("failure" in query) return query.failure;
   const { limit, offset } = query.data;
+  // Die Datenbank liefert IDs in Kleinbuchstaben, verglichen wird hier im Code
+  const contactId = query.data.contactId?.toLowerCase();
   const open = await openPositions(request.today);
-  const side = (items: OpenPosition[], sum: number, overdueSum: number) => ({
-    sum,
-    overdueSum,
-    total: items.length,
-    data: items.slice(offset, offset + limit).map((i) => ({
-      id: i.id,
-      number: i.number,
-      party: i.party,
-      date: i.date,
-      dueDate: i.dueDate,
-      gross: i.gross,
-      open: i.open,
-      daysOverdue: Math.max(0, i.daysOverdue),
-      installment: i.rate ? { number: i.rate.nr, count: i.rate.von } : null,
-    })),
-  });
-  return ok({
-    // Wie die Liste in den Auswertungen: mit den noch nicht abgerechneten Leistungen, die in den Summen schon stecken
-    receivables: side([...open.receivables, ...open.unbilledReceivables].sort(byDue), open.receivablesTotal, open.receivablesOverdue),
-    payables: side(open.payables, open.payablesTotal, open.payablesOverdue),
-    limit,
-    offset,
-  } satisfies z.input<typeof openItemsSchema>);
+  // Wie die Liste in den Auswertungen: mit den noch nicht abgerechneten Leistungen
+  const receivables = [...open.receivables, ...open.unbilledReceivables].sort(byDue);
+  const contacts = await contactsOf(receivables, open.payables);
+  const sum = (items: OpenPosition[]) => items.reduce((total, i) => total + i.open, 0);
+  const side = (items: OpenPosition[]) => {
+    const own = contactId ? items.filter((i) => contacts.get(i.id) === contactId) : items;
+    return {
+      sum: sum(own),
+      overdueSum: sum(own.filter((i) => i.daysOverdue > 0)),
+      total: own.length,
+      data: own.slice(offset, offset + limit).map((i) => ({
+        id: i.id,
+        number: i.number,
+        party: i.party,
+        contactId: contacts.get(i.id) ?? null,
+        date: i.date,
+        dueDate: i.dueDate,
+        gross: i.gross,
+        open: i.open,
+        daysOverdue: Math.max(0, i.daysOverdue),
+        installment: i.rate ? { number: i.rate.nr, count: i.rate.von } : null,
+      })),
+    };
+  };
+  return ok({ receivables: side(receivables), payables: side(open.payables), limit, offset } satisfies z.input<typeof openItemsSchema>);
 }
 
 export const OVERVIEW_ROUTES: ApiRoute[] = [
@@ -189,7 +216,7 @@ export const OVERVIEW_ROUTES: ApiRoute[] = [
     summary: "Offene Posten auflisten",
     description:
       "Offene Forderungen und Verbindlichkeiten nach Fälligkeit, mit Summen und Tagen über Fälligkeit. limit und offset gelten für beide Listen; " +
-      "die Summen zählen immer alle Posten. Anzahlungsanforderungen, Erstattungen von Anzahlungen und offene Posten beim Finanzamt stehen nicht darin. " +
+      "die Summen sind von limit und offset unabhängig. Mit contactId zählen Listen, Summen und Anzahl nur die Posten dieses Kontakts. Anzahlungsanforderungen, Erstattungen von Anzahlungen und offene Posten beim Finanzamt stehen nicht darin. " +
       "Den Zahlungsstand einer einzelnen Rechnung liest GET /rechnungen/{id}.",
     query: openItemsQuerySchema,
     responses: { 200: { schema: "OpenItems", description: "Eine Seite je Liste, mit den Summen" } },

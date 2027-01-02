@@ -134,7 +134,7 @@ describe("Liquiditätsvorschau als PDF", () => {
   });
 
   it("quer auf A4, Titel und Untertitel als eine Überschrift H1", async () => {
-    const pdf = buildLiquiditaetPdf(vorschauExport);
+    const pdf = await buildLiquiditaetPdf(vorschauExport);
     const doc = await PDFDocument.load(pdf);
     const groesse = doc.getPage(0).getSize();
     expect([Math.round(groesse.width), Math.round(groesse.height)]).toEqual([842, 595]);
@@ -181,7 +181,7 @@ describe("Rückblick als PDF", () => {
   });
 
   it("quer auf A4 mit dem Titel der Aufnahme", async () => {
-    const pdf = buildRueckblickPdf(rueckblickExport);
+    const pdf = await buildRueckblickPdf(rueckblickExport);
     const doc = await PDFDocument.load(pdf);
     const groesse = doc.getPage(0).getSize();
     expect([Math.round(groesse.width), Math.round(groesse.height)]).toEqual([842, 595]);

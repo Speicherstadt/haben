@@ -122,7 +122,7 @@ export function TextBlockForm({
         </Field>
         <Field
           label="Standard für"
-          hint="Füllt neue Belege dieser Art vor: ein Kopftext die Einleitung, ein Fußtext den Hinweis (bei der Mahnung den Schlusstext, je Stufe eigens; beim Lieferschein nur ein Fußtext). Ein neuer Standard löst den bisherigen derselben Art ab; ein Standard gilt für alle Kunden."
+          hint="Füllt neue Belege dieser Art vor: ein Kopftext die Einleitung, ein Fußtext den Hinweis (bei der Mahnung den Schlusstext, je Stufe eigens). Ein neuer Standard löst den bisherigen derselben Art ab; ein Standard gilt für alle Kunden."
           style={{ gridColumn: "1 / -1" }}
         >
           {(control) => (

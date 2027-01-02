@@ -49,6 +49,8 @@ export async function bwaExport({ zeitraum, vergleich, leer }: BwaAuswahl, heute
     vergleichArt: vergleich,
     vergleich: bericht.vergleich,
     vergleichKumuliert: bericht.vergleichKumuliert,
+    vergleichHinweise: [...(bericht.vergleichHinweis ? [bericht.vergleichHinweis] : []), ...(bericht.plan?.hinweise ?? [])],
+    planHerkunft: bericht.plan?.herkunft ?? {},
     stand: heute,
     zeilen: bericht.zeilen,
     leer,
@@ -72,5 +74,5 @@ export async function bwaDatei(auswahl: BwaAuswahl, format: "csv" | "pdf", heute
   // „BWA-2026-Q1-Muster-GmbH.pdf“ (#2535); der Vergleich steht nicht darin
   const filename = companyFilename(`BWA-${zeitraumImDateinamen(auswahl.zeitraum)}`, e.firma, format);
   if (format === "csv") return { format, csv: bwaToCsv(e), filename };
-  return { format, pdf: buildBwaPdf(e), filename };
+  return { format, pdf: await buildBwaPdf(e), filename };
 }

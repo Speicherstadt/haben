@@ -245,6 +245,9 @@ export async function deleteOwnAccount(actor: string, id: string): Promise<void>
   await withActor(actor, async (tx) => {
     const [konto] = await tx.select().from(schema.ownAccounts).where(eq(schema.ownAccounts.id, id)).for("update");
     if (!konto) throw new OwnAccountError("Konto nicht gefunden.");
+    // Eine Buchungsregel zeigt auf das Konto (#4497): Ein Löschen nähme ihr still das Ziel
+    const [regel] = await tx.select({ id: schema.bookingRules.id }).from(schema.bookingRules).where(eq(schema.bookingRules.ownAccountId, id)).limit(1);
+    if (regel) throw new OwnAccountError(`Das Konto ${konto.account} steht in einer Buchungsregel; es lässt sich nur archivieren.`);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`own_accounts:${konto.kontenrahmen}:${konto.account}`}))`);
     const [beleg] = await tx.select({ id: schema.documents.id }).from(schema.documents).where(eq(schema.documents.ownAccountId, id)).limit(1);
     // Positionen einer Vorlagegrundlage sind ausgeblendet (#3298): Sie blockieren das Löschen weiter (die Zeilen bleiben

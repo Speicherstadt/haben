@@ -5,7 +5,7 @@ import { formatDate } from "../lib/format.ts";
 import { type Notice, useAction } from "../lib/use-action.ts";
 import { useFokusNachSperre } from "../lib/use-fokus-nach-sperre.ts";
 import { dismissUndeliveredMail } from "../server/functions/invoice-mail.ts";
-import type { UndeliveredMail } from "../server/modules/rechnungen/index.ts";
+import type { UndeliveredDocument, UndeliveredMail } from "../server/modules/rechnungen/index.ts";
 import { NoticeBanner } from "./NoticeBanner.tsx";
 
 /** Mahnung und Vereinbarung über Raten gehen aus ihrer eigenen Karte hinaus, der Knopf neben dem Hinweis sendet die Rechnung */
@@ -48,7 +48,7 @@ export function UndeliveredMails({
   readOnly = false,
   onDismissed,
 }: {
-  kind: "rechnung" | "angebot";
+  kind: UndeliveredDocument["kind"];
   id: string;
   mails: UndeliveredMail[];
   titel: (mail: UndeliveredMail) => string;

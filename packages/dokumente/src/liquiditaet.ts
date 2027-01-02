@@ -154,10 +154,10 @@ export function rueckblickPdfData(e: RueckblickExport) {
   };
 }
 
-export function buildLiquiditaetPdf(e: LiquiditaetExport): Uint8Array {
+export function buildLiquiditaetPdf(e: LiquiditaetExport): Promise<Uint8Array> {
   return renderBlattPdf("liquiditaet.typ", liquiditaetPdfData(e), e.stand, "Liquiditätsvorschau", {});
 }
 
-export function buildRueckblickPdf(e: RueckblickExport): Uint8Array {
+export function buildRueckblickPdf(e: RueckblickExport): Promise<Uint8Array> {
   return renderBlattPdf("liquiditaet.typ", rueckblickPdfData(e), e.stand, "Liquidität-Rückblick", {});
 }

@@ -105,6 +105,13 @@ describe.skipIf(!testDatabaseUrl)("Rechnung aus Lieferscheinen (Postgres)", () =
     contactId = await kunde("Nordwerk Software GmbH");
   });
 
+  it("hängt den Fußtext aus dem Standard für Rechnungen an den Bezug auf die Lieferscheine (#4387)", async () => {
+    await sql`insert into text_blocks (id, name, kind, text, standard_fuer) values (gen_random_uuid(), 'Gruß', 'fuss', 'Viele Grüße', 'rechnung')`;
+    const note = await frei();
+    const invoice = await abrechnen(note.id);
+    expect(invoice.note).toBe(`Gemäß unserem Lieferschein ${note.number}.\n\nViele Grüße`);
+  });
+
   it("fasst Lieferscheine zu zwei Bestätigungen zusammen; jede Position behält ihren Lieferschein", async () => {
     const a = await bestaetigung([SG], { buyerOrderReference: "PO-1" });
     const b = await bestaetigung([KABEL], { buyerOrderReference: "PO-2" });

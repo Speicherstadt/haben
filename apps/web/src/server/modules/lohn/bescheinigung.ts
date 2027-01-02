@@ -293,5 +293,5 @@ export async function lstbAusdruck(employeeId: string, year: number, heute: stri
   const person = (doc.uebermittlung && uebermitteltePerson(doc.angaben.arbeitnehmer)) || namePart(m.name);
   const stem = `Lohnsteuerbescheinigung-${year}-${person}`;
   const filename = doc.uebermittlung ? companyFilename(stem, doc.angaben.arbeitgeber.name, "pdf") : `${stem}-Entwurf.pdf`;
-  return { pdf: buildLstbAusdruckPdf(doc), filename };
+  return { pdf: await buildLstbAusdruckPdf(doc), filename };
 }

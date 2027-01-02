@@ -14,11 +14,11 @@ Lieferscheine legst du an einer festgeschriebenen Auftragsbestätigung an, belie
 
 Entwürfe legt auch eine Integration über die [REST-API](api-lieferscheine.md#lieferscheine) an; die zu einer Rechnung schreibt sie mit eigenem Recht auch [fest](api-lieferscheine.md#lieferschein-zur-rechnung):
 
-- **Entwurf:** Er übernimmt die Positionen mit der noch offenen Menge und als Fußtext den [Standard-Textbaustein](rechnungen-texte.md#standard-je-belegart).
+- **Entwurf:** Er übernimmt die Positionen mit der noch offenen Menge und als Kopf- und Fußtext die [Standard-Textbausteine](rechnungen-texte.md#standard-je-belegart).
 
     Überschriften und Textzeilen der Bestätigung kommen mit; du siehst sie in der Vorschau und änderst sie hier nicht.
 
-    Datum, Lieferdatum, Lieferanschrift (ab Werk die der Bestätigung), Mengen, je Position mit **Beschreibung ergänzen** etwa Seriennummern und den Fußtext änderst du bis zum Festschreiben; eine Position mit Menge 0 steht nicht darauf. Mehr als offen geht, mit einem Hinweis.
+    Datum, Lieferdatum, Lieferanschrift (ab Werk die der Bestätigung), Mengen, je Position mit **Beschreibung ergänzen** etwa Seriennummern, den Kopftext über den Positionen (etwa „Ihr Abruf 4711“) und den Fußtext änderst du bis zum Festschreiben; eine Position mit Menge 0 steht nicht darauf. Mehr als offen geht, mit einem Hinweis.
 - **Entwurf speichern** und **Festschreiben** stehen im Seitenkopf, am Handy in der Leiste unten, **Entwurf löschen** im Menü **⋯** daneben.
 
     **Vorschau** zeigt den Lieferschein, wie du ihn gerade eingibst, angeheftet oder als Überblendung wie bei der [Rechnung](rechnungen-entwurf.md#vorschau), ohne Gestaltung. **Entwurf speichern** geht erst mit Änderungen. Bei [ungespeicherten Änderungen](rechnungen-entwurf.md#ungespeicherte-änderungen) fragt Haben vor dem Verlassen nach.
@@ -58,7 +58,7 @@ Enthält das Nummernformat der Lieferscheine `{KUNDENNR}`, geht er nur an einen 
 
 ## Aus einer Rechnung
 
-Aus einer Rechnung legt **Lieferschein anlegen** im Abschnitt **Lieferscheine** der festgeschriebenen Rechnung einen solchen Entwurf an, mit ihren Positionen ohne Preise und ihrer Gliederung, ihrem Kunden und ihrer Lieferanschrift; Lieferdatum ist das Leistungsdatum der Rechnung.
+Aus einer Rechnung legt **Lieferschein anlegen** im Abschnitt **Lieferscheine** der festgeschriebenen Rechnung einen solchen Entwurf an, mit ihren Positionen ohne Preise und ihrer Gliederung, ihrem Kunden und ihrer Lieferanschrift; Lieferdatum ist das Leistungsdatum der Rechnung, bei einem Leistungszeitraum dessen Ende.
 
 - Die Positionen änderst du wie beim Lieferschein ohne Bestätigung, auch hier zählt keine Menge als geliefert.
 - Liegt das Lieferdatum in einem anderen Monat als die Leistung auf der Rechnung, weist Haben am Feld und vor dem Festschreiben darauf hin, sperrt aber nicht.
@@ -75,10 +75,11 @@ Alle Lieferscheine stehen unter **Verkauf › Lieferscheine**: Entwürfe zuerst,
 
 Die Suche nimmt Nummer, Kunde oder Nummer des Bezugs.
 
-Das PDF zeigt Positionen mit Menge und Text, ohne Preise, und ein Feld für die Empfangsbestätigung. Außerdem stehen darin:
+Das PDF zeigt den Kopftext, Positionen mit Menge und Text, ohne Preise, und ein Feld für die Empfangsbestätigung, solange die [Gestaltung](beleggestaltung-logo.md#logo-und-blatt) es nicht abschaltet. Außerdem stehen darin:
 
 - der Bezug auf Auftragsbestätigung oder Rechnung und deren [Referenznummern](rechnungen-angaben.md#referenznummern) (beides entfällt ohne Bezug),
 - die [Lieferanschrift](rechnungen-angaben.md#lieferanschrift),
+- das Lieferdatum oder, solange es wie ab Werk das Ende des Leistungszeitraums aus Auftragsbestätigung oder Rechnung ist, dieser Zeitraum,
 - bei einer Korrektur der ersetzte Lieferschein.
 
 Lieferscheine buchen nichts.

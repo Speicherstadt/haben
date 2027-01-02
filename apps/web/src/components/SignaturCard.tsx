@@ -65,8 +65,8 @@ function SignaturForm({ stored, markenprofile, pflichtangaben }: Props & { store
   return (
     <form className="stack" style={{ gap: 12 }} onSubmit={onSubmit} noValidate aria-label="Signatur">
       <p className="small muted" style={{ margin: 0 }}>
-        Steht unter jeder E-Mail mit Rechnung, Angebot oder Mahnung. Was du hier einträgst, nimm aus den E-Mail-Vorlagen heraus, sonst steht es doppelt da. Auch
-        der Standardtext endet mit dem Firmennamen.
+        Steht unter jeder E-Mail mit Rechnung, Angebot, Auftragsbestätigung oder Mahnung. Was du hier einträgst, nimm aus den E-Mail-Vorlagen heraus, sonst
+        steht es doppelt da. Auch der Standardtext endet mit dem Firmennamen.
         {pflichtangaben && " Die Pflichtangaben der Firma (Sitz, Register) setzt Haben weiter selbst darunter."}
       </p>
       {marke.waehlbar && (

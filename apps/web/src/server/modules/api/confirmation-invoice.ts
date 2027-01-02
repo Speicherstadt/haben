@@ -53,7 +53,9 @@ const createSchema = z
       .describe("Zahlungsart; bereits_bezahlt erfordert paidVia und paidOn. Fehlt = ueberweisung; Lastschrift wählst du in Haben"),
     paidVia: draftSchema.shape.paidVia.removeDefault().optional().describe("Bei bereits_bezahlt: Zahlungsdienstleister (z. B. eBay) oder bar"),
     paidOn: draftSchema.shape.paidOn.removeDefault().optional().describe("Bei bereits_bezahlt: Zahlungsdatum JJJJ-MM-TT, auch vor dem Rechnungsdatum"),
-    note: draftSchema.shape.note.optional().describe("Fußtext unter den Summen; fehlt = Verweis auf die Auftragsbestätigung"),
+    note: draftSchema.shape.note
+      .optional()
+      .describe("Fußtext unter den Summen; fehlt = Verweis auf die Auftragsbestätigung, darunter der Standard-Fußtext für Rechnungen"),
     externalSource: externalReferenceSchema.shape.externalSource.optional().describe("Quellsystem; nur zusammen mit externalId"),
     externalId: externalReferenceSchema.shape.externalId
       .optional()

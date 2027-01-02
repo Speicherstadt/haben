@@ -22,6 +22,7 @@ const konten = (extra: Partial<Kontostaende["konten"][number]> = {}): Kontostaen
       zweck: "geschaeft",
       stand: null,
       datum: null,
+      bankstand: null,
       alt: false,
       seit: null,
       offeneUmsaetze: 0,

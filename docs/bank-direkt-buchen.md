@@ -60,3 +60,9 @@ Bei eingeschalteten [Sphären](buchhaltung-sphaeren.md) braucht jede dieser Buch
 Schritte, in denen Haben die Gebühr selbst bucht, bieten keine Auswahl: **Zuordnen und Gebühr buchen**, **Rest … als Gebühr**, die Rücklastschriftgebühr und die [automatisch gebuchten PayPal-Gebühren](bank-paypal.md#paypal-gebühren-automatisch-buchen). Sie nehmen die Vorbelegung des Kontos. Hinterlege dort eine KOST1 mit Sphäre, auch neu, wenn du die bisherige archivierst.
 
 Auch beim [Darlehen](bank-darlehen.md) wählst du KOST1 und KOST2, vorbelegt aus dem Darlehen statt aus dem Konto; eine Sphäre verlangt Haben dort nicht.
+
+### Privateinlage und Privatentnahme
+
+Auch bei **Privat** kannst du KOST1 und KOST2 wählen, in GmbH und UG bei **Gesellschafter (Verrechnungskonto)**. Beides ist freiwillig: Nichts ist vorbelegt, weder aus dem Konto noch aus früheren Buchungen, und eine Sphäre braucht es nicht.
+
+Die Kennungen stehen im Journal und im DATEV-Export. Erträge und Aufwendungen [je Kostenstelle](buchhaltung-kostenstellen.md#kostenstellen-auswerten) ändern sie nicht. Mit mehreren [Betrieben](buchhaltung-betriebe-steuer.md#welche-zeile-zu-welchem-betrieb-gehört) zählt der Betrag bei den Entnahmen und Einlagen zum Betrieb der KOST1.

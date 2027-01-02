@@ -76,6 +76,8 @@ function OpenConfirmDialog({
   const titleId = useId();
   const bodyId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const [scrollt, setScrollt] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const swipe = useSwipeToClose(dialog, onClose, SHEET_MEDIA);
@@ -96,30 +98,58 @@ function OpenConfirmDialog({
     };
   }, [fokusDanach]);
 
+  // Auch in Safari muss die Tastatur den ganzen Inhalt erreichen. Kurze Rückfragen brauchen keinen weiteren Tabstopp.
+  useEffect(() => {
+    const element = body.current;
+    if (!element?.firstElementChild || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setScrollt(element.scrollHeight > element.clientHeight + 1));
+    observer.observe(element);
+    observer.observe(element.firstElementChild);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <dialog ref={dialog} className="confirm-dialog" aria-labelledby={titleId} aria-describedby={bodyId} onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="confirm-dialog"
+      aria-labelledby={titleId}
+      aria-describedby={bodyId}
+      // React reicht auch das Schließen einer eingebetteten Liste über ihr Portal weiter (#4416).
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <SheetGrip {...swipe} />
       <h2 id={titleId} {...swipe}>
         {title}
       </h2>
-      <div id={bodyId} className="confirm-dialog-body">
-        {facts && facts.length > 0 && (
-          <dl className="confirm-dialog-facts">
-            {facts.map(({ label, value, strong }) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd className={strong ? "confirm-dialog-fact-strong" : undefined}>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        {children}
-        {acknowledge && (
-          <label className="checkbox">
-            <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
-            {acknowledge}
-          </label>
-        )}
+      <div
+        ref={body}
+        id={bodyId}
+        className="confirm-dialog-body"
+        tabIndex={scrollt ? 0 : undefined}
+        role={scrollt ? "region" : undefined}
+        aria-label={scrollt ? "Angaben und Folgen" : undefined}
+      >
+        <div className="confirm-dialog-content">
+          {facts && facts.length > 0 && (
+            <dl className="confirm-dialog-facts">
+              {facts.map(({ label, value, strong }) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd className={strong ? "confirm-dialog-fact-strong" : undefined}>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {children}
+          {acknowledge && (
+            <label className="checkbox">
+              <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
+              {acknowledge}
+            </label>
+          )}
+        </div>
       </div>
       <div className="confirm-dialog-actions">
         <button ref={cancel} type="button" className="btn" onClick={onClose}>

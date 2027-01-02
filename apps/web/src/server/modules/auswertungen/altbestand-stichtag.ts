@@ -1,5 +1,6 @@
 import { takeoverCutoff, takeoverCutoffConflict, takeoverCutoffIssue, type TakeoverCutoff } from "@haben/core";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { gueltigeFassung } from "./payment-history.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { today } from "../../today.ts";
@@ -22,7 +23,10 @@ export async function lastStapelYear(q: Db | Tx): Promise<number | null> {
 }
 
 async function lastVoucherDate(q: Db | Tx): Promise<string | null> {
-  const [row] = await q.select({ last: sql<string | null>`max(${schema.lexofficeVouchers.date})::text` }).from(schema.lexofficeVouchers);
+  const [row] = await q
+    .select({ last: sql<string | null>`max(${schema.lexofficeVouchers.date})::text` })
+    .from(schema.lexofficeVouchers)
+    .where(gueltigeFassung("lexoffice_vouchers"));
   return row?.last ?? null;
 }
 

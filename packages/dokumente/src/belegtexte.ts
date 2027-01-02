@@ -1,6 +1,6 @@
 import { SATZ_VORGABE, gruppierteIban, inCents } from "@haben/core";
 import { z } from "zod";
-import { texts } from "./i18n.ts";
+import { TEXTS, texts } from "./i18n.ts";
 
 const centValue = inCents(z.number().int()).parse;
 
@@ -141,6 +141,13 @@ export const BELEGTEXT_VORLAGEN = [
       de: SATZ_VORGABE.angebot,
       en: "This quote is valid until {gueltig}. We look forward to your order.",
     },
+  },
+  {
+    slug: "auftragsbestaetigung.schlusssatz",
+    label: "Schlusssatz der Auftragsbestätigung",
+    platzhalter: [],
+    optionalePlatzhalter: ["betrag", "kundennummer"],
+    standard: { de: TEXTS.de.confirmationText, en: TEXTS.en.confirmationText },
   },
 ] as const;
 

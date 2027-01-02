@@ -317,6 +317,7 @@ export function Vorschau({ result, ok }: { result: ReturnType<typeof parseMapped
           vorhandene Umsätze überspringt der Import.
         </p>
       )}
+      {result.hinweis && <div className="banner banner-warn">{result.hinweis}</div>}
       {shown.length > 0 && (
         <ul className="csv-vorschau">
           {shown.map(({ line, errors, transaction }) => (
@@ -330,7 +331,7 @@ export function Vorschau({ result, ok }: { result: ReturnType<typeof parseMapped
                   <span className="small muted">{[transaction.counterpartyName, transaction.purpose].filter(Boolean).join(" · ") || `Zeile ${line}`}</span>
                 </>
               ) : (
-                <span className="small" style={{ color: "var(--danger-ink)" }}>
+                <span className="small" style={{ color: "var(--danger)" }}>
                   Zeile {line}: {errors.join(" ")}
                 </span>
               )}

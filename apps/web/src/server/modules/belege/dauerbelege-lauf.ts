@@ -1,11 +1,12 @@
 /**
  * Lauf der Dauerbelege: legt zu jedem fälligen Termin einen Beleg „Zu prüfen“ an, nach dem Muster der wiederkehrenden
  * Rechnungen (rechnungen/recurring.ts, docs/architektur-dateien.md › Hintergrundarbeit). Je Termin eine Transaktion: Vorlage
- * sperren, Beleg anlegen, nächsten Termin weiterrücken. Je Vorlage und Periode entsteht höchstens ein Beleg (eindeutiger
- * Index documents_recurring_period), auch nach einem Neustart oder bei zwei gleichzeitigen Läufen.
+ * sperren, Beleg anlegen, nächsten Termin weiterrücken. Je Vorlage und Periode entsteht höchstens ein Terminbeleg
+ * (eindeutiger Index documents_recurring_period ohne Neuerfassungen, #4525), auch nach einem Neustart oder bei zwei
+ * gleichzeitigen Läufen.
  */
 import { datumDeutsch, dauerbelegFaellig, dauerbelegPeriode, dauerbelegPositionen, dauerbelegSummen, dauerbelegText, folgeTermin } from "@haben/core";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Tx } from "../../db/index.ts";
@@ -69,7 +70,10 @@ async function insertBeleg(tx: Tx, vorlage: Dauerbeleg, termin: string): Promise
       recurringDocumentId: vorlage.id,
       recurringPeriod: dauerbelegPeriode(termin, vorlage.recurrence),
     })
-    .onConflictDoNothing({ target: [schema.documents.recurringDocumentId, schema.documents.recurringPeriod] })
+    .onConflictDoNothing({
+      target: [schema.documents.recurringDocumentId, schema.documents.recurringPeriod],
+      where: sql`${schema.documents.replacesDocumentId} is null`,
+    })
     .returning({ id: schema.documents.id });
   if (!created) return false;
   const rows = vorlage.amounts.filter((a) => a.net !== 0 || a.tax !== 0);

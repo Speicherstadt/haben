@@ -96,9 +96,11 @@ E-Mail, Telefon und Webseite haben je höchstens fünf Zeilen, ein Kontakt also 
 
 Je Zeile eine Adresse mit Zweck: **Allgemein**, **Angebote**, **Buchhaltung**, **Mahnungen** oder **E-Rechnung**.
 
-Der Versand nimmt die spezifischste Stufe mit Adressen, die allgemeineren bekommen dann keine Kopie: Rechnung an E-Rechnung, sonst Buchhaltung, sonst Allgemein; Mahnung und Ratenzahlung an Mahnungen, sonst Buchhaltung, sonst Allgemein; Angebot an den Ansprechpartner am Beleg, sonst Angebote, sonst Allgemein.
+Am [Sammelkontakt](rechnungen-fremdsystem-kunden.md#buchung-und-mahnung) zählen für Zahlungserinnerung, Mahnung und Ratenbrief nur die Angaben des Empfängers auf der Rechnung.
 
-Steht auf dem Beleg eine Adresse, die der Kontakt nicht mehr führt, geht sie mit; führt er sie, hat aber keine Stufe mit Adressen, geht sie bei Rechnung, Mahnung und Ratenzahlung mit, bei einem Angebot nie.
+Der Versand nimmt die spezifischste Stufe mit Adressen, die allgemeineren bekommen dann keine Kopie: Rechnung an E-Rechnung, sonst Buchhaltung, sonst Allgemein; Mahnung und Ratenzahlung an Mahnungen, sonst Buchhaltung, sonst Allgemein; Angebot und Auftragsbestätigung an den Ansprechpartner am Beleg, sonst Angebote, sonst Allgemein.
+
+Steht auf dem Beleg eine Adresse, die der Kontakt nicht mehr führt, geht sie mit; führt er sie, hat aber keine Stufe mit Adressen, geht sie bei Rechnung, Mahnung und Ratenzahlung mit, bei Angebot und Auftragsbestätigung nie.
 
 Für die E-Rechnung gilt die erste E-Rechnungs-Adresse als elektronische Adresse des Käufers (BT-49), ohne eine solche die erste Adresse; die Buchhaltung als Kontakt-E-Mail (BT-58), sonst Allgemein.
 

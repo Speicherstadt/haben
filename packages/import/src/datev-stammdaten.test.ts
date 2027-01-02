@@ -35,6 +35,12 @@ describe("isDatevStammdaten", () => {
 });
 
 describe("parseDatevStammdaten", () => {
+  it("lehnt eine Datei ab, die mitten in einem Umlaut aufhört (#4420)", () => {
+    const voll = utf8(row({ Konto: "70001", "Name (Adressattyp Unternehmen)": "Bürohaus Grü" }));
+    const abgebrochen = voll.slice(0, voll.lastIndexOf(0xc3) + 1);
+    expect(parseDatevStammdaten(abgebrochen)).toEqual({ ok: false, error: expect.stringContaining("mitten in einem Zeichen auf") });
+  });
+
   it("liest den GP-Stamm aus Buchhaltung 2.0 (UTF-8): zwei Kreditoren", () => {
     const { encoding, rows } = parsed(fixture("2.0"));
     expect(encoding).toBe("utf-8");

@@ -128,6 +128,6 @@ export function lstbAusdruckPdfData({ werte: w, angaben: { arbeitnehmer: n, arbe
   };
 }
 
-export function buildLstbAusdruckPdf(doc: LstbAusdruckDocument): Uint8Array {
+export function buildLstbAusdruckPdf(doc: LstbAusdruckDocument): Promise<Uint8Array> {
   return renderBlattPdf("lohnsteuerbescheinigung.typ", lstbAusdruckPdfData(doc), doc.heute, "Lohnsteuerbescheinigung", {});
 }

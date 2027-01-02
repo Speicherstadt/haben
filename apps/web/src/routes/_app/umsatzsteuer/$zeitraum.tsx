@@ -13,8 +13,10 @@ import {
 } from "@haben/core";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { EuSchwelleAbschnitt } from "../../../components/umsatzsteuer/EuSchwelleAbschnitt.tsx";
+import { DauerfristHinweis } from "../../../components/umsatzsteuer/DauerfristHinweis.tsx";
 import { FristenAbschnitt } from "../../../components/umsatzsteuer/FristenAbschnitt.tsx";
 import { useFristenOffen } from "../../../components/umsatzsteuer/use-fristen-offen.ts";
 import { VatStatus } from "../../../components/umsatzsteuer/VatStatus.tsx";
@@ -143,6 +145,11 @@ function VatPeriodPage() {
   const [vermerk, setVermerk] = useState<boolean | null>(null);
   // Ohne ERiC „Über ERiC senden“ (#2114): aus demselben Grund hier, sonst klappte er nach jedem „Nur prüfen“ wieder zu
   const [ericSenden, setEricSenden] = useState(false);
+  // Die Karte steht zugeklappt weit unten: erst aufklappen, dann bringt der Fokus sie ins Bild
+  const zumAntrag = () => {
+    flushSync(() => setFristenOffen(true));
+    document.getElementById("dauerfrist-heading")?.focus();
+  };
   // Zeiträume nach dem eingestellten Voranmeldungszeitraum, dazu der angezeigte, falls er nicht dazugehört
   const options = [...data.periods];
   if (!options.some((option) => periodKey(option) === key)) options.push(data.period);
@@ -168,6 +175,8 @@ function VatPeriodPage() {
       </div>
 
       <ZeitraumHinweise data={data} />
+      {/* key: Nach einem Wechsel der Abgabeart gilt die Meldung „nicht mehr vorschlagen“ nicht mehr */}
+      <DauerfristHinweis key={data.dauerfrist.frequency} overview={data.dauerfrist} kleinunternehmer={data.kleinunternehmer} onAntrag={zumAntrag} />
 
       {/* key: Formular bei Wechsel der Anmeldung (Berichtigung) und nach dem Speichern neu aufsetzen, auf die Millisekunde,
           damit auch zwei Speichervorgänge in derselben Sekunde es neu aufsetzen (#1804) */}

@@ -122,10 +122,10 @@ function fixture() {
       revenuePreviousMonth: 0,
       failedMails: [] as { kind: "rechnung" | "angebot"; id: string; number: string; customer: string; label: string; note: string; unresolved: boolean }[],
       undelivered: [] as {
-        kind: "rechnung" | "angebot";
+        kind: "rechnung" | "angebot" | "auftragsbestaetigung";
         id: string;
         number: string;
-        mail: "rechnung" | "mahnung" | "ratenzahlung" | "angebot";
+        mail: "rechnung" | "mahnung" | "ratenzahlung" | "angebot" | "auftragsbestaetigung";
         recipients: string[];
         reportedAt: Date;
       }[],
@@ -367,7 +367,7 @@ describe("Übersicht: geplanter Versand (#4062)", () => {
 });
 
 describe("Übersicht: unzustellbare Mails (#4222)", () => {
-  it("nennt Beleg, Empfänger und Tag und führt zur Karte „Per E-Mail“", () => {
+  it("nennt Beleg, Empfänger und Tag und führt zur Karte mit dem Versand", () => {
     const mail = {
       kind: "rechnung" as const,
       id: "r1",
@@ -381,19 +381,26 @@ describe("Übersicht: unzustellbare Mails (#4222)", () => {
       { ...mail, mail: "mahnung" },
       { ...mail, mail: "ratenzahlung" },
       { ...mail, mail: "angebot", kind: "angebot", id: "a1", number: "AN-2026-002" },
+      { ...mail, mail: "auftragsbestaetigung", kind: "auftragsbestaetigung", id: "b1", number: "AB-2026-003" },
+      // Auf Abruf (#4386) steht sie am Angebot
+      { ...mail, mail: "auftragsbestaetigung", kind: "angebot", id: "a2", number: "AN-2026-004" },
     ];
     const html = render();
-    expect(titel(html).slice(0, 4)).toEqual([
+    expect(titel(html).slice(0, 6)).toEqual([
       "Rechnung 2026-004 nicht zugestellt",
       "Mahnung zu 2026-004 nicht zugestellt",
       "Ratenzahlung zu 2026-004 nicht zugestellt",
       "Angebot AN-2026-002 nicht zugestellt",
+      "Auftragsbestätigung AB-2026-003 nicht zugestellt",
+      "Auftragsbestätigung AN-2026-004 nicht zugestellt",
     ]);
     expect(aufgabe(html, "Rechnung 2026-004 nicht zugestellt")).toEqual({
       href: "/rechnungen/r1#mail-heading",
       detail: "Nicht erreicht: a@kunde.example, b@kunde.example, Zustellbericht vom 28.12.2026",
     });
     expect(aufgabe(html, "Angebot AN-2026-002 nicht zugestellt")!.href).toBe("/angebote/a1#mail-heading");
+    expect(aufgabe(html, "Auftragsbestätigung AB-2026-003 nicht zugestellt")!.href).toBe("/auftragsbestaetigungen/b1#mail-heading");
+    expect(aufgabe(html, "Auftragsbestätigung AN-2026-004 nicht zugestellt")!.href).toBe("/angebote/a2#mail-heading");
   });
 });
 
@@ -403,7 +410,7 @@ describe("Übersicht: offene Belege (#3401)", () => {
     const html = render();
     expect(aufgabe(html, "3 Belege zu prüfen")).toEqual({ href: "/belege?status=pruefen", detail: "Noch nicht gebucht" });
     expect(html).toContain(
-      '<span class="todo-dot" style="background:var(--muted);"></span><span class="todo-body"><span class="todo-title">3 Belege zu prüfen</span>',
+      '<span class="todo-dot" style="background:var(--text-subtle);"></span><span class="todo-body"><span class="todo-title">3 Belege zu prüfen</span>',
     );
     expect(html).toMatch(/3 Belege zu prüfen<\/span>(?:(?!<\/a>).)*?<span class="todo-action">Öffnen<\/span>/);
   });
@@ -544,7 +551,7 @@ describe("Übersicht: überfällige Voranmeldung", () => {
   it("die Karte zur Zahllast sagt „überfällig“ in der Farbe der Warnung", () => {
     data.dueDate = inTagen(-1);
     data.invoices.openCount = 1;
-    expect(render()).toContain(`<div class="small" style="color:var(--warn-ink);">Voranmeldung überfällig seit ${formatDayMonth(inTagen(-1))}</div>`);
+    expect(render()).toContain(`<div class="small" style="color:var(--warning-text);">Voranmeldung überfällig seit ${formatDayMonth(inTagen(-1))}</div>`);
   });
 
   // Eine Berichtigung (§ 153 AO) ist ein neuer Entwurf im schon abgegebenen Zeitraum (vat.ts: berichtigt, correctsId);
@@ -556,7 +563,7 @@ describe("Übersicht: überfällige Voranmeldung", () => {
     const html = render();
     expect(aufgabe(html, "Voranmeldung Oktober 2026 senden")?.detail).not.toMatch(/Überfällig/);
     expect(html).not.toMatch(/Voranmeldung überfällig/);
-    expect(html).not.toContain("color:var(--warn-ink);");
+    expect(html).not.toContain("color:var(--warning-text);");
   });
 
   it("am Tag der Frist und davor bleibt es bei „fällig“", () => {
@@ -564,7 +571,7 @@ describe("Übersicht: überfällige Voranmeldung", () => {
     data.invoices.openCount = 1;
     const html = render();
     expect(aufgabe(html, "Voranmeldung Oktober 2026 senden")?.detail).toBe(`Fällig ${formatLongDate(germanDay())}`);
-    expect(html).toContain(`<div class="small" style="color:var(--muted);">Voranmeldung fällig ${formatDate(germanDay())}</div>`);
+    expect(html).toContain(`<div class="small" style="color:var(--text-subtle);">Voranmeldung fällig ${formatDate(germanDay())}</div>`);
   });
 });
 

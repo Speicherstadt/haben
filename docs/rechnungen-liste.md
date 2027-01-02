@@ -10,7 +10,7 @@ Unter **Rechnungen** findest du alle Rechnungen mit ihrem Status, vom Entwurf bi
 
 ## Die Liste
 
-Sie zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete.
+Sie zeigt Nummer, Kunde, Datum, Bruttobetrag und Status, neueste zuerst; ein Klick öffnet PDF, Angaben und Zahlungen. Überfällige Rechnungen sind farbig hinterlegt, ✉ markiert per E-Mail versendete, ein Papierflieger [als versendet markierte](rechnungen-versenden.md#anders-versendet).
 
 - **Suchfeld:** filtert nach Nummer, Kunde, Bestell- und Auftragsnummer und Betrag, ab drei Zeichen auch nach [Positionen und Texten](suche.md#was-sie-findet).
 - **Viele Rechnungen:** Die Liste zeigt höchstens 500 Rechnungen; Suche, Filter und die Zahlen darüber gelten trotzdem für alle.
@@ -30,7 +30,7 @@ Kann der Browser Dateien teilen, steht bei festgeschriebenen Rechnungen auch [Te
 Wähle ein Jahr, Quartal, einen Monat oder einen eigenen **Zeitraum** nach Rechnungsdatum. Bei Entwürfen zählt das eingetragene Datum. Beim Neuladen, Zurückgehen und Teilen der Adresse bleiben die Filter erhalten. **Filter zurücksetzen** löscht auch die Suche.
 
 - **Offen** umfasst auch teilbezahlte und überfällige Rechnungen.
-- **Erledigt** zeigt bezahlte, ausgebuchte und stornierte Rechnungen.
+- **Erledigt** zeigt bezahlte, ausgebuchte, stornierte und aufgehobene Rechnungen.
 - **Alle:** Stornorechnungen und Korrekturen siehst du nur hier.
 - **Überfällig:** Die Zahl dabei berücksichtigt Zeitraum, Suche und Markenprofil.
 
@@ -49,6 +49,7 @@ Den Status leitet Haben aus den Zuordnungen im Bankabgleich und den Bareinnahmen
 | Ausgebucht | Erledigt, mit einem Forderungsausfall (siehe [Ausbuchen](rechnungen-ausbuchen.md#rest-ausbuchen)). | als Forderungsausfall |
 | Überfällig | Fälligkeit überschritten und noch etwas offen. | seit wie vielen Tagen, bei Teilzahlung mit dem offenen Rest |
 | Storniert | Zu dieser Rechnung gibt es eine festgeschriebene Stornorechnung. | Nummer der Stornorechnung |
+| Aufgehoben | Die Korrekturen einer [übernommenen](rechnungen-fremdsystem.md) Rechnung heben sie auf und sind mit ihr [verrechnet](rechnungen-fremdsystem-storno.md#korrektur-die-den-rest-aufhebt). | Nummer der letzten Korrektur |
 | Storno | Die Stornorechnung selbst. | Nummer der stornierten Rechnung |
 | Korrektur | Eine Rechnungskorrektur. | Nummer der korrigierten Rechnung |
 
@@ -110,4 +111,4 @@ Auch eine stornierte Rechnung und ein Entwurf lassen sich kopieren, Storno, Korr
 - **Nicht teilbar:** Entwürfe, und eine Mahnung, solange die Rechnung [vom Mahnen ausgenommen](rechnungen-mahnen.md#vom-mahnen-ausnehmen) ist.
 - **Fehlt der Punkt**, kann dein Browser keine Dateien teilen, etwa Firefox am Rechner und unter Android. Außerdem braucht es HTTPS.
 
-Haben erfährt nicht, an wen du teilst und ob es ankommt. Die Rechnung gilt danach nicht als versendet, und unter [Per E-Mail](rechnungen-versenden.md#per-e-mail-versenden) steht nichts davon.
+Haben erfährt nicht, an wen du teilst und ob es ankommt. Die Rechnung gilt danach nicht als versendet; das trägst du mit [Als versendet markieren](rechnungen-versenden.md#anders-versendet) nach.

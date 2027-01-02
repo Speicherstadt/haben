@@ -63,6 +63,7 @@ export interface Message {
   invoiceId?: string;
   dunningId?: string;
   quoteId?: string;
+  orderConfirmationId?: string;
   contactId?: string;
 }
 
@@ -177,6 +178,7 @@ async function protokollieren(
       invoiceId: message.invoiceId ?? null,
       dunningId: message.dunningId ?? null,
       quoteId: message.quoteId ?? null,
+      orderConfirmationId: message.orderConfirmationId ?? null,
       contactId: message.contactId ?? null,
       attachments: (message.attachments ?? []).map((a) => a.filename),
     });

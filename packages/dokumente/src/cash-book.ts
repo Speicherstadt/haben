@@ -93,6 +93,6 @@ export function cashBookPdfData(report: CashBookReport) {
   };
 }
 
-export function buildCashBookPdf(report: CashBookReport): Uint8Array {
+export function buildCashBookPdf(report: CashBookReport): Promise<Uint8Array> {
   return renderBlattPdf("kassenbuch.typ", cashBookPdfData(report), report.stand, "Kassenbuch", {});
 }

@@ -19,6 +19,7 @@ import {
   parsePeriodKey,
   periodKey,
   periodLabel,
+  sondervorauszahlungEingetragen,
   sondervorauszahlungTermin,
   ustErklaerungGeschuldet,
   zaehlendeZeitraeume,
@@ -115,7 +116,7 @@ export function sondervorauszahlungFristen(c: Kontext, frequencies: Frequencies,
     const termin = sondervorauszahlungTermin(frequencies, year, c.bundesland, c.company.foundedOn, dauerfristFromMonth(dauerfrist, year));
     if (!termin || periodKey(termin.zeitraum) < ab || !dauerfristActive(dauerfrist, year)) continue;
     const datum = termin.datum;
-    const erledigt = dauerfrist.some((d) => d.year === year && d.active && d.sondervorauszahlung !== null);
+    const erledigt = sondervorauszahlungEingetragen(dauerfrist, year);
     if (!c.relevant(datum, !erledigt)) continue;
     fristen.push({
       id: `svz-${year}`,

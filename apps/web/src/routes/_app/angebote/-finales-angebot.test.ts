@@ -183,3 +183,42 @@ it("zeigt „Nachfassen“ nur, solange es geht, und nennt nachgefasste Mails im
   expect(seite({ ...offen, mails: [{ ...mail, id: "m2", kind: "nachfassen" }, mail] })).toMatch(/Nachgefasst.*Gesendet/s);
   expect(seite({ ...offen, mails: [{ ...mail, kind: "nachfassen", ok: false, error: "Postfach voll" }] })).toMatch(/Postfach voll.*Fehlgeschlagen/s);
 });
+
+describe("Auftragsbestätigung auf Abruf per E-Mail (#4386)", () => {
+  const quote = { ...angebot, einmaligGewaehlt: true };
+  const mail = { id: "m1", recipient: "einkauf@nordwerk.example", ok: true, error: null, attachments: [], createdAt: "2026-10-01" };
+  const knopf = /<button[^>]*>Auftragsbestätigung senden<\/button>/;
+
+  it("bietet das angenommene Angebot an, ohne den Versand mit dem des Angebots zu verwechseln", () => {
+    // Nach der Zusage ist die Bestätigung der nächste Schritt
+    expect(seite({ quote })).toMatch(/>Auftragsbestätigung senden<\/button><button[^>]*>Angebot senden<\/button>/);
+    const gesendet = seite({ quote, mails: [{ ...mail, kind: "auftragsbestaetigung" }] });
+    expect(gesendet).toContain("Auftragsbestätigung an einkauf@nordwerk.example");
+    expect(gesendet).toMatch(/>Auftragsbestätigung erneut senden<\/button><button[^>]*>Angebot senden<\/button>/);
+    // Neben ihr nennt „Erneut senden“, was hinausgeht
+    expect(seite({ quote, mails: [{ ...mail, kind: "angebot" }] })).toMatch(
+      />Auftragsbestätigung senden<\/button><button[^>]*>Angebot erneut senden<\/button>/,
+    );
+  });
+
+  it("nennt im Verlauf, wo die gesendete Mail liegt: Das PDF auf Abruf hebt Haben nicht auf", () => {
+    const abgelegt = seite({ quote, mails: [{ ...mail, kind: "auftragsbestaetigung", sentFolder: "Gesendet", sentFolderError: null }] });
+    expect(abgelegt).toContain("abgelegt in „Gesendet“");
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["das Angebot offen ist", { quote: { ...quote, decision: null } }],
+    ["das Angebot abgelehnt ist", { quote: { ...quote, decision: "abgelehnt" } }],
+    ["es ersetzt ist", { quote: { ...quote, replacedBy: "AN-2026-001-R2" } }],
+    ["nur laufende Positionen gewählt sind", { quote: { ...quote, einmaligGewaehlt: false } }],
+    ["schon eine festgeschrieben ist: Die geht von ihrer eigenen Seite hinaus", { quote, orderConfirmations: [{ id: "b1" }] }],
+  ])("fehlt, wenn %s", (_fall, felder) => {
+    expect(seite(felder)).not.toMatch(knopf);
+  });
+
+  it("fehlt bei ausgeblendeten Auftragsbestätigungen", () => {
+    ausgeblendet.add("/auftragsbestaetigungen");
+    expect(seite({ quote })).not.toMatch(knopf);
+    ausgeblendet.clear();
+  });
+});

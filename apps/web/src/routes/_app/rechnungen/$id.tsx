@@ -104,6 +104,7 @@ function draftInitial(data: Detail, invoice: Detail["invoice"]): InvoiceEditorPr
     letterheadProfileId: invoice.letterheadProfileId,
     factoring: invoice.factoring,
     issueDate: invoice.issueDate,
+    dateOnFinalize: invoice.dateOnFinalize ?? false,
     serviceFrom: invoice.serviceFrom,
     serviceTo: invoice.serviceTo,
     paymentTermDays: invoice.paymentTermDays,

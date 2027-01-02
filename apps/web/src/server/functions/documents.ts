@@ -77,11 +77,14 @@ import {
   saveExtractionLimits,
   setExtractionPaused,
 } from "../modules/stammdaten/index.ts";
-import { documentPageAssets, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { datumsfrage } from "../../lib/datumspruefung.ts";
+import { belegZustand } from "../../lib/belegliste.ts";
+import { datumsstand, documentPageAssets, buchungenZu } from "../modules/buchhaltung/index.ts";
+import { mitVoranmeldungFrage } from "../modules/umsatzsteuer/index.ts";
 import { db } from "../db/index.ts";
 import { UserError } from "../errors.ts";
 import { today } from "../today.ts";
-import { detailId, textSucheSchema } from "./schemas.ts";
+import { detailId, textSucheSchema, voranmeldungenSchema } from "./schemas.ts";
 import { beleglisteSchema } from "../../lib/belegliste.ts";
 import { categoryOptions } from "./category-options.ts";
 import { inBackground } from "./hintergrund.ts";
@@ -92,8 +95,10 @@ export const getDocuments = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const inhaber = context.user.role === "inhaber";
     const inbox = inhaber ? await loadInboxSettings() : null;
+    const [liste, stand] = await Promise.all([belegliste(data, (await loadCompany()).kontenrahmen), datumsstand()]);
     return {
-      ...(await belegliste(data, (await loadCompany()).kontenrahmen)),
+      ...liste,
+      documents: liste.documents.map((doc) => ({ ...doc, datumPruefen: belegZustand(doc) === "neu" && !!datumsfrage(doc.documentDate, stand) })),
       aiAvailable: await extractionAvailable(),
       queue: await queueOverview(),
       inbox: inbox?.enabled ? { username: inbox.username, folder: inbox.folder, lastRunAt: inbox.lastRunAt, lastError: inbox.lastError } : null,
@@ -114,8 +119,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const result = await getDocument(data);
     if (!result) throw notFound();
-    const company = await loadCompany();
-    const stand = await kleinunternehmerStand();
+    const [company, stand] = await Promise.all([loadCompany(), kleinunternehmerStand()]);
     const { extraction, ...document } = result.document;
     const vorlage = await detailVorlage(data, result.document, extraction);
     const { cancellation, reentryId } = await documentCancellation(data);
@@ -123,6 +127,7 @@ export const getDocumentDetail = createServerFn({ method: "GET" })
     const betriebe = result.document.lockedAt ? null : await betriebeDerPositionen(db, result.positionen, company);
     return {
       document,
+      datumsstand: vorlage.zustand === "neu" || vorlage.zustand === "wartend" ? await datumsstand() : null,
       ...vorlage,
       // Laut KI gar kein Beleg (#2353), aus der Rohantwort, die auf dem Server bleibt
       ...(await belegErkennung(data)),
@@ -265,20 +270,24 @@ export const previewDocumentBooking = createServerFn({ method: "POST" })
 
 export const bookDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(z.object({ id: z.uuid(), version: z.iso.datetime(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }))
-  .handler(async ({ data, context }) => {
-    await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber, version: data.version });
-    return { ok: true };
-  });
+  .validator(z.object({ id: z.uuid(), version: z.iso.datetime(), gbrPartnerNumber: gbrPartnerNumberSchema.optional() }).and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookDocument(context.user.id, data.id, { gbrPartnerNumber: data.gbrPartnerNumber, version: data.version });
+      return { ok: true };
+    }),
+  );
 
 /** Buchen und dem gewählten Bankumsatz zuordnen, in einer Transaktion (#3876) */
 export const bookDocumentWithTransactionFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(belegMitUmsatzSchema)
-  .handler(async ({ data, context }) => {
-    await bookDocumentWithTransaction(context.user.id, data);
-    return { ok: true };
-  });
+  .validator(belegMitUmsatzSchema.and(voranmeldungenSchema))
+  .handler(({ data, context }) =>
+    mitVoranmeldungFrage(data.voranmeldungen, async () => {
+      await bookDocumentWithTransaction(context.user.id, data);
+      return { ok: true };
+    }),
+  );
 
 export const deleteDocumentFn = createServerFn({ method: "POST" })
   .middleware([authMiddleware])

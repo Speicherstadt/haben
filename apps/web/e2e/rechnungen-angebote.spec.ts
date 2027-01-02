@@ -193,6 +193,9 @@ test("Lieferscheine zur Auftragsbestätigung: eigene Nummer, Restmenge, Übermen
   await page.getByRole("link", { name: /^AB-\d{4}-001(?!\d)/ }).click();
   await page.waitForURL(/auftragsbestaetigungen\/[0-9a-f-]{36}$/);
   const bestaetigung = new URL(page.url()).pathname;
+  // Das gespeicherte PDF steht auf der Seite; den Rahmen mit und ohne PDF-Anzeige prüft rechnungen-editor.spec.ts (#2113)
+  const pdfOeffnen = page.getByRole("region", { name: "PDF" }).getByRole("link", { name: "PDF öffnen" });
+  await expect(pdfOeffnen).toHaveAttribute("href", bestaetigung.replace("/auftragsbestaetigungen/", "/api/auftragsbestaetigung/"));
   const karte = page.getByRole("region", { name: "Lieferscheine" });
   await expect(karte).toContainText("Noch kein Lieferschein");
   // Lieferstand je Position und für die ganze Bestätigung (#2712)
@@ -420,12 +423,16 @@ test("Freier Lieferschein ohne Auftragsbestätigung: eingetippter Empfänger ode
   const fusstext = entwurf.getByLabel("Fußtext unter den Positionen");
   if (!(await fusstext.isVisible())) await entwurf.getByRole("button", { name: "Fußtext hinzufügen" }).click();
   await fusstext.fill("Bitte nach dem Test zurücksenden.");
+  const kopftext = entwurf.getByLabel("Kopftext über den Positionen");
+  if (!(await kopftext.isVisible())) await entwurf.getByRole("button", { name: "Kopftext hinzufügen" }).click();
+  await kopftext.fill("Ihr Abruf 4711");
   await page.getByRole("button", { name: "Entwurf speichern" }).click();
   await expect(page.getByText("Entwurf gespeichert.")).toBeVisible();
   await gehe(page, new URL(page.url()).pathname);
   await expect(entwurf.getByLabel("Ort", { exact: true })).toHaveValue("Hannover");
   await expect(entwurf.getByLabel("Beschreibung zu Position 1 (optional)")).toHaveValue("Seriennummer 4711\nRückgabe bis Monatsende");
   await expect(fusstext).toHaveValue("Bitte nach dem Test zurücksenden.");
+  await expect(kopftext).toHaveValue("Ihr Abruf 4711");
   const pdf = await page.request.get(`${new URL(page.url()).pathname.replace("/lieferscheine/", "/api/dokument/lieferschein/")}`);
   expect(pdf.headers()["content-type"]).toBe("application/pdf");
   await ohneAxeVerstoesse(page, [new URL(page.url()).pathname]);
@@ -1062,6 +1069,35 @@ test("Auftragsbestätigung mit Teilmengen: 5 und dann 15 von 20 (#3182)", async 
   await page.waitForURL(/\/auftragsbestaetigungen(?:\?|$)/);
   await gehe(page, angebotUrl);
   await expect(page.getByRole("region", { name: "Auftragsbestätigungen zu diesem Angebot" }).getByRole("link")).toHaveCount(2);
+});
+
+test("Schlussrechnung aus der Abschlagsrechnung: Positionen und Rabatt kommen aus dem Angebot (#4495)", async () => {
+  await go("/angebote/neu");
+  await kundeWaehlen(page);
+  await bezeichnungFeld(page, 1).fill("Website gesamt");
+  await page.getByLabel("Menge Position 1").fill("1");
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("1200");
+  await gesamtrabattEintragen(page, "10 %");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await page.waitForURL(/angebote\/[0-9a-f-]{36}$/);
+  await warteAufSeite(page);
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+  const antwort = page.getByRole("region", { name: /Antwort des Kunden/ });
+  await expect(antwort).toContainText("Offen", { timeout: 30_000 });
+
+  await antwort.getByRole("button", { name: "Abschlagsrechnung erstellen" }).click();
+  await page.waitForURL(/rechnungen\/[0-9a-f-]{36}$/);
+  await page.getByLabel(/Einzelpreis (?:netto |brutto )?Position 1/).fill("300");
+  await page.getByRole("button", { name: "Festschreiben" }).click();
+  await bestaetigen(page, "Festschreiben");
+
+  await page.getByRole("button", { name: "Schlussrechnung erstellen" }).click({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /^Schlussrechnung /, level: 1 })).toBeVisible();
+  await expect(bezeichnungFeld(page, 1)).toHaveValue("Website gesamt");
+  // 1.200 € − 10 % = 1.080 € netto, abzüglich 300 € Abschlag, zuzüglich 19 %
+  await expect(page.getByRole("checkbox", { name: /^Abschlagsrechnung / })).toBeChecked();
+  await expect(page.getByRole("row", { name: /^Gesamtbetrag\s+928,20/ })).toBeVisible();
 });
 
 test("Keine Fehler im Browser", async () => {

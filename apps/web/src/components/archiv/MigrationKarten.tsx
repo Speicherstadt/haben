@@ -123,7 +123,7 @@ function lexofficeSchritte(data: MigrationData, weg: ApiWeg | null, onWeg: (weg:
         hinweis={{
           offen: "Die Antwort entscheidet, wie Haben Kontakte, Rechnungen und Belege holt. Ohne Tarif XL geht es über die Web-Oberfläche.",
           api: "Haben holt alles über die Schnittstelle, mit einem Schlüssel aus Lexware Office.",
-          ohne: "Ein Skript sichert dieselben Daten aus der Web-Oberfläche von Lexware Office, in jedem Tarif.",
+          ohne: "Ein Skript sichert die Daten aus der Web-Oberfläche von Lexware Office, in jedem Tarif, aber ohne Serienvorlagen.",
         }}
       />
     ),

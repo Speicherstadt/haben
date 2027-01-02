@@ -237,6 +237,8 @@ export interface Letterhead {
    * der Belegart aus demselben Profil (withCustomLayout in apps/web).
    */
   profil?: string;
+  /** Zweiter Versuch, wenn eine Glyphe fehlt: Texte, die niemand mehr ändern kann, mit □ statt des Zeichens (ersatzzeichen.ts) */
+  ersatzzeichen?: boolean;
 }
 
 /** Was eine Vorlage zum Setzen bekommt; data ist schon mit dem Briefkopf ergänzt (templateInputs) */

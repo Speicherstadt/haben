@@ -213,7 +213,7 @@ export {
   saveBackground,
 } from "./background.ts";
 export { mitBriefpapier } from "./briefpapier.ts";
-export { customLayoutJob, dataForVersion, layoutRenderer } from "./layout-renderer.ts";
+export { customLayoutJob, dataForVersion, layoutRenderer, vorschauGrund } from "./layout-renderer.ts";
 export { rendererFor } from "./layout-pakete.ts";
 export { typstMeldung } from "./layout-pruefung.ts";
 export {
@@ -229,9 +229,9 @@ export {
   renameLayout,
   replaceLayoutSource,
 } from "./layouts.ts";
-export { customLayoutFor, LayoutRenderError, mitEigenemLayout, mitEingebautemLayout, withCustomLayout } from "./layout-setzen.ts";
+export { customLayoutFor, LayoutRenderError, mitEigenemLayout, mitEingebautemLayout, mitErsatzversuch, withCustomLayout } from "./layout-setzen.ts";
 export { layoutChoice, layoutOverview, layoutSource, listLayouts } from "./layout-liste.ts";
-export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering } from "./customer-numbers.ts";
+export { CustomerNumberError, customerNumbering, highestCustomerNumber, saveCustomerNumbering, takeCustomerNumber } from "./customer-numbers.ts";
 export {
   naechstePersonenkonten,
   personenkontoBelegtVon,

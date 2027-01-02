@@ -22,6 +22,7 @@ import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { loadOwnAccountParents } from "../eigene-konten/index.ts";
+import { prepareCostCenterCodes } from "../kostenstellen/index.ts";
 import { gbrPartnerNumberSchema, gbrPartnerWahl, gbrPrivatZeilen, kleinunternehmerHistory, wirtschaftsjahrEinstellung } from "../stammdaten/index.ts";
 import { formatDate } from "../../../lib/format.ts";
 import { today } from "../../today.ts";
@@ -56,6 +57,9 @@ export const manualEntrySchema = z.object({
           .enum(Object.keys(FREIE_STEUERSCHLUESSEL) as [FreierSteuerschluessel, ...FreierSteuerschluessel[]])
           .nullable()
           .default(null),
+        /** Kostenstellen der Zeile (#4521), freiwillig */
+        kost1Id: z.uuid().nullish(),
+        kost2Id: z.uuid().nullish(),
       }),
     )
     .min(2)
@@ -92,18 +96,20 @@ export async function createManualEntry(actor: string, input: ManualEntryInput, 
     }
     const eigene = await loadOwnAccountParents(books.kontenrahmen, tx);
     const karte = await karteAufAbrechnung(tx);
-    const issues = manualPostingIssues(parsed.lines, books.kontenrahmen, books.rechtsform, parsed.kind, gewinnermittlung, karte, eigene);
+    const kennungen = await prepareCostCenterCodes(tx, parsed.lines);
+    const eingabe = parsed.lines.map((l) => ({ ...l, ...kennungen(l) }));
+    const issues = manualPostingIssues(eingabe, books.kontenrahmen, books.rechtsform, parsed.kind, gewinnermittlung, karte, eigene);
     if (parsed.kind === "eroeffnung") issues.push(...(await openingIssues(tx, parsed.date, books.wirtschaftsjahrBeginn)));
-    const mitSchluessel = parsed.lines.some((l) => l.taxCode);
+    const mitSchluessel = eingabe.some((l) => l.taxCode);
     if (!bilanz || mitSchluessel) {
       const kleinunternehmer = (await kleinunternehmerHistory(tx))(parsed.date);
       issues.push(
-        ...freieBuchungIssues(parsed.lines, { kontenrahmen: books.kontenrahmen, rechtsform: books.rechtsform, gewinnermittlung, kleinunternehmer, eigene }),
+        ...freieBuchungIssues(eingabe, { kontenrahmen: books.kontenrahmen, rechtsform: books.rechtsform, gewinnermittlung, kleinunternehmer, eigene }),
       );
       if (await periodReported(tx, parsed.date)) issues.push("Der Zeitraum des Datums ist schon gemeldet; die Buchung gehört in den laufenden Zeitraum");
     }
     if (issues.length > 0) throw new ManualEntryError(`${issues.join(". ")}.`);
-    const lines = mitSchluessel ? freieBuchungPosting(parsed.lines, books.kontenrahmen) : manualPosting(parsed.lines);
+    const lines = mitSchluessel ? freieBuchungPosting(eingabe, books.kontenrahmen) : manualPosting(eingabe);
     return post(tx, books, {
       date: parsed.date,
       description: parsed.description,

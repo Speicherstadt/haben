@@ -22,7 +22,7 @@ Ein Klick auf einen Zeitraum zeigt seine Posten mit Sicherheit und Link zur Quel
 
 ## Kontostand am Start
 
-**Start** ist die Summe der Kontostände aus dem letzten Kontoauszug oder Abruf. Es zählen:
+**Start** ist die Summe der Kontostände aus dem letzten Kontoauszug oder Abruf; nennt der keinen, gilt der [letzte Kontostand der Bank](bank-konten.md) plus die Umsätze danach. Es zählen:
 
 - Geschäfts-, Steuer- und Zahlungsdienstleisterkonten,
 - [Kreditkarten](bank-kreditkarte.md) (ihr Saldo, meist eine Schuld).
@@ -33,6 +33,7 @@ Ein Hinweis oben nennt:
 
 - Konten ohne Saldo, etwa aus Dateien ohne Kontostand,
 - Stände, die älter als drei Tage sind,
+- Konten, deren letzter Import [keinen Kontostand nennt](bank-konten.md): von wann der Stand der Bank ist, bis wann Haben die Umsätze danach eingerechnet hat und ob ein Auszug fehlt,
 - Zahlungsdienstleister ohne Anfangsbestand,
 - noch nicht zugeordnete Umsätze: Deren Rechnung oder Beleg steht sonst noch als offen in der Vorschau.
 

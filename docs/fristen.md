@@ -107,7 +107,7 @@ Die Angaben sind freiwillig; Mindestlaufzeit und Kündigungsfrist gehören zusam
 - **Abhaken** kannst du an der Vorlage unter **Kündigung**, ob du gekündigt hast oder der Vertrag weiterlaufen soll.
 
     Haben erinnert dann bis zur nächsten Laufzeit nicht mehr; unter **Fristen** steht der Vertrag bis zum Kündigungstag als „Abgehakt“. **Wieder öffnen** nimmt den Haken zurück.
-- **Gekündigt?** Dann setze beim Abhaken auch das Häkchen: Das Vertragsende wird zugleich das Ende des Dauerbelegs bzw. „Letzte Rechnung bis“, und die Frist entfällt. Dieses Ende änderst du danach nur an der Vorlage selbst, nicht mit **Wieder öffnen**.
+- **Gekündigt?** Dann setze beim Abhaken auch das Häkchen: Das Vertragsende wird zugleich das Ende des Dauerbelegs bzw. „Letzte Rechnung bis“, und die Frist entfällt. Mit **Vergangener Zeitraum** steht dort der Tag der Rechnung über den letzten Zeitraum, auch wenn er nach dem Vertragsende liegt. Dieses Ende änderst du danach nur an der Vorlage selbst, nicht mit **Wieder öffnen**.
 - **Welche Verträge:** auch pausierte Dauerbelege, denn ihr Vertrag läuft weiter; nur unter **Verträge** fehlen sie. Beendete und inaktive Vorlagen fehlen, ebenso solche, die spätestens mit der Laufzeit enden.
 
 Ob eine Klausel wirksam ist und in welcher Form du kündigen musst, prüft Haben nicht.
@@ -130,6 +130,8 @@ Haben schickt Erinnerungen über deinen [E-Mail-Zugang](einrichtung-email.md) od
 - sieben Tage und einen Tag vor einer offenen Frist. Mit eigenem Zugang wählst du die Tage selbst (14, 7, 3 oder 1 Tag vorher oder am Fälligkeitstag),
 - einmal, wenn eine Frist überfällig ist, außer bei Einspruchsfristen und reinen Hinweisen wie den Vorauszahlungen,
 - morgens nach 7 Uhr (Berliner Zeit) mit dem stündlichen Hintergrundjob, mehrere Fristen in einer Mail, [Vertragsfristen](#vertragsfristen) in einem eigenen Abschnitt.
+
+Auch ohne anstehende Frist erinnert dich Haben einmal im Jahr, wenn die Vorjahressteuer für [monatliche Voranmeldungen](umsatzsteuer-zeitraum.md#was-die-einstellung-bewirkt) spricht und du einen anderen Zeitraum übernommen hast.
 
 Unter **Zu überweisen** stehen [Eingangsbelege, deren Skonto bald abläuft oder die bald fällig oder überfällig sind,](belege-ueberweisen.md#erinnerung-an-skonto-und-fälligkeit) mit Lieferant, Betrag und Link, je Beleg einmal pro Anlass, auch wenn gerade keine Frist ansteht. Die gewählten Erinnerungstage gelten dafür nicht. Im [Kalender-Abo](#kalender-abo) stehen sie nicht.
 

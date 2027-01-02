@@ -35,6 +35,7 @@ import {
   ladeSelbstGeschuldet,
   loadFrequencies,
   meinElsterUstvaWerte,
+  monatswechselHinweis,
   periodProblem,
   saveDauerfrist,
   saveFrequency,
@@ -175,14 +176,15 @@ export const getOverview = createServerFn({ method: "GET" })
       mitFrueheren: await hatSteuerkonto(),
     });
     const last = lastMonthOfPeriod(period);
-    const [company, certificate, recent] = await Promise.all([loadCompany(), loadActiveCertificate(), recentSentReturns(3)]);
+    const [company, certificate, recent, settings] = await Promise.all([loadCompany(), loadActiveCertificate(), recentSentReturns(3), loadFrequencies()]);
     return {
       period,
       computedKz83,
       kleinunternehmerStand: company.kleinunternehmer ? await kleinunternehmerStand(today(now), company.foundedOn) : null,
       euSchwelle: company.kleinunternehmer ? null : await euSchwelleLaufendesJahr(today(now)),
       /** Laufender Zeitraum, dessen Seite die Umsätze an Privatkunden im EU-Ausland zeigt */
-      laufenderZeitraum: laufenderZeitraum(await loadFrequencies(), currentMonth(now)),
+      laufenderZeitraum: laufenderZeitraum(settings, currentMonth(now)),
+      monatswechsel: await monatswechselHinweis(today(now), company, settings),
       /** Geldtransit ohne Gegenseite (Saldo von 1360 bzw. 1460) */
       transit: await transitBalance(),
       vatPaid,

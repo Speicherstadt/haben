@@ -1,3 +1,5 @@
+import { datumsfrage } from "../../../lib/datumspruefung.ts";
+import { datumsstand } from "../buchhaltung/index.ts";
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { reportInternalError, userMessage } from "../../errors.ts";
@@ -12,6 +14,7 @@ import { adresseVomBeleg, customerEmail, rechnungsEmpfaenger } from "./mail-empf
 import { nachfolgeKaeufer } from "./beleg-kaeufer.ts";
 import { belegVersand } from "./mail-vorlagen.ts";
 import { getInvoice, type Invoice } from "./invoices.ts";
+import { manualDispatchesFor } from "./manual-dispatch.ts";
 import type { UmsatzStand } from "./umsatzgrenze.ts";
 
 /*
@@ -73,7 +76,8 @@ async function sentByMail(id: string): Promise<boolean> {
 }
 
 async function sendUnlessSent(actor: string, id: string, anhaenge: boolean): Promise<Versand> {
-  if (await sentByMail(id)) return { status: "schon_gesendet" };
+  // Von Hand als versendet markiert (#4488) heißt: schon beim Kunden, eine Mail käme doppelt
+  if ((await sentByMail(id)) || (await manualDispatchesFor([id])).has(id)) return { status: "schon_gesendet" };
   // Während des Wartens kann jemand die Rechnung in Haben storniert haben
   const now = await getInvoice(id);
   if (now && storniert(now.correctedBy)) return { status: "fehlgeschlagen", fehler: "Die Rechnung wurde inzwischen storniert. Keine Mail gesendet." };
@@ -101,6 +105,8 @@ async function draftProblem(invoice: Invoice, { senden, anhaenge = false, auchUn
   }
   const issues = await finalizeIssues(invoice.id);
   if (issues.length > 0) return refused("unprocessable", `Noch nicht bereit: ${issues.join(", ")}.`, issues);
+  const frage = datumsfrage(invoice.issueDate, await datumsstand());
+  if (frage) return refused("unprocessable", `${frage} Prüfe den Entwurf und schreibe ihn in Haben fest.`);
   const problem = senden ? await mailProblem(invoice, anhaenge) : null;
   return problem ? refused("unprocessable", `${problem} Nichts festgeschrieben.`) : null;
 }
@@ -135,7 +141,7 @@ type Optionen = { source: string; senden: boolean; anhaenge?: boolean; umsatzSta
 
 /**
  * Schreibt den Entwurf fest und versendet ihn auf Wunsch. Idempotent: Eine schon festgeschriebene Rechnung kommt
- * unverändert zurück; mit `senden` geht sie nur dann per E-Mail, wenn sie noch nie erfolgreich gegangen ist.
+ * unverändert zurück; mit `senden` geht sie nur dann per E-Mail, wenn sie noch nie erfolgreich gegangen und nicht als versendet markiert ist.
  */
 export async function finalizeExternalDraft(actor: string, id: string, optionen: Optionen): Promise<ExternalFinalizeResult> {
   return attempt(actor, id, optionen, 1);

@@ -88,7 +88,29 @@ lieferscheine/           Nur wenn vorhanden: festgeschriebene Lieferscheine als
 belege/                  Eingangsrechnungen und Quittungen als Originaldatei,
                          Name: Datum_Lieferant_Kurz-ID; belege.csv mit Beträgen je
                          Steuersatz, Status, Storno (Datum und Grund), SHA-256 und
-                         ursprünglichem Dateinamen.
+                         ursprünglichem Dateinamen. „Privatanteil %“ ist leer, wenn
+                         neben betrieblichen Positionen ein Privatanteil als Betrag
+                         in positionen.csv steht, und 100, wenn der ganze Beleg
+                         privat ist.
+belege/positionen.csv    Je Position eines Belegs eine Zeile: Kategorie, eigenes
+                         Konto, Beschreibung, Steuersatz, Netto, Steuer, Währung,
+                         Netto in Währung und Kostenstellen; die Beleg-ID ist die ID
+                         in belege.csv. Ein Privatanteil hat die Kategorie
+                         „privatentnahme“ und nennt die Position, von der er
+                         abgeteilt ist. „Gehört zu Position“ bleibt leer bei einer
+                         eigenen privaten Position und wo ein älterer Beleg den
+                         Bezug nicht speichert.
+                         Belege von vor den Positionen haben eine Zeile je Steuersatz
+                         mit dem ganzen Betrag, ihr Privatanteil steht als
+                         Prozentsatz in belege.csv. „Abrechnung“ steht auf ja bei
+                         einer Abrechnung über einen Zeitraum: Dort sind die
+                         Positionen die Aufstellung der Kosten, gebucht ist nur die
+                         Differenz zu den Vorauszahlungen aus belege.csv. Ein
+                         Privatanteil gilt dort im selben Verhältnis für die
+                         Differenz. Fehlt die Aufstellung am Beleg, steht als
+                         Position nur die Differenz. „Netto in Währung“ ist leer,
+                         wenn ein älterer Beleg es nur für mehrere Positionen
+                         zusammen nennt.
 belege/bewirtung/        Nur wenn vorhanden: Bewirtungsbelege als PDF, Angaben und
                          Rechnung zusammen, beim Export erzeugt.
 belege/bewirtung.csv     Nur wenn vorhanden: jede Fassung der Angaben zur Bewirtung
@@ -237,11 +259,11 @@ stammdaten/kostenstellen.csv
                            gezahlten Umsatzsteuer.
 lexoffice/               Nur bei übernommenem Altbestand: Rechnungen und Belege aus
                          Lexware Office, sevDesk, FastBill, MOCO oder BuchhaltungsButler (Spalte
-                         Quelle; in Lexoffice-ID steht bei sevDesk Art und ID, z. B. invoice/123,
+                         Quelle; in Lexware-Office-ID steht bei sevDesk Art und ID, z. B. invoice/123,
                          bei FastBill und MOCO mit Präfix, z. B. fastbill/invoice/123) mit
                          Originaldateien und Dateistand (belege.csv), Einzelzahlungen aus
                          sevDesk (zahlungen.csv), später nachgetragene Zahlungsstände aus
-                         sevDesk (zahlungsstand.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
+                         sevDesk und Lexware Office (zahlungsstand.csv), Bankumsätze aus sevDesk (bankumsaetze.csv,
                          ohne Tage, die der Zeitraum eines Kontoauszugs oder Abrufs in
                          Haben für dasselbe Konto abdeckt), was an Dateien fehlte oder nachkam
                          (dateistand.csv), die Zeilen des
@@ -264,6 +286,11 @@ sevdesk/                 Nur bei Umzug aus sevDesk: Angebote, Auftragsbestätigu
                          und die Textvorlagen (textvorlagen.csv).
 protokoll/audit.csv      Änderungsprotokoll des Jahres mit altem und neuem Wert, in der
                          Reihenfolge der Hash-Kette mit Vorgänger-Hash und Hash je Eintrag.
+protokoll/benutzer.csv   Suche den Wert aus „Benutzer“ in audit.csv in der Spalte „ID“.
+                         Dort steht, welche Person, welches API-Token oder welcher Dienst
+                         die Änderung vorgenommen hat. „Nicht zugeordnet“ bedeutet, dass
+                         keine eindeutige Zuordnung möglich ist. Bei älteren Einträgen
+                         kann die ID eine E-Mail-Adresse sein.
 protokoll/pruefwert.txt  Prüfwert (Kopf der Hash-Kette) beim Erstellen des Archivs und am
                          Ende des Jahres.
 protokoll/versionen.csv  Eingesetzte Haben- und PostgreSQL-Versionen im Jahr mit Startzeitpunkt

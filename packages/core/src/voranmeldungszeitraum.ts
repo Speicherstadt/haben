@@ -1,4 +1,4 @@
-import type { Cents } from "./money.ts";
+import { formatEuroKurz as euro, type Cents } from "./money.ts";
 import {
   lastMonthOfPeriod,
   monthIndex,
@@ -14,7 +14,7 @@ import {
 
 /**
  * Voranmeldungszeitraum nach § 18 Abs. 2 UStG: das Kalendervierteljahr, der Kalendermonat bei mehr als 9.000 € Steuer im
- * Vorjahr, Befreiung bei höchstens 2.000 €. Festgelegt wird er vom Finanzamt; Haben schlägt nur vor.
+ * Vorjahr, Befreiung durch das Finanzamt bei höchstens 2.000 € möglich.
  */
 export const VAT_FREQUENCIES = ["monatlich", "vierteljaehrlich", "keine"] as const;
 export type VatFrequency = (typeof VAT_FREQUENCIES)[number];
@@ -42,8 +42,7 @@ export const DEFAULT_VAT_FREQUENCY: VatFrequency = "monatlich";
 const order = (s: Pick<VatFrequencySetting, "year" | "fromMonth">) => s.year * 100 + s.fromMonth;
 
 /**
- * Einstellung, die in einem Monat gilt: die letzte bis dahin. Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres; das
- * Finanzamt ändert den Zeitraum nur, wenn sich die Steuer des Vorjahres ändert.
+ * Einstellung, die in einem Monat gilt: die letzte bis dahin. Ein Jahr ohne eigene Einstellung übernimmt die des Vorjahres.
  */
 export function settingAt(settings: readonly VatFrequencySetting[], { year, month }: VatPeriod): VatFrequencySetting | undefined {
   const at = year * 100 + month;
@@ -248,8 +247,6 @@ export interface FrequencyBasis {
   wechselVomKleinunternehmer?: boolean;
 }
 
-const euro = (cents: Cents) => `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.trunc(cents / 100))} €`;
-
 /**
  * Grenzen aus § 18 Abs. 2 Satz 2 und 3 UStG: 9.000 € und 2.000 € ab 2025 (Viertes Bürokratieentlastungsgesetz), bis 2024
  * 7.500 € und 1.000 €. Maßgeblich ist die Fassung im Jahr, für das der Zeitraum gilt.
@@ -259,7 +256,7 @@ export const EXEMPT_UP_TO: Cents = 200_000;
 const MONTHLY_ABOVE_BIS_2024: Cents = 750_000;
 const EXEMPT_UP_TO_BIS_2024: Cents = 100_000;
 
-function limitsFor(year: number): { monthlyAbove: Cents; exemptUpTo: Cents } {
+export function voranmeldungsGrenzen(year: number): { monthlyAbove: Cents; exemptUpTo: Cents } {
   return year <= 2024 ? { monthlyAbove: MONTHLY_ABOVE_BIS_2024, exemptUpTo: EXEMPT_UP_TO_BIS_2024 } : { monthlyAbove: MONTHLY_ABOVE, exemptUpTo: EXEMPT_UP_TO };
 }
 
@@ -296,7 +293,7 @@ function ohneBefreiungWegen(basis: FrequencyBasis, nachSatz6: boolean): OhneBefr
 }
 
 function byAmount(tax: Cents, what: string, year: number, ohneBefreiung: OhneBefreiung | null): Omit<FrequencySuggestion, "unvollstaendig"> {
-  const { monthlyAbove, exemptUpTo } = limitsFor(year);
+  const { monthlyAbove, exemptUpTo } = voranmeldungsGrenzen(year);
   const monthly = euro(monthlyAbove);
   const exempt = euro(exemptUpTo);
   if (tax > monthlyAbove) return { frequency: "monatlich", reason: `${what} ${euro(tax)}, mehr als ${monthly}: monatlich (§ 18 Abs. 2 Satz 2 UStG).` };
@@ -330,7 +327,7 @@ function unvollstaendigHinweis(
   const januar = `${year - 1}-01`;
   const beginn = firstActivity !== null && firstActivity > januar ? firstActivity : januar;
   if (!firstEntry || firstEntry <= beginn) return null;
-  const { monthlyAbove, exemptUpTo } = limitsFor(year);
+  const { monthlyAbove, exemptUpTo } = voranmeldungsGrenzen(year);
   const nurMonatlich = ohneBefreiung === "wechsel" && frequency === "vierteljaehrlich" ? `; über ${euro(monthlyAbove)} im Jahr gilt monatlich` : "";
   const grenzen = frequency === "keine" ? `; über ${euro(exemptUpTo)} im Jahr gilt vierteljährlich, über ${euro(monthlyAbove)} monatlich` : nurMonatlich;
   const hinzu = hochgerechnet ? "vor der Hochrechnung auf das Jahr hinzu" : "hinzu";

@@ -139,7 +139,7 @@ function paymentItems(payments: FbPayment[] | null | undefined, negative: boolea
     const date = fbDate(p.DATE);
     const amount = Math.abs(fbCents(p.AMOUNT));
     if (!date || amount === 0) return [];
-    // „payment“ wie bei Lexoffice (LEGACY_PAYMENT_TYPES): Nur dann zählt die Zahlung bei Ist als Entgelt und nach dem
+    // „payment“ wie bei Lexoffice (LEGACY_RECEIPT_TYPES, LEGACY_PAYMENT_TYPES): Nur dann zählt die Zahlung bei Ist als Entgelt und nach dem
     // Stichtag beim offenen Posten. Der Zahlungsweg aus FastBill („Bank“, „Paypal“) steht als Konto daneben.
     return [{ type: "payment", date, amount: negative ? neg(amount) : amount, account: text(p.TYPE) || null }];
   });

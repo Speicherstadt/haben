@@ -1,4 +1,4 @@
-import { direktMitKostenstelle } from "@haben/core";
+import { direktKostenstelleWaehlbar, eindeutigeKostenstelle, type GelernteKostenstellen } from "@haben/core";
 import { useEffect, useRef, useState } from "react";
 import { Field } from "../../components/Field.tsx";
 import { kostenstellenEintraege, type KostenstellenWahlwert } from "../../components/KostenstelleWahl.tsx";
@@ -22,7 +22,13 @@ export function aktiveKontovorgabe(
 }
 
 /** Arten mit Auswahl der Kostenstellen; das Darlehen hat eine eigene Vorgabe und keine Sphärenpflicht (#3672) */
-export const mitKostenstellenWahl = (art: string) => art === "darlehen" || direktMitKostenstelle(art);
+export const mitKostenstellenWahl = (art: string) => art === "darlehen" || direktKostenstelleWaehlbar(art);
+
+/**
+ * Darlehen (#3672) und Privates (#4523) haben eine andere Vorgabe als das Konto, deshalb wandert eine Wahl nie in eine andere Gruppe.
+ * Beim Aufteilen beginnt ein Wechsel wieder mit der Vorgabe, unter „Direkt buchen“ behält jede Gruppe ihre Wahl.
+ */
+export const kostenGruppe = (art: string) => (art === "darlehen" || art === "privat" ? art : "konto");
 
 /** Beim Darlehen gilt die Vorgabe des gewählten Darlehens statt der des Kontos (#3672) */
 export function darlehenVorgabe(
@@ -36,10 +42,13 @@ export function darlehenVorgabe(
   );
 }
 
-/** Die früher immer gewählte KOST1 (#3325); hat sie gewechselt oder ist sie archiviert, bleibt es bei der Vorgabe des Kontos */
-export function gelernteKostenwahl(ids: readonly string[] | undefined, kostenstellen: readonly KostenstellenWahlwert[]): BankKostenwahl {
-  const kost1Id = ids?.length === 1 ? kostenstellen.find((k) => k.id === ids[0] && !k.archivedAt)?.id : undefined;
-  return kost1Id ? { kost1Id } : {};
+/** Die früher immer gewählten Kostenstellen (#3325, #4522); wechselten sie oder sind sie archiviert, bleibt es bei der Vorgabe des Kontos */
+export function gelernteKostenwahl(kosten: GelernteKostenstellen | undefined, kostenstellen: readonly KostenstellenWahlwert[]): BankKostenwahl {
+  const aktiv = (gelernt: GelernteKostenstellen["kost1"]) => {
+    const id = eindeutigeKostenstelle(gelernt);
+    return kostenstellen.find((k) => k.id === id && !k.archivedAt)?.id;
+  };
+  return { kost1Id: aktiv(kosten?.kost1), kost2Id: aktiv(kosten?.kost2) };
 }
 
 /**

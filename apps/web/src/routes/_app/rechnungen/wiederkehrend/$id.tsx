@@ -1,5 +1,5 @@
 import { tabTitel } from "../../../../lib/tab-titel.ts";
-import { formatEuro, kuendigungstermin, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
+import { formatEuro, kuendigungstermin, letzteRechnungNachKuendigung, type ServicePeriodMode, type TaxTreatment, type UnitLabel } from "@haben/core";
 import { Link, createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -12,7 +12,7 @@ import { formatDate, formatDateTime } from "../../../../lib/format.ts";
 import { NoticeBanner } from "../../../../components/NoticeBanner.tsx";
 import { referenzWerte } from "../../../../lib/referenzen.ts";
 import { useAction } from "../../../../lib/use-action.ts";
-import { laufzeitAus } from "../../../../lib/vertragslaufzeit.ts";
+import { laufzeitAus, letzteRechnungHinweis } from "../../../../lib/vertragslaufzeit.ts";
 import {
   checkOffRecurringKuendigung,
   getRecurringDetail,
@@ -50,6 +50,7 @@ const eingaben = (recurring: Vorlage) => ({
   lines: recurring.lines.map((l) => ({ ...l, detail: l.detail ?? "", unit: l.unit as UnitLabel, taxRate: l.taxRate as 1900 | 700 | 0 })),
   recurrence: recurring.recurrence,
   nextDate: recurring.nextDate,
+  anchorDay: recurring.anchorDay,
   endDate: recurring.endDate,
   servicePeriod: recurring.servicePeriod as ServicePeriodMode,
   mode: recurring.mode,
@@ -74,6 +75,7 @@ function RecurringDetailPage() {
     sevdesk,
     fastbill,
     moco,
+    lexoffice,
     kostenstellen,
     markenprofile,
     contactPersons,
@@ -160,6 +162,7 @@ function RecurringDetailPage() {
             {sevdesk && <SevdeskOrigin origin={sevdesk} />}
             {fastbill && <ImportOrigin program="FastBill" stop="Stoppe die Vorlage vorher in FastBill" hints={fastbill.hints} />}
             {moco && <ImportOrigin program="MOCO" stop="Beende die Zusatzleistungen vorher in MOCO" hints={moco.hints} />}
+            {lexoffice && <ImportOrigin program="Lexware Office" stop="Beende die Serienvorlage vorher in Lexware Office" hints={lexoffice.hints} />}
             <section className="card stack" aria-labelledby="history-heading">
               <h2 id="history-heading">Erzeugte Rechnungen</h2>
               {recurring.lastRunAt && (
@@ -202,7 +205,9 @@ function Kuendigung({ recurring, heute, busy, run }: { recurring: Vorlage; heute
   const oeffnen = useServerFn(reopenRecurringKuendigung);
   const termin = recurring.active ? kuendigungstermin(recurring, heute) : null;
   if (!termin) return null;
-  return <KuendigungKarte id={recurring.id} nextDate={recurring.nextDate} texte={KUENDIGUNG_TEXTE} {...{ termin, heute, busy, run, abhaken, oeffnen }} />;
+  const letzte = letzteRechnungNachKuendigung(recurring, termin.vertragsende);
+  const texte = { ...KUENDIGUNG_TEXTE, laeuftNoch: letzteRechnungHinweis(letzte, termin.vertragsende) ?? KUENDIGUNG_TEXTE.laeuftNoch };
+  return <KuendigungKarte id={recurring.id} ende={letzte.bis} nextDate={recurring.nextDate} {...{ texte, termin, heute, busy, run, abhaken, oeffnen }} />;
 }
 
 const SEV_STATUS: Record<string, string> = { "50": "deaktiviert", "100": "aktiv", "1000": "beendet" };
@@ -246,7 +251,7 @@ function SevdeskOrigin({ origin }: { origin: SevdeskOriginData }) {
   );
 }
 
-/** Herkunft aus dem Umzug aus FastBill oder MOCO: was vor dem Aktivieren zu prüfen ist */
+/** Herkunft aus dem Umzug aus FastBill, MOCO oder Lexware Office: was vor dem Aktivieren zu prüfen ist */
 function ImportOrigin({ program, stop, hints }: { program: string; stop: string; hints: string[] }) {
   return (
     <section className="card stack" aria-labelledby="import-origin-heading">

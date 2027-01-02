@@ -5,6 +5,7 @@ import { teilUploadMiddleware } from "./lib/teil-upload.ts";
 import { bodyLimitMiddleware } from "./server/body-limit.ts";
 import { env } from "./server/env.ts";
 import { csrfOptions } from "./server/csrf.ts";
+import { pdfFehlerMiddleware } from "./server/pdf-fehler.ts";
 import { withCacheControl, withContentSecurityPolicy, withPermissionsPolicy, withRobotsTag } from "./server/security-headers.ts";
 
 /** Läuft für jede Anfrage, Seiten wie API */
@@ -16,7 +17,7 @@ const securityHeaders = createMiddleware().server(async ({ next, request }) => {
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [bodyLimitMiddleware, createCsrfMiddleware(csrfOptions), securityHeaders],
+  requestMiddleware: [bodyLimitMiddleware, createCsrfMiddleware(csrfOptions), securityHeaders, pdfFehlerMiddleware],
   // Vor jeder Server Function: große Dateien in Teilen statt in einer Anfrage (#1301)
   functionMiddleware: [teilUploadMiddleware],
   serializationAdapters: [feldfehlerAdapter],

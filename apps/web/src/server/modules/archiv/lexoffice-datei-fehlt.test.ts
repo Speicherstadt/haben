@@ -48,7 +48,7 @@ function fakeApi() {
     const path = url.pathname.replace(/^\/v1/, "");
     if (new Headers(init?.headers).get("authorization") !== "Bearer schluessel-1234567890-abcdefghij") return json({ message: "Unauthorized" }, 401);
     if (path === "/profile") return json(fixture("profile.json"));
-    if (path === "/articles") return json({ content: [], last: true });
+    if (path === "/articles" || path === "/recurring-templates") return json({ content: [], last: true });
     if (path === "/posting-categories") return json([]);
     if (path === "/contacts") return json(page([]));
     if (path === "/voucherlist") {
@@ -104,7 +104,8 @@ describe.skipIf(!testDatabaseUrl)("Lexoffice: fehlende Belegdatei (#1504)", () =
     // Der Stand hängt am Beleg, mit Grund und Kennung der Datei
     const [stand] = await sql`select state, role, source_file_id, message from legacy_file_states where voucher_id = ${voucher!.id}`;
     expect(stand).toMatchObject({ state: "abruf_fehlgeschlagen", role: "anhang" });
-    expect(String(stand!.message)).toContain("Datei fehlt in der Sicherung");
+    // Nach einem Abruf über die API gibt es keine Sicherung, in der etwas fehlen könnte (#3437)
+    expect(String(stand!.message)).toMatch(/^Datei kam beim Abruf nicht: /);
     expect(stand!.source_file_id).toBeTruthy();
 
     // Ansicht: offener Punkt, kein Knopf zum Bestätigen — das Merkmal ohne Beleg trägt der Beleg nicht
@@ -185,7 +186,7 @@ function fakeApiMitRechnung() {
     const accept = new Headers(init?.headers).get("accept") ?? "";
     if (new Headers(init?.headers).get("authorization") !== "Bearer schluessel-1234567890-abcdefghij") return json({ message: "Unauthorized" }, 401);
     if (path === "/profile") return json(fixture("profile.json"));
-    if (path === "/articles") return json({ content: [], last: true });
+    if (path === "/articles" || path === "/recurring-templates") return json({ content: [], last: true });
     if (path === "/posting-categories") return json([]);
     if (path === "/contacts") return json(page([]));
     if (path === "/voucherlist") {

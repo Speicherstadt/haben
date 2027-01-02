@@ -1,7 +1,8 @@
 import type { z } from "zod";
 import { parseContentDispositionFilename } from "../dateiname.ts";
-import { backoff, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
-import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError } from "./fehler.ts";
+import { narrowByCreation, SearchWindowError, VOUCHERLIST_LIMIT } from "./belegliste.ts";
+import { abortableSleep, backoff, isAbortError, parseRetryAfter, RETRY_STATUSES } from "../retry.ts";
+import { describeIssue, errorMessage, isStatus, LexofficeApiError, LexofficeSchemaError, nullOn } from "./fehler.ts";
 import {
   lexArticleSchema,
   lexContactSchema,
@@ -9,6 +10,8 @@ import {
   lexPaymentsSchema,
   lexPostingCategoriesSchema,
   lexProfileSchema,
+  lexRecurringListItemSchema,
+  lexRecurringTemplateSchema,
   lexSalesDocumentSchema,
   lexVoucherListItemSchema,
   lexVoucherSchema,
@@ -20,6 +23,8 @@ import {
   type LexPayments,
   type LexPostingCategory,
   type LexProfile,
+  type LexRecurringListItem,
+  type LexRecurringTemplate,
   type LexSalesDocument,
   type LexSalesDocumentType,
   type LexVoucher,
@@ -34,9 +39,10 @@ const VOUCHERLIST_PAGE_SIZE = 250;
 /** /contacts: Maximum nicht sicher belegt (vermutlich 250) – 100 ist auf jeden Fall erlaubt. */
 const CONTACTS_PAGE_SIZE = 100;
 const ARTICLES_PAGE_SIZE = 100;
+/** /recurring-templates: Maximum laut Doku */
+const RECURRING_PAGE_SIZE = 250;
 /** Schutz gegen eine Endlosschleife, falls die API nie `last: true` meldet. */
 const MAX_PAGES = 10_000;
-const FILE_ACCEPT = "application/pdf, image/*, application/xml, */*";
 
 export interface LexofficeClientOptions {
   apiKey: string;
@@ -66,6 +72,7 @@ const ORDER_PATHS: Record<LexOrderDocumentType, string> = {
 };
 
 interface RawResponse {
+  ok: boolean;
   status: number;
   headers: Headers;
   bytes: Uint8Array;
@@ -136,7 +143,8 @@ export class LexofficeClient {
    * Alle Einträge der Belegliste für die angegebenen Typen, in jedem Status,
    * archiviert und nicht archiviert. Ob ein Weglassen von `archived` beides
    * liefert, ist nicht sicher dokumentiert – daher zwei Durchläufe
-   * (archived=false, dann archived=true) und Deduplizierung nach id.
+   * (archived=false, dann archived=true) und Deduplizierung nach id. Über der Grenze
+   * von 10.000 Einträgen je Durchlauf nach Anlagedatum eingegrenzt (belegliste.ts).
    */
   async *voucherList(types: LexVoucherListType[]): AsyncGenerator<LexVoucherListItem> {
     if (types.length === 0) return;
@@ -150,7 +158,9 @@ export class LexofficeClient {
         // am Ende statt alle Seiten zu verschieben.
         sort: "createdDate,ASC",
       };
-      for await (const item of this.#pages("/voucherlist", query, lexVoucherListItemSchema, VOUCHERLIST_PAGE_SIZE)) {
+      const pages = (range: Record<string, string>) =>
+        this.#pages("/voucherlist", { ...query, ...range }, lexVoucherListItemSchema, VOUCHERLIST_PAGE_SIZE, VOUCHERLIST_LIMIT);
+      for await (const item of narrowByCreation(pages, this.#now())) {
         if (seen.has(item.id)) continue;
         seen.add(item.id);
         yield item;
@@ -184,6 +194,22 @@ export class LexofficeClient {
     return this.#pdf(`/${ORDER_PATHS[type]}/${enc(id)}`);
   }
 
+  /** Serienvorlagen aller Seiten, nach id dedupliziert; Positionen nennt erst recurringTemplate. */
+  async *recurringTemplates(): AsyncGenerator<LexRecurringListItem> {
+    const seen = new Set<string>();
+    for await (const t of this.#pages("/recurring-templates", { sort: "createdDate,ASC" }, lexRecurringListItemSchema, RECURRING_PAGE_SIZE)) {
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      yield t;
+    }
+  }
+
+  /** Eine Serienvorlage mit Positionen. Das Beispiel der Doku kürzt hier die Termine; fehlen sie, gelten die aus der Liste. */
+  async recurringTemplate(listed: LexRecurringListItem): Promise<LexRecurringTemplate> {
+    const template = await this.#json(`/recurring-templates/${enc(listed.id)}`, lexRecurringTemplateSchema);
+    return { ...template, recurringTemplateSettings: { ...listed.recurringTemplateSettings, ...template.recurringTemplateSettings } };
+  }
+
   async #pdf(base: string): Promise<LexFile | null> {
     try {
       return await this.#binary(`${base}/file`, "application/pdf");
@@ -197,49 +223,57 @@ export class LexofficeClient {
       if (isStatus(e, 404, 406)) return null;
       throw e;
     }
-    return this.file(documentFileId);
+    return this.#binary(`/files/${enc(documentFileId)}`, "application/pdf");
   }
 
   /** E-Rechnungs-XML (XRechnung/ZUGFeRD), falls vorhanden; sonst null. */
   async salesDocumentXml(type: LexSalesDocumentType, id: string): Promise<LexFile | null> {
-    try {
-      const f = await this.#binary(`/${SALES_PATHS[type]}/${enc(id)}/file`, "application/xml");
-      // Falls die API das Accept ignoriert und doch ein PDF schickt: kein XML.
-      return f.mimeType.includes("xml") ? f : null;
-    } catch (e) {
-      if (isStatus(e, 404, 406)) return null;
-      throw e;
-    }
+    return this.#xml(`/${SALES_PATHS[type]}/${enc(id)}/file`, 404, 406);
   }
 
   async voucher(id: string): Promise<LexVoucher> {
     return this.#json(`/vouchers/${enc(id)}`, lexVoucherSchema);
   }
 
-  /** Datei herunterladen (Beleg-Anhänge, Rechnungs-PDFs). */
+  /**
+   * Original eines Beleg-Anhangs. Ohne Vorgabe im Accept kommt bei einer XRechnung das XML, mit application/pdf nur ihre
+   * PDF-Ansicht (developers.lexware.io, Files Endpoint, Download a file, Tabelle „bookkeeping vouchers“).
+   */
   async file(id: string): Promise<LexFile> {
-    const path = `/files/${enc(id)}`;
-    try {
-      return await this.#binary(path, FILE_ACCEPT);
-    } catch (e) {
-      if (!isStatus(e, 406)) throw e;
-      return this.#binary(path, "*/*");
-    }
+    return this.#binary(`/files/${enc(id)}`, "*/*");
+  }
+
+  /** PDF-Ansicht zu einem Anhang, dessen Original ein XML ist; null, wenn es keine gibt */
+  async filePreview(id: string): Promise<LexFile | null> {
+    return nullOn(this.#binary(`/files/${enc(id)}`, "application/pdf"), 404, 406);
+  }
+
+  /** XML zu einem Anhang; null, wenn sein Original keins ist (404, dieselbe Tabelle), auch bei ZUGFeRD */
+  async fileXml(id: string): Promise<LexFile | null> {
+    return this.#xml(`/files/${enc(id)}`, 404);
+  }
+
+  async #xml(path: string, ...missing: number[]): Promise<LexFile | null> {
+    const f = await nullOn(this.#binary(path, "application/xml"), ...missing);
+    // Falls die API das Accept ignoriert und doch ein PDF schickt: kein XML.
+    return f?.mimeType.includes("xml") ? f : null;
   }
 
   /** Zahlungsinformationen zu einem Beleg; null, wenn die API dafür keine liefert (404). */
   async payments(voucherId: string): Promise<LexPayments | null> {
-    try {
-      return await this.#json(`/payments/${enc(voucherId)}`, lexPaymentsSchema);
-    } catch (e) {
-      if (isStatus(e, 404)) return null;
-      throw e;
-    }
+    return nullOn(this.#json(`/payments/${enc(voucherId)}`, lexPaymentsSchema), 404);
   }
 
   // ------------------------------------------------------------ Interna
 
-  async *#pages<S extends z.ZodType>(path: string, query: Record<string, string>, item: S, size: number): AsyncGenerator<z.infer<S>> {
+  /** Alle Seiten; mit `limit` ein SearchWindowError, sobald die Abfrage so viele Einträge trifft */
+  async *#pages<S extends z.ZodType>(
+    path: string,
+    query: Record<string, string>,
+    item: S,
+    size: number,
+    limit = Number.POSITIVE_INFINITY,
+  ): AsyncGenerator<z.infer<S>> {
     const schema = pageSchema(item);
     for (let page = 0; page < MAX_PAGES; page++) {
       const params = new URLSearchParams({ ...query, page: String(page), size: String(size) });
@@ -247,7 +281,9 @@ export class LexofficeClient {
         content: z.infer<S>[];
         last?: boolean | null;
         totalPages?: number | null;
+        totalElements?: number | null;
       };
+      if ((data.totalElements ?? 0) >= limit) throw new SearchWindowError(`Zu viele Einträge bei ${path}`);
       yield* data.content;
       if (data.content.length === 0) return;
       if (data.last === true) return;
@@ -283,19 +319,30 @@ export class LexofficeClient {
     return { bytes: res.bytes, mimeType, filename: disposition ? parseContentDispositionFilename(disposition) : null };
   }
 
+  /** Ein Versuch samt Inhalt: Auch mitten in der Antwort kann die Verbindung abbrechen (#4520) */
+  async #fetchAll(path: string, accept: string): Promise<RawResponse> {
+    const res = await this.#fetch(this.#baseUrl + path, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${this.#apiKey}`, Accept: accept },
+      signal: this.#signal,
+    });
+    const body = await res.arrayBuffer().catch((cause: unknown) => {
+      if (this.#signal?.aborted || isAbortError(cause)) throw cause;
+      if (!res.ok) return new ArrayBuffer(0);
+      // Mit dem Status der Antwort: 0 hieße für den Aufrufer, dass die Verbindung fehlt oder der Lauf abgebrochen ist
+      throw new LexofficeApiError(`Verbindung bei GET ${path} mitten in der Antwort abgebrochen: ${errorText(cause)}`, res.status, path, { cause });
+    });
+    return { ok: res.ok, status: res.status, headers: res.headers, bytes: new Uint8Array(body) };
+  }
+
   async #request(path: string, accept: string): Promise<RawResponse> {
-    const url = this.#baseUrl + path;
     for (let attempt = 0; ; attempt++) {
       this.#checkAborted(path);
       await this.#throttle();
       this.#checkAborted(path);
-      let res: Response;
+      let res: RawResponse;
       try {
-        res = await this.#fetch(url, {
-          method: "GET",
-          headers: { Authorization: `Bearer ${this.#apiKey}`, Accept: accept },
-          signal: this.#signal,
-        });
+        res = await this.#fetchAll(path, accept);
       } catch (cause) {
         if (this.#signal?.aborted || isAbortError(cause)) {
           throw new LexofficeApiError("Import abgebrochen", 0, path, { cause });
@@ -304,15 +351,13 @@ export class LexofficeClient {
           await this.#sleep(backoff(attempt));
           continue;
         }
-        const msg = cause instanceof Error ? cause.message : String(cause);
-        throw new LexofficeApiError(`Netzwerkfehler bei GET ${path}: ${msg}`, 0, path, { cause });
+        if (cause instanceof LexofficeApiError) throw cause;
+        throw new LexofficeApiError(`Netzwerkfehler bei GET ${path}: ${errorText(cause)}`, 0, path, { cause });
       }
 
-      if (res.ok) {
-        return { status: res.status, headers: res.headers, bytes: new Uint8Array(await res.arrayBuffer()) };
-      }
+      if (res.ok) return res;
 
-      const body = await res.text().catch(() => "");
+      const body = new TextDecoder().decode(res.bytes);
       if (RETRY_STATUSES.has(res.status) && attempt < this.#maxRetries) {
         const retryAfter = parseRetryAfter(res.headers.get("retry-after"), this.#now());
         await this.#sleep(retryAfter ?? backoff(attempt));
@@ -347,21 +392,4 @@ function enc(id: string): string {
   return encodeURIComponent(id);
 }
 
-function isAbortError(e: unknown): boolean {
-  return e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError");
-}
-
-function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const t = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(t);
-      reject(signal!.reason);
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
+const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));

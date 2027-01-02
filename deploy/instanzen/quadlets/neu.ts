@@ -25,8 +25,8 @@ import {
   timerDatei,
   timerDir,
 } from "./ablage.ts";
-import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger } from "./podman.ts";
-import { proxyEintragen, proxyStarten } from "./proxy.ts";
+import { bilderLaden, namen, podman, pruefePodman, secretAnlegen, systemctl, unitsEinlesen, warnenOhneLinger, warnenOhneNetzziel } from "./podman.ts";
+import { proxyEintragen, proxyStarten, pruefeCaddyfile } from "./proxy.ts";
 import { rohSetzen } from "./umgebungsdatei.ts";
 import { type Units, umbenennen, unitsFuer } from "./vorlagen.ts";
 import { logs, wartenAufApp } from "./zustand.ts";
@@ -101,6 +101,7 @@ async function pruefeBasis(k: Kontext, a: NeuAngaben): Promise<void> {
     abbrechen(
       `Der gemeinsame Caddy (${caddyDatei(k)}) gehört zu einer anderen Basis; nichts angelegt. Dort anlegen oder mit --eigener-proxy den Block selbst eintragen.`,
     );
+  if (!a.eigenerProxy) await pruefeCaddyfile(k);
   const site = await domainImCaddy(k, a.domain, a.name);
   if (site) abbrechen(`Für ${a.domain} steht schon ein Eintrag im gemeinsamen Caddy (${site}); nichts angelegt.`);
 }
@@ -229,6 +230,7 @@ async function anlegenUndStarten(k: Kontext, a: NeuAngaben): Promise<void> {
   await unitsEinlesen(k);
   hinweise(k, a, dir);
   await warnenOhneLinger(k);
+  await warnenOhneNetzziel(k);
 
   const fertig = (code: string | null) => {
     zuFirmen(k);

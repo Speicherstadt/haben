@@ -1,4 +1,5 @@
 import { compactIban, isValidIban, parsePercent, type SkontoStufe, skontoStufeSchema } from "@haben/core";
+import { LEITWEG_ID_FORM } from "../leitweg-id.ts";
 import { sevNumber } from "./map.ts";
 import type { SevContact } from "./types.ts";
 import { sevContactDetailsSchema, type SevContactWithDetails } from "./types-zusatzdaten.ts";
@@ -15,12 +16,6 @@ import { sevContactDetailsSchema, type SevContactWithDetails } from "./types-zus
 
 /** Wie im Kontaktformular (contactSchema): höchstens 46 Zeichen */
 const MAX_LEITWEG_ID = 46;
-
-/**
- * Form der Leitweg-ID nach der KoSIT-Formatspezifikation Leitweg-ID: Grobadressierung aus 2 bis 12 Ziffern, wahlweise
- * Feinadressierung aus bis zu 30 Buchstaben und Ziffern, Prüfziffer aus 2 Ziffern, getrennt durch Bindestriche
- */
-const LEITWEG_ID_FORM = /^\d{2,12}(-[A-Za-z0-9]{1,30})?-\d{2}$/;
 
 /** Grund, warum Haben „umsatzsteuerbefreit“ nicht übernimmt; der Abruf nennt ihn, solange der Kontakt keine Vorgabe hat */
 export const SEV_EXEMPT_VAT_HINT =

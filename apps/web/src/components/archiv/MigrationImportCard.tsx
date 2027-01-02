@@ -23,6 +23,7 @@ import { ImportWaitNotice } from "./FastbillTeile.tsx";
 import { Field } from "../Field.tsx";
 
 import { ausgelassenText } from "./ausgelassen-text.ts";
+import { LexofficeVorlagen } from "./LexofficeVorlagen.tsx";
 import { fehlerPunkte, PunkteListe } from "./PunkteListe.tsx";
 import { type ConnectedSource, type ImportRow, SOURCES } from "./migration-quellen.ts";
 import { nachPruefung } from "../../lib/felder-pruefen.ts";
@@ -141,7 +142,7 @@ export function ImportCard({
         <p>
           {accountable
             ? "Du kannst den Export jederzeit neu hochladen. Schon Übernommenes bleibt und wird übersprungen."
-            : "Du kannst den Abruf jederzeit neu starten. Schon Übernommenes bleibt und wird übersprungen; Kontakte und Belegliste liest Haben dabei noch einmal."}
+            : "Du kannst den Abruf jederzeit neu starten. Schon Übernommenes bleibt; Kontakte und Belegliste liest Haben dabei noch einmal."}
         </p>
       </ConfirmDialog>
       {running ? (
@@ -237,7 +238,7 @@ function ImportProgress({
         <div>
           <span className="small muted">übernommen</span>
           <strong>
-            {progress.imported + progress.skipped}
+            {progress.imported + progress.skipped + (progress.nachgeladen ?? 0)}
             {progress.listed ? ` / ${progress.listed}` : ""}
           </strong>
         </div>
@@ -283,6 +284,13 @@ function ImportProgress({
             <strong>{progress.nachgeladen}</strong>
           </div>
         )}
+        {/* Neuer Zahlungsstand oder inzwischen gebuchte Belege aus Lexware Office (#4516) */}
+        {(progress.nachgezogen ?? 0) > 0 && (
+          <div>
+            <span className="small muted">Belege aktualisiert</span>
+            <strong>{progress.nachgezogen}</strong>
+          </div>
+        )}
       </div>
       {running && <ImportWaitNotice waitingUntil={progress.waitingUntil} fastbill={source === "fastbill"} updatedAt={run.updatedAt} />}
       {source === "sevdesk" && (
@@ -306,6 +314,7 @@ function ImportProgress({
           )}
         </p>
       )}
+      {source === "lexoffice" && <LexofficeVorlagen recurring={progress.lexofficeRecurring} />}
       {source === "moco" && (progress.mocoRecurring?.imported ?? 0) > 0 && (
         <p className="small" style={{ margin: 0 }}>
           {progress.mocoRecurring?.imported} Vorlagen aus wiederkehrenden Zusatzleistungen für{" "}
@@ -327,7 +336,18 @@ function ImportProgress({
         </div>
       )}
       <OmittedVouchers progress={progress} />
-      <PunkteListe titel={`${progress.failed.length} offene Punkte beim Abruf`} noun="Punkte" punkte={fehlerPunkte(progress.failed)} />
+      <PunkteListe
+        titel={progress.failed.length === 1 ? "1 offener Punkt beim Abruf" : `${progress.failed.length} offene Punkte beim Abruf`}
+        noun="Punkte"
+        punkte={fehlerPunkte(progress.failed)}
+      />
+      {progress.nurGenannt && (
+        <PunkteListe
+          titel={`${progress.nurGenannt.length} ${progress.nurGenannt.length === 1 ? "Beleg" : "Belege"} in Lexware Office geändert, in Haben unverändert`}
+          noun="Belege"
+          punkte={fehlerPunkte(progress.nurGenannt)}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import type { Cents, InvoiceDocumentType, Rate } from "@haben/core";
 import { authorData, recipientLines, senderLine } from "./anschrift.ts";
 import { companyFilename } from "./dateiname.ts";
+import { briefMitErsatzzeichen } from "./ersatzzeichen.ts";
 import { accountHolder, formatIban } from "./format.ts";
 import { invoiceKindTitle, texts, type Language } from "./i18n.ts";
 import { footerData, renderBlattPdf, showsCustomerNumber, templateLabels } from "./pdf.ts";
@@ -63,7 +64,8 @@ function konto(seller: Seller, language: Language): string | null {
 }
 
 /** Druckfertige Texte für templates/ratenzahlung.typ */
-export function ratenzahlungPdfData(doc: RatenzahlungDocument) {
+export function ratenzahlungPdfData(brief: RatenzahlungDocument) {
+  const doc = briefMitErsatzzeichen(brief, ["rechnung"]);
   const { language, seller, buyer, rechnung, installments } = doc;
   const l = LABELS[language];
   const t = texts(language);
@@ -97,7 +99,7 @@ export function ratenzahlungPdfData(doc: RatenzahlungDocument) {
 }
 
 /** Vereinbarung als PDF/A-3b */
-export function buildRatenzahlungPdf(doc: RatenzahlungDocument): Uint8Array {
+export function buildRatenzahlungPdf(doc: RatenzahlungDocument): Promise<Uint8Array> {
   return renderBlattPdf("ratenzahlung.typ", ratenzahlungPdfData(doc), doc.date, "Vereinbarung über Ratenzahlung", doc);
 }
 

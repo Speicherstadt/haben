@@ -1,14 +1,17 @@
 import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
+import { Accordion } from "../Accordion.tsx";
 import { formatDateTime } from "../../lib/format.ts";
+import { meldungMitFokus } from "../../lib/fokus-woanders.ts";
 import { useAction } from "../../lib/use-action.ts";
 import type { getLegacyVoucher } from "../../server/functions/archiv-beleg.ts";
-import { confirmLegacyWithoutFile, revokeLegacyConfirmation } from "../../server/functions/dateistand.ts";
+import { confirmLegacyWithoutFile, revokeLegacyConfirmation, uploadLexofficeXml } from "../../server/functions/dateistand.ts";
 import { uploadPapierkramOriginal } from "../../server/functions/papierkram.ts";
 import { ConfirmDialog, type ConfirmFact } from "../ConfirmDialog.tsx";
 import { Field } from "../Field.tsx";
 import { FilePicker } from "../FilePicker.tsx";
+import { EinklappAbschnitt } from "../firma/EinklappAbschnitt.tsx";
 import { NoticeBanner } from "../NoticeBanner.tsx";
 import { Status } from "../Status.tsx";
 import { ohneBelegText, ruecknahmeHinweis, ruecknahmeText, type OhneBelegGrund } from "./dateistand-texte.ts";
@@ -81,8 +84,8 @@ export function MissingFileBanner({
 
 /** Karte mit Stand, Verlauf, der Bestätigung „ohne Datei“ und ihrer Rücknahme (#1317) */
 export function FileStateCard({ voucherId, fileState, product, facts }: { voucherId: string; fileState: FileState; product: string; facts: ConfirmFact[] }) {
-  // Ohne Verlauf gibt es nichts zu zeigen, außer es lässt sich etwas bestätigen (Buchung ohne Beleg aus dem Stapel)
-  if (fileState.history.length === 0 && !fileState.canConfirmWithoutFile) return null;
+  // Ohne Verlauf gibt es nichts zu zeigen, außer es lässt sich etwas bestätigen (Buchung ohne Beleg aus dem Stapel) oder ein XML nachreichen
+  if (fileState.history.length === 0 && !fileState.canConfirmWithoutFile && !fileState.canAttachXml) return null;
   const look = LOOK[fileState.status];
   return (
     <section className="card stack" aria-labelledby="file-state-heading">
@@ -92,17 +95,23 @@ export function FileStateCard({ voucherId, fileState, product, facts }: { vouche
       <Status tone={look?.tone ?? "ok"} detail={fileState.label}>
         {fileState.canAttachOriginal && fileState.status === "anhang_fehlt" ? "Prüfen" : (look?.word ?? "Vollständig")}
       </Status>
-      {fileState.history.map((h, i) => (
-        <div key={i} className="small">
-          <span className="muted">{formatDateTime(h.createdAt)}</span> · {h.message}
-          {h.by ? ` (${h.by})` : ""}
+      {/* Eigenes Element: Wächst die Liste, baut TanStack Redact sonst die Formulare dahinter neu auf, und ihre Meldung geht verloren */}
+      {fileState.history.length > 0 && (
+        <div className="stack">
+          {fileState.history.map((h, i) => (
+            <div key={i} className="small">
+              <span className="muted">{formatDateTime(h.createdAt)}</span> · {h.message}
+              {h.by ? ` (${h.by})` : ""}
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {fileState.canConfirmWithoutFile && (
         <ConfirmWithoutFile voucherId={voucherId} product={product} facts={facts} ohneBeleg={fileState.status === "ohne_beleg"} />
       )}
       {fileState.status === "ohne_datei_bestaetigt" && <RevokeConfirmation voucherId={voucherId} facts={facts} ohneBeleg={fileState.ohneBeleg} />}
       {fileState.canAttachOriginal && <PapierkramOriginalForm voucherId={voucherId} />}
+      <LexofficeXml voucherId={voucherId} moeglich={fileState.canAttachXml} fehlt={fileState.status === "anhang_fehlt"} />
     </section>
   );
 }
@@ -143,6 +152,58 @@ function PapierkramOriginalForm({ voucherId }: { voucherId: string }) {
       </div>
       <NoticeBanner notice={action.notice} />
     </form>
+  );
+}
+
+/**
+ * XML einer XRechnung aus Lexware Office (#4515). Weiß Haben, dass es fehlt, steht das Formular offen da, sonst zugeklappt: Die
+ * meisten Belege brauchen keines. Mit dem XML verschwindet das Formular, die Meldung bleibt stehen.
+ */
+function LexofficeXml({ voucherId, moeglich, fehlt }: { voucherId: string; moeglich: boolean; fehlt: boolean }) {
+  const router = useRouter();
+  const upload = useServerFn(uploadLexofficeXml);
+  const action = useAction();
+  const [offen, setOffen] = useState(false);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formular = event.currentTarget;
+    const data = new FormData(formular);
+    data.set("id", voucherId);
+    void action.run(async () => {
+      await upload({ data });
+      await router.invalidate({ sync: true });
+      action.setNotice(meldungMitFokus("XML nachgereicht.", formular));
+    });
+  }
+
+  const formular = (
+    <form className="stack" onSubmit={nachPruefung(onSubmit)} noValidate>
+      <Field
+        label="XML der E-Rechnung"
+        hint={fehlt ? "Aus Lexware Office, bis 20 MB." : "Nur bei einer XRechnung nötig; bei ZUGFeRD steckt das XML im PDF. Bis 20 MB."}
+      >
+        {(control) => <FilePicker {...control} name="file" accept=".xml" required disabled={action.busy} />}
+      </Field>
+      <div className="actions">
+        <button type="submit" className="btn" disabled={action.busy}>
+          XML nachreichen
+        </button>
+      </div>
+    </form>
+  );
+  return (
+    <>
+      {moeglich && fehlt && formular}
+      {moeglich && !fehlt && (
+        <Accordion inKarte>
+          <EinklappAbschnitt id="lexoffice-xml" titel="XML einer XRechnung nachreichen" offen={offen} onOffen={setOffen}>
+            {formular}
+          </EinklappAbschnitt>
+        </Accordion>
+      )}
+      <NoticeBanner notice={action.notice} />
+    </>
   );
 }
 

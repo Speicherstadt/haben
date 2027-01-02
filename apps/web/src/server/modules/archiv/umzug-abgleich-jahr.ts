@@ -1,4 +1,4 @@
-import { legacyNeutralSums, legacyVatByMonth } from "@haben/core";
+import { legacyNeutralSums, legacyVatByMonth, lexwareImportVat } from "@haben/core";
 import { datevYearSums } from "@haben/import";
 import { unclearFrom } from "../auswertungen/index.ts";
 import { fileCheck, fileCounts, legacyFileStatus, OPEN_FILE_STATUSES } from "./dateistand.ts";
@@ -7,6 +7,7 @@ import { fastbillPartlyCanceledChecks, fastbillWaitingChecks } from "./fastbill-
 import { takenOverPaidChecks } from "./legacy-open-stand.ts";
 import { mocoOverpaidChecks } from "./moco-abgleich.ts";
 import type { ReconciliationCheck, ReconciliationData } from "./umzug-abgleich.ts";
+import { creditedInvoices } from "./lexware-verrechnung.ts";
 import { lexware13bChecks, lexware13bVouchers } from "./lexware-13b.ts";
 import { legacyPayments, legacyReductions } from "./umzug-umsatzsteuer.ts";
 import { SEVDESK_EXPORT_IST_CHECK, sevdeskExportIstIssue, sevdeskExportYear, voucherSourceChecks, withoutExportImage } from "./sevdesk-export-abgleich.ts";
@@ -144,6 +145,7 @@ function jahresSummen(year: number, d: ReconciliationData, vouchers: Beleg[], ye
  * Sonderfälle wie § 13b nach Belegdatum (siehe `legacyVatByMonth`). Sonst zählen die Belege des Jahres nach Belegdatum.
  */
 function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets }: ReconciliationData) {
+  const credited = versteuerung === "ist" ? creditedInvoices(businessRows) : new Map<string, never>();
   return legacyVatByMonth(
     businessRows
       // Soll: auch Belege früherer Jahre, deren Skonto ins Jahr fällt (§ 17 Abs. 1 UStG, #3629)
@@ -156,11 +158,13 @@ function jahresUmsatzsteuer(year: number, { businessRows, versteuerung, taxSets 
           tax: v.tax,
           gross: v.gross,
           taxes: v.taxes,
+          credited: credited.get(v.lexofficeId),
           payments: legacyPayments(v),
           reductions: legacyReductions(v),
           taxType: v.taxType,
           taxSubType: v.taxSubType,
           vatFields: vatFieldsOf(v.taxSetId, taxSets, v.taxType),
+          importVat: v.source === "lexoffice" ? lexwareImportVat(v.categories) : 0,
         },
         ...lexware13bVouchers(v),
       ]),

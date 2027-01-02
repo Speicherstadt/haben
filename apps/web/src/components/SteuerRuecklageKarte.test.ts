@@ -36,8 +36,8 @@ function bericht(teil: Partial<SteuerRuecklageBericht> = {}): SteuerRuecklageBer
     umsatzsteuer: UMSATZSTEUER,
     sondervorauszahlungen: [],
     konten: [
-      { id: "s", name: "Steuerkonto", stand: 300_000, datum: "2026-11-18" },
-      { id: "t", name: "Tagesgeld", stand: 400_000, datum: "2026-11-10" },
+      { id: "s", name: "Steuerkonto", stand: 300_000, datum: "2026-11-18", bankstand: null },
+      { id: "t", name: "Tagesgeld", stand: 400_000, datum: "2026-11-10", bankstand: null },
     ],
     vorhanden: 700_000,
     ...teil,
@@ -112,7 +112,7 @@ describe("Steuer-Rücklage: Karte (#1629)", () => {
   });
 
   it("ein überzogenes Konto steht in der Farbe für Gefahr, Abzüge bleiben schwarz", () => {
-    const seite = html({ konten: [{ id: "s", name: "Steuerkonto", stand: -5_000, datum: "2026-11-18" }], vorhanden: -5_000 });
+    const seite = html({ konten: [{ id: "s", name: "Steuerkonto", stand: -5_000, datum: "2026-11-18", bankstand: null }], vorhanden: -5_000 });
     expect(seite.match(/class="num betrag-negativ">-50,00/g)).toHaveLength(2);
     expect(html()).not.toContain("betrag-negativ");
   });
@@ -305,10 +305,18 @@ describe("Steuer-Rücklage: Hinweise (#1629)", () => {
     expect(ruecklageHinweise(bericht({ gezahlt: 1_200_000 }))).not.toContain(satz);
   });
 
+  it("nennt den Stand der Bank mit seinem Tag, wenn der letzte Import keinen Kontostand nannte (#4343)", () => {
+    const konten = (danach: "eingerechnet" | "luecke") => [
+      { id: "s", name: "Steuerkonto", stand: 300_000, datum: "2026-11-18", bankstand: { stand: 300_000, vom: "2026-11-14", danach } },
+    ];
+    expect(text({ konten: konten("eingerechnet") })).toContain("Steuerkonto, Stand der Bank vom 14.11.2026 plus Umsätze danach 3.000,00 €");
+    expect(text({ konten: konten("luecke") })).toContain("Steuerkonto, Stand der Bank vom 14.11.2026, danach fehlt ein Auszug 3.000,00 €");
+  });
+
   it("nennt die Befreiung von der Voranmeldung und Konten ohne Stand", () => {
     const umsatzsteuer = { betrag: 0, bis: null, ohneVoranmeldung: [], laufendAb: null, befreitBis: null, befreit: true };
     expect(text({ umsatzsteuer })).toContain("Offene Umsatzsteuer 0,00 €");
-    const hinweise = ruecklageHinweise(bericht({ umsatzsteuer, konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null }] }));
+    const hinweise = ruecklageHinweise(bericht({ umsatzsteuer, konten: [{ id: "s", name: "Steuerkonto", stand: null, datum: null, bankstand: null }] }));
     expect(hinweise).toContain("Du gibst keine Umsatzsteuer-Voranmeldung ab: Die Umsatzsteuer kommt erst mit der Jahreserklärung und fehlt hier.");
     expect(hinweise).toContain("Für Steuerkonto kennt Haben keinen Kontostand; das Konto zählt hier nicht mit.");
   });

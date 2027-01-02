@@ -25,6 +25,7 @@ vi.mock("../modules/rechnungen/invoices.ts", async (o) => ({
   ],
 }));
 vi.mock("../modules/rechnungen/invoice-mail.ts", async (o) => ({ ...(await o<object>()), invoicesSentByMail: async () => new Set() }));
+vi.mock("../modules/rechnungen/manual-dispatch.ts", async (o) => ({ ...(await o<object>()), manualDispatchesFor: async () => new Map() }));
 vi.mock("../modules/mail/index.ts", async (o) => ({ ...(await o<object>()), invoicesSentByMail: async () => new Set() }));
 
 const call = (fn: unknown, data: unknown) =>

@@ -159,7 +159,9 @@ describe("Zeiträume", () => {
 describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
   const basis = { year: 2027, firstActivity: "2020-01" };
   it("mehr als 9.000 € Steuer im Vorjahr: monatlich", () => {
-    expect(suggestFrequency({ ...basis, previousYearTax: 900_001 })?.frequency).toBe("monatlich");
+    const vorschlag = suggestFrequency({ ...basis, previousYearTax: 900_001 });
+    expect(vorschlag?.frequency).toBe("monatlich");
+    expect(vorschlag?.reason).toMatch(/9\.000,01\s€, mehr als 9\.000\s€/);
   });
   it("genau 9.000 €: vierteljährlich", () => {
     expect(suggestFrequency({ ...basis, previousYearTax: 900_000 })?.frequency).toBe("vierteljaehrlich");
@@ -236,7 +238,7 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
       // 1.500 € in vier Monaten: hochgerechnet wären es 4.500 €
       const vorschlag = (previousYearTax: number) => suggestFrequency({ ...ku, year: 2027, firstActivity: "2026-09", previousYearTax });
       expect(vorschlag(150_000)?.reason).toContain("§ 18 Abs. 4a UStG");
-      expect(vorschlag(150_000)?.reason).toContain("Steuer 2026: 1.500 €");
+      expect(vorschlag(150_000)?.reason).toContain("Steuer 2026: 1.500\u00a0€");
       expect(vorschlag(200_001)?.reason).toContain("§ 18 Abs. 2 Satz 1 UStG");
       expect(vorschlag(900_001)?.frequency).toBe("monatlich");
       expect(vorschlag(900_001)?.reason).toContain("§ 18 Abs. 2 Satz 2 UStG");
@@ -298,8 +300,8 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
     });
     it("unvollständige Bücher: Die Grenze, ab der monatlich gilt, steht im Hinweis; die für die Befreiung zählt nicht", () => {
       const basis = { ...wechsel, year: 2026, firstEntry: "2025-07" };
-      expect(suggestFrequency(basis)?.unvollstaendig).toContain("rechne sie hinzu; über 9.000 € im Jahr gilt monatlich.");
-      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.unvollstaendig).toContain("über 2.000 € im Jahr gilt vierteljährlich");
+      expect(suggestFrequency(basis)?.unvollstaendig).toContain("rechne sie hinzu; über 9.000\u00a0€ im Jahr gilt monatlich.");
+      expect(suggestFrequency({ ...basis, wechselVomKleinunternehmer: false })?.unvollstaendig).toContain("über 2.000\u00a0€ im Jahr gilt vierteljährlich");
     });
     it("bis 2024 stand der Fall nicht im Erlass: Befreiung wie bisher möglich", () => {
       expect(suggestFrequency({ ...wechsel, year: 2024 })?.frequency).toBe("keine");
@@ -330,13 +332,15 @@ describe("suggestFrequency (§ 18 Abs. 2 UStG)", () => {
     it("Befreiung möglich, aber unvollständig: nennt die Grenzen des Jahres, ab denen sie entfällt", () => {
       const basis = { year: 2027, previousYearTax: 26_800, firstActivity: "2019-04", firstEntry: "2026-11" };
       expect(suggestFrequency(basis)?.frequency).toBe("keine");
-      expect(hinweis(basis)).toContain("rechne sie hinzu; über 2.000 € im Jahr gilt vierteljährlich, über 9.000 € monatlich.");
-      expect(hinweis({ ...basis, year: 2024, firstEntry: "2023-11" })).toContain("über 1.000 € im Jahr gilt vierteljährlich, über 7.500 € monatlich.");
+      expect(hinweis(basis)).toContain("rechne sie hinzu; über 2.000\u00a0€ im Jahr gilt vierteljährlich, über 9.000\u00a0€ monatlich.");
+      expect(hinweis({ ...basis, year: 2024, firstEntry: "2023-11" })).toContain(
+        "über 1.000\u00a0€ im Jahr gilt vierteljährlich, über 7.500\u00a0€ monatlich.",
+      );
     });
     it("Gründung im Vorjahr vor der ersten Buchung: ab der Gründung hochgerechnet, fehlende Steuer gehört davor", () => {
       // 3.000 € × 12 / 10 Monate = 3.600 €
       const vorschlag = suggestFrequency({ year: 2026, previousYearTax: 300_000, firstActivity: "2025-03", firstEntry: "2025-05" });
-      expect(vorschlag?.reason).toContain("(10 Monate): 3.600 €");
+      expect(vorschlag?.reason).toContain("(10 Monate): 3.600\u00a0€");
       expect(vorschlag?.unvollstaendig).toBe(
         "Unvollständig: In Haben stehen Buchungen erst ab Mai 2025. Fiel davor Steuer an, rechne sie vor der Hochrechnung auf das Jahr hinzu.",
       );

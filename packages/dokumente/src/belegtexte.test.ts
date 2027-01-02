@@ -13,6 +13,7 @@ describe("Belegtext-Vorlagen", () => {
       "rechnung.zahlung.keine",
       "rechnung.zahlung.skonto",
       "angebot.schlusssatz",
+      "auftragsbestaetigung.schlusssatz",
     ]);
     for (const vorlage of BELEGTEXT_VORLAGEN) {
       for (const sprache of ["de", "en"] as const) {

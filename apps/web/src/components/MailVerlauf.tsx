@@ -16,8 +16,15 @@ interface Versand {
   vorbereitet?: boolean;
 }
 
+interface Props<T> {
+  mails: T[];
+  titel: (mail: T) => string;
+  /** Wie eine erfolgreiche Mail heißt */
+  gesendet?: (mail: T) => string;
+}
+
 /** Bisherige E-Mails zu einem Beleg oder Kunden aus dem Protokoll, mit Ergebnis und Anhängen */
-export function MailVerlauf<T extends Versand>({ mails, titel }: { mails: T[]; titel: (mail: T) => string }) {
+export function MailVerlauf<T extends Versand>({ mails, titel, gesendet = () => "Gesendet" }: Props<T>) {
   if (mails.length === 0) {
     return (
       <p className="small muted" style={{ margin: 0 }}>
@@ -38,7 +45,7 @@ export function MailVerlauf<T extends Versand>({ mails, titel }: { mails: T[]; t
         </span>
         <AttachmentNames names={m.attachments} />
       </div>
-      <OutcomeStatus ok={m.ok}>{m.ok ? "Gesendet" : "Fehlgeschlagen"}</OutcomeStatus>
+      <OutcomeStatus ok={m.ok}>{m.ok ? gesendet(m) : "Fehlgeschlagen"}</OutcomeStatus>
     </div>
   );
   return <TrimmedList items={mails} noun="E-Mails" title="Bisherige E-Mails" renderItem={zeile} />;

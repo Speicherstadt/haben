@@ -18,7 +18,7 @@ import {
 import { vorsteuerAnteilWeichtAb } from "../../../components/VorsteuerAnteil.tsx";
 import { mitGeltenderSteuer, mitSteuerLautBeleg, steuerJeZeile } from "./-beleg-entnahme-steuer.ts";
 import type { DocumentFields, DocumentRows } from "./-beleg-felder.ts";
-import { type Basis, speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
+import { type Basis, istAnteil, speicherzeilen, type PositionState } from "./-beleg-positionen.ts";
 import { entnahmenJeSatz, entnahmenVon } from "./-beleg-privatanteil.ts";
 import type { Detail } from "./-beleg-vorschau.tsx";
 
@@ -51,7 +51,9 @@ export function vorsteuerVorschau(
   const basis = f.reverseCharge ? "netto" : rowState.basis;
   // Gebucht gelten die gespeicherten Beträge; bei einer Abrechnung wie in documentInput
   const verteilen = !locked && !data.document.abrechnung;
-  const positionen = verteilen ? mitGeltenderSteuer(rowState.positionen, parsed, basis) : rowState.positionen;
+  const gezeigt = verteilen ? mitGeltenderSteuer(rowState.positionen, parsed, basis) : rowState.positionen;
+  // Am gebuchten Altbeleg rechnet der Prozentsatz am Beleg; seine Unterzeilen (anteilAmBeleg) zählten den Anteil ein zweites Mal
+  const positionen = locked && data.privatanteilAmBeleg ? gezeigt.filter((p) => !istAnteil(p)) : gezeigt;
   const schluessel = new Set(belegt.map((p) => p.key));
   const zaehlt = (p: PositionState) => schluessel.has(p.key);
   const teile = entnahmenVon(positionen, basis, zaehlt);
@@ -63,7 +65,7 @@ export function vorsteuerVorschau(
   const verteilt = verteilen ? steuerJeZeile(positionen, basis, teile, parsed) : undefined;
   return {
     /** Womit die Unterzeilen „davon privat“ rechnen: Positionen mit ihrer Steuer laut Beleg */
-    geltendePositionen: locked && !data.document.abrechnung ? mitSteuerLautBeleg(positionen, parsed, basis) : positionen,
+    geltendePositionen: locked && !data.document.abrechnung ? mitSteuerLautBeleg(gezeigt, parsed, basis) : gezeigt,
     /**
      * Steuer je Zeile, wie sie gespeichert wird, für „betrieblich“ brutto. Netto zählt sie dort nicht mit, und ihr
      * Rundungscent machte aus 50 % 50,03 %. In Belegwährung ist sie nicht gespeichert.

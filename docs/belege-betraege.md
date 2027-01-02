@@ -90,7 +90,14 @@ Die Vorsteuer geht auf **Abziehbare Vorsteuer** (SKR03 1570, SKR04 1400) und zä
 1. Stelle **Beträge** auf **Brutto**, wähle 0 % und lass die Steuer so im Aufwand.
 2. Bei einem ausgelesenen Beleg entfernst du danach in den Summen die Zeile mit dem gelesenen Satz.
 
-Erstatten lässt sie sich höchstens im Vergütungsverfahren ([§ 18 Abs. 9 UStG](https://www.gesetze-im-internet.de/ustg_1980/__18.html)).
+Erstatten lässt sie sich höchstens von dem Staat, der sie erhoben hat, bei EU-Ländern mit einem Antrag über das BZSt ([§ 18g UStG](https://www.gesetze-im-internet.de/ustg_1980/__18g.html)).
+
+Manche ausländische Steuer hat denselben Satz wie die deutsche, etwa 19 % in Zypern oder 7 % IGIC auf den Kanaren. Sitzt der Rechnungssteller im Ausland, fragt Haben deshalb am ausgelesenen Beleg (KI oder E-Rechnung): „Ist das deutsche Umsatzsteuer?“
+
+- **Sitz:** Es zählt die USt-IdNr., ohne sie die Anschrift. Mit deutscher USt-IdNr. fragt Haben nicht.
+- **Keine Sperre:** Auch ausländische Unternehmen weisen zu Recht deutsche Umsatzsteuer aus, vor allem bei Waren, etwa aus einem deutschen Lager. Bei Waren spricht dafür eine deutsche Steuernummer oder USt-IdNr. auf der Rechnung ([§ 14 Abs. 4 Satz 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__14.html)); dann buchst du sie wie gelesen.
+- **Dienstleistung mit deutscher Umsatzsteuer:** Die Steuer schuldest meist du nach [§ 13b](belege-ausland.md#reverse-charge-als-leistungsempfänger--13b); eine deutsche Steuernummer oder USt-IdNr. allein ändert das grundsätzlich nicht (UStAE 13b.11 Abs. 2 Satz 5 und 6). Trotzdem ausgewiesene ist keine Vorsteuer (UStAE 15.2 Abs. 1 Satz 2): Verlange eine berichtigte Rechnung.
+    - **Deutsche Niederlassung:** Nennt die Rechnung deren USt-IdNr., schuldet der Rechnungssteller die Steuer (UStAE 13b.11 Abs. 1 Satz 6), und du buchst sie wie gelesen. Im Zweifel lass dir die Bescheinigung USt 1 TS seines Finanzamts geben (UStAE 13b.11 Abs. 3).
 
 ## Grenzen
 

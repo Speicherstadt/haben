@@ -35,7 +35,7 @@ import { assertNumberingCurrent, circleContact, circleFor, customerNumberConflic
 import { openAbschlaege } from "./advance-deductions.ts";
 import type { DraftInput } from "./draft-schema.ts";
 import { uebernommeneBankverbindung } from "./beleg-bankverbindung.ts";
-import { belegSaetze, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
+import { belegSaetze, folgerechnungTexte, uebernommenesMarkenprofil } from "./beleg-markenprofil.ts";
 import type { ExternalReference } from "./external-reference.ts";
 import { buyerFrom, buyerIssues, draftSeller, invoiceDiscountOf } from "./invoice-document.ts";
 import { insertDraft } from "./invoice-drafts.ts";
@@ -245,6 +245,7 @@ export async function quoteToInvoice(
   today: string,
   variant: "abschlag" | "schluss" | null = null,
   options: {
+    dateOnFinalize?: boolean;
     choices?: number[] | null;
     planLines?: PlanLinesFor;
     extraLines?: DraftInput["lines"];
@@ -271,7 +272,7 @@ export async function quoteToInvoice(
       await storeQuoteChoices(tx, id, options.choices);
     }
     const { lines: allLines, contact, choices } = (await getQuote(id, tx))!;
-    const lines = withLineDetails(orderLines(allLines, choices), options.lineDetails ?? []);
+    const lines = withLineDetails(orderLines(locked, allLines, choices, undefined, options.extraLines), options.lineDetails ?? []);
     if (lines.length === 0 && !options.extraLines?.length) {
       throw new InvoiceError("Halte zuerst fest, welche optionalen Positionen der Kunde nimmt; laufende werden zur wiederkehrenden Rechnung.");
     }
@@ -295,6 +296,7 @@ export async function quoteToInvoice(
       const discountProblem = documentDiscountProblem(invoiceLines, invoiceDiscountOf(locked).discount);
       if (discountProblem) throw new InvoiceError(discountProblem);
     }
+    const bezug = texts(locked.language).fromQuote(locked.number ?? "", texts(locked.language).date(locked.issueDate));
     const invoice = await insertDraft(
       tx,
       {
@@ -303,12 +305,12 @@ export async function quoteToInvoice(
         bankverbindungId: await uebernommeneBankverbindung(tx, locked),
         letterheadProfileId,
         issueDate: today,
+        dateOnFinalize: options.dateOnFinalize,
         serviceFrom: newFinal ? today : locked.serviceFrom,
         serviceTo: newFinal ? null : locked.serviceTo,
         ...zahlungsVorgabe(company, contact),
         format: contact?.defaultFormat ?? (contact?.leitwegId ? "xrechnung-cii" : company.defaultFormat),
-        intro: mitVorlage(locked).intro,
-        note: texts(locked.language).fromQuote(locked.number ?? "", texts(locked.language).date(locked.issueDate)),
+        ...(await folgerechnungTexte(tx, letterheadProfileId, mitVorlage(locked).intro, bezug)),
         ...referencesFromQuote(locked),
         taxTreatment: locked.taxTreatment,
         exemptionReason: locked.exemptionReason,

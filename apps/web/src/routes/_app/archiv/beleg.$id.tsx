@@ -10,6 +10,7 @@ import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { legacySource } from "../../../lib/altbestand.ts";
+import { belegStatus, zahlungsArt, zahlungsStatus } from "../../../lib/belegstatus.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { getLegacyVoucher } from "../../../server/functions/archiv-beleg.ts";
 import styles from "../../../styles/archiv.css?url";
@@ -24,16 +25,6 @@ export const Route = createFileRoute("/_app/archiv/beleg/$id")({
   component: LegacyVoucherPage,
 });
 
-const PAYMENT_STATUS: Record<string, string> = {
-  balanced: "ausgeglichen",
-  cancelled: "storniert",
-  openRevenue: "offene Forderung",
-  openExpense: "offene Verbindlichkeit",
-  // aus sevDesk
-  open: "offen",
-  partlyPaid: "teilweise bezahlt",
-};
-
 function LegacyVoucherPage() {
   const { voucher, files, dunnings, fileState, buchungen, papierkramPositions } = Route.useLoaderData();
   // Die eigene Datei vor der Datei einer Vorlage, auch wenn sie erst später nachgeladen wurde
@@ -41,7 +32,8 @@ function LegacyVoucherPage() {
   const file = files.find((f) => f.id === selection) ?? files.find((f) => f.role === "pdf") ?? files.find((f) => f.role === "anhang") ?? files[0] ?? null;
   const src = file ? `/api/altbeleg/${file.id}` : null;
   const source = legacySource(voucher.source, voucher.sourceName);
-  const reloadIssue = fileState.status === "anhang_fehlt" || !file ? fileState.reloadIssue : null;
+  // Einer abgelösten Fassung bringt ein weiterer Abruf keine Datei mehr
+  const reloadIssue = !voucher.replacedBy && (fileState.status === "anhang_fehlt" || !file) ? fileState.reloadIssue : null;
   return (
     <>
       <div className="page-head">
@@ -75,6 +67,22 @@ function LegacyVoucherPage() {
               value={file.id}
               onChange={setSelected}
             />
+          )}
+          {voucher.replacedBy && (
+            <p className="banner banner-info" role="status">
+              Frühere, ungeprüfte Fassung: Der Beleg ist in {source.name} inzwischen gebucht.{" "}
+              <Link to="/archiv/beleg/$id" params={{ id: voucher.replacedBy }}>
+                Gebuchte Fassung ansehen
+              </Link>
+            </p>
+          )}
+          {voucher.replacesId && (
+            <p className="small muted" style={{ margin: 0 }}>
+              Löst eine ungeprüfte Fassung ab.{" "}
+              <Link to="/archiv/beleg/$id" params={{ id: voucher.replacesId }}>
+                Ungeprüfte Fassung ansehen
+              </Link>
+            </p>
           )}
           {reloadIssue && <div className={`banner ${fileState.status === "abruf_fehlgeschlagen" ? "banner-danger" : "banner-info"}`}>{reloadIssue}</div>}
           {file?.role === "vorlage" && (
@@ -140,7 +148,7 @@ function LegacyVoucherPage() {
                 </>
               )}
               <dt>Status in {source.name}</dt>
-              <dd>{voucher.status}</dd>
+              <dd>{belegStatus(voucher.status)}</dd>
               {voucher.taxes.map((t) => (
                 <TaxRow key={t.rate} rate={t.rate} net={t.net} tax={t.tax} />
               ))}
@@ -194,13 +202,13 @@ function LegacyVoucherPage() {
                 </p>
               )}
               <div className="small">
-                {PAYMENT_STATUS[voucher.payment.status] ?? voucher.payment.status}
+                {zahlungsStatus(voucher.payment.status)}
                 {voucher.payment.openAmount ? `, offen ${formatEuro(voucher.payment.openAmount)}` : ""}
               </div>
               {voucher.payment.items.map((item, i) => (
                 <div key={i} className="history-row small">
                   <span>{formatDate(item.date)}</span>
-                  <span className="muted">{item.account ?? item.type}</span>
+                  <span className="muted">{item.account ?? zahlungsArt(item.type)}</span>
                   <span className="amount">{formatEuro(item.amount)}</span>
                 </div>
               ))}
@@ -238,7 +246,7 @@ function LegacyVoucherPage() {
             </section>
           )}
           <p className="small muted" style={{ margin: 0 }}>
-            Übernommen am {formatDateTime(voucher.createdAt)} · {source.name}-ID {voucher.externalId}
+            Übernommen am {formatDateTime(voucher.createdAt)} · ID in {source.name}: {voucher.externalId}
           </p>
         </div>
       </div>

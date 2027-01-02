@@ -1,6 +1,6 @@
 import { ACCOUNTS } from "@haben/core";
 import type postgres from "postgres";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 
@@ -10,6 +10,8 @@ import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
  * Umsatzsteuer erst mit der Zahlung (§ 13 Abs. 1 Nr. 1 Buchst. b UStG): bis dahin steht sie auf „Umsatzsteuer nicht
  * fällig“ und fehlt in der Voranmeldung. Danach sind Kette und Siegel intakt.
  */
+
+vi.mock("../../today.ts", () => ({ today: () => "2026-12-01" }));
 
 describe.skipIf(!testDatabaseUrl)("Unbezahlte Entwürfe per API festschreiben: Buchung und Prüfkette (#3558)", () => {
   let rechnungen: typeof import("./index.ts");

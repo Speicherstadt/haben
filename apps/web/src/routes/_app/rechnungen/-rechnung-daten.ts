@@ -10,18 +10,25 @@ export const titleOf = (invoice: Detail["invoice"]) => invoiceTitle(invoice.kind
 export const versendet = (mails: Detail["mails"]) => mails.some((m) => m.kind === "rechnung" && m.ok);
 
 /**
- * Ob die Rechnung schon beim Kunden ist: per E-Mail aus Haben versendet, beim Umzug als offener Posten übernommen
- * (docs/rechnungen-fremdsystem.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt, das sie selbst verschickt
- * (Ausgangsrechnung hochladen, `external_source` „fremdsystem“)
+ * Ob die Rechnung schon beim Kunden ist: per E-Mail aus Haben versendet, von Hand als versendet markiert (#4488), beim Umzug als
+ * offener Posten übernommen (docs/rechnungen-fremdsystem.md, Übernommene Rechnungen) oder von einem anderen Programm ausgestellt,
+ * das sie selbst verschickt (Ausgangsrechnung hochladen, `external_source` „fremdsystem“)
  */
-export const beimKunden = ({ mails, invoice }: Pick<Detail, "mails" | "invoice">) =>
-  versendet(mails) || invoice.lexofficeVoucherId !== null || invoice.externalSource === "fremdsystem";
+export const beimKunden = ({ mails, manualDispatch, invoice }: Pick<Detail, "mails" | "manualDispatch" | "invoice">) =>
+  versendet(mails) || manualDispatch !== null || invoice.lexofficeVoucherId !== null || invoice.externalSource === "fremdsystem";
+
+/**
+ * Ob sich „Als versendet markieren …“ anbietet (#4488, #4555): auch bei einer Rechnung aus einem Fremdsystem, die schon als
+ * beim Kunden gilt (beimKunden), aber nicht bei einer beim Umzug übernommenen
+ */
+export const markierbar = ({ mails, manualDispatch, invoice }: Pick<Detail, "mails" | "manualDispatch" | "invoice">) =>
+  invoice.kind === "rechnung" && !versendet(mails) && manualDispatch === null && invoice.lexofficeVoucherId === null;
 
 /**
  * Der eine nächste Schritt einer festgeschriebenen Rechnung, dessen Knopf `btn-primary` trägt (DESIGN.md, Knöpfe; #2113).
  * Überfällig mit Mahnwesen: mahnen, auch wenn die Rechnung nicht per E-Mail ging, denn sie kann auf anderem Weg beim Kunden
  * sein. Sonst senden, solange die Rechnung offen und noch nicht beim Kunden ist (beimKunden); Storno und Korrektur gehen
- * ebenso an den Kunden. Bezahlt, ausgebucht oder storniert: keiner.
+ * ebenso an den Kunden. Bezahlt, ausgebucht, storniert oder aufgehoben: keiner.
  */
 export function naechsterSchritt({
   listStatus,

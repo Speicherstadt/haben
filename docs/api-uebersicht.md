@@ -14,6 +14,7 @@ Ein eigenes Programm, etwa eine Praxis- oder Auftragssoftware, zeigt damit, was 
 ```sh
 curl -s "$HABEN/uebersicht" -H "Authorization: Bearer $TOKEN"
 curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
+curl -s "$HABEN/offene-posten?contactId=7d1e…" -H "Authorization: Bearer $TOKEN"
 ```
 
 - **`GET /uebersicht`** nennt den Stand von heute, mit denselben Zahlen wie die Übersicht in Haben:
@@ -24,7 +25,9 @@ curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
     - `pendingDepreciation`, `appealDeadlines`, `elsterCertificateValidUntil` und `nextDeadlines` (die nächsten fünf offenen Fristen ohne [Vertragsfristen](fristen.md#vertragsfristen), mit `url` zur Seite in Haben).
     - `companyIssues`: Sätze zu fehlenden Firmendaten, leer, wenn alles da ist.
 - **`GET /offene-posten`** listet `receivables` (festgeschriebene Rechnungen, die noch nicht bezahlt sind; bei Bilanzierern mit Anzahlungen auch noch nicht abgerechnete Leistungen) und `payables` (gebuchte Belege, die per Bank zu zahlen sind) nach Fälligkeit, je mit `sum`, `overdueSum`, `total` und einer Seite `data`.
-    - `limit` und `offset` gelten für beide Listen und stehen einmal in der Antwort; `total` steht je Liste; die Summen zählen immer alle Posten.
+    - `limit` und `offset` gelten für beide Listen und stehen einmal in der Antwort; `total` steht je Liste; die Summen sind von `limit` und `offset` unabhängig.
+    - Jeder Posten nennt seine `contactId` (`null` ohne Kontakt, etwa bei einem frei eingetragenen Lieferanten).
+    - Mit `contactId` stehen in beiden Listen nur die Posten dieses Kontakts, und `sum`, `overdueSum` und `total` zählen nur sie. Die Posten eines [Sammelkontakts](rechnungen-fremdsystem-kunden.md#sammelkontakt-für-privatkunden) lassen sich nicht nach Käufern trennen. Ein unbekannter Kontakt ergibt leere Listen.
     - `daysOverdue` ist 0, solange ein Posten nicht überfällig ist.
     - Eine Rechnung mit [Ratenzahlung](rechnungen-raten.md#ratenzahlung) steht je offener Rate einmal in der Liste, `installment` nennt Nummer und Anzahl; `gross` und `open` sind dann die Beträge der Rate.
     - `open` ist negativ bei einer Erstattung, etwa aus dem Storno einer bezahlten Rechnung.
@@ -35,7 +38,7 @@ curl -s "$HABEN/offene-posten?limit=50" -H "Authorization: Bearer $TOKEN"
 
 ## Was das Recht `uebersicht:lesen` sieht
 
-Nur den Firmennamen und Hinweise auf fehlende Firmendaten, Summen, die Namen der Bankkonten mit der Anzahl offener Umsätze, Fristen mit dem Namen des Bescheids, das Ablaufdatum des ELSTER-Zertifikats und die einzelnen offenen Rechnungen und Belege mit Kunde oder Lieferant, Nummer und Betrag.
+Nur den Firmennamen und Hinweise auf fehlende Firmendaten, Summen, die Namen der Bankkonten mit der Anzahl offener Umsätze, Fristen mit dem Namen des Bescheids, das Ablaufdatum des ELSTER-Zertifikats und die einzelnen offenen Rechnungen und Belege mit Kunde oder Lieferant samt Kontakt-ID, Nummer und Betrag.
 
 Keine PDFs und keine einzelnen Bankumsätze. Wie du ein Token anlegst und was für alle Tokens gilt, steht unter [REST-API](api.md#einrichten) und [Sicherheit](api-grundlagen.md#sicherheit).
 

@@ -1,5 +1,5 @@
 import { computeInvoice } from "@haben/core";
-import { startvorlage } from "@haben/dokumente";
+import { RenderLimitError, startvorlage } from "@haben/dokumente";
 import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -69,7 +69,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
     await removeBackground("test-user");
     const ohneBriefpapier = await preview.documentPreview(input());
     try {
-      await saveBackground("test-user", renderInvoicePdf(sampleDocument()));
+      await saveBackground("test-user", await renderInvoicePdf(sampleDocument()));
       const mitBriefpapier = await preview.documentPreview(input());
       expect(mitBriefpapier.svg).not.toBe(ohneBriefpapier.svg);
       expect(mitBriefpapier.svg).toContain("data:image/png;base64,");
@@ -407,7 +407,7 @@ describe.skipIf(!testDatabaseUrl)("Vorschau aus dem Formular (Postgres)", () => 
 
   it("nennt in der Vorschau des eingebauten Layouts die überschrittene Speichergrenze", async () => {
     const { layoutRenderer } = await import("../stammdaten/index.ts");
-    const render = vi.spyOn(layoutRenderer, "render").mockRejectedValue(new Error("Das Rendern hat das Speicherlimit von 1024 MB überschritten."));
+    const render = vi.spyOn(layoutRenderer, "render").mockRejectedValue(new RenderLimitError("Das Rendern hat das Speicherlimit von 1024 MB überschritten."));
     try {
       await expect(preview.documentPreview(input())).rejects.toThrow(/Speicherlimit von 1024 MB/);
     } finally {

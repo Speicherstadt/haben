@@ -64,8 +64,8 @@ export function MailCard({ data, marken }: { data: Data; marken: boolean }) {
       </p>
       {!s && data.systemRecipient && (
         <p className="small" style={{ margin: 0 }}>
-          Dein Betreiber sendet Prüfwert, Fristen und Test-Mail an {data.systemRecipient}. Für Rechnungen, Angebote und Mahnungen brauchst du einen eigenen
-          Zugang. Sobald du ihn speicherst, laufen alle Mails darüber.
+          Dein Betreiber sendet Prüfwert, Fristen und Test-Mail an {data.systemRecipient}. Für Rechnungen, Angebote, Auftragsbestätigungen und Mahnungen
+          brauchst du einen eigenen Zugang. Sobald du ihn speicherst, laufen alle Mails darüber.
         </p>
       )}
       <Field label="Versandweg">
@@ -308,11 +308,11 @@ function SentMails({ last }: { last: Data["last"] }) {
         <li key={i}>
           {formatDateTime(m.createdAt)}: {m.subject}{" "}
           {!m.ok ? (
-            <span style={{ color: "var(--danger-ink)" }} title={m.error ?? ""}>
+            <span style={{ color: "var(--danger)" }} title={m.error ?? ""}>
               · nicht gesendet ({errorKind(m.error ?? "")})
             </span>
           ) : m.sentFolderError ? (
-            <span style={{ color: "var(--danger-ink)" }} title={m.sentFolderError}>
+            <span style={{ color: "var(--danger)" }} title={m.sentFolderError}>
               · gesendet, nicht abgelegt
             </span>
           ) : (

@@ -254,7 +254,7 @@ test("Darlehen: anlegen, Auszahlung zuordnen, Rate in Tilgung und Zinsen aufteil
   await expect(page).toHaveURL(/\/darlehen$/);
 });
 
-test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privatkonto beim Direktbuchen, alles in der Buchung (#3672, #3593)", async () => {
+test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privatkonto und Kostenstelle bei Privat, alles in der Buchung (#3672, #3593, #4523)", async () => {
   await go("/einstellungen?bereich=konten");
   const karte = page.getByRole("region", { name: "Kostenstellen", exact: true });
   const neu = karte.getByRole("form", { name: "Neue Kostenstelle" });
@@ -338,14 +338,19 @@ test("Kostenstelle und eigenes Zinskonto als Vorgabe am Darlehen, eigenes Privat
   await expect(panel.getByLabel("Eigenes Konto")).toHaveCount(0);
   await panel.getByLabel("Buchen als").selectOption("privat");
   await panel.getByLabel("Eigenes Konto").selectOption({ label: "1801 Haushalt" });
+  // Die Kostenstelle ist bei Privatem freiwillig und nicht vorbelegt (#4523)
+  await expect(panel.getByRole("combobox", { name: "KOST1" })).toHaveText("Ohne Kostenstelle");
+  await pickOption(panel.getByRole("combobox", { name: "KOST1" }), "KREDIT Finanzierung");
   await mitServerAufrufen(page, () => panel.getByRole("button", { name: "Buchen", exact: true }).click());
   await expect(panel.getByText("Privat: Haushalt (1801)")).toBeVisible();
   await erwarteOffen(page, 0);
 
   const sql = testClient(databaseUrlFuer(DURCHLAUF), { max: 1 });
   try {
-    expect(await sql`select account, debit from journal_lines where kost1 = 'KREDIT'`).toEqual([{ account: "2121", debit: 12_00 }]);
-    expect(await sql`select debit from journal_lines where account = '1801'`).toEqual([{ debit: 30_00 }]);
+    expect(await sql`select account, debit from journal_lines where kost1 = 'KREDIT' order by account`).toEqual([
+      { account: "1801", debit: 30_00 },
+      { account: "2121", debit: 12_00 },
+    ]);
   } finally {
     await sql.end();
   }

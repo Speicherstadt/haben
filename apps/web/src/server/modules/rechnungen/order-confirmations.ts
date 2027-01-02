@@ -32,6 +32,7 @@ import {
   withCustomLayout,
   type Company,
 } from "../stammdaten/index.ts";
+import { belegSaetze } from "./beleg-markenprofil.ts";
 import { melden } from "../webhooks/index.ts";
 import { bestaetigungMitPlatzhaltern } from "./beleg-platzhalter.ts";
 import { invoiceDraftLineSchema } from "./draft-line.ts";
@@ -169,7 +170,7 @@ async function quoteContent(tx: Tx, company: Company, input: FromQuoteInput, iss
   if (selection && selection.join(",") !== accepted.choices.join(",")) {
     throw new OrderConfirmationError("Die Auswahl des Angebots hat sich geändert. Lade das Formular neu.");
   }
-  const ordered = orderLines(accepted.lines, accepted.choices);
+  const ordered = orderLines(accepted.quote, accepted.lines, accepted.choices);
   const quantities: SelectedQuantity[] | undefined = input.lines;
   const problem = quantities && selectionProblem(ordered, quantities, accepted.quote);
   if (problem) throw new OrderConfirmationError(problem);
@@ -255,7 +256,10 @@ export async function createOrderConfirmationInTransaction(
 
   const numbered = await peekDocumentNumber(tx, "auftragsbestaetigung", issueDate, content.buyer.kundennummer);
   const { number, numberYear, numberCounter } = numbered;
-  const document = bestaetigungMitPlatzhaltern({ ...content, ...(archivedQuote ? { quoteReference: archivedQuote } : {}), issueDate, number });
+  const document = bestaetigungMitPlatzhaltern(
+    { ...content, ...(archivedQuote ? { quoteReference: archivedQuote } : {}), issueDate, number },
+    await belegSaetze(tx, company, { seller: content.seller }),
+  );
   const pdf = await withCustomLayout(
     "auftragsbestaetigung",
     await loadLetterhead(tx, content.seller.profil?.id),
@@ -303,7 +307,7 @@ export async function confirmationQuotePreview(id: string) {
   const { quote, choices } = accepted;
   const doc = await confirmationQuoteDocument(db, accepted, await loadCompany());
   // Wie im Beleg, dazu die Position im Angebot und was davon schon bestätigt ist
-  const ordered = orderLines(accepted.lines, choices);
+  const ordered = orderLines(quote, accepted.lines, choices);
   // Nummern wie auf dem Angebot (1, 1a, 2), aus allen seinen Positionen
   const numbers = groupedQuoteLineNumbers(accepted.lines, quote.groupedNumbering);
   const numberOf = new Map(accepted.lines.map((line, i) => [line.position, numbers[i]!]));

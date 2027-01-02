@@ -1,7 +1,7 @@
 ---
 title: "Auftragsbestätigungen schreiben und abrechnen"
 description: >-
-  Auftragsbestätigungen direkt oder aus einem Angebot anlegen, in Teilmengen bestätigen und daraus Rechnungen erstellen.
+  Auftragsbestätigungen direkt oder aus einem Angebot anlegen, per E-Mail senden, in Teilmengen bestätigen und daraus Rechnungen erstellen.
 ---
 
 # Auftragsbestätigungen
@@ -10,7 +10,7 @@ Mit einer Auftragsbestätigung hältst du fest, was dein Kunde bestellt hat. [Li
 
 ## Anlegen
 
-Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)), und ein gespeichertes PDF.
+Eine **festgeschriebene Auftragsbestätigung** hat eine eigene Nummer, ab Werk `AB-2026-001` ([Nummernformat](einrichtung-nummern.md#nummernformat)), und ein gespeichertes PDF, das ihre Seite zeigt.
 
 Sie bucht nichts und erzeugt keine Rechnung. Eine festgeschriebene Auftragsbestätigung lässt sich weder ändern noch löschen.
 
@@ -32,12 +32,26 @@ Sie entsteht bei jedem Abruf neu, bucht nichts und nimmt Firma und Kunde aus dem
 
 In der Liste haben Auftragsbestätigungen **PDF herunterladen**, **Drucken** und, wo der Browser es kann, [**Teilen**](rechnungen-liste.md#teilen).
 
+## Per E-Mail senden
+
+**Auftragsbestätigung senden** schickt das PDF über deinen [E-Mail-Zugang](einrichtung-email.md), mit Betreff und Text aus der [Vorlage](rechnungen-versenden.md#vorlagen) **Auftragsbestätigung**. Empfänger ist wie beim Angebot der Ansprechpartner am Beleg, sonst die [Adresse des Kontakts](kontakte-felder.md#e-mail). Planen lässt sich der Versand nicht.
+
+- Die **festgeschriebene** sendest du auf ihrer Seite unter **Per E-Mail**. Dort steht auch jeder Versand; ✉ in der Liste markiert versendete.
+- Die **auf Abruf** sendest du am angenommenen Angebot unter **Per E-Mail**, solange es dazu keine festgeschriebene gibt. Der Versand steht beim Angebot.
+
+> [!NOTE]
+> Haben speichert das PDF auf Abruf nicht. Eine versendete Auftragsbestätigung ist ein Handels- oder Geschäftsbrief und sechs Jahre aufzubewahren (§ 147 Abs. 1 Nr. 3 AO, § 257 Abs. 1 Nr. 3 HGB): Schreib sie vor dem Senden fest, oder wähle **Blindkopie an mich** und hebe die Kopie auf.
+
+Kam die E-Mail nicht an, kann Haben das [an der Bestätigung melden](rechnungen-versenden.md#nicht-zugestellt), auf Abruf am Angebot.
+
 ## Positionen und Teilmengen bestätigen
 
 Bestellt der Kunde in mehreren Schritten, etwa erst 5 und später 15 von 20 Lizenzen, legst du je Bestellung eine Bestätigung an. Im Formular steht je angenommener Position die angebotene Menge, die schon bestätigte und **Diese Bestätigung**:
 
 - Vorgeschlagen ist, was noch nicht bestätigt ist. Ist alles bestätigt, stehen dort wieder die Mengen des Angebots, für eine neue Fassung.
 - Mit Menge 0 kommt eine Position nicht auf die Bestätigung. Ihre Überschrift geht auf die nächste Position desselben Abschnitts über, ihre Zwischensumme auf die vorige seit der letzten Zwischensumme, auch über eine Überschrift hinweg. Gibt es dort keine, entfallen sie.
+
+    Mit [gegliederter Nummerierung](rechnungen-gliederung.md#nummerierung) bleiben beide in ihrem Abschnitt, der mit seiner Zwischensumme endet. Kommt keine seiner Positionen auf die Bestätigung, entfallen sie. Folgen danach Positionen ohne Überschrift, steht vor ihnen eine Zwischensumme, wenn sie sonst in den Abschnitt davor rutschten oder ihre eigene Zwischensumme zu viel zählte.
 - Der Einzelpreis bleibt, der Betrag folgt der Menge; ein prozentualer Rabatt auch.
 - Mehr als angeboten geht, mit einem Hinweis.
 - Eine Position mit festem Rabattbetrag lässt sich nur mit der ganzen Menge bestätigen, ein Angebot mit festem Gesamtrabatt nur mit allen Positionen und Mengen.
@@ -58,7 +72,7 @@ Eine Integration legt solche Entwürfe über die [REST-API](api-angebote.md#rech
     - Umsatzsteuer, Leistungszeitraum, Lieferanschrift und Währung (in Fremdwährung ohne Skonto),
     - die [Referenznummern](rechnungen-angaben.md#referenznummern) ohne Lieferschein, auch die aus ihrem Angebot.
 - Als Auftrag steht die der Bestätigung da, ohne eine solche ihre Nummer.
-- Dazu kommt der Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“.
+- Dazu kommt der Hinweis „Gemäß unserer Auftragsbestätigung AB-2026-001 vom …“, darunter der Fußtext aus dem [Standard für Rechnungen](rechnungen-texte.md#standard-je-belegart), wenn es einen gibt.
 - [Zahlungsziel](rechnungen-zahlung.md#zahlungsziel-vom-kunden) und Skonto kommen vom Kunden, sonst aus den Firmendaten.
 
     Bei einer Bestätigung ohne Angebot kommen auch fehlende Bestellung und Vertrag vom Kunden.

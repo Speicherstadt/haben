@@ -10,7 +10,7 @@ description: >-
 > [!IMPORTANT]
 > Sichere diese Werte getrennt vom Server, zum Beispiel im Passwortmanager, und verwende sie beim Wiederherstellen unverändert:
 >
-> - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Zugänge zu Zahlungsdienstleistern, Stores und Marktplätzen, die Schlüssel für Lexoffice und sevDesk und der in den Einstellungen hinterlegte Schlüssel der KI-Auslesung im Backup nicht lesbar; die Zugänge trägst du dann neu ein. Was dann gilt, steht für Banken über Enable Banking unter [Zustimmung](bank-verbinden.md#zustimmung), für Zahlungsdienstleister, Stores, Etsy und Amazon unter [Zugang nicht mehr lesbar](bank-verbindungen-api.md#zugang-nicht-mehr-lesbar).
+> - `HABEN_ENCRYPTION_KEY` (Compose: `ENCRYPTION_KEY`, Quadlet-Secret: `haben-encryption-key`): Ohne ihn sind ELSTER-Zertifikat, PIN, Mail-Zugänge, Bankabruf, die Zugänge zu Zahlungsdienstleistern, Stores und Marktplätzen, die Schlüssel für Lexware Office und sevDesk und der in den Einstellungen hinterlegte Schlüssel der KI-Auslesung im Backup nicht lesbar; die Zugänge trägst du dann neu ein. Was dann gilt, steht für Banken über Enable Banking unter [Zustimmung](bank-verbinden.md#zustimmung), für Zahlungsdienstleister, Stores, Etsy und Amazon unter [Zugang nicht mehr lesbar](bank-verbindungen-api.md#zugang-nicht-mehr-lesbar).
 > - `STORAGE_ENCRYPTION_KEY` (Quadlet-Secret: `haben-storage-key`), falls gesetzt ([Belegdateien verschlüsseln](installation-konfiguration.md#belegdateien-verschlüsseln)): Ohne ihn sind alle Belege verloren, auch im Backup. Nach einem Wechsel oder dem Ausschalten auch den bisherigen, solange es Backups von vorher gibt.
 > - `BETTER_AUTH_SECRET` (Compose: `AUTH_SECRET`, Quadlet-Secret: `haben-auth-secret`): Ohne ihn sind Authenticator-Schlüssel und Wiederherstellungscodes nicht lesbar; die Passwort-Anmeldung mit aktiviertem Authenticator scheitert. Ein vorhandener Passkey bleibt nutzbar.
 > - `RESTIC_PASSWORD` (Quadlet-Secret: `haben-restic-password`): Ohne dieses Passwort lässt sich das Backup nicht öffnen.
@@ -72,7 +72,7 @@ docker compose cp backup:/backups "$kopie"
 ls "$kopie/snapshots"
 ```
 
-Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an:
+Mit den Quadlets, `disable` hält das Backup auch über einen Neustart des Rechners an. Mit [automatischen Updates](installation-updates.md#automatische-updates-mit-quadlets) hältst du vorher genauso `podman-auto-update.timer` an, denn er startet das Backup mit.
 
 ```sh
 systemctl --user disable --now haben-backup.timer
@@ -98,7 +98,7 @@ Bring die Kopie auf einen anderen Rechner oder Datenträger, an den der Server n
 Starte das Backup erst wieder, wenn die Kopie vollständig ist, denn der nächste Lauf räumt im Repository auf:
 
 - **Compose:** `docker compose start backup`
-- **Quadlets:** `systemctl --user enable --now haben-backup.timer`
+- **Quadlets:** `systemctl --user enable --now haben-backup.timer`, mit automatischen Updates auch `podman-auto-update.timer`
 - **Kubernetes:** `helm upgrade haben ./haben/deploy/helm -n haben -f werte.yaml`
 
 ## Wiederherstellen

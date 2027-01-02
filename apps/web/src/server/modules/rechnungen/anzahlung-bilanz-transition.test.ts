@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
-import { setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { recreateWorkerDatabase, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
 import { kleinunternehmerStand } from "../auswertungen/test-umsatz-stand.ts";
 import { kopiereMigrationen } from "../../db/test-migrationen-kopie.ts";
 
@@ -23,14 +23,7 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
   it("erhält den alten Erlös und die Siegel und nimmt beim neuen Papierstorno auch den alten unbezahlten Leistungsanteil nicht zurück", async () => {
     const initial = await setupTestDb();
     await initial.end();
-    const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
-    const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
-    try {
-      await admin`drop database if exists ${admin(name)} with (force)`;
-      await admin`create database ${admin(name)}`;
-    } finally {
-      await admin.end();
-    }
+    await recreateWorkerDatabase();
     const previous = mkdtempSync(join(tmpdir(), "haben-mixed-advance-transition-"));
     kopiereMigrationen(MIGRATIONS, previous);
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8"));
@@ -74,7 +67,7 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
       const [head] = await sql`select max(seq) as seq from audit_log`;
       const oldState = async () => ({
         invoice:
-          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'xml_file_sha256')::text as bytes from invoices i where id=${oldId}`,
+          await sql`select (to_jsonb(i)-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'xml_file_sha256'-'date_on_finalize')::text as bytes from invoices i where id=${oldId}`,
         invoiceLines:
           await sql`select (to_jsonb(l)-'kaution'-'arbeitskosten'-'arbeitsanteil_prozent'-'arbeitsanteil_betrag'-'heading'-'subtotal_after'-'text_after'-'hide_price'-'confirmation_position'-'kost1_id'-'kost2_id'-'delivery_note_id'-'own_account_id')::text as bytes from invoice_lines l where invoice_id=${oldId} order by id`,
         invoiceTaxes: await sql`select to_jsonb(t)::text as bytes from invoice_taxes t where invoice_id=${oldId} order by rate`,
@@ -97,7 +90,9 @@ describe.skipIf(!testDatabaseUrl)("Übergang einer gemischten Anzahlungs-Schluss
       expect(await sql`select distinct kost1, kost2, euer_gruppierung from journal_lines where entry_id=${entryId}`).toEqual([
         { kost1: null, kost2: null, euer_gruppierung: null },
       ]);
-      expect(await sql`select tax_details, factoring from invoices where id=${oldId}`).toEqual([{ tax_details: null, factoring: null }]);
+      expect(await sql`select tax_details, factoring, date_on_finalize from invoices where id=${oldId}`).toEqual([
+        { tax_details: null, factoring: null, date_on_finalize: null },
+      ]);
       expect(await sql`select advance_accounting from invoices where id=${oldId}`).toEqual([{ advance_accounting: null }]);
 
       ({ closeDatabase: closeAppDatabase } = await import("../../db/index.ts"));

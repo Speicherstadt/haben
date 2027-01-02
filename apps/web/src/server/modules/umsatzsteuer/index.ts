@@ -5,6 +5,7 @@
  * Öffentliche Schnittstelle des Moduls: Andere Module, Server Functions und Routen importieren nur von hier
  * (Modulgrenzen, scripts/modulgrenzen/regel.ts).
  */
+export { monatswechselHinweis } from "./monatswechsel.ts";
 export { searchUmsatzsteuer, type VatReturnHit, type ZmSubmissionHit } from "./search.ts";
 export { kennzahlenJeKost1 } from "./vat-journal.ts";
 export { ladeSelbstGeschuldet, type SelbstGeschuldet } from "./selbst-geschuldet.ts";
@@ -38,6 +39,7 @@ export {
   submitDauerfrist,
   type DauerfristOverview,
 } from "./dauerfrist.ts";
+export { dauerfristNichtAnbieten } from "./dauerfrist-anbieten.ts";
 export { ladeGezahlteSondervorauszahlungen } from "./sondervorauszahlung-gezahlt.ts";
 export { loadZmProtocol, submitZm, zmAbgabe, zmOverview, zmZeitraeume, zmSubmissions, type ZmOverview } from "./zm.ts";
 export { VatError } from "./vat.ts";
@@ -47,6 +49,7 @@ export { loadZmVermerkProtocol, vermerkeZmAbgabe, ZM_KENNUNG_MAX, zmVermerk, typ
 export { assertUstvaOffen, ustvaLabels, ustvaOpenItems, ustvaPosten, ustvaPostenForPeriod, type UstvaPostenUebersicht } from "./zahlung.ts";
 export { ladeZahllast, offeneUmsatzsteuer, type OffeneUmsatzsteuer } from "./zahllast.ts";
 export { belegBuchungstag, belegBuchungstagIn, ohneKreditor, type BelegTagAngaben } from "./buchungstag-beleg.ts";
+export { mitVoranmeldungFrage, mitVoranmeldungPruefung } from "./voranmeldung-frage.ts";
 export { gesendeteAbweichungen, gesendetText, type GesendetAbweichung } from "./gesendet-pruefen.ts";
 export { quartalVon, ZM_POSTEN, zmAbweichungen, zmAbweichungenImJahr, type ZmAbweichung } from "./zm-pruefen.ts";
 export { bestaetigeZmNummern, zuBestaetigendeNummern } from "./zm-bestaetigung.ts";

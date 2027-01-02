@@ -6,9 +6,10 @@ import { db, schema, type Db, type Tx } from "../../db/index.ts";
 /*
  * Bank gegen Kontoauszug (#1116): je Bankkonto der Endsaldo des letzten Kontoauszugs gegen das Journal. Ein Bankkonto
  * bucht auf die Bank (SKR03 1200, SKR04 1800) oder sein eigenes Bank-Sachkonto (#1853), mehrere Konten also oft auf
- * dasselbe Sachkonto; was zu einem Konto gehört, sagen die Zuordnungen der Buchungen. Verglichen wird deshalb: Anfangssaldo des ersten Auszugs mit Salden plus die im Journal gebuchten Zahlungen
+ * dasselbe Sachkonto; was zu einem Konto gehört, sagen die Zuordnungen der Buchungen.
+ * Verglichen wird deshalb: Anfangssaldo des ersten Auszugs mit Salden plus die im Journal gebuchten Zahlungen
  * der Umsätze bis zum Ende des letzten Auszugs mit Salden plus deren noch offener Teil (nicht zugeordnet, also nicht
- * gebucht) gegen dessen Endsaldo. Umsätze, die erst nach diesem Auszug importiert wurden, zählen nicht mit.
+ * gebucht) gegen dessen Endsaldo. Spätere Importe ohne Salden zählen nicht mit.
  * Verrechnete Umsätze (#457) sind ohne Buchung erledigt und heben sich gegenseitig auf.
  *
  * Nur Konten mit Salden im Auszug (CAMT, MT940; nicht jede CSV nennt sie), ohne private Konten (sie buchen auf
@@ -22,6 +23,29 @@ export interface BankZeile {
   auszug: Cents;
 }
 
+/**
+ * Ältere FinTS-Importe beginnen beim angefragten Tag, auch wenn die Bank erst später geliefert hat (#4348).
+ * Im Anfangssaldo stecken die nachgeholten älteren Umsätze schon. Für die Wahl des ersten Auszugs zählt
+ * deshalb der erste Umsatz des Imports. Von übersprungenen Dubletten ist nur die Anzahl gespeichert.
+ * Bei einem vorne verkürzten Abruf sind es die jüngsten damals schon bekannten Umsätze des Zeitraums.
+ * Ein reiner Endsaldo enthält den Stichtag bereits, als Anfangssaldo gilt er erst am Folgetag.
+ */
+function abgleichBeginn() {
+  const bi = schema.bankImports;
+  const imZeitraum = sql`u.bank_account_id = ${bi.bankAccountId} and u.booking_date between ${bi.periodFrom} and ${bi.periodTo}`;
+  const neu = sql`(select min(u.booking_date) from bank_transactions u where ${imZeitraum} and u.import_id = ${bi.id})`;
+  const wiederholt = sql`(select min(d.booking_date) from (
+    select u.booking_date from bank_transactions u
+    where ${imZeitraum} and u.import_id <> ${bi.id} and u.created_at <= ${bi.createdAt}
+    order by u.booking_date desc limit ${bi.skipped}
+  ) d)`;
+  return sql<string>`case
+    when ${bi.format} <> 'fints' then ${bi.periodFrom}
+    when ${bi.added} = 0 and ${bi.skipped} = 0 then ${bi.periodTo} + 1
+    else coalesce(least(${neu}, ${wiederholt}), ${bi.periodFrom})
+  end`;
+}
+
 export async function bankZeilen(q: Db | Tx = db): Promise<BankZeile[]> {
   const ba = schema.bankAccounts;
   const bi = schema.bankImports;
@@ -32,13 +56,14 @@ export async function bankZeilen(q: Db | Tx = db): Promise<BankZeile[]> {
     .from(ba)
     .innerJoin(bi, eq(bi.bankAccountId, ba.id))
     .where(and(isNull(ba.excludedAt), notInArray(ba.purpose, ["privat", "zahlungsdienstleister"]), isNotNull(bi.closingBalance)));
+  const beginn = abgleichBeginn();
   const result: BankZeile[] = [];
   for (const account of accounts) {
     const [erster] = await q
-      .select({ periodFrom: bi.periodFrom, openingBalance: bi.openingBalance })
+      .select({ periodFrom: sql<string>`(${beginn})::text`, openingBalance: bi.openingBalance })
       .from(bi)
       .where(and(eq(bi.bankAccountId, account.id), isNotNull(bi.periodFrom), isNotNull(bi.openingBalance)))
-      .orderBy(asc(bi.periodFrom), asc(bi.createdAt))
+      .orderBy(asc(beginn), asc(bi.createdAt))
       .limit(1);
     const [letzter] = await q
       .select({ id: bi.id, periodTo: bi.periodTo, closingBalance: bi.closingBalance })

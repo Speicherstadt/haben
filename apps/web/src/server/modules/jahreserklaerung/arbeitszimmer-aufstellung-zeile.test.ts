@@ -29,6 +29,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
   let documents: typeof import("../belege/documents.ts");
   let dauer: typeof import("../belege/dauerbelege.ts");
   let lauf: typeof import("../belege/dauerbelege-lauf.ts");
+  let cancellation: typeof import("../belege/cancellation.ts");
   let kostenstellen: typeof import("../kostenstellen/index.ts");
   let aufstellung: typeof import("./arbeitszimmer-aufstellung.ts");
   let belegeModul: typeof import("./arbeitszimmer-belege.ts");
@@ -42,6 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     documents = await import("../belege/documents.ts");
     dauer = await import("../belege/dauerbelege.ts");
     lauf = await import("../belege/dauerbelege-lauf.ts");
+    cancellation = await import("../belege/cancellation.ts");
     kostenstellen = await import("../kostenstellen/index.ts");
     aufstellung = await import("./arbeitszimmer-aufstellung.ts");
     belegeModul = await import("./arbeitszimmer-belege.ts");
@@ -562,6 +564,43 @@ describe.skipIf(!testDatabaseUrl)("Jahresaufstellung Arbeitszimmer je Journalzei
     const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
     const zeilen = alleZeilen(a);
     expect(zeilen[0]).toMatchObject({ bezeichnung: "Miete Arbeitszimmer", referenz: "miete.pdf" });
+  });
+
+  it("Neuerfassung nach Storno bleibt an der Vorlage: die Miete steht in einer Zeile mit dem Vorlagennamen (#4525)", async () => {
+    const vorlage = await dauer.createDauerbeleg(
+      actor,
+      {
+        name: "Miete Arbeitszimmer",
+        supplierName: "Hausverwaltung Muster",
+        supplierUstId: "",
+        reference: "",
+        payment: "privat",
+        amounts: [{ category: "arbeitszimmer", taxRate: 1900, net: 30_000, tax: 5_700, description: "" }],
+        taxShown: true,
+        note: "",
+        recurrence: "P1M",
+        nextDate: "2025-01-10",
+        endDate: null,
+        dueDays: 0,
+      },
+      { bytes: new TextEncoder().encode("%PDF-1.4\n% Vertrag\n%%EOF\n"), filename: "miete.pdf" },
+    );
+    await lauf.runDueDauerbelege("2025-01-10");
+    await lauf.runDueDauerbelege("2025-02-10");
+    const termine = await sql<{ id: string }[]>`
+      select id from documents where recurring_document_id = ${vorlage.id} order by document_date, id`;
+    expect(termine).toHaveLength(2);
+    for (const doc of termine) await documents.bookDocument(actor, doc.id);
+    // Den Februartermin stornieren und über „Neu erfassen“ neu anlegen und buchen
+    await cancellation.cancelDocument(actor, termine[1]!.id, {}, "2025-03-05");
+    const neu = await cancellation.reenterDocument(actor, termine[1]!.id);
+    await documents.bookDocument(actor, neu);
+
+    const a = (await aufstellung.arbeitszimmerAufstellungJahr(2025))!;
+    // Keine Zeile fällt auf den Lieferanten zurück: der neue Beleg trägt die Vorlage wie der stornierte
+    expect([...new Set(alleZeilen(a).map((z) => z.bezeichnung))]).toEqual(["Miete Arbeitszimmer"]);
+    // Eine Zeile für die Miete über das Jahr, Betrag der beiden gebuchten Monate (Storno und Neuerfassung heben sich auf)
+    expect(a.jahresuebersicht.map((u) => [u.buchung, u.summe.brutto])).toEqual([["Miete Arbeitszimmer", 71_400]]);
   });
 
   it("bleibt ohne Dauerbeleg beim Lieferanten und nennt die Datei in der Referenz", async () => {

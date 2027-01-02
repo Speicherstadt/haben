@@ -6,7 +6,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import { describe, expect, it } from "vitest";
-import { testDatabaseUrl } from "../test-db.ts";
+import { recreateWorkerDatabase, testDatabaseUrl } from "../test-db.ts";
 import { siegelFormate } from "./test-siegel-formate.ts";
 import { kopiereMigrationen } from "./test-migrationen-kopie.ts";
 
@@ -14,11 +14,7 @@ const MIGRATIONS = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
 describe.skipIf(!testDatabaseUrl)("Migration der Anzahlungsart: vorhandene Abschläge (Postgres)", () => {
   it("ändert weder Buchungen noch Belegstände, Audit-Kette oder bestehende Siegel", async () => {
-    const name = decodeURIComponent(new URL(testDatabaseUrl!).pathname.slice(1));
-    const admin = postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
-    await admin`drop database if exists ${admin(name)} with (force)`;
-    await admin`create database ${admin(name)}`;
-    await admin.end();
+    await recreateWorkerDatabase();
     const previous = mkdtempSync(join(tmpdir(), "haben-migration-advance-tax-"));
     kopiereMigrationen(MIGRATIONS, previous);
     const full = JSON.parse(readFileSync(join(MIGRATIONS, "meta/_journal.json"), "utf8"));
@@ -56,11 +52,11 @@ describe.skipIf(!testDatabaseUrl)("Migration der Anzahlungsart: vorhandene Absch
         { ig_delivery_report_date: null, ig_advance_on_delivery: null },
       ]);
       expect(
-        await sql`select to_jsonb(i)-'advance_type'-'property_retention'-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'xml_file_sha256'
+        await sql`select to_jsonb(i)-'advance_type'-'property_retention'-'advance_accounting'-'replaces_invoice_id'-'service_date'-'ig_delivery_report_date'-'ig_advance_on_delivery'-'tax_details'-'paid_via'-'paid_on'-'reduction_rule'-'exempt_rule'-'number_contact_id'-'intro_vorlage'-'note_vorlage'-'bankverbindung_id'-'grouped_numbering'-'delivery_address'-'payment_reference'-'attachments_in_einvoice'-'order_confirmation_id'-'default_kost1_id'-'default_kost2_id'-'factoring'-'letterhead_profile_id'-'external_sequence'-'document_type'-'project_reference'-'contract_reference'-'receiving_advice_reference'-'tender_reference'-'invoiced_object_identifier'-'invoiced_object_scheme'-'buyer_accounting_reference'-'xml_file_sha256'-'date_on_finalize'
           as value from invoices i where id=${id}`,
       ).toEqual(oldInvoice);
-      expect(await sql`select tax_details, factoring, letterhead_profile_id, document_type from invoices where id=${id}`).toEqual([
-        { tax_details: null, factoring: null, letterhead_profile_id: null, document_type: null },
+      expect(await sql`select tax_details, factoring, letterhead_profile_id, document_type, date_on_finalize from invoices where id=${id}`).toEqual([
+        { tax_details: null, factoring: null, letterhead_profile_id: null, document_type: null, date_on_finalize: null },
       ]);
       expect((await sql`select advance_type from invoices where id=${id}`)[0]!.advance_type).toBeNull();
       expect(await sql`select advance_accounting,replaces_invoice_id from invoices where id=${id}`).toEqual([

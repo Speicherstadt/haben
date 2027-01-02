@@ -37,7 +37,7 @@ Gleich ausgewählt ist der Standard, ohne Standard der einzige aktive Ansprechpa
     Sonst fehlt der Knopf, und du deaktivierst sie.
 
     Im [Änderungsprotokoll](buchhaltung-unveraenderbar.md#änderungsprotokoll) bleibt ihr letzter Stand mit Name, E-Mail und Telefon stehen.
-- **Umzug:** Aus [FastBill](fastbill.md), [MOCO](moco.md) und [Papierkram](papierkram.md) kommen Ansprechpartner mit, ohne Standard.
+- **Umzug:** Aus [FastBill](fastbill.md), [MOCO](moco.md) und [Papierkram](papierkram.md) kommen Ansprechpartner mit, ohne Standard, aus [Lexware Office](lexoffice.md#kontakte) über die Public API mit dem Hauptansprechpartner als Standard.
 - **Nicht dabei:** die REST-API.
 
 ## Lieferanschriften
@@ -48,4 +48,4 @@ Geht Ware oder Leistung an ein Lager, eine Filiale oder eine Baustelle, legst du
 - **Vorgabe für neue Belege** ist höchstens eine. Die erste ist es gleich; den Haken nimmst du bei Bedarf heraus.
 - **Im Entwurf** von Rechnung und Angebot wählst du sie unter **Lieferanschrift** › **Gespeicherte Anschrift**; der Beleg speichert eine Kopie, Ändern oder Löschen hier berührt ihn nicht ([Lieferanschrift](rechnungen-angaben.md#lieferanschrift)).
 - **Löschen** fragt nach.
-- **Umzug und API:** Aus Lexware Office kommen die Lieferadressen eines Kontakts als gespeicherte Lieferanschriften, ohne Vorgabe ([Lexoffice](lexoffice-api.md#schritt-1-und-2-über-die-public-api)). Über die [REST-API](api-kontakte.md) lassen sie sich lesen und setzen.
+- **Umzug und API:** Aus Lexware Office kommen die Lieferadressen eines Kontakts als gespeicherte Lieferanschriften, ohne Vorgabe ([Lexware Office](lexoffice-api.md#schritt-1-und-2-über-die-public-api)). Über die [REST-API](api-kontakte.md) lassen sie sich lesen und setzen.

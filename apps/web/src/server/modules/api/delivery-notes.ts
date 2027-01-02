@@ -58,6 +58,7 @@ function body(note: Note, baseUrl: string): z.output<typeof deliveryNoteSchema> 
     recipient: note.recipient ? { adresszusatz: "", ...note.recipient } : null,
     issueDate: note.issueDate,
     deliveryDate: note.deliveryDate,
+    intro: note.intro,
     note: note.note,
     deliveryAddress: deliveryAddressOf(note),
     externalSource: note.externalSource,
@@ -234,6 +235,7 @@ async function update(request: ApiRequest): Promise<ApiResult | null> {
   const input = {
     issueDate: fields.issueDate ?? current.issueDate,
     deliveryDate: fields.deliveryDate ?? current.deliveryDate,
+    intro: fields.intro ?? current.intro,
     note: fields.note ?? current.note,
     ...(fields.deliveryAddress === undefined ? {} : { deliveryAddress: fields.deliveryAddress }),
     lines:
@@ -258,6 +260,7 @@ async function updateFree(request: ApiRequest, current: Note, version: string, p
   const input = {
     issueDate: patch.issueDate ?? current.issueDate,
     deliveryDate: patch.deliveryDate ?? current.deliveryDate,
+    intro: patch.intro ?? current.intro,
     note: patch.note ?? current.note,
     deliveryAddress: patch.deliveryAddress === undefined ? current.deliveryAddress : patch.deliveryAddress,
     ...empfaenger,

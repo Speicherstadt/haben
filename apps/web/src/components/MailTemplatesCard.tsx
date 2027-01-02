@@ -50,7 +50,7 @@ function freeName(named: readonly MailNamedTemplate[], draft: Omit<MailNamedTemp
 }
 
 /**
- * Vorlagen für Rechnungen, Angebote und Mahnungen in eigener Karte (#2501): je Art und Sprache die Vorgabe und weitere
+ * Vorlagen für Rechnungen, Angebote, Auftragsbestätigungen und Mahnungen in eigener Karte (#2501): je Art und Sprache die Vorgabe und weitere
  * Vorlagen mit eigenem Namen, etwa je Leistung mit eigenen Hinweisen. Beim Versand wählt man unter ihnen. Ein Markenprofil
  * (#245) kann eigene Vorgaben haben. Speichert für sich, ohne den Zugang.
  */
@@ -63,7 +63,8 @@ export function MailTemplatesCard({ data, markenprofile }: { data: Data; markenp
         <TemplatesForm stored={s} markenprofile={markenprofile} />
       ) : (
         <p className="small muted" style={{ margin: 0 }}>
-          Richte zuerst den E-Mail-Versand ein; dann lassen sich hier Betreff und Text der E-Mails zu Rechnungen, Angeboten und Mahnungen festlegen.
+          Richte zuerst den E-Mail-Versand ein; dann lassen sich hier Betreff und Text der E-Mails zu Rechnungen, Angeboten, Auftragsbestätigungen und Mahnungen
+          festlegen.
         </p>
       )}
     </section>

@@ -34,6 +34,7 @@ const STEUERBERATUNG_LIEST = [
   "belegseiten.ts:getBelegSeitentext",
   "belegseiten.ts:sucheImBeleg",
   "e-rechnung.ts:getBelegERechnung",
+  "buchungsregeln.ts:getBuchungsregeln",
   "eigene-konten.ts:getOwnAccounts",
   "invoices.ts:getInvoiceSettlements",
   "journal.ts:getJournal",
