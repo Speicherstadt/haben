@@ -71,7 +71,8 @@ export function ForeignCancellationForm({
           { label: "Nummer", value: proposal.number },
           { label: `Zur ${wort}`, value: cancels.number },
           ...(cancels.contactName ? [{ label: "Kunde", value: cancels.contactName }] : []),
-          { label: "Betrag", value: formatEuro(gross), strong: true },
+          // Bei einer ohne Rundungsbetrag übernommenen Rechnung bucht Haben weniger, als die Datei nennt
+          { label: proposal.rounding ? "Betrag laut Datei" : "Betrag", value: formatEuro(gross), strong: true },
         ]}
         onConfirm={() => void adopt()}
         onClose={() => setFrage(false)}
