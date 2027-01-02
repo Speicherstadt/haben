@@ -19,6 +19,17 @@ describe("Auftrag aus einem gegliederten Angebot", () => {
     ]);
   });
 
+  it("schließt den Keller vor angehängten Zeilen, wenn ein ganzer Abschnitt dazwischen wegfällt", () => {
+    const offen = z(3, { kind: "optional", heading: "Dach" });
+    const mitAngehaengter = (lines: QuoteLine[], layout = {}) => zwischensummen(orderLines(gegliedert, lines, [], undefined, [layout]));
+    expect(mitAngehaengter([keller, bad])).toEqual([[1, true]]);
+    expect(mitAngehaengter([keller, bad, offen])).toEqual([[1, true]]);
+    expect(mitAngehaengter([keller, bad], { heading: "Geräte" })).toEqual([[1, false]]);
+    // Fällt kein Abschnitt weg, setzen sie den letzten fort
+    expect(mitAngehaengter([keller])).toEqual([[1, false]]);
+    expect(mitAngehaengter([])).toEqual([]);
+  });
+
   it("gibt dem Keller keine Zwischensumme wegen einer Position, die in der Teilmenge fehlt", () => {
     const lines = [keller, bad, z(3), dach];
     const teilmenge = (positions: number[]) => positions.map((position) => ({ position, quantity: 500 }));

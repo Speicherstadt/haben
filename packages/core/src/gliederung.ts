@@ -1,5 +1,5 @@
 // Gliederung der Positionen auf dem Blatt (#2084): Überschrift über einer Position, Zwischensumme danach
-import { alternativeMain, chosenLines, type QuoteLineKind } from "./angebotspositionen.ts";
+import { alternativeMain, chosenLines, continuesQuoteBlock, type QuoteLineKind } from "./angebotspositionen.ts";
 import { lineGroups } from "./positionsgruppen.ts";
 import { listBlocks } from "./reihenfolge.ts";
 
@@ -10,7 +10,7 @@ export interface LineLayout {
   /** Zwischensumme nach der Position */
   subtotalAfter?: boolean;
   /** Art im Angebot; die Überschrift einer Alternative beginnt keine Gruppe, sie gehört zu ihrer Hauptposition (2.1a) */
-  kind?: string | null;
+  kind?: QuoteLineKind | null;
 }
 
 /** Eine Überschrift beginnt eine Gruppe, die einer Alternative nicht: Die gehört zur Gruppe ihrer Hauptposition (2.1a) */
@@ -81,22 +81,41 @@ export function priceBundles<L extends LineLayout & { taxRate: number; unitPrice
  *
  * Gegliedert nummeriert (#2259) reicht ein Abschnitt von seiner Überschrift bis zu seiner Zwischensumme; fällt er ganz weg,
  * entfallen beide. Folgen danach Positionen der obersten Ebene, steht nur dann eine Zwischensumme davor, wenn sie ohne sie in
- * den noch offenen Abschnitt davor rutschten oder ihre eigene Zwischensumme mitzählte, was vor dem Abschnitt stand.
+ * den noch offenen Abschnitt davor rutschten oder ihre eigene Zwischensumme mitzählte, was vor dem Abschnitt stand. Das gilt
+ * auch für `following`, Zeilen, die der Aufrufer danach anhängt; sie stehen nicht im Ergebnis.
  */
-export function keepLayout<L extends LineLayout>(lines: readonly L[], kept: (line: L) => boolean, grouped: boolean): L[] {
+export function keepLayout<L extends LineLayout>(
+  lines: readonly L[],
+  kept: (line: L) => boolean,
+  grouped: boolean,
+  following: readonly LineLayout[] = [],
+): L[] {
   if (!grouped) return keepInBlock(lines, kept);
+  const blocks = subtotalBlocks(subtotalToAlternative(lines, kept), true).map((block) => keepInBlock(block, kept));
   const result: L[] = [];
-  for (const block of subtotalBlocks(subtotalToAlternative(lines, kept), true)) {
-    const remaining = keepInBlock(block, kept);
-    if (remaining.length === 0) continue;
-    const withNext = [...result, remaining[0]!].map((line) => (startsGroup(line) ? line : { ...line, heading: "" }));
-    const [before, own] = lineGroups(withNext).slice(-2);
-    // Gleiche Gruppe heißt: kein neuer Abschnitt; null ist die oberste Ebene
-    const needsBoundary = !remaining[0]!.heading?.trim() && own === before && (own !== null || remaining.at(-1)!.subtotalAfter);
-    if (needsBoundary) result.push({ ...result.pop()!, subtotalAfter: true });
+  const closeBefore = (next: readonly LineLayout[] | undefined): void => {
+    if (next?.length && result.length > 0 && needsSubtotalBetween(result, next)) result.push({ ...result.pop()!, subtotalAfter: true });
+  };
+  for (const remaining of blocks) {
+    closeBefore(remaining);
     result.push(...remaining);
   }
+  // Bleibt vom letzten Block etwas, setzen angehängte Zeilen ihn fort
+  if (blocks.at(-1)?.length === 0) closeBefore(subtotalBlocks(following, true)[0]);
   return result;
+}
+
+/** Gegliedert: Rutschte der Block `next` ohne Zwischensumme davor in den offenen Abschnitt, oder zählte seine zu viel? */
+function needsSubtotalBetween(before: readonly LineLayout[], next: readonly LineLayout[]): boolean {
+  const first = next[0]!;
+  if (first.heading?.trim()) return false;
+  const lines = [...before, first];
+  const kinds = lines.map((line) => line.kind ?? null);
+  // Wie groupedQuoteLineNumbers: Nur die Überschrift einer Alternative unter ihrer Hauptposition beginnt keine Gruppe
+  const groups = lineGroups(lines.map((line, i) => (continuesQuoteBlock(kinds, i) ? { ...line, heading: "" } : line)));
+  // Gleiche Gruppe heißt: kein neuer Abschnitt; null ist die oberste Ebene
+  const own = groups.at(-1)!;
+  return own === groups.at(-2) && (own !== null || Boolean(next.at(-1)!.subtotalAfter));
 }
 
 /**
@@ -152,6 +171,7 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
   choices: number[],
   grouped: boolean,
   kept: (line: L) => boolean = () => true,
+  following: readonly LineLayout[] = [],
 ): L[] {
   const chosen = new Set(chosenLines(lines, choices).map((line) => line.position));
   // Hauptposition → die gewählte Alternative, die an ihre Stelle tritt
@@ -178,5 +198,5 @@ export function chosenWithLayout<L extends LineLayout & { position: number; kind
       subtotalAfter: Boolean(line.subtotalAfter) || lines.some((other) => other.subtotalAfter && handsOver(other, main.position, line.position)),
     };
   });
-  return keepLayout(handedOver, (line) => chosen.has(line.position) && kept(line), grouped);
+  return keepLayout(handedOver, (line) => chosen.has(line.position) && kept(line), grouped, following);
 }

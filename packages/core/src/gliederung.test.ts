@@ -181,6 +181,12 @@ describe("Gliederung nach einer Auswahl, gegliedert nummeriert", () => {
     expect(nachAuswahl([...lines, pos("C")])).toEqual(["(Keller) A", "(Bad) B, groß =", "C"]);
   });
 
+  it("schließt den Abschnitt einer Alternative, die ohne Hauptposition allein steht", () => {
+    // Die Alternative heißt dann 1.1, C stünde ohne Zwischensumme als 1.2 darunter
+    const lines = [weg("A", { heading: "Keller" }), pos("A, groß", { kind: "alternative" }), weg("B", { heading: "Bad", subtotalAfter: true }), pos("C")];
+    expect(nachAuswahl(lines)).toEqual(["(Keller) A, groß =", "C"]);
+  });
+
   it("zählt die Überschrift einer Alternative nicht als Abschnitt", () => {
     const lines = [pos("A", { heading: "Keller" }), weg("A, groß", { kind: "alternative", heading: "Variante", subtotalAfter: true })];
     expect(nachAuswahl(lines)).toEqual(["(Keller) A ="]);
