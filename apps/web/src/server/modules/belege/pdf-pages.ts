@@ -1,5 +1,5 @@
 import { isPdfError } from "@speicherstadt/pdf";
-import { ExtractionError } from "./extraction-schema.ts";
+import { ExtractionError, pdfReaderBusy } from "./extraction-schema.ts";
 import { mitPdf } from "../../pdf-leser.ts";
 
 /** Längere Seite in Pixeln: A4 wird rund 1130 × 1600, genug für Kassenzettel und Kleingedrucktes */
@@ -33,9 +33,7 @@ export const pdfToPageImages: PdfToImages = async (pdf, maxPages, scaleTo = SCAL
     if (isPdfError(error) && error.code === "timeout") {
       throw new ExtractionError("Das PDF ließ sich nicht rechtzeitig in Bilder umwandeln.", "pdf-zeitueberschreitung");
     }
-    if (isPdfError(error) && error.code === "busy") {
-      throw new ExtractionError("Der PDF-Leser ist gerade ausgelastet. Bitte später erneut auslesen.", "pdf-ausgelastet");
-    }
+    if (isPdfError(error) && error.code === "busy") throw pdfReaderBusy();
     throw new ExtractionError("Das PDF ließ sich nicht in Bilder umwandeln. Ist es beschädigt oder mit einem Passwort geschützt?", "pdf-unlesbar");
   }
 };

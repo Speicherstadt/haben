@@ -12,8 +12,10 @@ const VERSION = (JSON.parse(readFileSync(new URL("../../../../../../package.json
 const COMMIT = "0123abc4567def890123abc4567def890123abcd";
 const CLI = fileURLToPath(new URL("./cli.ts", import.meta.url));
 const STATUS_CLI = fileURLToPath(new URL("../instanzstatus/status-cli.ts", import.meta.url));
+/** Ein Test startet bis zu zwei Prozesse nacheinander, jeder darf 20 s brauchen; auf vollen Runnern sind es je rund 3 s */
+const ZEITGRENZE = { timeout: 45_000 };
 
-describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
+describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", ZEITGRENZE, () => {
   let status: typeof import("./status.ts");
   let sql: postgres.Sql;
   let eric: string;
@@ -353,7 +355,7 @@ describe.skipIf(!testDatabaseUrl)("haben status (Postgres)", () => {
   });
 });
 
-describe("haben ohne Datenbank", () => {
+describe("haben ohne Datenbank", ZEITGRENZE, () => {
   const umgebung = {
     ...process.env,
     DATABASE_URL: "postgres://test:test@127.0.0.1:1/nicht_erreichbar",

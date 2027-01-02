@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ANSWER_TOKENS, estimateTokens, isPaused, limitGate, NO_LIMITS, nextSlot, TOKENS_PER_IMAGE, type SentRequest } from "./extraction-limits.ts";
+import { estimateTokens, isPaused, limitGate, NO_LIMITS, nextSlot, type SentRequest } from "./extraction-limits.ts";
 
 const limits = (overrides: Partial<typeof NO_LIMITS>) => ({ ...NO_LIMITS, ...overrides });
 
@@ -52,9 +52,10 @@ describe("nextSlot: Grenzen des KI-Dienstes (#1735)", () => {
 });
 
 describe("estimateTokens", () => {
-  it("Text in Dritteln, je Bild eine feste Zahl, dazu die Antwort", () => {
-    expect(estimateTokens({ textChars: 3_000, images: 2 })).toBe(1_000 + 2 * TOKENS_PER_IMAGE + ANSWER_TOKENS);
-    expect(estimateTokens({ textChars: 1, images: 0 })).toBe(1 + ANSWER_TOKENS);
+  it("zählt Text je Token aufgerundet, je Bild eine feste Zahl, dazu die Antwort", () => {
+    const rates = { charsPerToken: 1.5, perImage: 1_568, answer: 5_000 };
+    expect(estimateTokens(rates, { textChars: 3_001, images: 2 })).toBe(2_001 + 2 * 1_568 + 5_000);
+    expect(estimateTokens(rates, { textChars: 1, images: 0 })).toBe(1 + 5_000);
   });
 });
 
@@ -109,5 +110,18 @@ describe("limitGate", () => {
     const gate = limitGate({ limits: limits({ maxTokensPerRequest: 100 }), sent: [], ...clock, paused: async () => false });
     await expect(gate(101)).rejects.toThrow(/nicht gesendet/);
     expect(clock.slept).toEqual([]);
+  });
+
+  it("ohne Schätzung: zählt bei den Anfragen pro Minute mit, wartet auf ihren Platz und lässt sich anhalten", async () => {
+    const clock = fakeClock();
+    const sent: SentRequest[] = [];
+    const gate = limitGate({ limits: limits({ requestsPerMinute: 1 }), sent, ...clock, paused: async () => clock.now() >= 63_000 });
+    await gate(null);
+    expect(sent.map((r) => r.at)).toEqual([0]);
+    await gate(null);
+    expect(sent.map((r) => r.at)).toEqual([60_000]);
+    const error = await gate(null).catch((e: unknown) => e);
+    expect(isPaused(error)).toBe(true);
+    expect(sent.map((r) => r.at)).toEqual([60_000]);
   });
 });

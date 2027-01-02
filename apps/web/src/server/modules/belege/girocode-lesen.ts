@@ -44,7 +44,7 @@ export async function girocodeLesen(bytes: Uint8Array, art: DocumentKind, seiten
   if (bytes.length > MAX_BYTES || schlange.anzahl >= 5) return null;
   if (art !== "pdf" && art !== "heic") {
     if (art !== "jpeg" && art !== "png" && art !== "webp") return null;
-    if (!flaecheErlaubt(bytes, art === "jpeg" ? "jpg" : art)) return null;
+    if (!flaecheErlaubt(bytes, art)) return null;
   }
   const bis = Date.now() + DAUER_MS;
   schlange.anzahl++;
