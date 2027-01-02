@@ -107,8 +107,11 @@ export function steuerUmbuchungen(
   for (const gruppe of gruppen(journal, kr, fristen)) {
     const aktiv = gruppe.filter(({ buchung }) => !paare.has(buchung));
     const aenderungen = new Map<Buchung, Zeile[]>();
-    for (const richtung of [1, -1]) {
-      const anteile = aktiv.filter((a) => a.richtung === richtung);
+    // Eine nachträglich erfasste Anzahlung nimmt die Steuer vom Leistungstag zurück und bucht sie am Zahlungstag.
+    // Bei genau einer Rechnung im Zeitraum gehört auch die Gegenbewegung zu ihr. Storno und Rechnung getrennt prüfen.
+    const eineRechnung = aktiv.every((a) => a.buchung.steuerVorgang?.art === "rechnung") && aktiv.filter((a) => a.grundlage).length === 1;
+    const teile = eineRechnung ? [aktiv] : [1, -1].map((richtung) => aktiv.filter((a) => a.richtung === richtung));
+    for (const anteile of teile) {
       const grundlagen = anteile.filter((a) => a.grundlage);
       const basis = grundlagen[0]?.buchung;
       const umbuchungen = anteile.filter((a) => !a.grundlage).map((a) => a.buchung);
