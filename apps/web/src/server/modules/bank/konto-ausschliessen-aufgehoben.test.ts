@@ -114,6 +114,7 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
   /** Je Art zwei wirksame Buchungen; `aufheben` hebt die erste bzw. zweite wieder auf */
   const ARTEN = {
     Zuordnung: {
+      datum: /09\.10\.2026/,
       meldung: /noch zugeordnet|schon zugeordnet/,
       anlegen: async () => {
         const accountId = await konto(FREMDES, [
@@ -125,6 +126,7 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
       },
     },
     Verrechnung: {
+      datum: /1[67]\.10\.2026/,
       meldung: /verrechnet/,
       anlegen: async () => {
         const accountId = await konto(FREMDES, [
@@ -145,6 +147,7 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
       },
     },
     "Zahlung mit Ausbuchung": {
+      datum: /03\.10\.2026/,
       meldung: /noch zugeordnet|schon zugeordnet/,
       anlegen: async () => {
         const rechnungen = [await rechnung(), await rechnung()];
@@ -163,12 +166,14 @@ describe.skipIf(!testDatabaseUrl)("Konto mit aufgehobenen Buchungen ausschließe
     },
   };
 
-  for (const [art, { meldung, anlegen }] of Object.entries(ARTEN)) {
+  for (const [art, { datum, meldung, anlegen }] of Object.entries(ARTEN)) {
     it(`${art}: gesperrt, solange eine wirksam ist; sind alle aufgehoben, geht der Ausschluss, auch an der Datenbank`, async () => {
       const { accountId, aufheben } = await anlegen();
       await aufheben(0);
       await expect(bank.excludeAccount(actor, accountId)).rejects.toThrow(meldung);
-      expect(await bank.excludeBlocker(accountId)).toContain("Hebe zuerst alle noch wirksamen Zuordnungen, Verrechnungen und Ausbuchungen auf");
+      const grund = await bank.excludeBlocker(accountId);
+      expect(grund).toMatch(datum);
+      expect(grund).toContain("Hebe zuerst alle noch wirksamen Zuordnungen, Verrechnungen und Ausbuchungen auf");
       await expect(sperrenInDerDatenbank(accountId)).rejects.toThrow(meldung);
 
       await aufheben(1);
