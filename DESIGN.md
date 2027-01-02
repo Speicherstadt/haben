@@ -359,7 +359,7 @@ Den Zustand eines Objekts (Rechnung, Angebot, Beleg, Umsatz, Bankverbindung, Fri
 | `warn` | Etwas fehlt oder ist abgelaufen | Überfällig, Beleg fehlt, Zu prüfen, Abgelaufen, Prüfen |
 | `danger` | Aufgehoben oder fehlgeschlagen | Storniert, Zurückgenommen, Abgelehnt, Fehler, Fehlgeschlagen |
 
-**Ausnahme BWA „Zum Plan“:** Hier bewertet der Ton die Abweichung für das Ergebnis (`ok` = besser, `warn` = schlechter), eine Auskunft dazu gibt es nicht; „Im Plan“ bleibt `neutral`.
+**Ausnahme BWA „Zum Plan“:** Hier bewertet der Ton die Abweichung für das Ergebnis (`ok` = besser, `warn` = schlechter), eine Auskunft dazu gibt es nicht; „Im Plan“ bleibt `neutral`. Weil das Wort nur die Richtung nennt, sagt ein Satz über der Tabelle, wann über oder unter Plan besser ist (`BWA_PLAN_ERKLAERUNG`).
 
 **Läuft gerade (`pulse`):** Der Punkt pulsiert, solange etwas im Hintergrund passiert, auf das man schaut, etwa „Wird ausgelesen“ an Belegen. So sieht man in einer langen Liste auf einen Blick, wo gerade gearbeitet wird. Was nur wartet („Wartet auf Auslesung“), pulsiert nicht. Mit „Bewegung reduzieren“ steht der Punkt still; das Wort trägt die Bedeutung.
 

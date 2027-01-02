@@ -122,6 +122,7 @@ describe("BWA als PDF", () => {
       ["Bestandsveränderungen", "50,00", "0,0\u00a0%", "–", "–", "–", "–", "0,00", "–", "–"],
     ]);
     expect(data.hinweise[0]).toBe("Hinweis zum Plan");
+    expect(data.erklaerung[0]).toContain("Über Plan ist bei Erlösen");
     const pdf = await buildBwaPdf(mitPlan);
     expect(pdf.length).toBeGreaterThan(1_000);
     const worte = worteErsteSeite(pdf);

@@ -254,6 +254,7 @@ test.describe("BWA mit gespeichertem Plan", () => {
       await expect(raum).toContainText("3.000.000,00");
       await expect(raum).toContainText("Unter Plan");
       await expect(raum).not.toContainText("Ergebnis besser");
+      await expect(page.getByText("Über Plan ist bei Erlösen, Erträgen, Leistungen und Ergebnissen besser")).toBeVisible();
       await expect(raum.locator(".status-detail")).toHaveCount(0);
 
       const textBox = async (locator: Locator) =>
