@@ -97,6 +97,37 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: stornierte Rechnungen aus FastB
     expect(await unclear(2026)).toEqual(["R1", "R3"]);
   });
 
+  // Eine selbst stornierte Gutschrift gilt auch ohne vollen Betrag als storniert (mapFbInvoice)
+  const teilgutschrift = { ...STORNO, INVOICE_ID: "3", INVOICE_NUMBER: "G2", STATE: "canceled", IS_CANCELED: "1", TOTAL: "-50.00", VAT_TOTAL: "-7.98" };
+  const zweite = { ...STORNO, INVOICE_ID: "3", INVOICE_NUMBER: "G2" };
+  const erstattet = { ...STORNO, PAID_DATE: "2025-04-10 00:00:00" };
+  it.each<[string, FbInvoice[], string[]]>([
+    ["eine erstattete volle und eine stornierte Teilgutschrift", [RECHNUNG, erstattet, teilgutschrift], ["G1", "G2", "R1"]],
+    ["erst eine unbezahlte, dann eine erstattete volle Gutschrift", [RECHNUNG, zweite, erstattet], ["G1", "G2", "R1"]],
+    ["erst eine erstattete, dann eine unbezahlte volle Gutschrift", [RECHNUNG, erstattet, zweite], ["G1", "G2", "R1"]],
+  ])("hält eine Rechnung ungeklärt, auf die %s verweisen", async (_, invoices, labels) => {
+    await archive(invoices);
+    expect(await unclear(2026)).toEqual(labels);
+  });
+
+  it("lässt das Paar weg, auch wenn eine andere Rechnung auf dieselbe Nummer verweist", async () => {
+    // REFERENCED_INVOICE_ID nennt bei einer Rechnung aus einem Angebot das Angebot
+    await archive([RECHNUNG, { ...RECHNUNG, INVOICE_ID: "3", STATE: "unpaid", IS_CANCELED: "0", REFERENCED_INVOICE_ID: "1" }, STORNO]);
+    expect(await unclear(2026)).toEqual([]);
+  });
+
+  it("paart nur, was sich im Betrag genau aufhebt", async () => {
+    // Die volle Gutschrift nennt FastBill, sie ist aber nicht archiviert
+    await archive([RECHNUNG, teilgutschrift], [RECHNUNG, STORNO, teilgutschrift]);
+    expect(await unclear(2026)).toEqual(["G2", "R1"]);
+  });
+
+  it("paart eine Gutschrift nicht mit einer anderen Gutschrift", async () => {
+    const gutschrift = { ...RECHNUNG, TYPE: "credit", INVOICE_NUMBER: "G0", TOTAL: "-119.00", VAT_TOTAL: "-19.00" };
+    await archive([gutschrift, { ...STORNO, STATE: "canceled", IS_CANCELED: "1" }]);
+    expect(await unclear(2026)).toEqual(["G0", "G1"]);
+  });
+
   it("zeigt die Zahlung einer danach stornierten Rechnung im Jahr der Zahlung", async () => {
     await archive([{ ...RECHNUNG, PAYMENTS: [ZAHLUNG] }, STORNO]);
     expect((await read.gesamtumsatzForYear(2025)).items).toContainEqual(

@@ -144,14 +144,25 @@ function legacyItems(v: Voucher, year: number, cutoff: string | undefined): Gesa
 /**
  * Stornierte FastBill-Rechnungen und ihre Stornorechnungen, zu denen nie Geld floss: kein vereinnahmtes Entgelt (§ 19 Abs. 2
  * UStG). Nur das Paar zählt: War die Rechnung bezahlt, nennt FastBill den Tag der Erstattung nicht, und auch die
- * Stornorechnung bleibt ungeklärt. Für sevDesk und MOCO erkennt das `effectivePayment`.
+ * Stornorechnung bleibt ungeklärt. Wie bei `STORNO_PAIRS` (sevDesk) nur der volle Betrag und nur bei genau einer Gutschrift zur
+ * Rechnung, gleich welchen Stands: Sonst könnte das Geld an der anderen hängen. Das Vorzeichen schließt Gutschriften als
+ * Original aus.
  */
 function unpaidFastbillCancellations(rows: Voucher[]): Set<string> {
-  const voided = new Map(rows.filter((v) => v.source === "fastbill" && v.status === "voided" && !v.fastbillPaid).map((v) => [v.lexofficeId, v]));
+  const fastbill = rows.filter((v) => v.source === "fastbill");
+  const originals = new Map(fastbill.map((v) => [v.lexofficeId, v]));
+  // Die einzige Gutschrift je Rechnung; null bei mehreren
+  const credits = new Map<string, Voucher | null>();
+  for (const v of fastbill.filter((v) => v.type === "creditnote")) {
+    const originalId = `fastbill/invoice/${v.fastbillReference}`;
+    credits.set(originalId, credits.has(originalId) ? null : v);
+  }
+  const unpaid = (v: Voucher) => v.status === "voided" && !v.fastbillPaid;
   return new Set(
-    [...voided.values()].flatMap((storno) => {
-      const original = storno.type === "creditnote" ? voided.get(`fastbill/invoice/${storno.fastbillReference}`) : undefined;
-      return original ? [storno.id, original.id] : [];
+    [...credits].flatMap(([originalId, storno]) => {
+      const original = originals.get(originalId);
+      if (!original || !storno || storno.gross !== -original.gross) return [];
+      return unpaid(original) && unpaid(storno) ? [original.id, storno.id] : [];
     }),
   );
 }
