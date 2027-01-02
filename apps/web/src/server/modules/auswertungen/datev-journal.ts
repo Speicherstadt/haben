@@ -1,14 +1,23 @@
 import { createHash } from "node:crypto";
-import { datevSteuerstapel } from "@haben/import";
+import { datevSteuerstapel, type DatevExportEntry } from "@haben/import";
 import type { Kontenrahmen } from "@haben/core";
 import { and, asc, gte, inArray, lt } from "drizzle-orm";
 import { db, schema } from "../../db/index.ts";
 import { UserError } from "../../errors.ts";
 import { datevZeilen } from "../buchhaltung/index.ts";
+import { loadFrequencies } from "../stammdaten/index.ts";
 import { datevVorgaenge } from "./datev-vorgaenge.ts";
 import { direktbuchungsNotizen, sonstigeErtragsZuordnungen } from "./datev-zuordnungen.ts";
 
 export class DatevExportError extends UserError {}
+
+function steuerBezug(quelle: typeof schema.journalEntries.$inferSelect.sourceType, id: string | null | undefined): DatevExportEntry["steuerVorgang"] {
+  if (!id) return;
+  if (quelle === "invoice") return { id, art: "rechnung" };
+  if (quelle === "document") return { id, art: "beleg" };
+  if (quelle === "freigabe") return { id, art: "freigabe" };
+  return { id, art: "ausgleich" };
+}
 
 /** Gemeinsame Grundlage für den Download und die Sicherung, ohne Vergabe oder Festschreibung von Personenkonten. */
 export async function datevJournal(year: number, start: string, end: string, standard: Kontenrahmen) {
@@ -30,8 +39,10 @@ export async function datevJournal(year: number, start: string, end: string, sta
   const notizen = await direktbuchungsNotizen(entries);
   const journal = entries.map((e) => {
     const vorgang = vorgaenge.get(e.sourceId);
+    const steuerVorgang = steuerBezug(e.sourceType, vorgang?.steuerVorgangId);
     return {
       id: e.id,
+      steuerVorgang,
       reversesId: e.reversesId,
       storniert: storniert.has(e.id),
       // Die Eröffnung und offene Posten, die nur in ihr stehen, bleiben auf dem Sammelkonto (#452)
@@ -89,8 +100,8 @@ async function stornierte(ids: string[]): Promise<Set<string>> {
 }
 
 /** Die Vorschau nennt nur die Ausnahmen. Ändert sich die Liste, muss die Kanzlei die neue Liste bekommen. */
-export function steuerstapel(journal: Awaited<ReturnType<typeof datevJournal>>["journal"], kr: Kontenrahmen) {
-  const { entries, getrennt } = datevSteuerstapel(journal, kr);
+export async function steuerstapel(journal: Awaited<ReturnType<typeof datevJournal>>["journal"], kr: Kontenrahmen) {
+  const { entries, getrennt } = datevSteuerstapel(journal, kr, await loadFrequencies());
   const buchungen = getrennt.map(({ id, date, description, voucher }) => ({ id, date, description, voucher }));
   const stand = createHash("sha256").update(JSON.stringify(buchungen)).digest("hex");
   return { entries, vorschau: { buchungen, stand } };

@@ -1,8 +1,9 @@
 import { ACCOUNTS, EXPENSE_CATEGORIES } from "@haben/core";
-import { parseDatevBuchungsstapel } from "@haben/import";
+import { datevSalden, parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
+import { dkbCsv } from "../bank/test-kontoauszug.ts";
 import { mitKontierung } from "../belege/test-kontierung.ts";
 
 /*
@@ -13,7 +14,7 @@ import { mitKontierung } from "../belege/test-kontierung.ts";
  * Dasselbe Zwischenkonto trägt die Vorsteuer einer Rechnung, deren Leistung nach dem Belegdatum liegt (#693); ihre
  * Freigabe zum Leistungsdatum gehört zum Beleg und trägt dessen Nummer in Belegfeld 1.
  *
- * BU-Schlüssel: keiner, und das ist Absicht. 1548/1434 sind wie 1766/1761 Bestandskonten ohne Steuerautomatik; ein
+ * Vorgabe „Getrennte Zeilen“: kein BU-Schlüssel, und das ist Absicht. 1548/1434 sind wie 1766/1761 Bestandskonten ohne Steuerautomatik; ein
  * BU-Schlüssel 8/9 sagt DATEV, dass der Betrag brutto ist, und es rechnete aus 19,00 € noch einmal 3,03 € Steuer heraus.
  * BU 40 („Automatik aus“) gehört nur auf Automatikkonten. Die Zeile geht deshalb mit leerem Schlüssel und der
  * gebuchten Steuer raus.
@@ -44,7 +45,7 @@ describe.skipIf(!testDatabaseUrl)(
     });
 
     async function reset(kontenrahmen: "SKR03" | "SKR04") {
-      await leeren(sql)`truncate datev_personenkonten, document_cancellations, document_settlements, write_offs, allocations,
+      await leeren(sql)`truncate vat_frequencies, datev_personenkonten, document_cancellations, document_settlements, write_offs, allocations,
       bank_transactions, bank_imports, bank_accounts, cash_entries, journal_lines, journal_entries, document_amounts,
       document_splits, documents, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts,
       year_closings, company cascade`;
@@ -82,10 +83,9 @@ describe.skipIf(!testDatabaseUrl)(
     }
 
     /**
-     * Gebuchte Rechnung vom 10.12.2025 über 100,00 € netto zu 19 % für Januar 2026 (#693): Die Buchung parkt die Vorsteuer
-     * auf dem Zwischenkonto, die Freigabe zum Leistungsdatum zieht sie am 31.01.2026 auf die Vorsteuer
+     * Rechnung über 100,00 € netto zu 19 %. Die Steuer wartet bis zur Leistung oder Zahlung (#693, #2181).
      */
-    async function rechnungVorDerLeistung(supplierContactId: string, nummer: string) {
+    async function rechnungVorDerLeistung(supplierContactId: string, nummer: string, datum = "2025-12-10", eu = false, bis = "2026-01-31") {
       lauf++;
       const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, lauf % 256, 9, 2]);
       const { id } = await documents.uploadDocument(actor, { bytes, filename: `datev-zwischenkonto-${lauf}.jpg` });
@@ -97,14 +97,15 @@ describe.skipIf(!testDatabaseUrl)(
           supplierUstId: "",
           supplierContactId,
           invoiceNumber: nummer,
-          documentDate: "2025-12-10",
+          documentDate: datum,
           dueDate: null,
           serviceFrom: "2026-01-01",
-          serviceTo: "2026-01-31",
+          serviceTo: bis,
           category: "buero",
           payment: "bank",
           note: "",
-          amounts: [{ taxRate: 1900, net: 10_000, tax: 1_900 }],
+          ...(eu ? { reverseCharge: "eu" as const } : {}),
+          amounts: [{ taxRate: 1900, net: 10_000, tax: eu ? 0 : 1_900 }],
         }),
       );
       await documents.bookDocument(actor, id);
@@ -143,6 +144,55 @@ describe.skipIf(!testDatabaseUrl)(
     }
 
     for (const kontenrahmen of ["SKR03", "SKR04"] as const) {
+      it.each([false, true])(`${kontenrahmen}: Bankzahlung löst die Steuer vor der Leistung aus, EU %s (#4471)`, async (eu) => {
+        await reset(kontenrahmen);
+        const kontakt = await lieferant();
+        const id = await rechnungVorDerLeistung(kontakt.id, "RE-300", "2026-01-02", eu, eu ? "2026-02-28" : "2026-01-31");
+        const betrag = eu ? 100_00 : 119_00;
+        await bank.importStatement(actor, dkbCsv([["05.01.26", "Musterpartner GmbH", "Zahlung", eu ? "-100,00" : "-119,00"]], "DE89370400440532013000"), null);
+        const [umsatz] = await sql`select id from bank_transactions`;
+        await bank.allocate(actor, { kind: "document", transactionId: umsatz!.id, documentId: id, amount: -betrag });
+        const now = new Date(2026, 3, 1);
+        const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+        const mit = parseDatevBuchungsstapel((await datev.datevExport(2026, now, inhaber, "q1", vorschau.stand)).bytes).bookings;
+        const ohne = parseDatevBuchungsstapel((await datev.datevExport(2026, now, inhaber, "q1")).bytes).bookings;
+        expect(mit).toMatchObject([
+          { account: "70087", contraAccount: EXPENSE_CATEGORIES.buero[kontenrahmen], date: "2026-01-02", amount: betrag, buKey: eu ? "506" : "9" },
+          { account: "70087", contraAccount: ACCOUNTS[kontenrahmen].bank, date: "2026-01-05", amount: betrag, buKey: "" },
+        ]);
+        expect(datevSalden(mit, kontenrahmen)).toEqual(datevSalden(ohne, kontenrahmen));
+        expect(vorschau.buchungen).toEqual([]);
+      });
+
+      it(`${kontenrahmen}: Teilzahlung vor der Freigabe im Folgemonat bleibt getrennt (#4471)`, async () => {
+        await reset(kontenrahmen);
+        const id = await rechnungVorDerLeistung((await lieferant()).id, "RE-301", "2026-01-02", false, "2026-02-28");
+        await bank.importStatement(actor, dkbCsv([["05.01.26", "Musterpartner GmbH", "Teilzahlung", "-59,50"]], "DE89370400440532013000"), null);
+        const [umsatz] = await sql`select id from bank_transactions`;
+        await bank.allocate(actor, { kind: "document", transactionId: umsatz!.id, documentId: id, amount: -59_50 });
+        const now = new Date(2026, 3, 1);
+        const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+        const mit = await datev.datevExport(2026, now, inhaber, "q1", vorschau.stand);
+        expect(mit.bytes).toEqual((await datev.datevExport(2026, now, inhaber, "q1")).bytes);
+        expect(vorschau.buchungen).toContainEqual(expect.objectContaining({ date: "2026-02-28", voucher: "RE-301" }));
+      });
+
+      it(`${kontenrahmen}: Februar-Freigabe nur bei vierteljährlicher Abgabe im selben Zeitraum wie der Januar-Beleg (#4471)`, async () => {
+        await reset(kontenrahmen);
+        await rechnungVorDerLeistung((await lieferant()).id, "RE-400", "2026-01-02", false, "2026-02-28");
+        const monatlich = await datev.datevSteuerVorschau(2026, "q1");
+        expect(monatlich.buchungen).toHaveLength(2);
+        await sql`insert into vat_frequencies (year, frequency) values (2025, 'vierteljaehrlich')`;
+        expect((await datev.datevSteuerVorschau(2026, "m1")).buchungen).toHaveLength(1);
+        expect((await datev.datevSteuerVorschau(2026, "m2")).buchungen).toHaveLength(1);
+        const now = new Date(2026, 3, 1);
+        await expect(datev.datevExport(2026, now, inhaber, "q1", monatlich.stand)).rejects.toThrow(/Vorschau/);
+        const quartal = await datev.datevSteuerVorschau(2026, "q1");
+        expect(quartal.buchungen).toEqual([]);
+        const stapel = await datev.datevExport(2026, now, inhaber, "q1", quartal.stand);
+        expect(parseDatevBuchungsstapel(stapel.bytes).bookings).toMatchObject([{ account: "70087", amount: 119_00, buKey: "9" }]);
+      });
+
       it(`${kontenrahmen}: die Buchung und die Umbuchung stehen im Stapel, mit Gegenkonto und ohne BU-Schlüssel`, async () => {
         await reset(kontenrahmen);
         const a = ACCOUNTS[kontenrahmen];

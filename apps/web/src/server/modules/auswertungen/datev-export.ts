@@ -192,7 +192,7 @@ function personenkontenProblem(probleme: string[]): DatevExportError {
 /** Liest nur das Journal, ohne Personenkonten zu vergeben oder den Export festzuhalten. */
 export async function datevSteuerVorschau(year: number, zeitraum: string) {
   const { journal, header } = await grundlage(await loadCompany(), year, new Date(), zeitraum);
-  return steuerstapel(journal, header.kontenrahmen).vorschau;
+  return (await steuerstapel(journal, header.kontenrahmen)).vorschau;
 }
 
 /** Wer exportiert; festschreiben darf nur eine Rolle mit Zugriff „inhaber“ */
@@ -226,7 +226,7 @@ export async function datevExport(
   if (!company.datevBeraterNr || !company.datevMandantNr) throw new DatevExportError("Berater- und Mandantennummer fehlen.");
   const { journal: original, header, key } = await grundlage(company, year, now, zeitraum);
   const { kontenrahmen } = header;
-  const stapel = steuerStand === undefined ? null : steuerstapel(original, kontenrahmen);
+  const stapel = steuerStand === undefined ? null : await steuerstapel(original, kontenrahmen);
   if (stapel && stapel.vorschau.stand !== steuerStand) {
     throw new DatevExportError("Die getrennten Buchungen haben sich geändert. Prüfe die Vorschau erneut.");
   }
@@ -259,7 +259,7 @@ export async function datevExport(
   await exportFesthalten(
     exporteur,
     { periodFrom: header.dateFrom, periodTo: header.dateTo },
-    journal.map((e) => e.id),
+    original.map((e) => e.id),
   );
   return { bytes, filename: `EXTF_Buchungsstapel_${key}.csv`, bookings: rows.length, warnings };
 }

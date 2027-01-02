@@ -25,9 +25,13 @@ Ein Klick auf eine Buchung dieser Liste öffnet das Journal in einem neuen Tab. 
 
 ## Mit Steuerschlüssel: Schlüssel und Ausnahmen
 
-Haben fasst eine Buchung nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben. Getrennt bleiben etwa:
+Haben fasst Buchungen nur zusammen, wenn beim Rückimport der [Saldo jedes Kontos](exporte-datev-aufbau.md#buchungssätze) im jeweiligen Voranmeldungszeitraum auf den Cent mit dem Journal übereinstimmt.
 
-- nicht fällige Umsatzsteuer bei Ist-Versteuerung,
+Bei Rechnungen und Belegen mit Leistungszeitraum müssen die Buchung und die Umbuchung der Steuer vom Zwischenkonto beide im gewählten Export enthalten sein und in denselben Voranmeldungszeitraum fallen. Bei monatlicher Abgabe bleiben Januar und Februar also auch im Jahresstapel getrennt. Bei vierteljährlicher Abgabe gehören beide zum ersten Quartal. Ist „keine Voranmeldung“ eingestellt, bleiben die Buchungen getrennt.
+
+Getrennt bleiben etwa:
+
+- bei Ist-Versteuerung die Umsatzsteuer, solange sie noch nicht fällig ist,
 - anteilig abgezogene Vorsteuer und Rundungsdifferenzen.
 
 Bei § 13b mit 7 % greifen die Schlüssel aus der Tabelle nur, wenn die Steuerkonten zu DATEV passen. Auf den üblichen Konten von Haben bleiben diese Buchungen getrennt.
@@ -43,7 +47,7 @@ Die Liste nennt auch Einfuhrumsatzsteuer und Buchungen, bei denen die Steuer auf
 | Bauleistung im Inland als Empfänger (§ 13b) | netto | 526 / 527 |
 | Innergemeinschaftlicher Erwerb | netto | 701 / 702 |
 
-Auch bei Storno und Korrektur prüft Haben jede Buchung für sich. Bei gleicher Zuordnung bleibt der Schlüssel gleich.
+Für Storno und Korrektur gelten dieselben Regeln.
 
 Direkt gebuchte [sonstige betriebliche Erträge](bank-kategorie.md) gehen sonst bei beiden Varianten brutto mit Schlüssel 3 oder 2 in den Stapel, wenn die Steuer centgenau passt.
 

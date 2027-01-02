@@ -1,4 +1,5 @@
-import { parseDatevBuchungsstapel } from "@haben/import";
+import { ACCOUNTS } from "@haben/core";
+import { datevSalden, parseDatevBuchungsstapel } from "@haben/import";
 import type postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { leeren, setupTestDb, testDatabaseUrl } from "../../test-db.ts";
@@ -26,7 +27,9 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
   });
 
   beforeEach(async () => {
-    await leeren(sql)`truncate journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
+    await leeren(
+      sql,
+    )`truncate vat_frequencies, journal_lines, journal_entries, invoice_lines, invoices, invoice_number_counters, contact_versions, contacts, company cascade`;
     await sql`insert into company (id, name, strasse, plz, ort, email, steuernummer, bundesland, iban, versteuerung, kontenrahmen)
       values (1, 'Testfirma', 'Musterstraße 1', '93047', 'Regensburg', 'rechnung@example.com', '198/113/10010', 'BY', 'DE89370400440532013000', 'ist', 'SKR03')`;
   });
@@ -115,24 +118,118 @@ describe.skipIf(!testDatabaseUrl)("DATEV-Export (Postgres)", () => {
     await expect(datev.datevExport(2026)).rejects.toThrow(/Buchungen in SKR03 und SKR04/);
   });
 
-  async function bucheFuer(contactId: string, issueDate: string, unitPrice: number) {
-    return invoices.finalizeInvoice(
-      actor,
-      (
-        await invoices.createDraft(actor, {
-          contactId,
-          issueDate,
-          serviceFrom: null,
-          serviceTo: null,
-          paymentTermDays: 14,
-          format: "zugferd" as const,
-          note: "",
-          lines: [{ description: `Leistung ${issueDate}`, quantity: 1000, unit: "Stk." as const, unitPrice, taxRate: 1900 as const }],
-        })
-      ).id,
-      kleinunternehmerStand,
-    );
+  function entwurf(contactId: string, issueDate: string, unitPrice: number, serviceFrom: string | null = null) {
+    return {
+      contactId,
+      issueDate,
+      serviceFrom,
+      serviceTo: serviceFrom ? issueDate : null,
+      paymentTermDays: 14,
+      format: "zugferd" as const,
+      note: "",
+      lines: [{ description: `Leistung ${issueDate}`, quantity: 1000, unit: "Stk." as const, unitPrice, taxRate: 1900 as const }],
+    };
   }
+
+  async function bucheFuer(contactId: string, issueDate: string, unitPrice: number) {
+    const draft = await invoices.createDraft(actor, entwurf(contactId, issueDate, unitPrice));
+    return invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+  }
+
+  it.each([
+    ["gmbh", "SKR03", "rechnung", 1900],
+    ["gmbh", "SKR04", "storno", 700],
+    ["gmbh", "SKR03", "korrektur", 1900],
+    ["einzelunternehmen", "SKR03", "storno", 1900],
+    ["einzelunternehmen", "SKR04", "korrektur", 1900],
+  ] as const)("Soll mit Leistungszeitraum, %s %s %s %i (#4471)", async (form, kr, fall, satz) => {
+    await sql`update company set rechtsform = ${form}, versteuerung = 'soll', kontenrahmen = ${kr}`;
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
+    const kontakt = await kunde("Partner GmbH");
+    const daten = entwurf(kontakt.id, "2026-03-31", 1_000_00, "2026-03-01");
+    const draft = await invoices.createDraft(actor, { ...daten, lines: daten.lines.map((l) => ({ ...l, taxRate: satz })) });
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    if (fall === "storno") await invoices.cancelInvoice(actor, rechnung.id, "2026-04-01");
+    if (fall === "korrektur") {
+      const korrektur = await invoices.createCorrection(actor, rechnung.id, "2026-04-01");
+      await invoices.updateDraft(actor, korrektur.id, {
+        ...entwurf(kontakt.id, "2026-04-01", -100_00, "2026-03-01"),
+        serviceTo: daten.serviceTo,
+        paymentTermDays: 0,
+      });
+      await invoices.finalizeInvoice(actor, korrektur.id, kleinunternehmerStand);
+    }
+    const now = new Date(2026, 4, 1);
+    const vorschau = await datev.datevSteuerVorschau(2026, "jahr");
+    const mit = parseDatevBuchungsstapel((await datev.datevExport(2026, now, undefined, "jahr", vorschau.stand)).bytes).bookings;
+    const ohne = parseDatevBuchungsstapel((await datev.datevExport(2026, now)).bytes).bookings;
+    const a = ACCOUNTS[kr];
+    const brutto = satz === 1900 ? 1_190_00 : 1_070_00;
+    const zeile = { account: a.forderungen, contraAccount: a.erloese[satz], buKey: "" };
+    expect(ohne).toContainEqual(expect.objectContaining({ ...zeile, buKey: "40", amount: 1_000_00 }));
+    expect(mit).toMatchObject([
+      { ...zeile, date: "2026-03-31", side: "S", amount: brutto },
+      ...(fall === "rechnung" ? [] : [{ ...zeile, date: "2026-04-01", side: "H", amount: fall === "storno" ? brutto : 119_00 }]),
+    ]);
+    expect(vorschau.buchungen).toEqual([]);
+    for (const monat of ["2026-03", "2026-04"]) {
+      const salden = (zeilen: typeof mit) =>
+        datevSalden(
+          zeilen.filter((z) => z.date.startsWith(monat)),
+          kr,
+        );
+      expect(salden(mit)).toEqual(salden(ohne));
+    }
+  });
+
+  it.each([
+    ["2026-03-20", "monatlich", true],
+    ["2026-02-20", "monatlich", false],
+    ["2026-02-20", "vierteljaehrlich", true],
+  ] as const)("EÜR mit Soll, nachträglich zugeordnete Zahlung am %s bei %s (#4471)", async (date, frequency, gemeinsam) => {
+    await sql`update company set rechtsform = 'einzelunternehmen', versteuerung = 'soll'`;
+    await sql`insert into vat_frequencies (year, frequency) values (2026, ${frequency})`;
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
+    const daten = entwurf((await kunde("Partner GmbH")).id, "2026-03-31", 1_000_00, "2026-03-01");
+    const draft = await invoices.createDraft(actor, daten);
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const bank = await import("../bank/index.ts");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date, amount: 1_190_00 }, "2026-04-01");
+
+    const now = new Date(2026, 3, 1);
+    const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+    const mit = await datev.datevExport(2026, now, undefined, "q1", vorschau.stand);
+    const ohne = await datev.datevExport(2026, now, undefined, "q1");
+    if (!gemeinsam) {
+      expect(mit.bytes).toEqual(ohne.bytes);
+      expect(vorschau.buchungen).toContainEqual(expect.objectContaining({ date, voucher: rechnung.number }));
+      return;
+    }
+    const zeilen = parseDatevBuchungsstapel(mit.bytes).bookings;
+    expect(zeilen.map((z) => [z.date, z.account, z.contraAccount, z.amount, z.buKey])).toEqual([
+      [date, "1000", "1400", 1_190_00, ""],
+      ["2026-03-31", "1400", "8400", 1_190_00, ""],
+    ]);
+    expect(datevSalden(zeilen, "SKR03")).toEqual(datevSalden(parseDatevBuchungsstapel(ohne.bytes).bookings, "SKR03"));
+    expect(vorschau.buchungen).toEqual([]);
+  });
+
+  it.each(["ist", "soll"])("Zahlung im Februar vor Leistung im März bleibt bei %s im Quartalsstapel getrennt (#4471)", async (modus) => {
+    await sql`update company set rechtsform = 'gmbh', versteuerung = ${modus}`;
+    await datev.saveDatevNumbers(actor, { beraterNr: "29098", mandantNr: "55003" });
+    const daten = entwurf((await kunde("Partner GmbH")).id, "2026-03-31", 1_000_00, "2026-03-01");
+    const draft = await invoices.createDraft(actor, daten);
+    const rechnung = await invoices.finalizeInvoice(actor, draft.id, kleinunternehmerStand);
+    const bank = await import("../bank/index.ts");
+    await bank.createCashInvoiceEntry(actor, { invoiceId: rechnung.id, date: "2026-02-20", amount: 1_190_00 }, "2026-04-01");
+    const now = new Date(2026, 3, 1);
+    const vorschau = await datev.datevSteuerVorschau(2026, "q1");
+    const mit = await datev.datevExport(2026, now, undefined, "q1", vorschau.stand);
+    const ohne = await datev.datevExport(2026, now, undefined, "q1");
+    expect(mit.bytes).toEqual(ohne.bytes);
+    expect(vorschau.buchungen).toContainEqual(expect.objectContaining({ date: "2026-02-20", voucher: rechnung.number }));
+    expect(parseDatevBuchungsstapel(mit.bytes).bookings).toContainEqual(expect.objectContaining({ date: "2026-03-31", contraAccount: "8400", buKey: "40" }));
+  });
 
   it("liest die Steuerschlüssel aus dem Journal auch mit Personenkonten", async () => {
     await sql`update company set versteuerung = 'soll'`;

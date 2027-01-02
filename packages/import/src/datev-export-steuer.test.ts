@@ -177,3 +177,36 @@ describe.each(["SKR03", "SKR04"] as const)("DATEV mit Steuerschlüssel %s (#4274
     for (const e of faelle) expect(exportieren(kr, e).getrennt).toEqual([e]);
   });
 });
+
+describe.each(["SKR03", "SKR04"] as const)("Zwischenkonto im DATEV-Stapel %s (#4471)", (kr) => {
+  const a = ACCOUNTS[kr];
+  const steuerVorgang = { id: "original", art: "rechnung" } as const;
+  const rechnung = { ...eintrag(invoicePosting(totals(1900, 100_00), kr, "ist")), steuerVorgang };
+  function umbuchung(betrag: number) {
+    return {
+      ...eintrag([
+        { account: a.ustNichtFaellig[1900], debit: betrag, credit: 0, taxCode: "USt19" },
+        { account: a.ust[1900], debit: 0, credit: betrag, taxCode: "USt19" },
+      ]),
+      steuerVorgang,
+    };
+  }
+
+  it("prüft jede Teilzahlung und den Cent auf dem Zwischenkonto", () => {
+    const journal = [rechnung, umbuchung(10_00), umbuchung(8_99)];
+    expect(datevSteuerstapel(journal, kr)).toEqual({ entries: journal, getrennt: journal });
+    const { entries, getrennt } = datevSteuerstapel([...journal, umbuchung(1)], kr);
+    expect(getrennt).toEqual([]);
+    expect(entries.flatMap((e) => splitEntry(e, kr))).toMatchObject([{ amount: 119_00, buKey: "" }]);
+  });
+
+  it("hält gleiche Belegnummern, fehlende Voranmeldung und den Steuersatzwechsel auseinander", () => {
+    const steuer = umbuchung(19_00);
+    const andere = { ...steuer, steuerVorgang: { ...steuerVorgang, id: "andere" } };
+    expect(datevSteuerstapel([rechnung, andere], kr).getrennt).toEqual([rechnung, andere]);
+    const journal = [rechnung, steuer];
+    expect(datevSteuerstapel(journal, kr, [{ year: 2026, fromMonth: 1, frequency: "keine" }]).getrennt).toEqual(journal);
+    const damals = journal.map((e) => ({ ...e, date: "2020-07-01" }));
+    expect(datevSteuerstapel(damals, kr).getrennt).toEqual(damals);
+  });
+});
