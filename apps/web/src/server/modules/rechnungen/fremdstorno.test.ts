@@ -20,6 +20,7 @@ describe("Storno aus dem Fremdsystem prüfen", () => {
   const xml = (over: Partial<IncomingInvoice> = {}) =>
     ({
       isCreditNote: true,
+      rounding: 0,
       currency: "EUR",
       number: "2026-035",
       issueDate: "2026-10-02",

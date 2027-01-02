@@ -133,6 +133,14 @@ Kommt die Datei erst nach der Übernahme als Beleg herein, bleibt er offen: Leg 
 
 Die [Schnellsuche](suche.md#was-sie-findet) und die Rechnungsliste finden auch Text im Original-PDF. Für bereits übernommene Rechnungen liest Haben den Text nach dem Update schrittweise im Hintergrund aus.
 
+## Rundungsbetrag
+
+Shops, die in Bruttopreisen rechnen, nennen in der E-Rechnung oft einen Rundungsbetrag (BT-114): zu zahlen ist der Gesamtbetrag samt Rundung (EN 16931, BR-CO-16), etwa 43,78 € statt 43,77 €. Netto und Steuer trägst du wie gedruckt ein; den Rundungsbetrag liest Haben aus der Datei, zählt ihn zum Netto, bei mehreren Sätzen zu dem mit dem größten Betrag, und bucht ihn auf dessen Erlöskonto. Die Steuer bleibt wie auf der Rechnung, die Bemessungsgrundlage in der Voranmeldung enthält den Cent. Das gilt auch für Storno und Korrektur.
+
+- Ab 1,00 € übernimmt Haben die Datei nicht.
+- Ohne E-Rechnung gibt es keinen Rundungsbetrag.
+- Früher übernommene Rechnungen bleiben ohne ihn; bei ihnen bleibt der Cent als Überzahlung stehen.
+
 ## Steuer und Prüfungen
 
 Es gelten dieselben Prüfungen wie beim Festschreiben, bei Kleinunternehmern auch die Umsatzgrenze. Zur Schwelle für [Privatkunden in anderen EU-Ländern](rechnungen-eu-privatkunden.md) fragt Haben dabei nicht nach; die Übersicht meldet sie danach.
