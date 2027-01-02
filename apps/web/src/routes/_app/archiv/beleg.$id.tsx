@@ -10,7 +10,7 @@ import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { legacySource } from "../../../lib/altbestand.ts";
-import { belegStatus, zahlungsStatus } from "../../../lib/belegstatus.ts";
+import { belegStatus, zahlungsArt, zahlungsStatus } from "../../../lib/belegstatus.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { getLegacyVoucher } from "../../../server/functions/archiv-beleg.ts";
 import styles from "../../../styles/archiv.css?url";
@@ -208,7 +208,7 @@ function LegacyVoucherPage() {
               {voucher.payment.items.map((item, i) => (
                 <div key={i} className="history-row small">
                   <span>{formatDate(item.date)}</span>
-                  <span className="muted">{item.account ?? item.type}</span>
+                  <span className="muted">{item.account ?? zahlungsArt(item.type)}</span>
                   <span className="amount">{formatEuro(item.amount)}</span>
                 </div>
               ))}

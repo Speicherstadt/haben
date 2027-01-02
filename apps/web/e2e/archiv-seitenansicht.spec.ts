@@ -172,11 +172,22 @@ test("Archiv: Belegstatus und Zahlungsstand aus dem alten Programm stehen auf De
     await sql`insert into lexoffice_imports (id, status, progress) values (${lauf}, 'fertig', '{}')`;
     await sql`insert into lexoffice_vouchers (id, lexoffice_id, import_id, source, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw)
       values (${beleg}, ${beleg}, ${lauf}, 'accountable', 'purchaseinvoice', 'ausgabe', 'ER-4656', '2025-11-03', 'unchecked', 100, 19, 119, '[]', '[]',
-        ${sql.json({ status: "paid", openAmount: 0, paidDate: "2025-11-03", items: [] })}, '{}')`;
+        ${sql.json({
+          status: "paid",
+          openAmount: 0,
+          paidDate: "2025-11-03",
+          items: [
+            { type: "payment", date: "2025-11-03", amount: 19 },
+            { type: "irrecoverableReceivable", date: "2025-11-03", amount: 50 },
+            { type: "payment", date: "2025-11-03", amount: 50, account: "Paypal" },
+          ],
+        })}, '{}')`;
     await gehe(page, `/archiv/beleg/${beleg}`);
     await expect(page.locator("dt:has-text('Status in Accountable') + dd")).toHaveText("Ungeprüft");
     await expect(page.getByRole("region", { name: "Zahlungen" })).toContainText("bezahlt");
     await expect(page.getByRole("region", { name: "Zahlungen" })).not.toContainText("paid");
+    // Zahlungsart auf Deutsch, der Kontoname bleibt
+    await expect(page.getByRole("region", { name: "Zahlungen" }).locator(".history-row .muted")).toHaveText(["Zahlung", "Forderungsverlust", "Paypal"]);
   } finally {
     await altbelegEntfernen(sql, lauf, beleg);
   }
