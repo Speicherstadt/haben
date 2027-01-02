@@ -99,7 +99,7 @@ Haben rechnet mit den privaten Kilometern geteilt durch alle Kilometer des Zeitr
 | --- | --- | --- |
 | Laufende Kosten | alle | nur mit Vorsteuer |
 | Leasingraten | alle, bei Elektro- und bestimmten Hybridautos zur Hälfte oder zu einem Viertel | nur mit Vorsteuer, ungekürzt |
-| Kauf | AfA der verknüpften Anlage ohne Sonder-AfA, gekürzt wie die Leasingraten | Anschaffungskosten, verteilt auf fünf Jahre oder die kürzere Nutzungsdauer, wenn du beim Kauf Vorsteuer gezogen hast; [nachträgliche Kosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) mit Vorsteuer je ab ihrem Tag über fünf Jahre |
+| Kauf | AfA der verknüpften Anlage ohne Sonder-AfA, gekürzt wie die Leasingraten | Anschaffungskosten, verteilt auf fünf Jahre oder die kürzere Nutzungsdauer, wenn du beim Kauf Vorsteuer gezogen hast; [nachträgliche Kosten](anlagen-beleg.md#nachträgliche-anschaffungskosten) mit Vorsteuer je ab ihrem Tag über fünf Jahre. Bei einer Anlage aus dem [Bau](anlagen.md#anlage-im-bau) laufen alle Herstellungskosten mit Vorsteuer ab der Fertigstellung, erst Kosten danach ab ihrem Tag |
 
 Quellen: BMF-Schreiben vom 18.11.2009, Rn. 32, [§ 10 Abs. 4 Satz 1 Nr. 2 UStG](https://www.gesetze-im-internet.de/ustg_1980/__10.html) und Abschnitt 15.23 Abs. 5 [UStAE](https://www.bundesfinanzministerium.de/Web/DE/Themen/Steuern/Steuerarten/Umsatzsteuer/Umsatzsteuer_Anwendungserlass/umsatzsteuer_anwendungserlass.html).
 
@@ -117,6 +117,12 @@ Haben bucht zum 31. Dezember nur den Unterschied, der auch negativ sein kann. In
 ### Eine Methode je Fahrzeug und Jahr
 
 - Ist die Anlage oder das gemietete Fahrzeug verknüpft und gilt dort die 1-%-Regel, lehnt Haben den Privatanteil ab. Umgekehrt lässt sich die 1-%-Regel dort nicht einschalten, solange ein Privatanteil gebucht ist.
+- Bei einer verknüpften [Anlage im Bau](anlagen.md#anlage-im-bau):
+  - Ist sie im Jahr noch im Bau, lehnt Haben den Privatanteil ebenfalls ab; er zählt erst ab dem Jahr der Fertigstellung.
+  - Ein Zeitraum, der vor dem Tag der Fertigstellung endet, hat keinen Privatanteil mit der Anlage, auch wenn darin nur Kilometerstände stehen.
+  - Fahrten vor dem Tag der Fertigstellung sperren den Zeitraum und damit auch das Jahr; der Tag lässt sich nicht mehr ändern. Sind die Fahrten falsch erfasst, storniere sie und trag sie richtig ein. Sonst klär den Privatanteil für diesen Zeitraum außerhalb von Haben mit deiner Steuerberatung.
+  - Eine Fahrt am Tag der Fertigstellung zählt schon mit, ein Kilometerstand davor nicht. Eine Lücke zwischen ihm und der ersten Fahrt zählt wie sonst als privat.
+  - Beginnt der Zeitraum vor der Fertigstellung, trägst du nur die Kosten ab ihrem Tag ein.
 - Ohne Verknüpfung kann Haben das nicht prüfen, und die AfA fehlt in der Rechnung.
 - Ein geleastes Fahrzeug, für das du das Fahrtenbuch nutzt, trägst du nicht unter [Gemietete und geleaste Fahrzeuge](anlagen-leasing.md#gemietete-und-geleaste-fahrzeuge) ein: Dort rechnet Haben immer nach der 1-%-Regel.
 

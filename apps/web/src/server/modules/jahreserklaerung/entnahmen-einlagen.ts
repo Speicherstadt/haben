@@ -115,10 +115,10 @@ export async function privateMovementsJeBetrieb(year: number, zuordnung: EuerBet
   return new Map([...jeBetrieb].map(([betrieb, salden]) => [betrieb, privatbewegungen(salden)]));
 }
 
-/** Konten, auf die Haben die Anschaffung einer Anlage bucht (assetAccount) */
+/** Konten, auf die Haben die Anschaffung einer Anlage bucht (assetAccount), und das Konto im Bau (#3466) */
 function istAnlagekonto(kr: Kontenrahmen, account: string) {
   const a = ASSET_ACCOUNTS[kr];
-  return [...Object.values(a.anlage), a.gwg, a.sammelposten].includes(account as never);
+  return [...Object.values(a.anlage), a.gwg, a.sammelposten, a.imBau].includes(account as never);
 }
 
 type Salden = { kontenrahmen: Kontenrahmen; account: string; saldo: string | number }[];

@@ -27,23 +27,34 @@ import { getCostCenters } from "../../../server/functions/kostenstellen.ts";
 import { ConfirmDialog } from "../../../components/ConfirmDialog.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { Status } from "../../../components/Status.tsx";
+import { CompletedCosts, CompleteAsset, ConstructionCosts } from "./-fertigstellen.tsx";
+import { KostenTabelle } from "./-kosten-tabelle.tsx";
+// Die Kosten stehen als .report-table (KostenTabelle); deren Regeln liegen in auswertungen.css, die festen Spalten in anlagen.css
+import anlagenStyles from "../../../styles/anlagen.css?url";
+import reportStyles from "../../../styles/auswertungen.css?url";
 
 export const Route = createFileRoute("/_app/anlagen/$id")({
   loader: async ({ params }) => {
     const [detail, centers] = await Promise.all([getAssetDetail({ data: params.id }), getCostCenters()]);
     return { ...detail, costCenters: centers };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: tabTitel(loaderData?.asset.name ?? "Anlage") }] }),
+  head: ({ loaderData }) => ({
+    meta: [{ title: tabTitel(loaderData?.asset.name ?? "Anlage") }],
+    links: [
+      { rel: "stylesheet", href: reportStyles },
+      { rel: "stylesheet", href: anlagenStyles },
+    ],
+  }),
   component: AssetPage,
 });
 
 function AssetPage() {
-  const { asset, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
+  const { asset, underConstruction, bookedYears, privateUseDate, documentInputVat, kleinunternehmer, costCenters } = Route.useLoaderData();
   const { rechtsform, wirtschaftsjahrBeginn } = Route.useRouteContext();
   const wjahr = (date: string) => wirtschaftsjahrNummer(date, wirtschaftsjahrBeginn);
   const router = useRouter();
   const update = useServerFn(updateAssetFn);
-  const { busy, notice, run } = useAction();
+  const { busy, notice, setNotice, run } = useAction();
   const initial = assetValues(asset);
   const firstYear = wjahr(asset.acquisitionDate);
   // Neue Angaben, auch aus einem anderen Tab, stehen in initial. Nach dem eigenen Speichern
@@ -65,7 +76,7 @@ function AssetPage() {
       <div className="page-head">
         <div>
           <div className="eyebrow">
-            <Link to="/anlagen">Anlagen</Link> › {ASSET_KINDS[asset.kind].label}
+            <Link to="/anlagen">Anlagen</Link> › {underConstruction ? "Anlage im Bau" : ASSET_KINDS[asset.kind].label}
           </div>
           <h1>{asset.name}</h1>
         </div>
@@ -74,19 +85,30 @@ function AssetPage() {
       <NoticeBanner notice={notice} />
 
       <div className="grid-main">
-        <DepreciationPlan />
+        {underConstruction ? (
+          <div className="stack">
+            <ConstructionCosts asset={asset} />
+            <CompleteAsset asset={asset} busy={busy} run={run} setNotice={setNotice} />
+          </div>
+        ) : (
+          <DepreciationPlan />
+        )}
         <section className="card stack" aria-labelledby="edit-heading">
           <h2 id="edit-heading">Angaben</h2>
           {(booked || withDocument) && (
             <p className="small muted" style={{ margin: 0 }}>
-              {booked
-                ? "Es ist schon gebucht; änderbar sind Bezeichnung und Notiz sowie für ungebuchte Jahre Abgang samt Entnahme, Sonder-AfA und der Wechsel von degressiver zu linearer AfA."
-                : !fromDocument
-                  ? "Mit nachträglichen Anschaffungskosten aus einem gebuchten Beleg stehen Art, Datum und Kosten fest; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
-                  : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
+              {underConstruction
+                ? "Art, Abschreibung und Nutzungsdauer legt die Fertigstellung fest; bis dahin lassen sich Bezeichnung, Notiz und Kostenstellen ändern."
+                : booked
+                  ? "Es ist schon gebucht; änderbar sind Bezeichnung und Notiz sowie für ungebuchte Jahre Abgang samt Entnahme, Sonder-AfA und der Wechsel von degressiver zu linearer AfA."
+                  : asset.constructionAccount !== null
+                    ? "Art und Tag kommen aus der Fertigstellung, die Herstellungskosten aus den gebuchten Belegen; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
+                    : !fromDocument
+                      ? "Mit nachträglichen Anschaffungskosten aus einem gebuchten Beleg stehen Art, Datum und Kosten fest; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."
+                      : "Art, Datum und Kosten kommen aus dem gebuchten Beleg; bis zur ersten AfA lassen sich Abschreibung und Nutzungsdauer ändern."}
             </p>
           )}
-          {(asset.method === "linear" || asset.method === "degressiv") && (
+          {!underConstruction && (asset.method === "linear" || asset.method === "degressiv") && (
             <SpecialDepreciationForm
               key={`${asset.id}-${firstYear}-${lastBooked}`}
               firstYear={firstYear}
@@ -107,14 +129,17 @@ function AssetPage() {
             initial={initial}
             sperren={{
               locked: booked || withDocument,
-              privateUseLocked: booked,
-              disposalLocked,
-              lifeEditable: !booked,
+              // Im Bau gibt es bis zur Fertigstellung weder Privatnutzung noch Abgang (#3466)
+              privateUseLocked: booked || underConstruction,
+              disposalLocked: disposalLocked || underConstruction,
+              lifeEditable: !booked && !underConstruction,
               switchEditable,
               costCenterLocked: booked,
+              construction: underConstruction ? "im Bau" : asset.constructionAccount !== null ? "fertig" : null,
             }}
             privateUseAvailable={!isKapitalgesellschaft(rechtsform)}
-            elektroOffered={elektroAvailable(rechtsform)}
+            // § 7 Abs. 2a EStG nur für angeschaffte Fahrzeuge; eine Anlage aus dem Bau ist hergestellt
+            elektroOffered={elektroAvailable(rechtsform) && asset.constructionAccount === null}
             kleinunternehmer={kleinunternehmer}
             privateUseDate={privateUseDate}
             inputVatDefault={documentInputVat ?? false}
@@ -171,29 +196,31 @@ function DepreciationPlan() {
         {asset.usefulLifeMonths ? `, ${asset.usefulLifeMonths / 12} Jahre` : ""}
         {asset.degressiveRate ? `, ${formatDegressiveRate(asset.degressiveRate)}` : ""}
         {asset.linearFromYear ? `, linear ab ${asset.linearFromYear}` : ""}
-        {asset.memoValue ? ", Erinnerungswert 1 €" : ""} · Konto {asset.account} ·{" "}
-        {asset.documentId ? (
-          <Link to="/belege/$id" params={{ id: asset.documentId }}>
-            Anschaffungsbeleg
-          </Link>
+        {asset.memoValue ? ", Erinnerungswert 1 €" : ""} · Konto {asset.account}
+        {/* Aus dem Bau: Die Belege stehen in der Liste der Herstellungskosten darunter (#3466) */}
+        {asset.constructionAccount !== null ? null : asset.documentId ? (
+          <>
+            {" · "}
+            <Link to="/belege/$id" params={{ id: asset.documentId }}>
+              Anschaffungsbeleg
+            </Link>
+          </>
         ) : (
-          `in Haben seit dem ${formatDate(asset.openingDate!)}`
+          ` · in Haben seit dem ${formatDate(asset.openingDate!)}`
         )}
       </p>
-      {asset.additions.length > 0 && (
-        <div className="small">
-          Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:
-          <ul style={{ margin: 0, paddingLeft: 20 }}>
-            {asset.additions.map((a) => (
-              <li key={`${a.documentId}-${a.documentAssetNumber}`}>
-                {formatEuro(a.amount)},{" "}
-                <Link to="/belege/$id" params={{ id: a.documentId }}>
-                  Beleg vom {formatDate(a.date)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {asset.constructionAccount !== null ? (
+        <CompletedCosts asset={asset} />
+      ) : (
+        asset.additions.length > 0 && (
+          <>
+            <p className="small" style={{ margin: 0 }}>
+              Anschaffungskosten zusammen {formatEuro(asset.additions.reduce((s, a) => s + a.amount, asset.cost))}, davon nachträglich:{" "}
+              {formatEuro(asset.additions.reduce((s, a) => s + a.amount, 0))}
+            </p>
+            <KostenTabelle label="Nachträgliche Anschaffungskosten" kosten={asset.additions} />
+          </>
+        )
       )}
       <ScrollBox label="Jahresbeträge der Anlage">
         <div className="table">

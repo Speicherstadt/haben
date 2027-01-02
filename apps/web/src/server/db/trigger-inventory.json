@@ -6053,6 +6053,14 @@
       "definitionHash": "29db05ef8f358f938b805b8e2b141f2cab8e1605e5c55cccf2c1f839be57c991"
     },
     {
+      "name": "public.haben_doc_assets_3(rid uuid)",
+      "config": [],
+      "language": "sql",
+      "securityDefiner": false,
+      "sourceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "definitionHash": "99f77435b4e09f0ef7647c0e0b628f1ea8ecc3da7d217bc34b6ad979bf817ad7"
+    },
+    {
       "name": "public.haben_doc_bank_statement_cancellations_1(rid uuid)",
       "config": [],
       "language": "sql",
@@ -6697,8 +6705,8 @@
       "config": ["search_path=public, pg_temp"],
       "language": "plpgsql",
       "securityDefiner": false,
-      "sourceHash": "b9483d6df6df88f59e47ced6cd170fb00c534150704ae4bf12f287a411200f4b",
-      "definitionHash": "81f885b6406bcff9837aa91cee5b940585c2112d526a2285b73673cec0897b63"
+      "sourceHash": "ac911133b32f5caf87ac18f5984f141dfbce99ff93c15422b3a84478a0ab7ba3",
+      "definitionHash": "d68ae2062fa6dfae3849a190eccb0fdc84220dd8c8a522ea95aaef2ed9f811ad"
     },
     {
       "name": "public.haben_reject_booked_vehicle()",

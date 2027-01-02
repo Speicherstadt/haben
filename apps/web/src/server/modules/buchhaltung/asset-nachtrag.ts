@@ -3,10 +3,14 @@ import {
   assetAccount,
   assetIssues,
   type Cents,
+  datumDeutsch,
   depreciationSchedule,
   type ScheduleYear,
   wertgrenzenIssues,
   wirtschaftsjahrNummer,
+  isUnderConstruction,
+  constructionAccountIssues,
+  earlierChartIssue,
 } from "@haben/core";
 import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
@@ -51,20 +55,31 @@ export async function withAdditions(q: Db | Tx, rows: readonly AssetRow[]): Prom
 export const totalCost =
   sql<Cents>`"assets"."cost" + coalesce((select sum(n.amount) from asset_additions n where n.asset_id = "assets"."id"), 0)::bigint`.mapWith(Number);
 
-/** Anlagen im Bestand für die Auswahl am Beleg, die jüngste zuerst */
-async function assetsForAdditions() {
+/**
+ * Anlagen für die Auswahl am Beleg, die jüngste zuerst: im Bestand, am gebuchten Beleg die, denen er Kosten gegeben hat.
+ * `herstellung`: Die Anlage hat ein Konto im Bau (#3466), ihre Kosten sind Herstellungskosten; `imBau`: sie ist noch nicht fertig.
+ */
+async function assetsForAdditions(gebuchterBeleg?: string) {
   const a = schema.assets;
+  const n = schema.assetAdditions;
   return db
-    .select({ id: a.id, name: a.name, acquisitionDate: a.acquisitionDate, cost: totalCost })
+    .select({
+      id: a.id,
+      name: a.name,
+      acquisitionDate: a.acquisitionDate,
+      cost: totalCost,
+      herstellung: sql<boolean>`"assets"."construction_account" is not null`,
+      imBau: sql<boolean>`"assets"."construction_account" is not null and "assets"."completion_entry_id" is null`,
+    })
     .from(a)
-    .where(isNull(a.disposalDate))
+    .where(gebuchterBeleg ? inArray(a.id, db.select({ id: n.assetId }).from(n).where(eq(n.documentId, gebuchterBeleg))) : isNull(a.disposalDate))
     .orderBy(desc(a.acquisitionDate), asc(a.name), asc(a.id));
 }
 
-/** Für die Seite des Belegs: seine Anlagen und, solange er nicht gebucht ist, die zur Auswahl */
+/** Für die Seite des Belegs: seine Anlagen und die zur Auswahl, am gebuchten nur die gewählten (für den Hinweis am Feld) */
 export const documentPageAssets = async (documentId: string, booked: boolean) => ({
   anlagen: await assetsOfDocument(documentId),
-  vorhandeneAnlagen: booked ? [] : await assetsForAdditions(),
+  vorhandeneAnlagen: await assetsForAdditions(booked ? documentId : undefined),
 });
 
 /** Die Anlagen zu den IDs mit nachträglichen Kosten; `lock` sperrt sie wie das Buchen der AfA, in derselben Reihenfolge */
@@ -87,8 +102,27 @@ export interface AdditionInput {
   kost2Id: string | null;
 }
 
+/**
+ * Warum die Anlage im Bau diese Kosten nicht annimmt (#3466): Bis zur Fertigstellung gibt es keinen Plan, keine Wertgrenze und
+ * keine Sperre durch einen Investitionsabzugsbetrag; der kommt erst im Jahr der Fertigstellung zum Zug (§ 7g Abs. 2 EStG).
+ */
+function constructionProblems(company: Company, asset: Asset, input: AdditionInput): string[] {
+  const problems = constructionAccountIssues(asset.constructionAccount!, company.kontenrahmen);
+  // Wie additionIssues vor der Anschaffung: Verzeichnis und Anlagenspiegel beginnen mit dem Tag der ersten Kosten
+  if (input.date < asset.constructionStart!)
+    problems.push(
+      `Die Rechnung liegt vor den ersten Kosten der Anlage vom ${datumDeutsch(asset.constructionStart!)}; die Anlage im Bau nimmt nur Kosten ab diesem Tag an`,
+    );
+  if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");
+  return problems;
+}
+
 /** Warum die Anlage diese nachträglichen Kosten nicht annimmt; leer = in Ordnung */
 export async function additionProblems(q: Db | Tx, company: Company, asset: Asset, input: AdditionInput): Promise<string[]> {
+  if (isUnderConstruction(asset)) return constructionProblems(company, asset, input);
+  // Bis zur Fertigstellung sind es Herstellungskosten; sie stünden nach der Umbuchung noch auf dem Konto im Bau
+  if (asset.completionEntryId && input.date <= asset.acquisitionDate)
+    return [`Die Anlage ist am ${datumDeutsch(asset.acquisitionDate)} fertiggestellt; Kosten bis zu diesem Tag nimmt sie nicht mehr an`];
   const beginnMonat = company.wirtschaftsjahrBeginn;
   const jahr = wirtschaftsjahrNummer(input.date, beginnMonat);
   const d = schema.assetDepreciations;
@@ -98,8 +132,7 @@ export async function additionProblems(q: Db | Tx, company: Company, asset: Asse
   const mitNachtrag: Asset = { ...asset, additions: [...asset.additions, { date: input.date, amount: input.net, documentId: "", documentAssetNumber: 1 }] };
   const problems = assetIssues({ ...scheduleInput(mitNachtrag, { beginnMonat }), specialDepreciation: asset.specialDepreciation });
   // Ein Wechsel des Kontenrahmens ließe Beleg und AfA auf verschiedene Konten buchen
-  if (assetAccount(asset.kind, asset.method, company.kontenrahmen) !== asset.account)
-    problems.push(`Die Anlage steht auf Konto ${asset.account} eines früheren Kontenrahmens`);
+  if (assetAccount(asset.kind, asset.method, company.kontenrahmen) !== asset.account) problems.push(earlierChartIssue(asset.account));
   if ((await iabHerabsetzungen([asset.id], q)).has(asset.id))
     problems.push("Mit zugeordnetem Investitionsabzugsbetrag nimmt die Anlage keine nachträglichen Anschaffungskosten an");
   if (input.kost1Id !== asset.kost1Id || input.kost2Id !== asset.kost2Id) problems.push("Die Positionen brauchen dieselbe Kostenstelle wie die Anlage");

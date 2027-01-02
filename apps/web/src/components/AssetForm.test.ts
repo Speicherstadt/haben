@@ -3,7 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AssetForm, type AssetFormValues, kindPatch, privateUseShown } from "./AssetForm.tsx";
-import { AssetBasics, AssetDepreciation, methodChoices, rateOptions } from "./AssetFormTeile.tsx";
+import { AssetDepreciation, methodChoices } from "./AssetFormAbschreibung.tsx";
+import { AssetBasics, rateOptions } from "./AssetFormTeile.tsx";
 import { assetState, readAsset, type AssetState } from "./asset-form-lesen.ts";
 
 const pkw: AssetFormValues = {

@@ -22,14 +22,14 @@ Mit einem Investitionsabzugsbetrag (IAB) ziehst du künftige Anschaffungskosten 
 ## So gehst du vor
 
 1. **Erfassen:** Unter **Anlagen → Investitionsabzugsbeträge** einen neuen IAB anlegen oder den offenen Rest eines schon erklärten übernehmen. Haben prüft Kosten, Gewinn und Bestand; bis zur Prüfung bleibt die Übermittlung der betroffenen Steuererklärung gesperrt.
-2. **Zuordnen:** Im Investitionsjahr den IAB der Anlage zuordnen, wahlweise mit Herabsetzung der Basis für AfA und Sonder-AfA. Jahreserklärung, Anlage AVEÜR und E-Bilanz übernehmen die Werte.
-3. **Rest zurücknehmen:** Bleibt nach Fristablauf ein Rest offen, nimmst du ihn mit **Rest zurücknehmen** im ursprünglichen Abzugsjahr zurück.
+2. **Zuordnen:** Im Investitionsjahr den IAB der Anlage zuordnen, wahlweise mit Herabsetzung der Basis für AfA und Sonder-AfA. Jahreserklärung, Anlage AVEÜR und E-Bilanz übernehmen die Werte. Einer [Anlage im Bau](anlagen.md#anlage-im-bau) ordnest du ihn schon vorher zu; Investitionsjahr ist das Jahr der Fertigstellung.
+3. **Rest zurücknehmen:** Bleibt nach Fristablauf ein Rest offen, nimmst du ihn mit **Rest zurücknehmen** im ursprünglichen Abzugsjahr zurück. Ist für eine zugeordnete Anlage im Bau bis dahin keine Fertigstellung eingetragen, zählt ihr Betrag als nicht hinzugerechnet und offen; **Rest zurücknehmen** hebt die Zuordnung mit auf. Wurde die Anlage in der Frist fertig und ist das nur noch nicht eingetragen, trag zuerst die Fertigstellung ein; sonst geht die Hinzurechnung verloren. An eine andere Anlage geht dieser Betrag erst, wenn du die Zuordnung zur Anlage im Bau zurückgenommen hast. Wie die Fertigstellung den IAB hinzurechnet, steht unter [Anlage im Bau](anlagen.md#anlage-im-bau).
 
     Hat Haben die Erklärung schon gesendet, bietet es eine Berichtigung an (etwa **Anlage EÜR berichtigen**); außerhalb von Haben abgegebene Erklärungen berichtigst du über Mein ELSTER oder deine Steuerberatung.
 
 Die Liste zeigt den offenen Betrag mit Frist und kennzeichnet fehlende Angaben als **Zu prüfen**. **Angaben ergänzen** öffnet das Erfassungsformular; Fehler stehen direkt am betroffenen Feld. Das Fragezeichen neben dem Titel erklärt den IAB bei Mauszeiger, Tastaturfokus oder Tipp.
 
-Vor dem Zurücknehmen fragt Haben nach: beim Rest mit Abzugsjahr und offenem Betrag, bei einer Zuordnung mit Anlage, Hinzurechnung und Herabsetzung.
+Vor dem Zurücknehmen fragt Haben nach: beim Rest mit Abzugsjahr und offenem Betrag, und wenn eine Zuordnung zu einer Anlage im Bau mit wegfällt, mit dieser Anlage; bei einer Zuordnung mit Anlage, Hinzurechnung und Herabsetzung.
 
 ## Zuordnung aufheben und Abgang
 

@@ -1,6 +1,7 @@
 import {
   type AssetMethod,
   type PrivateUse,
+  ELEKTRO_NUR_ANGESCHAFFT,
   ELEKTRO_NUR_EINZELUNTERNEHMEN,
   elektroAvailable,
   maxDegressiveRate,
@@ -55,10 +56,15 @@ export function switchToLinearProblem(
 
 /**
  * § 7 Abs. 2a EStG gilt nur für Elektrofahrzeuge; ist der Antrieb bei der Privatnutzung erfasst, muss er passen. In GmbH
- * und UG bietet Haben die Staffel nicht an (elektroAvailable in @haben/core).
+ * und UG bietet Haben die Staffel nicht an (elektroAvailable in @haben/core). Er gilt nur für angeschaffte Fahrzeuge: Eine
+ * Anlage aus dem Bau (`constructionAccount` gesetzt) ist hergestellt, auch nach der Fertigstellung (completionIssues).
  */
-export function elektroIssues(asset: { method: AssetMethod; privateUse: PrivateUse | null }, rechtsform: Rechtsform): string[] {
+export function elektroIssues(
+  asset: { method: AssetMethod; privateUse: PrivateUse | null; constructionAccount?: string | null },
+  rechtsform: Rechtsform,
+): string[] {
   if (asset.method !== "elektro") return [];
+  if (asset.constructionAccount) return [ELEKTRO_NUR_ANGESCHAFFT];
   if (!elektroAvailable(rechtsform)) return [ELEKTRO_NUR_EINZELUNTERNEHMEN];
   return asset.privateUse && asset.privateUse.vehicle !== "fahrrad" && asset.privateUse.drive !== "elektro"
     ? ["AfA nach § 7 Abs. 2a EStG nur für reine Elektrofahrzeuge"]

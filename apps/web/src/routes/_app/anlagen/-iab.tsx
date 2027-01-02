@@ -9,16 +9,16 @@ import { NoticeBanner } from "../../../components/NoticeBanner.tsx";
 import { Status, Badge } from "../../../components/Status.tsx";
 import { jahrText, laufendesJahr } from "../../../lib/jahre.ts";
 import { useAction } from "../../../lib/use-action.ts";
-import { assignIabFn, changeIabBetriebFn, correctIabFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
+import { assignIabFn, changeIabBetriebFn, type getIabFn, saveIabFn, undoIabFn } from "../../../server/functions/assets.ts";
 import { BetriebWahl, betriebGeaendert } from "./-iab-betrieb.tsx";
 import { type IabErfassung, IabErfassungsformular } from "./-iab-erfassen.tsx";
-import { IabZuordnungsformular } from "./-iab-zuordnen.tsx";
+import { RestZuruecknehmen } from "./-iab-rest.tsx";
+import { type Anlage, IabZuordnungsformular } from "./-iab-zuordnen.tsx";
 
 type IabDaten = Awaited<ReturnType<typeof getIabFn>>;
 export type Position = IabDaten["bestand"][number];
 export type Betriebe = IabDaten["betriebe"];
-type Zuordnung = IabDaten["zuordnungen"][number];
-export type Anlage = { id: string; name: string; acquisitionDate: string; openingDate: string | null; bookedYears: number[] };
+export type Zuordnung = IabDaten["zuordnungen"][number];
 
 const fristAbgelaufen = (row: Position, wj: WirtschaftsjahrEinstellung) => row.jahr + 3 < laufendesJahr(wj.beginnMonat);
 
@@ -65,7 +65,7 @@ export function IabAnlagen({
       <IabAbzuege
         bestand={daten.bestand}
         betriebe={daten.betriebe}
-        zugeordnet={new Set(daten.zuordnungen.map((z) => z.iabId))}
+        zuordnungen={daten.zuordnungen}
         busy={busy}
         wj={wj}
         ergaenzen={(row) => {
@@ -103,13 +103,13 @@ export function IabAnlagen({
   );
 }
 
-type Aendern = (aktion: () => Promise<unknown>, meldung: string, fertig?: () => void) => void;
+export type Aendern = (aktion: () => Promise<unknown>, meldung: string, fertig?: () => void) => void;
 
 /** Je Abzug eine Zeile: Jahr und Betrag, der Stand als Status in der letzten Spalte, danach der Knopf, der ihn löst (DESIGN.md › Status) */
 function IabAbzuege({
   bestand,
   betriebe,
-  zugeordnet,
+  zuordnungen,
   busy,
   wj,
   ergaenzen,
@@ -117,14 +117,15 @@ function IabAbzuege({
 }: {
   bestand: Position[];
   betriebe: Betriebe;
-  /** IAB mit Zuordnung zu einer Anlage: ihren Betrieb ändert man nicht mehr */
-  zugeordnet: ReadonlySet<string>;
+  /** IAB mit Zuordnung zu einer Anlage: ihren Betrieb ändert man nicht mehr; die Rückfrage zum Rest nennt, was wegfällt */
+  zuordnungen: Zuordnung[];
   busy: boolean;
   wj: WirtschaftsjahrEinstellung;
   ergaenzen: (row: Position) => void;
   aendern: Aendern;
 }) {
   const [rest, setRest] = useState<Position | null>(null);
+  const zugeordnet = new Set(zuordnungen.map((z) => z.iabId));
   const aendereBetrieb = useServerFn(changeIabBetriebFn);
   if (bestand.length === 0) {
     return (
@@ -191,7 +192,7 @@ function IabAbzuege({
           ))}
         </tbody>
       </table>
-      <RestZuruecknehmen rest={rest} wj={wj} schliessen={() => setRest(null)} aendern={aendern} />
+      <RestZuruecknehmen rest={rest} zuordnungen={zuordnungen} wj={wj} schliessen={() => setRest(null)} aendern={aendern} />
     </>
   );
 }
@@ -253,47 +254,6 @@ function IabErfassen({
         }}
       />
     </EinklappAbschnitt>
-  );
-}
-
-/** Rückfrage, bevor der offene Rest eines Abzugs zurückgenommen wird */
-function RestZuruecknehmen({
-  rest,
-  wj,
-  schliessen,
-  aendern,
-}: {
-  rest: Position | null;
-  wj: WirtschaftsjahrEinstellung;
-  schliessen: () => void;
-  aendern: Aendern;
-}) {
-  const korrigieren = useServerFn(correctIabFn);
-  const abzugsjahr = rest ? jahrText(rest.jahr, wj) : "";
-  return (
-    <ConfirmDialog
-      open={rest !== null}
-      title={`IAB ${abzugsjahr} zurücknehmen?`}
-      confirmLabel="Rest zurücknehmen"
-      danger
-      facts={
-        rest
-          ? [
-              { label: "Abzugsjahr", value: abzugsjahr },
-              { label: "Zurückgenommen", value: formatEuro(rest.offen), strong: true },
-            ]
-          : undefined
-      }
-      onConfirm={() => {
-        if (rest) aendern(() => korrigieren({ data: rest.id }), `IAB-Rest für ${abzugsjahr} korrigiert.`);
-      }}
-      onClose={schliessen}
-    >
-      <p>
-        Der offene Rest erhöht den Gewinn im Abzugsjahr {abzugsjahr}. Ist dessen Erklärung schon abgegeben, musst du sie berichtigen. Einer Anlage lässt sich
-        der Rest danach nicht mehr zuordnen.
-      </p>
-    </ConfirmDialog>
   );
 }
 

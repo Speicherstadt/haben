@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASSET_ACCOUNT_NAMES } from "./afa.ts";
+import { ASSET_ACCOUNT_NAMES } from "./afa-kontennamen.ts";
 import { ebilanzPosition } from "./ebilanz.ts";
 import { computeInvoiceTotals } from "./invoice.ts";
 import { euerAusZeilen, euerZuordnung } from "./journal-euer.ts";

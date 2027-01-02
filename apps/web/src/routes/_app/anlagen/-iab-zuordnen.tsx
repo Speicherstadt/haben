@@ -6,7 +6,7 @@ import { Select } from "../../../components/Select.tsx";
 import { formatDate } from "../../../lib/format.ts";
 import { useSubmitCheck } from "../../../lib/use-submit-check.ts";
 import { euroFehler } from "./-iab-erfassen.tsx";
-import type { Anlage, Betriebe, Position } from "./-iab.tsx";
+import type { Betriebe, Position } from "./-iab.tsx";
 
 function betriebName(betriebe: NonNullable<Betriebe>, id: string | null): string | undefined {
   return betriebe.find((b) => (id ? b.id === id : b.isFallback))?.name;
@@ -14,13 +14,28 @@ function betriebName(betriebe: NonNullable<Betriebe>, id: string | null): string
 
 export type Zuordnung = { assetId: string; zuordnung: { iabId: string; hinzurechnung: number; herabsetzung: number; nutzungBestaetigt: true } };
 
+/** Zeile des Verzeichnisses; `construction` ist gesetzt, solange die Anlage in diesem Jahr im Bau ist */
+export type Anlage = {
+  id: string;
+  name: string;
+  acquisitionDate: string;
+  openingDate: string | null;
+  bookedYears: number[];
+  construction: object | null;
+  completionDate: string | null;
+};
+
 /**
  * Angeschafft in den drei Wirtschaftsjahren nach dem Abzugsjahr (§ 7g Abs. 3 Satz 1 EStG, #2880), ohne Anfangsbestand und
  * im Einzelunternehmen noch ohne gebuchte AfA
  */
-function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {
-  const anschaffung = wirtschaftsjahrNummer(anlage.acquisitionDate, beginnMonat);
-  return anschaffung > jahr && anschaffung <= jahr + 3 && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
+export function passtZurZuordnung(anlage: Anlage, jahr: number, kapitalgesellschaft: boolean, beginnMonat: number): boolean {
+  // Im Bau steht das Jahr erst mit der Fertigstellung fest; Frist und Grenze prüft dann completeAsset (#3466). Ist die Anlage schon
+  // fertig, zählt das Jahr der Fertigstellung, auch in der Zeile eines Jahres, in dem sie noch im Bau war
+  const imBau = anlage.construction !== null && anlage.completionDate === null;
+  const anschaffung = wirtschaftsjahrNummer(anlage.completionDate ?? anlage.acquisitionDate, beginnMonat);
+  const imJahr = imBau || (anschaffung > jahr && anschaffung <= jahr + 3);
+  return imJahr && !anlage.openingDate && (kapitalgesellschaft || !anlage.bookedYears.length);
 }
 
 export function IabZuordnungsformular({

@@ -1,6 +1,5 @@
 import {
   AssetError,
-  betriebeAktiv,
   depreciationSchedule,
   germanDay,
   iabAbgangZuFrueh,
@@ -9,22 +8,35 @@ import {
   nutztHandelsplan,
   wirtschaftsjahrNummer,
   wirtschaftsjahrZu,
+  isUnderConstruction,
 } from "@haben/core";
-import { and, asc, eq, getTableColumns, gte, inArray, lte, sql, sum } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lte, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import { withActor } from "../../db/actor.ts";
 import { db, schema, type Db, type Tx } from "../../db/index.ts";
-import { UserError } from "../../errors.ts";
-import { euerAbgegeben, listBetriebe, loadCostCenterCodes, type Betrieb } from "../kostenstellen/index.ts";
+import { euerAbgegeben, loadCostCenterCodes, type Betrieb } from "../kostenstellen/index.ts";
 import { loadCompany, wirtschaftsjahrDerFirma } from "../stammdaten/index.ts";
 import { withAdditions } from "./asset-nachtrag.ts";
+import { scheduleInput } from "./asset-plan.ts";
 import { wertgrenzenNachMinderung } from "./asset-wertgrenzen.ts";
+import {
+  betriebVon,
+  IabError,
+  iabFrei,
+  iabFristAbgelaufen,
+  iabImBauPruefen,
+  iabOffenesJahr,
+  iabSperre,
+  imBetrieb,
+  ladeBetriebe,
+  pruefeBetrieb,
+  pruefeBetriebDerAnlage,
+} from "./iab-pruefungen.ts";
 
-export class IabError extends UserError {}
+export { IabError, pruefeBetriebDerZuordnungen } from "./iab-pruefungen.ts";
 
 const abzug = schema.iabAbzuege;
 const zuordnung = schema.iabZuordnungen;
-const iabSperre = sql`select pg_advisory_xact_lock(hashtext('haben.iab'))`;
 const betrag = z.number().int().min(1).max(20_000_000);
 const abzugsjahr = z.number().int().min(2020).max(9999);
 // betriebId: Betrieb des IAB (#484); ohne Angabe der Rückfall-Betrieb, ohne eingeschaltete Betriebe nicht erlaubt
@@ -49,8 +61,15 @@ export const iabZuordnungSchema = z.object({
 });
 
 export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
+  const company = await loadCompany(q);
   // Anlagen bis zum Ende des Wirtschaftsjahres `bisJahr` (#2880)
-  const bis = bisJahr === undefined ? sql`` : sql`and a.acquisition_date <= ${wirtschaftsjahrDerFirma(await loadCompany(q), bisJahr).bis}::date`;
+  // Eine Anlage im Bau ist noch nicht angeschafft: Die Hinzurechnung kommt mit der Fertigstellung (#3466); die Bedingung ist
+  // isUnderConstruction aus @haben/core. Ohne `bisJahr` bindet die Zuordnung zu ihr den Betrag nur bis zum Ende der Frist: Ist
+  // sie dann noch im Bau, wurde nichts hinzugerechnet, und der Rest ist offen (§ 7g Abs. 3 EStG)
+  const bis =
+    bisJahr === undefined
+      ? sql`and not (a.construction_account is not null and a.completion_entry_id is null and iab_abzuege.jahr + 3 < ${aktuellesJahr(company)})`
+      : sql`and a.acquisition_date <= ${wirtschaftsjahrDerFirma(company, bisJahr).bis}::date and (a.construction_account is null or a.completion_entry_id is not null)`;
   return q
     .select({
       ...getTableColumns(abzug),
@@ -63,19 +82,10 @@ export async function iabBestand(q: Db | Tx = db, bisJahr?: number) {
     .orderBy(asc(abzug.jahr), asc(abzug.createdAt));
 }
 
-/** Die Betriebe der Firma (#484, § 7g Abs. 1 EStG je Betrieb); null, wenn sie nicht eingeschaltet sind: dann gilt alles gemeinsam wie bisher */
-type Betriebe = { liste: Betrieb[]; rueckfall: string | null } | null;
-
-async function ladeBetriebe(q: Db | Tx): Promise<Betriebe> {
-  if (!betriebeAktiv(await loadCompany(q))) return null;
-  const liste = await listBetriebe(q);
-  return { liste, rueckfall: liste.find((b) => b.isFallback)?.id ?? null };
+/** Das Wirtschaftsjahr von heute; die Frist eines Abzugs aus `jahr` ist abgelaufen, wenn jahr + 3 davor liegt (iabFristAbgelaufen) */
+function aktuellesJahr(company: { wirtschaftsjahrBeginn: number }): number {
+  return wirtschaftsjahrZu(germanDay(), { beginnMonat: company.wirtschaftsjahrBeginn }).jahr;
 }
-
-/** Betrieb einer Zeile oder KOST1: ohne Angabe der Rückfall-Betrieb, ohne eingeschaltete Betriebe immer null */
-const betriebVon = (betriebe: Betriebe, id: string | null): string | null => (betriebe ? (id ?? betriebe.rueckfall) : null);
-
-const imBetrieb = (betriebe: Betriebe, betrieb: string | null) => (row: { betriebId: string | null }) => betriebVon(betriebe, row.betriebId) === betrieb;
 
 /** Die Betriebe für die Erfassung (Auswahl im Formular); null ohne eingeschaltete Betriebe */
 export async function iabBetriebe(q: Db | Tx = db): Promise<Betrieb[] | null> {
@@ -101,23 +111,6 @@ async function pruefeBestandsgrenze(
       throw new IabError(`${wer} überschreitet die IAB-Bestandsgrenze für ${jahr} nach § 7g EStG.`);
     }
   }
-}
-
-function pruefeBetrieb(betriebe: Betriebe, id: string | null | undefined): string | null {
-  if (!betriebe) {
-    if (id) throw new IabError("Mehrere Betriebe sind für diese Firma nicht eingeschaltet.");
-    return null;
-  }
-  const betrieb = id ?? betriebe.rueckfall;
-  if (!betrieb || !betriebe.liste.some((b) => b.id === betrieb)) throw new IabError("Betrieb nicht gefunden.");
-  return betrieb;
-}
-
-async function iabOffenesJahr(tx: Tx, jahr: number): Promise<void> {
-  // Dieselbe Sperre wie der Jahresabschluss, damit kein Abschluss dazwischenkommt.
-  await tx.execute(sql`select haben_lock_audit_chain()`);
-  const [abschluss] = await tx.select({ jahr: schema.yearClosings.year }).from(schema.yearClosings).where(eq(schema.yearClosings.year, jahr));
-  if (abschluss) throw new IabError(`Das Jahr ${jahr} ist bereits abgeschlossen.`);
 }
 
 export async function iabErfassen(actor: string, input: z.input<typeof iabErfassungSchema>, entwurfId?: string) {
@@ -170,40 +163,11 @@ async function iabAnlage(tx: Tx, assetId: string, kapitalgesellschaft: boolean) 
     .where(eq(schema.assetDepreciations.assetId, assetId))
     .limit(1);
   if (asset.openingDate || (!kapitalgesellschaft && gebucht)) throw new IabError("Für diese Anlage liegen bereits AfA-Buchungen oder ein Eröffnungswert vor.");
-  if (asset.additions.length > 0)
+  // Kosten einer Anlage im Bau bis zur Fertigstellung sind Herstellungskosten, keine nachträglichen (#3466)
+  const nachtraegliche = asset.constructionAccount ? asset.additions.filter((a) => asset.completionEntryId && a.date > asset.acquisitionDate) : asset.additions;
+  if (nachtraegliche.length > 0)
     throw new IabError("Die Anlage hat nachträgliche Anschaffungskosten; einen Investitionsabzugsbetrag kann Haben ihr nicht mehr zuordnen.");
   return asset;
-}
-
-/** Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG): Die Anlage gehört über ihre KOST1 zu einem Betrieb, ohne KOST1 zum Rückfall-Betrieb */
-async function pruefeBetriebDerAnlage(
-  tx: Tx,
-  asset: { kost1Id: string | null },
-  iab: { betriebId: string | null },
-  anlageGehoert = "die Anlage gehört",
-  hinweis = "",
-): Promise<void> {
-  const betriebe = await ladeBetriebe(tx);
-  if (!betriebe) return;
-  const [kost1] = asset.kost1Id
-    ? await tx.select({ betriebId: schema.costCenters.betriebId }).from(schema.costCenters).where(eq(schema.costCenters.id, asset.kost1Id))
-    : [];
-  const betrieb = betriebVon(betriebe, kost1?.betriebId ?? null);
-  if (betrieb !== betriebVon(betriebe, iab.betriebId)) {
-    throw new IabError(
-      `Ein IAB gehört zu seinem Betrieb (§ 7g Abs. 1 Satz 1 und Abs. 2 EStG); ${anlageGehoert} zu ${betriebe.liste.find((b) => b.id === betrieb)?.name}.${hinweis}`,
-    );
-  }
-}
-
-/** Ändert sich die KOST1 einer Anlage (vor der ersten AfA), muss sie zum Betrieb jedes ihrer zugeordneten IAB passen */
-export async function pruefeBetriebDerZuordnungen(tx: Tx, assetId: string, kost1Id: string | null): Promise<void> {
-  const iabs = await tx
-    .select({ betriebId: abzug.betriebId })
-    .from(zuordnung)
-    .innerJoin(abzug, eq(abzug.id, zuordnung.iabId))
-    .where(eq(zuordnung.assetId, assetId));
-  for (const iab of iabs) await pruefeBetriebDerAnlage(tx, { kost1Id }, iab, "mit dieser KOST1 gehörte die Anlage", " Nimm die Zuordnung zuerst zurück.");
 }
 
 export async function iabZuordnen(actor: string, assetId: string, input: z.input<typeof iabZuordnungSchema>) {
@@ -214,27 +178,40 @@ export async function iabZuordnen(actor: string, assetId: string, input: z.input
     const beginnMonat = company.wirtschaftsjahrBeginn;
     const kapitalgesellschaft = nutztHandelsplan(company.rechtsform);
     const asset = await iabAnlage(tx, assetId, kapitalgesellschaft);
+    const bestand = await iabBestand(tx);
+    const quelle = bestand.find((row) => row.id === data.iabId);
+    if (!quelle?.geprueft) throw new IabError("Der IAB fehlt oder die Voraussetzungen sind noch nicht geprüft.");
+    await pruefeBetriebDerAnlage(tx, asset, quelle);
+    // Frei ist nur, was keine Zuordnung mehr hält, auch keine zu einer Anlage, die nach der Frist noch im Bau ist (#3466)
+    const frei = await iabFrei(tx, quelle, data.hinzurechnung);
+    const bisher = await tx
+      .select({ iabId: zuordnung.iabId, abzugsjahr: abzug.jahr, hinzurechnung: zuordnung.hinzurechnung, herabsetzung: zuordnung.herabsetzung })
+      .from(zuordnung)
+      .innerJoin(abzug, eq(abzug.id, zuordnung.iabId))
+      .where(eq(zuordnung.assetId, assetId));
+    if (isUnderConstruction(asset)) {
+      // Investitionsjahr und Herstellungskosten stehen erst mit der Fertigstellung fest; sie prüft fertigstellen (asset-bau.ts)
+      iabImBauPruefen(data, frei, bisher);
+      const [row] = await tx
+        .insert(zuordnung)
+        .values({ ...data, assetId })
+        .returning();
+      return row!;
+    }
     // Investitionsjahr ist das Wirtschaftsjahr der Anschaffung (§ 7g Abs. 2 EStG, #2880)
     const investitionsjahr = wirtschaftsjahrNummer(asset.acquisitionDate, beginnMonat);
     await iabOffenesJahr(tx, investitionsjahr);
     if (iabAbgangZuFrueh(asset.acquisitionDate, asset.disposalDate, beginnMonat)) {
       throw new IabError("Die Anlage ist vor Ablauf der IAB-Nutzungsfrist abgegangen.");
     }
-    const bestand = await iabBestand(tx);
-    const quelle = bestand.find((row) => row.id === data.iabId);
-    if (!quelle?.geprueft) throw new IabError("Der IAB fehlt oder die Voraussetzungen sind noch nicht geprüft.");
-    await pruefeBetriebDerAnlage(tx, asset, quelle);
-    const bisher = await tx
-      .select({ iabId: zuordnung.iabId, abzugsjahr: abzug.jahr, hinzurechnung: zuordnung.hinzurechnung, herabsetzung: zuordnung.herabsetzung })
-      .from(zuordnung)
-      .innerJoin(abzug, eq(abzug.id, zuordnung.iabId))
-      .where(eq(zuordnung.assetId, assetId));
+    // Bei einer fertiggestellten Anlage im Bau die Herstellungskosten (#3466)
+    const plan = scheduleInput(asset, { beginnMonat });
     try {
-      const steuerbasis = iabAnlagenbasis(investitionsjahr, asset.cost, [
+      const steuerbasis = iabAnlagenbasis(investitionsjahr, plan.cost, [
         ...bisher.map((row) => ({ ...row, verfuegbar: row.hinzurechnung })),
-        { ...data, abzugsjahr: quelle.jahr, verfuegbar: quelle.offen },
+        { ...data, abzugsjahr: quelle.jahr, verfuegbar: frei },
       ]);
-      depreciationSchedule({ ...asset, beginnMonat, cost: steuerbasis });
+      depreciationSchedule({ ...plan, cost: steuerbasis, specialDepreciation: asset.specialDepreciation });
       // § 7g Abs. 2 Satz 3 EStG: Die Herabsetzung mindert auch die Kosten im Sinne von § 6 Abs. 2 und 2a
       const grenzen = await wertgrenzenNachMinderung(tx, company, asset, steuerbasis);
       if (grenzen.length > 0) throw new IabError(grenzen.join(", "));
@@ -344,7 +321,14 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db, betrieb?: stri
       .from(zuordnung)
       .innerJoin(abzug, eq(zuordnung.iabId, abzug.id))
       .innerJoin(schema.assets, eq(zuordnung.assetId, schema.assets.id))
-      .where(and(gte(schema.assets.acquisitionDate, wj.von), lte(schema.assets.acquisitionDate, wj.bis))),
+      .where(
+        and(
+          gte(schema.assets.acquisitionDate, wj.von),
+          lte(schema.assets.acquisitionDate, wj.bis),
+          // Eine Anlage im Bau zählt erst im Jahr ihrer Fertigstellung (§ 7g Abs. 2 EStG, #3466); Gegenstück zu isUnderConstruction
+          or(isNull(schema.assets.constructionAccount), isNotNull(schema.assets.completionEntryId)),
+        ),
+      ),
   ]);
   const abzuege = alleAbzuege.filter(dazu);
   const zuordnungen = alleZuordnungen.filter(dazu);
@@ -357,8 +341,9 @@ export async function iabEuerWerte(jahr: number, q: Db | Tx = db, betrieb?: stri
     iabHerabsetzung: zuordnungen.reduce((sum, row) => sum + row.herabsetzung, 0),
   };
   const offeneIabReste =
-    jahr + 3 < wirtschaftsjahrZu(germanDay(), { beginnMonat: company.wirtschaftsjahrBeginn }).jahr
-      ? (await iabBestand(q)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0 && dazu(row)).length
+    jahr + 3 < aktuellesJahr(company)
+      ? // Stand am Ende der Frist (§ 7g Abs. 3 EStG): Eine Anlage, die dann noch im Bau ist, hat nichts hinzugerechnet (#3466)
+        (await iabBestand(q, jahr + 3)).filter((row) => row.jahr === jahr && row.geprueft && row.offen > 0 && dazu(row)).length
       : 0;
   return {
     offeneIabReste,
@@ -377,12 +362,25 @@ export async function iabRestZuruecknehmen(actor: string, iabId: string): Promis
       .update(abzug)
       .set({ korrektur: row.korrektur + row.offen })
       .where(eq(abzug.id, iabId));
+    // Die Zuordnung zu einer Anlage ohne eingetragene Fertigstellung zählt der Rest nach der Frist schon mit (iabBestand); ohne
+    // eingetragene Fertigstellung in der Frist wirkt sie nicht und fällt mit weg. Noch keine AfA, also keine Differenzbuchung wie in iabZuordnungZuruecknehmen (#3466)
+    if (iabFristAbgelaufen(row.jahr, (await loadCompany(tx)).wirtschaftsjahrBeginn)) {
+      const imBau = tx
+        .select({ id: schema.assets.id })
+        .from(schema.assets)
+        .where(and(isNotNull(schema.assets.constructionAccount), isNull(schema.assets.completionEntryId)));
+      await tx.delete(zuordnung).where(and(eq(zuordnung.iabId, iabId), inArray(zuordnung.assetId, imBau)));
+    }
     return row.offen;
   });
 }
 
-/** Bestehende Zuordnungen für das Anlagenverzeichnis. */
+/**
+ * Bestehende Zuordnungen für das Anlagenverzeichnis. `entfaelltMitRest`: Für die Anlage ist nach der Frist keine Fertigstellung
+ * eingetragen, „Rest zurücknehmen“ hebt die Zuordnung mit auf (iabRestZuruecknehmen, #3466); die Rückfrage nennt das.
+ */
 export async function iabZuordnungen() {
+  const jahr = aktuellesJahr(await loadCompany());
   return db
     .select({
       assetId: zuordnung.assetId,
@@ -390,7 +388,9 @@ export async function iabZuordnungen() {
       hinzurechnung: zuordnung.hinzurechnung,
       herabsetzung: zuordnung.herabsetzung,
       name: schema.assets.name,
+      entfaelltMitRest: sql<boolean>`(${schema.assets.constructionAccount} is not null and ${schema.assets.completionEntryId} is null and ${abzug.jahr} + 3 < ${jahr})`,
     })
     .from(zuordnung)
-    .innerJoin(schema.assets, eq(schema.assets.id, zuordnung.assetId));
+    .innerJoin(schema.assets, eq(schema.assets.id, zuordnung.assetId))
+    .innerJoin(abzug, eq(abzug.id, zuordnung.iabId));
 }

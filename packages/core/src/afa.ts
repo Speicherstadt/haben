@@ -61,6 +61,9 @@ export const ASSET_ACCOUNTS = {
   SKR03: {
     // DATEV-Kontenrahmen SKR03 2026: 0380 „Sonstige Transportmittel“ in der Gruppe der Fahrzeuge neben 0320 Pkw und 0350 Lkw
     anlage: { kfz: "0320", edv: "0420", buero: "0420", sonstiges: "0490", transport: "0380" },
+    // Anlage im Bau (#3466): „Andere Anlagen, Betriebs- und Geschäftsausstattung im Bau“, passt zu allen Arten oben; bei der
+    // Fertigstellung bucht Haben die Herstellungskosten auf das Anlagekonto der Art um
+    imBau: "0498",
     gwg: "0480",
     sammelposten: "0485",
     afa: "4830",
@@ -86,6 +89,8 @@ export const ASSET_ACCOUNTS = {
   SKR04: {
     // DATEV-Kontenrahmen SKR04 2026: 0560 „Sonstige Transportmittel“ neben 0520 Pkw und 0540 Lkw
     anlage: { kfz: "0520", edv: "0650", buero: "0650", sonstiges: "0690", transport: "0560" },
+    // In der Gruppe 0700 „Geleistete Anzahlungen und Anlagen im Bau“
+    imBau: "0785",
     gwg: "0670",
     sammelposten: "0675",
     afa: "6220",
@@ -103,61 +108,6 @@ export const ASSET_ACCOUNTS = {
     verkaufVerlust: { ust19: "6885", ausfuhr: "6884", igLieferung: "6888", sonstige: "6889" },
   },
 } as const;
-
-export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
-  SKR03: {
-    "0320": "Pkw",
-    "0380": "Sonstige Transportmittel",
-    "0420": "Büroeinrichtung",
-    "0480": "Geringwertige Wirtschaftsgüter",
-    "0485": "Wirtschaftsgüter Sammelposten",
-    "0490": "Sonstige Betriebs- und Geschäftsausstattung",
-    "2310": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchverlust)",
-    "2315": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchgewinn)",
-    "4830": "Abschreibungen auf Sachanlagen",
-    "4832": "Abschreibungen auf Kfz",
-    "4851": "Sonderabschreibungen nach § 7g EStG",
-    "4852": "Sonderabschreibungen auf Kfz nach § 7g EStG",
-    "4853": "Herabsetzung der Anschaffungskosten nach § 7g EStG",
-    "4854": "Herabsetzung der Anschaffungskosten nach § 7g EStG für Kfz",
-    "4855": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
-    "4862": "Abschreibungen auf den Sammelposten",
-    "8800": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchverlust)",
-    "8801": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchverlust)",
-    "8807": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchverlust)",
-    "8808": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchverlust)",
-    "8820": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchgewinn)",
-    "8827": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchgewinn)",
-    "8828": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchgewinn)",
-    "8829": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn)",
-  },
-  SKR04: {
-    "0520": "Pkw",
-    "0560": "Sonstige Transportmittel",
-    "0650": "Büroeinrichtung",
-    "0670": "Geringwertige Wirtschaftsgüter",
-    "0675": "Wirtschaftsgüter Sammelposten",
-    "0690": "Sonstige Betriebs- und Geschäftsausstattung",
-    "4844": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchgewinn)",
-    "4845": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchgewinn)",
-    "4848": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchgewinn)",
-    "4849": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn)",
-    "4855": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchgewinn)",
-    "6220": "Abschreibungen auf Sachanlagen",
-    "6222": "Abschreibungen auf Kfz",
-    "6241": "Sonderabschreibungen nach § 7g EStG",
-    "6242": "Sonderabschreibungen auf Kfz nach § 7g EStG",
-    "6243": "Herabsetzung der Anschaffungskosten nach § 7g EStG",
-    "6244": "Herabsetzung der Anschaffungskosten nach § 7g EStG für Kfz",
-    "6260": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
-    "6264": "Abschreibungen auf den Sammelposten",
-    "6884": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1a UStG (bei Buchverlust)",
-    "6885": "Erlöse aus Verkäufen Sachanlagevermögen 19 % USt (bei Buchverlust)",
-    "6888": "Erlöse aus Verkäufen Sachanlagevermögen steuerfrei § 4 Nr. 1b UStG (bei Buchverlust)",
-    "6889": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchverlust)",
-    "6895": "Anlagenabgänge Sachanlagen (Restbuchwert bei Buchverlust)",
-  },
-};
 
 /** Anlagekonto, auf das die Anschaffung gebucht wird */
 export function assetAccount(kind: AssetKind, method: AssetMethod, kontenrahmen: Kontenrahmen): string {

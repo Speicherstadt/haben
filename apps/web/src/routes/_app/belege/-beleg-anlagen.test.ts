@@ -6,6 +6,8 @@ import {
   anlageDerPosition,
   anlagenAusBeleg,
   anlagenFuerSpeichern,
+  abschreibungAb,
+  imBauMoeglich,
   jePositionEineAnlage,
   neueAnlageFuer,
 } from "./-beleg-anlagen.ts";
@@ -26,6 +28,7 @@ const anlage = (key: number, name: string, rest: Partial<AnlageAngabe> = {}): An
   kind: "sonstiges",
   method: "linear",
   years: "5",
+  underConstruction: false,
   ...rest,
 });
 
@@ -53,6 +56,31 @@ describe("Anlagegüter im Belegformular (#1469)", () => {
     const { asset, furtherAssets } = anlagenFuerSpeichern(anlagen, positionen, "Automaten GmbH");
     expect(asset).toMatchObject({ name: "Automat", assetId: "a1" });
     expect(furtherAssets[0]).not.toHaveProperty("assetId");
+  });
+
+  it("Anlage im Bau (#3466): gespeichert nur bei einer neuen Anlage, geladen wie gespeichert", () => {
+    const [geladen] = anlagenAusBeleg({ name: "Spezialanhänger", kind: "transport", method: "linear", usefulLifeMonths: 72, underConstruction: true }, null);
+    expect(geladen!.underConstruction).toBe(true);
+    const positionen = [position("Fahrgestell", "10000")];
+    expect(anlagenFuerSpeichern([geladen!], positionen, "Fahrzeugbau GmbH").asset).toMatchObject({ underConstruction: true });
+    const vorhanden = anlagenFuerSpeichern([{ ...geladen!, assetId: "a1" }], positionen, "Fahrzeugbau GmbH").asset;
+    expect(vorhanden).toMatchObject({ assetId: "a1" });
+    expect(vorhanden).not.toHaveProperty("underConstruction");
+  });
+
+  it("Anlage im Bau (#3466): nicht als GWG oder Sammelposten, auch wenn das Häkchen vorher gesetzt war", () => {
+    expect(["linear", "degressiv", "digital", "elektro"].every((m) => imBauMoeglich(m as AnlageAngabe["method"]))).toBe(true);
+    expect(imBauMoeglich("gwg") || imBauMoeglich("sammelposten")).toBe(false);
+    const gwg = { ...anlage(1, "Werkzeug"), method: "gwg", underConstruction: true } as AnlageAngabe;
+    expect(anlagenFuerSpeichern([gwg], [position("Werkzeug", "500")], "Fahrzeugbau GmbH").asset).not.toHaveProperty("underConstruction");
+  });
+
+  it("Anlage im Bau (#3466): Der Satz zur AfA unter den Anlagen stimmt für alle neuen", () => {
+    const neu = anlage(1, "Hebebühne");
+    const bau = { ...anlage(2, "Spezialanhänger"), underConstruction: true };
+    expect(abschreibungAb([neu])).toMatch(/^, abgeschrieben wird ab dem Belegdatum\. Degressiv/);
+    expect(abschreibungAb([bau])).toBe(". Abgeschrieben wird erst ab der Fertigstellung, die du an der Anlage einträgst.");
+    expect(abschreibungAb([neu, bau])).toMatch(/^, abgeschrieben wird ab dem Belegdatum, eine Anlage im Bau erst ab ihrer Fertigstellung\. Degressiv/);
   });
 
   it("macht aus jeder Position ein Anlagegut mit ihrer Beschreibung und den Angaben des ersten", () => {

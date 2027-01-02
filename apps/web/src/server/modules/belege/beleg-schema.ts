@@ -33,6 +33,8 @@ const documentAssetSchema = z.object({
   method: z.enum(ASSET_METHOD_KEYS),
   usefulLifeMonths: z.number().int().min(1).max(600).nullable(),
   assetId: z.uuid().optional(),
+  /** Anlage im Bau (#3466): Die Kosten stehen bis zur Fertigstellung auf dem Konto im Bau, ohne AfA */
+  underConstruction: z.boolean().optional(),
 });
 
 const documentFields = z.object({

@@ -5055,6 +5055,20 @@
       "when": 1798841612701,
       "tag": "0721_fremdrechnung_ruecknahme_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 722,
+      "version": "7",
+      "when": 1798892982403,
+      "tag": "0722_anlage_im_bau",
+      "breakpoints": true
+    },
+    {
+      "idx": 723,
+      "version": "7",
+      "when": 1798892988132,
+      "tag": "0723_anlage_im_bau_trigger",
+      "breakpoints": true
     }
   ]
 }

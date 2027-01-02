@@ -6,12 +6,14 @@ import { RemoveButton } from "../../../components/LineHeader.tsx";
 import { Nutzungsdauer } from "../../../components/Nutzungsdauer.tsx";
 import { Select } from "../../../components/Select.tsx";
 import {
+  abschreibungAb,
   type AnlageAngabe,
   anlageAendern,
   anlageDerPosition,
   anlageEntfernen,
   type AnlagenStand,
   anlagenName,
+  imBauMoeglich,
   jePositionEineAnlage,
   neueAnlageFuer,
   positionenDerAnlage,
@@ -84,8 +86,9 @@ export function AnlageFelder({ f, data }: { f: DocumentFormState; data: Detail }
               : aufteilbar && nurEine
                 ? `${nurEine} bucht Haben alle Positionen als ein Anlagegut. Beim Buchen entsteht es im `
                 : "Beim Buchen entsteht die Anlage im "}
-          <Link to="/anlagen">Anlagenverzeichnis</Link>, abgeschrieben wird ab dem Belegdatum. Degressiv gilt der Höchstsatz. Satz und Erinnerungswert änderst
-          du bis zur ersten AfA an der Anlage.
+          <Link to="/anlagen">Anlagenverzeichnis</Link>
+          {/* Im Bau beginnt die AfA erst mit der Fertigstellung (#3466) */}
+          {abschreibungAb(anlagen.filter((a) => !a.assetId))}
           {!mehrere && !aufteilbar && !f.readOnly && !nurEine && " Stehen mehrere Anlagegüter auf der Rechnung, erfasse je Gerät eine Position."}
         </p>
       )}
@@ -198,7 +201,34 @@ function NeueAnlage({
         )}
       </Field>
       {usesUsefulLife(anlage.method) && <Nutzungsdauer kind={anlage.kind} years={anlage.years} onYears={(years) => aendern({ years })} disabled={f.readOnly} />}
+      {imBauMoeglich(anlage.method) && <AnlageImBau anlage={anlage} disabled={f.readOnly} aendern={aendern} />}
     </>
+  );
+}
+
+/**
+ * Anlage im Bau (#3466): Entsteht die Anlage aus mehreren Rechnungen, sammeln sich die Kosten ohne AfA auf dem Konto im Bau;
+ * die weiteren Belege wählen sie unter „Kosten gehören zu“ (-beleg-anlage-vorhanden.tsx), und an der Anlage stellt man sie fertig.
+ * GWG und Sammelposten setzt die Belegbuchung je Beleg fest, dort fehlt das Häkchen (imBauMoeglich).
+ */
+function AnlageImBau({ anlage, disabled, aendern }: { anlage: AnlageAngabe; disabled: boolean; aendern: (patch: Partial<Omit<AnlageAngabe, "key">>) => void }) {
+  const hinweis = useId();
+  return (
+    <div style={{ gridColumn: "1 / -1" }}>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={anlage.underConstruction}
+          disabled={disabled}
+          aria-describedby={hinweis}
+          onChange={(e) => aendern({ underConstruction: e.target.checked })}
+        />{" "}
+        Anlage im Bau
+      </label>
+      <p id={hinweis} className="field-hint">
+        Entsteht aus mehreren Rechnungen, ohne AfA bis zur Fertigstellung. Weitere Rechnungen wählst du unter „Kosten gehören zu“.
+      </p>
+    </div>
   );
 }
 

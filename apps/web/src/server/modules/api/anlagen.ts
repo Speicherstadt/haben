@@ -28,8 +28,13 @@ const cents = inCents(z.number().int()).describe(CENTS);
 const assetShape = {
   id: z.uuid(),
   name: z.string().describe("Bezeichnung"),
-  kind: z.enum(ASSET_KIND_KEYS).describe("Art der Anlage, bestimmt das Anlagekonto"),
-  method: z.enum(ASSET_METHOD_KEYS).describe("Abschreibungsart"),
+  kind: z.enum(ASSET_KIND_KEYS).describe("Art der Anlage, bestimmt das Anlagekonto; im Bau erst mit der Fertigstellung verbindlich"),
+  method: z.enum(ASSET_METHOD_KEYS).describe("Abschreibungsart; im Bau erst mit der Fertigstellung verbindlich"),
+  underConstruction: z
+    .boolean()
+    .describe(
+      "Anlage im Bau: im Verzeichnis eines Jahres vor dem Jahr der Fertigstellung, beim Abruf einer Anlage noch nicht fertiggestellt. Dann ist account das Konto im Bau, acquisitionDate der Tag der ersten Kosten, und es gibt keine AfA",
+    ),
   account: z.string().describe("Anlagekonto im Kontenrahmen der Firma"),
   acquisitionDate: isoDate.describe("Anschaffungsdatum"),
   cost: cents.describe(
@@ -38,7 +43,7 @@ const assetShape = {
   additions: z
     .array(z.object({ date: isoDate, amount: cents, documentId: z.uuid().describe("Beleg der Kosten (GET /belege/{id})") }))
     .describe("Nachträgliche Anschaffungskosten aus späteren Belegen, in cost enthalten"),
-  usefulLifeMonths: z.number().int().nullable().describe("Nutzungsdauer in Monaten; null bei Methoden ohne Nutzungsdauer, etwa GWG"),
+  usefulLifeMonths: z.number().int().nullable().describe("Nutzungsdauer in Monaten; null bei Methoden ohne Nutzungsdauer, etwa GWG, und im Bau"),
   degressiveRate: inBasisPoints(z.number().int()).nullable().describe("Satz der degressiven AfA in Basispunkten, 2500 = 25 %; sonst null"),
   disposalDate: isoDate.nullable().describe("Abgang durch Verkauf, Verschrottung oder Entnahme; null im Bestand"),
   costCenters: z.object({ kost1: z.string().nullable(), kost2: z.string().nullable() }).describe("Kostenstellen (Nummern) der Anlage; null ohne Zuordnung"),
@@ -107,18 +112,25 @@ async function costCenterCodes() {
   });
 }
 
-function assetOut(asset: Asset, additions: Asset["additions"], kost: (asset: Asset) => { kost1: string | null; kost2: string | null }, baseUrl: string) {
+function assetOut(
+  asset: Asset,
+  additions: Asset["additions"],
+  underConstruction: boolean,
+  kost: (asset: Asset) => { kost1: string | null; kost2: string | null },
+  baseUrl: string,
+) {
   return {
     id: asset.id,
     name: asset.name,
     kind: asset.kind,
     method: asset.method,
+    underConstruction,
     account: asset.account,
     acquisitionDate: asset.acquisitionDate,
     cost: asset.cost + additions.reduce((s, a) => s + a.amount, 0),
     additions: additions.map(({ date, amount, documentId }) => ({ date, amount, documentId })),
-    usefulLifeMonths: asset.usefulLifeMonths,
-    degressiveRate: asset.degressiveRate,
+    usefulLifeMonths: underConstruction ? null : asset.usefulLifeMonths,
+    degressiveRate: underConstruction ? null : asset.degressiveRate,
     disposalDate: asset.disposalDate,
     costCenters: kost(asset),
     documentId: asset.documentId,
@@ -145,14 +157,17 @@ async function listAssetsHandler(request: ApiRequest): Promise<ApiResult> {
       ...assetOut(
         asset,
         asset.additions.filter((a) => wirtschaftsjahrNummer(a.date, beginnMonat) <= year),
+        asset.construction !== null,
         kost,
         request.baseUrl,
       ),
       status: disposed(asset) ? "disposed" : "active",
-      // Wie die Zeile der Seite Anlagen: ohne Zeile im Plan steht der Buchwert, sonst 0
+      // Wie die Zeile der Seite Anlagen: ohne Zeile im Plan steht der Buchwert, sonst 0; im Bau die Kosten (#3466)
       fiscalYear: asset.year
         ? scheduleYearOut(asset.year)
-        : { year, opening: asset.closing ?? 0, addition: 0, depreciation: 0, specialDepreciation: 0, disposal: 0, closing: asset.closing ?? 0 },
+        : asset.construction
+          ? { year, ...asset.construction, depreciation: 0, specialDepreciation: 0, disposal: 0 }
+          : { year, opening: asset.closing ?? 0, addition: 0, depreciation: 0, specialDepreciation: 0, disposal: 0, closing: asset.closing ?? 0 },
       privateUse:
         asset.privateUseYear && asset.privateUseYear.months.length > 0
           ? { months: asset.privateUseYear.months, withdrawal: asset.privateUseYear.withdrawal, vat: asset.privateUseYear.vat }
@@ -168,9 +183,9 @@ async function listAssetsHandler(request: ApiRequest): Promise<ApiResult> {
 async function getAssetHandler(request: ApiRequest): Promise<ApiResult> {
   const found = await getAsset(request.params.id!);
   if (!found) return notFound("Anlage nicht gefunden.");
-  const { asset, schedule } = found;
+  const { asset, schedule, underConstruction } = found;
   return ok({
-    ...assetOut(asset, asset.additions, await costCenterCodes(), request.baseUrl),
+    ...assetOut(asset, asset.additions, underConstruction, await costCenterCodes(), request.baseUrl),
     status: asset.disposalDate !== null && asset.disposalDate <= request.today ? "disposed" : "active",
     schedule: schedule.map(scheduleYearOut),
   } satisfies z.input<typeof assetDetailSchema>);

@@ -195,6 +195,9 @@ describe.skipIf(!testDatabaseUrl)("Siegel für Angebote und Anlagen (Postgres)",
           "memo_value",
           "kost1_id",
           "kost2_id",
+          "construction_account",
+          "construction_start",
+          "completion_entry_id",
         ].sort(),
       );
       expect(await problems()).toEqual([]);
