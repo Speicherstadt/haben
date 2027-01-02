@@ -110,6 +110,12 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: stornierte Rechnungen aus FastB
     expect(await unclear(2026)).toEqual(labels);
   });
 
+  it("hält das Paar ungeklärt, wenn daneben eine erstattete, nicht stornierte Teilgutschrift steht", async () => {
+    await archive([RECHNUNG, STORNO, { ...teilgutschrift, STATE: "issued", IS_CANCELED: "0", PAID_DATE: "2025-04-10 00:00:00" }]);
+    // Die Teilgutschrift selbst zählt schon 2025
+    expect(await unclear(2026)).toEqual(["G1", "R1"]);
+  });
+
   it("lässt das Paar weg, auch wenn eine andere Rechnung auf dieselbe Nummer verweist", async () => {
     // REFERENCED_INVOICE_ID nennt bei einer Rechnung aus einem Angebot das Angebot
     await archive([RECHNUNG, { ...RECHNUNG, INVOICE_ID: "3", STATE: "unpaid", IS_CANCELED: "0", REFERENCED_INVOICE_ID: "1" }, STORNO]);
