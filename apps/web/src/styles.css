@@ -76,7 +76,8 @@
     --accent-contrast: #fff;
     /* Text in Akzentfarbe (Links, Aktionen): im dunklen Modus das helle --accent-text, sonst reicht der Kontrast nicht */
     --link: var(--accent);
-    --link-hover: var(--accent-hover);
+    /* Aus --link, damit ein eigener dunklerer Link beim Überfahren nicht wieder heller wird; ab Werk gleich --accent-hover */
+    --link-hover: color-mix(in srgb, var(--link) 75%, black);
     --nav-accent: #3fa284;
     --nav-background-color: #16211c;
     --nav-surface: #2a3b34;

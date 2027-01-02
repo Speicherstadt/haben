@@ -109,6 +109,7 @@ const PAARE: [string, string[]][] = [
   // --accent-surface: Nebentexte der gewählten Kontokachel
   ["--text-subtle", [...FLAECHEN, "--accent-surface"]],
   ["--link", FLAECHEN],
+  ["--link-hover", FLAECHEN],
   ["--accent-text", [...FLAECHEN, "--accent-surface", "--accent-surface-subtle"]],
   ["--accent-contrast", ["--accent", "--accent-hover"]],
   ["--nav-text", ["--nav-background-color", "--nav-surface"]],
@@ -142,6 +143,43 @@ describe("Farbkontraste der Themes (WCAG 1.4.3)", () => {
         for (const ton of ["--accent-hover", "--accent-text", "--accent-surface", "--accent-surface-subtle"]) expect(t[ton], ton).not.toBe(abWerk[ton]);
         expect(unterGrenze(t, PAARE, 4.5)).toEqual([]);
       });
+
+  // Die Schwellen der Anleitung (docs/installation-marke.md › Farben und Rundungen), über ein Raster aller Farben: Wer sie
+  // mit seinem Akzent einhält, braucht keinen eigenen Ton
+  const STUFEN = [0, 36, 73, 109, 146, 182, 219, 255].map((wert) => wert.toString(16).padStart(2, "0"));
+  const RASTER = STUFEN.flatMap((r) => STUFEN.flatMap((g) => STUFEN.map((b) => `#${r}${g}${b}`)));
+  for (const farbe of FARBEN) {
+    it(`${farbe}: jeder Akzent mit mindestens 5 : 1 gegen Weiß hält mit seinen Tönen 4,5 : 1`, () => {
+      const akzente = RASTER.filter((akzent) => kontrast("#ffffff", akzent) >= 5);
+      expect(akzente.length).toBeGreaterThan(100);
+      const zuBlass = akzente.flatMap((akzent) => unterGrenze(tokens(farbe, false, { "--accent": akzent, "--accent-contrast": "#ffffff" }), PAARE, 4.5));
+      expect(zuBlass).toEqual([]);
+    });
+    it(`${farbe} dunkel: jeder Akzent mit 4,5 bis 11 : 1 gegen #111113 hält mit seinen Tönen 4,5 : 1`, () => {
+      const akzente = RASTER.filter((akzent) => kontrast("#111113", akzent) >= 4.5 && kontrast("#111113", akzent) <= 11);
+      expect(akzente.length).toBeGreaterThan(100);
+      const zuBlass = akzente.flatMap((akzent) => unterGrenze(tokens(farbe, true, { "--accent": akzent, "--accent-contrast": "#111113" }), PAARE, 4.5));
+      expect(zuBlass).toEqual([]);
+    });
+  }
+
+  // Ohne eigenen Anteil für beide Tönungen drehte sich die Stufe in Graphit dunkel um
+  for (const farbe of FARBEN)
+    for (const dunkel of [false, true])
+      it(`${farbe}${dunkel ? " dunkel" : ""}: --accent-surface-subtle ist blasser als --accent-surface`, () => {
+        const t = tokens(farbe, dunkel);
+        expect(kontrast(t["--accent-surface-subtle"]!, t["--background-color"]!)).toBeLessThan(kontrast(t["--accent-surface"]!, t["--background-color"]!));
+      });
+
+  // Folgte --link-hover dem Akzent, würde ein für die Lesbarkeit dunkler gesetzter Link beim Überfahren wieder hell
+  it("ein eigener --link bleibt im hellen Modus auch beim Überfahren lesbar, ab Werk wie --accent-hover", () => {
+    const orange = { "--accent": "#ff8c00", "--link": "#8a4b00" };
+    for (const farbe of FARBEN) {
+      expect(unterGrenze(tokens(farbe, false, orange), [["--link-hover", FLAECHEN]], 4.5), farbe).toEqual([]);
+      const abWerk = tokens(farbe, false);
+      expect(abWerk["--link-hover"], farbe).toBe(abWerk["--accent-hover"]);
+    }
+  });
 
   // Setzte ein Theme einen Ton als feste Farbe, folgte er dort dem eigenen --accent eines Betreibers nicht mehr
   it("Töne aus Akzent und Fundstelle sind in keinem Theme eine feste Farbe", () => {
