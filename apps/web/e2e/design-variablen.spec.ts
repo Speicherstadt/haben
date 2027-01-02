@@ -213,3 +213,79 @@ test("Nur die Farbe des Strichs gesetzt: Links bleiben unterstrichen, die Naviga
     linkKnopfFarbe: STELLSCHRAUBEN["--link-decoration-color"],
   });
 });
+
+/** Bauteile hinter der Anmeldung, auf ihr nachgebaut: Navigation mit Schriftzug, Filterknopf, Gewähltes, Status, Menü */
+const nachgebaut = (page: Page) =>
+  page.evaluate(() => {
+    const stand = document.body.appendChild(document.createElement("div"));
+    stand.innerHTML = `<nav class="nav"><img class="nav-schriftzug" alt=""></nav><button class="chip"></button>
+      <div class="tx-row selected"></div><div class="layout-kachel" aria-current="true"></div>
+      <span class="status status-ok"><span class="status-label"></span></span><div class="banner-ok"></div>
+      <div class="split-menu"></div><div class="format-bar"></div>
+      <i style="background: var(--accent-surface-subtle); color: var(--accent-text)"></i><i style="background: var(--accent-surface); color: var(--accent)"></i>`;
+    const stil = (wahl: string, teil?: string) => getComputedStyle(stand.querySelector(wahl)!, teil);
+    const werte = {
+      breite: stil(".nav").width,
+      schriftzug: stil(".nav-schriftzug").height,
+      filter: stil(".chip").borderTopLeftRadius,
+      zeile: stil(".tx-row").backgroundColor,
+      kachel: stil(".layout-kachel").backgroundColor,
+      punkt: stil(".status-label", "::before").backgroundColor,
+      banner: [stil(".banner-ok").color, stil(".banner-ok").backgroundColor],
+      menue: stil(".split-menu").boxShadow,
+      leiste: stil(".format-bar").boxShadow,
+      akzent: { zart: stil("i").backgroundColor, schrift: stil("i").color, flaeche: stil("i:last-child").backgroundColor, voll: stil("i:last-child").color },
+    };
+    stand.remove();
+    return werte;
+  });
+
+for (const mode of ["light", "dark"] as const)
+  test(`${mode === "dark" ? "Dunkel" : "Hell"}: Navigation, Auswahl, „In Ordnung“ und Schatten ab Werk wie zuvor, mit eigenem CSS greifen sie (#4540)`, async ({
+    page,
+  }) => {
+    await seiteIn(page, "graphit", mode);
+    const { akzent, ...abWerk } = await nachgebaut(page);
+    expect(abWerk).toEqual({
+      breite: "232px",
+      schriftzug: "28px",
+      filter: "18px",
+      zeile: akzent.zart,
+      kachel: akzent.flaeche,
+      punkt: akzent.voll,
+      banner: [akzent.schrift, akzent.flaeche],
+      menue: "rgba(0, 0, 0, 0.18) 0px 8px 24px 0px",
+      leiste: "rgba(0, 0, 0, 0.18) 0px 2px 8px 0px",
+    });
+
+    const eigene = {
+      "--nav-wordmark-height": "36px",
+      "--chip-radius": "4px",
+      "--surface-selected": "rgb(1, 2, 3)",
+      "--overlay-shadow": "rgb(4, 5, 6) 0px 1px 2px 0px",
+    };
+    await testStylesheet(page, regel(":root", { ...eigene, "--nav-width": "900px", "--success": "#00ff00" }));
+
+    const gesetzt = await nachgebaut(page);
+    expect(gesetzt).toMatchObject({
+      // Breiter als 280px nähme die Navigation dem Inhalt den Platz
+      breite: "280px",
+      schriftzug: "36px",
+      filter: "4px",
+      zeile: "rgb(1, 2, 3)",
+      kachel: "rgb(1, 2, 3)",
+      punkt: "rgb(0, 255, 0)",
+      menue: eigene["--overlay-shadow"],
+      leiste: eigene["--overlay-shadow"],
+    });
+    // Schrift und Fläche folgen dem eigenen --success: Grün ist darin der stärkste Kanal
+    for (const ton of await gemalt(page, ["--success-text", "--success-surface"])) expect(ton[1]! - ton[0]!, String(ton)).toBeGreaterThan(12);
+    expect(gesetzt.banner).not.toEqual(abWerk.banner);
+  });
+
+test("Am Handy bleibt ein hoher Schriftzug in der Kopfzeile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seiteIn(page, "wald", "light");
+  await testStylesheet(page, regel(":root", { "--nav-wordmark-height": "80px" }));
+  expect((await nachgebaut(page)).schriftzug).toBe("28px");
+});

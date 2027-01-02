@@ -23,7 +23,7 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 | Navigation | `--nav-accent`, `--nav-background-color`, `--nav-surface`, `--nav-text`, `--nav-text-strong` (hervorgehobene Schrift, ab Werk weiß) |
 | Fundstellen und Suchtreffer auf weißem Papier | `--finding`, `--finding-text`, `--finding-surface` (Akzent, Schrift und Tönung des hellen Themes in beiden Modi) |
 | Ausgelesene Werte „laut Beleg“ | `--extracted-surface` (Fläche), `--extracted-border-color` (gestrichelter Rahmen) |
-| Status | `--warning-text`, `--warning-surface`, `--warning`, `--info`, `--info-surface`, `--info-border-color`, `--danger`, `--danger-surface` |
+| Status | `--warning-text`, `--warning-surface`, `--warning`, `--info`, `--info-surface`, `--info-border-color`, `--danger`, `--danger-surface`, `--success`, `--success-text`, `--success-surface` („In Ordnung“, ab Werk der Akzent) |
 
 **Namen** der [zugesagten Variablen](docs/installation-marke.md#farben-und-rundungen): Rolle, Eigenschaft, Stufe oder Zustand, etwa `--accent-surface-subtle` (#4540). Die Rolle steht vorn, damit zusammengehörige Werte beieinanderstehen.
 
@@ -34,6 +34,12 @@ Farben kommen aus den Variablen in `:root` von `styles.css`; die Farben übersch
 - **Umbenannt oder entfallen:** Der alte Name kommt mit seinem Ersatz in `apps/web/src/server/betreiber-css-namen.ts`; der Start warnt dann, wenn `betreiber.css` ihn noch verwendet.
 
 **Töne aus dem Akzent:** `--accent-hover`, `--accent-text`, `--accent-surface` und `--accent-surface-subtle` entstehen per `color-mix()` aus `--accent`: Schrift und Überfahren hell mit Schwarz, dunkel mit Weiß, die Tönungen hell mit `--surface`, dunkel mit Schwarz. `--finding-text` und `--finding-surface` folgen aus `--finding`, in beiden Modi mit Schwarz und Weiß, weil das Papier weiß bleibt. Ein Theme setzt `--accent` und `--finding`, einen Ton nie als feste Farbe, höchstens mit eigenem Anteil (Graphit dunkel): So reicht auch einem Betreiber die eigene Akzentfarbe (#4540).
+
+**Ab Werk ohne Wert** (`initial`) sind `--surface-selected`, `--overlay-shadow` und `--success`, weil je Stelle ein anderer Wert gilt. Jede Stelle nennt ihn als Rückfall:
+
+- **Gewähltes:** `var(--surface-selected, var(--accent-surface))`, in Listen und Tabellen mit `--accent-surface-subtle`. Überfahren und Tastaturmarke nehmen die Tönung direkt.
+- **Schwebende Fläche:** `var(--overlay-shadow, …)` mit ihrem eigenen Schatten, außer er fällt nach oben oder zur Seite.
+- **In Ordnung** (Status, Banner, Geldeingang): `var(--success, var(--accent))`, `var(--success-text, var(--accent-text))`, `var(--success-surface, var(--accent-surface))`. Ohne `--success` sind auch die beiden Töne ungültig und fallen zurück.
 
 Feste Farben bleiben für weißes Papier, Logoflächen, einzelne Schatten und Abdunklungen sowie für den Farbverlauf und den weißen Rand des Farbpunkts im Farbwähler. Die Nummer einer Fundstelle bleibt auf `--finding` weiß, wenn sie aktiv ist oder der Zeiger auf der Nummer steht.
 
@@ -76,6 +82,7 @@ Die Rolle des Elements bestimmt die Variable in `:root` von `styles.css`. Größ
 | `--item-radius` | Einträge in Listen und Menüs, darunter Navigation und Schnellsuche |
 | `--small-radius` | Kästchen, Marken, Symbole, Firmenzeichen und Vorschaubilder |
 | `--sheet-radius` | Obere Ecken der Blätter am Handy |
+| `--chip-radius` | Filterknöpfe über Listen (`.chip`), ab Werk bei einer Zeile eine Pille |
 
 Geteilte Knöpfe und Felder runden nur ihre äußeren Ecken. Direkt am Kartenrand gilt innen der Kartenradius abzüglich der Randbreite, mindestens null. Kreise, Pillen, gerade Kanten und Details bis 3px bleiben fest.
 
