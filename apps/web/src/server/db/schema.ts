@@ -6845,7 +6845,8 @@ export type SevdeskListEndpoint = (typeof SEVDESK_LIST_ENDPOINTS)[number];
  * eigenen Kontaktfelder, die Kontakte, die Ordner der Dateiablage, Zeiten, Textvorlagen, E-Mails und das
  * Anlagenverzeichnis. Ein Feature zieht sie über die Kennung in sevDesk nach (`contacts.sevdesk_id`,
  * `lexoffice_vouchers.lexoffice_id`), wie die Tags an Kontakten; aus dem Anlagenverzeichnis schlägt Haben ohne API-Token
- * die Anlagen vor (sevdesk-anlagen.ts). Gelesen wird der jüngste Abruf, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
+ * die Anlagen vor (sevdesk-anlagen.ts). Gelesen wird der jüngste Abruf, beim Anlagenverzeichnis der jüngste Stand in
+ * sevDesk, die Zeiten und E-Mails aus allen Abrufen. Nur anhängen.
  */
 export const sevdeskListSnapshots = pgTable(
   "sevdesk_list_snapshots",

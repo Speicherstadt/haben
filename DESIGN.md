@@ -141,7 +141,7 @@ Die Tab-Reihenfolge folgt dem Markup und gleicht der sichtbaren (WCAG 1.3.2 und 
 
 Ausrichtung: auf der Seite linksbündig an der Kante der Felder, im Dialog rechtsbündig (`dialog .form-footer`), im Seitenkopf rechts.
 
-Ausnahme sind Seiten in Schritten (siehe Umzug in Schritten): „Zurück“ steht an der linken, „Weiter: …“ an der rechten Kante der Karte, auch im ersten Schritt ohne „Zurück“. Ist „Weiter“ gesperrt, steht der Grund links davor. „Weiter“ ist dort ein normaler Knopf (`btn`), denn die Hauptaktion ist die der Karte. Deren Knopfzeile steht rechts, ein Text dazu („3 ausgewählt“) links auf gleicher Höhe.
+Ausnahme sind Seiten in Schritten (siehe Umzug in Schritten): „Zurück“ steht an der linken, „Weiter: …“ an der rechten Kante der Karte, auch im ersten Schritt ohne „Zurück“. Ist „Weiter“ gesperrt, steht der Grund links davor, am Handy darüber. „Weiter“ ist dort ein normaler Knopf (`btn`), denn die Hauptaktion ist die der Karte. Deren Knopfzeile steht rechts, ein Text dazu („3 ausgewählt“) links auf gleicher Höhe.
 
 Ein Knopf, der mit dem Wert eines Feldes etwas abruft oder ändert, etwa „Anlagen abrufen“ zum Datum, steht direkt daneben (`umzug-abruf`), mit gleicher Oberkante und Höhe wie die Eingabe. Hinweis und Fehler stehen darunter, am Handy auch der Knopf, über die ganze Breite. Mit Abstand am rechten Rand sähe er aus, als gehöre er nicht zum Feld: Rechts stehen nur Aktionen der ganzen Karte. Ein Knopf, der das Feld nur füllt, steht beim Feldnamen (`labelEnd`, siehe Felder).
 
