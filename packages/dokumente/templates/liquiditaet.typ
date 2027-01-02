@@ -1,6 +1,6 @@
 // Liquiditätsvorschau und Rückblick als Export (#2539), quer auf A4: Kopf, Kennzahlen, die Tabellen der Seite und am Ende
 // die Hinweise. Alle Texte und Beträge kommen fertig formatiert als JSON über sys.inputs.data, hier wird nichts berechnet.
-// Eine Zelle kann ein Array von Zeilen sein, etwa das Datum unter dem tiefsten Stand.
+// Eine Zelle kann ein Array von Zeilen sein, etwa der Stichtag unter der Woche.
 
 #let d = json(bytes(sys.inputs.data))
 #import "barrierefreiheit.typ": titel-h1
@@ -71,7 +71,7 @@
     #let n = t.spalten.len()
     #table(
       columns: range(n).map(i => if i == t.breit { 1fr } else { auto }),
-      // Oben: Steht unter einem Betrag noch sein Tag, bleiben alle Beträge der Zeile auf einer Höhe
+      // Oben: Steht unter der Bezeichnung noch ein Zusatz, bleiben die Beträge auf ihrer Höhe
       align: (x, y) => if x >= t.rechtsAb { right + top } else { left + top },
       stroke: (x, y) => {
         if y == 0 { (bottom: 0.6pt + ink) }

@@ -52,7 +52,7 @@ export function liquiditaetPdfData(e: LiquiditaetExport) {
       euro(z.eingaenge),
       euro(z.ausgaenge),
       euro(z.ende),
-      [euro(z.tiefpunkt), `am ${kurz(z.tiefpunktDatum)}`],
+      `${euro(z.tiefpunkt)} am ${kurz(z.tiefpunktDatum)}`,
       ...(mitSzenario ? [z.endeOhneSzenario === null ? "" : euro(z.endeOhneSzenario)] : []),
     ] as Zelle[],
   });

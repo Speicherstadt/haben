@@ -79,7 +79,9 @@ const ohnePoppler = spawnSync("pdftotext", ["-v"]).status !== 0;
 /** Jedes Wort des PDFs mit seiner Lage in Punkt */
 const woerter = (pdf: Uint8Array) =>
   [
-    ...execFileSync("pdftotext", ["-bbox", "-", "-"], { input: pdf, encoding: "utf8" }).matchAll(/xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g),
+    ...execFileSync("pdftotext", ["-bbox", "-", "-"], { input: pdf, encoding: "utf8" }).matchAll(
+      /xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)"[^>]*>([^<]*)</g,
+    ),
   ].map(([, links, oben, rechts, text]) => ({ links: Number(links), oben: Number(oben), rechts: Number(rechts), text: text! }));
 
 const rueckblickExport: RueckblickExport = {
@@ -163,11 +165,13 @@ describe("Liquiditätsvorschau als PDF", () => {
     expect(text.indexOf("am 23.12.2026")).toBeLessThan(text.indexOf("Im Szenario 1,00"));
   });
 
-  it.skipIf(ohnePoppler)("stellt alle Beträge einer Zeile auf die Höhe ihrer ersten Textzeile", async () => {
-    const alle = woerter(await buildLiquiditaetPdf({ ...vorschauExport, szenarioText: null }));
-    const woche = alle.find((w) => w.text === "20.11.–22.11.")!;
-    // Anfang, Ende und tiefster Stand der ersten Woche; unter dem tiefsten Stand steht noch sein Tag
-    expect(alle.filter((w) => w.text === "1.000,00" && Math.abs(w.oben - woche.oben) < 1)).toHaveLength(3);
+  it.skipIf(ohnePoppler)("passt mit 13 Wochen, Annahmen und Szenario samt Gesamt-Zeile auf die erste Seite", async () => {
+    const szenarioText = "Alle Kunden, Zahlung 30 Tage später. Ein Eingang über 1.725,50 € kommt dadurch erst nach dem 18.02.2027 und fehlt im Stand am Ende.";
+    const kennzahlen = vorschauKennzahlen(vorschau, vorschau, { kontenAnzahl: 1, ruecklage: 0 });
+    expect(vorschauExport.zeitraeume).toHaveLength(14);
+    const pdf = await buildLiquiditaetPdf({ ...vorschauExport, szenarioText, kennzahlen });
+    const text = execFileSync("pdftotext", ["-l", "1", "-", "-"], { input: pdf, encoding: "utf8" });
+    expect(text).toMatch(/^Gesamt$/m);
   });
 
   it.skipIf(ohnePoppler)("bricht ein langes Wort im Posten in seiner Spalte um", async () => {
@@ -222,5 +226,12 @@ describe("Rückblick als PDF", () => {
     expect([Math.round(groesse.width), Math.round(groesse.height)]).toEqual([842, 595]);
     const { h1 } = await lesbar(pdf);
     expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual(["Rückblick 09.12.2026 Vergleich je Woche"]);
+  });
+
+  it.skipIf(ohnePoppler)("stellt die Beträge auf die Höhe der Gruppe, nicht ihres Zusatzes", async () => {
+    const alle = woerter(await buildRueckblickPdf(rueckblickExport));
+    const gruppe = alle.find((w) => w.text === "Startstand")!;
+    const betrag = alle.find((w) => w.text === "-489,60")!;
+    expect(Math.abs(betrag.oben - gruppe.oben)).toBeLessThan(1);
   });
 });
