@@ -17,22 +17,16 @@ import { db, schema } from "../../db/index.ts";
 
 type Entry = Pick<typeof schema.journalEntries.$inferSelect, "sourceType" | "sourceId">;
 
-interface Rechnung {
-  kind: "rechnung";
+type Quelle = {
+  steuerVorgangId: string | null;
   number: string;
   contactId: string | null;
   inEroeffnung: boolean;
-}
-
-interface Beleg {
-  kind: "beleg";
-  number: string;
-  filename: string;
-  contactId: string | null;
-  inEroeffnung: boolean;
-}
+} & ({ kind: "rechnung" } | { kind: "beleg"; filename: string });
 
 export interface DatevVorgang {
+  /** Die Steuerumbuchung gehört auch bei einer Korrektur zur ursprünglichen Rechnung (#4471). */
+  steuerVorgangId?: string | null;
   /** Belegfeld 1: Rechnungsnummer bzw. Belegnummer des Lieferanten */
   voucher: string;
   /** Personenkonto der Buchung; null = weder Rechnung noch Beleg */
@@ -106,11 +100,13 @@ async function links(entries: readonly Entry[]): Promise<Map<string, { invoiceId
   return new Map(rows.map((r) => [r.id, { invoiceId: r.invoiceId, documentId: r.documentId }]));
 }
 
-async function sources(invoiceIds: string[], documentIds: string[]): Promise<Map<string, Rechnung | Beleg>> {
+async function sources(invoiceIds: string[], documentIds: string[]): Promise<Map<string, Quelle>> {
   const invoices = invoiceIds.length
     ? await db
         .select({
           id: schema.invoices.id,
+          steuerVorgangId: sql<string | null>`case when ${schema.invoices.advanceAccounting} = 'deferred' and ${schema.invoices.variant} is null
+            then coalesce(${schema.invoices.correctsId}, ${schema.invoices.id}) end`,
           number: schema.invoices.number,
           contactId: schema.invoices.contactId,
           inEroeffnung: sql<boolean>`${schema.invoices.lexofficeVoucherId} is not null and not exists (select 1 from journal_entries j where j.source_type = 'invoice' and j.source_id = ${schema.invoices.id})`,
@@ -122,6 +118,8 @@ async function sources(invoiceIds: string[], documentIds: string[]): Promise<Map
     ? await db
         .select({
           id: schema.documents.id,
+          steuerVorgangId: sql<string | null>`case when ${schema.documents.serviceFrom} is not null or ${schema.documents.serviceTo} is not null
+            then ${schema.documents.id} end`,
           number: schema.documents.invoiceNumber,
           filename: schema.documents.filename,
           contactId: schema.documents.supplierContactId,
@@ -130,14 +128,21 @@ async function sources(invoiceIds: string[], documentIds: string[]): Promise<Map
         .from(schema.documents)
         .where(inArray(schema.documents.id, documentIds))
     : [];
-  return new Map<string, Rechnung | Beleg>([
-    ...invoices.map((i): [string, Rechnung] => [
+  return new Map<string, Quelle>([
+    ...invoices.map((i): [string, Quelle] => [
       i.id,
-      { kind: "rechnung", number: i.number ?? "", contactId: i.contactId, inEroeffnung: Boolean(i.inEroeffnung) },
+      { kind: "rechnung", steuerVorgangId: i.steuerVorgangId, number: i.number ?? "", contactId: i.contactId, inEroeffnung: Boolean(i.inEroeffnung) },
     ]),
-    ...documents.map((d): [string, Beleg] => [
+    ...documents.map((d): [string, Quelle] => [
       d.id,
-      { kind: "beleg", number: d.number ?? "", filename: d.filename, contactId: d.contactId, inEroeffnung: Boolean(d.inEroeffnung) },
+      {
+        kind: "beleg",
+        steuerVorgangId: d.steuerVorgangId,
+        number: d.number ?? "",
+        filename: d.filename,
+        contactId: d.contactId,
+        inEroeffnung: Boolean(d.inEroeffnung),
+      },
     ]),
   ]);
 }
@@ -172,6 +177,7 @@ export async function datevVorgaenge(entries: readonly Entry[]): Promise<Map<str
     const rolle = s.kind === "rechnung" ? "debitor" : "kreditor";
     const vorgang = s.kind === "rechnung" ? `Rechnung ${s.number}` : s.number ? `Beleg ${s.number}` : `Beleg „${s.filename}“`;
     result.set(id, {
+      steuerVorgangId: s.steuerVorgangId && `${s.kind}:${s.steuerVorgangId}`,
       voucher: s.number,
       inEroeffnung: s.inEroeffnung,
       bezug: {

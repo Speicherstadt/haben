@@ -27,11 +27,11 @@ Ein Klick auf eine Buchung dieser Liste öffnet das Journal in einem neuen Tab. 
 
 Haben fasst Buchungen nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben.
 
-Bei Rechnungen und Belegen mit Leistungszeitraum müssen die Buchung und die Umbuchung der Steuer vom Zwischenkonto im selben Voranmeldungszeitraum liegen und beide im Stapel enthalten sein.
+Bei Rechnungen und Belegen mit Leistungszeitraum fasst Haben die Buchung und die Umbuchung der Steuer vom Zwischenkonto nur zusammen, wenn beide im Stapel stehen und in denselben Voranmeldungszeitraum fallen. Bei monatlicher Abgabe bleiben Januar und Februar also auch im Jahresstapel getrennt. Bei vierteljährlicher Abgabe gehören beide zum ersten Quartal. Ist „keine Voranmeldung“ eingestellt, bleiben die Buchungen getrennt.
 
 Getrennt bleiben etwa:
 
-- nicht fällige Umsatzsteuer bei Ist-Versteuerung,
+- bei Ist-Versteuerung die Umsatzsteuer, solange sie noch nicht fällig ist,
 - anteilig abgezogene Vorsteuer und Rundungsdifferenzen.
 
 Bei § 13b mit 7 % greifen die Schlüssel aus der Tabelle nur, wenn die Steuerkonten zu DATEV passen. Auf den üblichen Konten von Haben bleiben diese Buchungen getrennt.

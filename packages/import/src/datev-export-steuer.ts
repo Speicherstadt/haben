@@ -1,8 +1,9 @@
-import { ACCOUNTS, DATEV_13B_OHNE_SATZ, isCustomRate, istSteuerkonto, type Kontenrahmen } from "@haben/core";
+import { ACCOUNTS, DATEV_13B_OHNE_SATZ, istSteuerkonto, type Kontenrahmen, type VatFrequencySetting } from "@haben/core";
 import { datevAutomatik } from "./datev-automatikkonten.ts";
 import { bruttoZeilen, type BruttoZeile } from "./datev-brutto.ts";
 import { DATEV_AUTOMATIC_ACCOUNTS, type DatevExportEntry, type DatevExportLine } from "./datev-export.ts";
 import { datevZeilen } from "./datev-steuer.ts";
+import { andererSatz, steuerUmbuchungen } from "./datev-umbuchungen.ts";
 
 // DATEV, Steuerschlüssel-Tabelle SKR03/SKR04, Dok. 0907049 und 0907055. § 13b trägt im Journal
 // keinen Satz im Schlüssel. Die Konten müssen ebenfalls passen, insbesondere bei 7 % (DATEV_13B_OHNE_SATZ).
@@ -68,16 +69,19 @@ function zusammenfassen(kr: Kontenrahmen, sach: DatevExportLine[], steuern: Date
  * Wahl je Download (#4274), vor dem Ersetzen der Sammelkonten durch Personenkonten. Vorschau und Export
  * arbeiten auf denselben Zeilen. Bei unklaren Buchungen bleiben die Zeilen der ganzen Buchung getrennt.
  */
-export function datevSteuerstapel<T extends DatevExportEntry>(journal: readonly T[], kr: Kontenrahmen) {
+export function datevSteuerstapel<T extends DatevExportEntry>(journal: readonly T[], kr: Kontenrahmen, fristen: readonly VatFrequencySetting[] = []) {
+  const ersatz = steuerUmbuchungen(journal, kr, fristen, zusammenfassen);
   const getrennt: T[] = [];
   const ohneSatz = DATEV_13B_OHNE_SATZ[kr];
   const steuerkonto = ({ account }: DatevExportLine) => istSteuerkonto(kr, account) || account === ohneSatz.ust || account === ohneSatz.vorsteuer;
   const entries = journal.map((e) => {
+    const mitUmbuchung = ersatz.get(e);
+    if (mitUmbuchung) return { ...e, lines: mitUmbuchung };
     const steuern = e.lines.filter(steuerkonto);
     if (!steuern.length && !e.lines.some((l) => l.taxCode && MIT_STEUER.has(l.taxCode))) return e;
     // DATEV Dok. 1018040, Abschnitt 5: Ohne Leistungsdatum zählt das Belegdatum. Im zweiten Halbjahr
     // 2020 rechnen auch BU 3 und 2 für sonstige Erträge mit 16 und 5 %. Der Import kennt den Wechsel nicht.
-    if (isCustomRate(1900, e.date) || isCustomRate(700, e.date)) {
+    if (andererSatz(e.date)) {
       getrennt.push(e);
       return e.sonstigerErtrag ? { ...e, sonstigerErtrag: false } : e;
     }

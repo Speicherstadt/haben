@@ -18,6 +18,9 @@ export interface DatevExportLine {
 }
 
 export interface DatevExportEntry {
+  /** Interne IDs, um Steuerumbuchungen zuzuordnen. Belegnummern können mehrfach vorkommen. */
+  id?: string;
+  steuerVorgang?: { id: string; art: "rechnung" | "beleg" | "freigabe" | "ausgleich" } | undefined;
   /** Verweis der Gegenbuchung auf die Ursprungsbuchung */
   reversesId?: string | null;
   /** JJJJ-MM-TT */
