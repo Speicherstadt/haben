@@ -5,7 +5,9 @@ description: >-
   Soll, und was nicht doppelt zählt.
 ---
 
-# Eröffnungsbuchungen für offene Posten aus Lexware Office { #eröffnungsbuchungen-für-offene-posten-aus-lexoffice }
+# Eröffnungsbuchungen für offene Posten aus Lexware Office
+
+<a id="eröffnungsbuchungen-für-offene-posten-aus-lexoffice"></a>
 
 Beim [Umzug aus Lexware Office](lexoffice.md) lassen sich unbezahlte Rechnungen und Eingangsbelege übernehmen. Erlös bzw. Aufwand stehen schon in den alten Büchern, deshalb bucht Haben gegen den Saldenvortrag.
 

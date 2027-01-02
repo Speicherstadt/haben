@@ -83,7 +83,9 @@ Die Rechnung ist in den alten Büchern bezahlt. Deshalb bucht Haben die Steuer w
 
 Die Rückzahlung im Bankabgleich bucht sie auf „Umsatzsteuer“ um ([Storno oder Korrektur zu einer Rechnung vor dem Start](rechnungen-fremdsystem-storno.md#storno-oder-korrektur-zu-einer-rechnung-vor-dem-start)).
 
-### Aus Lexware Office übernommen { #aus-lexoffice-übernommen }
+<a id="aus-lexoffice-übernommen"></a>
+
+### Aus Lexware Office übernommen
 
 Storno und Korrektur gehen gegen den Saldenvortrag statt gegen die Erlöse, auch das Storno einer Korrektur dazu, siehe [Eröffnungsbuchungen](buchhaltung-buchungssaetze-umzug.md).
 

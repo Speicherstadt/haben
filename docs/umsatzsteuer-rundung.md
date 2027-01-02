@@ -36,7 +36,9 @@ Unter jeder Kennzahl steht, wie viele Zahlungseingänge, Rechnungen oder Belege 
 
 Die Beträge dort sind centgenau, also vor dem Abschneiden. [Freie Buchungen](buchhaltung-manuell.md) stehen nicht in den Quellen; sie zählen trotzdem und stehen im Journal unter der Herkunft „Manuell“.
 
-## Übernahmen aus Lexware Office { #übernahmen-aus-lexoffice }
+<a id="übernahmen-aus-lexoffice"></a>
+
+## Übernahmen aus Lexware Office
 
 Bei der [Migration aus Lexware Office](umzug-buchung.md#wie-gebucht-wird) übernommene offene Posten sind schon in Lexware Office gemeldet und werden nicht doppelt gezählt:
 
