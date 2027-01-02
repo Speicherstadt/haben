@@ -18,14 +18,15 @@ Der Buchungsstapel ist eine CSV-Datei im EXTF-Format.
 
 ## Buchungssätze
 
-Jede Buchung aus dem Journal wird in Buchungssätze „Konto an Gegenkonto“ zerlegt. Bei **Mit Steuerschlüssel** prüft Haben die Beträge je Konto, bevor es Sammelkonten durch [Personenkonten](exporte-personenkonten.md) ersetzt.
+Aus den Buchungen im Journal bildet Haben Buchungssätze „Konto an Gegenkonto“. Bei [Mit Steuerschlüssel](exporte-datev.md#mit-steuerschlüssel-schlüssel-und-ausnahmen) prüft Haben die Salden je Konto und Voranmeldungszeitraum, bevor es Sammelkonten durch [Personenkonten](exporte-personenkonten.md) ersetzt.
 
 Auf den ursprünglichen Konten stimmen nach der Steuerberechnung im DATEV-Import von Haben die Summen mit der [Saldenliste](buchhaltung-konten.md) überein.
 
-Ausnahmen, bei denen nur der Saldo übereinstimmt:
+In diesen Fällen können die Summen in Soll und Haben bei gleichem Saldo abweichen:
 
 - beim Verrechnungskonto (SKR03 1590, SKR04 1370), über das eine [Umlage](exporte-datev-kostenstellen.md#umlage-des-sammelpostens) und [wegen der Kostenstelle geteilte Sätze](exporte-datev-kostenstellen.md#kostenstelle-nur-auf-einer-seite) laufen,
-- bei einer nach KOST1 geteilten Steuer mit gegenläufigen Teilen.
+- bei einer nach KOST1 geteilten Steuer mit gegenläufigen Teilen,
+- bei **Mit Steuerschlüssel**, wenn Haben die Steuerumbuchung mit der Rechnung oder dem Beleg zusammenfasst. Dann entfallen die gegenläufigen Zeilen auf dem Zwischenkonto und eine zugehörige, am selben Tag vollständig stornierte Steuerfreigabe samt Storno.
 
 ## Felder
 

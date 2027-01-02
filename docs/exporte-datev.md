@@ -25,9 +25,9 @@ Ein Klick auf eine Buchung dieser Liste öffnet das Journal in einem neuen Tab. 
 
 ## Mit Steuerschlüssel: Schlüssel und Ausnahmen
 
-Haben fasst Buchungen nur zusammen, wenn sich aus dem Stapel je Konto centgenau die Beträge des Journals ergeben.
+Haben fasst Buchungen nur zusammen, wenn beim Rückimport der [Saldo jedes Kontos](exporte-datev-aufbau.md#buchungssätze) im jeweiligen Voranmeldungszeitraum auf den Cent mit dem Journal übereinstimmt.
 
-Bei Rechnungen und Belegen mit Leistungszeitraum fasst Haben die Buchung und die Umbuchung der Steuer vom Zwischenkonto nur zusammen, wenn beide im Stapel stehen und in denselben Voranmeldungszeitraum fallen. Bei monatlicher Abgabe bleiben Januar und Februar also auch im Jahresstapel getrennt. Bei vierteljährlicher Abgabe gehören beide zum ersten Quartal. Ist „keine Voranmeldung“ eingestellt, bleiben die Buchungen getrennt.
+Bei Rechnungen und Belegen mit Leistungszeitraum müssen die Buchung und die Umbuchung der Steuer vom Zwischenkonto beide im gewählten Export enthalten sein und in denselben Voranmeldungszeitraum fallen. Bei monatlicher Abgabe bleiben Januar und Februar also auch im Jahresstapel getrennt. Bei vierteljährlicher Abgabe gehören beide zum ersten Quartal. Ist „keine Voranmeldung“ eingestellt, bleiben die Buchungen getrennt.
 
 Getrennt bleiben etwa:
 
