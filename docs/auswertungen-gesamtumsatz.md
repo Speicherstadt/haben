@@ -27,6 +27,8 @@ Was Haben nicht sicher einordnen kann, etwa alte freie Befreiungstexte, Zinsertr
 
 Eine [manuelle Buchung](buchhaltung-manuell.md) von der Kasse auf inländische Erlöskonten zählt am Buchungstag, wenn jede Erlöszeile den Steuerschlüssel **KU** trägt.
 
+Eine stornierte Rechnung aus [FastBill](fastbill.md) und ihre Stornorechnung zählen nicht, wenn FastBill zu beiden keine Zahlung nennt. War die Rechnung bezahlt, bleibt die Stornorechnung ungeklärt, weil FastBill den Tag der Erstattung nicht nennt.
+
 Der [Sachbezug Dienstwagen](lohn-dienstwagen.md#buchung-und-umsatzsteuer) einer Lohnabrechnung zählt mit seinem Erlös ohne Umsatzsteuer am letzten Tag des Monats, als Kleinunternehmer ganz; ein Storno zieht ihn wieder ab.
 
 > [!IMPORTANT]
