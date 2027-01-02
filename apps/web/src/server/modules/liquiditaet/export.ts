@@ -56,9 +56,8 @@ export interface RueckblickExportAuswahl {
   raster: Raster;
 }
 
-/** Eine Zeile der Verlauf-Tabelle: die Seite zeigt Ausgänge negativ und den Stand ohne Szenario nur, wenn er abweicht */
+/** Eine Zeile der Verlauf-Tabelle: Ausgänge negativ wie auf der Seite. Den Stand ohne Szenario nennt die Datei immer: Eine leere Zelle sähe nach einer Lücke aus */
 function zeitraumZeile(z: ZeitraumStand, raster: Raster, ohneSzenario: ZeitraumStand | undefined): LiquiditaetExportZeitraum {
-  const endeOhne = ohneSzenario?.ende;
   return {
     text: liquiditaetZeitraumText(z, raster),
     anfang: z.anfang,
@@ -67,7 +66,7 @@ function zeitraumZeile(z: ZeitraumStand, raster: Raster, ohneSzenario: ZeitraumS
     ende: z.ende,
     tiefpunkt: z.tiefpunkt.stand,
     tiefpunktDatum: z.tiefpunkt.datum,
-    endeOhneSzenario: endeOhne === undefined || endeOhne === z.ende ? null : endeOhne,
+    endeOhneSzenario: ohneSzenario?.ende ?? null,
   };
 }
 
@@ -80,7 +79,7 @@ function gesamtZeile(v: Vorschau, endeOhneSzenario: number | null): Omit<Liquidi
     ende: v.ende,
     tiefpunkt: v.tiefpunkt.stand,
     tiefpunktDatum: v.tiefpunkt.datum,
-    endeOhneSzenario: endeOhneSzenario === v.ende ? null : endeOhneSzenario,
+    endeOhneSzenario,
   };
 }
 
@@ -106,6 +105,7 @@ export async function liquiditaetExport(auswahl: VorschauExportAuswahl, heute: s
     stand: heute,
     horizont: basis.horizont,
     bis: basis.bis,
+    annahmen: { ueberfaellige: auswahl.ueberfaellige ?? true, skonto: auswahl.skonto ?? false, zahlungsverhalten: bericht.zahlungsverhalten },
     szenarioText,
     kennzahlen: vorschauKennzahlen(basis, mit, {
       kontenAnzahl: anzahlBekannterKonten(bericht.konten.konten),

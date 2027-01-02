@@ -4,6 +4,7 @@
 
 #let d = json(bytes(sys.inputs.data))
 #import "barrierefreiheit.typ": titel-h1
+#import "footer-format.typ": zellentext
 
 #let ink = rgb(d.palette.ink)
 #let muted = rgb(d.palette.muted)
@@ -43,7 +44,7 @@
   columns: (auto, 1fr, auto, 1fr),
   stroke: (x, y) => (bottom: 0.4pt + rule),
   inset: (x: 0.6em, y: 0.5em),
-  ..d.kopf.map(k => (text(fill: muted, k.label), k.wert)).flatten(),
+  ..d.kopf.map(k => (text(fill: muted, k.label), zellentext(k.wert))).flatten(),
   ..if calc.odd(d.kopf.len()) { ([], []) } else { () },
 )
 
@@ -70,15 +71,17 @@
     #let n = t.spalten.len()
     #table(
       columns: range(n).map(i => if i == t.breit { 1fr } else { auto }),
-      align: (x, y) => if x >= t.rechtsAb { right + bottom } else { left + bottom },
+      // Oben: Steht unter einem Betrag noch sein Tag, bleiben alle Beträge der Zeile auf einer Höhe
+      align: (x, y) => if x >= t.rechtsAb { right + top } else { left + top },
       stroke: (x, y) => {
         if y == 0 { (bottom: 0.6pt + ink) }
         else if t.fuss != none and y == t.zeilen.len() + 1 { (top: 0.6pt + ink, bottom: 0.4pt + rule) }
         else { (bottom: 0.4pt + rule) }
       },
       inset: (x: 0.7em, y: 0.42em),
+      // Die breite Spalte trägt freie Texte; zellentext bricht dort auch ein Wort ohne Leerzeichen um
       table.header(..t.spalten.map(s => text(fill: muted, s))),
-      ..t.zeilen.map(z => z.zellen.map(w => zelle(w))).flatten(),
+      ..t.zeilen.map(z => z.zellen.enumerate().map(((i, w)) => if i == t.breit and type(w) == str { zellentext(w) } else { zelle(w) })).flatten(),
       ..if t.fuss != none { t.fuss.map(w => semibold(zelle(w))) } else { () },
     )
   ]

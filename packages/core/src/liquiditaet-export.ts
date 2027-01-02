@@ -4,7 +4,7 @@ import { datumDeutsch } from "./period.ts";
 
 /*
  * Export der Liquiditätsvorschau und des Rückblicks als CSV (#2539): genau die Ansicht der Seite, dazu ein Kopf mit Firma,
- * Horizont bzw. Aufnahme, Stand und Szenario. Die Texte für Kopf und Tabellen stehen hier einmal, für CSV, PDF und Seite;
+ * Horizont bzw. Aufnahme, Stand, Annahmen und Szenario. Die Texte für Kopf und Tabellen stehen hier einmal, für CSV, PDF und Seite;
  * die Daten stellt das Server-Modul `liquiditaet/export.ts` zusammen. Beträge in ganzen Cent, Ausgänge negativ wie auf der
  * Seite; Datumsspalten im CSV-Format der Exporte (JJJJ-MM-TT), Kopfdaten deutsch wie bei der BWA.
  */
@@ -26,7 +26,7 @@ export interface LiquiditaetExportZeitraum {
   /** Negativ wie auf der Seite */
   ausgaenge: Cents;
   ende: Cents;
-  /** Stand am Ende ohne Szenario; null, wenn er gleich ist oder kein Szenario läuft */
+  /** Stand am Ende ohne Szenario, auch wenn er gleich ist; null nur, wenn kein Szenario läuft */
   endeOhneSzenario: Cents | null;
   tiefpunkt: Cents;
   tiefpunktDatum: string;
@@ -39,6 +39,8 @@ export interface LiquiditaetExport {
   horizont: Horizont;
   /** Letzter Tag des Horizonts */
   bis: string;
+  /** Die Schalter der Seite, mit denen gerechnet ist: Ohne sie ließen sich zwei Dateien mit verschiedenen Zahlen nicht unterscheiden */
+  annahmen: { ueberfaellige: boolean; skonto: boolean; zahlungsverhalten: boolean };
   /** Der Satz des Szenarios ohne das Wort „Szenario“ vorn; null ohne */
   szenarioText: string | null;
   kennzahlen: VorschauKennzahl[];
@@ -57,12 +59,22 @@ export function postenSicherheitText(p: LiquiditaetsPosten): string {
   return teile.join(", ");
 }
 
+/** Die Schalter als Text, jeder in beiden Stellungen genannt */
+function annahmenText({ ueberfaellige, skonto, zahlungsverhalten }: LiquiditaetExport["annahmen"]): string {
+  return [
+    ueberfaellige ? "überfällige Forderungen eingerechnet" : "ohne überfällige Forderungen",
+    skonto ? "Verbindlichkeiten zum Skonto-Termin" : "Verbindlichkeiten zur Fälligkeit",
+    zahlungsverhalten ? "Zahlungsverhalten eingerechnet" : "ohne Zahlungsverhalten",
+  ].join("; ");
+}
+
 /** Kopf der Datei: je Angabe Bezeichnung und Wert */
 export function liquiditaetKopf(e: LiquiditaetExport): { label: string; wert: string }[] {
   return [
     { label: "Firma", wert: e.firma || "–" },
     { label: "Horizont", wert: `${HORIZONTE[e.horizont].label} (${datumDeutsch(e.stand)}–${datumDeutsch(e.bis)})` },
     { label: "Stand", wert: `${datumDeutsch(e.stand)}, vorläufig: neue Posten und Buchungen ändern die Vorschau` },
+    { label: "Annahmen", wert: annahmenText(e.annahmen) },
     { label: "Szenario", wert: e.szenarioText ?? "keins" },
   ];
 }
@@ -174,9 +186,9 @@ export function rueckblickToCsv(e: RueckblickExport): string {
     if (e.gruende) {
       const g = e.gruende;
       rows.push([], [`Woher die Abweichung bis ${datumDeutsch(g.bis)} kommt`], [g.text], [g.fussnote], []);
-      rows.push(["Gruppe", "Vorhergesagt (EUR)", "Tatsächlich (EUR)", "Abweichung (EUR)"]);
-      for (const z of g.zeilen) rows.push([z.label, z.erwartet, z.tatsaechlich ?? "noch nicht bekannt", z.abweichung ?? "–"]);
-      rows.push([`Abweichung am ${datumDeutsch(g.bis)}`, "", "", g.abweichung]);
+      rows.push(["Gruppe", "Vorhergesagt (EUR)", "Tatsächlich (EUR)", "Abweichung (EUR)", "Anmerkung"]);
+      for (const z of g.zeilen) rows.push([z.label, z.erwartet, z.tatsaechlich ?? "noch nicht bekannt", z.abweichung ?? "–", z.hint ?? ""]);
+      rows.push([`Abweichung am ${datumDeutsch(g.bis)}`, "", "", g.abweichung, ""]);
     }
     rows.push([], [e.raster === "monat" ? "Vergleich je Monat" : "Vergleich je Woche"]);
     rows.push([`Kontostand am letzten Tag des Zeitraums, vorhergesagt am ${datumDeutsch(e.aufnahme!)}.`], []);
