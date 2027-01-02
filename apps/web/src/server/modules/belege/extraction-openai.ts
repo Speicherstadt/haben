@@ -141,7 +141,8 @@ function requestBody(config: OpenAiConfig, images: string[], text: string | null
   return {
     model: config.model,
     stream: false,
-    temperature: 0,
+    // GPT-6 defaults to reasoning, which does not accept a temperature.
+    ...(/^gpt-6(?:[.-]|$)/.test(config.model) ? {} : { temperature: 0 }),
     // EXTRACTION_EXTRA_BODY, z. B. reasoning_effort: "none" für ein Modell, das sonst nur denkt
     ...extra,
     messages: [
