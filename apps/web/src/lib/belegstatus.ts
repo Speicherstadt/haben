@@ -1,7 +1,7 @@
 /*
- * Belegstatus archivierter Belege (lexoffice_vouchers.status) auf Deutsch. Gespeichert bleibt der Wert der Quelle, weil ein
- * weiterer Abruf damit vergleicht; übersetzt wird nur die Anzeige. Ein unbekannter Wert steht unverändert da, etwa ein
- * Zahlencode von sevDesk oder der freie Text eines JSON-Imports.
+ * Belegstatus (lexoffice_vouchers.status) und Zahlungsstand (payment.status) archivierter Belege auf Deutsch. Übersetzt wird
+ * nur die Anzeige; gespeichert bleibt, was der Import schrieb, weil ein weiterer Abruf damit vergleicht. Ein unbekannter Wert
+ * steht unverändert da, etwa ein Zahlencode von sevDesk.
  *
  * Quellen: Lexware Office https://developers.lexware.io/docs/#filter-parameter-voucherstatus und (blank)
  * #vouchers-endpoint-voucher-properties, FastBill https://apidocs.fastbill.com/fastbill/de/invoice.html, MOCO
@@ -31,13 +31,31 @@ const BELEG_STATUSES: Record<string, string> = {
   sent: "Versendet",
   partially_paid: "Teilweise bezahlt",
   ausgebucht: "Ausgebucht",
-  // Papierkram
+  // JSON-Import
+  partlyPaid: "Teilweise bezahlt",
+  // Papierkram, JSON-Import
   unknown: "Unbekannt",
   // BuchhaltungsButler, WISO
   archiviert: "Archiviert",
 };
 
-export function belegStatus(status: string): string {
-  // hasOwn: Der freie Text eines JSON-Imports darf auch „constructor“ heißen
-  return Object.hasOwn(BELEG_STATUSES, status) ? BELEG_STATUSES[status]! : status || "–";
-}
+const PAYMENT_STATUSES: Record<string, string> = {
+  balanced: "ausgeglichen",
+  cancelled: "storniert",
+  openRevenue: "offene Forderung",
+  openExpense: "offene Verbindlichkeit",
+  // sevDesk, MOCO, FastBill, Papierkram-Export, JSON-Import, Accountable
+  open: "offen",
+  partlyPaid: "teilweise bezahlt",
+  // WISO, Accountable
+  paid: "bezahlt",
+  // Papierkram
+  unknown: "unbekannt",
+};
+
+// hasOwn: Ein Wert wie „constructor“ träfe sonst Object.prototype
+const uebersetzt = (texte: Record<string, string>, status: string) => (Object.hasOwn(texte, status) ? texte[status]! : status);
+
+export const belegStatus = (status: string) => uebersetzt(BELEG_STATUSES, status) || "–";
+
+export const zahlungsStatus = (status: string) => uebersetzt(PAYMENT_STATUSES, status);

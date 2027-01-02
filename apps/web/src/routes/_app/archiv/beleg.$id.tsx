@@ -10,7 +10,7 @@ import { BuchungLinks } from "../../../components/Ledger.tsx";
 import { Optionsfelder } from "../../../components/Optionsfelder.tsx";
 import { ScrollBox } from "../../../components/ScrollTable.tsx";
 import { legacySource } from "../../../lib/altbestand.ts";
-import { belegStatus } from "../../../lib/belegstatus.ts";
+import { belegStatus, zahlungsStatus } from "../../../lib/belegstatus.ts";
 import { formatDate, formatDateTime } from "../../../lib/format.ts";
 import { getLegacyVoucher } from "../../../server/functions/archiv-beleg.ts";
 import styles from "../../../styles/archiv.css?url";
@@ -24,18 +24,6 @@ export const Route = createFileRoute("/_app/archiv/beleg/$id")({
   }),
   component: LegacyVoucherPage,
 });
-
-const PAYMENT_STATUS: Record<string, string> = {
-  balanced: "ausgeglichen",
-  cancelled: "storniert",
-  openRevenue: "offene Forderung",
-  openExpense: "offene Verbindlichkeit",
-  // aus sevDesk
-  open: "offen",
-  partlyPaid: "teilweise bezahlt",
-  // aus WISO und Accountable
-  paid: "bezahlt",
-};
 
 function LegacyVoucherPage() {
   const { voucher, files, dunnings, fileState, buchungen, papierkramPositions } = Route.useLoaderData();
@@ -214,7 +202,7 @@ function LegacyVoucherPage() {
                 </p>
               )}
               <div className="small">
-                {PAYMENT_STATUS[voucher.payment.status] ?? voucher.payment.status}
+                {zahlungsStatus(voucher.payment.status)}
                 {voucher.payment.openAmount ? `, offen ${formatEuro(voucher.payment.openAmount)}` : ""}
               </div>
               {voucher.payment.items.map((item, i) => (

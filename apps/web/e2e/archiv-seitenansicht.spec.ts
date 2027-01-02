@@ -171,10 +171,10 @@ test("Archiv: Belegstatus und Zahlungsstand aus dem alten Programm stehen auf De
   try {
     await sql`insert into lexoffice_imports (id, status, progress) values (${lauf}, 'fertig', '{}')`;
     await sql`insert into lexoffice_vouchers (id, lexoffice_id, import_id, source, type, direction, number, date, status, net, tax, gross, taxes, categories, payment, raw)
-      values (${beleg}, ${beleg}, ${lauf}, 'wiso', 'salesinvoice', 'einnahme', 'AR-4656', '2025-11-03', 'paid', 100, 19, 119, '[]', '[]',
+      values (${beleg}, ${beleg}, ${lauf}, 'accountable', 'purchaseinvoice', 'ausgabe', 'ER-4656', '2025-11-03', 'unchecked', 100, 19, 119, '[]', '[]',
         ${sql.json({ status: "paid", openAmount: 0, paidDate: "2025-11-03", items: [] })}, '{}')`;
     await gehe(page, `/archiv/beleg/${beleg}`);
-    await expect(page.locator("dt:has-text('Status in WISO') + dd")).toHaveText("Bezahlt");
+    await expect(page.locator("dt:has-text('Status in Accountable') + dd")).toHaveText("Ungeprüft");
     await expect(page.getByRole("region", { name: "Zahlungen" })).toContainText("bezahlt");
     await expect(page.getByRole("region", { name: "Zahlungen" })).not.toContainText("paid");
   } finally {

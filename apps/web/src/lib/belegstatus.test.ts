@@ -1,6 +1,7 @@
 import { FB_PARTLY_CANCELED, MOCO_WRITTEN_OFF } from "@haben/import";
 import { describe, expect, it } from "vitest";
-import { belegStatus } from "./belegstatus.ts";
+import { externalInvoiceSchema } from "../server/modules/datenimport/external-schema.ts";
+import { belegStatus, zahlungsStatus } from "./belegstatus.ts";
 
 describe("belegStatus", () => {
   it.each([
@@ -38,5 +39,16 @@ describe("belegStatus", () => {
 
   it("zeigt ohne Status einen Strich", () => {
     expect(belegStatus("")).toBe("–");
+  });
+});
+
+it("übersetzt jeden Status, den der JSON-Import zulässt", () => {
+  for (const status of externalInvoiceSchema.shape.status.options) expect(belegStatus(status)).not.toBe(status);
+});
+
+describe("zahlungsStatus", () => {
+  // Alle Werte, die die Importe in payment.status schreiben
+  it.each(["balanced", "cancelled", "openRevenue", "openExpense", "open", "partlyPaid", "paid", "unknown"])("übersetzt %s", (status) => {
+    expect(zahlungsStatus(status)).not.toBe(status);
   });
 });
