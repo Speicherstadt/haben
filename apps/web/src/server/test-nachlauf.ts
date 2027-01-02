@@ -1,8 +1,11 @@
 import { testClient } from "./test-db-client.ts";
 import { databaseName, withDatabase } from "./test-db-url.ts";
 
-/** So lange darf in der Datenbank nichts passieren, bis der Nachlauf als beendet gilt: Zwischen zwei Abfragen rechnet ein Test auch */
-const QUIET_SECONDS = 2;
+/**
+ * So lange darf in der Datenbank nichts passieren, bis der Nachlauf als beendet gilt. Zwischen zwei Abfragen arbeitet ein Test
+ * auch ohne sie; am längsten dauert ein Auftrag an Typst, höchstens fünf Sekunden (RENDER_TIMEOUT_MS in packages/dokumente).
+ */
+const QUIET_SECONDS = 5;
 /** Danach geht der Lauf trotzdem weiter: Ein Test in einer Endlosschleife hielte ihn sonst für immer an */
 const MAX_SECONDS = 30;
 const POLL_SECONDS = 0.2;
@@ -12,7 +15,7 @@ export const timedOut = (errors: readonly { message: string }[] | undefined): bo
   errors?.some(({ message }) => /^(?:Test|Hook) timed out in /.test(message)) ?? false;
 
 /**
- * Wartet, bis in der Datenbank hinter `url` zwei Sekunden lang nichts mehr passiert; false, wenn sie nach einer halben
+ * Wartet, bis in der Datenbank hinter `url` fünf Sekunden lang nichts mehr passiert; false, wenn sie nach einer halben
  * Minute noch arbeitet. Pausen und Dauer kommen von Postgres, weil `vi.useFakeTimers` die Uhr des Prozesses anhalten kann.
  */
 export async function waitUntilIdle(url: string, { quiet = QUIET_SECONDS, max = MAX_SECONDS } = {}): Promise<boolean> {
