@@ -182,6 +182,14 @@ describe("Liquiditätsvorschau als PDF", () => {
     expect(teile.map((w) => w.text).join("")).toBe(lang.text);
     expect(Math.max(...teile.map((w) => w.rechts))).toBeLessThan(quelle.links);
   });
+
+  it.skipIf(ohnePoppler)("bricht ein langes Wort im Kopf vor der nächsten Angabe um", async () => {
+    const alle = woerter(await buildLiquiditaetPdf({ ...vorschauExport, firma: "X".repeat(150) }));
+    const horizont = alle.find((w) => w.text === "Horizont")!;
+    const teile = alle.filter((w) => /^X+$/.test(w.text));
+    expect(teile.map((w) => w.text).join("")).toBe("X".repeat(150));
+    expect(Math.max(...teile.map((w) => w.rechts))).toBeLessThan(horizont.links);
+  });
 });
 
 describe("Rückblick als PDF", () => {

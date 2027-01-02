@@ -123,6 +123,18 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     expect(text).toContain("Hinweise");
   });
 
+  it("Vorschau mit Skonto-Termin und ohne Zahlungsverhalten: der Kopf nennt beide Schalter", async () => {
+    await konto("Giro", 1_000_000);
+    await sql`update company set liquiditaet_zahlungsverhalten = false`;
+    try {
+      const datei = await exportModul.liquiditaetExportDatei({ horizont: "4w", skonto: true }, "csv", "2026-12-10");
+      if (datei.format !== "csv") throw new Error("CSV erwartet");
+      expect(datei.csv).toContain('Annahmen;"überfällige Forderungen eingerechnet; Verbindlichkeiten zum Skonto-Termin; ohne Zahlungsverhalten"');
+    } finally {
+      await sql`update company set liquiditaet_zahlungsverhalten = true`;
+    }
+  });
+
   it("nennt der neueste Auszug keinen Kontostand, steht der letzte Stand der Bank in den Hinweisen (#4343)", async () => {
     const giro = await konto("Giro", 1_000_000);
     const importId = await auszug(giro.id, "2026-11-16", "2026-11-30", null, null);
@@ -176,11 +188,14 @@ describe.skipIf(!testDatabaseUrl)("Export der Liquidität (Postgres, #2539)", ()
     // Ein Kunde ohne Eingänge ändert nichts: beide Enden sind gleich, und die Spalte bleibt trotzdem gefüllt
     const gleich = await exportModul.liquiditaetExportDatei({ horizont: "4w", szenario: { kunde: crypto.randomUUID(), tage: 45 } }, "csv", heute);
     if (gleich.format !== "csv") throw new Error("CSV erwartet");
-    const gesamtGleich = gleich.csv
-      .split("\r\n")
-      .find((z) => z.startsWith("Gesamt;"))!
-      .split(";");
-    expect([gesamtGleich[4], gesamtGleich.at(-1)]).toEqual([csvDecimal(basis.ende), csvDecimal(basis.ende)]);
+    const zeilenGleich = gleich.csv.split("\r\n").map((z) => z.split(";"));
+    const verlaufGleich = zeilenGleich.slice(
+      zeilenGleich.findIndex(([erste]) => erste === "Woche") + 1,
+      zeilenGleich.findIndex(([erste]) => erste === "Gesamt") + 1,
+    );
+    const enden = [...basis.zeitraeume.map((z) => z.ende), basis.ende].map((cent) => csvDecimal(cent));
+    expect(verlaufGleich.map((z) => z[4])).toEqual(enden);
+    expect(verlaufGleich.map((z) => z.at(-1))).toEqual(enden);
   });
 
   it("Vorschau ohne Planposten: der Satz steht im Kopf", async () => {
