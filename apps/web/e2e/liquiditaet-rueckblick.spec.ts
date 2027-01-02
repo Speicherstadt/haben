@@ -77,6 +77,10 @@ test("Liquidität am Handy: der Rückblick steht ganz im Bild, jeder Betrag unte
   expect(await zelle.evaluate((td) => getComputedStyle(td, "::before").content)).toBe('"Abweichung"');
   const box = await zelle.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(HANDY.width);
+  // CSV und PDF stehen zusammen in einer Zeile, nicht eins neben den Feldern und eins allein darunter (#2539)
+  const kopf = page.locator(".page-head");
+  const oben = async (name: string) => (await kopf.getByRole("link", { name, exact: true }).boundingBox())!.y;
+  expect(await oben("CSV")).toBe(await oben("PDF"));
 });
 
 for (const modus of ["hell", "dunkel"]) {
