@@ -24,7 +24,6 @@ interface Zeile {
   abweichung: { betrag: number; prozent: number | null } | null;
   anteil: number | null;
   zumPlan?: string | null;
-  bewertung?: string | null;
   nochOffenImJahr?: number | null;
 }
 interface Antwort {
@@ -267,11 +266,13 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
       const a = await bwa({ zeitraum: "2026-10", vergleich: "plan", zeile: "instandhaltung" });
       expect(a).toMatchObject({ vergleich: { von: "2026-10-01", bezeichnung: "Plan Oktober 2026" }, hinweise: [], warum: null });
       expect(zeile(a, "erloese")).toMatchObject({
-        ...{ betrag: 2000, vergleich: 1500, abweichung: { betrag: 500, prozent: 33.33 }, zumPlan: "Über Plan", bewertung: "besser" },
+        ...{ betrag: 2000, vergleich: 1500, abweichung: { betrag: 500, prozent: 33.33 }, zumPlan: "Über Plan" },
         ...{ kumuliert: 2500, vergleichKumuliert: 15_000, nochOffenImJahr: 15_500 },
       });
-      expect(zeile(a, "instandhaltung")).toMatchObject({ betrag: 400, vergleich: 300, zumPlan: "Über Plan", bewertung: "schlechter" });
-      expect(zeile(a, "ergebnisOhneUst")).toMatchObject({ bezeichnung: "Ergebnis ohne Umsatzsteuer", betrag: 1600, vergleich: 1200, bewertung: "besser" });
+      expect(zeile(a, "instandhaltung")).toMatchObject({ betrag: 400, vergleich: 300, zumPlan: "Über Plan" });
+      expect(zeile(a, "ergebnisOhneUst")).toMatchObject({ bezeichnung: "Ergebnis ohne Umsatzsteuer", betrag: 1600, vergleich: 1200 });
+      // Die Bewertung des Ergebnisses steht nicht mehr als Text im Werkzeug, nur das Richtungswort.
+      for (const z of a.zeilen) expect(z).not.toHaveProperty("bewertung");
       expect(zeile(a, "umsatzsteuer")).toMatchObject({ betrag: 380, vergleich: null, abweichung: null, zumPlan: null, nochOffenImJahr: null });
       expect(a.planHerkunft).toEqual([{ herkunft: "Dauerbelege", bezeichnung: "Wartungsvertrag", betrag: 300 }]);
     });
@@ -493,7 +494,7 @@ describe.skipIf(!testDatabaseUrl)("MCP: BWA (Postgres, #1517)", () => {
     it("mit dem Plan: derselbe Plan in den Zeilen der Form 01", async () => {
       const a = await bwa({ zeitraum: "2026-10", vergleich: "plan", zeile: "umsatzerloese" });
       expect(zeile(a, "umsatzerloese")).toMatchObject({ betrag: 2000, vergleich: 1500, zumPlan: "Über Plan", nochOffenImJahr: 15_500 });
-      expect(zeile(a, "vorlaeufigesErgebnis")).toMatchObject({ betrag: 1600, vergleich: 1200, bewertung: "besser" });
+      expect(zeile(a, "vorlaeufigesErgebnis")).toMatchObject({ betrag: 1600, vergleich: 1200 });
       expect(a.planHerkunft).toEqual([{ herkunft: "Bisherige Buchungen 2025", bezeichnung: "", betrag: 1500 }]);
     });
 
