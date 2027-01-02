@@ -24,6 +24,7 @@ describe.skipIf(!testDatabaseUrl)("Rundungsbetrag beim Übernehmen (Postgres)", 
   let korrektur: typeof import("./fremdkorrektur-uebernommen.ts");
   let invoices: typeof import("./index.ts");
   let contacts: typeof import("../stammdaten/contacts.ts");
+  let bank: typeof import("../bank/index.ts");
   let sql: postgres.Sql;
   const actor = "test-user";
 
@@ -34,6 +35,7 @@ describe.skipIf(!testDatabaseUrl)("Rundungsbetrag beim Übernehmen (Postgres)", 
     korrektur = await import("./fremdkorrektur-uebernommen.ts");
     invoices = await import("./index.ts");
     contacts = await import("../stammdaten/contacts.ts");
+    bank = await import("../bank/index.ts");
   }, 60_000);
 
   afterAll(async () => {
@@ -77,6 +79,16 @@ describe.skipIf(!testDatabaseUrl)("Rundungsbetrag beim Übernehmen (Postgres)", 
         r.saldo,
       ]),
     );
+  /** Ein Zahlungseingang auf einem Testkonto */
+  async function eingang(amount: number) {
+    const [konto] = await sql`insert into bank_accounts (name, iban, purpose) values ('Geschäftskonto', 'DE89370400440532013000', 'geschaeft') returning id`;
+    const [imp] = await sql`insert into bank_imports (bank_account_id, filename, sha256, format, added, skipped)
+      values (${konto!.id}, 'eingang.csv', ${"e".repeat(64)}, 'swan', 1, 0) returning id`;
+    const [tx] = await sql`insert into bank_transactions (bank_account_id, import_id, booking_date, amount, counterparty_name, dedup_hash)
+      values (${konto!.id}, ${imp!.id}, '2026-10-16', ${amount}, 'Musterkunde GmbH', 'rundung') returning id`;
+    return tx!.id as string;
+  }
+
   const steuer = (id: string) => sql`select base::int, tax::int from invoice_taxes where invoice_id = ${id}`;
 
   it.each([
@@ -98,6 +110,22 @@ describe.skipIf(!testDatabaseUrl)("Rundungsbetrag beim Übernehmen (Postgres)", 
 
       await stornieren(await minderung("storno", "SHOP-118", ZEILEN, "0.01"));
       expect(await salden()).toEqual({});
+    },
+    60_000,
+  );
+
+  it.each([
+    ["SKR03", "ist", "1400"],
+    ["SKR04", "soll", "1200"],
+  ] as const)(
+    "%s, %s: der Zahlungseingang über 43,78 € gleicht die Rechnung ohne Rest aus",
+    async (kontenrahmen, versteuerung, forderung) => {
+      const contactId = await firma(kontenrahmen, versteuerung);
+      const { id } = await uebernehmen(contactId, await rechnung());
+      await bank.allocate(actor, { kind: "invoice", transactionId: await eingang(4378), invoiceId: id, amount: 4378 });
+
+      expect((await invoices.listInvoices("2026-12-01", id))[0]).toMatchObject({ open: 0 });
+      expect(await salden()).not.toHaveProperty(forderung);
     },
     60_000,
   );
