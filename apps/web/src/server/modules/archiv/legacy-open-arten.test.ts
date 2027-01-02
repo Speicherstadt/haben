@@ -195,6 +195,10 @@ describe("Anlagegut", () => {
     ["Reparatur Maschinen", 300_000, false],
     ["Pkw-Leasing", 300_000, false],
     ["Laufende Fahrzeug-Betriebskosten", 300_000, false],
+    ["Gewerbliche Schutzrechte", 300_000, true],
+    ["Patente", 300_000, true],
+    ["Patentanwalt", 300_000, false],
+    ["Patentgebühren", 300_000, false],
     ["Software und Lizenzen", 300_000, false],
     ["Bürobedarf", 300_000, false],
   ])("%s über %i Cent: %s", (name, net, erwartet) => {

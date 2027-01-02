@@ -35,6 +35,9 @@ export function anlagenKonten(kontenrahmen: Kontenrahmen): [string, EbilanzZiel]
     [anlagen.afaGwg, [`${DEPR}.lowValueAs`]],
     [anlagen.afaSammelposten, [`${DEPR}.lowValueAsCollItem`]],
     [anlagen.restbuchwert, [`${OC}.disposFixAss.bookValue.tan.other`]],
+    // Die Umbuchung des Verkaufs eines Schutzrechts beim Abschluss (docs/anlagen-abgang.md)
+    [anlagen.verkaufImmateriell.gewinn, [`${IS}.otherOpRevenue.disposFixAss.sale.intan`]],
+    [anlagen.verkaufImmateriell.verlust, [`${OC}.disposFixAss.sale.intan`]],
     ...Object.values(anlagen.verkauf).map((k): [string, EbilanzZiel] => [k, [`${IS}.otherOpRevenue.disposFixAss.sale.tan.other`]]),
     ...Object.values(anlagen.verkaufVerlust).map((k): [string, EbilanzZiel] => [k, [`${OC}.disposFixAss.sale.tan.other`]]),
   ];

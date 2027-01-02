@@ -16,6 +16,7 @@ describe.skipIf(!testDatabaseUrl)("Schutzrecht im Anlagenverzeichnis (Postgres, 
   let figuren: typeof import("../jahreserklaerung/euer-figuren.ts");
   let ebilanz: typeof import("../jahreserklaerung/ebilanz.ts");
   let stammdaten: typeof import("../stammdaten/index.ts");
+  let iab: typeof import("./iab.ts");
   let seq = 0;
 
   beforeAll(async () => {
@@ -27,6 +28,7 @@ describe.skipIf(!testDatabaseUrl)("Schutzrecht im Anlagenverzeichnis (Postgres, 
     figuren = await import("../jahreserklaerung/euer-figuren.ts");
     ebilanz = await import("../jahreserklaerung/ebilanz.ts");
     stammdaten = await import("../stammdaten/index.ts");
+    iab = await import("./iab.ts");
   }, 30_000);
   afterAll(async () => {
     await sql?.end();
@@ -133,5 +135,15 @@ describe.skipIf(!testDatabaseUrl)("Schutzrecht im Anlagenverzeichnis (Postgres, 
     await expect(assets.updateAsset(actor, asset.id, { name: "Testmarke", specialDepreciation: [{ year: 2026, amount: 1_000 }] })).rejects.toThrow(
       "bewegliche Wirtschaftsgüter",
     );
+  });
+
+  it("lässt eine Anlage mit IAB-Zuordnung nicht zum Schutzrecht werden (§ 7g Abs. 1 EStG)", async () => {
+    await reset("SKR03", "ist");
+    const { openingDate: _tag, openingBookValue: _wert, ...neu } = { ...uebernahme, kind: "sonstiges" as const, acquisitionDate: "2026-01-10" };
+    const ohneEroeffnung = neu as unknown as typeof uebernahme;
+    const asset = await assets.createAsset(actor, ohneEroeffnung);
+    const abzug = await iab.iabErfassen(actor, { jahr: 2025, betrag: 100_000, art: "altbestand" });
+    await iab.iabZuordnen(actor, asset.id, { iabId: abzug.id, hinzurechnung: 100_000, herabsetzung: 100_000, nutzungBestaetigt: true });
+    await expect(assets.updateAsset(actor, asset.id, { name: "Testmarke", kind: "schutzrecht" })).rejects.toThrow("bewegliche Wirtschaftsgüter");
   });
 });

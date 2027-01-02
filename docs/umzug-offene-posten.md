@@ -82,7 +82,7 @@ So erkennt Haben Privates, Darlehen, Steuern vom Einkommen und Anlagegüter:
 - **Anlagegut nach dem Namen:** „Maschinen“ oder „Pkw“ sperren erst über 800 € netto je Position, bis dahin ist der Betrag meist sofort abziehbar ([§ 6 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__6.html)).
 
     Grundstücke, Gebäude, Beteiligungen, Wertpapiere, Firmenwert und Sammelposten sperren immer, ebenso jede Gutschrift zu einem Anlagegut.
-- **Keine Anlagenart in Haben** gibt es für Gebäude, Grund und Boden, Beteiligungen und immaterielle Güter außer Software ([Grenzen](anlagen.md#grenzen)).
+- **Keine Anlagenart in Haben** gibt es für Gebäude, Grund und Boden, Beteiligungen und immaterielle Güter außer Software und gewerblichen Schutzrechten ([Grenzen](anlagen.md#grenzen)).
 
 Außerdem lehnt Haben ab, wenn die Rechnungsnummer in Haben schon vergeben ist, wenn sich die Steuer aus den Positionen nicht centgenau nachbilden lässt ([Netto- oder Bruttopreise](rechnungen-gliederung.md#nettopreise-oder-bruttopreise)) oder wenn die Datei schon als Beleg in Haben liegt (dann bezahlst du dort).
 

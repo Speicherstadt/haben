@@ -100,7 +100,8 @@ export interface AssetRow {
 
 const KIND_PATTERNS: [RegExp, AssetKind][] = [
   // Zuerst: „Patent für eine Maschine“ ist ein Schutzrecht, keine Ausstattung
-  [/schutzrecht|(^|\s)marke(n|nrecht)?($|\s)|patent|gebrauchsmuster|eingetragenes design/, "schutzrecht"],
+  // „Marke“ nur allein: In „Marke VW Pkw“ ist der Hersteller gemeint
+  [/schutzrecht|^marken?$|(wort|bild)-?marke|marken(recht|zeichen)|(^|[\s-])patente?($|\s)|gebrauchsmuster|eingetragenes design/, "schutzrecht"],
   // Vor „sonstig“ und „fahrzeug“: „Sonstige Transportmittel“ ist eine eigene Art (#312); ein Transporter bleibt ein Fahrzeug
   [/^transport$|transportmittel|anhänger|anhaenger|lastenrad/, "transport"],
   [/^kfz$|fahrzeug|pkw|lkw|auto|motorrad|transporter/, "kfz"],

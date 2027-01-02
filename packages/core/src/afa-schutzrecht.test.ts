@@ -24,6 +24,12 @@ describe.each([
     expect(euerZuordnung(kr, konten.restbuchwert)).toBe("restbuchwert");
   });
 
+  it("ordnet Verkaufserlöse immaterieller Güter in der E-Bilanz ein", () => {
+    const [gewinn, verlust] = kr === "SKR03" ? ["8837", "8817"] : ["4850", "6890"];
+    expect(EBILANZ_KONTEN[kr][gewinn!]).toEqual(["is.netIncome.regular.operatingTC.otherOpRevenue.disposFixAss.sale.intan"]);
+    expect(EBILANZ_KONTEN[kr][verlust!]).toEqual(["is.netIncome.regular.operatingTC.otherCost.disposFixAss.sale.intan"]);
+  });
+
   it("steht in der E-Bilanz bei den immateriellen Werten", () => {
     expect(EBILANZ_KONTEN[kr][konten.anlage]).toEqual(["bs.ass.fixAss.intan.concessionBrands.tradeMarks"]);
     expect(EBILANZ_KONTEN[kr][konten.afa]).toEqual(["is.netIncome.regular.operatingTC.deprAmort.fixAss.otherIntan"]);

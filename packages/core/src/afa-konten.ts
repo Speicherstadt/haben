@@ -29,6 +29,7 @@ export const ASSET_ACCOUNTS = {
     // bucht Haben) bzw. Buchverlust (DATEV-Kontenrahmen 2026); 19 % USt, steuerfrei § 4 Nr. 1a bzw. 1b UStG, sonst ohne USt
     verkauf: { ust19: "8820", ausfuhr: "8827", igLieferung: "8828", sonstige: "8829" },
     verkaufVerlust: { ust19: "8801", ausfuhr: "8807", igLieferung: "8808", sonstige: "8800" },
+    verkaufImmateriell: { gewinn: "8837", verlust: "8817" },
   },
   SKR04: {
     // DATEV-Kontenrahmen SKR04 2026: 0560 „Sonstige Transportmittel“ neben 0520 Pkw und 0540 Lkw
@@ -50,11 +51,14 @@ export const ASSET_ACCOUNTS = {
     entnahme: { mitUstGewinn: "4845", mitUstVerlust: "6885", ohneUstGewinn: "4849", ohneUstVerlust: "6889" },
     verkauf: { ust19: "4845", ausfuhr: "4844", igLieferung: "4848", sonstige: "4849" },
     verkaufVerlust: { ust19: "6885", ausfuhr: "6884", igLieferung: "6888", sonstige: "6889" },
+    verkaufImmateriell: { gewinn: "4850", verlust: "6890" },
   },
 } as const;
 
 export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> = {
   SKR03: {
+    "8837": "Erlöse aus Verkäufen immaterieller Vermögensgegenstände (bei Buchgewinn)",
+    "8817": "Erlöse aus Verkäufen immaterieller Vermögensgegenstände (bei Buchverlust)",
     "0020": "Gewerbliche Schutzrechte",
     "2311": "Anlagenabgänge immaterielle Vermögensgegenstände (Restbuchwert bei Buchverlust)",
     "4822": "Abschreibungen auf immaterielle Vermögensgegenstände",
@@ -84,6 +88,8 @@ export const ASSET_ACCOUNT_NAMES: Record<Kontenrahmen, Record<string, string>> =
     "8829": "Erlöse aus Verkäufen Sachanlagevermögen (bei Buchgewinn)",
   },
   SKR04: {
+    "4850": "Erlöse aus Verkäufen immaterieller Vermögensgegenstände (bei Buchgewinn)",
+    "6890": "Erlöse aus Verkäufen immaterieller Vermögensgegenstände (bei Buchverlust)",
     "0120": "Gewerbliche Schutzrechte",
     "6200": "Abschreibungen auf immaterielle Vermögensgegenstände",
     "6896": "Anlagenabgänge immaterielle Vermögensgegenstände (Restbuchwert bei Buchverlust)",
