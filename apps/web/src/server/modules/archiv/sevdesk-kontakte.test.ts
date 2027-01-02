@@ -342,6 +342,17 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Kontaktwege, Skonto und IBAN der Kon
     expect(await run()).toEqual([]);
   });
 
+  it("nennt ein in Haben geleertes Skonto nicht, wenn das Zahlungsziel aus sevDesk kürzer ist (#2585)", async () => {
+    // Stand vor #2585: Skonto übernommen, Zahlungsziel nicht; danach das Skonto in Haben auf „wie in den Einstellungen“ gestellt
+    await sql`insert into contacts (name, sevdesk_id, skonto) values ('Leerskonto GmbH', '2620', '[{"days":14,"percent":200}]'::jsonb)`;
+    await sql`update contacts set skonto = null where sevdesk_id = '2620'`;
+    contacts = [mitZiel("2620", "Leerskonto GmbH", "10", skonto14)];
+    ways = [];
+    const messages = await run();
+    expect(await contact("Leerskonto GmbH")).toMatchObject({ payment_term_days: 10, skonto: null });
+    expect(messages).toEqual([]);
+  });
+
   it("nimmt höchstens fünf Einträge je Art und nennt die übrigen", async () => {
     contacts = [{ id: "75", name: "Vielpost AG", category: { id: "3" } }];
     ways = [1, 2, 3, 4, 5, 6].map((n) => way("75", "PHONE", `030 ${n}`, "2"));

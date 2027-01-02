@@ -158,11 +158,12 @@ function paymentTerms(
   const newTerm = neverFilled("payment_term_days") ? details.zahlungsziel : null;
   const termProblem = newTerm !== null && contact.skonto ? skontoProblem(contact.skonto, newTerm) : null;
   const term = termProblem ? contact.paymentTermDays : (newTerm ?? contact.paymentTermDays);
-  const discountProblem = details.skonto && term !== null ? skontoProblem([details.skonto], term) : null;
+  const newDiscount = neverFilled("skonto") ? details.skonto : null;
+  const discountProblem = newDiscount && term !== null ? skontoProblem([newDiscount], term) : null;
   return {
     values: {
       ...(newTerm !== null && !termProblem ? { paymentTermDays: newTerm } : {}),
-      ...(details.skonto && !discountProblem && neverFilled("skonto") ? { skonto: [details.skonto] } : {}),
+      ...(newDiscount && !discountProblem ? { skonto: [newDiscount] } : {}),
     },
     problems: {
       ...(termProblem ? { zahlungsziel: onlyArchived("Zahlungsziel", termProblem) } : {}),
