@@ -220,9 +220,11 @@ describe("OpenAI-kompatibel: geschätzte Tokens", () => {
       kopf.writeUIntLE(hoehe - 1, 27, 3);
       return new Uint8Array(kopf);
     };
-    const [gross, klein] = [await anfrage("gpt-5.6-terra", webp(4_032, 3_024), "webp"), await anfrage("gpt-5.6-terra", webp(1, 1), "webp")];
-    expect(gross.tokens - klein.tokens).toBeGreaterThanOrEqual(14_364);
-    expect(gross.tokens - klein.tokens).toBeLessThan(1.5 * 14_364);
+    const [gross, klein] = [await senden("gpt-5.6-terra", webp(4_032, 3_024), "webp"), await senden("gpt-5.6-terra", webp(1, 1), "webp")];
+    const bild = gross.tor.mock.calls[0]![0]! - klein.tor.mock.calls[0]![0]!;
+    expect(bild).toBeGreaterThanOrEqual(14_364);
+    expect(bild).toBeLessThan(1.5 * 14_364);
+    expect(gross.body(0)).toContain("data:image/webp;base64,");
   });
 
   it("neueres GPT rechnet mit der größten Seite, auch wenn ein schmaler Bon davor liegt", () => {

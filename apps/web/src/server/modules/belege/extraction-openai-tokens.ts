@@ -24,10 +24,10 @@ const GPT = { charsPerToken: 2, answer: 5_000 };
 const GPT_TOKENS_PER_PIXEL = 1.3 / (32 * 32);
 /**
  * Auf so viele Felder verkleinert das Modell ein Bild, wenn die Anfrage wie hier kein `detail` nennt (gleiche Quelle). Ab
- * GPT-5.6 verkleinert es nicht mehr und lehnt größere Bilder ab; für GPT-6 nennt die Quelle nur gpt-6-astra.
+ * GPT-5.6 verkleinert es nicht mehr und lehnt größere Bilder ab; für GPT-6 nennen die Größenregeln nur gpt-6-astra.
  */
 const GPT_MAX_PATCHES: readonly (readonly [RegExp, number])[] = [
-  // Auf 2.048 Pixel je Seite
+  // Längere Kante höchstens 2.048 Pixel, also höchstens 64 × 64 Felder
   [/\bgpt-5\.[23]/i, 4_096],
   [/\bgpt-5\.4/i, 2_500],
   [/\bgpt-5\.5/i, 10_000],
