@@ -78,7 +78,7 @@ Ohne Skript lädst du die Belege in FastBill selbst herunter (bei Ausgaben über
 
 Eine Gutschrift gilt nur als Storno, wenn sie eine stornierte Rechnung voll aufhebt.
 
-Ist eine Rechnung storniert, aber hebt keine Gutschrift sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich zeigt „Keine Rechnung mit Teilstorno zu prüfen“: Gleiche sie mit FastBill ab.
+Ist eine Rechnung storniert und gibt es dazu Gutschriften, hebt aber keine davon sie voll auf, übernimmt Haben sie mit vollem Betrag als „teilstorniert“, und der Abgleich zeigt „Keine Rechnung mit Teilstorno zu prüfen“: Gleiche sie mit FastBill ab.
 
 **Zahlungen:** Die Einzelzahlungen einer Rechnung kommen mit. Ausgaben nennen nur ein Zahlungsdatum und gelten an diesem Tag als voll bezahlt. Wie Zahlungen im Abgleich zählen, steht unter [Umsatzsteuer je Monat](umzug-abgleich.md#umsatzsteuer-je-monat).
 

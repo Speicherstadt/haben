@@ -15,6 +15,14 @@ import { legacyTakeoverCutoff } from "./altbestand-stichtag.ts";
 import { taxTypeOf } from "./altbestand-steuerart.ts";
 import { turnoverRange, unknownTurnover, type GesamtumsatzItem } from "./gesamtumsatz-quellen.ts";
 
+/**
+ * Nennt FastBill zu einem Beleg irgendeine Zahlung? Aus der Originalantwort, denn beim Storno übernimmt der Umzug PAID_DATE
+ * und Einzelzahlungen ohne lesbares Datum nicht in den Zahlungsstand (mapFbInvoice).
+ */
+const fastbillPaid = sql<boolean>`coalesce(lexoffice_vouchers.raw->>'PAID_DATE', '') ~ '[1-9]'
+  or lower(coalesce(lexoffice_vouchers.raw->>'STATE', '')) = 'paid'
+  or coalesce(lexoffice_vouchers.raw->'PAYMENTS', '[]') not in ('[]', 'null')`;
+
 /** Nur die ausdrücklich gespeicherte Steuerart, nie Konto, Rechnungstext oder Kundenland. */
 export function legacyTurnoverClassification(taxType: string | null): TurnoverClassification | null {
   switch (taxType) {
@@ -42,7 +50,11 @@ async function archiveRows(q: Db | Tx) {
   return q
     .select({
       id: v.id,
+      lexofficeId: v.lexofficeId,
       source: v.source,
+      fastbillPaid,
+      fastbillReference: sql<string | null>`lexoffice_vouchers.raw->>'REFERENCED_INVOICE_ID'`,
+      type: v.type,
       status: effectiveStatus("lexoffice_vouchers"),
       number: v.number,
       date: v.date,
@@ -129,6 +141,32 @@ function legacyItems(v: Voucher, year: number, cutoff: string | undefined): Gesa
   });
 }
 
+/**
+ * Stornierte FastBill-Rechnungen und ihre Stornorechnungen, zu denen nie Geld floss: kein vereinnahmtes Entgelt (§ 19 Abs. 2
+ * UStG). Nur das Paar zählt: War die Rechnung bezahlt, nennt FastBill den Tag der Erstattung nicht, und auch die
+ * Stornorechnung bleibt ungeklärt. Wie bei `STORNO_PAIRS` (sevDesk) nur der volle Betrag und nur bei genau einer Gutschrift zur
+ * Rechnung, gleich welchen Stands: Sonst könnte das Geld an der anderen hängen. Das Vorzeichen schließt Gutschriften als
+ * Original aus.
+ */
+function unpaidFastbillCancellations(rows: Voucher[]): Set<string> {
+  const fastbill = rows.filter((v) => v.source === "fastbill");
+  const originals = new Map(fastbill.map((v) => [v.lexofficeId, v]));
+  // Die einzige Gutschrift je Rechnung; null bei mehreren
+  const credits = new Map<string, Voucher | null>();
+  for (const v of fastbill.filter((v) => v.type === "creditnote")) {
+    const originalId = `fastbill/invoice/${v.fastbillReference}`;
+    credits.set(originalId, credits.has(originalId) ? null : v);
+  }
+  const unpaid = (v: Voucher) => v.status === "voided" && !v.fastbillPaid;
+  return new Set(
+    [...credits].flatMap(([originalId, storno]) => {
+      const original = originals.get(originalId);
+      if (!original || !storno || storno.gross !== -original.gross) return [];
+      return unpaid(original) && unpaid(storno) ? [original.id, storno.id] : [];
+    }),
+  );
+}
+
 /** Archivzahlungen bis zum bestätigten Übernahmestichtag, danach Zahlungen aus den nativen Nebenbüchern. */
 export async function legacyTurnoverItems(year: number, q: Db | Tx): Promise<GesamtumsatzItem[]> {
   const [rows, takenOver] = await Promise.all([
@@ -137,7 +175,8 @@ export async function legacyTurnoverItems(year: number, q: Db | Tx): Promise<Ges
   ]);
   const ids = new Set(takenOver.map((v) => v.id));
   const cutoff = ids.size ? await legacyTakeoverCutoff(undefined, q) : null;
-  return rows.flatMap((v) => legacyItems(v, year, ids.has(v.id) ? cutoff?.date : undefined));
+  const cancelled = unpaidFastbillCancellations(rows);
+  return rows.filter((v) => !cancelled.has(v.id)).flatMap((v) => legacyItems(v, year, ids.has(v.id) ? cutoff?.date : undefined));
 }
 
 /** Übernommene §-4-/Auslandsfälle dürfen durch die frühere pauschale „regulaer“-Übernahme nicht geklärt erscheinen. */
