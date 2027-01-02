@@ -63,11 +63,20 @@ describe.skipIf(!testDatabaseUrl)("Gesamtumsatz: stornierte Rechnungen aus FastB
     expect(await read.gesamtumsatzForYear(year)).toMatchObject({ included: 0, complete: true, items: [] });
   });
 
+  it("lässt das Paar auch weg, wenn FastBill PAYMENTS als null liefert", async () => {
+    await archive([
+      { ...RECHNUNG, PAYMENTS: null },
+      { ...STORNO, PAYMENTS: null },
+    ]);
+    expect(await unclear(2026)).toEqual([]);
+  });
+
   it.each<[string, FbInvoice[], string[]]>([
     ["mit Einzelzahlung", [{ ...RECHNUNG, PAYMENTS: [ZAHLUNG] }, STORNO], ["G1"]],
     ["mit Zahlung ohne lesbares Datum", [{ ...RECHNUNG, PAYMENTS: [{ ...ZAHLUNG, DATE: "" }] }, STORNO], ["G1", "R1"]],
     ["nur mit PAID_DATE", [{ ...RECHNUNG, PAID_DATE: "2025-03-10 00:00:00" }, STORNO], ["G1", "R1"]],
     ["nur mit STATE paid", [{ ...RECHNUNG, STATE: "paid" }, STORNO], ["G1", "R1"]],
+    ["nur mit STATE PAID in Großschreibung", [{ ...RECHNUNG, STATE: "PAID" }, STORNO], ["G1", "R1"]],
     ["mit erstatteter Stornorechnung", [RECHNUNG, { ...STORNO, PAID_DATE: "2025-04-10 00:00:00" }], ["G1", "R1"]],
     ["ohne Stornorechnung", [RECHNUNG], ["R1"]],
   ])("hält ein Storno %s im Folgejahr ungeklärt", async (_, invoices, labels) => {
