@@ -43,7 +43,7 @@ export const RECURRING_FELDER: Record<RecurringAbschnitt, RegExp> = {
   steuer: /^(tax|taxTreatment|taxDetails|exemption\w*|propertyRetention|arbeitskosten\w*)$/,
   bezug: new RegExp(`^(${REFERENZ_FELDER.join("|")})$`),
   format: /^format$/,
-  termin: /^(mode|sendByMail|active)$/,
+  termin: /^(mode|sendByMail|separateInvoice|active)$/,
   laufzeit: LAUFZEIT_FELDER,
   // Die Anhänge haben kein Feld im Formular: Sie sind mit der Auswahl gespeichert, ihre Fehler stehen bei ihnen
   anhaenge: /^$/,
@@ -177,7 +177,20 @@ export function RecurringAbschnitte(
             )}
           </Field>
         </Raster>
-        <VorlageAktiv checked={v.active} onChange={(active) => set({ active })} />
+        <TerminHaken
+          name="separateInvoice"
+          label="Immer als eigene Rechnung"
+          hint="Ausgeschaltet kommen passende Vorlagen desselben Kunden mit demselben Termin auf eine Rechnung."
+          checked={v.separateInvoice}
+          onChange={(separateInvoice) => set({ separateInvoice })}
+        />
+        <TerminHaken
+          name="active"
+          label="Vorlage aktiv"
+          hint="Ausgeschaltet entstehen keine neuen Rechnungen."
+          checked={v.active}
+          onChange={(active) => set({ active })}
+        />
       </EinklappAbschnitt>
       <EinklappAbschnitt titel={LAUFZEIT_TITEL} kurz={laufzeitKurz(v.laufzeit)} ebene={2} {...abschnitt("laufzeit")}>
         <VertragslaufzeitFelder value={v.laufzeit} onChange={(laufzeit) => set({ laufzeit })} error={error} />
@@ -206,10 +219,10 @@ export function RecurringAbschnitte(
 
 const Raster = ({ children }: { children: ReactNode }) => <div className="form-grid">{children}</div>;
 
-/** „Als Entwurf anlegen“, „Festschreiben und per E-Mail senden, inaktiv“; „inaktiv“ wie das Merkmal in der Liste */
-export function terminKurz(v: Pick<FormState, "mode" | "sendByMail" | "active">): string {
+/** „Als Entwurf anlegen“, „Sofort festschreiben, eigene Rechnung, inaktiv“; „inaktiv“ wie das Merkmal in der Liste */
+export function terminKurz(v: Pick<FormState, "mode" | "sendByMail" | "separateInvoice" | "active">): string {
   const was = AM_TERMIN.find((wahl) => wahl.value === amTermin(v))!.label;
-  return v.active ? was : `${was}, inaktiv`;
+  return [was, v.separateInvoice && "eigene Rechnung", !v.active && "inaktiv"].filter(Boolean).join(", ");
 }
 
 /** Unter „Neue Rechnung“: Was Haben selbst festschreibt, sieht vorher niemand mehr, auch keine offene Frage zum Privatkunden (#3656) */
@@ -222,15 +235,17 @@ export function terminHinweis(v: Pick<FormState, "mode" | "sendByMail">, euKunde
   return saetze.length > 0 ? saetze.join(" ") : undefined;
 }
 
-function VorlageAktiv({ checked, onChange }: { checked: boolean; onChange: (active: boolean) => void }) {
+function TerminHaken(props: { name: string; label: string; hint: string; checked: boolean; onChange: (an: boolean) => void }) {
+  const { name, label, hint, checked, onChange } = props;
+  const hintId = `serie-${name}-hinweis`;
   return (
     <div className="checkbox-hinted">
       <label className="checkbox">
-        <input type="checkbox" name="active" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="serie-aktiv-hinweis" />
-        Vorlage aktiv
+        <input type="checkbox" name={name} checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={hintId} />
+        {label}
       </label>
-      <span id="serie-aktiv-hinweis" className="field-hint">
-        Ausgeschaltet entstehen keine neuen Rechnungen.
+      <span id={hintId} className="field-hint">
+        {hint}
       </span>
     </div>
   );

@@ -5055,6 +5055,13 @@
       "when": 1798841612701,
       "tag": "0721_fremdrechnung_ruecknahme_trigger",
       "breakpoints": true
+    },
+    {
+      "idx": 722,
+      "version": "7",
+      "when": 1798895945662,
+      "tag": "0722_vorlage_eigene_rechnung",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ const werte = (patch: Partial<RecurringValues> = {}): RecurringValues => ({
   ...{ name: "Wartung", active: true, contactId: "kunde-1", format: "zugferd", paymentTermDays: 14, intro: "Hallo {ansprechpartner}", note: "" },
   ...{ propertyRetention: false, groupedNumbering: false, taxTreatment: "regulaer", taxDetails: null, exemptionReason: "", priceMode: "netto" },
   ...{ lines: [], recurrence: "P1M", nextDate: "2026-12-31", anchorDay: 31, endDate: null, servicePeriod: "laufend", mode: "entwurf" },
-  ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
+  ...{ sendByMail: false, separateInvoice: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
   ...referenzWerte({}),
   laufzeit: { minTermEnd: null, renewalMonths: null, noticePeriod: null },
   ...patch,

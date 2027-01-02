@@ -48,7 +48,7 @@ Der Editor ist aufgebaut wie der für Rechnungen.
 - **Sofort festschreiben:** Nummer, PDF, E-Rechnung und Buchung.
 - **Festschreiben und per E-Mail senden** schickt sie dazu an den Kunden ([Versand](rechnungen-versenden.md#per-e-mail-versenden)).
 
-Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen.
+Mit **Immer als eigene Rechnung** kommt die Vorlage nie [mit anderen auf eine Rechnung](#vorlagen-mit-demselben-termin). Ohne Häkchen bei **Vorlage aktiv** entstehen keine Rechnungen.
 
 ## Weitere Angaben
 
@@ -139,7 +139,9 @@ Klappt die gemeinsame Rechnung nicht:
 - **Fehler:** Scheitert das Anlegen der gemeinsamen Rechnung, etwa wegen einer archivierten Kostenstelle in einer der Vorlagen, entsteht für diesen Termin jede für sich. Die betroffene Vorlage zeigt den Fehler.
 - **Zu groß:** Passen die Vorlagen nicht zusammen auf eine Rechnung (zu viele Positionen oder Anhänge, zu langer Text), bekommt eine Vorlage, die nicht mehr passt, eine eigene.
 
-Sollen zwei Vorlagen getrennt bleiben, gib ihnen etwa verschiedene Termine.
+### Vorlagen getrennt abrechnen
+
+Hake an der Vorlage unter **Am Termin** **Immer als eigene Rechnung** an, etwa wenn du je Projekt abrechnest. Sie ergibt dann an jedem Termin eine eigene Rechnung, die übrigen Vorlagen des Kunden kommen weiter zusammen.
 
 **Nächste Rechnung** und **Vorschau** an der Vorlage zeigen nur deren eigene Positionen.
 

@@ -106,6 +106,8 @@ Ein ungültiges Intervall lehnt Haben mit `400` ab. Ohne `paymentTermDays` gilt 
 
 `servicePeriod` wählt den [Leistungszeitraum](rechnungen-wiederkehrend.md#wiederkehrende-rechnungen): `laufend` (Vorgabe), `ab`, `folgend`, `vorher`, `vortag`, `bis` oder `keiner`.
 
+Mit `separateInvoice: true` entsteht aus der Vorlage [immer eine eigene Rechnung](rechnungen-wiederkehrend.md#vorlagen-getrennt-abrechnen), Vorgabe ist `false`. `PATCH` ändert das Feld, `GET` liefert es mit.
+
 Die Antwort `201 Created` enthält die ID und unter `url` den Link zur Vorlage. Öffne die pausierte Vorlage in Haben, prüfe die Daten und aktiviere sie dort. Nach der Aktivierung legt Haben zu jedem Termin einen Rechnungsentwurf an.
 
 `PATCH /rechnungen/wiederkehrend/{id}` ändert eine pausierte Vorlage. Sende die Felder, die du ändern willst, etwa `{"name":"Neuer Name"}`. `lines` ersetzt alle Positionen und nimmt wie beim Anlegen `customFields` zu [Pflichtfeldern](rechnungen-artikel.md#pflichtfelder), `"endDate": null` entfernt das Enddatum.

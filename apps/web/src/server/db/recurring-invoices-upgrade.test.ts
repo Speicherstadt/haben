@@ -61,6 +61,8 @@ describe.skipIf(!testDatabaseUrl)("Upgrade für freie Rechnungsintervalle (Postg
         "notice_period",
         "notice_done_for",
         "quote_id",
+        // mit Standardwert, unten geprüft (#4542)
+        "separate_invoice",
         ...REFERENZEN,
       ];
       const invoices = () => sql`select to_jsonb(r) - ${spaeter}::text[] as row from recurring_invoices r order by id`;
@@ -71,6 +73,7 @@ describe.skipIf(!testDatabaseUrl)("Upgrade für freie Rechnungsintervalle (Postg
       const originalDocumentsConstraint = await documentsConstraint();
       await migrate(database, { migrationsFolder: MIGRATIONS });
       expect(await invoices()).toEqual(originalRows);
+      expect(await sql`select distinct separate_invoice from recurring_invoices`).toEqual([{ separate_invoice: false }]);
       expect(await audit()).toEqual(originalAudit);
       expect(await documentsConstraint()).toEqual(originalDocumentsConstraint);
 

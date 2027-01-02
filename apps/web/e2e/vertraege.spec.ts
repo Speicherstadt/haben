@@ -12,7 +12,8 @@ import { gehe, mitServerAufrufen, warteAufSeite } from "./warten.ts";
  * Auswertungen › Verträge (#3887): der Dauerbeleg Miete aus dem Grundbestand und eine eigene wiederkehrende Rechnung, die
  * bald endet, bis zur Vorlage und wieder weg, wenn sie inaktiv ist; dazu die Ansicht am Handy. Andere Dateien legen nebenher
  * Vorlagen an, deshalb stehen hier keine Summen: Die prüfen packages/core/src/vertraege.test.ts und
- * auswertungen/vertraege.test.ts, den Filter nach Markenprofil markenprofile.spec.ts.
+ * auswertungen/vertraege.test.ts, den Filter nach Markenprofil markenprofile.spec.ts. Dazu an der Vorlage „Immer als eigene
+ * Rechnung“ (#4542); was der Lauf daraus macht, prüft rechnungen/recurring-merge.test.ts.
  */
 
 test.use({ storageState: SESSION });
@@ -161,6 +162,24 @@ test("Laufzeit und Kündigung (#4050): an der Vorlage eintragen, unter Fristen g
     await expect(letzte).toHaveValue(ende);
     await gehe(page, "/fristen");
     await expect(page.locator("main")).not.toContainText(name);
+  } finally {
+    await vorlageLoeschen(page, url);
+  }
+});
+
+test("Immer als eigene Rechnung (#4542): an der Vorlage ab Werk aus, nach dem Anhaken gespeichert und im Kopf des Abschnitts genannt", async ({ page }) => {
+  const url = await vorlageAnlegen(page, { name: "Projekt mit eigener Rechnung", preis: "120,00", naechste: inTagen(20) });
+  try {
+    const termin = await editorAbschnittOeffnen(page, "Am Termin");
+    const haken = termin.getByRole("checkbox", { name: "Immer als eigene Rechnung", exact: true });
+    await expect(haken).not.toBeChecked();
+    await expect(haken).toHaveAccessibleDescription(/auf eine Rechnung/);
+    await haken.check();
+    await mitServerAufrufen(page, () => page.getByRole("button", { name: "Speichern", exact: true }).click());
+    await gehe(page, url);
+    await expect(termin).toContainText("Als Entwurf anlegen, eigene Rechnung");
+    await editorAbschnittOeffnen(page, "Am Termin");
+    await expect(haken).toBeChecked();
   } finally {
     await vorlageLoeschen(page, url);
   }

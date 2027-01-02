@@ -1,0 +1,1 @@
+ALTER TABLE "recurring_invoices" ADD COLUMN "separate_invoice" boolean DEFAULT false NOT NULL;

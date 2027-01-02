@@ -49,6 +49,10 @@ export const recurringInputSchema = z.object({
   mode: z.enum(["entwurf", "festschreiben"]),
   /** Nur mit festschreiben wirksam */
   sendByMail: z.boolean().default(false),
+  separateInvoice: z
+    .boolean()
+    .default(false)
+    .describe("true = immer als eigene Rechnung; false = mit passenden Vorlagen desselben Kunden zum selben Termin auf einer Rechnung"),
   /** Überweisung oder Lastschrift (#445); fehlt = Überweisung */
   paymentMethod: z.enum(PAYMENT_METHODS).default("ueberweisung"),
   /** Markenprofil der Rechnungen (#245); null = das des Kunden, sonst das Standardprofil. Die REST-API setzt es nicht */
@@ -78,6 +82,7 @@ export const recurringPatchSchema = recurringInputSchema
     taxDetails: recurringInputSchema.shape.taxDetails.removeDefault(),
     priceMode: recurringInputSchema.shape.priceMode.removeDefault(),
     paymentMethod: recurringInputSchema.shape.paymentMethod.removeDefault(),
+    separateInvoice: recurringInputSchema.shape.separateInvoice.removeDefault(),
     ...referenzenOhneVorgabe,
   })
   .partial()

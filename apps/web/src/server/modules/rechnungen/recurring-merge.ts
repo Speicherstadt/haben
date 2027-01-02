@@ -8,7 +8,7 @@ import type { RecurringInvoice } from "./recurring.ts";
 
 /**
  * Vorlagen desselben Kunden mit demselben Termin ergeben eine Rechnung (#2462), wenn alles gleich ist, was eine Rechnung
- * nur einmal hat. Ob sie Entwurf bleibt und ob sie versendet wird, entscheidet der Lauf (recurring-run.ts).
+ * nur einmal hat, und keine „Immer als eigene Rechnung“ verlangt (#4542). Ob sie Entwurf bleibt und ob sie versendet wird, entscheidet der Lauf (recurring-run.ts).
  */
 
 /** Eine Vorlage mit ihrer Rechnung zum Termin, wie sie allein entstünde */
@@ -28,8 +28,10 @@ const leistungstag = ({ issueDate, serviceFrom, serviceTo }: Teil["rechnung"]) =
  * das Ende ihres Zeitraums, und bei Soll-Versteuerung bestimmt er, wann die Umsatzsteuer aller Positionen entsteht
  * (§ 13 Abs. 1 Nr. 1 Buchst. a UStG). Endet die Jahresvorlage erst in elf Monaten, rutschte der Monat mit.
  */
-export function zusammenSchluessel({ rechnung: r }: Teil): string {
+export function zusammenSchluessel({ vorlage, rechnung: r }: Teil): string {
   return JSON.stringify([
+    // Die eigene id teilt keine andere Vorlage
+    vorlage.separateInvoice ? vorlage.id : null,
     r.contactId,
     r.contactPersonId,
     r.paymentMethod,

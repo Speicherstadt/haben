@@ -7466,6 +7466,8 @@ export const recurringInvoices = pgTable(
     paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }).notNull().default("ueberweisung"),
     /** Nur mit festschreiben: die Rechnung gleich per E-Mail an den Kunden schicken */
     sendByMail: boolean("send_by_mail").notNull().default(false),
+    /** Nie mit anderen Vorlagen auf eine Rechnung (#4542); sonst fasst der Lauf passende zusammen (#2462) */
+    separateInvoice: boolean("separate_invoice").notNull().default(false),
     /** Angebot, aus dessen laufenden Positionen die Vorlage entstanden ist (#4218); je Angebot höchstens eine */
     quoteId: uuid("quote_id")
       .unique()

@@ -244,6 +244,17 @@ describe.skipIf(!testDatabaseUrl)("REST-API für wiederkehrende Vorlagen (#1899,
     expect((await rechnungen.getRecurring(id))?.recurring.servicePeriod).toBe("vortag");
   });
 
+  it("schreibt, ändert und liest „Immer als eigene Rechnung“, ein PATCH anderer Felder lässt es stehen (#4542)", async () => {
+    const lesen = async (id: string) => (await (await call(readToken, "GET", path(id))).json()).separateInvoice;
+    expect(await lesen(await create())).toBe(false);
+    const id = await create({ separateInvoice: true });
+    expect(await lesen(id)).toBe(true);
+    expect((await call(editToken, "PATCH", path(id), { name: "Neuer Name" })).status).toBe(200);
+    expect(await lesen(id)).toBe(true);
+    expect((await call(editToken, "PATCH", path(id), { separateInvoice: false })).status).toBe(200);
+    expect(await lesen(id)).toBe(false);
+  });
+
   it("nimmt den folgenden Zeitraum an und liest ihn zurück", async () => {
     const id = await create({ nextDate: "2026-12-17", servicePeriod: "folgend" });
     expect(await (await call(readToken, "GET", path(id))).json()).toMatchObject({ id, servicePeriod: "folgend", nextDate: "2026-12-17" });

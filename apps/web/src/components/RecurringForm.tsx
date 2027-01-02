@@ -72,6 +72,8 @@ export type RecurringValues = {
   servicePeriod: ServicePeriodMode;
   mode: "entwurf" | "festschreiben";
   sendByMail: boolean;
+  /** Nie mit anderen Vorlagen auf eine Rechnung (#4542) */
+  separateInvoice: boolean;
   /** Überweisung oder Lastschrift (#445); das Mandat wählt jeder Lauf selbst */
   paymentMethod: PaymentMethod;
   /** Markenprofil (#245); null = das des Kunden bei jedem Lauf */

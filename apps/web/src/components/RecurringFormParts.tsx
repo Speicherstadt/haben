@@ -59,6 +59,8 @@ export type FormState = {
   servicePeriod: ServicePeriodMode;
   mode: "entwurf" | "festschreiben";
   sendByMail: boolean;
+  /** Nie mit anderen Vorlagen auf eine Rechnung (#4542) */
+  separateInvoice: boolean;
   paymentMethod: PaymentMethod;
   /** Markenprofil (#245); leer = das des Kunden bei jedem Lauf */
   letterheadProfileId: string;

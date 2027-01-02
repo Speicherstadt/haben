@@ -121,6 +121,18 @@ describe.skipIf(!testDatabaseUrl)("Wiederkehrende Rechnungen zusammenfassen (#24
     ]);
   });
 
+  it("rechnet eine Vorlage mit „Immer als eigene Rechnung“ getrennt ab, die übrigen weiter zusammen (#4542)", async () => {
+    const eigene = { separateInvoice: true };
+    // Die getrennte zuerst, in der Mitte und zuletzt: Der Lauf geht nach Namen
+    for (const name of ["A Projekt", "C Projekt", "E Projekt"])
+      await recurring.createRecurring(actor, monatlich({ ...eigene, name, lines: [line(name, 1_000)] }));
+    for (const name of ["B Wartung", "D Hosting"]) await recurring.createRecurring(actor, monatlich({ name, lines: [line(name, 2_000)] }));
+    expect(await run()).toMatchObject({ created: 4, errors: [] });
+    const je = await sql`select array_agg(l.description order by l.position) as positionen from invoice_lines l group by l.invoice_id`;
+    expect(je.map((r) => r.positionen as string[]).sort()).toEqual([["A Projekt"], ["B Wartung", "D Hosting"], ["C Projekt"], ["E Projekt"]]);
+    expect((await vorlagen()).map((v) => v.termin)).toEqual(Array(5).fill("2027-01-01"));
+  });
+
   it("lässt eine einzelne Vorlage wie bisher, ohne Zeitraum an der Position", async () => {
     await recurring.createRecurring(actor, monatlich());
     await run();
@@ -331,7 +343,9 @@ describe("Schlüssel der gemeinsamen Rechnung (#2462)", () => {
   it.each(["contactPersonId", "letterheadProfileId", "exemptionReason", "taxDetails"])("anderer Wert, andere Rechnung: %s", async (feld) => {
     const { zusammenSchluessel } = await import("./recurring-merge.ts");
     const schluessel = (extra: object) =>
-      zusammenSchluessel({ rechnung: { issueDate: "2026-12-01", ...extra } } as unknown as Parameters<typeof zusammenSchluessel>[0]);
+      zusammenSchluessel({ vorlage: { separateInvoice: false }, rechnung: { issueDate: "2026-12-01", ...extra } } as unknown as Parameters<
+        typeof zusammenSchluessel
+      >[0]);
     expect(schluessel({ [feld]: "a" })).toBe(schluessel({ [feld]: "a" }));
     expect(schluessel({ [feld]: "a" })).not.toBe(schluessel({ [feld]: "b" }));
   });

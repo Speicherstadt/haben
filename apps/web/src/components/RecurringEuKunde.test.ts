@@ -35,7 +35,7 @@ function formular(patch: Partial<Werte>) {
     lines: [{ description: "Onlinekurs", detail: "", quantity: 1000, unit: "Stk.", unitPrice: 20_000, taxRate: 1900 }],
     ...{ recurrence: "P1M", nextDate: "2026-12-31", endDate: null, servicePeriod: "laufend", mode: "festschreiben" },
     laufzeit: { minTermEnd: null, renewalMonths: null, noticePeriod: null },
-    ...{ sendByMail: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
+    ...{ sendByMail: false, separateInvoice: false, paymentMethod: "ueberweisung", letterheadProfileId: null, contactPersonId: null },
     ...patch,
   } as Werte;
   const preview = {

@@ -55,6 +55,7 @@ const eingaben = (recurring: Vorlage) => ({
   servicePeriod: recurring.servicePeriod as ServicePeriodMode,
   mode: recurring.mode,
   sendByMail: recurring.sendByMail,
+  separateInvoice: recurring.separateInvoice,
   paymentMethod: recurring.paymentMethod,
   letterheadProfileId: recurring.letterheadProfileId,
   contactPersonId: recurring.contactPersonId,

@@ -17,9 +17,16 @@ describe("Am Termin: eine Wahl für mode und sendByMail", () => {
   });
 
   it("nennt die Wahl im Kopf des Abschnitts, inaktiv dahinter", () => {
-    expect(terminKurz({ mode: "festschreiben", sendByMail: true, active: true })).toBe("Festschreiben und per E-Mail senden");
-    expect(terminKurz({ mode: "festschreiben", sendByMail: false, active: false })).toBe("Sofort festschreiben, inaktiv");
-    expect(terminKurz({ mode: "entwurf", sendByMail: true, active: true })).toBe("Als Entwurf anlegen");
+    expect(terminKurz({ mode: "festschreiben", sendByMail: true, active: true, separateInvoice: false })).toBe("Festschreiben und per E-Mail senden");
+    expect(terminKurz({ mode: "festschreiben", sendByMail: false, active: false, separateInvoice: false })).toBe("Sofort festschreiben, inaktiv");
+    expect(terminKurz({ mode: "entwurf", sendByMail: true, active: true, separateInvoice: false })).toBe("Als Entwurf anlegen");
+  });
+
+  it("nennt „eigene Rechnung“ im Kopf nur, wenn sie gesetzt ist (#4542)", () => {
+    expect(terminKurz({ mode: "entwurf", sendByMail: false, active: true, separateInvoice: true })).toBe("Als Entwurf anlegen, eigene Rechnung");
+    expect(terminKurz({ mode: "festschreiben", sendByMail: true, active: false, separateInvoice: true })).toBe(
+      "Festschreiben und per E-Mail senden, eigene Rechnung, inaktiv",
+    );
   });
 });
 

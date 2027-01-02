@@ -76,6 +76,7 @@ function NewRecurringPage() {
           servicePeriod: "laufend",
           mode: "entwurf",
           sendByMail: false,
+          separateInvoice: false,
           paymentMethod: "ueberweisung",
           letterheadProfileId: null,
           contactPersonId: null,
