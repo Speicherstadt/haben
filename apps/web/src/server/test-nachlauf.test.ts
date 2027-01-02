@@ -1,0 +1,67 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { testClient } from "./test-db-client.ts";
+import { databaseName, withDatabase } from "./test-db-url.ts";
+import { recreateWorkerDatabase, testDatabaseUrl } from "./test-db.ts";
+import { timedOut, waitUntilIdle } from "./test-nachlauf.ts";
+
+interface Bericht {
+  testResults: { assertionResults: { title: string; status: string; failureMessages: string[] }[] }[];
+}
+
+describe.skipIf(!testDatabaseUrl)("Nachlauf eines Tests im Zeitlimit (Postgres)", () => {
+  const url = testDatabaseUrl!;
+
+  it("lässt den nächsten Test erst beginnen, wenn der alte nicht mehr schreibt", () => {
+    const wurzel = fileURLToPath(new URL("../../../../", import.meta.url));
+    const bericht = join(mkdtempSync(join(tmpdir(), "nachlauf-")), "bericht.json");
+    const args = ["--bun", "vitest", "run", "--config", "apps/web/src/server/test-fixtures/nachlauf.config.ts", "--reporter=json", `--outputFile=${bericht}`];
+    const kind = spawnSync(process.execPath, args, {
+      cwd: wurzel,
+      encoding: "utf8",
+      env: { ...process.env, TEST_DATABASE_URL: withDatabase(url, `${databaseName(url)}_nachlauf`), VITEST_POOL_ID: "" },
+    });
+    const { testResults } = JSON.parse(readFileSync(bericht, "utf8")) as Bericht;
+    const ergebnisse = testResults.flatMap(({ assertionResults }) => assertionResults);
+    expect(Object.fromEntries(ergebnisse.map(({ title, status }) => [title, status])), kind.stdout + kind.stderr).toEqual({
+      "Test im Zeitlimit": "failed",
+      "Test danach": "passed",
+      "läuft nicht": "skipped",
+      "Test nach dem Hook": "passed",
+    });
+    expect(ergebnisse[0]?.failureMessages.join()).toContain("timed out in 100ms");
+  }, 60_000);
+
+  it("gibt nach der Höchstdauer auf, solange eine Transaktion offen ist, und wartet sonst nur kurz", async () => {
+    await recreateWorkerDatabase();
+    const sql = testClient(url, { max: 1 });
+    try {
+      await sql.begin(async (tx) => {
+        await tx`select 1`;
+        expect(await waitUntilIdle(url, { quiet: 0.4, max: 1 })).toBe(false);
+      });
+      expect(await waitUntilIdle(url, { quiet: 0.4, max: 10 })).toBe(true);
+    } finally {
+      await sql.end();
+    }
+  }, 30_000);
+});
+
+describe("timedOut", () => {
+  it.each([
+    ["Test timed out in 5000ms.\nIf this is a long-running test, …", true],
+    ["Hook timed out in 10000ms.", true],
+    ["expected 1 to be 2", false],
+    ["Warteschlange: Test timed out in 5000ms.", false],
+  ])("%s → %s", (message, erwartet) => {
+    expect(timedOut([{ message }])).toBe(erwartet);
+  });
+
+  it("kennt Tests ohne Fehler", () => {
+    expect(timedOut(undefined)).toBe(false);
+  });
+});
