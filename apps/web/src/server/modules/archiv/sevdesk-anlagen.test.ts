@@ -204,6 +204,12 @@ describe.skipIf(!testDatabaseUrl)("sevDesk: Anlagen übernehmen (Postgres)", () 
     expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, neu.listHash)).toEqual({ created: 1 });
   });
 
+  it("dieselben Anlagen in anderer Reihenfolge: Die Bestätigung gilt", async () => {
+    const vorschau = await anlagen.previewSevdeskAssets(STICHTAG);
+    served = [...served].reverse();
+    expect(await anlagen.takeOverSevdeskAssets(actor, STICHTAG, [pick("ID_1")], null, vorschau.listHash)).toEqual({ created: 1 });
+  });
+
   it("verlangt nach einem Abruf mit Token ohne Verzeichnis Token oder Sicherung, kein neues Skript", async () => {
     await sevdesk.removeSevdeskKey(actor);
     await leeren(sql)`truncate sevdesk_list_snapshots, lexoffice_imports cascade`;

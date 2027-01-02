@@ -130,6 +130,8 @@ async function anordnungPruefen(page: Page) {
     expect(Math.abs(k.oben - f.oben)).toBeLessThan(1);
     expect(Math.abs(k.unten - f.unten)).toBeLessThan(1);
     expect((await kante(hinweis)).oben).toBeGreaterThan(f.unten);
+    // Nur der Text des Feldnamens setzt den Fokus, nicht die Fläche daneben
+    expect((await kante(karte.locator(".umzug-abruf .field-label"))).rechts).toBeLessThan(f.rechts);
   };
   await umzugSchritt(page, "DATEV-Export übernehmen");
   await knopfNebenFeld(

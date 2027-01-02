@@ -173,7 +173,7 @@ function AssetFetch({
       )}
       {preview?.stand && (
         <p className="small muted" style={{ margin: 0 }}>
-          Stand in sevDesk vom {formatDate(preview.stand)}. Was du danach dort geändert hast, kommt erst mit einer neuen Sicherung oder einem neuen Abruf.
+          Stand in sevDesk vom {formatDate(preview.stand)}. Spätere Änderungen kommen erst mit einer neuen Sicherung oder mit API-Token.
         </p>
       )}
     </>

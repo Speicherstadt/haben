@@ -88,9 +88,11 @@
 .umzug-abruf { display: grid; grid-template-columns: minmax(0, 256px) minmax(0, 1fr); gap: 8px 12px; }
 .umzug-abruf > .field { display: contents; }
 .umzug-abruf > .field > * { grid-column: 1 / -1; }
+.umzug-abruf > .field > .field-label { justify-self: start; }
 .umzug-abruf > .field > :is(.datumfeld, input) { grid-area: 2 / 1; }
 .umzug-abruf > .btn { grid-area: 2 / 2; justify-self: start; }
 @media (max-width: 720px) {
+  .umzug-schritt-knoepfe > #umzug-weiter-grund { flex: 1 1 100%; }
   .umzug-abruf { grid-template-columns: minmax(0, 1fr); }
   .umzug-abruf > .btn { grid-area: auto; justify-self: stretch; }
 }
