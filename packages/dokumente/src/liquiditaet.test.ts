@@ -1,3 +1,4 @@
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   HORIZONTE,
   liquiditaetKopf,
@@ -142,6 +143,15 @@ describe("Liquiditätsvorschau als PDF", () => {
     const { h1, fenstertitel } = await lesbar(pdf);
     expect(fenstertitel).toBe(true);
     expect(h1.map((text) => text.replace(/\s+/g, " "))).toEqual([`${data.title} ${data.untertitel}`]);
+  });
+
+  it.skipIf(spawnSync("pdftotext", ["-v"]).status !== 0)("nennt je Kachel erst das Datum des Werts, dann den Wert im Szenario", async () => {
+    const mit = { wert: 1_00, detail: "am 24.12.2026" };
+    const kennzahlen = [{ label: "Tiefpunkt", wert: 2_00, detail: "am 23.12.2026", szenario: mit }];
+    const pdf = await buildLiquiditaetPdf({ ...vorschauExport, kennzahlen });
+    const text = execFileSync("pdftotext", ["-raw", "-", "-"], { input: pdf, encoding: "utf8" });
+    expect(text.indexOf("am 23.12.2026")).toBeGreaterThan(-1);
+    expect(text.indexOf("am 23.12.2026")).toBeLessThan(text.indexOf("Im Szenario 1,00"));
   });
 });
 

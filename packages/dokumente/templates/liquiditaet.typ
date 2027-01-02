@@ -55,8 +55,8 @@
     ..d.kennzahlen.map(k => block(stroke: 0.4pt + rule, inset: 2mm, radius: 1mm, width: 100%)[
       #text(fill: muted, k.label) \
       #semibold(text(size: 1.4em, k.wert))
-      #if k.szenario != none [ \ #text(fill: muted, [Im Szenario ])#semibold(k.szenario.wert) #text(fill: muted, k.szenario.detail)]
       \ #text(size: 0.9em, fill: muted, k.detail)
+      #if k.szenario != none [ \ #text(fill: muted, [Im Szenario ])#semibold(k.szenario.wert) #text(fill: muted, k.szenario.detail)]
     ])
   )
 ]
